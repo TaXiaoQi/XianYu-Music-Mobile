@@ -1,7 +1,10 @@
 
 {
   "app": {
-    "signingConfigs": [{"name":"default","type":"HarmonyOS","material":{"certpath":"C:\\Users\\小奇\\.ohos\\config\\xianyu_root_ca.cer","keyAlias":"debugKey","keyPassword":"***","profile":"C:\\Users\\小奇\\.ohos\\config\\弦予音乐Release.p7b","signAlg":"SHA256withECDSA","storeFile":"C:\\Users\\小奇\\.ohos\\config\\default_ohos_qFRiZBEIRmHA4sssAF4ofZAwJYiNUbh0ljLRmTkJP2g=.p12","storePassword":"***"}}],
+    // 签名材料（证书/profile/p12 与加密密码）仅存本机 ~/.ohos/config，不入库。
+    // 本地恢复：node scripts/ohos/ohos-sign-password.mjs <ohos配置目录> <password>
+    // 生成 encryptedHex 后按 DevEco signingConfigs 结构回填本文件（本地副本）。
+    "signingConfigs": [],
     "products": [
       {
         "name": "default",
