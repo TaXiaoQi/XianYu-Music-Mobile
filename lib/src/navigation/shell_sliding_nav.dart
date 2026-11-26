@@ -220,9 +220,9 @@ class _NavDropletOverlayState extends ConsumerState<NavDropletOverlay> {
                                       saturation: 1.5,
                                       depthEffect: 0,
                                       droplet: true,
-                                      // 静息与按压同一管线（用户要求对齐）：
-                                      // 静息 depth=0 零放大，图标 1:1 清晰
-                                      // 入玻璃面；按压渐强放大
+                                      // 静息与按压同一管线：图标恒 1:1 清晰
+                                      // 原位合成（BiliPai 现行同构，永不
+                                      // 随透镜弯折）；按压渐强折射场+高光
                                       dropletDepth: s.liquid
                                           ? s.depth.clamp(0.0, 1.0)
                                           : 0.0,
@@ -866,8 +866,9 @@ class _SlidingNavBottomState extends State<_SlidingNavBottom>
 
           if (pageDragging && !_springTicker.isActive) _ensureTicker();
 
-          // 按压胀大系数对齐 BiliPai HyperIsland：按压 bloom 上限
-          // 78/56 ≈ 1.39（LiquidIndicator 56dp→78dp），0.55 会推到 1.55+
+          // 按压胀大系数：恢复原档（2026-11-26 用户定稿「水滴大小也恢复」）
+          // ——按压分量 0.39、上限 1.39（LiquidIndicator 56dp→78dp bloom），
+          // 纵向鼓出 ×1.35 不变；速度分量 0.22 不变
           double k = 1 + dragMf * 0.22 + effPress * 0.39;
           if (!overlayDroplet) {
             // 树内水滴（玻璃引擎降级路径）嵌入玻璃内部，按住胀大被玻璃裁剪，
@@ -999,27 +1000,25 @@ class _SlidingNavBottomState extends State<_SlidingNavBottom>
             ),
           );
 
-          // 液态路径：真实图标在水滴圆内让位 shader 折射图标（反圆裁剪，
-          // 仅栏顶以下——越过栏顶的 badge 不裁，overlay 折射层不含栏内容，
-          // 裁掉会凭空消失）；RepaintBoundary 在裁剪内侧，捕获的纹理不裁
-          //（完整图标行）。非液态/降级路径不裁不包。裁剪必须只作用于
-          // 绘制（_PaintOnlyHoleClip）——静息水滴也由 overlay 重画图标后
-          // 孔恒存在，ClipPath 连命中一起裁会让图标区域的点击/长按穿透
-          // 底栏落到页面内容（误开歌单/来源弹层、长按无水滴的根因）。
+          // 液态路径：真实图标在水滴圆内让位 shader 重画的 1:1 捕获图标
+          //（反圆裁剪，仅栏顶以下——越过栏顶的 badge 不裁，overlay 折射
+          // 层不含栏内容，裁掉会凭空消失）；RepaintBoundary 在裁剪内侧，
+          // 捕获的纹理不裁（完整图标行）。非液态/降级路径不裁不包。裁剪
+          // 必须只作用于绘制（_PaintOnlyHoleClip）——静息水滴也由 overlay
+          // 重画图标后孔恒存在，ClipPath 连命中一起裁会让图标区域的点击/
+          // 长按穿透底栏落到页面内容（误开歌单/来源弹层、长按无水滴的
+          // 根因）。
           //
-          // 孔只在静息合成路径开启（rawMix=0：1:1 合成捕获图标，实图标
-          // 让位防双影）。液态（按压/拖拽，rawMix>0）一律关孔——shader
-          // 直采 uImage 实时场景，实图标必须留在 backdrop 里透镜才折射
-          // 得出（孔开着 = 无图标栏面 = 空玻璃遮住图标，真机截图确认）。
-          // 不再以页面捕获成功为条件：捕获失败的机型（toImageSync 静默
-          // 失败）走 uImage 整面直采兜底，同样需要实图标在场。BiliPai
-          // 同构：dock 面含图标整面被透镜折射，实图标不隐藏
+          // 孔恒开（BiliPai 现行同构，2026-11-26 用户定稿「他图标不会有
+          // 变化」）：tabRow 图标画在透镜之上，永不随透镜弯折/放大——
+          // 玻璃面折射的是无图标栏面（按压亦然），捕获图标 1:1 原位合成。
+          // 旧「液态关孔、实图标留在 backdrop 里随透镜弯折」作废
           final tabRowVisible = overlayDroplet
               ? _PaintOnlyHoleClip(
                   clipper: _DropletHoleClipper(
                     contentKey: _tabCaptureKey,
                     barKey: _barKey,
-                    active: !dropletOn,
+                    active: true,
                   ),
                   child: RepaintBoundary(key: _tabCaptureKey, child: tabRow),
                 )
@@ -1094,14 +1093,8 @@ class _SlidingNavBottomState extends State<_SlidingNavBottom>
           );
 
           if (overlayDroplet) {
+            // 按压放大水滴：原样式原大小（k=1.39、纵向 ×1.35 鼓出栏缘）
             final w = indicatorW * sx;
-            // 胶囊水滴（BiliPai 同构）：横向绽放全量、纵向按压凸出栏缘
-            //——BiliPai 白底效果图：透镜上下真实鼓出 dock（78dp 透镜 /
-            // 56dp dock），凸出月牙直接透栏外页面内容。旧 0.60 纵向阻尼
-            // 把水滴压在栏高内，露出带只能靠 shader 竖向键控合成——黑带
-            // /连接处下潜两轮修复的根源；凸出后 shader 回归 BiliPai 纯
-            // 径向场，合成边界整体撤销。×1.35：栏高 86dp 下按压胀幅
-            //（sy 至多 1.39）换算出 ~15dp 总凸出，接近 BiliPai 比例
             final h = dropH * (1 + (sy - 1) * 1.35);
             var cx = 10 + pos * tabW + tabW / 2;
             // 栏缘墙：放大水滴的渲染落点钳在栏内容区内。只钳快照 cx、
@@ -1119,8 +1112,8 @@ class _SlidingNavBottomState extends State<_SlidingNavBottom>
             }
             // 顶层水滴快照：水滴不再渲染在底栏树内，而是逐帧把几何/参数写进
             // navDropletSnapshot，由 app.dart 顶层 NavDropletOverlay（位于
-            // mini 播放条之上）绘制——水滴独立于底栏边界，长按放大可鼓出
-            // 栏缘、覆盖并折射上方内容，不再被顶层播放条盖住上缘。
+            // mini 播放条之上）绘制——长按放大鼓出栏缘、覆盖并折射上方
+            // 内容，不再被顶层播放条盖住上缘。
             // rect 在帧末实测（此时布局已定，localToGlobal 含显隐动画变换）。
             final isDark = Theme.of(context).brightness == Brightness.dark;
             _syncSnapshot(
@@ -1131,11 +1124,9 @@ class _SlidingNavBottomState extends State<_SlidingNavBottom>
               liquid: dropletOn,
               radius: d * sy / 2,
               // 边带折射恒定全强度（用户否决随按压缩放：静息水滴在内容
-              // 丰富背景上没有折射定义就糊成一团看不见）。方向分流在
-              // shader 内做：静息向内（旧观感）、按住向外（BiliPai 吸入）。
-              // ×1.25 基础强化：栏面为均匀白色，弯曲只在图标/栏缘/上方
-              // 内容处可读。按压不再额外增益——band 同步放大到 30dp 后
-              // 弯折已覆盖大半水滴面，位移再增益会过冲
+              // 丰富背景上没有折射定义就糊成一团看不见）。方向静息与按压
+              // 一致（镜缘内容向外推开，BiliPai 折弯同构）。
+              // ×1.25 基础强化恢复（「折射大小调回去」2026-11-26 用户定稿）
               refract: d * 14.0 / 56.0 * widget.lensBoost * 1.25,
               // band 随按压 10→30dp（同树内按压路径）：BiliPai 按压态
               // refractionHeight 接近水滴半径，底栏边缘穿过水滴中部也
@@ -1471,8 +1462,8 @@ class _DropletHoleClipper extends CustomClipper<Path> {
   /// 底栏盒键（栏顶全局 y 换算）
   final GlobalKey barKey;
 
-  /// false = 孔关闭（返回整面矩形，不裁任何像素）：按压态且页面捕获可用
-  /// 时实图标必须保留在 backdrop 里供透镜折射，见调用点注释
+  /// false = 孔关闭（返回整面矩形，不裁任何像素）：现恒传 true（BiliPai
+  /// 现行同构——图标画在透镜之上永不弯折，孔全程开启让位 1:1 捕获图标）
   final bool active;
 
   @override
@@ -1615,7 +1606,9 @@ class _DropletEdgePainter extends CustomPainter {
     const white = Colors.white;
 
     // ② 中央径向高光：中心亮→外缘消失（BiliPai centerGlow radial）。
-    // 白量已压低（用户反馈静态不够黑）
+    // 白量回调到 0.06-0.16（上轮 0.14-0.30 白膜把镜内折射糊成奶白平面
+    // ——「我的折射呢」2026-11-26 用户定稿）；按压高光由 shader 镜缘
+    // 高光承担，中心辉光只做轻提亮
     final glow = 0.06 + 0.10 * p;
     canvas.drawRect(
       outer,
