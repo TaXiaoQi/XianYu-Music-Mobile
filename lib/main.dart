@@ -12,6 +12,7 @@ import 'src/core/platform_caps.dart';
 import 'src/core/rust_init.dart';
 import 'src/core/settings.dart';
 import 'src/player/bluetooth_audio_watcher.dart';
+import 'src/player/honor_hires_audio.dart';
 import 'src/player/cast_provider.dart';
 import 'src/plugin/plugin_updates.dart';
 import 'src/plugin/fallback_modules/sync.dart';
@@ -91,6 +92,8 @@ Future<void> main() async {
 
   if (PlatformCaps.isAndroid) {
     container.read(watchLinkControllerProvider).init();
+    // 荣耀高清音频播放：探测设备支持性 + 恢复已开启的设置（非荣耀设备空转）
+    container.read(honorHiResProvider.notifier).init();
   }
 
   final t0 = Stopwatch()..start();

@@ -110,6 +110,7 @@ class SettingsStore {
       prefs.setBool('usbExclusiveOutput', next.usbExclusiveOutput),
       prefs.setBool('bitPerfectOutput', next.bitPerfectOutput),
       prefs.setBool('dsdNativePassthrough', next.dsdNativePassthrough),
+      prefs.setBool('honorHiResEnabled', next.honorHiResEnabled),
       prefs.setBool('skipSilenceEnabled', next.skipSilenceEnabled),
       prefs.setDouble('skipSilenceThresholdDb', next.skipSilenceThresholdDb),
       prefs.setInt('skipSilenceKeepMs', next.skipSilenceKeepMs),
@@ -528,6 +529,8 @@ extension SettingsNotifierMethods on SettingsNotifier {
       _settingsStore.update((s) => s.copyWith(crossfadeSeconds: v));
   Future<void> setDsdNativePassthrough(bool v) =>
       _settingsStore.update((s) => s.copyWith(dsdNativePassthrough: v));
+  Future<void> setHonorHiResEnabled(bool v) =>
+      _settingsStore.update((s) => s.copyWith(honorHiResEnabled: v));
   Future<void> setVolumeBalanceEnabled(bool v) =>
       _settingsStore.update((s) => s.copyWith(volumeBalanceEnabled: v));
   Future<void> setVolumeBalanceGainOffsetDb(double v) =>

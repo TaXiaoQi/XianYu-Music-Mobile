@@ -225,6 +225,11 @@ class PlayerNotifier extends StateNotifier<PlaybackState>
   // 插件错误风暴拖慢时回调耗时超过 250ms，多轮回调并发飞行会各自处理
   // 同一个 active=false 事件，导致 350ms 内连跳多首（实测跳歌根源之一）
   bool _exclusivePollBusy = false;
+  // 管线上一次轮询到的播放位置（秒，-1=未知）。曲终判定要参考：250ms
+  // 轮询间隔内位置正常最多前进约 1s；若恢复播放瞬间 pos 从几秒跳到整曲
+  // 长度（路由重建后剩余解码缓冲被一次性放行，实测 MagicOS 蓝牙耳机
+  // 断连/回连触发），是管线异常而非曲终，须走重播回退而非自动切歌。
+  double _exclusiveLastPos = -1;
 
   /// 当前管线所属的播放纪元 = 管线启动成功时的 _playEpoch。
   /// 轮询读到 active=false / 播完时先核对：若已被更新的 _playAt 接管
@@ -1655,6 +1660,7 @@ class PlayerNotifier extends StateNotifier<PlaybackState>
     }
     if (state.usbExclusive || state.dspActive) {
       await seekUsbExclusive(timeSecs: secs, isPlaying: state.isPlaying);
+      _exclusiveLastPos = secs;
       state = state.copyWith(position: secs);
       _syncToSystemMediaSession(force: true);
       return;
