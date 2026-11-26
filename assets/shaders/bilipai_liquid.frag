@@ -194,50 +194,25 @@ vec3 tapPage(vec2 screenPos) {
   return texture(uPageTex, uv).rgb;
 }
 
-// 水滴透镜单点采样：透镜采样「虚拟合成栈」（BiliPai combinedBackdrop
-// 同构——materialBackdrop + tabsBackdrop 叠在一起被折射）。
-//
-// —— 独立透镜透「整个区域的完整画面」（用户定稿模型）——镜心 1:1 不
-// 放大（BiliPai 实机：中心内容原样），「底栏被缩小」完全由边带折射完成
-//（采样向外弯折，见水滴分支 pc 注释）：栏缘上下的原始内容被压缩进镜缘
-// 边带、栏缘线向镜心弯折。按压态（用户对比图定稿）：栏带内全强度采
-// uImage 真实栏面（玻璃霜+图标+文字已烘焙，随径向场放大弯折进镜内
-// ——BiliPai 镜内白栏面+放大弯折图标+彩虹缘同构），栏带外采原始页面
-// 内容；静息 pc=p、透镜全落栏内 = 已确认静息观感逐字节一致。
+// 水滴透镜单点采样（BiliPai combinedBackdrop 同构）。按压与静息同一
+// 玻璃面：BiliPai 现行 LiquidIndicator（2026-11 上游源码）按压只渐入
+// 折射场+高光表面，模糊恒定、无霜化、无中心放大——透明+高光由 surface
+// 绘制承担（2026-11-26 用户定稿「想要 bilipai 这种透明加高光的按压
+// 放大水滴」；旧「栏带内全强度采 uImage 真实栏面+9 点霜化」作废）。
+// 「底栏被弯折」由边带折射场完成（采样向外弯折，见水滴分支 pc 注释）。
 // 注意：图标不在此合成——色散会对本函数连调 7 次（7 个色散偏移坐
-// 标），带内合成会让外溢带内的图标被叠 7 次 = 七彩鬼影（真机截图
-// 屋顶橙弧/底部红绿条）；图标由调用方在色散混合完成后一次性合成
-vec3 lensTap(vec2 pageC, float rawMix) {
-  if (rawMix > 0.0) {
-    // 按压面 = 静态玻璃面（glassFace：磨砂+饱和度+tint 反色）经折射场
-    // 采样。用户定稿（2026-11-26）：按压放大水滴必须有静态水滴的玻璃
-    // 质感——此前直采 uImage 原始场景被否决（纯透镜）。
-    // 按压态霜化：glassFace 的 tint 只有 10%，鼓出栏缘的部分透出未霜化
-    // 的原始页面内容，读作「纯透镜」与静态磨砂质感脱节——镜面内容先经
-    // 9 点小半径模糊再过玻璃 tint（B 站实机：镜面奶白磨砂、放大图标仍
-    // 清晰可辨）。半径随 rawMix 渐入；静息 rawMix=0 走下方单点 glassFace
-    // 逐字节不变
-    float frostR = rawMix * 6.0;
-    vec3 face = glassFace(pageC) * 0.25;
-    face += glassFace(pageC + vec2(frostR, 0.0)) * 0.125;
-    face += glassFace(pageC - vec2(frostR, 0.0)) * 0.125;
-    face += glassFace(pageC + vec2(0.0, frostR)) * 0.125;
-    face += glassFace(pageC - vec2(0.0, frostR)) * 0.125;
-    face += glassFace(pageC + vec2(frostR, frostR) * 0.7071) * 0.0625;
-    face += glassFace(pageC - vec2(frostR, frostR) * 0.7071) * 0.0625;
-    face += glassFace(pageC + vec2(frostR, -frostR) * 0.7071) * 0.0625;
-    face += glassFace(pageC - vec2(frostR, -frostR) * 0.7071) * 0.0625;
-    // 采样器 2 与栏带 uniforms 引用保留（Impeller 剔除未引用
-    // uniform/sampler 会让槽位/绑定错位）：结果恒等 face，但权重依赖
-    // uPageOn/uDropletBarTop/uDropletBarBottom，防常量折叠被 DCE
-    float band =
-        smoothstep(uDropletBarTop - 1.5, uDropletBarTop + 1.5, pageC.y) *
-        (1.0 - smoothstep(uDropletBarBottom - 1.5, uDropletBarBottom + 1.5,
-                          pageC.y));
-    return mix(tapPage(pageC), face, 1.0 - band * min(uPageOn, 0.0));
-  }
-  // 静息（rawMix=0）：玻璃面（已确认静息观感逐字节一致）
-  return glassFace(pageC);
+// 标），带内合成会让图标被叠 7 次 = 七彩鬼影；图标由调用方在色散混
+// 合完成后一次性合成（1:1 原位，永不随透镜弯折）
+vec3 lensTap(vec2 pageC) {
+  vec3 face = glassFace(pageC);
+  // 采样器 2 与栏带 uniforms 引用保留（Impeller 剔除未引用
+  // uniform/sampler 会让槽位/绑定错位）：结果恒等 face，但权重依赖
+  // uPageOn/uDropletBarTop/uDropletBarBottom，防常量折叠被 DCE
+  float band =
+      smoothstep(uDropletBarTop - 1.5, uDropletBarTop + 1.5, pageC.y) *
+      (1.0 - smoothstep(uDropletBarBottom - 1.5, uDropletBarBottom + 1.5,
+                        pageC.y));
+  return mix(tapPage(pageC), face, 1.0 - band * min(uPageOn, 0.0));
 }
 
 void main() {
@@ -389,11 +364,9 @@ void main() {
     // 区 fromEdge=0 零折射，但仍走透镜面采样保持观感一致
     float fromEdge = max(-sd, 0.0);
     // 折射剖面半径：静息=贴边带（原 band 行为不变）；按压收缩到 35%
-    // 半径的镜缘环带——此前按压展开到全半径，且 Dart 侧 band 随按压
-    // 同步膨胀到 ~0.94R（实测 band=138.9 vs r=148.4），外推场铺满整镜
-    // 把镜心放大逐环抵消（真机观察「图标内容没有变化」的根因）。
-    // BiliPai 实机 = 镜心放大 + 镜缘压缩两个独立场：外推只作用于镜缘
-    // 环带，镜心保持纯凸透镜放大
+    // 半径的镜缘环带，外推只作用于镜缘环带、镜心保持 1:1 原样（BiliPai
+    // 现行源码 depthEffect 只拧位移方向、无全表面放大——「图标不会有
+    // 变化」2026-11-26 用户定稿）
     float profR = mix(uDropletBand, uDropletRadius * 0.35, pressedSh);
     float dsh = 0.0;
     vec2 grad = vec2(0.0);
@@ -411,74 +384,65 @@ void main() {
           grad = normalize(eg + uDropletDepth * normalize(dc));
         }
       }
-      // 镜心 1:1（dsh(镜心)=0）+ 镜缘压缩放大：径向场 pc = p - dsh·grad
+      // 镜心 1:1（dsh(镜心)=0）+ 镜缘压缩：径向场 pc = p - dsh·grad
       //（grad 外向）采样向镜心收——BiliPai circleMap 原版观感。静息与
-      // 按压同一方向同一公式，区别只在 profR（band→全半径）与捕获纹理
-      // 分支（rawMix）
+      // 按压同一方向同一公式，区别只在 profR（band→0.35R）
       // 光谱色散（BiliPai dispersedCoord = d·grad·intensity 同构）：
       // 偏移幅度正比折射位移 d、方向全径向。
       // 掩膜（BiliPai 实机按压截图定稿 2026-11）：彩虹缘布满透镜边缘
-      // 一圈——贴边最强、向内 35% 半径衰减；uRoll... 静息 gapBand=0
-      // 时恒 0（无色散），按压随外溢量 smoothstep 渐入
+      // 一圈——贴边最强、向内 35% 半径衰减；外溢月牙带（gapBand）或
+      // 按压态任一使能——透镜收进栏内后按压不再外溢（gapBand=0），
+      // 按压需独立渐入色散（BiliPai aberrationStrength 随 motion
+      // fraction 渐入同构）
       float dispW = (1.0 - smoothstep(0.0, uDropletRadius * 0.35, -sd)) *
-          smoothstep(0.0, 8.0, uDropletGapBand);
+          max(smoothstep(0.0, 8.0, uDropletGapBand),
+              smoothstep(0.0, 0.3, pressedSh));
       vec3 droplet;
-      // —— 真实合成面透镜（BiliPai combinedBackdrop 同构）——按压态由
-      // lensTap 采样实时 backdrop：uImage = 页面+栏面+实图标的完整场景
-      //（实图标随液态关孔保留在 backdrop 里）。rawMix 随按压 0→0.3 渐入，
-      // 与玻璃面交叉淡化。此前 rawMix 以 uPageOn 为门：页面捕获失败/未
-      // 捕获（部分机型 toImageSync 静默失败）恒走玻璃面分支——弯折场
-      // 作用在低对比霜化面上不可读 + 捕获图标 1:1 不弯 = 「纯透镜带
-      // 模糊」（真机截图确认）。现按压折射不再依赖捕获纹理
-      float rawMix = smoothstep(0.0, 0.3, pressedSh);
-      // 按压径向场（BiliPai 实机按压截图定稿 2026-11 重构）——两段叠加：
-      // ① 全表面凸透镜放大：采样坐标向镜心收（0.35·pressedSh），镜心
-      //    内容放大 ~1.54×（参考图：图标/徽标在镜内明显放大）；
-      // ② 边带外推（折射缩小）：dsh·grad 向外，镜缘采样越过透镜边界
-      //    （full press 时 refract 79.6 > mag·R ≈ 52），把栏缘/邻位
-      //    内容吸入压缩进镜缘一圈（参考图：「我的」文字在镜缘弯折、
-      //    dock 呈被水滴缩小观感）。
-      // 方向分流保留：静息向内（旧观感，负号经 (1-2·dirMix) 在按压翻转为
-      // 向外）、0.3 渐变窗口与 rawMix 同步防跳变
-      float dirMix = smoothstep(0.0, 0.3, pressedSh);
-      float mag = pressedSh * 0.35;
-      vec2 pc = mix(p, uDropletCenter, mag) -
-          dsh * grad * (1.0 - 2.0 * dirMix);
+      // 按压径向场（BiliPai 现行 LiquidIndicator 源码对齐 2026-11-26）——
+      // 单一边带外推场（refractionHeight/Amount 随 motion 渐强）：
+      // ① 镜心 1:1：无全表面放大（上游 depthEffect 只拧位移方向，不缩
+      //    放大采样；「图标不会有变化」用户定稿）
+      // ② 边带压缩：dsh·grad 向镜心收采样，镜缘内容被向外推开压缩成
+      //    一圈（「折弯底部栏」——栏缘绕透镜向外绕行）
+      // 方向：静息与按压一致（采样向镜心收 = 镜缘内容被向外推开）——
+      // BiliPai 折弯底部栏同构：栏缘绕透镜向外绕行。旧按压翻转为向外
+      // 采样（内容吸入镜内）与上游相反（2026-11-26 用户定稿「里面的
+      // 效果反了」），已撤销
+      vec2 pc = p - dsh * grad;
       if (dsh > 0.001 && uDropletChroma > 0.001 && dispW > 0.0) {
         // 色散全径向（BiliPai dispersedCoord = d·grad·intensity 原版）：
         // 只取 grad.x 时水滴顶部 grad.x≈0，鼓出月牙永远无彩虹（用户
         // 截图否决「外面的部分要加彩色」）。改径向后栏内白面均匀无
-        // 色散可读、图标在色散之后合成不参与偏移——旧「竖向彩虹条拉
-        // 歪图标红」的前提（色散作用于彩色内容糊团+图标）已不存在，
-        // 彩虹集中在有内容梯度的月牙带（BiliPai dock 指示器上下缘
-        // chromaticEdgeBand 同构）
+        // 色散可读、图标在色散之后合成不参与偏移——彩虹集中在有内容
+        // 梯度的月牙带（BiliPai dock 指示器上下缘 chromaticEdgeBand
+        // 同构）
         // 色散偏移跟随折射位移场（p - pc = 当前位移矢量 = 径向 dsh·grad）
         vec2 off = (p - pc) * (uDropletChroma * dispW);
-        vec3 red = lensTap(pc + off, rawMix);
-        vec3 orange = lensTap(pc + off * (2.0 / 3.0), rawMix);
-        vec3 yellow = lensTap(pc + off * (1.0 / 3.0), rawMix);
-        vec3 green = lensTap(pc, rawMix);
-        vec3 cyan = lensTap(pc - off * (1.0 / 3.0), rawMix);
-        vec3 blue = lensTap(pc - off * (2.0 / 3.0), rawMix);
-        vec3 purple = lensTap(pc - off, rawMix);
+        vec3 red = lensTap(pc + off);
+        vec3 orange = lensTap(pc + off * (2.0 / 3.0));
+        vec3 yellow = lensTap(pc + off * (1.0 / 3.0));
+        vec3 green = lensTap(pc);
+        vec3 cyan = lensTap(pc - off * (1.0 / 3.0));
+        vec3 blue = lensTap(pc - off * (2.0 / 3.0));
+        vec3 purple = lensTap(pc - off);
         droplet = vec3(
           (red.r + orange.r + yellow.r) / 3.5 + purple.r / 7.0,
           orange.g / 7.0 + (yellow.g + green.g + cyan.g) / 3.5,
           (cyan.b + blue.b + purple.b) / 3.0
         );
       } else {
-        droplet = lensTap(pc, rawMix);
+        droplet = lensTap(pc);
       }
-      // 图标合成（一次性，色散混合完成后）：静息 1:1 原位合成捕获图标
-      //（crisp，用户确认的静息样式，此时孔开、实图标已让位）；按压
-      //（rawMix>0）时跳过——uImage 实时场景已含实图标/文字（液态关孔，
-      // 所有设备一致，不再依赖页面捕获成功与否；随栏按压压扁动画实时
-      // 变化），再叠静息位置捕获的图标 = 双影错位；且 uImage 图标经 7
-      // 次色散采样自带彩虹缘（BiliPai 实机按压同构）
-      if (rawMix <= 0.0) {
-        vec2 iconC = pressedSh < 0.001 ? p : pc;
-        result = compositeIcon(droplet, iconC);
-      }
+      // 透镜采样结果落盘：按压同样必须用 droplet——此前仅在静息分支
+      // 赋值，按压态 droplet 算完全程丢弃，result 保留壳层路径值（无
+      // 折射原始 backdrop + sat 增益 + tint）= 按压「纯透镜带一层模糊、
+      // 无任何弯折」的直接根因（真机截图确认：弯折场从未输出）
+      result = droplet;
+      // 图标合成（一次性，色散混合完成后）：恒 1:1 原位合成捕获图标
+      // ——BiliPai 现行同构（tabRow 图标画在透镜之上，永不随透镜弯折/
+      // 放大；「他图标不会有变化」用户定稿）。孔恒开（Dart 侧实图标
+      // 全程让位），玻璃面折射的是无图标栏面
+      result = compositeIcon(result, p);
       // 边缘高光（BiliPai 实机按压同构：顶缘亮带 ~8px 且明显）：贴边
       // 6px 亮环，玻璃胶囊厚度感。仅按压态生效——静息多出一圈亮环被
       // 读成第二个圆（用户截图否决「现在这是什么东西」），静息样式
