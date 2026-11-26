@@ -285,6 +285,7 @@ class AppSettings {
     this.usbExclusiveOutput = false,
     this.bitPerfectOutput = false,
     this.dsdNativePassthrough = false,
+    this.honorHiResEnabled = false,
     this.skipSilenceEnabled = false,
     this.skipSilenceThresholdDb = -45.0,
     this.skipSilenceKeepMs = 500,
@@ -463,6 +464,10 @@ class AppSettings {
   final bool bitPerfectOutput;
 
   final bool dsdNativePassthrough;
+
+  /// 荣耀高清音频播放（AudioKit，96~192kHz 无损）：仅荣耀设备生效，
+  /// 非荣耀设备该设置项不展示（见 honorHiResProvider.available）。
+  final bool honorHiResEnabled;
 
   /// 跳过静音：静音段只保留 [skipSilenceKeepMs]，多出来的丢掉。
   final bool skipSilenceEnabled;
@@ -674,6 +679,7 @@ class AppSettings {
     bool? usbExclusiveOutput,
     bool? bitPerfectOutput,
     bool? dsdNativePassthrough,
+    bool? honorHiResEnabled,
     bool? skipSilenceEnabled,
     double? skipSilenceThresholdDb,
     int? skipSilenceKeepMs,
@@ -819,6 +825,7 @@ class AppSettings {
       usbExclusiveOutput: usbExclusiveOutput ?? this.usbExclusiveOutput,
       bitPerfectOutput: bitPerfectOutput ?? this.bitPerfectOutput,
       dsdNativePassthrough: dsdNativePassthrough ?? this.dsdNativePassthrough,
+      honorHiResEnabled: honorHiResEnabled ?? this.honorHiResEnabled,
       skipSilenceEnabled: skipSilenceEnabled ?? this.skipSilenceEnabled,
       skipSilenceThresholdDb:
           skipSilenceThresholdDb ?? this.skipSilenceThresholdDb,
@@ -1033,6 +1040,7 @@ class SettingsNotifier extends AsyncNotifier<AppSettings> {
           ? SideBarExpandDirection.up
           : SideBarExpandDirection.down,
       usbExclusiveOutput: prefs.getBool('usbExclusiveOutput') ?? false,
+      honorHiResEnabled: prefs.getBool('honorHiResEnabled') ?? false,
       bitPerfectOutput: prefs.getBool('bitPerfectOutput') ?? false,
       dsdNativePassthrough: prefs.getBool('dsdNativePassthrough') ?? false,
       skipSilenceEnabled: prefs.getBool('skipSilenceEnabled') ?? false,

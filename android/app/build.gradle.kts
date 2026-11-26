@@ -133,14 +133,19 @@ dependencies {
     // 腕上端应用。宿主服务为华为运动健康，授权弹窗由运动健康承载。
     // 版本号可按官方「版本更新说明」页升级。
     implementation("com.huawei.hms:wearengine:5.0.2.306")
+    // 荣耀 AudioKit：高清音频播放（96~192kHz 无损），经荣耀音频基础服务开关。
+    // 版本号索引见官方「版本信息」页；非荣耀设备 isDeviceSupported=false，零影响。
+    implementation("com.hihonor.mcs:media-audio:1.2.0.301")
 }
 
 // wearengine 仅发布在华为 maven 仓。Flutter Gradle 插件会在 project 级注入
 // 仓库列表（google/mavenCentral/flutter 存储），使 settings 里
 // dependencyResolutionManagement 声明的仓库被整体忽略（PREFER_PROJECT 默认
 // 模式），因此华为仓必须在这里补进 :app 的 project 级列表才能被解析到。
+// 荣耀仓同理（media-audio 仅发布在 developer.hihonor.com/repo）。
 repositories {
     maven { url = uri("https://developer.huawei.com/repo/") }
+    maven { url = uri("https://developer.hihonor.com/repo") }
 }
 
 // 禁用 lint 关键检查 task（避免构建时从 dl.google.com 下载 lint 依赖超时）

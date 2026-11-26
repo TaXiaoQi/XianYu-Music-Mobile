@@ -721,6 +721,12 @@ class MainActivity : AudioServiceActivity() {
         com.xianyumusic.app.watch.WatchLink.register(flutterEngine.dartExecutor.binaryMessenger, this)
         // 蓝牙音频设备连接沿（A2DP）：驱动「自动跟随蓝牙接入」
         BluetoothAudioWatcher.register(flutterEngine.dartExecutor.binaryMessenger, this)
+        // 空间音频状态（标准 Spatializer，API 32+）：播放页徽标展示
+        com.xianyumusic.app.SpatialAudioWatcher.register(
+            flutterEngine.dartExecutor.binaryMessenger, this)
+        // 荣耀高清音频播放（AudioKit 私有 SDK）：设置开关经此下发 enable
+        com.xianyumusic.app.HonorHiResAudio.register(
+            flutterEngine.dartExecutor.binaryMessenger, this)
         // HiCar 桥接（AAR 在位为真实现，缺省为空实现；见 build.gradle.kts 条件编译）
         com.xianyumusic.app.hicar.HiCarBridge.init(this)
         // 系统分享：原生 ACTION_SEND + 普通 startActivity，国产 ROM 才会弹自家分享面板

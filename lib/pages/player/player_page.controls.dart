@@ -251,6 +251,7 @@ class _TitleRow extends ConsumerWidget {
                 const SizedBox(width: 6),
                 _AudioFormatBadge(chain: chain, dense: true),
               ],
+              const _SpatialAudioBadge(),
               const SizedBox(width: 4),
               PressableScale(
                 pressScale: 0.88,
@@ -654,6 +655,45 @@ class _AudioFormatBadge extends StatelessWidget {
           color: color,
           fontFeatures: const [FontFeature.tabularFigures()],
         ),
+      ),
+    );
+  }
+}
+
+/// 空间音频徽标：系统空间音效已开启且切实作用于当前输出路由（耳机）
+/// 时显示（荣耀耳机空间音频即经标准 Spatializer 接口开放，API 32+）。
+/// 扬声器输出 available=false，或用户未在系统设置开启时不展示。
+
+class _SpatialAudioBadge extends ConsumerWidget {
+  const _SpatialAudioBadge();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final spatial = ref.watch(spatialAudioProvider);
+    if (!spatial.active) return const SizedBox.shrink();
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      margin: const EdgeInsets.only(left: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+      decoration: BoxDecoration(
+        color: scheme.primary.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: scheme.primary.withValues(alpha: 0.35)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.graphic_eq_rounded, size: 11, color: scheme.primary),
+          const SizedBox(width: 3),
+          Text(
+            tr('空间音频'),
+            style: TextStyle(
+              fontSize: 10,
+              fontWeight: FontWeight.w600,
+              color: scheme.primary,
+            ),
+          ),
+        ],
       ),
     );
   }

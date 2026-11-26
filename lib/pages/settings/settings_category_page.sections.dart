@@ -985,6 +985,22 @@ extension _SettingsCategoryPageSections on _SettingsCategoryPageState {
               enabled: !PlatformCaps.isOhos,
               onChanged: (v) => n.setDsdNativePassthrough(v),
             ),
+            // 荣耀高清音频播放：仅安卓且荣耀设备支持（isDeviceSupported +
+            // 能力服务在列）时展示；非荣耀/未注册设备原生探测为不支持，隐藏
+            if (PlatformCaps.isAndroid &&
+                ref.watch(honorHiResProvider.select((st) => st.available)))
+              _switchTile(
+                context,
+                icon: Icons.high_quality,
+                title: tr('高清音频播放（荣耀）'),
+                subtitle: tr(
+                  '荣耀 AudioKit：开启后支持 96~192kHz 采样率无损播放；仅荣耀设备生效，断连自动重连',
+                ),
+                value: s?.honorHiResEnabled ?? false,
+                onChanged: (v) => ref
+                    .read(honorHiResProvider.notifier)
+                    .setEnabledFromUi(v),
+              ),
           ],
           // iOS 说明条：替代安卓/鸿蒙的独占簇，管理用户预期（Apple Music 路线）
           if (PlatformCaps.isIOS)

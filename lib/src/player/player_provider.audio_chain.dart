@@ -427,6 +427,7 @@ extension PlayerNotifierAudioChain on PlayerNotifier {
     _stopExclusivePolling();
     // 管线启动成功（独占/共享均走这里）：记录归属纪元，供轮询甄别过期事件
     _pipelineEpoch = _playEpoch;
+    _exclusiveLastPos = -1;
     // 新会话的管线侧配置是默认值：把交叉时长补上（默认关 → 0）
     final s = _ref.read(settingsProvider).valueOrNull;
     _pushCrossfade(s?.crossfadeEnabled ?? false, s?.crossfadeSeconds ?? 5);
@@ -481,6 +482,13 @@ extension PlayerNotifierAudioChain on PlayerNotifier {
   Future<void> _pollExclusiveInner() async {
     try {
       final pos = await getUsbExclusivePositionSecs();
+      // 位置跳变合理性：正常播放 250ms 内 pos 前进 ≤ ~1s。恢复播放瞬间
+      // 剩余解码缓冲被一次性放行时 pos 会跳到整曲长度（见 _exclusiveLastPos
+      // 注释），此时不能按曲终推进队列。seek 会主动刷新基准值不受影响。
+      final prevPos = _exclusiveLastPos;
+      _exclusiveLastPos = pos;
+      final plausiblePos =
+          prevPos < 0 || pos - prevPos < 30;
       state = state.copyWith(position: pos);
       _syncToSystemMediaSession();
       _persistPositionDebounced();
@@ -528,14 +536,16 @@ extension PlayerNotifierAudioChain on PlayerNotifier {
         final lastErr = (info['lastError'] as String?)?.trim() ?? '';
         AppLog.warn('play',
             '[dsp] 轮询发现 active=false pos=${pos.toStringAsFixed(1)} lastError=$lastErr');
-        if (dur > 0 && pos >= dur - 0.3) {
+        if (dur > 0 && pos >= dur - 0.3 && plausiblePos) {
           await _onExclusiveTrackEnd();
         } else {
-          await _onExclusiveDisconnect();
+          // 跳变不合理时用 prevPos（污染前最后正常位置）续播
+          await _onExclusiveDisconnect(
+              startAtSecs: plausiblePos ? null : prevPos);
         }
         return;
       }
-      if (dur > 0 && pos >= dur - 0.3) {
+      if (dur > 0 && pos >= dur - 0.3 && plausiblePos) {
         // 同上：新 _playAt 接管期间旧管线还活着，此时不能按曲终推进队列
         if (_pipelineEpoch != _playEpoch) return;
         await _onExclusiveTrackEnd();
@@ -548,7 +558,7 @@ extension PlayerNotifierAudioChain on PlayerNotifier {
     }
   }
 
-  Future<void> _onExclusiveDisconnect() async {
+  Future<void> _onExclusiveDisconnect({double? startAtSecs}) async {
     final epoch = _playEpoch;
     final cur = state.current;
     statsReporter.flush(state);
@@ -561,7 +571,12 @@ extension PlayerNotifierAudioChain on PlayerNotifier {
     if (epoch != _playEpoch) return;
     _dspSkipNextStart = true;
     if (cur == null) return;
-    await _playAt(state.queueIndex);
+    // 位置跳变不合理（恢复瞬间缓冲整段放行）时轮询已把 state.position 污染
+    // 成整曲长度，重播须回到最后正常位置续播，而不是从曲头重来
+    final resumePos = (startAtSecs != null && startAtSecs > 0.5)
+        ? startAtSecs
+        : 0.0;
+    await _playAt(state.queueIndex, startAtSecs: resumePos);
   }
 
   Future<void> _onExclusiveTrackEnd() async {
