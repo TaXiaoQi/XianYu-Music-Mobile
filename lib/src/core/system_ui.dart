@@ -1,3 +1,6 @@
+import 'dart:io' show Platform;
+
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -48,13 +51,18 @@ final androidSdkIntProvider = FutureProvider<int>(
 );
 
 /// 底部 chrome（悬浮底栏/固定底栏胶囊/mini 条/播放页控制区）相对屏幕底缘
-/// 的下沉量。手势条与 iOS Home 横条按惯例对安全区打 30% 折（留出上沿
-/// 间隙、两端下沉量一致）；三大键导航条（AOSP 48dp，按键直接绘制在
-/// inset 带内，ROM 自定义 navigation_mode 值不可靠）必须整条让出，
+/// 的下沉量。安卓手势条整条让出（2026-11-26 用户定稿）：手势区条带垫
+/// 全部不铺，小白条直接压在页面内容上（与播放页透明融合同构），底部
+/// chrome 抬到手势带上方完全避让；三大键导航条（AOSP 48dp，按键直接
+/// 绘制在 inset 带内，ROM 自定义 navigation_mode 值不可靠）维持整条让出，
 /// 否则胶囊叠在三大键上（Android 12 三键实测）。手势条 inset ≤32dp，
 /// ≥40dp 即判三键；模式切换时 inset 变化经 MediaQuery 自然驱动重建。
-double chromeBottomSink(double safeBottom) =>
-    safeBottom >= 40 ? safeBottom : safeBottom * 0.3;
+/// iOS Home 横条维持惯例 30% 折（留出上沿间隙、两端下沉量一致）。
+double chromeBottomSink(double safeBottom) {
+  if (safeBottom >= 40) return safeBottom;
+  if (kIsWeb || !Platform.isAndroid) return safeBottom * 0.3;
+  return safeBottom;
+}
 
 /// 相对 30% 折扣基线的抬升差：页面底部预留（navBarInsetProvider）等
 /// 以折扣基线为口径的常量，在三键导航下需补差，避免内容钻进抬升后的

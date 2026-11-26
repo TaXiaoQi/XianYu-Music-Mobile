@@ -535,7 +535,9 @@ class _XianYuAppState extends ConsumerState<XianYuApp> with WidgetsBindingObserv
                   )) ==
                   NavBarPosition.side;
               final navPadWallpaper = wallpaperGlassActive(ref);
-              // 新安卓（API 35+）三键区条带双轨：
+              // 新安卓（API 35+）三键区条带双轨（仅三键导航，手势条区不
+              // 垫：透明融合露出页面内容，小白条直接压在内容上——与播
+              // 放页同构，2026-11-26 用户定稿）：
               // 玻璃垫（PlayerNavigatorHost 之前槽位）——毛玻璃开时与
               // 底栏同一份 fill/sigma/共享 backdrop 组，材质随底栏，固
               // 定与悬浮底栏均适用；播放页 Navigator 在其上保持沉浸不
@@ -548,7 +550,9 @@ class _XianYuAppState extends ConsumerState<XianYuApp> with WidgetsBindingObserv
               // 故根因）
               final stripSdkNew = navPadSdk >= 35 &&
                   !ref.watch(isLandscapeProvider) &&
-                  navPadSafeBottom > 0;
+                  // ≥40dp 才是三键带（chromeBottomSink 同判据）；手势条区
+                  // （小 inset）不垫，透明融合
+                  navPadSafeBottom >= 40;
               final (barFill, _) =
                   fixedNavBarSurfaceFill(context, ref);
               // 玻璃垫按「材质开启」口径（毛玻璃或液态任一开，性能优先
@@ -576,7 +580,8 @@ class _XianYuAppState extends ConsumerState<XianYuApp> with WidgetsBindingObserv
                   !ref.watch(isLandscapeProvider) &&
                   !navPadSide &&
                   (navPadFloating || navPadHidden) &&
-                  navPadSafeBottom > 0;
+                  // 同 stripSdkNew：仅三键带，手势条区透明融合不垫
+                  navPadSafeBottom >= 40;
               final Color? navBlockColor;
               if (!stripSdkNew || navPadWallpaper || frostStripShow) {
                 navBlockColor = null;
