@@ -29,6 +29,11 @@
 -keep class com.huawei.hmf.tasks.** { *; }
 -dontwarn com.huawei.hmf.tasks.**
 
+# 荣耀 AudioKit（media-audio）：服务回调经 Binder 跨进程派发，
+# 官方 proguard.txt 要求整体 keep（同 wearengine 先例）
+-keep class com.hihonor.** { *; }
+-dontwarn com.hihonor.**
+
 # Kotlin 标准库整体保名：本 app 有多处按「原始名」加载 Kotlin 桥接类的路径
 # （shared_preferences_android ≥2.5 的 jnigen 经 JNI 反射调 suspend 方法——上游
 # 未带 consumer proguard 规则、华为 wearengine SDK 内部协程、自定义 channel 的

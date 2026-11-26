@@ -240,6 +240,7 @@ class AppBackupService {
     'navBarPosition': s.navBarPosition.name,
     'sideBarExpandDirection': s.sideBarExpandDirection.name,
     'usbExclusiveOutput': s.usbExclusiveOutput,
+    'honorHiResEnabled': s.honorHiResEnabled,
     'autoResumeAfterInterruption': s.autoResumeAfterInterruption,
     'showRealQualitySizes': s.showRealQualitySizes,
   };
@@ -543,6 +544,7 @@ class AppBackupService {
           ? SideBarExpandDirection.down
           : null,
       usbExclusiveOutput: asBool('usbExclusiveOutput'),
+      honorHiResEnabled: asBool('honorHiResEnabled'),
       autoResumeAfterInterruption: asBool('autoResumeAfterInterruption'),
       showRealQualitySizes: asBool('showRealQualitySizes'),
     );

@@ -32,6 +32,7 @@ import '../../src/lyrics/lyric_model.dart';
 import '../../src/lyrics/lyrics_repository.dart';
 import '../../src/player/online_quality_probe.dart';
 import '../../src/player/player_provider.dart';
+import '../../src/player/spatial_audio.dart';
 import '../../src/player/sleep_timer.dart';
 import '../../src/player/sleep_timer_sheet.dart';
 import '../../src/rust/api.dart';
@@ -1626,11 +1627,22 @@ class _TraditionalPlayerLayoutState
                     ),
                   ),
                 ],
-                if (chain.known) ...[
+                if (chain.known ||
+                    ref.watch(
+                      spatialAudioProvider.select((s) => s.active),
+                    )) ...[
                   const SizedBox(height: 7),
                   Align(
                     alignment: Alignment.centerLeft,
-                    child: _AudioFormatBadge(chain: chain, dense: true),
+                    child: Wrap(
+                      spacing: 6,
+                      runSpacing: 4,
+                      children: [
+                        if (chain.known)
+                          _AudioFormatBadge(chain: chain, dense: true),
+                        const _SpatialAudioBadge(),
+                      ],
+                    ),
                   ),
                 ],
               ],
