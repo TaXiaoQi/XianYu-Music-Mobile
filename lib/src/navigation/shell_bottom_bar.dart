@@ -69,8 +69,9 @@ class _FixedNavBar extends ConsumerWidget {
       ref.watch(settingsProvider.select((s) => s.valueOrNull?.hapticStrength)),
     );
 
-    // 与悬浮底栏同款下沉：手势区安全区打 30% 折 + 8px 边距，玻璃填充
-    // 仍铺到屏幕底，胶囊位置两端一致；三键导航条不打折，整条让出按键带
+    // 与悬浮底栏同款下沉：安卓手势条整条让出（小白条区透明融合，与
+    // 播放页同构）+ 8px 边距，玻璃填充仍铺到屏幕底；iOS Home 横条打
+    // 30% 折；三键导航条整条让出按键带
     final safeBottom = MediaQuery.paddingOf(context).bottom;
     final bar = Padding(
       padding: EdgeInsets.only(bottom: 8 + chromeBottomSink(safeBottom)),

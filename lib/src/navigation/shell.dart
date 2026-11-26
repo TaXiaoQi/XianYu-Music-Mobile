@@ -1421,9 +1421,10 @@ class _ShellScaffoldState extends ConsumerState<_ShellScaffold>
             Positioned(
               left: 12,
               right: 12,
-              // 自定义边距 8 + 安全区折扣：iOS 约 18px，留出 Home 横条
-              // 上沿间隙；安卓手势区同样打折。三键导航条不打折（按键
-              // 绘制在 inset 带内），整条让出，避免胶囊叠在三大键上
+              // 自定义边距 8 + 安全区下沉：安卓手势条/三键整条让出（小白
+              // 条区透明融合露出页面内容，与播放页同构）；iOS Home 横条
+              // 约 18px 打折留出上沿间隙。三键导航条整条让出（按键绘制
+              // 在 inset 带内），避免胶囊叠在三大键上
               bottom: 8 + chromeBottomSink(safeBottom),
               child: AnimatedOpacity(
                 duration: const Duration(milliseconds: 240),
