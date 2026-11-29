@@ -31,6 +31,7 @@ object SpatialAudioWatcher {
     private var appContext: Context? = null
     private var sink: EventChannel.EventSink? = null
     private var listener: Spatializer.OnSpatializerStateChangedListener? = null
+    private var headTrackerListener: Any? = null
 
     fun register(messenger: BinaryMessenger, context: Context) {
         appContext = context.applicationContext
@@ -56,7 +57,10 @@ object SpatialAudioWatcher {
 
     private fun state(): Map<String, Any> {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S_V2) {
-            return mapOf("supported" to false, "available" to false, "enabled" to false)
+            return mapOf(
+                "supported" to false, "available" to false,
+                "enabled" to false, "headTracker" to false,
+            )
         }
         return spatializerState()
     }
@@ -66,21 +70,39 @@ object SpatialAudioWatcher {
     private fun spatializerState(): Map<String, Any> {
         val am = appContext
             ?.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
-            ?: return mapOf("supported" to false, "available" to false, "enabled" to false)
+            ?: return mapOf(
+                "supported" to false, "available" to false,
+                "enabled" to false, "headTracker" to false,
+            )
         val sp = am.spatializer
         // 平台支持性判定：immersiveAudioLevel 为 NONE 即不支持空间化
         // （trunk-stable SDK 的 AudioManager 无 isSpatializerSupported()，
         // 用此等价判据兼容所有 compileSdk）
         val supported =
             sp.immersiveAudioLevel != Spatializer.SPATIALIZER_IMMERSIVE_LEVEL_NONE
-        return if (!supported) {
-            mapOf("supported" to false, "available" to false, "enabled" to false)
-        } else {
-            mapOf(
-                "supported" to true,
-                "available" to sp.isAvailable,
-                "enabled" to sp.isEnabled,
+        if (!supported) {
+            return mapOf(
+                "supported" to false, "available" to false,
+                "enabled" to false, "headTracker" to false,
             )
+        }
+        return mapOf(
+            "supported" to true,
+            "available" to sp.isAvailable,
+            "enabled" to sp.isEnabled,
+            "headTracker" to headTrackerActive(sp),
+        )
+    }
+
+    /** 头部追踪：API 33+ 公开接口 isHeadTrackerAvailable（头追传感器在位且系统
+     *  已开启；isHeadTrackerSupported/Enabled 为 SystemApi，公开 SDK jar 无此
+     *  方法）。设备无该能力或未开启均为 false，NoSuchMethodError 全兜底。 */
+    private fun headTrackerActive(sp: Spatializer): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return false
+        return try {
+            sp.isHeadTrackerAvailable
+        } catch (_: Throwable) {
+            false
         }
     }
 
@@ -103,6 +125,25 @@ object SpatialAudioWatcher {
         }
         listener = l
         am.spatializer.addOnSpatializerStateChangedListener({ it.run() }, l)
+        ensureHeadTrackerListener(am.spatializer)
+    }
+
+    /** 头追可用性监听（API 33+）：设备接上/移除头追传感器或系统开关变化即重推。 */
+    private fun ensureHeadTrackerListener(sp: Spatializer) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        if (headTrackerListener != null) return
+        try {
+            val hl = object : Spatializer.OnHeadTrackerAvailableListener {
+                override fun onHeadTrackerAvailableChanged(spat: Spatializer, available: Boolean) {
+                    emitCurrent()
+                }
+            }
+            sp.addOnHeadTrackerAvailableListener({ it.run() }, hl)
+            headTrackerListener = hl
+        } catch (_: Throwable) {
+            // 个别 ROM 裁剪了该监听 API：头追状态仅随空间化状态变化时刷新
+            headTrackerListener = null
+        }
     }
 
     private fun removeListener() {
@@ -110,9 +151,21 @@ object SpatialAudioWatcher {
         val am = appContext
             ?.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
             ?: return
-        val l = listener ?: return
+        val l = listener
         listener = null
-        runCatching { am.spatializer.removeOnSpatializerStateChangedListener(l) }
+        if (l != null) {
+            runCatching { am.spatializer.removeOnSpatializerStateChangedListener(l) }
+        }
+        val hl = headTrackerListener
+        headTrackerListener = null
+        if (hl != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            try {
+                am.spatializer.removeOnHeadTrackerAvailableListener(
+                    hl as Spatializer.OnHeadTrackerAvailableListener
+                )
+            } catch (_: Throwable) {
+            }
+        }
     }
 
     private fun emitCurrent() {
