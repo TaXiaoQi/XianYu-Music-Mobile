@@ -33,6 +33,7 @@ import '../../src/lyrics/lyrics_repository.dart';
 import '../../src/player/online_quality_probe.dart';
 import '../../src/player/player_provider.dart';
 import '../../src/player/spatial_audio.dart';
+import '../../src/player/audio_device_service.dart';
 import '../../src/player/sleep_timer.dart';
 import '../../src/player/sleep_timer_sheet.dart';
 import '../../src/rust/api.dart';

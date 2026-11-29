@@ -108,6 +108,7 @@ class SettingsStore {
         next.sideBarExpandDirection.name,
       ),
       prefs.setBool('usbExclusiveOutput', next.usbExclusiveOutput),
+      prefs.setBool('dspEngineEnabled', next.dspEngineEnabled),
       prefs.setBool('bitPerfectOutput', next.bitPerfectOutput),
       prefs.setBool('dsdNativePassthrough', next.dsdNativePassthrough),
       prefs.setBool('honorHiResEnabled', next.honorHiResEnabled),
@@ -508,6 +509,10 @@ extension SettingsNotifierMethods on SettingsNotifier {
       _settingsStore.update((s) => s.copyWith(sideBarExpandDirection: dir));
   Future<void> setUsbExclusiveOutput(bool v) =>
       _settingsStore.update((s) => s.copyWith(usbExclusiveOutput: v));
+
+  /// 音效引擎总开关：关闭后当前曲目保进度回退系统播放器，开启则重新接管。
+  Future<void> setDspEngineEnabled(bool v) =>
+      _settingsStore.update((s) => s.copyWith(dspEngineEnabled: v));
 
   Future<void> setAutoResumeAfterInterruption(bool v) =>
       _settingsStore.update((s) => s.copyWith(autoResumeAfterInterruption: v));

@@ -283,6 +283,7 @@ class AppSettings {
     this.landscapeTransitionEnabled = true,
     this.sideBarExpandDirection = SideBarExpandDirection.down,
     this.usbExclusiveOutput = false,
+    this.dspEngineEnabled = true,
     this.bitPerfectOutput = false,
     this.dsdNativePassthrough = false,
     this.honorHiResEnabled = false,
@@ -460,6 +461,10 @@ class AppSettings {
   final SideBarExpandDirection sideBarExpandDirection;
 
   final bool usbExclusiveOutput;
+
+  /// 音效引擎总开关（Rust DSP 管线）：false 时播放走系统播放器（ExoPlayer），
+  /// 响度归一/EQ/音效/变速变调/混响全部旁通。默认开。
+  final bool dspEngineEnabled;
 
   final bool bitPerfectOutput;
 
@@ -677,6 +682,7 @@ class AppSettings {
     bool? landscapeTransitionEnabled,
     SideBarExpandDirection? sideBarExpandDirection,
     bool? usbExclusiveOutput,
+    bool? dspEngineEnabled,
     bool? bitPerfectOutput,
     bool? dsdNativePassthrough,
     bool? honorHiResEnabled,
@@ -823,6 +829,7 @@ class AppSettings {
       sideBarExpandDirection:
           sideBarExpandDirection ?? this.sideBarExpandDirection,
       usbExclusiveOutput: usbExclusiveOutput ?? this.usbExclusiveOutput,
+      dspEngineEnabled: dspEngineEnabled ?? this.dspEngineEnabled,
       bitPerfectOutput: bitPerfectOutput ?? this.bitPerfectOutput,
       dsdNativePassthrough: dsdNativePassthrough ?? this.dsdNativePassthrough,
       honorHiResEnabled: honorHiResEnabled ?? this.honorHiResEnabled,
@@ -1040,6 +1047,7 @@ class SettingsNotifier extends AsyncNotifier<AppSettings> {
           ? SideBarExpandDirection.up
           : SideBarExpandDirection.down,
       usbExclusiveOutput: prefs.getBool('usbExclusiveOutput') ?? false,
+      dspEngineEnabled: prefs.getBool('dspEngineEnabled') ?? true,
       honorHiResEnabled: prefs.getBool('honorHiResEnabled') ?? false,
       bitPerfectOutput: prefs.getBool('bitPerfectOutput') ?? false,
       dsdNativePassthrough: prefs.getBool('dsdNativePassthrough') ?? false,
