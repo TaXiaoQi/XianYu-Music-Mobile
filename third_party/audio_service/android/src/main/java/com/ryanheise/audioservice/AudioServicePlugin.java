@@ -109,6 +109,21 @@ public class AudioServicePlugin implements FlutterPlugin, ActivityAware {
             flutterEngine.getNavigationChannel().setInitialRoute(initialRoute);
             flutterEngine.getDartExecutor().executeDartEntrypoint(DartExecutor.DartEntrypoint.createDefault());
             FlutterEngineCache.getInstance().put(flutterEngineId, flutterEngine);
+            // 背景引擎重跑完整 main()，其 provider 树同样会调用业务桥
+            // （输出设备枚举等），但不会走 Activity.configureFlutterEngine，
+            // 需在此补挂（AudioDeviceWatcher 内部按引擎多路注册）。
+            // 反射调用：本模块依赖不到 :app 的类，宿主缺失时静默跳过。
+            try {
+                Class.forName("com.xianyumusic.app.AudioDeviceWatcher")
+                    .getMethod("register",
+                        io.flutter.plugin.common.BinaryMessenger.class,
+                        android.content.Context.class)
+                    .invoke(null,
+                        flutterEngine.getDartExecutor().getBinaryMessenger(),
+                        context.getApplicationContext());
+            } catch (Throwable t) {
+                // 桥缺失（其他宿主/老版本）时静默跳过
+            }
         }
         return flutterEngine;
     }
