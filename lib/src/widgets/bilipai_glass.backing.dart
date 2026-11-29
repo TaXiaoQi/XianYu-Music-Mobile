@@ -1,8 +1,5 @@
 part of 'bilipai_glass.dart';
 
-// 诊断节流：live 路径打印间隔（id -> 上次打印毫秒）
-final Map<int, int> _liveDiagLast = <int, int>{};
-
 class _LiquidBacking extends SingleChildRenderObjectWidget {
   const _LiquidBacking({
     required this.shader,
@@ -553,13 +550,6 @@ class RenderLiquidBacking extends RenderBox {
     final globalPos =
         (staticOrigin ?? localToGlobal(Offset.zero)) -
             (region?.topLeft ?? Offset.zero);
-    if (kDebugMode) {
-      debugPrint(
-        '[XYGlassDiag] chromeFrame id=${identityHashCode(this)} '
-        'staticOrigin=$staticOrigin live=${localToGlobal(Offset.zero)} '
-        'region=${region?.topLeft} size=$size dpr=$dpr',
-      );
-    }
     final src = Rect.fromLTWH(
       globalPos.dx * dpr,
       globalPos.dy * dpr,
@@ -578,6 +568,7 @@ class RenderLiquidBacking extends RenderBox {
     canvas.save();
     canvas.clipPath(
       squircleGlassPath(offset & size, _radius, radiusScale: 1),
+      doAntiAlias: true,
     );
     canvas.drawImageRect(
       image,
@@ -617,8 +608,11 @@ class RenderLiquidBacking extends RenderBox {
     final rect = offset & size;
     final canvas = context.canvas;
     canvas.save();
+    // doAntiAlias: clipPath 默认关闭 AA，玻璃边在曲线上留下 2-3px 硬阶梯
+    // （真机放大实测「连续曲率分辨率不够」）——玻璃曲线路径必须 AA 裁剪
     canvas.clipPath(Path()
-      ..addRRect(RRect.fromRectAndRadius(rect, Radius.circular(_radius))));
+      ..addRRect(RRect.fromRectAndRadius(rect, Radius.circular(_radius))),
+        doAntiAlias: true);
     canvas.drawImageRect(
       image,
       Rect.fromLTWH(
@@ -676,19 +670,6 @@ class RenderLiquidBacking extends RenderBox {
     final screen = _screenSize;
 
     final globalPos = localToGlobal(Offset.zero);
-    if (kDebugMode) {
-      final now = DateTime.now().millisecondsSinceEpoch;
-      final last = _liveDiagLast[identityHashCode(this)] ?? 0;
-      if (now - last > 3000) {
-        _liveDiagLast[identityHashCode(this)] = now;
-        debugPrint(
-          '[XYGlassDiag] live id=${identityHashCode(this)} '
-          'origin=$globalPos size=$size screen=$_screenSize '
-          'dpr=$_devicePixelRatio viewDpr=$_viewDpr '
-          'scroll=${globalScrollOffset.value}',
-        );
-      }
-    }
     // 采样原点用真实视图 dpr：localToGlobal 已包含 FittedBox 缩放，
     // backdrop 纹理是真实物理分辨率——用缩放 dpr 会双重缩放，偏移随
     // 坐标距离线性放大

@@ -290,12 +290,6 @@ Future<void> _capture() async {
     for (final face in _chromeFaceOrigins.keys.toList()) {
       _chromeFaceOrigins[face] = face.localToGlobal(Offset.zero);
     }
-    if (kDebugMode) {
-      debugPrint(
-        '[XYGlassDiag] capture region=${region?.topLeft} boxSize=${box.size} '
-        'dpr=$dpr origins=${_chromeFaceOrigins.values.toList()}',
-      );
-    }
     final old = chromeGlassFrame.value;
     chromeGlassFrame.value = ChromeGlassFrame(
       image: img,
