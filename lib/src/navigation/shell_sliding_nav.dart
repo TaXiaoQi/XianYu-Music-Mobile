@@ -1,6 +1,5 @@
 part of 'shell.dart';
 
-
 /// 顶层水滴快照：_SlidingNavBottom 每帧写入，NavDropletOverlay 消费渲染
 
 class NavDropletSnapshot {
@@ -49,7 +48,6 @@ class NavDropletSnapshot {
   final double barHeight;
 }
 
-
 final ValueNotifier<NavDropletSnapshot?> navDropletSnapshot = ValueNotifier(
   null,
 );
@@ -86,6 +84,13 @@ const Tolerance kNavDropletTolerance = Tolerance(
   distance: 0.01,
   velocity: 0.06,
 );
+
+/// 透镜内栏带判定缘内缩（逻辑像素，2026-11-27 用户「透镜下的条小一点，
+/// 衔接自然点」定稿）：传给 LiveLiquidSurface.barTop/barBottom 时上下缘
+/// 各收 4px，透镜内白带从整条栏高收窄成中央细带、缘区改读页面原始内容。
+/// 槽 36/42 仅 shader lensTap 的 band 判定消费，不改几何栏体 s.barTop
+/// 本义，裁剪 rect 与色散 gapBand 均不受影响
+const double kLensBarBandInset = 4.0;
 
 /// 顶层水滴 overlay 宿主：挂在 app.dart builder Stack 中 mini 播放条之上。
 /// 底栏指示水滴独立于底栏树渲染——长按放大可鼓出栏缘、覆盖并折射上方
@@ -158,125 +163,122 @@ class _NavDropletOverlayState extends ConsumerState<NavDropletOverlay> {
                         alignment: Alignment.center,
                         transform: Matrix4.identity()..setEntry(0, 1, s.shear),
                         child: ClipRRect(
-                                // 胶囊水滴（BiliPai LiquidIndicator 同构）：
-                                // 圆角 = rect 高/2 成 stadium，契合底栏
-                                borderRadius: BorderRadius.circular(
-                                  s.rect.height / 2,
+                          // 胶囊水滴（BiliPai LiquidIndicator 同构）：
+                          // 圆角 = rect 高/2 成 stadium，契合底栏
+                          borderRadius: BorderRadius.circular(
+                            s.rect.height / 2,
+                          ),
+                          clipBehavior: Clip.antiAlias,
+                          child: Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              // 整圆水滴透镜（对齐 BiliPai LiquidIndicator
+                              // 单一渲染者架构）：overlay 位于 mini 播放条
+                              // 之上，其 backdrop = 页面 + 底栏完整渲染
+                              // 结果（combinedBackdrop 的 Flutter 等价物
+                              // ——底栏此时不再开透镜，见
+                              // shell_bottom_bar._liquidGlass）。shader
+                              // 走水滴分支：blur 后的合成面 + tint
+                              // = B 站「白色玻璃面」，捕获纹理合成锐利
+                              // 放大图标，边带折射 + 7 谱色散全量生效。
+                              // tint 动态反色（BiliPai 空闲水滴面
+                              // Shadow/Highlight 同构）：按水滴圆心处
+                              // 实时折射内容亮度选黑/白 10%——纯色
+                              // 白底上白 tint 水滴完全隐形（用户截图
+                              // 否决），壁纸/暗色页面同理自适应。
+                              // backgroundColor 仅作 shader 不可用
+                              // 时的纯 blur 兜底 tint；壳路径折射/
+                              // 放大全关（edgeAmount/depthEffect/chroma
+                              // 归零），避免与水滴分支双重作用
+                              LiveLiquidSurface(
+                                radius: s.radius,
+                                // 玻璃几何直传（与 Positioned.fromRect
+                                // 同一 rect）：透镜 SDF 与裁剪 stadium
+                                // 逐帧严格同源。实测路径（localToGlobal
+                                // 在 build 期只能拿到上一帧 layout 位置）
+                                // 快速甩页时落后 1 帧，裁剪内漏出壳层
+                                // 玻璃兜底面 = 白月牙残影（真机截图）
+                                screenRect: s.rect,
+                                refract: 0,
+                                chroma: 0,
+                                // 水滴预模糊 0（BiliPai 透镜清晰
+                                // 同构）：镜面采样原始合成结果，
+                                // 此前 2.5σ 经按压放大 1.39× 变
+                                // ≈3.5σ 显糊（用户截图「怎么这么
+                                // 糊」）。玻璃感由 tint/阴影承担
+                                blurSigma: 0,
+                                backgroundColor: bilipaiGlassTint(
+                                  s.isDark,
+                                  LiquidGlassQuality.medium,
                                 ),
-                                clipBehavior: Clip.antiAlias,
-                                child: Stack(
-                                  fit: StackFit.expand,
-                                  children: [
-                                    // 整圆水滴透镜（对齐 BiliPai LiquidIndicator
-                                    // 单一渲染者架构）：overlay 位于 mini 播放条
-                                    // 之上，其 backdrop = 页面 + 底栏完整渲染
-                                    // 结果（combinedBackdrop 的 Flutter 等价物
-                                    // ——底栏此时不再开透镜，见
-                                    // shell_bottom_bar._liquidGlass）。shader
-                                    // 走水滴分支：blur 后的合成面 + tint
-                                    // = B 站「白色玻璃面」，捕获纹理合成锐利
-                                    // 放大图标，边带折射 + 7 谱色散全量生效。
-                                    // tint 动态反色（BiliPai 空闲水滴面
-                                    // Shadow/Highlight 同构）：按水滴圆心处
-                                    // 实时折射内容亮度选黑/白 10%——纯色
-                                    // 白底上白 tint 水滴完全隐形（用户截图
-                                    // 否决），壁纸/暗色页面同理自适应。
-                                    // backgroundColor 仅作 shader 不可用
-                                    // 时的纯 blur 兜底 tint；壳路径折射/
-                                    // 放大全关（edgeAmount/depthEffect/chroma
-                                    // 归零），避免与水滴分支双重作用
-                                    LiveLiquidSurface(
-                                      radius: s.radius,
-                                      // 玻璃几何直传（与 Positioned.fromRect
-                                      // 同一 rect）：透镜 SDF 与裁剪 stadium
-                                      // 逐帧严格同源。实测路径（localToGlobal
-                                      // 在 build 期只能拿到上一帧 layout 位置）
-                                      // 快速甩页时落后 1 帧，裁剪内漏出壳层
-                                      // 玻璃兜底面 = 白月牙残影（真机截图）
-                                      screenRect: s.rect,
-                                      refract: 0,
-                                      chroma: 0,
-                                      // 水滴预模糊 0（BiliPai 透镜清晰
-                                      // 同构）：镜面采样原始合成结果，
-                                      // 此前 2.5σ 经按压放大 1.39× 变
-                                      // ≈3.5σ 显糊（用户截图「怎么这么
-                                      // 糊」）。玻璃感由 tint/阴影承担
-                                      blurSigma: 0,
-                                      backgroundColor: bilipaiGlassTint(
-                                        s.isDark,
-                                        LiquidGlassQuality.medium,
-                                      ),
-                                      tintInvert: true,
-                                      // 栏顶/栏底 y（槽 36/42）：独立透镜
-                                      // 「完整区域画面」归属判据——压缩
-                                      // 采样坐标落在栏上下缘之间读栏面
-                                      //（缩小的底栏），缘外读缩栏露出的
-                                      // 上下原始内容（BiliPai
-                                      // combinedBackdrop 等效观感）
-                                      barTop: s.barTop,
-                                      barBottom: s.barTop + s.barHeight,
-                                      specular: 0.12,
-                                      edgeAmount: 0,
-                                      saturation: 1.5,
-                                      depthEffect: 0,
-                                      droplet: true,
-                                      // 静息与按压同一管线：图标恒 1:1 清晰
-                                      // 原位合成（BiliPai 现行同构，永不
-                                      // 随透镜弯折）；按压渐强折射场+高光
-                                      dropletDepth: s.liquid
-                                          ? s.depth.clamp(0.0, 1.0)
-                                          : 0.0,
-                                      dropletBand: s.band,
-                                      dropletRefract: s.refract,
-                                      // 色散下限 0.5：栏面为均匀白底，色散
-                                      // 只在外溢月牙带可读，档位值（0.25）
-                                      // 幅度太小读不出彩虹
-                                      dropletChroma: math.max(0.5, s.chroma),
-                                      // 色散外溢带（BiliPai
-                                      // chromaticEdgeBand）：水滴超出栏缘的
-                                      // 溢出量，彩虹只画上下缘外溢月牙带；
-                                      // 未溢出（静息）为 0=无色散
-                                      dropletGapBand: math.max(
-                                        0.0,
-                                        s.radius - s.barHeight / 2,
-                                      ),
-                                      iconImage: navDropletTabTexture.value?.image,
-                                      iconOrigin:
-                                          navDropletTabTexture.value?.rect
-                                              .topLeft ??
-                                          Offset.zero,
-                                      iconSize:
-                                          navDropletTabTexture.value?.rect.size ??
-                                          Size.zero,
-                                      // 页面原始内容捕获纹理（采样器 2）：
-                                      // 按压态透镜折射原始页面内容
-                                      //（BiliPai materialBackdrop 等价物）；
-                                      // null 时 shader 退回玻璃面分支
-                                      pageImage:
-                                          navDropletPageTexture.value?.image,
-                                      pageOrigin:
-                                          navDropletPageTexture.value?.rect
-                                              .topLeft ??
-                                          Offset.zero,
-                                      pageSize:
-                                          navDropletPageTexture.value?.rect
-                                              .size ??
-                                          Size.zero,
-                                      child: const SizedBox.expand(),
-                                    ),
-                                    // 阴影已删（用户反馈：放大水滴带阴影）：
-                                    // 黑 tint 厚度阴影是「烟熏圆」观感的来源，
-                                    // 通透透镜只留中心高光与顶部透光
-                                    CustomPaint(
-                                      painter: _DropletEdgePainter(
-                                        s.press,
-                                        s.isDark,
-                                        thicknessShadow: false,
-                                      ),
-                                    ),
-                                  ],
+                                tintInvert: true,
+                                // 栏顶/栏底 y（槽 36/42）：独立透镜
+                                // 「完整区域画面」归属判据——压缩
+                                // 采样坐标落在栏上下缘之间读栏面
+                                //（缩小的底栏），缘外读缩栏露出的
+                                // 上下原始内容（BiliPai
+                                // combinedBackdrop 等效观感）
+                                // 上下缘各内缩 kLensBarBandInset：
+                                // 白带收窄成中央细带，配合 shader
+                                // ±6 物理像素羽化柔和衔接（见
+                                // kLensBarBandInset 文档）
+                                barTop: s.barTop + kLensBarBandInset,
+                                barBottom:
+                                    s.barTop + s.barHeight - kLensBarBandInset,
+                                specular: 0.12,
+                                edgeAmount: 0,
+                                saturation: 1.5,
+                                depthEffect: 0,
+                                droplet: true,
+                                // 静息与按压同一管线：图标恒 1:1 清晰
+                                // 原位合成（BiliPai 现行同构，永不
+                                // 随透镜弯折）；按压渐强折射场+高光
+                                dropletDepth: s.liquid
+                                    ? s.depth.clamp(0.0, 1.0)
+                                    : 0.0,
+                                dropletBand: s.band,
+                                dropletRefract: s.refract,
+                                // 色散下限 0.5：栏面为均匀白底，色散
+                                // 只在外溢月牙带可读，档位值（0.25）
+                                // 幅度太小读不出彩虹
+                                dropletChroma: math.max(0.5, s.chroma),
+                                // 色散外溢带（BiliPai
+                                // chromaticEdgeBand）：水滴超出栏缘的
+                                // 溢出量，彩虹只画上下缘外溢月牙带；
+                                // 未溢出（静息）为 0=无色散
+                                dropletGapBand: math.max(
+                                  0.0,
+                                  s.radius - s.barHeight / 2,
                                 ),
+                                iconImage: navDropletTabTexture.value?.image,
+                                iconOrigin:
+                                    navDropletTabTexture.value?.rect.topLeft ??
+                                    Offset.zero,
+                                iconSize:
+                                    navDropletTabTexture.value?.rect.size ??
+                                    Size.zero,
+                                // 页面原始内容捕获纹理（采样器 2）：
+                                // 按压态透镜折射原始页面内容
+                                //（BiliPai materialBackdrop 等价物）；
+                                // null 时 shader 退回玻璃面分支
+                                pageImage: navDropletPageTexture.value?.image,
+                                pageOrigin:
+                                    navDropletPageTexture.value?.rect.topLeft ??
+                                    Offset.zero,
+                                pageSize:
+                                    navDropletPageTexture.value?.rect.size ??
+                                    Size.zero,
+                                child: const SizedBox.expand(),
                               ),
+                              // 表面光学层（BiliPai drawLiquidSphereSurface
+                              // 四层玻璃珠渐变）：叠在透镜折射之上，
+                              // 静息 press=0 不绘制
+                              CustomPaint(
+                                painter: _DropletEdgePainter(s.press),
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
                     ],
                   ),
@@ -340,12 +342,11 @@ class _SlidingNavBottomState extends State<_SlidingNavBottom>
   // lowerBound=0 会把回首页（target=0）的欠阻尼过冲钳死在 0，
   // 只有首页的回弹凭空消失（去我的/插件页上界畅通各有回弹——
   // 用户实测「回首页弹跳很少」的根因）
-  AnimationController get _move =>
-      _moveC ??= AnimationController(
-        vsync: this,
-        lowerBound: double.negativeInfinity,
-        upperBound: double.infinity,
-      );
+  AnimationController get _move => _moveC ??= AnimationController(
+    vsync: this,
+    lowerBound: double.negativeInfinity,
+    upperBound: double.infinity,
+  );
 
   Ticker? _springTickerC;
   Ticker get _springTicker => _springTickerC ??= createTicker(_onSpringTick);
@@ -426,8 +427,9 @@ class _SlidingNavBottomState extends State<_SlidingNavBottom>
       // 靶心用预测落定页（PageSwitchTabView 按 PageScrollPhysics 发布）：
       // 弹滚未过半程松手时 index 还是旧页签，按它收敛会先反向飞再被
       // index 更新的 redirect 纠正（观感抽动）
-      final target =
-          _dispIndexOf(tabSwipeReleasePage.value ?? widget.index).toDouble();
+      final target = _dispIndexOf(
+        tabSwipeReleasePage.value ?? widget.index,
+      ).toDouble();
       // 水滴贴住目标或缓速松手时真实初速≈0，过冲会消失：补最小初速
       // 保证每记松手都有可见回弹（快甩按真实速度放大）。方向跟靶心：
       // 回弹落空（票回原页）时速度票不可信，反向初速会先把水滴甩离靶
@@ -436,8 +438,8 @@ class _SlidingNavBottomState extends State<_SlidingNavBottom>
       final dir = toward != 0
           ? toward
           : _pageDragVel.abs() > 0.05
-              ? _pageDragVel.sign
-              : (_pageDragDir != 0 ? _pageDragDir : 1.0);
+          ? _pageDragVel.sign
+          : (_pageDragDir != 0 ? _pageDragDir : 1.0);
       _move.animateWith(
         SpringSimulation(
           _flightSpringFor(target - _move.value),
@@ -470,7 +472,8 @@ class _SlidingNavBottomState extends State<_SlidingNavBottom>
       _pageDragVel = 0;
       _dragVel = 0;
     }
-    if ((disp - _pageDragPos).abs() > 0.0005) _pageDragDir = (disp - _pageDragPos).sign;
+    if ((disp - _pageDragPos).abs() > 0.0005)
+      _pageDragDir = (disp - _pageDragPos).sign;
     _lastPageUs = now;
     // 横滑中途接管：点击换页的放大飞行态作废，改由横滑路径统一
     // 管理（液态保持由 pageDragging 驱动，松手回落见 f<0 分支）
@@ -559,6 +562,11 @@ class _SlidingNavBottomState extends State<_SlidingNavBottom>
     super.initState();
     _move.value = _dispIndexOf(widget.index).toDouble();
     _move.addStatusListener(_onMoveStatus);
+    // 并行起飞的收缩兜底：点击换页胀大与位置弹簧同帧并行（对齐 BiliPai
+    // animateToValue），弹簧先落定时 _onMoveStatus 会被 _press.isAnimating
+    // 守卫放过——胀大 completed 在此补触发收缩；反之（胀大 150ms 先完成）
+    // 仍由 _onMoveStatus 常规路径收缩
+    _press.addStatusListener(_onPressStatus);
     tabSwipePageFraction.addListener(_onPageFraction);
   }
 
@@ -567,11 +575,21 @@ class _SlidingNavBottomState extends State<_SlidingNavBottom>
   bool _flight = false;
 
   /// 启动换页弹簧（靶心取当前 index 的显示序）
+  ///
+  /// 点击换页弹簧（2026-11-27 用户定稿「干净利落」对齐 BiliPai
+  /// LiquidIndicatorMotion.positionSpec = spring(ζ=1.0, stiffness=1000)）：
+  /// 临界阻尼快滑落定、无过冲回摆——「放大→移动→缩小」一拍干净。
+  /// 横滑/拖拽松手仍走 _flightSpringFor 欠阻尼回弹（用户此前定稿保留）
   void _startFlightSpring(double v0) {
+    const stiffness = 1000.0;
     final target = _dispIndexOf(widget.index).toDouble();
     _move.animateWith(
       SpringSimulation(
-        _flightSpringFor(target - _move.value),
+        SpringDescription(
+          mass: 1,
+          stiffness: stiffness,
+          damping: 2 * math.sqrt(stiffness),
+        ),
         _move.value,
         target,
         v0,
@@ -583,15 +601,24 @@ class _SlidingNavBottomState extends State<_SlidingNavBottom>
   void _onMoveStatus(AnimationStatus status) {
     if (status != AnimationStatus.completed || !_flight) return;
     // 连点 redirect 的等待拍里旧弹簧提前收敛（completed）：不终结
-    // flight——whenComplete 胀满链还挂着，起飞时 v0=0 照样飞向新靶心；
-    // 此处提前终结会让 _startFlightSpring 的守卫吞掉起飞，水滴只能
-    // 靠自愈兜底瞬移（弹簧拍整段消失）
+    // flight——并行起飞链还挂着，照常飞向新靶心；此处提前终结会让
+    // 收缩抢跑（水滴半途塌回胶囊）
     if (_press.isAnimating) return;
     _flight = false;
     if (mounted && !_dragging && !_pageDrag) {
       _press.reverse();
       setState(() {});
     }
+  }
+
+  /// 胀大完成兜底（并行起飞专用，见 initState 注释）
+  void _onPressStatus(AnimationStatus status) {
+    if (status != AnimationStatus.completed) return;
+    if (!_flight || _move.isAnimating) return;
+    if (_dragging || _pageDrag) return;
+    _flight = false;
+    _press.reverse();
+    if (mounted) setState(() {});
   }
 
   @override
@@ -609,34 +636,18 @@ class _SlidingNavBottomState extends State<_SlidingNavBottom>
         _move.value = _dispIndexOf(widget.index).toDouble();
         _press.reverse();
       } else if (widget.index != oldWidget.index) {
-        // 点击换页与横滑同语言：先原地放大成液态水滴，胀满瞬间链式
-        // 起飞弹簧（带回弹），落定（completed 回调）收缩归位。放大与
-        // 弹簧同启动会「边飞边胀」掩盖膨胀；固定延时守卫则会在胀满
-        // 后干等（用户实测），链式无此问题
+        // 点击换页对齐 BiliPai DampedDragAnimation.animateToValue（2026-11-27
+        // 用户对照源码定稿）：胀大（pressSpec）与位置弹簧「同帧并行」——
+        // 边飞边胀，落定统一收缩；旧「原地胀满→链式起飞」的原地干等一拍
+        // 已撤。半胀连点改靶同语言：直接换靶、带旧弹簧当前速度接力（上游
+        // mutatorMutex cancel + animateTo(initialVelocity) 同构）；收缩由
+        // _onMoveStatus / _onPressStatus 双兜底触发（谁后完成谁触发）
         _flight = true;
-        if (_press.value > 0.99) {
-          // 已胀满（按住复按/接力改靶）：无 swell 拍，直接带速度接力
-          // 起飞。此刻上一次落定的 reverse 可能刚被 _setPressed(false)
-          // 拉起（tap-up 先于 didUpdateWidget）：不掐掉的话水滴会在
-          // 飞行途中被收缩到 0、塌成静态胶囊一帧再靠 dragMf 复活
+        _startFlightSpring(_move.isAnimating ? _move.velocity : 0);
+        if (_press.value < 0.999) {
           _press
             ..stop()
             ..forward();
-          _startFlightSpring(_move.isAnimating ? _move.velocity : 0);
-        } else {
-          // 胀满即起飞（从当前值续胀，不回退重胀）；弹翅未收敛的连点
-          // 改靶（redirect）也走同一拍，不抢跑——旧飞行中立即换弹簧
-          // 靶心会把半胀水滴直接甩出去，边飞边胀，「原地放大→再飞」
-          // 的两拍被吞（用户实测）。等待拍里旧弹簧继续滑向旧靶心，
-          // 起飞瞬间取当时速度接力；若旧弹簧恰好先收敛，completed 由
-          // _onMoveStatus 的 _press.isAnimating 守卫放过，v0=0 照常起飞
-          _press.forward().whenComplete(() {
-            // 被打断（新按压/拖拽接管）时 value<0.9 不飞，由打断方
-            // 接管（拖拽走 pageDrag、重胀走新 whenComplete 链）
-            if (!mounted || !_flight || _dragging || _pageDrag) return;
-            if (_press.value < 0.9) return;
-            _startFlightSpring(_move.isAnimating ? _move.velocity : 0);
-          });
         }
       }
     }
@@ -723,8 +734,7 @@ class _SlidingNavBottomState extends State<_SlidingNavBottom>
     //（= 布局 × 缩放 dpr），用布局尺寸会让 UV 放大 1/缩放倍，折射
     // 内容随距离线性偏移
     final topLeft = ro.localToGlobal(Offset.zero);
-    final bottomRight =
-        ro.localToGlobal(Offset(ro.size.width, ro.size.height));
+    final bottomRight = ro.localToGlobal(Offset(ro.size.width, ro.size.height));
     final rect = Rect.fromPoints(topLeft, bottomRight);
     if (_lastTabRect != rect) {
       _lastTabRect = rect;
@@ -738,31 +748,26 @@ class _SlidingNavBottomState extends State<_SlidingNavBottom>
     }
     _tabRectRetries = 0;
     try {
-        final dpr = MediaQuery.devicePixelRatioOf(context);
-        final img = await ro.toImage(pixelRatio: dpr);
-        if (!mounted) {
-          img.dispose();
-          return;
-        }
-        final old = _tabTex;
-        setState(() {
-          _tabTex = NavDropletTabTexture(image: img, rect: rect);
-          _tabTexAt = DateTime.now();
-        });
-        AppLog.debug(
-          'glass',
-          '[XYTabCap] rect=$rect roSize=${ro.size} dpr=$dpr '
-          'img=${img.width}x${img.height}',
-        );
-        navDropletTabTexture.value = _tabTex;
-        if (old != null) {
-          WidgetsBinding.instance.addPostFrameCallback(
-            (_) => old.image.dispose(),
-          );
-        }
-      } catch (_) {
-        // 捕获失败保持上次纹理（透镜退化为纯玻璃面折射，不闪黑）
+      final dpr = MediaQuery.devicePixelRatioOf(context);
+      final img = await ro.toImage(pixelRatio: dpr);
+      if (!mounted) {
+        img.dispose();
+        return;
       }
+      final old = _tabTex;
+      setState(() {
+        _tabTex = NavDropletTabTexture(image: img, rect: rect);
+        _tabTexAt = DateTime.now();
+      });
+      navDropletTabTexture.value = _tabTex;
+      if (old != null) {
+        WidgetsBinding.instance.addPostFrameCallback(
+          (_) => old.image.dispose(),
+        );
+      }
+    } catch (_) {
+      // 捕获失败保持上次纹理（透镜退化为纯玻璃面折射，不闪黑）
+    }
   }
 
   @override
@@ -825,10 +830,7 @@ class _SlidingNavBottomState extends State<_SlidingNavBottom>
           // 放大飞行窗口（_flight，弹簧未启动）同样豁免：此时
           // !_move.isAnimating 成立，兜底会把水滴瞬移到目标页签，
           // 「先放大再移动」的分相就被打穿成直接平移
-          if (!_dragging &&
-              !_pageDrag &&
-              !_flight &&
-              !_move.isAnimating) {
+          if (!_dragging && !_pageDrag && !_flight && !_move.isAnimating) {
             final target = _dispIndexOf(widget.index).toDouble();
             if ((_move.value - target).abs() > 0.001) {
               WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -905,7 +907,6 @@ class _SlidingNavBottomState extends State<_SlidingNavBottom>
             // 内部 1:1 区纹丝不动（用户对比截图否决）
             final band = d * (10.0 + 20.0 * mf) / 56.0 * widget.edgeBoost;
             final amount = d * 14.0 / 56.0 * mf * widget.lensBoost;
-            final isDark = Theme.of(context).brightness == Brightness.dark;
             final press = pressG.clamp(0.0, 1.0);
             indicator = ClipOval(
               clipBehavior: Clip.antiAlias,
@@ -931,14 +932,7 @@ class _SlidingNavBottomState extends State<_SlidingNavBottom>
                     depthEffect: 1.0,
                     child: const SizedBox.expand(),
                   ),
-                  CustomPaint(
-                    painter: _DropletEdgePainter(
-                      press,
-                      isDark,
-                      // 放大态同为通透透镜：阴影只属于静息深色底座
-                      thicknessShadow: false,
-                    ),
-                  ),
+                  CustomPaint(painter: _DropletEdgePainter(press)),
                 ],
               ),
             );
@@ -988,9 +982,18 @@ class _SlidingNavBottomState extends State<_SlidingNavBottom>
                         anchorKey: _anchorKeys.length == items.length
                             ? _anchorKeys[i]
                             : null,
-                        iconScale: widget.lens
-                            ? 1 + 0.38 * (1 - (i - pos).abs()).clamp(0.0, 1.0)
-                            : 1.0,
+                        // 图标恒自然尺寸（2026-11-27 用户定稿「按压水滴内
+                        // 图标与真实图标同尺寸，类似 bilipai」）：旧树内水
+                        // 滴时代的选中 1.38× 弹跳（28bfa9c1「真图标缩放
+                        // 1.38x 滑出水滴边界」——小胶囊在图标后面、图标弹
+                        // 大滑出边界）在现行 1:1 overlay 管线里成了遗留：
+                        // Transform.scale 是绘制期放大（22px 字形栅格后拉
+                        // 1.38 倍），捕获纹理把弹大图标拍进去、compositeIcon
+                        // 1:1 贴回 = 水滴内图标比自然图标大一圈且发糊（用户
+                        // 11-27 截图「图标明显大一圈、清晰度不高」）。改恒
+                        // 1.0 后真实图标/捕获纹理/水滴合成三方同为自然尺寸，
+                        // 静息与按压一致；孔/水滴几何/合成机制均不动
+                        iconScale: 1.0,
                         onTap: () => widget.onSelect(items[i].branchIndex),
                         suppressSplash: widget.lens,
                       ),
@@ -1053,8 +1056,9 @@ class _SlidingNavBottomState extends State<_SlidingNavBottom>
                             : maxH / 2;
                         WidgetsBinding.instance.addPostFrameCallback((_) {
                           if (!mounted) return;
-                          final b = _barKey.currentContext?.findRenderObject()
-                              as RenderBox?;
+                          final b =
+                              _barKey.currentContext?.findRenderObject()
+                                  as RenderBox?;
                           if (b == null || !b.attached || !b.hasSize) return;
                           final measured = _anchorGroupCyLocal(
                             b,
@@ -1226,8 +1230,8 @@ class _SlidingNavBottomState extends State<_SlidingNavBottom>
       // 玻璃面顶缘全局 Y：顶层水滴折射层的上/栏内分界（见 snapshot.barTop）
       final barTop = b.localToGlobal(Offset.zero).dy;
       // 玻璃面视觉高度（逻辑口径）：色散外溢带 = 水滴半径 − 栏轨半高
-      final barHeight =
-          (b.localToGlobal(Offset(0, b.size.height)).dy - barTop).abs();
+      final barHeight = (b.localToGlobal(Offset(0, b.size.height)).dy - barTop)
+          .abs();
       // 变换后 rect 的视觉尺寸随底栏同步放大，作用半径取短边一半
       // 保持全局像素口径一致（overlay 的 liquid shader/胶囊圆角按
       // rect 实际尺寸取形）
@@ -1582,20 +1586,19 @@ class _RenderPaintOnlyHoleClip extends RenderProxyBox {
   }
 }
 
-/// 水滴表面材质：对齐 BiliPai LiquidIndicator.drawLiquidSphereSurface——
-/// 中央径向高光 + 顶部透光/底部厚度 + sweep 环形 rim（左上反光弧已删，
-/// 用户否决）。全部为清晰渐变，不用 MaskFilter 模糊笔触——白底栏上叠
-/// 糊白高光只会糊成一团。不做主题色微染（用户指定：水滴应是透明玻璃，
-/// 不染色）
+/// 水滴表面材质：忠实移植 BiliPai LiquidIndicator.drawLiquidSphereSurface
+/// 的运动态四层光学（frost 分支用不到，只移植 clear/运动分支）——
+/// ① 中心径向高光 ② 左右边缘暗影 ③ 上亮下暗纵渐变 ④ sweep 环形描边，
+/// 白/黑渐变四层叠加出立体「玻璃珠」观感（用户要求补齐 BiliPai 的
+/// 表面高光，2026-11-27）。Highlight=白 / Shadow=黑 近似原版调色板，
+/// 不随 isDark 反转——白高光在暗背景同样可读。press 直接映射 BiliPai
+/// eased = smoothstep(progress)。全部为清晰渐变，不用 MaskFilter 模糊
+/// 笔触——白底栏上叠糊白高光只会糊成一团。不做主题色微染（用户指定：
+/// 水滴应是透明玻璃，不染色）
 class _DropletEdgePainter extends CustomPainter {
-  const _DropletEdgePainter(this.progress, this.isDark, {this.thicknessShadow = true});
+  const _DropletEdgePainter(this.progress);
 
   final double progress;
-  final bool isDark;
-
-  /// 底部「厚度阴影」渐变开关：放大水滴（顶层 overlay/树内放大态）关闭——
-  /// 用户反馈放大的水滴带阴影像烟熏圆；静息深色底座水滴保留
-  final bool thicknessShadow;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -1603,13 +1606,15 @@ class _DropletEdgePainter extends CustomPainter {
     if (p <= 0) return;
     if (size.width <= 0 || size.height <= 0) return;
     final outer = Offset.zero & size;
-    const white = Colors.white;
+    final minDim = math.min(size.width, size.height);
+    // BiliPai 运动态：eased = progress²(3-2progress)
+    final eased = p * p * (3 - 2 * p);
 
-    // ② 中央径向高光：中心亮→外缘消失（BiliPai centerGlow radial）。
-    // 白量回调到 0.06-0.16（上轮 0.14-0.30 白膜把镜内折射糊成奶白平面
-    // ——「我的折射呢」2026-11-26 用户定稿）；按压高光由 shader 镜缘
-    // 高光承担，中心辉光只做轻提亮
-    final glow = 0.06 + 0.10 * p;
+    // ① 中心径向高光：centerGlow = 0.12 + eased*0.16，圆心 (w/2, h*0.54)
+    // 略低于中线，三段白量 [glow, glow*0.35, 透明]，半径 = 短边*0.9
+    //（Alignment 圆心下 radius 相对最短边，与 BiliPai minDimension*0.9
+    // 同值）
+    final centerGlow = 0.12 + 0.16 * eased;
     canvas.drawRect(
       outer,
       Paint()
@@ -1617,15 +1622,33 @@ class _DropletEdgePainter extends CustomPainter {
           center: const Alignment(0, 0.08),
           radius: 0.9,
           colors: [
-            white.withValues(alpha: glow),
-            white.withValues(alpha: glow * 0.35),
-            white.withValues(alpha: 0),
+            Colors.white.withValues(alpha: centerGlow),
+            Colors.white.withValues(alpha: centerGlow * 0.35),
+            Colors.white.withValues(alpha: 0),
           ],
         ).createShader(outer),
     );
 
-    // ③ 纵向渐变：顶部透光 → 底部厚度阴影（BiliPai verticalGradient）。
-    // thicknessShadow=false（放大水滴）时底部黑量归零，只留顶部透光
+    // ② 左右边缘暗影：edgeShade = 0.06 + eased*0.16，横向均匀四段
+    // [Shadow, 透明, 透明, Shadow]——玻璃柱面左右转暗
+    final edgeShade = 0.06 + 0.16 * eased;
+    canvas.drawRect(
+      outer,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.centerLeft,
+          end: Alignment.centerRight,
+          colors: [
+            Colors.black.withValues(alpha: edgeShade),
+            Colors.transparent,
+            Colors.transparent,
+            Colors.black.withValues(alpha: edgeShade),
+          ],
+        ).createShader(outer),
+    );
+
+    // ③ 上亮下暗：顶部受光 α=0.10、底部落影 α=0.09（BiliPai 运动态
+    // 定值）——玻璃珠立体感的主来源，不随主题反转
     canvas.drawRect(
       outer,
       Paint()
@@ -1633,23 +1656,18 @@ class _DropletEdgePainter extends CustomPainter {
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
           colors: [
-            white.withValues(alpha: (isDark ? 0.04 : 0.05) + 0.02 * p),
-            white.withValues(alpha: 0),
-            Colors.black.withValues(
-              alpha: thicknessShadow
-                  ? (isDark ? 0.10 : 0.08) * (0.5 + 0.5 * p)
-                  : 0,
-            ),
+            Colors.white.withValues(alpha: 0.10),
+            Colors.transparent,
+            Colors.black.withValues(alpha: 0.09),
           ],
         ).createShader(outer),
     );
 
-    // ⑤ 内阴影（BiliPai floatingDockIndicatorOptics 同构）：radius =
-    // 8dp·progress、黑 15%、整体 alpha = progress——玻璃厚度的贴边暗带
-    // 随按压渐强（图二「白玻璃面 + 贴边深色内阴影带」视觉签名）。实现
-    // 为外扩环模糊：环体在边界外侧 shadowR 带，模糊后内半跨进边界形成
-    // 向内衰减的暗带，外半被外层 ClipRRect/ClipOval 裁掉。静息 p=0
-    // 不绘制（静息观感保持）
+    // 贴边内阴影（保留既有定稿，非 BiliPai 四层）：radius = 8dp·progress、
+    // 黑 15%、整体 alpha = progress——玻璃厚度的贴边暗带随按压渐强
+    //（图二「白玻璃面 + 贴边深色内阴影带」视觉签名）。实现为外扩环模糊：
+    // 环体在边界外侧 shadowR 带，模糊后内半跨进边界形成向内衰减的暗带，
+    // 外半被外层 ClipRRect/ClipOval 裁掉。静息 p=0 不绘制（静息观感保持）
     final shadowR = 8.0 * p;
     if (shadowR > 0.5) {
       final ring = Path()
@@ -1671,12 +1689,34 @@ class _DropletEdgePainter extends CustomPainter {
       );
     }
 
-    // ④ 环形 rim 已删除（用户否决）：暗色描边叠在 tint 上读成"一圈更黑
-    // 的边"。圆界由 tint 对比自然显形，立体感只靠中心微亮+底部厚度
-    // ⑥ 左上镜面反光弧已删除（用户否决）：小圆上读成左侧一道怪弧线
+    // ④ sweep 环形描边：Highlight→mid→Shadow→mid→Highlight 环向渐变
+    //（环向反光不均匀才有玻璃珠的转面感），白 α=0.22×press 淡入
+    //（BiliPai 运动态 0.22），mid 白 α×0.86 / Shadow 黑 α×0.70 近似原版
+    // lerp 配比，描边宽 = max(短边*0.05, 1)，stadium 圆角。描边外半
+    // 同样被外层裁剪，内半留在水滴贴边
+    final ringAlpha = 0.22 * p;
+    if (ringAlpha > 0.01) {
+      final ringStroke = math.max(minDim * 0.05, 1.0);
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(outer, Radius.circular(size.height / 2)),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = ringStroke
+          ..shader = SweepGradient(
+            center: Alignment.center,
+            colors: [
+              Colors.white.withValues(alpha: ringAlpha),
+              Colors.white.withValues(alpha: ringAlpha * 0.86),
+              Colors.black.withValues(alpha: ringAlpha * 0.70),
+              Colors.white.withValues(alpha: ringAlpha * 0.86),
+              Colors.white.withValues(alpha: ringAlpha),
+            ],
+          ).createShader(outer),
+      );
+    }
   }
 
   @override
   bool shouldRepaint(_DropletEdgePainter oldDelegate) =>
-      oldDelegate.progress != progress || oldDelegate.isDark != isDark;
+      oldDelegate.progress != progress;
 }

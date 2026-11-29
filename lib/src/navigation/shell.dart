@@ -1421,11 +1421,13 @@ class _ShellScaffoldState extends ConsumerState<_ShellScaffold>
             Positioned(
               left: 12,
               right: 12,
-              // 自定义边距 8 + 安全区下沉：安卓手势条/三键整条让出（小白
+              // 自定义边距 2 + 安全区下沉：安卓手势条/三键整条让出（小白
               // 条区透明融合露出页面内容，与播放页同构）；iOS Home 横条
               // 约 18px 打折留出上沿间隙。三键导航条整条让出（按键绘制
-              // 在 inset 带内），避免胶囊叠在三大键上
-              bottom: 8 + chromeBottomSink(safeBottom),
+              // 在 inset 带内），避免胶囊叠在三大键上。
+              // 边距 8→2（2026-11-27 用户定稿「悬浮底栏留高了一点，挪
+              // 下来一点」）；chromeBottomSink 手势条让出逻辑不动
+              bottom: 2 + chromeBottomSink(safeBottom),
               child: AnimatedOpacity(
                 duration: const Duration(milliseconds: 240),
                 curve: Curves.easeOutCubic,

@@ -14,12 +14,8 @@ Path appSquirclePath(
   double radius, {
   double radiusScale = 1.0,
 }) {
-  final r = (radius * radiusScale).clamp(0.0, rect.shortestSide / 2);
-  final path = Path();
-  if (r <= 0.5) {
-    path.addRect(rect);
-    return path;
-  }
+  final shortest = rect.shortestSide;
+  final rawR = radius * radiusScale;
   // 指数恒 2.2（胶囊例外）。关键约束：内接于 r 角盒的超椭圆，对角线
   // 曲率 κ45(n) 随 n 陡增（n=2: 1/r、2.2: 1.16/r、4.3: 2.74/r、5: 3.25/r），
   // 视觉角半径 = 1/κ45 —— 旧自适应公式（最高 n=5）把 radius 30 的角收成
@@ -27,9 +23,23 @@ Path appSquirclePath(
   // 0.86r、轴点曲率 1.2/r 与圆角的 1/r 几乎一致：保留连续曲率语言又不
   // 缩角。胶囊（radius≥半短边，如 999）：n=2 退化为精确圆弧端帽，与旧
   // RRect 自动钳制的胶囊完全一致（钳制后若仍按高指数取值，端帽鼓成近方）
-  final isCapsule = radius * radiusScale >= rect.shortestSide / 2 - 0.5;
+  //
+  // 胶囊判定用【未缩放】半径（意图判定）：0.92 缩放是给非退化角的 SDF
+  // 填充边贴合补偿；对 radius==半短边的正圆，缩放后 18.4<19.5 会误判成
+  // 非胶囊 → n=2.2 超椭圆，圆形玻璃被裁成方圆角（顶栏圆形玻璃按钮
+  // 实测「直接偏四方形」，2026-11-27 用户否决）。shader SDF（backing
+  // squircleN）与 rim 均按未缩放意图判定，三方必须同口径。退化圆/胶囊
+  // 的裁剪半径也不缩（直接取半短边）——0.92 缩出的 1.6px 内缩会把
+  // shader 圆形填充连同 rim 一起裁掉一圈
+  final isCapsule = radius >= shortest / 2 - 0.5;
   final n = isCapsule ? 2.0 : 2.2;
-  const segs = 20;
+  final r = isCapsule ? shortest / 2 : rawR.clamp(0.0, shortest / 2);
+  const segs = 36;
+  final path = Path();
+  if (r <= 0.5) {
+    path.addRect(rect);
+    return path;
+  }
   final l = rect.left, t = rect.top, rt = rect.right, b = rect.bottom;
   double sp(double v) => math.pow(v, 2 / n).toDouble();
 

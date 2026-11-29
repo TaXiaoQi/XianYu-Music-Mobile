@@ -203,16 +203,30 @@ vec3 tapPage(vec2 screenPos) {
 // 注意：图标不在此合成——色散会对本函数连调 7 次（7 个色散偏移坐
 // 标），带内合成会让图标被叠 7 次 = 七彩鬼影；图标由调用方在色散混
 // 合完成后一次性合成（1:1 原位，永不随透镜弯折）
+// 透镜内栏带↔页面内容的羽化半宽（物理像素）：旧 ±1.5 太窄，白带与页面
+// 内容的交界读成生硬接缝。2026-11-27 用户定稿「透镜下的条小一点，衔接
+// 自然点」——配合 Dart 侧栏缘内缩 4 逻辑像素（shell_sliding_nav
+// kLensBarBandInset，只喂 lensTap 判定），白带收窄成中央细带、羽化放宽
+// 到 ±6 使过渡呈柔和渐变；仅透镜内采样生效，透镜外不经过本函数
+const float lensBandFeather = 6.0;
+
 vec3 lensTap(vec2 pageC) {
   vec3 face = glassFace(pageC);
-  // 采样器 2 与栏带 uniforms 引用保留（Impeller 剔除未引用
-  // uniform/sampler 会让槽位/绑定错位）：结果恒等 face，但权重依赖
-  // uPageOn/uDropletBarTop/uDropletBarBottom，防常量折叠被 DCE
+  // band：栏带内=1（读玻璃栏面）、带外=0（读缩栏露出的页面原始内容）
+  // ——uDropletBarTop/Bottom「完整区域画面」归属判据。旧实现
+  // `1.0 - band * min(uPageOn, 0.0)` 因 min(x,0.0)≤0（uPageOn 恒为
+  // 0/1）权重恒 1、结果恒等 face，页面内容从未掺入——透镜里的白带
+  // 即 backdrop 整条硬边栏面。现真正生效：带内栏面、带外页面原始
+  // 内容；uPageOn=0（页面纹理未绑）时权重恒 1 退回 face 兜底，mini
+  // 播放条等其余实例行为不变；uPageOn/tapPage 引用保留防 Impeller
+  // DCE 槽位错位
   float band =
-      smoothstep(uDropletBarTop - 1.5, uDropletBarTop + 1.5, pageC.y) *
-      (1.0 - smoothstep(uDropletBarBottom - 1.5, uDropletBarBottom + 1.5,
-                        pageC.y));
-  return mix(tapPage(pageC), face, 1.0 - band * min(uPageOn, 0.0));
+      smoothstep(uDropletBarTop - lensBandFeather,
+                 uDropletBarTop + lensBandFeather, pageC.y) *
+      (1.0 -
+       smoothstep(uDropletBarBottom - lensBandFeather,
+                  uDropletBarBottom + lensBandFeather, pageC.y));
+  return mix(tapPage(pageC), face, band * uPageOn + (1.0 - uPageOn));
 }
 
 void main() {
@@ -409,6 +423,10 @@ void main() {
       // 采样（内容吸入镜内）与上游相反（2026-11-26 用户定稿「里面的
       // 效果反了」），已撤销
       vec2 pc = p - dsh * grad;
+      // 注意：镜心区域（fromEdge >= profR）dsh=0 → pc=p 严格 1:1——
+      // BiliPai 同构（上游 -sd >= refractionHeight 直接原样采样）。此前
+      // 尝试过全镜面微缩（pc += dc·0.09·pressedSh），把镜心周围内容也
+      // 缩了——用户对照 BiliPai「中间正常的，只是边缘有折射」否决，已撤
       if (dsh > 0.001 && uDropletChroma > 0.001 && dispW > 0.0) {
         // 色散全径向（BiliPai dispersedCoord = d·grad·intensity 原版）：
         // 只取 grad.x 时水滴顶部 grad.x≈0，鼓出月牙永远无彩虹（用户
