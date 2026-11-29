@@ -1,10 +1,14 @@
 package com.xianyumusic.app
 
+import android.Manifest
 import android.app.ActivityManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.res.Configuration
+import android.media.AudioAttributes
 import android.media.AudioDeviceInfo
+import android.media.AudioFormat
 import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
@@ -17,6 +21,8 @@ import android.graphics.Color
 import android.view.Surface
 import android.view.View
 import android.view.WindowManager
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -61,6 +67,8 @@ class MainActivity : AudioServiceActivity() {
     private val SYSTEM_UI_CHANNEL = "xianyu/system_ui"
     private val HAPTICS_CHANNEL = "xianyu/haptics"
     private val REQ_CHOOSE_TREE = 1001
+    // 蓝牙 codec 查询的 BLUETOOTH_CONNECT 运行时权限（避开 1001 SAF / 4201 WatchLink）
+    private val REQ_BT_CODEC = 4202
 
     // 横竖屏旋转事件：旋转一开始系统即回调 onConfigurationChanged，把当前屏幕
     // 方向（1 竖 / 2 横）推给 Dart 侧，让布局在旋转开始就切换，尽量第一帧出横屏，
@@ -707,6 +715,73 @@ class MainActivity : AudioServiceActivity() {
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         com.xianyumusic.app.watch.WatchLink.onPermissionResult(requestCode, grantResults)
+        if (requestCode == REQ_BT_CODEC) {
+            val granted = grantResults.isNotEmpty() &&
+                grantResults[0] == PackageManager.PERMISSION_GRANTED
+            com.xianyumusic.app.AudioDeviceWatcher.onBtPermissionResult(granted)
+        }
+    }
+
+    /** 蓝牙 codec 查询前置权限：API<31 或已授予返回 true，否则发起申请
+     *  （返回 false，授权结果经 onRequestPermissionsResult → AudioDeviceWatcher 事件流回推）。 */
+    private fun ensureBtPermission(): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return true
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT) ==
+            PackageManager.PERMISSION_GRANTED
+        ) return true
+        ActivityCompat.requestPermissions(
+            this, arrayOf(Manifest.permission.BLUETOOTH_CONNECT), REQ_BT_CODEC
+        )
+        return false
+    }
+
+    /** 直通（direct）播放支持检测：API 33+ 走公开的 getDirectPlaybackSupport；
+     *  29–32 经反射调 isDirectPlaybackSupported（该方法为 SystemApi，公开 SDK
+     *  jar 无此方法，只能运行时反射）。低版本返回 null 表示无法检测。
+     *  声道 >2 简化为 5.1/7.1 常量（8ch 以上用 7.1）。 */
+    private fun directPlaybackSupport(encoding: String?, sampleRate: Int, channels: Int): Boolean? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return null
+        if (encoding == null || sampleRate <= 0 || channels <= 0) return null
+        return try {
+            val enc = when (encoding) {
+                "pcm16" -> AudioFormat.ENCODING_PCM_16BIT
+                "pcm24" -> AudioFormat.ENCODING_PCM_24BIT_PACKED
+                "pcm32" -> AudioFormat.ENCODING_PCM_32BIT
+                "float" -> AudioFormat.ENCODING_PCM_FLOAT
+                else -> return null
+            }
+            val mask = when {
+                channels == 1 -> AudioFormat.CHANNEL_OUT_MONO
+                channels == 2 -> AudioFormat.CHANNEL_OUT_STEREO
+                channels >= 8 -> AudioFormat.CHANNEL_OUT_7POINT1_SURROUND
+                else -> AudioFormat.CHANNEL_OUT_5POINT1
+            }
+            val format = AudioFormat.Builder()
+                .setEncoding(enc)
+                .setSampleRate(sampleRate)
+                .setChannelMask(mask)
+                .build()
+            val attrs = AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_MEDIA)
+                .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                .build()
+            val am = getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+                ?: return null
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                AudioManager.getDirectPlaybackSupport(format, attrs) !=
+                    AudioManager.DIRECT_PLAYBACK_NOT_SUPPORTED
+            } else {
+                AudioManager::class.java
+                    .getMethod(
+                        "isDirectPlaybackSupported",
+                        AudioFormat::class.java,
+                        AudioAttributes::class.java,
+                    )
+                    .invoke(am, format, attrs) as? Boolean
+            }
+        } catch (_: Exception) {
+            null
+        }
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -723,6 +798,10 @@ class MainActivity : AudioServiceActivity() {
         BluetoothAudioWatcher.register(flutterEngine.dartExecutor.binaryMessenger, this)
         // 空间音频状态（标准 Spatializer，API 32+）：播放页徽标展示
         com.xianyumusic.app.SpatialAudioWatcher.register(
+            flutterEngine.dartExecutor.binaryMessenger, this)
+        // 输出设备枚举（标准 AudioManager.getDevices，API 23+）：
+        // LE Audio/蓝牙/USB/有线路由识别，播放页输出徽标展示
+        com.xianyumusic.app.AudioDeviceWatcher.register(
             flutterEngine.dartExecutor.binaryMessenger, this)
         // 荣耀高清音频播放（AudioKit 私有 SDK）：设置开关经此下发 enable
         com.xianyumusic.app.HonorHiResAudio.register(
@@ -779,10 +858,22 @@ class MainActivity : AudioServiceActivity() {
                     else -> result.notImplemented()
                 }
             }
+        // 与 AudioDeviceWatcher 共用通道名：该 handler 在其之后注册（覆盖同方法），
+        // 必须同时支持新（getDevices）旧（listOutputDevices）两个方法
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL)
             .setMethodCallHandler { call, result ->
                 when (call.method) {
                     "listOutputDevices" -> result.success(listOutputDevices())
+                    "getDevices" -> result.success(
+                        com.xianyumusic.app.AudioDeviceWatcher.devicesSnapshot()
+                    )
+                    "ensureBtPermission" -> result.success(ensureBtPermission())
+                    "directSupport" -> {
+                        val encoding = call.argument<String>("encoding")
+                        val sampleRate = call.argument<Int>("sampleRate") ?: 0
+                        val channels = call.argument<Int>("channels") ?: 0
+                        result.success(directPlaybackSupport(encoding, sampleRate, channels))
+                    }
                     else -> result.notImplemented()
                 }
             }
