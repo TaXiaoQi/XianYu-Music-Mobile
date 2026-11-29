@@ -6,10 +6,15 @@ if ($env:XIANMU_SKIP_RUST -eq "1") { exit 0 }
 $soFile     = Join-Path $realSource "android\app\src\main\jniLibs\arm64-v8a\libxianyu_core.so"
 $bindings   = Join-Path $realSource "lib\src\rust\frb_generated.dart"
 $rustSrcDir = Join-Path $realSource "rust\src"
+# 核心引擎 crate（引擎代码都在这里，漏掉会导致改动后 .so 判定「新鲜」跳过重编译）
+$coreSrcDir = Join-Path $realSource "rust\core\src"
 $hookLog    = Join-Path $realSource "build\rust-hook.log"
 New-Item (Split-Path $hookLog) -ItemType Directory -Force | Out-Null
 
-$rustFiles = Get-ChildItem $rustSrcDir -Recurse -Filter "*.rs" -File | Where-Object { $_.Name -ne "frb_generated.rs" }
+$rustFiles = @(
+    Get-ChildItem $rustSrcDir -Recurse -Filter "*.rs" -File
+    Get-ChildItem $coreSrcDir -Recurse -Filter "*.rs" -File -ErrorAction SilentlyContinue
+) | Where-Object { $_.Name -ne "frb_generated.rs" }
 $configFiles = @()
 foreach ($f in @("rust\Cargo.toml", "rust\Cargo.lock", "flutter_rust_bridge.yaml")) {
     $p = Join-Path $realSource $f
