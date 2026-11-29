@@ -41,6 +41,62 @@ extension PlayerNotifierAudioChain on PlayerNotifier {
     }
   }
 
+  /// 音效引擎总开关切换：关 → 停管线保进度回退系统播放器；开 → 重新接管。
+  Future<void> _onDspEngineSettingChanged(bool enabled) async {
+    final item = state.current;
+    if (item == null) return;
+    final pos = state.position;
+    final playing = state.isPlaying;
+    var target = item.path;
+    if (SafChannel.isSafPath(target)) {
+      final tmp = await getTemporaryDirectory();
+      target = await SafChannel.ensureLocalPlaybackCopy(
+          target, p.join(tmp.path, 'saf_playback'));
+    }
+    if (enabled) {
+      // 开：管线/独占在播无需动作；在线/远端曲目不即时接管（下一首生效），
+      // 本地曲目则立即从 ExoPlayer 换到管线（保进度）
+      if (state.usbExclusive || state.dspActive) return;
+      if (item.isOnline || PlayerNotifier._isRemotePath(item.path)) {
+        AppLog.info('play', '[dsp] 音效引擎已开启，当前在线曲目下一首生效');
+        return;
+      }
+      final ok =
+          await _tryStartDspPipeline(target, startAtSecs: pos, isPlaying: playing);
+      if (ok) {
+        try {
+          await _player.stop();
+        } catch (e) {
+          AppLog.warn('player', '播放器停止失败: $e');
+        }
+        state = state.copyWith(isPlaying: playing);
+        _syncToSystemMediaSession();
+      }
+      return;
+    }
+    // 关：管线/独占在播才需要回退；ExoPlayer 在播无需动作
+    if (!state.usbExclusive && !state.dspActive) return;
+    await _stopExclusive();
+    try {
+      await _updateRgGain(target);
+      await _setLocalSource(target);
+      await _player.setVolume(_effectiveVolume());
+      await _player.seek(Duration(milliseconds: (pos * 1000).round()));
+      if (playing) {
+        await _player.play();
+      } else {
+        _pauseOrigin = 'dspEngineDisabled';
+        await _player.pause();
+      }
+      state = state.copyWith(isPlaying: playing);
+      _syncToSystemMediaSession();
+    } catch (e) {
+      AppLog.warn('player', '关闭音效引擎后恢复普通播放失败: $e');
+      state = state.copyWith(isPlaying: false);
+      _syncToSystemMediaSession();
+    }
+  }
+
   Future<void> _onExclusiveSettingChanged(bool enabled) async {
     final item = state.current;
     if (item == null || item.isOnline || PlayerNotifier._isRemotePath(item.path)) return;
@@ -325,6 +381,11 @@ extension PlayerNotifierAudioChain on PlayerNotifier {
       AppLog.warn('play', '[dsp] 跳过接管: 失败冷却中(至 $_dspFailUntil)');
       return false;
     }
+    // 音效引擎总开关：关闭即完全旁通 DSP 管线，播放走系统播放器
+    if (!(_ref.read(settingsProvider).valueOrNull?.dspEngineEnabled ?? true)) {
+      AppLog.info('play', '[dsp] 跳过接管: 音效引擎已关闭（总开关）');
+      return false;
+    }
     if (_dspSkipNextStart) {
       _dspSkipNextStart = false;
       AppLog.warn('play', '[dsp] 跳过接管: skipNextStart 标志(管线曾异常退出)');
@@ -411,6 +472,7 @@ extension PlayerNotifierAudioChain on PlayerNotifier {
         state.dspActive ||
         state.outSampleRate != 0 ||
         state.outChannels != 0 ||
+        state.sourceChannels != 0 ||
         state.outBitPerfect) {
       state = state.copyWith(
         usbExclusive: false,
@@ -418,6 +480,7 @@ extension PlayerNotifierAudioChain on PlayerNotifier {
         // 回退到 ExoPlayer 后输出参数不再来自 AAudio，清掉避免显示过期格式
         outSampleRate: 0,
         outChannels: 0,
+        sourceChannels: 0,
         outBitPerfect: false,
       );
     }
@@ -503,13 +566,16 @@ extension PlayerNotifierAudioChain on PlayerNotifier {
       // 只有拿到真实输出采样率才能判断有没有重采样。
       final outRate = (info['sampleRate'] as num?)?.toInt() ?? 0;
       final outCh = (info['channels'] as num?)?.toInt() ?? 0;
+      final srcCh = (info['sourceChannels'] as num?)?.toInt() ?? 0;
       final outBp = info['bitPerfect'] == true;
       if (state.outSampleRate != outRate ||
           state.outChannels != outCh ||
+          state.sourceChannels != srcCh ||
           state.outBitPerfect != outBp) {
         state = state.copyWith(
           outSampleRate: outRate,
           outChannels: outCh,
+          sourceChannels: srcCh,
           outBitPerfect: outBp,
         );
       }

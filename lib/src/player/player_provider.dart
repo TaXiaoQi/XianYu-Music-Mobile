@@ -678,6 +678,14 @@ class PlayerNotifier extends StateNotifier<PlaybackState>
       },
     );
     _ref.listen(
+      settingsProvider.select(
+        (s) => s.valueOrNull?.dspEngineEnabled ?? true,
+      ),
+      (prev, next) {
+        if (prev != next) _onDspEngineSettingChanged(next);
+      },
+    );
+    _ref.listen(
       settingsProvider.select((s) => s.valueOrNull?.usbExclusiveDeviceId ?? -1),
       (prev, next) {
         if (prev != next) _onOutputDeviceChanged();
