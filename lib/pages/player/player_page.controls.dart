@@ -491,6 +491,7 @@ class _AudioChain {
     required this.sourceBits,
     required this.outRate,
     required this.outChannels,
+    required this.sourceChannels,
     required this.bitPerfect,
     required this.exclusive,
     required this.dspActive,
@@ -501,12 +502,17 @@ class _AudioChain {
   final int? sourceBits;
   final int outRate;
   final int outChannels;
+  /// 管线内源文件声道数（0=未知/非管线播放）：>2 即多声道源。
+  final int sourceChannels;
   final bool bitPerfect;
   final bool exclusive;
   final bool dspActive;
 
   bool get known =>
-      codecLabel.isNotEmpty || sourceRate > 0 || sourceBits != null;
+      codecLabel.isNotEmpty ||
+      sourceRate > 0 ||
+      sourceBits != null ||
+      sourceChannels > 2;
 
   /// 是否走 Rust 管线（USB 独占或共享 DSP），否则是系统播放器。
   bool get rustEngine => exclusive || dspActive;
@@ -529,13 +535,23 @@ class _AudioChain {
     return parts.join(' ');
   }
 
-  /// 输出格式短标签：`96kHz 立体声`
+  /// 源声道标签：8ch→7.1、6ch→5.1，其余 >2 显示 Nch；非多声道为空。
+  String get channelLabel {
+    if (sourceChannels >= 8) return '7.1';
+    if (sourceChannels >= 6) return '5.1';
+    if (sourceChannels > 2) return '${sourceChannels}ch';
+    return '';
+  }
+
+  /// 输出格式短标签：`96kHz 立体声`、`48kHz 5.1`（独占多声道直出）
   String get outLabel {
     if (outRate <= 0) return '';
     final ch = switch (outChannels) {
       1 => ' 单声道',
       2 => ' 立体声',
-      _ => '',
+      8 => ' 7.1',
+      6 => ' 5.1',
+      _ => ' ${outChannels}ch',
     };
     return '${_fmtKhz(outRate)}$ch';
   }
@@ -549,9 +565,12 @@ class _AudioChain {
   }
 
   /// 徽标上的单行摘要。
-  String get badge => rustEngine
-      ? [sourceLabel, statusLabel].where((e) => e.isNotEmpty).join(' · ')
-      : sourceLabel;
+  String get badge {
+    final parts = rustEngine
+        ? [sourceLabel, channelLabel, statusLabel]
+        : [sourceLabel, channelLabel];
+    return parts.where((e) => e.isNotEmpty).join(' · ');
+  }
 }
 
 /// 组装当前音频链路快照。只在曲目或输出参数变化时触发重建，
@@ -565,6 +584,7 @@ _AudioChain _resolveAudioChain(WidgetRef ref, QueueItem? item) {
         s.outSampleRate,
         s.outChannels,
         s.outBitPerfect,
+        s.sourceChannels,
         s.cloudSourceRate,
         s.cloudSourceBits,
         s.cloudSourceKbps,
@@ -593,11 +613,11 @@ _AudioChain _resolveAudioChain(WidgetRef ref, QueueItem? item) {
             codec = name.substring(dot + 1).toUpperCase();
           }
         } catch (_) {}
-        rate = sel.$6;
-        bits = sel.$7 > 0 ? sel.$7 : null;
+        rate = sel.$7;
+        bits = sel.$8 > 0 ? sel.$8 : null;
         // 有损流（MP3 等）：位深无意义，把码率并入编码标签，如 MP3 320K
-        if (rate == 0 && sel.$8 > 0 && codec.isNotEmpty) {
-          codec = '$codec ${sel.$8}K';
+        if (rate == 0 && sel.$9 > 0 && codec.isNotEmpty) {
+          codec = '$codec ${sel.$9}K';
         }
       } else {
         // 不在曲库里的本地/远程文件：退到扩展名，至少能显示容器类型
@@ -614,6 +634,7 @@ _AudioChain _resolveAudioChain(WidgetRef ref, QueueItem? item) {
     sourceBits: bits,
     outRate: sel.$3,
     outChannels: sel.$4,
+    sourceChannels: sel.$6,
     bitPerfect: sel.$5,
     exclusive: sel.$1,
     dspActive: sel.$2,
@@ -621,15 +642,16 @@ _AudioChain _resolveAudioChain(WidgetRef ref, QueueItem? item) {
 }
 
 /// 紧凑的音频格式徽标：`FLAC 24bit/96kHz · 直出`。
+/// 点击弹出音频详情面板（源/输出/引擎全参数，发烧友向）。
 
-class _AudioFormatBadge extends StatelessWidget {
+class _AudioFormatBadge extends ConsumerWidget {
   const _AudioFormatBadge({required this.chain, this.dense = false});
 
   final _AudioChain chain;
   final bool dense;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     if (!chain.known || chain.badge.isEmpty) return const SizedBox.shrink();
     final scheme = Theme.of(context).colorScheme;
     final color = chain.bitPerfect
@@ -637,24 +659,329 @@ class _AudioFormatBadge extends StatelessWidget {
         : chain.resampled
         ? Colors.white.withValues(alpha: 0.62)
         : Colors.white.withValues(alpha: 0.80);
-    return Container(
-      padding: EdgeInsets.symmetric(
-        horizontal: dense ? 7 : 9,
-        vertical: dense ? 2 : 3,
+    return GestureDetector(
+      onTap: () => showSheetDialog(
+        context,
+        (sheetContext) => _AudioDetailSheet(chain: chain),
       ),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: color.withValues(alpha: 0.35)),
-      ),
-      child: Text(
-        chain.badge,
-        style: TextStyle(
-          fontSize: dense ? 10 : 11,
-          fontWeight: FontWeight.w600,
-          color: color,
-          fontFeatures: const [FontFeature.tabularFigures()],
+      child: Container(
+        padding: EdgeInsets.symmetric(
+          horizontal: dense ? 7 : 9,
+          vertical: dense ? 2 : 3,
         ),
+        decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: 0.10),
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(color: color.withValues(alpha: 0.35)),
+        ),
+        child: Text(
+          chain.badge,
+          style: TextStyle(
+            fontSize: dense ? 10 : 11,
+            fontWeight: FontWeight.w600,
+            color: color,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 输出设备 → (标签, 图标)。徽标与详情面板共用。
+
+(String, IconData)? _outputDeviceInfo(AudioDeviceInfoX? active) {
+  if (active == null) return null;
+  final name = active.name.trim();
+  return switch (active) {
+    _ when active.isLeAudio => ('LE Audio', Icons.bluetooth_audio_rounded),
+    _ when active.isBt => (tr('蓝牙'), Icons.bluetooth_audio_rounded),
+    _ => switch (active.type) {
+        11 || 22 || 12 => ('USB', Icons.usb_rounded),
+        3 || 4 || 5 => (tr('有线'), Icons.headphones_outlined),
+        9 || 10 => ('HDMI', Icons.settings_input_hdmi_rounded),
+        2 || 21 => (tr('扬声器'), Icons.speaker_outlined),
+        // 未知类型（多屏协同/虚拟输出等）：只显示设备名，避免误导
+        _ => (name.isEmpty ? tr('输出') : name, Icons.speaker_outlined),
+      },
+  };
+}
+
+/// 音频详情面板：徽标点击弹出，展示当前曲目「源 → 引擎 → 输出」全链路
+/// 参数（编码/采样率/位深/声道/重采样/直出/输出设备/蓝牙 codec/直通支持），
+/// 发烧友向。
+
+class _AudioDetailSheet extends ConsumerStatefulWidget {
+  const _AudioDetailSheet({required this.chain});
+
+  final _AudioChain chain;
+
+  @override
+  ConsumerState<_AudioDetailSheet> createState() => _AudioDetailSheetState();
+}
+
+class _AudioDetailSheetState extends ConsumerState<_AudioDetailSheet> {
+  /// BLUETOOTH_CONNECT 运行时权限一次会话只申请一次（防反复弹系统权限框）。
+  static bool _btPermissionAsked = false;
+
+  /// 直通支持查询缓存：输出格式（encoding/rate/channels）变化才重新查询。
+  String? _directKey;
+  Future<bool?>? _directFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    final devices = ref.read(audioDevicesProvider);
+    final active = devices.active;
+    final btActive = active != null && (active.isBt || active.isLeAudio);
+    if (btActive && devices.codecName == null && !_btPermissionAsked) {
+      _btPermissionAsked = true;
+      Future.microtask(() {
+        if (!mounted) return;
+        ref.read(audioDevicesProvider.notifier).ensureBtPermission();
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final player = ref.watch(
+      playerProvider.select(
+        (s) => (
+          s.current,
+          s.currentQuality,
+          s.usbExclusive,
+          s.dspActive,
+          s.outSampleRate,
+          s.outChannels,
+          s.outBitPerfect,
+          s.sourceChannels,
+        ),
+      ),
+    );
+    final item = player.$1;
+    final quality = player.$2;
+    final dev = ref.watch(
+      audioDevicesProvider.select(
+        (s) => (s.hasExternalOutput, s.active, s.codecName, s.codecSampleRate),
+      ),
+    );
+    final spatial = ref.watch(spatialAudioProvider);
+    final chain = widget.chain;
+
+    final rowsTop = <List<String>>[
+      if (quality != null)
+        [tr('音质档位'), _qualityLabel(quality)],
+      if (chain.codecLabel.isNotEmpty)
+        [tr('编码格式'), chain.codecLabel],
+      if (chain.sourceRate > 0) [tr('源采样率'), _fmtKhz(chain.sourceRate)],
+      if (chain.sourceBits != null)
+        [tr('源位深'), '${chain.sourceBits}bit'],
+      if (chain.sourceChannels > 0 || chain.rustEngine)
+        [
+          tr('源声道'),
+          if (chain.sourceChannels > 2)
+            chain.channelLabel
+          else if (chain.sourceChannels == 2)
+            tr('立体声')
+          else if (chain.sourceChannels == 1)
+            tr('单声道')
+          else
+            tr('未知'),
+        ],
+      if (chain.rustEngine) ...[
+        [
+          tr('输出采样率'),
+          chain.outRate > 0 ? _fmtKhz(chain.outRate) : tr('未知'),
+        ],
+        [
+          tr('输出声道'),
+          switch (chain.outChannels) {
+            1 => tr('单声道'),
+            2 => tr('立体声'),
+            8 => '7.1',
+            6 => '5.1',
+            _ => chain.outChannels > 0
+                ? '${chain.outChannels}ch'
+                : tr('未知'),
+          },
+        ],
+        [
+          tr('重采样'),
+          chain.resampled ? tr('是') : tr('否'),
+        ],
+        [
+          tr('Bit-perfect'),
+          chain.bitPerfect ? tr('是') : tr('否'),
+        ],
+        [
+          tr('播放引擎'),
+          chain.exclusive ? 'AAudio ${tr('独占输出')}' : 'AAudio DSP',
+        ],
+      ] else ...[
+        [tr('播放引擎'), tr('系统播放器')],
+      ],
+      [
+        tr('输出设备'),
+        _outputDeviceInfo(dev.$2)?.$1 ?? tr('未知'),
+      ],
+      // 蓝牙 codec 行：仅当前输出为蓝牙类（A2DP/LE Audio）且已查到 codec 时
+      // 展示（LE Audio 不经 A2DP 报告 codec，无权限/查询失败同样不展示），
+      // 采样率已知时如「LDAC · 96kHz」
+      if (_isBtOutput(dev.$2) && dev.$3 != null)
+        [
+          tr('蓝牙 codec'),
+          dev.$4 != null && dev.$4! > 0
+              ? '${dev.$3} · ${_fmtKhz(dev.$4!)}'
+              : dev.$3!,
+        ],
+    ];
+    final rowsBottom = <List<String>>[
+      if (spatial.supported) [tr('空间音频'), spatial.active ? tr('是') : tr('否')],
+    ];
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            tr('音频详情'),
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+          ),
+          if (item != null) ...[
+            const SizedBox(height: 6),
+            Text(
+              item.title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: scheme.primary,
+              ),
+            ),
+            if (item.artist.isNotEmpty)
+              Text(
+                item.artist,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 12,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+          ],
+          const SizedBox(height: 12),
+          Container(
+            decoration: BoxDecoration(
+              color: scheme.surfaceContainerHighest.withValues(alpha: 0.35),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+            child: Column(
+              children: [
+                for (final row in rowsTop)
+                  _AudioDetailRow(label: row[0], value: row[1]),
+                // 直通支持行（引擎接管且输出格式已知时异步查询展示）
+                ?_directSupportRow(chain),
+                for (final row in rowsBottom)
+                  _AudioDetailRow(label: row[0], value: row[1]),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  bool _isBtOutput(AudioDeviceInfoX? d) => d != null && (d.isBt || d.isLeAudio);
+
+  /// 「直通支持」行：引擎接管（独占或 DSP）且输出参数已知时才展示；
+  /// 系统播放器输出无 direct 语义（混音），不查询。
+  Widget? _directSupportRow(_AudioChain chain) {
+    if (!chain.rustEngine || chain.outRate <= 0 || chain.outChannels <= 0) {
+      return null;
+    }
+    final encoding = _directEncoding(chain);
+    if (encoding == null) return null;
+    final key = '$encoding/${chain.outRate}/${chain.outChannels}';
+    if (_directKey != key) {
+      _directKey = key;
+      _directFuture = ref
+          .read(audioDevicesProvider.notifier)
+          .directSupport(
+            encoding: encoding,
+            sampleRate: chain.outRate,
+            channels: chain.outChannels,
+          );
+    }
+    return FutureBuilder<bool?>(
+      future: _directFuture,
+      builder: (context, snap) {
+        if (!snap.hasData) return const SizedBox.shrink();
+        return _AudioDetailRow(
+          label: tr('直通支持'),
+          value: snap.data == true ? tr('支持') : tr('不支持'),
+        );
+      },
+    );
+  }
+
+  /// 输出编码 → direct 检测的 encoding 字符串：共享 DSP 管线 AAudio 首选
+  /// Float32 打开（Rust 管线格式尝试序 [Float32, Int16]）→ 'float'；
+  /// 独占按源位深选整型（16→pcm16、24→pcm24、32→pcm32，未知按 16bit）。
+  String? _directEncoding(_AudioChain chain) {
+    if (chain.dspActive && !chain.exclusive) return 'float';
+    if (chain.exclusive) {
+      final b = chain.sourceBits;
+      if (b == null || b <= 16) return 'pcm16';
+      if (b == 24) return 'pcm24';
+      return 'pcm32';
+    }
+    return null;
+  }
+}
+
+class _AudioDetailRow extends StatelessWidget {
+  const _AudioDetailRow({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 7),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: 13,
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+          const SizedBox(width: 16),
+          Flexible(
+            child: Text(
+              value,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.right,
+              style: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                fontFeatures: [FontFeature.tabularFigures()],
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -663,6 +990,7 @@ class _AudioFormatBadge extends StatelessWidget {
 /// 空间音频徽标：系统空间音效已开启且切实作用于当前输出路由（耳机）
 /// 时显示（荣耀耳机空间音频即经标准 Spatializer 接口开放，API 32+）。
 /// 扬声器输出 available=false，或用户未在系统设置开启时不展示。
+/// （播放页仅保留此徽标；输出设备信息只在「音频详情」弹层展示。）
 
 class _SpatialAudioBadge extends ConsumerWidget {
   const _SpatialAudioBadge();
@@ -686,7 +1014,7 @@ class _SpatialAudioBadge extends ConsumerWidget {
           Icon(Icons.graphic_eq_rounded, size: 11, color: scheme.primary),
           const SizedBox(width: 3),
           Text(
-            tr('空间音频'),
+            spatial.headTracker ? tr('空间音频 · 头追') : tr('空间音频'),
             style: TextStyle(
               fontSize: 10,
               fontWeight: FontWeight.w600,

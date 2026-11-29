@@ -157,6 +157,9 @@ class PlaybackState {
   /// 当前 Rust 管线的**输出**采样率/声道数（0=未知）；来自 AAudio 流实际参数。
   final int outSampleRate;
   final int outChannels;
+  /// 管线内**源文件**声道数（0=未知/非管线播放）：>2 即多声道源（5.1/7.1），
+  /// 无论输出是直出还是下混，供播放页声道徽标展示。
+  final int sourceChannels;
   /// 当前是否 bit-perfect 直出（输出与源一致、未经响度/EQ/音效/音量）。
   final bool outBitPerfect;
   /// 网盘曲目的**源**流格式（0=未知）：起播后探测直链响应头所得，
@@ -182,6 +185,7 @@ class PlaybackState {
     this.qualityMenuProbing = false,
     this.outSampleRate = 0,
     this.outChannels = 0,
+    this.sourceChannels = 0,
     this.outBitPerfect = false,
     this.cloudSourceRate = 0,
     this.cloudSourceBits = 0,
@@ -205,6 +209,7 @@ class PlaybackState {
     bool? qualityMenuProbing,
     int? outSampleRate,
     int? outChannels,
+    int? sourceChannels,
     bool? outBitPerfect,
     int? cloudSourceRate,
     int? cloudSourceBits,
@@ -228,6 +233,7 @@ class PlaybackState {
           qualityMenuProbing ?? this.qualityMenuProbing,
       outSampleRate: outSampleRate ?? this.outSampleRate,
       outChannels: outChannels ?? this.outChannels,
+      sourceChannels: sourceChannels ?? this.sourceChannels,
       outBitPerfect: outBitPerfect ?? this.outBitPerfect,
       cloudSourceRate: cloudSourceRate ?? this.cloudSourceRate,
       cloudSourceBits: cloudSourceBits ?? this.cloudSourceBits,
