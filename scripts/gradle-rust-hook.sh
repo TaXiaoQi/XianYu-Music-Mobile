@@ -19,7 +19,9 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 
 SO_FILE="$ROOT/android/app/src/main/jniLibs/arm64-v8a/libxianyu_core.so"
 BINDINGS="$ROOT/lib/src/rust/frb_generated.dart"
-RUST_SRC_DIR="$ROOT/rust/src"
+# 全部 Rust crate 源码（rust/src 为主 crate；rust/core/src 为核心引擎 crate，
+# 漏掉会导致 core 改动后 .so 判定「新鲜」而跳过重编译）
+RUST_SRC_DIRS=("$ROOT/rust/src" "$ROOT/rust/core/src")
 HOOK_LOG="$ROOT/build/rust-hook.log"
 mkdir -p "$(dirname "$HOOK_LOG")"
 
@@ -29,7 +31,11 @@ log() { printf '%s\n' "$*" >&2; }
 RUST_FILESChanged() { # $1 = 参照文件；存在比其新的 .rs 源文件时返回 0
   local ref="$1"
   [ ! -e "$ref" ] && return 0
-  [ -n "$(find "$RUST_SRC_DIR" -type f -name '*.rs' ! -name 'frb_generated.rs' -newer "$ref" -print -quit 2>/dev/null)" ]
+  local d
+  for d in "${RUST_SRC_DIRS[@]}"; do
+    [ -n "$(find "$d" -type f -name '*.rs' ! -name 'frb_generated.rs' -newer "$ref" -print -quit 2>/dev/null)" ] && return 0
+  done
+  return 1
 }
 
 needSo=1
