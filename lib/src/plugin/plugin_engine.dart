@@ -110,6 +110,14 @@ class PluginEngine {
   bool isAnimePluginScript(String script) =>
       RegExp(r"""["']animemusic\/1["']""").hasMatch(script);
 
+  /// Baka V2 插件：首行必须精确为 `// @baka-provider 2`（允许 BOM/\r）
+  bool isBakaV2PluginScript(String script) {
+    var body = script.startsWith('\uFEFF') ? script.substring(1) : script;
+    final nl = body.indexOf('\n');
+    final first = nl < 0 ? body : body.substring(0, nl);
+    return first.replaceAll('\r', '') == '// @baka-provider 2';
+  }
+
   Map<String, String> parseLxScriptInfo(String script) {
     final match = RegExp(r'^/\*[\S|\s]+?\*/').firstMatch(script);
     final result = <String, String>{};
