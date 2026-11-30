@@ -9,8 +9,6 @@ final bakaManager = BakaPluginManager();
 class BakaPluginManager {
   BakaPluginManager();
 
-  static const List<String> nonBakaAuthors = ['时迁酱'];
-
   final Map<String, bool> _cache = {};
 
   final Map<String, Future<ResolvedMediaUrl?>> _pending = {};
@@ -41,11 +39,7 @@ class BakaPluginManager {
   }
 
   bool _detectBakaPlugin(Map<String, dynamic> meta) {
-    final author = (meta['author'] as String? ?? '').toLowerCase();
-    if (author.contains('toskysun')) return true;
-    for (final name in nonBakaAuthors) {
-      if (author.contains(name.toLowerCase())) return false;
-    }
+    // V1 author 特征已随 V1 适配移除；仅保留运行时能力启发式
     final methods = meta['_availableMethods'];
     if (methods is List && methods.contains('getMusicComments')) return true;
     final raw = meta['supportedQualities'];

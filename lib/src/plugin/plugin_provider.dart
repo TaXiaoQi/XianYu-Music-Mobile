@@ -239,6 +239,7 @@ class PluginManager extends StateNotifier<PluginListState> {
 
     final isLx = engine.isLxPluginScript(trimmed);
     final isAnime = !isLx && engine.isAnimePluginScript(trimmed);
+    final isBakaV2 = !isLx && !isAnime && engine.isBakaV2PluginScript(trimmed);
     final info = engine.parseLxScriptInfo(trimmed);
     final id = sha256.convert(bytes).toString();
 
@@ -286,14 +287,13 @@ class PluginManager extends StateNotifier<PluginListState> {
     final source = PluginSource(
       id: id,
       name: cleanName.isNotEmpty ? cleanName : tr('未知插件'),
-      // BakaMusic 系插件（Toskysun）：一等 baka 格式，走 BakaPluginManager 专用处理
+      // Baka V2 插件（首行 '// @baka-provider 2'）：一等 baka 格式，
+      // 走 BakaPluginManager 专用处理
       format: isLx
           ? PluginFormat.lx
           : (isAnime
               ? PluginFormat.anime
-              : (mAuthor.toLowerCase().contains('toskysun')
-                  ? PluginFormat.baka
-                  : PluginFormat.musicfree)),
+              : (isBakaV2 ? PluginFormat.baka : PluginFormat.musicfree)),
       version: mVersion,
       author: mAuthor,
       description: mDesc,
@@ -329,7 +329,7 @@ class PluginManager extends StateNotifier<PluginListState> {
       throw PluginEngineException(tr('无法获取插件脚本，请检查 URL 与网络'));
     }
 
-    final batch = _parsePluginList(script);
+    final batch = _parsePluginList(script, sourceUrl: url);
     if (batch != null && batch.isNotEmpty) {
       final result = await _installBatch(batch,
           onProgress: onProgress, cancelled: cancelled);
@@ -354,7 +354,7 @@ class PluginManager extends StateNotifier<PluginListState> {
     } catch (e) { AppLog.warn('plugin', '记录订阅来源失败: $e'); }
   }
 
-  List<Map<String, dynamic>>? _parsePluginList(String content) {
+  List<Map<String, dynamic>>? _parsePluginList(String content, {String? sourceUrl}) {
     final trimmed = content.trim();
     if (!trimmed.startsWith('{') && !trimmed.startsWith('[')) return null;
     try {
@@ -363,15 +363,40 @@ class PluginManager extends StateNotifier<PluginListState> {
       if (json is List) {
         list = json;
       } else if (json is Map) {
-        final v = json['plugins'] ?? json['plugin'];
+        var v = json['plugins'] ?? json['plugin'];
+        if (v is! List) {
+          // Baka V2 订阅清单（/bakav2?key=...）的宽容形状
+          for (final key in const ['packages', 'items', 'providers', 'platforms', 'data']) {
+            if (json[key] is List) {
+              v = json[key];
+              break;
+            }
+          }
+        }
         list = v is List ? v : null;
       } else {
         list = null;
       }
       if (list == null || list.isEmpty) return null;
+      // Baka V2 包项可能无 url 只有平台参数（p/platform/...）：
+      // 按 <订阅URL>&p=<平台> 拼出各平台包地址
+      final isBakav2Url = sourceUrl != null
+          && RegExp(r'/bakav2(\?|$)').hasMatch(sourceUrl.trim());
       final items = list
           .whereType<Map>()
           .map((e) => e.cast<String, dynamic>())
+          .map((e) {
+        if ((e['url'] ?? '').toString().isNotEmpty) return e;
+        if (!isBakav2Url) return e;
+        final p = (e['p'] ?? e['platform'] ?? e['platformKey'] ?? e['package'] ?? '')
+            .toString()
+            .trim();
+        if (p.isEmpty) return e;
+        final base = sourceUrl.trim();
+        final url =
+            '$base${base.contains('?') ? '&' : '?'}p=${Uri.encodeQueryComponent(p)}';
+        return <String, dynamic>{...e, 'url': url};
+      })
           .where((e) => (e['url'] ?? '').toString().isNotEmpty)
           .toList();
       if (items.isEmpty) return null;
