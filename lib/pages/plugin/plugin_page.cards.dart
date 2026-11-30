@@ -452,10 +452,6 @@ class _PluginCard extends ConsumerWidget {
     } else if (source.format == PluginFormat.baka) {
       iconBg = const Color(0x1A3B82F6);
       iconColor = const Color(0xFF3B82F6);
-    } else if (source.format == PluginFormat.musicfree &&
-        source.author.toLowerCase().contains('toskysun')) {
-      iconBg = const Color(0x1A3B82F6);
-      iconColor = const Color(0xFF3B82F6);
     } else if (source.format == PluginFormat.musicfree) {
       iconBg = const Color(0x1AF97316);
       iconColor = const Color(0xFFF97316);
@@ -477,7 +473,7 @@ class _PluginCard extends ConsumerWidget {
         : source.format == PluginFormat.baka
         ? 'BK'
         : source.format == PluginFormat.musicfree
-        ? (source.author.toLowerCase().contains('toskysun') ? 'BK' : 'MF')
+        ? 'MF'
         : tr('未知');
 
     return frostedCardSurface(

@@ -114,27 +114,60 @@ class PluginUpdateService {
   static const int _subCacheTtlMs = 5 * 60 * 1000;
 
   List<({String url, String? version, String? name})> _parseSubscriptionItems(
-      String content) {
+      String content, String? subUrl) {
     try {
       final json = jsonDecode(content);
       final list = json is List
           ? json
           : (json is Map
-              ? (json['plugins'] ?? json['plugin'] ?? json['sources'])
+              ? (json['plugins'] ??
+                  json['plugin'] ??
+                  json['packages'] ??
+                  json['items'] ??
+                  json['providers'] ??
+                  json['platforms'] ??
+                  json['sources'])
               : null);
       if (list is! List) return <({String url, String? version, String? name})>[];
+      // Baka V2 订阅清单（/bakav2?key=...）：包项可能无 url 只有平台参数，
+      // 按 <订阅URL>&p=<平台> 拼出各平台包地址
+      final isBakav2Url =
+          subUrl != null && RegExp(r'/bakav2(\?|$)').hasMatch(subUrl.trim());
+      String? joinP(String p) {
+        if (subUrl == null) return null;
+        final base = subUrl.trim();
+        return '$base${base.contains('?') ? '&' : '?'}p=${Uri.encodeQueryComponent(p)}';
+      }
+
       return [
         for (final it in list)
-          if (it is Map &&
-              it['url'] is String &&
-              (it['url'] as String).trim().isNotEmpty)
-            (
-              url: (it['url'] as String).trim(),
-              version: it['version'] is String
-                  ? (it['version'] as String).trim()
-                  : null,
-              name: it['name'] is String ? it['name'] as String : null,
-            ),
+          if (it is Map)
+            if (it['url'] is String &&
+                (it['url'] as String).trim().isNotEmpty)
+              (
+                url: (it['url'] as String).trim(),
+                version: it['version'] is String
+                    ? (it['version'] as String).trim()
+                    : null,
+                name: it['name'] is String ? it['name'] as String : null,
+              )
+            else if (isBakav2Url &&
+                (it['p'] ?? it['platform'] ?? it['platformKey'] ?? it['package'])
+                    .toString()
+                    .trim()
+                    .isNotEmpty)
+              (
+                url: joinP((it['p'] ??
+                        it['platform'] ??
+                        it['platformKey'] ??
+                        it['package'])
+                    .toString()
+                    .trim())!,
+                version: it['version'] is String
+                    ? (it['version'] as String).trim()
+                    : null,
+                name: it['name'] is String ? it['name'] as String : null,
+              ),
       ];
     } catch (_) {
       return <({String url, String? version, String? name})>[];
@@ -157,7 +190,7 @@ class PluginUpdateService {
           at: DateTime.now().millisecondsSinceEpoch,
           items: content == null
               ? <({String url, String? version, String? name})>[]
-              : _parseSubscriptionItems(content),
+              : _parseSubscriptionItems(content, subUrl),
         );
       })();
       _subFetchInFlight[subUrl] = inFlight;
