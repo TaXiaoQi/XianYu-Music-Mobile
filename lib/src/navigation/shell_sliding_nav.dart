@@ -1,4 +1,4 @@
-part of 'shell.dart';
+﻿part of 'shell.dart';
 
 /// 顶层水滴快照：_SlidingNavBottom 每帧写入，NavDropletOverlay 消费渲染
 
@@ -150,7 +150,13 @@ class _NavDropletOverlayState extends ConsumerState<NavDropletOverlay> {
               // chromeHidden 时不渲染快照：快照是逐帧写入的「活性数据」，
               // 底栏隐藏后不再更新，残留旧几何会被全亮画成灰圆残影
               //（Impeller 下 0.01 兜底绘制也会以异常 alpha 泄漏）
-              if (!chromeHidden && s != null)
+              // 静息水滴还等图标纹理到货：冷启动首捕有 2.5s 入场动画门 +
+              // rect 稳定门，窗口期内透镜无图标可合成，只剩灰玻璃泡盖在
+              // 孔洞上（用户截图「初始化丢图标」）。液态（按压/拖拽）不
+              // 等——折射内容本身就是主角
+              if (!chromeHidden &&
+                  s != null &&
+                  (s.liquid || navDropletTabTexture.value != null))
                 Positioned.fromRect(
                   rect: s.rect,
                   child: Stack(
@@ -212,6 +218,11 @@ class _NavDropletOverlayState extends ConsumerState<NavDropletOverlay> {
                                   LiquidGlassQuality.medium,
                                 ),
                                 tintInvert: true,
+                                // 透镜内图标 accent 重着色（槽 43-45）：
+                                // 基础行全灰，高亮由透镜承担（BiliPai
+                                // "moving capture owns the accent" 同构）
+                                iconAccent:
+                                    Theme.of(context).colorScheme.primary,
                                 // 栏顶/栏底 y（槽 36/42）：独立透镜
                                 // 「完整区域画面」归属判据——压缩
                                 // 采样坐标落在栏上下缘之间读栏面
@@ -274,7 +285,7 @@ class _NavDropletOverlayState extends ConsumerState<NavDropletOverlay> {
                               // 阴影是「烟熏圆」观感的来源，通透透镜只
                               // 留中心高光与顶部透光
                               CustomPaint(
-                                painter: _DropletEdgePainter(
+                                painter: DropletEdgePainter(
                                   s.press,
                                   s.isDark,
                                   thicknessShadow: false,
@@ -930,6 +941,7 @@ class _SlidingNavBottomState extends State<_SlidingNavBottom>
                       LiquidGlassQuality.medium,
                     ),
                     tintInvert: true,
+                    iconAccent: Theme.of(context).colorScheme.primary,
                     specular: 0.12,
                     edgeAmount: band,
                     saturation: 1.4,
@@ -938,7 +950,7 @@ class _SlidingNavBottomState extends State<_SlidingNavBottom>
                   ),
                   // 放大态同为通透透镜：阴影只属于静息深色底座
                   CustomPaint(
-                    painter: _DropletEdgePainter(
+                    painter: DropletEdgePainter(
                       press,
                       Theme.of(context).brightness == Brightness.dark,
                       thicknessShadow: false,
@@ -989,7 +1001,16 @@ class _SlidingNavBottomState extends State<_SlidingNavBottom>
                     Expanded(
                       child: _NavTab(
                         item: items[i],
-                        selected: items[i].branchIndex == widget.index,
+                        // 液态模式基础行全灰（BiliPai glass 模式同构："In
+                        // glass mode the moving capture owns the accent"，
+                        // 基础行不保留路由选中色）——高亮由透镜内图标
+                        // accent 重着色承担（槽 43-45）：水滴扫过时罩住的
+                        // 部分即时上色、露出的部分即时去色（像素级边界）。
+                        // 此前的 coverage 渐变/边界二值方案均被用户否决。
+                        // solidGray：半透明灰会冲淡透镜 accent（见 _NavTab）
+                        // 非液态保持静态选中色
+                        selection: widget.lens ? 0.0 : (items[i].branchIndex == widget.index ? 1.0 : 0.0),
+                        solidGray: widget.lens,
                         anchorKey: _anchorKeys.length == items.length
                             ? _anchorKeys[i]
                             : null,
@@ -1032,7 +1053,10 @@ class _SlidingNavBottomState extends State<_SlidingNavBottom>
                   clipper: _DropletHoleClipper(
                     contentKey: _tabCaptureKey,
                     barKey: _barKey,
-                    active: true,
+                    // 冷启动首捕窗口（_tabTex 未到货）且非液态时不裁孔：
+                    // 此刻静息 overlay 水滴不渲染（见 _NavDropletOverlayState
+                    // 门控），孔开着会把真图标裁没 = 灰色空泡。液态恒裁
+                    active: dropletOn || _tabTex != null,
                   ),
                   child: RepaintBoundary(key: _tabCaptureKey, child: tabRow),
                 )
@@ -1382,15 +1406,26 @@ class _SlidingNavBottomState extends State<_SlidingNavBottom>
 class _NavTab extends ConsumerWidget {
   const _NavTab({
     required this.item,
-    required this.selected,
+    required this.selection,
     required this.onTap,
     this.iconScale = 1.0,
     this.suppressSplash = false,
     this.anchorKey,
+    this.solidGray = false,
   });
 
   final BottomNavItem item;
-  final bool selected;
+
+  /// 选中强度 0..1（BiliPai resolveBottomBarItemCoverage 同构）：
+  /// 1 = 主题色、0 = 未选中灰。液态模式传实时 coverage =
+  /// 1 - |页签位 - 水滴位|——选中色跟随水滴移动（拖动/飞行中水滴压到
+  /// 谁谁亮）；非液态传 0/1 静态值行为同旧 selected 布尔
+  final double selection;
+
+  /// 液态模式全实心灰：透镜 accent 重着色的 alpha 取自图标像素自身
+  /// （uIconAccent * ic.a），半透明灰会把 accent 冲淡成粉色——见 build
+  final bool solidGray;
+
   final VoidCallback onTap;
   final double iconScale;
 
@@ -1403,9 +1438,14 @@ class _NavTab extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = Theme.of(context).colorScheme;
     final primary = scheme.primary;
-    final color = selected
-        ? primary
+    // solidGray（液态模式）：全实心灰——透镜 accent 重着色强度取自纹理
+    // 像素 alpha（uIconAccent * ic.a），半透明灰（0.6）会把 accent 冲淡
+    // 成粉色（40% 白玻璃面透底，用户截图）；实心后 ic.a≈笔画覆盖率，
+    // accent 显色纯正。基础行观感=实心灰（BiliPai secondaryText 同档）
+    final base = solidGray
+        ? scheme.onSurfaceVariant
         : scheme.onSurfaceVariant.withValues(alpha: 0.6);
+    final color = Color.lerp(base, primary, selection.clamp(0.0, 1.0)) ?? base;
     final tab = Container(
       alignment: Alignment.center,
       padding: const EdgeInsets.symmetric(vertical: 4),
@@ -1597,102 +1637,3 @@ class _RenderPaintOnlyHoleClip extends RenderProxyBox {
   }
 }
 
-/// 水滴表面光学层：通透透镜配方（7892b1e2「完美版本」恢复，2026-12-01
-/// 用户定稿「之前有个完美版本的」）——只有中央径向辉光 + 顶部透光，
-/// 黑 tint 厚度阴影由 thicknessShadow 开关控制（放大水滴关闭：黑渐变
-/// 在白底上读成烟熏圆/灰脏）。不做主题色微染（用户指定：水滴应是
-/// 透明玻璃，不染色），配合 shader tintInvert 实时反色
-class _DropletEdgePainter extends CustomPainter {
-  const _DropletEdgePainter(this.progress, this.isDark,
-      {this.thicknessShadow = true});
-
-  final double progress;
-  final bool isDark;
-
-  /// 底部「厚度阴影」渐变开关：放大水滴（顶层 overlay/树内放大态）关闭——
-  /// 用户反馈放大的水滴带阴影像烟熏圆；静息深色底座水滴保留
-  final bool thicknessShadow;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final p = progress.clamp(0.0, 1.0);
-    if (p <= 0) return;
-    if (size.width <= 0 || size.height <= 0) return;
-    final outer = Offset.zero & size;
-    const white = Colors.white;
-
-    // ② 中央径向高光：中心亮→外缘消失（BiliPai centerGlow radial）。
-    // 白量回调到 0.06-0.16（上轮 0.14-0.30 白膜把镜内折射糊成奶白平面
-    // ——「我的折射呢」2026-11-26 用户定稿）；按压高光由 shader 镜缘
-    // 高光承担，中心辉光只做轻提亮
-    final glow = 0.06 + 0.10 * p;
-    canvas.drawRect(
-      outer,
-      Paint()
-        ..shader = RadialGradient(
-          center: const Alignment(0, 0.08),
-          radius: 0.9,
-          colors: [
-            white.withValues(alpha: glow),
-            white.withValues(alpha: glow * 0.35),
-            white.withValues(alpha: 0),
-          ],
-        ).createShader(outer),
-    );
-
-    // ③ 纵向渐变：顶部透光 → 底部厚度阴影（BiliPai verticalGradient）。
-    // thicknessShadow=false（放大水滴）时底部黑量归零，只留顶部透光
-    canvas.drawRect(
-      outer,
-      Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [
-            white.withValues(alpha: (isDark ? 0.04 : 0.05) + 0.02 * p),
-            white.withValues(alpha: 0),
-            Colors.black.withValues(
-              alpha: thicknessShadow
-                  ? (isDark ? 0.10 : 0.08) * (0.5 + 0.5 * p)
-                  : 0,
-            ),
-          ],
-        ).createShader(outer),
-    );
-
-    // ⑤ 内阴影（BiliPai floatingDockIndicatorOptics 同构）：radius =
-    // 8dp·progress、黑 15%、整体 alpha = progress——玻璃厚度的贴边暗带
-    // 随按压渐强（图二「白玻璃面 + 贴边深色内阴影带」视觉签名）。实现
-    // 为外扩环模糊：环体在边界外侧 shadowR 带，模糊后内半跨进边界形成
-    // 向内衰减的暗带，外半被外层 ClipRRect/ClipOval 裁掉。静息 p=0
-    // 不绘制（静息观感保持）
-    final shadowR = 8.0 * p;
-    if (shadowR > 0.5) {
-      final ring = Path()
-        ..fillType = PathFillType.evenOdd
-        ..addRRect(
-          RRect.fromRectAndRadius(outer, Radius.circular(size.height / 2)),
-        )
-        ..addRRect(
-          RRect.fromRectAndRadius(
-            outer.inflate(shadowR),
-            Radius.circular(size.height / 2 + shadowR),
-          ),
-        );
-      canvas.drawPath(
-        ring,
-        Paint()
-          ..color = Colors.black.withValues(alpha: 0.15 * p)
-          ..maskFilter = MaskFilter.blur(BlurStyle.normal, shadowR * 0.5),
-      );
-    }
-
-    // ④ 环形 rim 已删除（用户否决）：暗色描边叠在 tint 上读成"一圈更黑
-    // 的边"。圆界由 tint 对比自然显形，立体感只靠中心微亮+底部厚度
-    // ⑥ 左上镜面反光弧已删除（用户否决）：小圆上读成左侧一道怪弧线
-  }
-
-  @override
-  bool shouldRepaint(_DropletEdgePainter oldDelegate) =>
-      oldDelegate.progress != progress || oldDelegate.isDark != isDark;
-}

@@ -34,6 +34,7 @@ import '../notifications/notification_service.dart';
 import '../sync/auto_sync.dart';
 import '../sync/sync_provider.dart' show syncProvider;
 import '../widgets/mini_player_bar.dart' show LiveLiquidSurface;
+import '../widgets/liquid_glass_tab_indicator.dart' show DropletEdgePainter;
 import '../widgets/page_search_bar.dart';
 import '../widgets/press_scale.dart';
 import '../widgets/bilipai_glass.dart';

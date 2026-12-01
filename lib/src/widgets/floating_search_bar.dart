@@ -1,5 +1,4 @@
 ﻿import 'package:flutter/material.dart';
-import 'package:flutter/scheduler.dart' show Ticker;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/settings.dart';
@@ -10,6 +9,7 @@ import '../theme/theme_tint.dart';
 import 'bilipai_glass.dart';
 import 'blur_budget.dart';
 import 'glass_settings.dart';
+import 'liquid_glass_tab_indicator.dart';
 import 'page_search_bar.dart';
 import 'press_scale.dart';
 
@@ -595,7 +595,7 @@ class FloatingTabPill extends ConsumerWidget {
                         child: child,
                       ),
                       Positioned.fill(
-                        child: _TabDroplet(
+                        child: LiquidGlassTabIndicator(
                           controller: controller!,
                           barHeight: height,
                         ),
@@ -605,235 +605,6 @@ class FloatingTabPill extends ConsumerWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-/// 悬浮 tab 胶囊的水滴选择块:观感与弹簧参数均取自底栏 _SlidingNavBottom——
-/// 位置由 TabController 动画驱动(点按/TabBarView 滑动均连续跟随),
-/// 动画速度驱动横向拉伸+纵向压扁(水滴拖拽形变),静止后弹簧回弹。
-/// 位置弹簧 420/25.4(底栏 _move 的 SpringSimulation 同参),
-/// 形变弹簧 620/22.9、拉伸 0.40、纵向补偿 0.54(底栏拖拽同参)。
-class _TabDroplet extends StatefulWidget {
-  const _TabDroplet({required this.controller, required this.barHeight});
-
-  final TabController controller;
-
-  final double barHeight;
-
-  @override
-  State<_TabDroplet> createState() => _TabDropletState();
-}
-
-class _TabDropletState extends State<_TabDroplet>
-    with SingleTickerProviderStateMixin {
-  Ticker? _tickerC;
-  Ticker get _ticker => _tickerC ??= createTicker(_onTick);
-  Duration _lastFrame = Duration.zero;
-
-  // 渲染位置/速度:弹簧追 controller 动画值
-  double _pos = 0;
-  double _posSpd = 0;
-  // 形变量与速度:横向拉伸 _sx,纵向压扁 _sy(负值)
-  double _sx = 0, _sxSpd = 0;
-  double _sy = 0, _sySpd = 0;
-  // controller 动画值与帧间速度差分
-  double _animV = 0;
-  double _animVel = 0;
-  double? _lastAnimT;
-  double? _lastAnimV;
-  // 距上次 controller 动画回调的帧数(>2 视为停帧,速度清零)
-  int _framesSinceAnim = 0;
-  // 拖动换页(底栏同款):按下后位置直跟手指,松手吸附最近档并回弹
-  bool _dragActive = false;
-  double _dragBase = 0;
-  double _dragPos = 0;
-  double _dragVel = 0;
-  int? _lastDragMs;
-  double _tabW = 1;
-
-  @override
-  void initState() {
-    super.initState();
-    _animV = widget.controller.animation!.value;
-    _pos = _animV;
-    widget.controller.animation!.addListener(_onAnim);
-  }
-
-  @override
-  void didUpdateWidget(covariant _TabDroplet old) {
-    super.didUpdateWidget(old);
-    if (old.controller != widget.controller) {
-      old.controller.animation!.removeListener(_onAnim);
-      _animV = widget.controller.animation!.value;
-      _pos = _animV;
-      _posSpd = _animVel = 0;
-      _lastAnimT = _lastAnimV = null;
-      widget.controller.animation!.addListener(_onAnim);
-    }
-  }
-
-  @override
-  void dispose() {
-    widget.controller.animation!.removeListener(_onAnim);
-    _tickerC?.dispose();
-    super.dispose();
-  }
-
-  void _onAnim() {
-    final v = widget.controller.animation!.value;
-    final now = DateTime.now().microsecondsSinceEpoch / 1e6;
-    if (_lastAnimT != null && _lastAnimV != null) {
-      final dt = (now - _lastAnimT!).clamp(0.001, 0.05);
-      _animVel = (v - _lastAnimV!) / dt;
-    }
-    _lastAnimT = now;
-    _lastAnimV = v;
-    _animV = v;
-    _framesSinceAnim = 0;
-    if (!_ticker.isActive) {
-      _lastFrame = Duration.zero;
-      _ticker.start();
-    }
-  }
-
-  void _onDragStart(DragStartDetails d) {
-    if (widget.controller.length < 2) return;
-    _dragActive = true;
-    _dragBase = widget.controller.index.toDouble();
-    _dragPos = _dragBase;
-    _dragVel = 0;
-    _posSpd = 0;
-    _lastDragMs = DateTime.now().millisecondsSinceEpoch;
-    if (!_ticker.isActive) {
-      _lastFrame = Duration.zero;
-      _ticker.start();
-    }
-    setState(() {});
-  }
-
-  void _onDragUpdate(DragUpdateDetails d) {
-    if (!_dragActive || d.primaryDelta == null) return;
-    final now = DateTime.now().millisecondsSinceEpoch;
-    final dt = ((now - (_lastDragMs ?? now - 16)) / 1000.0).clamp(0.004, 0.05);
-    _lastDragMs = now;
-    final n = widget.controller.length;
-    final next = (_dragPos + d.primaryDelta! / _tabW).clamp(0.0, (n - 1).toDouble());
-    _dragVel = _dragVel * 0.6 + ((next - _dragPos) / dt) * 0.4;
-    _dragPos = next;
-    setState(() {});
-  }
-
-  void _onDragEnd(DragEndDetails d) {
-    if (!_dragActive) return;
-    _dragActive = false;
-    final n = widget.controller.length;
-    var target = _dragPos.round();
-    // 甩动换页:速度方向上取下一个整档(底栏同款语义)
-    if (_dragVel.abs() > 0.5) {
-      target = _dragVel > 0 ? _dragPos.ceil() : _dragPos.floor();
-    }
-    target = target.clamp(0, n - 1);
-    _animVel = _dragVel.clamp(-4.0, 4.0);
-    _dragVel = 0;
-    _lastDragMs = null;
-    widget.controller.animateTo(target);
-    if (!_ticker.isActive) {
-      _lastFrame = Duration.zero;
-      _ticker.start();
-    }
-    setState(() {});
-  }
-
-  void _onTick(Duration elapsed) {
-    final rawDt = (elapsed - _lastFrame).inMicroseconds / 1e6;
-    _lastFrame = elapsed;
-    final dt = (rawDt <= 0 || rawDt > 0.05) ? 0.016 : rawDt;
-
-    // 动画停帧后速度清零(controller 停止时不再回调,避免拉伸冻结)
-    _framesSinceAnim++;
-    if (_framesSinceAnim > 2) _animVel = 0;
-
-    final vel = _dragActive ? _dragVel : _animVel;
-    if (_dragActive) {
-      // 拖拽中位置直跟手指,位置弹簧停用
-      _pos = _dragPos;
-      _posSpd = 0;
-    } else {
-      // 位置弹簧:追 controller 动画值(底栏 _move 同参)
-      _posSpd += ((_animV - _pos) * 420 - _posSpd * 25.4) * dt;
-      _pos += _posSpd * dt;
-    }
-
-    // 形变弹簧:速度归一(vn=|vel|/4)→ 横向拉伸 0.40、纵向压扁补偿 0.54,
-    // 静止时弹簧回零(底栏拖拽同参)
-    const defX = 0.40, compY = 0.54;
-    final vn = (vel.abs() / 4.0).clamp(0.0, 1.0);
-    _sxSpd += ((vn * defX - _sx) * 620 - _sxSpd * 22.9) * dt;
-    _sx += _sxSpd * dt;
-    _sySpd += ((-vn * defX * compY - _sy) * 620 - _sySpd * 22.9) * dt;
-    _sy += _sySpd * dt;
-
-    final settled = !_dragActive &&
-        _animVel == 0 &&
-        (_animV - _pos).abs() < 0.002 &&
-        _posSpd.abs() < 0.001 &&
-        _sx.abs() < 0.002 &&
-        _sxSpd.abs() < 0.001 &&
-        _sy.abs() < 0.002 &&
-        _sySpd.abs() < 0.001;
-    if (settled) {
-      _pos = _animV;
-      _posSpd = _sx = _sxSpd = _sy = _sySpd = 0;
-      _ticker.stop();
-    }
-    if (mounted) setState(() {});
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    // translucent:水滴层在最上,命中同时放行底层 TabBar——点击归 TabBar,
-    // 横向拖动归水滴(底栏同款拖动换页手势)
-    return GestureDetector(
-      behavior: HitTestBehavior.translucent,
-      onHorizontalDragStart: _onDragStart,
-      onHorizontalDragUpdate: _onDragUpdate,
-      onHorizontalDragEnd: _onDragEnd,
-      child: LayoutBuilder(builder: (context, constraints) {
-      final tabCount = widget.controller.length.clamp(1, 999);
-      final tabW = constraints.maxWidth / tabCount;
-      _tabW = tabW;
-      final dropH = (widget.barHeight * 0.8).clamp(28.0, 44.0);
-      final sx = 1 + _sx;
-      final sy = 1 + _sy;
-      return Stack(
-        children: [
-          Positioned(
-            left: _pos * tabW + 4,
-            top: (constraints.maxHeight - dropH) / 2,
-            width: tabW - 8,
-            height: dropH,
-            child: IgnorePointer(
-              child: Transform(
-                alignment: Alignment.center,
-                transform: Matrix4.diagonal3Values(sx, sy, 1)
-                  ..setEntry(
-                      0, 1, (_dragActive ? _dragVel : _animVel).sign * _sx * 0.15),
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: Theme.of(context)
-                        .colorScheme
-                        .primary
-                        .withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(dropH / 2),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ],
-      );
-      }),
     );
   }
 }

@@ -579,7 +579,7 @@ class _CloudDiskPageState extends ConsumerState<CloudDiskPage>
                       ? _buildRefreshAction(refreshing, floating: true)
                       : null,
                   tabPill: hasSources
-                      ? FloatingTabPill(child: viewTabBar)
+                      ? FloatingTabPill(controller: _viewTabCtrl, child: viewTabBar)
                       : null,
                   bottomPill: hasSources
                       ? _buildSourceBar(horizontalPadding: 2)
@@ -833,8 +833,18 @@ class _CloudDiskPageState extends ConsumerState<CloudDiskPage>
         mainAxisSize: MainAxisSize.min,
         children: [
           // 与收藏页面板同款胶囊条：均分 tab + 胶囊选中块
-          // （批量/排序/刷新内嵌条内，不另加气泡）
-          FloatingTabPill(child: tabBarRow),
+          // 玻璃水滴指示器要求 pill 只包纯 TabBar（指示器按 pill 宽均
+          // 分 tab 槽），批量/排序/刷新按钮挪出 pill 右侧外挂
+          Row(
+            children: [
+              Expanded(
+                child: FloatingTabPill(controller: _viewTabCtrl, child: tabBar),
+              ),
+              tabActions,
+              _buildRefreshAction(refreshing, floating: true),
+              const SizedBox(width: 4),
+            ],
+          ),
           sourcesRow,
         ],
       );
