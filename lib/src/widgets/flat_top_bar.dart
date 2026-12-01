@@ -13,6 +13,9 @@ class FlatTopBar extends ConsumerWidget {
     this.actions = const [],
     this.bottom,
     this.backgroundColor,
+    // bottom 是 TabBar 时传入其 controller：悬浮 chrome 的 pill 据此启用
+    // LiquidGlassTabIndicator 液态玻璃水滴选择块（其余悬浮顶栏同口径）
+    this.bottomTabController,
   });
 
   final Widget? leading;
@@ -22,6 +25,8 @@ class FlatTopBar extends ConsumerWidget {
   final PreferredSizeWidget? bottom;
 
   final Color? backgroundColor;
+
+  final TabController? bottomTabController;
 
   static double height(BuildContext context, {double bottom = 0}) {
     return MediaQuery.paddingOf(context).top + kToolbarHeight + bottom;
@@ -50,6 +55,7 @@ class FlatTopBar extends ConsumerWidget {
         ),
         actions: actions,
         bottom: bottom,
+        bottomTabController: bottomTabController,
       );
     }
     return Container(

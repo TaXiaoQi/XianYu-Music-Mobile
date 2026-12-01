@@ -237,7 +237,23 @@ class _FavoritesPageState extends ConsumerState<FavoritesPage>
               right: (inMusicPane || floatHeader) ? 12 : 0,
               child: inMusicPane
                   ? (floating
-                      ? FloatingTabPill(child: paneTabBar)
+                      // 玻璃水滴指示器要求 pill 只包纯 TabBar，批量/排序
+                      // 钮挪出 pill 右侧外挂（网盘/本地页同款布局）
+                      ? Row(
+                          children: [
+                            Expanded(
+                              child: FloatingTabPill(
+                                controller: _tab,
+                                child: tabBar,
+                              ),
+                            ),
+                            if (showBatch) ...[
+                              _batchToggle(context),
+                              _paneSortToggle(context),
+                              const SizedBox(width: 4),
+                            ],
+                          ],
+                        )
                       : _tabBarStrip(context, paneTabBar))
                   : (floatHeader
                       ? FloatingSearchTopBar(
@@ -270,7 +286,7 @@ class _FavoritesPageState extends ConsumerState<FavoritesPage>
                                   ],
                                 )
                               : null,
-                          tabPill: FloatingTabPill(child: tabBar),
+                          tabPill: FloatingTabPill(controller: _tab, child: tabBar),
                         )
                       : GlassTopBar(
                           leading: const BackButton(),
@@ -287,6 +303,7 @@ class _FavoritesPageState extends ConsumerState<FavoritesPage>
                               ),
                           ],
                           bottom: tabBar,
+                          bottomTabController: _tab,
                         )),
             ),
           ],

@@ -338,7 +338,7 @@ class _SearchResultPageState extends ConsumerState<SearchResultPage>
                 const SizedBox(height: 8),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 12),
-                  child: FloatingTabPill(child: tabBar),
+                  child: FloatingTabPill(controller: _tab, child: tabBar),
                 ),
                 const SizedBox(height: 10),
                 _buildSourceBar(floating: true),
@@ -404,7 +404,7 @@ class _SearchResultPageState extends ConsumerState<SearchResultPage>
                       onTap: _goToSearchPage,
                     ),
                   ),
-                  tabPill: FloatingTabPill(child: tabBar),
+                  tabPill: FloatingTabPill(controller: _tab, child: tabBar),
                   bottomPill: _buildSourceBar(floating: true),
                 ),
               )

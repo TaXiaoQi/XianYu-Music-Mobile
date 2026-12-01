@@ -17,6 +17,7 @@ import '../../src/core/application_logger.dart';
 import '../../src/navigation/shell.dart';
 import '../../src/widgets/app_toast.dart';
 import '../../src/widgets/flat_top_bar.dart';
+import '../../src/widgets/floating_search_bar.dart';
 import '../../src/widgets/glass_appbar.dart';
 import '../../src/widgets/press_scale.dart';
 import '../../src/i18n/i18n.dart';
@@ -341,16 +342,12 @@ class _FeedbackPageState extends ConsumerState<FeedbackPage>
               top: panelBand + 6,
               left: 12,
               right: 12,
-              child: GlassBand(
-                // 独立回读：宿主左列带先画，同组会复用其制备纹理
-                sharedNavGroup: false,
-                borderRadius: BorderRadius.circular(24),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 4),
-                  // 透明 Material 包裹（主题/壁纸中心同款）：TabBar 直接
-                  // 裸放会在胶囊带上下缘画出描边线
-                  child: Material(color: Colors.transparent, child: tabBar),
-                ),
+              child: FloatingTabPill(
+                height: tabBar.preferredSize.height + 8,
+                controller: _tab,
+                // 面板态 pill 即玻璃胶囊（原 GlassBand + 下划线 TabBar
+                // 升级为液态玻璃水滴指示器，与各悬浮顶栏同口径）
+                child: Material(color: Colors.transparent, child: tabBar),
               ),
             )
           else
@@ -362,6 +359,7 @@ class _FeedbackPageState extends ConsumerState<FeedbackPage>
                 leading: const BackButton(),
                 title: tr('意见反馈'),
                 bottom: tabBar,
+                bottomTabController: _tab,
                 backgroundColor: appScaffoldBackground(context, ref),
               ),
             ),
