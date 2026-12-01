@@ -64,7 +64,11 @@ class SongListScrollFabs extends ConsumerWidget {
     return ListenableBuilder(
       listenable: controller,
       builder: (context, _) {
-        final hasClients = controller.hasClients;
+        // offset/position 断言要求恰好 1 个挂载（positions.length == 1）；
+        // hasClients 只保证 ≥1——路由转场期新旧页同帧共存时 _controller
+        // 会瞬态挂 2 个滚动视图（用户截图：进喜欢页首帧红屏一次即恢复）
+        final hasClients =
+            controller.hasClients && controller.positions.length == 1;
         final offset = hasClients ? controller.offset : 0.0;
         final hasViewport =
             hasClients && controller.position.hasViewportDimension;
