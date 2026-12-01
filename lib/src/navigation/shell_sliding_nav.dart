@@ -270,11 +270,15 @@ class _NavDropletOverlayState extends ConsumerState<NavDropletOverlay> {
                                     Size.zero,
                                 child: const SizedBox.expand(),
                               ),
-                              // 表面光学层（BiliPai drawLiquidSphereSurface
-                              // 四层玻璃珠渐变）：叠在透镜折射之上，
-                              // 静息 press=0 不绘制
+                              // 表面光学层（通透透镜配方）：黑 tint 厚度
+                              // 阴影是「烟熏圆」观感的来源，通透透镜只
+                              // 留中心高光与顶部透光
                               CustomPaint(
-                                painter: _DropletEdgePainter(s.press),
+                                painter: _DropletEdgePainter(
+                                  s.press,
+                                  s.isDark,
+                                  thicknessShadow: false,
+                                ),
                               ),
                             ],
                           ),
@@ -932,7 +936,14 @@ class _SlidingNavBottomState extends State<_SlidingNavBottom>
                     depthEffect: 1.0,
                     child: const SizedBox.expand(),
                   ),
-                  CustomPaint(painter: _DropletEdgePainter(press)),
+                  // 放大态同为通透透镜：阴影只属于静息深色底座
+                  CustomPaint(
+                    painter: _DropletEdgePainter(
+                      press,
+                      Theme.of(context).brightness == Brightness.dark,
+                      thicknessShadow: false,
+                    ),
+                  ),
                 ],
               ),
             );
@@ -1586,19 +1597,21 @@ class _RenderPaintOnlyHoleClip extends RenderProxyBox {
   }
 }
 
-/// 水滴表面材质：忠实移植 BiliPai LiquidIndicator.drawLiquidSphereSurface
-/// 的运动态四层光学（frost 分支用不到，只移植 clear/运动分支）——
-/// ① 中心径向高光 ② 左右边缘暗影 ③ 上亮下暗纵渐变 ④ sweep 环形描边，
-/// 白/黑渐变四层叠加出立体「玻璃珠」观感（用户要求补齐 BiliPai 的
-/// 表面高光，2026-11-27）。Highlight=白 / Shadow=黑 近似原版调色板，
-/// 不随 isDark 反转——白高光在暗背景同样可读。press 直接映射 BiliPai
-/// eased = smoothstep(progress)。全部为清晰渐变，不用 MaskFilter 模糊
-/// 笔触——白底栏上叠糊白高光只会糊成一团。不做主题色微染（用户指定：
-/// 水滴应是透明玻璃，不染色）
+/// 水滴表面光学层：通透透镜配方（7892b1e2「完美版本」恢复，2026-12-01
+/// 用户定稿「之前有个完美版本的」）——只有中央径向辉光 + 顶部透光，
+/// 黑 tint 厚度阴影由 thicknessShadow 开关控制（放大水滴关闭：黑渐变
+/// 在白底上读成烟熏圆/灰脏）。不做主题色微染（用户指定：水滴应是
+/// 透明玻璃，不染色），配合 shader tintInvert 实时反色
 class _DropletEdgePainter extends CustomPainter {
-  const _DropletEdgePainter(this.progress);
+  const _DropletEdgePainter(this.progress, this.isDark,
+      {this.thicknessShadow = true});
 
   final double progress;
+  final bool isDark;
+
+  /// 底部「厚度阴影」渐变开关：放大水滴（顶层 overlay/树内放大态）关闭——
+  /// 用户反馈放大的水滴带阴影像烟熏圆；静息深色底座水滴保留
+  final bool thicknessShadow;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -1606,15 +1619,13 @@ class _DropletEdgePainter extends CustomPainter {
     if (p <= 0) return;
     if (size.width <= 0 || size.height <= 0) return;
     final outer = Offset.zero & size;
-    final minDim = math.min(size.width, size.height);
-    // BiliPai 运动态：eased = progress²(3-2progress)
-    final eased = p * p * (3 - 2 * p);
+    const white = Colors.white;
 
-    // ① 中心径向高光：centerGlow = 0.12 + eased*0.16，圆心 (w/2, h*0.54)
-    // 略低于中线，三段白量 [glow, glow*0.35, 透明]，半径 = 短边*0.9
-    //（Alignment 圆心下 radius 相对最短边，与 BiliPai minDimension*0.9
-    // 同值）
-    final centerGlow = 0.12 + 0.16 * eased;
+    // ② 中央径向高光：中心亮→外缘消失（BiliPai centerGlow radial）。
+    // 白量回调到 0.06-0.16（上轮 0.14-0.30 白膜把镜内折射糊成奶白平面
+    // ——「我的折射呢」2026-11-26 用户定稿）；按压高光由 shader 镜缘
+    // 高光承担，中心辉光只做轻提亮
+    final glow = 0.06 + 0.10 * p;
     canvas.drawRect(
       outer,
       Paint()
@@ -1622,33 +1633,15 @@ class _DropletEdgePainter extends CustomPainter {
           center: const Alignment(0, 0.08),
           radius: 0.9,
           colors: [
-            Colors.white.withValues(alpha: centerGlow),
-            Colors.white.withValues(alpha: centerGlow * 0.35),
-            Colors.white.withValues(alpha: 0),
+            white.withValues(alpha: glow),
+            white.withValues(alpha: glow * 0.35),
+            white.withValues(alpha: 0),
           ],
         ).createShader(outer),
     );
 
-    // ② 左右边缘暗影：edgeShade = 0.06 + eased*0.16，横向均匀四段
-    // [Shadow, 透明, 透明, Shadow]——玻璃柱面左右转暗
-    final edgeShade = 0.06 + 0.16 * eased;
-    canvas.drawRect(
-      outer,
-      Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.centerLeft,
-          end: Alignment.centerRight,
-          colors: [
-            Colors.black.withValues(alpha: edgeShade),
-            Colors.transparent,
-            Colors.transparent,
-            Colors.black.withValues(alpha: edgeShade),
-          ],
-        ).createShader(outer),
-    );
-
-    // ③ 上亮下暗：顶部受光 α=0.10、底部落影 α=0.09（BiliPai 运动态
-    // 定值）——玻璃珠立体感的主来源，不随主题反转
+    // ③ 纵向渐变：顶部透光 → 底部厚度阴影（BiliPai verticalGradient）。
+    // thicknessShadow=false（放大水滴）时底部黑量归零，只留顶部透光
     canvas.drawRect(
       outer,
       Paint()
@@ -1656,18 +1649,23 @@ class _DropletEdgePainter extends CustomPainter {
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
           colors: [
-            Colors.white.withValues(alpha: 0.10),
-            Colors.transparent,
-            Colors.black.withValues(alpha: 0.09),
+            white.withValues(alpha: (isDark ? 0.04 : 0.05) + 0.02 * p),
+            white.withValues(alpha: 0),
+            Colors.black.withValues(
+              alpha: thicknessShadow
+                  ? (isDark ? 0.10 : 0.08) * (0.5 + 0.5 * p)
+                  : 0,
+            ),
           ],
         ).createShader(outer),
     );
 
-    // 贴边内阴影（保留既有定稿，非 BiliPai 四层）：radius = 8dp·progress、
-    // 黑 15%、整体 alpha = progress——玻璃厚度的贴边暗带随按压渐强
-    //（图二「白玻璃面 + 贴边深色内阴影带」视觉签名）。实现为外扩环模糊：
-    // 环体在边界外侧 shadowR 带，模糊后内半跨进边界形成向内衰减的暗带，
-    // 外半被外层 ClipRRect/ClipOval 裁掉。静息 p=0 不绘制（静息观感保持）
+    // ⑤ 内阴影（BiliPai floatingDockIndicatorOptics 同构）：radius =
+    // 8dp·progress、黑 15%、整体 alpha = progress——玻璃厚度的贴边暗带
+    // 随按压渐强（图二「白玻璃面 + 贴边深色内阴影带」视觉签名）。实现
+    // 为外扩环模糊：环体在边界外侧 shadowR 带，模糊后内半跨进边界形成
+    // 向内衰减的暗带，外半被外层 ClipRRect/ClipOval 裁掉。静息 p=0
+    // 不绘制（静息观感保持）
     final shadowR = 8.0 * p;
     if (shadowR > 0.5) {
       final ring = Path()
@@ -1689,34 +1687,12 @@ class _DropletEdgePainter extends CustomPainter {
       );
     }
 
-    // ④ sweep 环形描边：Highlight→mid→Shadow→mid→Highlight 环向渐变
-    //（环向反光不均匀才有玻璃珠的转面感），白 α=0.22×press 淡入
-    //（BiliPai 运动态 0.22），mid 白 α×0.86 / Shadow 黑 α×0.70 近似原版
-    // lerp 配比，描边宽 = max(短边*0.05, 1)，stadium 圆角。描边外半
-    // 同样被外层裁剪，内半留在水滴贴边
-    final ringAlpha = 0.22 * p;
-    if (ringAlpha > 0.01) {
-      final ringStroke = math.max(minDim * 0.05, 1.0);
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(outer, Radius.circular(size.height / 2)),
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = ringStroke
-          ..shader = SweepGradient(
-            center: Alignment.center,
-            colors: [
-              Colors.white.withValues(alpha: ringAlpha),
-              Colors.white.withValues(alpha: ringAlpha * 0.86),
-              Colors.black.withValues(alpha: ringAlpha * 0.70),
-              Colors.white.withValues(alpha: ringAlpha * 0.86),
-              Colors.white.withValues(alpha: ringAlpha),
-            ],
-          ).createShader(outer),
-      );
-    }
+    // ④ 环形 rim 已删除（用户否决）：暗色描边叠在 tint 上读成"一圈更黑
+    // 的边"。圆界由 tint 对比自然显形，立体感只靠中心微亮+底部厚度
+    // ⑥ 左上镜面反光弧已删除（用户否决）：小圆上读成左侧一道怪弧线
   }
 
   @override
   bool shouldRepaint(_DropletEdgePainter oldDelegate) =>
-      oldDelegate.progress != progress;
+      oldDelegate.progress != progress || oldDelegate.isDark != isDark;
 }
