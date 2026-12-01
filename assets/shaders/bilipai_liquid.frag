@@ -72,6 +72,11 @@ uniform vec4 uP9;
 //「完整区域画面」归属判据（barC 落在栏上下缘之间=栏面，缘外=缩栏露出
 // 的上下原始内容）
 uniform float uDropletBarBottom;
+// 槽 43-46：rgb=图标 accent（直线色，非预乘）、a 保留。透镜拥有高亮
+//（BiliPai "moving capture owns the accent" 同构）：基础行全灰，罩进
+// 水滴的图标/文字像素统一重着色为 accent。仅 uIconOn>0.5（水滴实例）
+// 时被读取，其余实例不设置（默认 0，compositeIcon 不运行）
+uniform vec4 uP10;
 
 // 各槽位语义详注（原 33 散装声明版，解包见 main() 开头）：
 //   槽 2  uScrollOffset   槽位保留（滚动耦合波浪默认关闭）
@@ -129,6 +134,7 @@ vec2  uIconOrigin;        vec2  uIconSize;       float uDropletGapBand;
 float uDropletHalfW;      float uDropletTintInvert;
 float uDropletBarTop;     float uPageOn;
 vec2  uPageOrigin;        vec2  uPageSize;
+vec3  uIconAccent;
 
 vec2 texel() {
   return 1.0 / max(uSize, vec2(1.0));
@@ -178,7 +184,11 @@ vec3 compositeIcon(vec3 face, vec2 uv) {
     // 下缘红文字）拉成水滴上下缘的红色月牙弧
     if (icUv.x >= 0.0 && icUv.x <= 1.0 && icUv.y >= 0.0 && icUv.y <= 1.0) {
       vec4 ic = texture(uIconTex, icUv);
-      face = face * (1.0 - ic.a) + ic.rgb;
+      // 透镜拥有高亮（BiliPai "In glass mode the moving capture owns
+      // the accent" 同构）：罩进水滴的图标/文字像素统一重着色为
+      // accent（基础行全灰）。水滴扫过时像素级边界——罩住的部分即时
+      // 上色、露出的部分即时去色（用户定稿「露出来的部分就去掉色」）
+      face = face * (1.0 - ic.a) + uIconAccent * ic.a;
     }
   }
   return face;
@@ -261,6 +271,7 @@ void main() {
   uPageOrigin        = uP9.xy;  // 槽 38-39
   uPageSize          = uP9.zw;  // 槽 40-41
   // uDropletBarBottom 为独立 float uniform（槽 42），无需解包
+  uIconAccent        = uP10.rgb; // 槽 43-45（图标 accent 直线色）
 
   vec2 p = FlutterFragCoord().xy;
 

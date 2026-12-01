@@ -1012,6 +1012,10 @@ class LiveLiquidSurface extends StatefulWidget {
     this.iconImage,
     this.iconOrigin = Offset.zero,
     this.iconSize = Size.zero,
+    // 图标 accent 重着色（槽 43-45，shader uP10.rgb）：透镜内图标/文字
+    // 像素统一染此色（BiliPai tinted capture 同构）。仅 droplet 实例有
+    // 意义——compositeIcon 仅 uIconOn>0.5 时运行，其余实例不设置
+    this.iconAccent = const Color(0x00000000),
     // 页面原始内容捕获纹理（采样器 2）：app 内容 RepaintBoundary
     // toImageSync 产物，BiliPai materialBackdrop 等价物。null 时绑占位图
     //（uPageOn=0，shader 退回玻璃面分支）
@@ -1078,6 +1082,9 @@ class LiveLiquidSurface extends StatefulWidget {
 
   /// 栏内容捕获纹理（tabRow 图标+文字的 toImage 产物）；null 时绑占位图
   final ui.Image? iconImage;
+
+  /// 透镜内图标/文字像素的统一 accent（直线色，槽 43-45）；见构造函数注
+  final Color iconAccent;
 
   /// 栏内容纹理左上角（逻辑屏幕坐标，与 localToGlobal 同系）
   final Offset iconOrigin;
@@ -1326,7 +1333,13 @@ class LiveLiquidSurfaceState extends State<LiveLiquidSurface>
         // 按压透镜「虚拟合成栈」的栏带判据——采样坐标 y 落在栏上下缘
         // 之间读栏面（玻璃面+图标一起弯折），缘外读缩栏露出的原始页面
         ..setFloat(36, widget.barTop * dpr)
-        ..setFloat(42, widget.barBottom * dpr);
+        ..setFloat(42, widget.barBottom * dpr)
+        // 图标 accent 重着色（槽 43-45，直线色非预乘）：透镜内图标/文
+        // 字像素统一染 accent（BiliPai "moving capture owns the accent"
+        // 同构，见 bilipai_liquid.frag uP10 注释）
+        ..setFloat(43, widget.iconAccent.r)
+        ..setFloat(44, widget.iconAccent.g)
+        ..setFloat(45, widget.iconAccent.b);
       // 页面原始内容捕获纹理（槽 37-41，采样器 2）：BiliPai
       // materialBackdrop 等价物，按压透镜折射原始页面内容
       final hasPage = widget.pageImage != null && widget.pageSize.width > 0;

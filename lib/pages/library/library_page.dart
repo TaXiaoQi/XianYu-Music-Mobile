@@ -539,10 +539,13 @@ class _LibraryPageState extends ConsumerState<LibraryPage>
         // 有插件/网盘时 tabPill 位放「本地/下载」切换（同款胶囊分段）；
         // 选中本地时 tab 行退到 bottomPill，选中下载时 tab 行整行隐藏
         tabPill: showSwitch
-            ? FloatingTabPill(child: _buildMainSwitchTabBar())
-            : FloatingTabPill(child: tabBar),
+            ? FloatingTabPill(
+                controller: _mainTabCtrl,
+                child: _buildMainSwitchTabBar(),
+              )
+            : FloatingTabPill(controller: _tab, child: tabBar),
         bottomPill: showSwitch && !inDownloadTab
-            ? FloatingTabPill(child: tabBar)
+            ? FloatingTabPill(controller: _tab, child: tabBar)
             : null,
       );
     } else {
@@ -701,14 +704,24 @@ class _LibraryPageState extends ConsumerState<LibraryPage>
     if (floating) {
       // 悬浮态两行各套收藏页同款玻璃胶囊条，行间留 10 间距；
       // 切到下载时 tab 行（含曲库动作）整行隐藏，右容器内嵌下载管理
+      // 玻璃水滴指示器要求 pill 只包纯 TabBar（指示器按 pill 宽均分
+      // tab 槽），曲库动作按钮挪出 pill 右侧外挂（FloatingSearchTopBar
+      // 同款 action 布局）
       return Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           if (showSwitch) ...[
-            FloatingTabPill(child: switchRow),
+            FloatingTabPill(controller: _mainTabCtrl, child: switchRow),
             if (!inDownloadTab) const SizedBox(height: 10),
           ],
-          if (!inDownloadTab) FloatingTabPill(child: tabRow),
+          if (!inDownloadTab)
+            Row(
+              children: [
+                Expanded(child: FloatingTabPill(controller: _tab, child: tabBar)),
+                _buildSongsActions(context),
+                const SizedBox(width: 4),
+              ],
+            ),
         ],
       );
     }
