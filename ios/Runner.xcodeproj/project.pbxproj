@@ -32,6 +32,12 @@
 		XYW000000000000000000019 /* XianYuWidget.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = XYW000000000000000000001 /* XianYuWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		XYW00000000000000000001A /* PlaybackIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = XYW000000000000000000007 /* PlaybackIntents.swift */; };
 		XYW00000000000000000001B /* PlaybackStateStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = XYW000000000000000000004 /* PlaybackStateStore.swift */; };
+		XYW2000000000000000000B2 /* XianYuControlWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = XYW2000000000000000000A1 /* XianYuControlWidget.swift */; };
+		XYW2000000000000000000F2 /* XianYuAppIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = XYW2000000000000000000E1 /* XianYuAppIntents.swift */; };
+		XYW2000000000000000000F3 /* IosSpotlightPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = XYW2000000000000000000E2 /* IosSpotlightPlugin.swift */; };
+		XYW2000000000000000000F4 /* IosAppLockPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = XYW2000000000000000000E3 /* IosAppLockPlugin.swift */; };
+		XYW3000000000000000000005 /* ShareViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = XYW3000000000000000000002 /* ShareViewController.swift */; };
+		XYW3000000000000000000006 /* XianYuShare.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = XYW3000000000000000000001 /* XianYuShare.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -48,6 +54,13 @@
 			proxyType = 1;
 			remoteGlobalIDString = XYW000000000000000000051;
 			remoteInfo = XianYuWidget;
+		};
+		XYW3000000000000000000031 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 97C146E61CF9000F007C117D /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = XYW3000000000000000000021;
+			remoteInfo = XianYuShare;
 		};
 /* End PBXContainerItemProxy section */
 
@@ -69,6 +82,7 @@
 			dstSubfolderSpec = 13;
 			files = (
 				XYW000000000000000000019 /* XianYuWidget.appex in Embed App Extensions */,
+				XYW3000000000000000000006 /* XianYuShare.appex in Embed App Extensions */,
 			);
 			name = "Embed App Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -112,6 +126,14 @@
 		XYW000000000000000000009 /* XianYuWidget.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = XianYuWidget.entitlements; sourceTree = "<group>"; };
 		XYW00000000000000000000A /* Runner.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Runner.entitlements; sourceTree = "<group>"; };
 		XYW00000000000000000000B /* IosWidgetPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IosWidgetPlugin.swift; sourceTree = "<group>"; };
+		XYW2000000000000000000A1 /* XianYuControlWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = XianYuControlWidget.swift; sourceTree = "<group>"; };
+		XYW2000000000000000000E1 /* XianYuAppIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = XianYuAppIntents.swift; sourceTree = "<group>"; };
+		XYW2000000000000000000E2 /* IosSpotlightPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IosSpotlightPlugin.swift; sourceTree = "<group>"; };
+		XYW2000000000000000000E3 /* IosAppLockPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IosAppLockPlugin.swift; sourceTree = "<group>"; };
+		XYW3000000000000000000001 /* XianYuShare.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = XianYuShare.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		XYW3000000000000000000002 /* ShareViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareViewController.swift; sourceTree = "<group>"; };
+		XYW3000000000000000000003 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		XYW3000000000000000000004 /* ShareExtension.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = ShareExtension.entitlements; sourceTree = "<group>"; };
 		XYW00000000000000000002B /* IosAudioSessionPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IosAudioSessionPlugin.swift; sourceTree = "<group>"; };
 		XYW00000000000000000003B /* IosFloatingLyricsPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IosFloatingLyricsPlugin.swift; sourceTree = "<group>"; };
 		XYW00000000000000000004B /* IosFolderPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IosFolderPlugin.swift; sourceTree = "<group>"; };
@@ -136,6 +158,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		XYW000000000000000000032 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		XYW3000000000000000000012 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -195,6 +224,7 @@
 				97C146EF1CF9000F007C117D /* Products */,
 				331C8082294A63A400263BE5 /* RunnerTests */,
 				XYW000000000000000000021 /* XianYuWidget */,
+				XYW3000000000000000000014 /* ShareExtension */,
 				4785733452A58A3C0EF40071 /* Pods */,
 				4527A0E720CFFBB55345D53A /* Frameworks */,
 			);
@@ -206,6 +236,7 @@
 				97C146EE1CF9000F007C117D /* Runner.app */,
 				331C8081294A63A400263BE5 /* RunnerTests.xctest */,
 				XYW000000000000000000001 /* XianYuWidget.appex */,
+				XYW3000000000000000000001 /* XianYuShare.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -225,6 +256,9 @@
 				XYW00000000000000000002B /* IosAudioSessionPlugin.swift */,
 				XYW00000000000000000003B /* IosFloatingLyricsPlugin.swift */,
 				XYW00000000000000000004B /* IosFolderPlugin.swift */,
+				XYW2000000000000000000E1 /* XianYuAppIntents.swift */,
+				XYW2000000000000000000E2 /* IosSpotlightPlugin.swift */,
+				XYW2000000000000000000E3 /* IosAppLockPlugin.swift */,
 				XYW00000000000000000000A /* Runner.entitlements */,
 				74858FAD1ED2DC5600515810 /* Runner-Bridging-Header.h */,
 			);
@@ -240,10 +274,21 @@
 				XYW000000000000000000005 /* XianYuPlayerWidget.swift */,
 				XYW000000000000000000006 /* PlaybackLiveActivity.swift */,
 				XYW000000000000000000007 /* PlaybackIntents.swift */,
+				XYW2000000000000000000A1 /* XianYuControlWidget.swift */,
 				XYW000000000000000000008 /* Info.plist */,
 				XYW000000000000000000009 /* XianYuWidget.entitlements */,
 			);
 			path = XianYuWidget;
+			sourceTree = "<group>";
+		};
+		XYW3000000000000000000014 /* ShareExtension */ = {
+			isa = PBXGroup;
+			children = (
+				XYW3000000000000000000002 /* ShareViewController.swift */,
+				XYW3000000000000000000003 /* Info.plist */,
+				XYW3000000000000000000004 /* ShareExtension.entitlements */,
+			);
+			path = ShareExtension;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -286,6 +331,7 @@
 			);
 			dependencies = (
 				XYW000000000000000000042 /* PBXTargetDependency */,
+				XYW3000000000000000000032 /* PBXTargetDependency */,
 			);
 			name = Runner;
 			packageProductDependencies = (
@@ -312,6 +358,23 @@
 			productReference = XYW000000000000000000001 /* XianYuWidget.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
+		XYW3000000000000000000021 /* XianYuShare */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = XYW3000000000000000000051 /* Build configuration list for PBXNativeTarget "XianYuShare" */;
+			buildPhases = (
+				XYW3000000000000000000011 /* Sources */,
+				XYW3000000000000000000012 /* Frameworks */,
+				XYW3000000000000000000013 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = XianYuShare;
+			productName = XianYuShare;
+			productReference = XYW3000000000000000000001 /* XianYuShare.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -331,6 +394,9 @@
 						LastSwiftMigration = 1100;
 					};
 					XYW000000000000000000051 = {
+						CreatedOnToolsVersion = 15.0;
+					};
+					XYW3000000000000000000021 = {
 						CreatedOnToolsVersion = 15.0;
 					};
 				};
@@ -354,6 +420,7 @@
 				97C146ED1CF9000F007C117D /* Runner */,
 				331C8080294A63A400263BE5 /* RunnerTests */,
 				XYW000000000000000000051 /* XianYuWidget */,
+				XYW3000000000000000000021 /* XianYuShare */,
 			);
 		};
 /* End PBXProject section */
@@ -378,6 +445,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		XYW000000000000000000033 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		XYW3000000000000000000013 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -504,6 +578,9 @@
 				XYW000000000000000000028 /* IosAudioSessionPlugin.swift in Sources */,
 				XYW000000000000000000038 /* IosFloatingLyricsPlugin.swift in Sources */,
 				XYW000000000000000000048 /* IosFolderPlugin.swift in Sources */,
+				XYW2000000000000000000F2 /* XianYuAppIntents.swift in Sources */,
+				XYW2000000000000000000F3 /* IosSpotlightPlugin.swift in Sources */,
+				XYW2000000000000000000F4 /* IosAppLockPlugin.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -517,6 +594,15 @@
 				XYW000000000000000000014 /* XianYuPlayerWidget.swift in Sources */,
 				XYW000000000000000000015 /* PlaybackLiveActivity.swift in Sources */,
 				XYW000000000000000000016 /* PlaybackIntents.swift in Sources */,
+				XYW2000000000000000000B2 /* XianYuControlWidget.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		XYW3000000000000000000011 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				XYW3000000000000000000005 /* ShareViewController.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -532,6 +618,11 @@
 			isa = PBXTargetDependency;
 			target = XYW000000000000000000051 /* XianYuWidget */;
 			targetProxy = XYW000000000000000000041 /* PBXContainerItemProxy */;
+		};
+		XYW3000000000000000000032 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = XYW3000000000000000000021 /* XianYuShare */;
+			targetProxy = XYW3000000000000000000031 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -925,6 +1016,88 @@
 			};
 			name = Profile;
 		};
+/* Begin Share Extension (XianYuShare) build configurations, injected 2026-12 */
+		XYW3000000000000000000041 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 9740EEB21CF90195004384FC /* Debug.xcconfig */;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = ShareExtension/ShareExtension.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 6XZ62P8KPR;
+				INFOPLIST_FILE = ShareExtension/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.1;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG EXTENSION";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				PRODUCT_BUNDLE_IDENTIFIER = cc.xymusic.mobile.debug.XianYuShare;
+			};
+			name = Debug;
+		};
+		XYW3000000000000000000042 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 7AFA3C8E1D35360C0083082E /* Release.xcconfig */;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = ShareExtension/ShareExtension.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 6XZ62P8KPR;
+				INFOPLIST_FILE = ShareExtension/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.1;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = EXTENSION;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				PRODUCT_BUNDLE_IDENTIFIER = cc.xymusic.mobile.XianYuShare;
+			};
+			name = Release;
+		};
+		XYW3000000000000000000043 /* Profile */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 7AFA3C8E1D35360C0083082E /* Release.xcconfig */;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = ShareExtension/ShareExtension.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 6XZ62P8KPR;
+				INFOPLIST_FILE = ShareExtension/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.1;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = EXTENSION;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				PRODUCT_BUNDLE_IDENTIFIER = cc.xymusic.mobile.XianYuShare;
+			};
+			name = Profile;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -964,6 +1137,16 @@
 				XYW000000000000000000061 /* Debug */,
 				XYW000000000000000000062 /* Release */,
 				XYW000000000000000000063 /* Profile */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		XYW3000000000000000000051 /* Build configuration list for PBXNativeTarget "XianYuShare" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				XYW3000000000000000000041 /* Debug */,
+				XYW3000000000000000000042 /* Release */,
+				XYW3000000000000000000043 /* Profile */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

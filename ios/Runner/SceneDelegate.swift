@@ -1,3 +1,4 @@
+import CoreSpotlight
 import Flutter
 import UIKit
 
@@ -42,6 +43,13 @@ class SceneDelegate: FlutterSceneDelegate {
         SceneDelegate.pendingURL = link
       }
     }
+    // 冷启动经 Spotlight 结果 / Handoff 接续拉起：userActivities 在
+    // connectionOptions 里，统一转 xianyu://song 深链。
+    for activity in connectionOptions.userActivities {
+      if let link = Self.songDeepLink(from: activity) {
+        SceneDelegate.pendingURL = link
+      }
+    }
     ensureChannel()
   }
 
@@ -49,6 +57,11 @@ class SceneDelegate: FlutterSceneDelegate {
     super.sceneDidBecomeActive(scene)
     // 引擎/窗口晚于场景连接就绪时的兜底（ensureChannel 幂等）。
     ensureChannel()
+    // 分享收件箱：Share Extension 写入 App Group 的音频文件（一次取一个，
+    // 剩余文件在下次回前台时继续消费），物化后并入深链派发管线。
+    if let link = Self.drainShareInbox() {
+      dispatchDeepLink(link)
+    }
   }
 
   // 运行期深链/URL 回调。super.scene(_:openURLContexts:)（Flutter 3.47+
@@ -112,10 +125,28 @@ class SceneDelegate: FlutterSceneDelegate {
     "aac", "aif", "aiff", "flac", "m4a", "m4b", "mp3", "mp4", "oga", "ogg", "opus", "wav",
   ]
 
-  /// Universal Link（QQ 分享回调 /qq_conn/ 路径）：转发插件生命周期代理。
-  /// 冷启动经 UL 拉起时 connectionOptions.userActivities 由 super 自行处理。
+  /// Spotlight 结果点击 / Handoff 跨设备接续：还原歌曲路径并转深链播放
+  /// （Dart 侧 deep_link_handler.dart host=song 分支：队列命中跳转，否则播放）。
   override func scene(_ scene: UIScene, continue userActivity: NSUserActivity) {
     super.scene(scene, continue: userActivity)
+    if let link = Self.songDeepLink(from: userActivity) {
+      ensureChannel()
+      dispatchDeepLink(link)
+    }
+  }
+
+  /// NSUserActivity → xianyu://song?path= 深链（仅认自有 activity 类型与
+  /// Spotlight 点击回调，其余原样交回 super / 插件代理）。
+  private static func songDeepLink(from activity: NSUserActivity) -> String? {
+    var path: String?
+    if activity.activityType == IosSpotlightPlugin.activityType {
+      path = activity.userInfo?["path"] as? String
+    } else if activity.activityType == CSSearchableItemActionType {
+      path = activity.userInfo?[CSSearchableItemActivityIdentifier] as? String
+    }
+    guard let path = path, !path.isEmpty else { return nil }
+    let enc = path.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? path
+    return "xianyu://song?path=\(enc)"
   }
 
   /// 建立与 Dart 的深链通道；注册 handler 后投递暂存 URL。幂等。
@@ -137,6 +168,30 @@ class SceneDelegate: FlutterSceneDelegate {
       SceneDelegate.pendingURL = nil
       ch.invokeMethod("onDeepLink", arguments: pending)
     }
+  }
+
+  /// 取走分享收件箱里最早的音频文件：拷到自身 tmp（App Group 源文件删除），
+  /// 走 deepLinkForOpenedFile 物化并生成 xianyu://open?target=file 深链。
+  private static func drainShareInbox() -> String? {
+    let fm = FileManager.default
+    guard let inbox = fm.containerURL(
+      forSecurityApplicationGroupIdentifier: "group.cc.xymusic.mobile")?
+      .appendingPathComponent("share_inbox", isDirectory: true),
+      let files = try? fm.contentsOfDirectory(at: inbox, includingPropertiesForKeys: nil)
+    else { return nil }
+    for file in files where audioExtensions.contains(file.pathExtension.lowercased()) {
+      let dest = URL(fileURLWithPath: NSTemporaryDirectory())
+        .appendingPathComponent(file.lastPathComponent)
+      do {
+        try? fm.removeItem(at: dest)
+        try fm.copyItem(at: file, to: dest)
+        try fm.removeItem(at: file)
+        return deepLinkForOpenedFile(dest)
+      } catch {
+        return nil
+      }
+    }
+    return nil
   }
 
   /// 取 FlutterViewController：优先窗口根控制器，退回前台 scene 的 keyWindow。

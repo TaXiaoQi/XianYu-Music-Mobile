@@ -340,6 +340,7 @@ class AppSettings {
     this.bluetoothLyricsAutoEnabled = false,
     this.bluetoothAutoResumeEnabled = false,
     this.autoPlayOnLaunch = false,
+    this.appLockEnabled = false,
     this.simultaneousPlaybackEnabled = false,
     this.floatingLyricsX = 0,
     this.floatingLyricsY = 96,
@@ -593,6 +594,9 @@ class AppSettings {
   /// 自动播放：打开软件后自动继续上次的播放
   final bool autoPlayOnLaunch;
 
+  /// 应用锁（iOS）：打开或切回软件时需 Face ID / 触控 ID 验证
+  final bool appLockEnabled;
+
   /// 同时播放：不申请音频焦点，可与其他应用同时出声
   final bool simultaneousPlaybackEnabled;
 
@@ -738,6 +742,7 @@ class AppSettings {
     bool? bluetoothLyricsAutoEnabled,
     bool? bluetoothAutoResumeEnabled,
     bool? autoPlayOnLaunch,
+    bool? appLockEnabled,
     bool? simultaneousPlaybackEnabled,
     int? floatingLyricsX,
     int? floatingLyricsY,
@@ -916,6 +921,7 @@ class AppSettings {
       bluetoothAutoResumeEnabled:
           bluetoothAutoResumeEnabled ?? this.bluetoothAutoResumeEnabled,
       autoPlayOnLaunch: autoPlayOnLaunch ?? this.autoPlayOnLaunch,
+      appLockEnabled: appLockEnabled ?? this.appLockEnabled,
       simultaneousPlaybackEnabled:
           simultaneousPlaybackEnabled ?? this.simultaneousPlaybackEnabled,
       floatingLyricsX: floatingLyricsX ?? this.floatingLyricsX,
@@ -1134,6 +1140,7 @@ class SettingsNotifier extends AsyncNotifier<AppSettings> {
       bluetoothAutoResumeEnabled:
           prefs.getBool('bluetoothAutoResumeEnabled') ?? false,
       autoPlayOnLaunch: prefs.getBool('autoPlayOnLaunch') ?? false,
+      appLockEnabled: prefs.getBool('appLockEnabled') ?? false,
       simultaneousPlaybackEnabled:
           prefs.getBool('simultaneousPlaybackEnabled') ?? false,
       floatingLyricsX: prefs.getInt('floatingLyricsX') ?? 0,

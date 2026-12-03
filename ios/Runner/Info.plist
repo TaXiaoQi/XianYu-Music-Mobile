@@ -187,6 +187,8 @@
 	</dict>
 	<key>NSCameraUsageDescription</key>
 	<string>用于扫描二维码登录桌面端</string>
+	<key>NSFaceIDUsageDescription</key>
+	<string>用于应用锁：打开或切回软件时验证身份</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>用于发现并投放到局域网内的 DLNA 设备</string>
 	<key>NSMicrophoneUsageDescription</key>
@@ -201,6 +203,11 @@
 	<true/>
 	<key>NSSupportsLiveActivitiesFrequentUpdates</key>
 	<true/>
+	<!-- Handoff / Spotlight 接续支持的 NSUserActivity 类型 -->
+	<key>NSUserActivityTypes</key>
+	<array>
+		<string>cc.xymusic.mobile.playback</string>
+	</array>
 	<key>UIFileSharingEnabled</key>
 	<true/>
 	<key>LSSupportsOpeningDocumentsInPlace</key>

@@ -79,6 +79,10 @@ class IosWidgetController {
         notifier.previous();
       case 'next':
         notifier.next();
+      case 'toggleFavorite':
+        notifier.toggleFavoriteFromSystem();
+      case 'cyclePlayMode':
+        notifier.cyclePlayMode();
     }
   }
 

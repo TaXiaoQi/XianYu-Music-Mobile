@@ -606,6 +606,9 @@ extension SettingsNotifierMethods on SettingsNotifier {
       _settingsStore.update((s) => s.copyWith(bluetoothAutoResumeEnabled: v));
   Future<void> setAutoPlayOnLaunch(bool v) =>
       _settingsStore.update((s) => s.copyWith(autoPlayOnLaunch: v));
+
+  Future<void> setAppLockEnabled(bool v) =>
+      _settingsStore.update((s) => s.copyWith(appLockEnabled: v));
   Future<void> setSimultaneousPlaybackEnabled(bool v) =>
       _settingsStore.update((s) => s.copyWith(simultaneousPlaybackEnabled: v));
   Future<void> setFloatingLyricsLocked(bool v) =>
