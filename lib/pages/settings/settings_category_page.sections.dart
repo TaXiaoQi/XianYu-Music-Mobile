@@ -168,6 +168,28 @@ extension _SettingsCategoryPageSections on _SettingsCategoryPageState {
       _sectionHeader(context, tr('系统')),
       _CardGroup(
         children: [
+          if (PlatformCaps.isIOS)
+            _switchTile(
+              context,
+              icon: Icons.lock_outline,
+              title: tr('应用锁'),
+              subtitle: tr('打开或切回软件时需 Face ID / 触控 ID 验证'),
+              value: s?.appLockEnabled ?? false,
+              onChanged: (v) async {
+                if (v) {
+                  // 开启前先验证一次：确认生物识别可用，避免开了锁却解不开
+                  final ok =
+                      await AppLock.authenticate(reason: '验证以开启应用锁');
+                  if (!ok) {
+                    if (context.mounted) {
+                      showXianYuToast(context, tr('验证未通过，未开启应用锁'));
+                    }
+                    return;
+                  }
+                }
+                await n.setAppLockEnabled(v);
+              },
+            ),
           _switchTile(
             context,
             icon: Icons.screen_lock_rotation_outlined,
