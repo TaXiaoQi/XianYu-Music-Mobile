@@ -18,6 +18,7 @@ import 'src/plugin/plugin_updates.dart';
 import 'src/plugin/fallback_modules/sync.dart';
 import 'src/auth/account_api.dart';
 import 'src/player/ios_widget_bridge.dart';
+import 'src/player/ios_spotlight.dart';
 import 'src/player/player_provider.dart';
 import 'src/player/player_widget_bridge.dart';
 import 'src/deeplink/deep_link_handler.dart';
@@ -88,6 +89,10 @@ Future<void> main() async {
 
   if (PlatformCaps.supportsLiveActivity) {
     container.read(iosWidgetControllerProvider).init();
+  }
+
+  if (PlatformCaps.isIOS) {
+    container.read(iosSpotlightControllerProvider).init();
   }
 
   if (PlatformCaps.isAndroid) {

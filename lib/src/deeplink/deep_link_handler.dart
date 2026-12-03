@@ -77,6 +77,14 @@ class XianYuDeepLink {
       }
       return;
     }
+    if (playUri != null && playUri.host == 'song') {
+      // Spotlight 结果点击 / Handoff 跨设备接续（原生 SceneDelegate 转入）
+      final path = playUri.queryParameters['path'] ?? '';
+      if (path.isNotEmpty) {
+        await _playLibrarySong(container, router, path);
+      }
+      return;
+    }
     if (_busy) {
       AppLog.info('deeplink', '忽略重复的分享深链: $raw');
       return;
@@ -89,6 +97,55 @@ class XianYuDeepLink {
     } finally {
       _busy = false;
     }
+  }
+
+  /// Spotlight / Handoff 接续播放：按路径查曲库，队列命中跳转，否则单曲播放；
+  /// 曲库无此歌（文件被移动/删除后索引残留）时退化为直接播放该路径。
+  static Future<void> _playLibrarySong(
+    ProviderContainer container,
+    GoRouter router,
+    String path,
+  ) async {
+    AppLog.info('deeplink', 'Spotlight/Handoff 接续播放: $path');
+    final ready = await _ensureReady(container);
+    if (!ready) return;
+
+    Song? song;
+    for (final s in container.read(libraryProvider).songs) {
+      if (s.path == path) {
+        song = s;
+        break;
+      }
+    }
+
+    final notifier = container.read(playerProvider.notifier);
+    try {
+      if (song != null) {
+        final idx = container
+            .read(playerProvider)
+            .queue
+            .indexWhere((q) => q.path == path);
+        if (idx >= 0) {
+          await notifier.playQueueItem(idx);
+        } else {
+          await notifier.playQueue([song.toQueueItem()], startIndex: 0);
+        }
+      } else {
+        var title = path.replaceAll('\\', '/').split('/').last;
+        final dot = title.lastIndexOf('.');
+        if (dot > 0) title = title.substring(0, dot);
+        await notifier.playQueue(
+          [
+            QueueItem(path: path, title: title, artist: '', album: ''),
+          ],
+          startIndex: 0,
+          shareLinkPlayback: true,
+        );
+      }
+    } catch (e, st) {
+      AppLog.warn('deeplink', 'Spotlight/Handoff 播放失败: $e\n$st');
+    }
+    _openPlayerOnce(router);
   }
 
   static Future<BuildContext?> _waitNavigatorContext() async {

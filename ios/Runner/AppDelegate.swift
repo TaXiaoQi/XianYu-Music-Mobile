@@ -39,5 +39,13 @@ import UIKit
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "IosFolderPlugin") {
       IosFolderPlugin.register(with: registrar)
     }
+    // Spotlight 索引 + Handoff NSUserActivity 接续桥。
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "IosSpotlightPlugin") {
+      IosSpotlightPlugin.register(with: registrar)
+    }
+    // 应用锁（LAContext 生物识别 / 设备密码）桥。
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "IosAppLockPlugin") {
+      IosAppLockPlugin.register(with: registrar)
+    }
   }
 }

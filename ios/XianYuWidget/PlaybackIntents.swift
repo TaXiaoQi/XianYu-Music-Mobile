@@ -114,3 +114,23 @@ struct PrevWidgetIntent: AppIntent {
         return .result()
     }
 }
+
+@available(iOS 17.0, *)
+struct FavoriteWidgetIntent: AppIntent {
+    static let title: LocalizedStringResource = "收藏当前歌曲"
+
+    func perform() async throws -> some IntentResult {
+        PlaybackCommandHub.dispatchFromExtension("toggleFavorite")
+        return .result()
+    }
+}
+
+@available(iOS 17.0, *)
+struct CycleModeWidgetIntent: AppIntent {
+    static let title: LocalizedStringResource = "切换播放模式"
+
+    func perform() async throws -> some IntentResult {
+        PlaybackCommandHub.dispatchFromExtension("cyclePlayMode")
+        return .result()
+    }
+}
