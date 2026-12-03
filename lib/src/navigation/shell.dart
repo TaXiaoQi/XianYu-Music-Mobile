@@ -516,14 +516,26 @@ class _ShellScaffoldState extends ConsumerState<_ShellScaffold>
       final topLeft = ro.localToGlobal(Offset.zero);
       final bottomRight =
           ro.localToGlobal(Offset(ro.size.width, ro.size.height));
-      final rect = Rect.fromPoints(topLeft, bottomRight);
+      final pageRect = Rect.fromPoints(topLeft, bottomRight);
       try {
         // 用真实视图 dpr：与 LiveLiquidSurface 的 uniform 坐标换算同源
         //（MediaQuery dpr 会被 UI 缩放覆盖，两者必须一致否则 UV 错位）
         final dpr = View.of(context).devicePixelRatio;
-        final img = ro.toImageSync(pixelRatio: dpr);
+        // 只抓水滴圆周边带区域，不再整页 toImageSync——首页拖拽换页
+        // 期间此捕获逐帧执行，整页 GPU 纹理是横移掉帧主源
+        //（2026-12-04 用户定稿：透镜/玻璃面一律区域采样，不采样全屏）。
+        // 外扩余量覆盖折射带/剪切位移/深度鼓包；shader 按纹理 rect
+        // （pageOrigin/pageSize uniform）映射 UV，局部纹理无需改 shader
+        final margin = cur.radius + 32;
+        final region = cur.rect.inflate(margin).intersect(pageRect);
+        // 区域抓帧不可用（层未就绪等）时整页读回型兜底，rect 与实际
+        // 抓取范围一致保证 UV 映射正确
+        final regionImg =
+            region.isEmpty ? null : captureRegionSync(ro, dpr, region: region);
+        final img = regionImg ?? ro.toImageSync(pixelRatio: dpr);
+        final texRect = regionImg != null ? region : pageRect;
         final old = _pageTex;
-        _pageTex = NavDropletTabTexture(image: img, rect: rect);
+        _pageTex = NavDropletTabTexture(image: img, rect: texRect);
         navDropletPageTexture.value = _pageTex;
         if (old != null) {
           // 帧末释放旧纹理（shader/raster 可能仍在采样上一帧的层）
@@ -1427,8 +1439,10 @@ class _ShellScaffoldState extends ConsumerState<_ShellScaffold>
               // 约 18px 打折留出上沿间隙。三键导航条整条让出（按键绘制
               // 在 inset 带内），避免胶囊叠在三大键上。
               // 边距 8→2（2026-11-27 用户定稿「悬浮底栏留高了一点，挪
-              // 下来一点」）；chromeBottomSink 手势条让出逻辑不动
-              bottom: 2 + chromeBottomSink(safeBottom),
+              // 下来一点」）；chromeBottomSink 手势条让出逻辑不动；
+              // iOS 再抬 4px（2026-12-03 反馈：小白条 30% 折后贴条）
+              bottom:
+                  2 + chromeBottomSink(safeBottom) + floatingNavBarBaseLift(),
               child: AnimatedOpacity(
                 duration: const Duration(milliseconds: 240),
                 curve: Curves.easeOutCubic,
