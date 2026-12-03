@@ -211,7 +211,11 @@ Rect? _chromeUnionRegion(Size screen) {
 /// dpr 缩放由 pushTransform 承担（Scene.toImageSync 不支持 pixelRatio）；
 /// region 非空时额外 pushClipRect 只光栅化该区域（chrome 面并集），
 /// toImageSync 尺寸随之收窄——滚动补帧不再全场景重渲染
-ui.Image? _captureSync(
+///
+/// 公开供 shell.dart 水滴页面纹理复用：拖拽换页期间透镜页面纹理此前
+/// 每帧整页 toImageSync，是首页横移掉帧主源（2026-12-04 用户定稿：
+/// 玻璃面/透镜一律区域采样，不采样全屏）
+ui.Image? captureRegionSync(
   RenderRepaintBoundary box,
   double dpr, {
   Rect? region,
@@ -278,7 +282,7 @@ Future<void> _capture() async {
     // 等异常回退读回型兜底（仅整屏帧——区域帧的图像范围与读回型不符，
     // 回退会产生 region 错位的缓存帧，直接跳过等下个节流窗口重试）
     final img =
-        _captureSync(box, dpr, region: region) ??
+        captureRegionSync(box, dpr, region: region) ??
         (region == null ? await box.toImage(pixelRatio: dpr) : null);
     if (img == null) return;
     if (!box.attached) {
