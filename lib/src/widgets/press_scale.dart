@@ -4,6 +4,8 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
+import '../core/application_logger.dart';
+
 /// 全局 iOS 风格按压缩放：宿主统一监听指针，命中 [PressableScale] 后由
 /// RenderObject 直接动画 paint 变换——不重建子树、不改布局、不参与手势竞技，
 /// 任意子组件的手势逻辑零侵入。
@@ -22,6 +24,15 @@ class _PressScaleHostState extends State<PressScaleHost> {
   final Map<int, Offset> _downPos = {};
 
   void _onDown(PointerDownEvent event) {
+    // [临时诊断] 注入点击 vs 真实触摸对比：坐标/类型/按键
+    assert(() {
+      AppLog.debug(
+        'pointer',
+        'down#${event.pointer} kind=${event.kind} pos=${event.position} '
+            'buttons=${event.buttons} pressure=${event.pressure}',
+      );
+      return true;
+    }());
     final box = context.findRenderObject();
     if (box is! RenderBox || !box.hasSize) return;
     final result = BoxHitTestResult();
@@ -62,8 +73,19 @@ class _PressScaleHostState extends State<PressScaleHost> {
       behavior: HitTestBehavior.translucent,
       onPointerDown: _onDown,
       onPointerMove: _onMove,
-      onPointerUp: (e) => _release(e.pointer),
-      onPointerCancel: (e) => _release(e.pointer),
+      onPointerUp: (e) {
+        // [临时诊断]
+        AppLog.debug('pointer', 'up#${e.pointer} pos=${e.position}');
+        _release(e.pointer);
+      },
+      onPointerCancel: (e) {
+        // [临时诊断]
+        AppLog.debug(
+          'pointer',
+          'cancel#${e.pointer} pos=${e.position}',
+        );
+        _release(e.pointer);
+      },
       child: widget.child,
     );
   }
