@@ -104,6 +104,11 @@ class PluginEngine {
             .hasMatch(trimmed)) {
       return true;
     }
+    // 新一代 VM 加壳混淆插件（如 ikun 等加密音源）：脚本体被 VM 字节码
+    // 完全隐藏，但头部保留明文模板常量 SCRIPT_MD5 / MUSIC_QUALITY
+    if (RegExp(r'SCRIPT_MD5|MUSIC_QUALITY\s*=').hasMatch(trimmed)) {
+      return true;
+    }
     return false;
   }
 
