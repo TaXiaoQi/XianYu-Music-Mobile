@@ -69,3 +69,8 @@ double chromeBottomSink(double safeBottom) {
 /// chrome 底下。
 double chromeBottomSinkExtra(double safeBottom) =>
     chromeBottomSink(safeBottom) - safeBottom * 0.3;
+
+/// 悬浮底栏基线边距的额外抬升（2026-12-03 用户反馈：iOS 小白条 30% 折
+/// 后底栏与小白条视觉贴住，4px→8px→10px 逐步调）。安卓手势条整条
+/// 让出、间距已足，不抬。
+double floatingNavBarBaseLift() => kIsWeb || !Platform.isIOS ? 0 : 10;
