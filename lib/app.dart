@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:ui' show PointerDeviceKind;
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
@@ -24,6 +25,7 @@ import 'src/navigation/shell.dart'
         navBarHiddenProvider,
         navOnRootPathProvider;
 import 'src/plugin/lx_update_alerts.dart';
+import 'src/security/app_lock.dart';
 import 'src/update/app_update.dart';
 import 'src/widgets/app_toast.dart'
     show appToastOverlayKey;
@@ -147,6 +149,12 @@ class _XianYuAppState extends ConsumerState<XianYuApp> with WidgetsBindingObserv
   ThemeData? _darkTheme;
   bool _loggedHomeFirstFrame = false;
 
+  // ---- 应用锁（iOS Face ID / 触控 ID）----
+  bool _appLocked = false;
+  bool _appLockInitialChecked = false;
+  bool _appLockAuthInFlight = false;
+  bool _appWasPaused = false;
+
   /// 上次键盘高度（物理像素）：IME 收起键不经过框架、焦点残留在输入框，
   /// 据 inset 归零主动失焦——全局清除键入状态，避免残留焦点把键盘再拉起
   double? _lastKeyboardInset;
@@ -169,6 +177,36 @@ class _XianYuAppState extends ConsumerState<XianYuApp> with WidgetsBindingObserv
     if ((settings?.language ?? AppLanguage.system) == AppLanguage.system) {
       setState(() {});
     }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    super.didChangeAppLifecycleState(state);
+    if (state == AppLifecycleState.paused) {
+      // 只在真正进入过后台才锁：应用内跳系统弹窗（如验证框本身）不算
+      _appWasPaused = true;
+    } else if (state == AppLifecycleState.resumed && _appWasPaused) {
+      _appWasPaused = false;
+      _maybeRequireAppLock();
+    }
+  }
+
+  /// 开启应用锁时置锁定态并自动弹验证。
+  void _maybeRequireAppLock() {
+    final enabled =
+        ref.read(settingsProvider).valueOrNull?.appLockEnabled ?? false;
+    if (!enabled) return;
+    if (!_appLocked && mounted) setState(() => _appLocked = true);
+    unawaited(_authenticateAppLock());
+  }
+
+  Future<void> _authenticateAppLock() async {
+    if (_appLockAuthInFlight) return;
+    _appLockAuthInFlight = true;
+    final ok = await AppLock.authenticate();
+    _appLockAuthInFlight = false;
+    if (!mounted) return;
+    if (ok && _appLocked) setState(() => _appLocked = false);
   }
 
   @override
@@ -435,6 +473,16 @@ class _XianYuAppState extends ConsumerState<XianYuApp> with WidgetsBindingObserv
         unawaited(_runStartupAfterConsent(ref));
       });
     }
+    // 应用锁初始检查：设置加载完成后（含冷启动直接带锁进入）。
+    if (!_appLockInitialChecked) {
+      final lockEnabled = settings?.appLockEnabled ?? false;
+      if (settings != null) _appLockInitialChecked = true;
+      if (lockEnabled) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          _maybeRequireAppLock();
+        });
+      }
+    }
 
     return init.hasError
         ? MaterialApp(
@@ -459,9 +507,10 @@ class _XianYuAppState extends ConsumerState<XianYuApp> with WidgetsBindingObserv
             darkTheme: darkTheme,
             themeMode: themeMode,
             locale: locale,
-            scrollBehavior: glassActive
-                ? const _NoStretchScrollBehavior()
-                : null,
+            scrollBehavior: (glassActive
+                    ? const _NoStretchScrollBehavior()
+                    : const MaterialScrollBehavior())
+                .copyWith(dragDevices: _mirrorMouseDragDevices),
             localizationsDelegates: l10nDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
             routerConfig: appRouter,
@@ -716,6 +765,45 @@ class _XianYuAppState extends ConsumerState<XianYuApp> with WidgetsBindingObserv
                         OverlayEntry(builder: (_) => const SizedBox.shrink()),
                       ],
                     ),
+                    // 应用锁屏障：盖住一切内容（含 toast），验证通过前
+                    // 阻断全部交互
+                    if (_appLocked)
+                      Positioned.fill(
+                        child: ColoredBox(
+                          color: appSurfaceBg(context),
+                          child: SafeArea(
+                            child: Center(
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.lock_outline,
+                                    size: 44,
+                                    color:
+                                        Theme.of(context).colorScheme.primary,
+                                  ),
+                                  const SizedBox(height: 12),
+                                  Text(
+                                    tr('应用已锁定'),
+                                    style: const TextStyle(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w600,
+                                      decoration: TextDecoration.none,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 20),
+                                  FilledButton.icon(
+                                    onPressed: _authenticateAppLock,
+                                    icon: const Icon(
+                                        Icons.face_retouching_natural),
+                                    label: Text(tr('验证并解锁')),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
                   ],
                 ),
                 ),
@@ -770,6 +858,17 @@ class _XianYuAppState extends ConsumerState<XianYuApp> with WidgetsBindingObserv
 /// 变透明，反向滚动触发 ScrollUpdateNotification→scrollEnd(0) 才恢复。
 /// 顶栏/底栏/mini 播放条在列表子树之外不受影响。材质关闭（纯色块）时
 /// 无 backdrop 采样，保留原生 stretch 不受影响。
+/// 投屏鼠标控制：iPhone 镜像注入的点击/拖动是 mouse 类型指针，而 Flutter
+/// 滚动组件默认 dragDevices 不含 mouse（按住拖动无法滚动列表），全局放开
+/// mouse 拖拽；触控/触控笔/触控板保持默认支持。
+const _mirrorMouseDragDevices = <PointerDeviceKind>{
+  PointerDeviceKind.touch,
+  PointerDeviceKind.mouse,
+  PointerDeviceKind.stylus,
+  PointerDeviceKind.invertedStylus,
+  PointerDeviceKind.trackpad,
+};
+
 class _NoStretchScrollBehavior extends MaterialScrollBehavior {
   const _NoStretchScrollBehavior();
 
