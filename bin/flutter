@@ -47,6 +47,14 @@ case "$cmd" in
     shift
     sub="${1:-}"
     shift || true
+    # --- flutter build hap：鸿蒙安装包（构建 + 归档，不部署设备） ---
+    if [ "$sub" = "hap" ]; then
+      exec "$PROJ/scripts/ohos/build-ohos.sh" "$@"
+    fi
+    # --- flutter build app：鸿蒙商店包（AppGallery 上架用 .app） ---
+    if [ "$sub" = "app" ]; then
+      exec "$PROJ/scripts/ohos/build-ohos.sh" --app-pack "$@"
+    fi
     if [ "$sub" != "ios" ]; then
       restore_android_state
       exec "$REAL_FLUTTER" build ${sub:+"$sub"} "$@"
