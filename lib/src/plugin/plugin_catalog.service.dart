@@ -709,7 +709,7 @@ extension PluginCatalogServiceMethods on PluginCatalogService {
     // 先规范化成纯歌单 ID 再传插件（部分插件 URL 正则有缺陷，见
     // normalizeSheetLinkKeyword 注释）；对象返回（带真实歌单名）优先用其名
     final importKeyword =
-        PluginCatalogService.normalizeSheetLinkKeyword(keyword);
+        await PluginCatalogService.normalizeSheetLinkKeyword(keyword);
     final directRaw = await _tryCallRaw(source, 'importMusicSheet', [importKeyword]);
     final directTracks = <Map<String, dynamic>>[];
     var directTitle = '';

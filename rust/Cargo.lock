@@ -3683,6 +3683,7 @@ dependencies = [
  "walkdir",
  "wavicle",
  "windows-sys 0.59.0",
+ "xy-plugin-host",
 ]
 
 [[package]]
@@ -3694,6 +3695,22 @@ dependencies = [
  "serde_json",
  "tokio",
  "xianyu_core",
+]
+
+[[package]]
+name = "xy-plugin-host"
+version = "0.1.0"
+dependencies = [
+ "base64",
+ "encoding_rs",
+ "flate2",
+ "getrandom 0.3.4",
+ "reqwest",
+ "rquickjs",
+ "serde",
+ "serde_json",
+ "tokio",
+ "url",
 ]
 
 [[package]]

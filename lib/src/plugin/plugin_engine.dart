@@ -49,6 +49,59 @@ class PluginEngine {
   /// 注入，供「音源自报不支持某档位」时的档位挑选使用，避免插件引擎反向
   /// 依赖设置层。
   String lxFallbackBehavior = 'lower';
+
+  // ==================== 服务端格式规则下发（plugin_format_rules） ====================
+  // 优先用服务端规则判定 lx/baka_v2/歌曲级错误；未拉取或拉取失败回退内置实现。
+  // rulesVersion 缓存：相同版本不重复拉取。
+  String? formatRulesVersion;
+  List<({String pattern, String? require})> _lxPatterns = const [];
+  String? _bakaV2Marker;
+  bool _formatRulesFetched = false;
+
+  /// 规则拉取器由上层注入（plugin_provider 接 AccountApi.pluginFormatRules）。
+  Future<Map<String, dynamic>?> Function()? formatRulesFetcher;
+
+  /// 应用服务端规则（plugin_format_rules data）。
+  void applyFormatRules(Map<String, dynamic> data) {
+    final version = data['rulesVersion']?.toString();
+    if (version == null || version.isEmpty) return;
+    formatRulesVersion = version;
+    final lx = <({String pattern, String? require})>[];
+    for (final p in (data['lxPatterns'] as List? ?? const [])) {
+      if (p is Map && (p['pattern'] ?? '').toString().isNotEmpty) {
+        final require = (p['require'] ?? '').toString();
+        lx.add((
+          pattern: p['pattern'].toString(),
+          require: require.isEmpty ? null : require,
+        ));
+      }
+    }
+    if (lx.isNotEmpty) _lxPatterns = List.unmodifiable(lx);
+    final marker = (data['bakaV2Marker'] ?? '').toString();
+    if (marker.isNotEmpty) _bakaV2Marker = marker;
+    final songPatterns = <String>[];
+    for (final p in (data['songLevelErrorPatterns'] as List? ?? const [])) {
+      if (p is Map && (p['pattern'] ?? '').toString().isNotEmpty) {
+        songPatterns.add(p['pattern'].toString());
+      }
+    }
+    if (songPatterns.isNotEmpty) {
+      pluginSongLevelErrorPatterns = List.unmodifiable(songPatterns);
+    }
+    _formatRulesFetched = true;
+  }
+
+  /// 服务端规则拉取（幂等；失败静默回退内置）。
+  Future<void> ensureFormatRules() async {
+    if (_formatRulesFetched || formatRulesFetcher == null) return;
+    try {
+      final data = await formatRulesFetcher!();
+      if (data != null) applyFormatRules(data);
+    } catch (_) {
+      // 拉取失败：保留内置判定
+    }
+  }
+
   final Map<String, ({String url, String type, Map<String, String>? headers, DateTime expiresAt})>
       _lxUrlCache = {};
 
@@ -58,7 +111,11 @@ class PluginEngine {
   static const int _lyricTimeout = 8000;
   static const int _maxPluginSize = 2 * 1024 * 1024;
 
-  PluginEngine(this.dataDir, this.store);
+  PluginEngine(this.dataDir, this.store) {
+    // 音质梯子/别名/legacy 映射从 Rust（Core music/quality）缓存一次，
+    // 失败保留内置 fallback 常量。
+    unawaited(ensurePluginQualityFromRust());
+  }
 
   String _resolveId(String pluginId) => _aliases[pluginId] ?? pluginId;
 
@@ -85,6 +142,15 @@ class PluginEngine {
         .hasMatch(trimmed);
 
     if (hasMusicFreeExport || (hasMusicFreePlatform && hasMusicFreeSearch)) {
+      return false;
+    }
+    // 服务端下发规则优先（plugin_format_rules.lxPatterns，rulesVersion 缓存）
+    if (_lxPatterns.isNotEmpty) {
+      for (final r in _lxPatterns) {
+        if (!RegExp(r.pattern).hasMatch(trimmed)) continue;
+        if (r.require != null && !RegExp(r.require!).hasMatch(trimmed)) continue;
+        return true;
+      }
       return false;
     }
     if (RegExp(r'\blx\s*\.\s*(on|send)\s*\(').hasMatch(trimmed)) return true;
@@ -115,12 +181,13 @@ class PluginEngine {
   bool isAnimePluginScript(String script) =>
       RegExp(r"""["']animemusic\/1["']""").hasMatch(script);
 
-  /// Baka V2 插件：首行必须精确为 `// @baka-provider 2`（允许 BOM/\r）
+  /// Baka V2 插件：首行必须精确为 baka v2 标记（默认 `// @baka-provider 2`，
+  /// 服务端下发 bakaV2Marker 时以其为准；允许 BOM/\r）
   bool isBakaV2PluginScript(String script) {
     var body = script.startsWith('\uFEFF') ? script.substring(1) : script;
     final nl = body.indexOf('\n');
     final first = nl < 0 ? body : body.substring(0, nl);
-    return first.replaceAll('\r', '') == '// @baka-provider 2';
+    return first.replaceAll('\r', '') == (_bakaV2Marker ?? '// @baka-provider 2');
   }
 
   Map<String, String> parseLxScriptInfo(String script) {
@@ -403,7 +470,8 @@ class PluginEngine {
   // ==================== MusicFree 播放直链 ====================
 
   // 音质档位映射：实现见 plugin_engine_quality.dart（顶层），薄别名维持原调用面。
-  static const List<String> qualityLadder = pluginQualityLadder;
+  // 数据源为 Rust（Core music/quality）缓存，失败回退内置常量，故不再是 const。
+  static List<String> get qualityLadder => pluginQualityLadder;
   static String? _normalizeQualityKey(dynamic raw) =>
       _pluginNormalizeQualityKey(raw);
   static String? normalizeQualityKey(dynamic raw) =>

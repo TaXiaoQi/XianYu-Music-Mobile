@@ -2555,3 +2555,101 @@ pub async fn cloud_meta_probe_head(
     .await?;
     serde_json::to_string(&payload).map_err(|e| format!("payload 序列化失败: {e}"))
 }
+
+// =========================================================================
+// 音质档位 / 歌单链接规范化（Core music/quality + music/playlist_link 单点化，
+// 对齐 3860a42；Dart 侧 plugin_engine_quality / plugin_catalog 消费）
+// =========================================================================
+
+/// 歌单链接规范化结果（对齐 Core [`NormalizedSheetLink`]）。
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct NormalizedSheetLink {
+    /// 平台标识：pure_id/netease/kugou/kuwo/qq/qishui/douyin/unknown。
+    pub platform: String,
+    /// 提取出的纯歌单 ID。
+    pub id: String,
+}
+
+/// 判断输入是否像歌单分享链接或纯数字歌单 ID（对齐 Dart `looksLikeSheetLinkOrId`）。
+pub fn looks_like_sheet_link_or_id(keyword: String) -> bool {
+    xianyu_core::music::playlist_link::looks_like_sheet_link_or_id(&keyword)
+}
+
+/// 从链接类输入提取纯歌单 ID。未提取到（含非链接关键词）返回 None，
+/// 调用方应原样透传输入；纯数字 ID 透传为 platform="pure_id"。
+pub fn normalize_sheet_link_keyword(input: String) -> Option<NormalizedSheetLink> {
+    xianyu_core::music::playlist_link::normalize_sheet_link_keyword(&input).map(|n| NormalizedSheetLink {
+        platform: n.platform.as_str().to_string(),
+        id: n.id,
+    })
+}
+
+/// 音质键规范化：trim + 小写 + 去空白 + `-`→`_`，再查梯子/别名。未识别返回 None。
+pub fn normalize_quality_key(raw: String) -> Option<String> {
+    xianyu_core::music::quality::normalize_quality_key(&raw).map(|s| s.to_string())
+}
+
+/// 生成插件原生音质尝试序列。
+/// `policy` ∈ "lower"/"higher"/"pause"（未知按 lower）；
+/// `declared_keys` 为插件声明键数组（空则按相邻档位补齐规则处理）。
+pub fn quality_candidates(
+    preferred: String,
+    policy: String,
+    declared_keys: Vec<String>,
+) -> Vec<String> {
+    let p = xianyu_core::music::quality::QualityFallbackPolicy::parse(&policy);
+    let keys: Vec<&str> = declared_keys.iter().map(|s| s.as_str()).collect();
+    xianyu_core::music::quality::quality_candidates(&preferred, p, &keys)
+}
+
+/// 生成 MusicFree 档位（low/standard/high/super）尝试序列。
+/// `policy` ∈ "lower"/"higher"/"pause"（未知按 lower）。
+pub fn mf_quality_candidates(preferred: String, policy: String) -> Vec<String> {
+    let p = xianyu_core::music::quality::QualityFallbackPolicy::parse(&policy);
+    xianyu_core::music::quality::mf_quality_candidates(&preferred, p)
+        .into_iter()
+        .map(|s| s.to_string())
+        .collect()
+}
+
+/// Baka 插件 legacy 音质降级映射：mgg/128k→low，192k→standard，320k→high，
+/// flac 及以上→super；未知键返回 None。
+pub fn baka_to_mf_quality(q: String) -> Option<String> {
+    xianyu_core::music::quality::baka_to_mf_quality(&q).map(|s| s.to_string())
+}
+
+/// 内部规范键 → 插件字符串：`mgg` → `96k`，其余原样。
+pub fn quality_key_to_plugin_string(key: String) -> String {
+    xianyu_core::music::quality::quality_key_to_plugin_string(&key).to_string()
+}
+
+/// 是否无损及以上（梯子中位于 `flac` 及之后）。
+pub fn is_lossless(key: String) -> bool {
+    xianyu_core::music::quality::is_lossless(&key)
+}
+
+/// 音质别名条目（非规范键 → 梯子规范键）。
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct QualityAlias {
+    pub from: String,
+    pub to: String,
+}
+
+/// 音质别名表（按 Core 表内顺序返回），供 Dart 侧缓存。
+pub fn quality_aliases() -> Vec<QualityAlias> {
+    xianyu_core::music::quality::quality_aliases()
+        .iter()
+        .map(|(k, v)| QualityAlias {
+            from: k.to_string(),
+            to: v.to_string(),
+        })
+        .collect()
+}
+
+/// 音质梯子（从低到高，14 档，mgg…master）。
+pub fn quality_ladder() -> Vec<String> {
+    xianyu_core::music::quality::quality_ladder()
+        .iter()
+        .map(|s| s.to_string())
+        .collect()
+}
