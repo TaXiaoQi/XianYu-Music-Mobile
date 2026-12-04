@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../core/application_logger.dart';
 import '../core/db_path.dart';
 import '../core/settings.dart';
+import '../favorites/favorites_provider.dart';
 import '../player/player_provider.dart';
 import '../plugin/plugin_backup_import.dart';
 import '../playlist/playlist_provider.dart';
@@ -382,6 +383,28 @@ class LibraryNotifier extends StateNotifier<LibraryState> {
       }
     }
     await load();
+    // 收藏对账（2026-12-05 用户定稿）：库已按重扫结果收敛（SAF 删除对账
+    // + 路径扫描 ENOENT），把收藏 path 快照对齐到新库——文件改名/搬移的
+    // 重绑定，删掉且无法重匹配的标失效保留（绝不自动移除，QQ 音乐同款）。
+    // 死收藏此前恒显示「本地」角标且播放必失败（用户反馈根因）
+    try {
+      final records = [
+        for (final s in state.songs)
+          (
+            path: s.path,
+            title: s.title,
+            artist: s.artist,
+            durationMs: s.duration * 1000,
+          ),
+      ];
+      await _ref.read(favoritesProvider.notifier).reconcileWithLibrary(records);
+      // 歌单对账：同规则——重绑定、无法重匹配的标失效保留，绝不删条目
+      await _ref
+          .read(playlistManagerProvider.notifier)
+          .reconcileWithLibrary(records);
+    } catch (e) {
+      AppLog.warn('library', '收藏/歌单重扫对账失败: $e');
+    }
     if (total == 0 && errors.isNotEmpty) {
       throw Exception('扫描失败：${errors.first}');
     }
@@ -458,6 +481,12 @@ class LibraryNotifier extends StateNotifier<LibraryState> {
     final files = await SafChannel.listAudioTree(treeUri, allowed);
     if (files.isEmpty) return 0;
     final folderKey = SafChannel.treeRootPath(treeUri);
+    // 本轮 Documents 枚举的音频全集（含解析失败但真实存在的文件）：
+    // 交给 commit 侧做删除对账——全集外的 content:// 记录即已删除文件。
+    // 解析颗粒度会受 fd 打开失败/损坏文件影响，不能拿解析结果对账
+    final enumeratedPaths = [
+      for (final f in files) SafChannel.songPath(treeUri, f.docId),
+    ];
     final songs = <Map<String, dynamic>>[];
     final cacheRoot = await _ref.read(coverCacheRootProvider.future);
     final tmp = await getTemporaryDirectory();
@@ -531,13 +560,15 @@ class LibraryNotifier extends StateNotifier<LibraryState> {
         await SafChannel.closeFd(fd);
       }
     }
-    if (songs.isEmpty) return 0;
+    // songs 为空（全部解析失败）也提交：枚举全集对账只清理已删除文件的
+    // 死条目，枚举到的文件一律保留，不解析不再意味着丢库
     await scanSafSongsCommit(
       dbPath: dbPath,
       folderKey: folderKey,
       songsJson: jsonEncode(songs),
       minimumDurationSeconds: minDuration > 0 ? minDuration : null,
       minimumFileSizeBytes: minFileSizeBytes > 0 ? minFileSizeBytes : null,
+      enumeratedPaths: enumeratedPaths,
     );
     return songs.length;
   }

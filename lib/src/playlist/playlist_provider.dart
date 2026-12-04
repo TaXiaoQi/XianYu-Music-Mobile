@@ -2,7 +2,10 @@ import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/application_logger.dart';
 import '../plugin/plugin_backup_import.dart';
+import '../plugin/plugin_provider.dart';
+import '../plugin/plugin_search.dart';
 import '../player/player_provider.dart';
 import '../sync/sync_trigger.dart';
 import 'playlist_store.dart';
@@ -136,6 +139,212 @@ class PlaylistManager extends StateNotifier<ImportedPlaylistState> {
     final items = playlist.songs.map((s) => _toQueueItem(s)).toList();
     await _ref.read(playerProvider.notifier).playQueue(items, startIndex: index);
   }
+
+  /// 点播歌单曲目，返回是否已开始播放。已标失效的本地条目（文件丢失）先
+  /// 尝试插件转在线：命中即把歌单条目改写为在线形态并持久化（歌单不丢、
+  /// 不删条目），随后按在线链路播放；无插件/未命中返回 false 由 UI 提示。
+  Future<bool> playActivated(ImportedPlaylist playlist, int index) async {
+    final songs = playlist.songs;
+    if (index < 0 || index >= songs.length) return false;
+    var playSongs = songs;
+    final target = songs[index];
+    if (target.stale && target.isLocal) {
+      final activated = await _activateStaleViaPlugin(target);
+      if (activated == null) return false;
+      final nextSongs = [...songs];
+      nextSongs[index] = activated;
+      final updated = playlist.copyWith(songs: nextSongs);
+      await _store.updatePlaylist(updated);
+      state = ImportedPlaylistState(
+        playlists: [
+          for (final p in state.playlists) p.id == updated.id ? updated : p,
+        ],
+        loading: false,
+      );
+      SyncTrigger.markDirty(const {SyncTrigger.playlists});
+      AppLog.info('playlist', '失效歌单曲目已转在线激活: ${target.title}');
+      playSongs = nextSongs;
+    }
+    final items = playSongs.map((s) => _toQueueItem(s)).toList();
+    await _ref.read(playerProvider.notifier).playQueue(items, startIndex: index);
+    return true;
+  }
+
+  /// 失效本地条目转在线：插件搜索「曲名 歌手」，标题归一化全等才采纳
+  ///（防张冠李戴），按插件顺序取首个命中。返回在线形态条目；无插件/
+  /// 未命中/异常返回 null。
+  Future<ImportedSong?> _activateStaleViaPlugin(ImportedSong song) async {
+    try {
+      final manager = _ref.read(pluginManagerProvider);
+      if (!manager.sources.any((s) => s.enabled)) return null;
+      final engine = await _ref.read(pluginEngineProvider.future);
+      final service = PluginSearchService(engine, manager.sources);
+      final keyword = song.artist.trim().isEmpty
+          ? song.title
+          : '${song.title} ${song.artist}';
+      final all = await service.searchAll(keyword, limit: 10);
+      String norm(String s) => s.trim().toLowerCase();
+      final title = norm(song.title);
+      for (final (source, items) in all) {
+        for (final r in items) {
+          if (norm(r.name) != title) continue;
+          final qi = service.toQueueItem(source, r);
+          Map<String, dynamic> info = {};
+          try {
+            final decoded = jsonDecode(qi.onlineSongJson ?? '{}');
+            if (decoded is Map) info = decoded.cast<String, dynamic>();
+          } catch (_) {}
+          final musicInfo = info['musicInfo'];
+          return ImportedSong(
+            title: song.title,
+            artist: song.artist,
+            album: qi.album.isNotEmpty ? qi.album : song.album,
+            duration:
+                qi.durationMs > 0 ? qi.durationMs ~/ 1000 : song.duration,
+            coverUrl: qi.coverUrl ?? song.coverUrl,
+            coverThumbPath: song.coverThumbPath,
+            lyricsRaw: song.lyricsRaw,
+            localPath: null,
+            pluginId: (info['pluginId'] as String?) ?? source.id,
+            source: (info['source'] as String?) ?? qi.source,
+            format: info['format'] as String?,
+            musicInfo: musicInfo is Map
+                ? musicInfo.cast<String, dynamic>()
+                : null,
+            addedInApp: song.addedInApp,
+            addedAt: song.addedAt,
+            path: qi.path,
+          );
+        }
+      }
+    } catch (e) {
+      AppLog.warn('playlist', '失效歌单曲目插件转在线失败: $e');
+    }
+    return null;
+  }
+
+  /// 曲库重扫完成后由 scanAllFolders 调用（与收藏对账同规则，2026-12-05
+  /// 用户定稿：用户歌单条目绝不自动移除，QQ 音乐同款标灰保留）：
+  /// - 本地条目 path 仍在库中：保留，已标失效的自动恢复激活；
+  /// - path 失效：按「曲名一致 + 时长±2s（未知则放行）+ 歌手加分」在库内
+  ///   重匹配（文件改名/搬移/重新下载场景），命中改写 path，歌单不丢；
+  /// - 无法重匹配：标失效（stale）保留，UI 标灰 +「失效」角标，等重扫
+  ///   匹配或点播时插件转在线。
+  /// 在线/网盘条目不参与（path 不是本地文件系统概念）。返回是否变更。
+  Future<bool> reconcileWithLibrary(
+    List<({String path, String title, String artist, int durationMs})>
+        library,
+  ) async {
+    String norm(String s) => s.trim().toLowerCase();
+    final byPath = {for (final s in library) s.path: true};
+    var changed = false;
+    var rebound = 0;
+    var staled = 0;
+    final next = <ImportedPlaylist>[];
+    for (final p in state.playlists) {
+      var songsChanged = false;
+      final songs = <ImportedSong>[];
+      for (final s in p.songs) {
+        // 在线/网盘条目不依赖本地文件系统；path 回到库中的恢复激活
+        if (!s.isLocal || byPath.containsKey(s.path)) {
+          if (s.stale) {
+            songs.add(_copyWithStale(s, false));
+            songsChanged = true;
+          } else {
+            songs.add(s);
+          }
+          continue;
+        }
+        // path 已不在库中：曲名一致 + 时长门槛内找替身
+        ImportedSong? best;
+        var bestScore = -1;
+        for (final cand in library) {
+          if (cand.title.trim().isEmpty ||
+              norm(cand.title) != norm(s.title)) {
+            continue;
+          }
+          final diff = (cand.durationMs - s.duration * 1000).abs();
+          final durOk =
+              s.duration <= 0 || cand.durationMs <= 0 || diff <= 2000;
+          if (!durOk) continue;
+          final artistHit = s.artist.trim().isEmpty ||
+              cand.artist.trim().isEmpty ||
+              norm(cand.artist).contains(norm(s.artist)) ||
+              norm(s.artist).contains(norm(cand.artist));
+          final score = (artistHit ? 1000000 : 0) - diff;
+          if (score > bestScore) {
+            bestScore = score;
+            best = ImportedSong(
+              title: s.title,
+              artist: s.artist,
+              album: s.album,
+              duration: s.duration,
+              coverUrl: s.coverUrl,
+              coverThumbPath: s.coverThumbPath,
+              lyricsRaw: s.lyricsRaw,
+              localPath: cand.path,
+              pluginId: s.pluginId,
+              source: s.source,
+              format: s.format,
+              musicInfo: s.musicInfo,
+              addedInApp: s.addedInApp,
+              addedAt: s.addedAt,
+              path: cand.path,
+            );
+          }
+        }
+        if (best != null) {
+          songs.add(best);
+          rebound++;
+          songsChanged = true;
+        } else {
+          // 无法重匹配：保留并标失效，绝不删条目
+          if (!s.stale) {
+            songs.add(_copyWithStale(s, true));
+            staled++;
+            songsChanged = true;
+          } else {
+            songs.add(s);
+          }
+        }
+      }
+      if (songsChanged) {
+        next.add(p.copyWith(songs: songs));
+        changed = true;
+      } else {
+        next.add(p);
+      }
+    }
+    if (!changed) return false;
+    await _store.saveAll(next);
+    state = ImportedPlaylistState(playlists: next, loading: false);
+    SyncTrigger.markDirty(const {SyncTrigger.playlists});
+    AppLog.info(
+      'playlist',
+      '重扫歌单对账：重绑定 $rebound 条，标失效 $staled 条（保留条目，'
+      '等重扫匹配或插件转在线恢复）',
+    );
+    return true;
+  }
+
+  ImportedSong _copyWithStale(ImportedSong s, bool stale) => ImportedSong(
+        title: s.title,
+        artist: s.artist,
+        album: s.album,
+        duration: s.duration,
+        coverUrl: s.coverUrl,
+        coverThumbPath: s.coverThumbPath,
+        lyricsRaw: s.lyricsRaw,
+        localPath: s.localPath,
+        pluginId: s.pluginId,
+        source: s.source,
+        format: s.format,
+        musicInfo: s.musicInfo,
+        addedInApp: s.addedInApp,
+        addedAt: s.addedAt,
+        path: s.path,
+        stale: stale,
+      );
 
   QueueItem _toQueueItem(ImportedSong song) => importedSongToQueueItem(song);
 }

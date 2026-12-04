@@ -287,6 +287,17 @@ class PlaylistStore {
     return result;
   }
 
+  /// 整表替换单歌单（重扫对账/失效条目转在线专用）：不合并不去重，
+  /// 直接以给定歌单覆盖同 id 条目
+  Future<List<ImportedPlaylist>> updatePlaylist(
+    ImportedPlaylist updated,
+  ) async {
+    final all = await loadAll();
+    final result = [for (final p in all) p.id == updated.id ? updated : p];
+    await saveAll(result);
+    return result;
+  }
+
   Future<List<ImportedPlaylist>> reorderSongs(
     String id,
     List<String> orderedPaths,

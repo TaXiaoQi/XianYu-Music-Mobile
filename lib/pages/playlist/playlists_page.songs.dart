@@ -513,7 +513,9 @@ class _PlaylistSongsState extends ConsumerState<_PlaylistSongs> {
 
         Widget batchRow(int display) {
           final song = songs[indices[display]];
-          final row = CoverRow(
+          final row = Opacity(
+            opacity: song.stale ? 0.45 : 1.0,
+            child: CoverRow(
             cover: CoverImage(
               songPath: song.path,
               networkUrl: song.coverUrl,
@@ -545,6 +547,8 @@ class _PlaylistSongsState extends ConsumerState<_PlaylistSongs> {
               isOnline: !song.isLocal,
               source: song.source,
               pluginId: song.pluginId,
+              stale: song.stale,
+            ),
             ),
           );
           return wrapBatchRow(
@@ -576,12 +580,20 @@ class _PlaylistSongsState extends ConsumerState<_PlaylistSongs> {
                     thumbPath: song.coverThumbPath,
                     radius: m.songRadius,
                   );
-                  if (ok) widget.manager.play(widget.playlist, orig);
+                  if (!ok) return;
+                  // 失效本地条目点播：插件转在线激活后播放；无插件/未命中提示
+                  final started =
+                      await widget.manager.playActivated(widget.playlist, orig);
+                  if (started || !rowContext.mounted) return;
+                  showXianYuToast(rowContext, tr('本地文件已失效，未找到可替代音源'));
                 });
                 final favRow =
                     ref.watch(favoritesProvider).contains(song.path);
                 final row = g.wrap(
-                  CoverRow(
+                  // 失效条目整行标灰（QQ 音乐同款），仍可点按尝试插件转在线
+                  Opacity(
+                    opacity: song.stale ? 0.45 : 1.0,
+                    child: CoverRow(
                     cover: Builder(
                       builder: (c) {
                         coverCtx = c;
@@ -658,11 +670,13 @@ class _PlaylistSongsState extends ConsumerState<_PlaylistSongs> {
                               ? _fmtPlaylistDuration(song.duration)
                               : null,
                           fontSize: m.subtitleSize,
+                          stale: song.stale,
                         ),
                         // 本页 CoverRow horizontalPadding=0（配合左侧绝对
                         // 定位序号），行尾需自补与收藏页一致的右边距
                         const SizedBox(width: 12),
                       ],
+                    ),
                     ),
                   ),
                 );

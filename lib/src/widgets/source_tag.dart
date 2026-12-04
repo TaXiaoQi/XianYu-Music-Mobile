@@ -163,6 +163,7 @@ String? _brandFromIdentity(String name, String author,
   String? source,
   String? onlineSongJson,
   String? pluginId,
+  bool stale = false,
 }) {
   // 歌曲页等场景维持原样（来源标签显示音源/插件名）；付费品牌标签只在插件管理页展示
   return (
@@ -173,6 +174,7 @@ String? _brandFromIdentity(String name, String author,
       source: source,
       onlineSongJson: onlineSongJson,
       pluginId: pluginId,
+      stale: stale,
     ),
     paid: false,
   );
@@ -185,7 +187,12 @@ String songSourceLabel(
   String? source,
   String? onlineSongJson,
   String? pluginId,
+  bool stale = false,
 }) {
+  // 本地文件丢失且无法重匹配的失效条目（QQ 音乐同款「标灰保留」）：
+  // 角标显示「失效」，优先级最高
+  if (stale) return tr('失效');
+
   // 网盘来源：cloud:// 播放标识或 'cloud:<pid>' 来源值，显示盘名。
   // cloud:// 曲目 isOnline=false，必须先于本地判定，否则被标成「本地」。
   final src0 = (source != null && source.trim().isNotEmpty)
@@ -309,6 +316,7 @@ class SourceTag extends ConsumerWidget {
     this.source,
     this.onlineSongJson,
     this.pluginId,
+    this.stale = false,
   });
 
   final String path;
@@ -316,6 +324,7 @@ class SourceTag extends ConsumerWidget {
   final String? source;
   final String? onlineSongJson;
   final String? pluginId;
+  final bool stale;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -327,6 +336,7 @@ class SourceTag extends ConsumerWidget {
       source: source,
       onlineSongJson: onlineSongJson,
       pluginId: pluginId,
+      stale: stale,
     );
     // 付费订阅来源（聆澜/ikun 等品牌或「付费」）用金色高亮，与普通音源区分
     const highlightColor = Color(0xFFE6A23C);
@@ -370,6 +380,7 @@ class SongTrailingMeta extends StatelessWidget {
     this.pluginId,
     this.durationText,
     this.fontSize = 12,
+    this.stale = false,
   });
 
   final String path;
@@ -381,6 +392,7 @@ class SongTrailingMeta extends StatelessWidget {
   /// 已格式化的时长文本（m:ss），空/null 不显示时长行
   final String? durationText;
   final double fontSize;
+  final bool stale;
 
   @override
   Widget build(BuildContext context) {
@@ -395,6 +407,7 @@ class SongTrailingMeta extends StatelessWidget {
           source: source,
           onlineSongJson: onlineSongJson,
           pluginId: pluginId,
+          stale: stale,
         ),
         if (durationText != null && durationText!.isNotEmpty) ...[
           const SizedBox(height: 2),
