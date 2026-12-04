@@ -160,9 +160,13 @@ if ($needSo) {
         $pInfo.Arguments = "ndk -t arm64-v8a build --release"
         $pInfo.WorkingDirectory = Join-Path $realSource "rust"
         $pInfo.UseShellExecute = $false
-        $pInfo.RedirectStandardOutput = $true
-        $pInfo.RedirectStandardError = $true
         $pInfo.CreateNoWindow = $true
+        # XIANMU_RUST_LIVE=1：包装器/profile 在终端前台前置调用时开启——cargo 输出
+        # 直出终端（进度条实时可见），不重定向不落日志；gradle rustHook 内部调用
+        # 保持「重定向 + 落 rust-hook.log」行为不变。
+        $live = ($env:XIANMU_RUST_LIVE -eq "1")
+        $pInfo.RedirectStandardOutput = (-not $live)
+        $pInfo.RedirectStandardError = (-not $live)
         # rquickjs-sys 0.12+ 的 bindgen 需要 libclang：机器装有 LLVM 时自动注入路径
         # （Gradle daemon 不继承新装软件的 PATH 变更，须显式传入）。
         $llvmBin = "C:\Program Files\LLVM\bin"
@@ -197,14 +201,20 @@ if ($needSo) {
             $pInfo.EnvironmentVariables["RUSTFLAGS"] = $alignFlag
         }
         $p = [System.Diagnostics.Process]::Start($pInfo)
-        $tOut = $p.StandardOutput.ReadToEndAsync()
-        $tErr = $p.StandardError.ReadToEndAsync()
-        $p.WaitForExit()
-        $stdout = $tOut.Result
-        $stderr = $tErr.Result
-        Set-Content -Path $hookLog -Value ($stdout + "`n" + $stderr) -Encoding UTF8
+        if ($live) {
+            $p.WaitForExit()
+        } else {
+            $tOut = $p.StandardOutput.ReadToEndAsync()
+            $tErr = $p.StandardError.ReadToEndAsync()
+            $p.WaitForExit()
+            $stdout = $tOut.Result
+            $stderr = $tErr.Result
+            Set-Content -Path $hookLog -Value ($stdout + "`n" + $stderr) -Encoding UTF8
+            if ($p.ExitCode -ne 0) {
+                Get-Content $hookLog -Tail 30 | Write-Host
+            }
+        }
         if ($p.ExitCode -ne 0) {
-            Get-Content $hookLog -Tail 30 | Write-Host
             throw "[rust-hook] cargo ndk build failed (exit=$($p.ExitCode))"
         }
     } finally { Pop-Location }
