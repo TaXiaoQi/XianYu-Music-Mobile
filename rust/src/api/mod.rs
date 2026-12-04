@@ -569,19 +569,30 @@ pub fn extract_song_cover_thumbnail_from_path(
 
 /// Android SAF：把一批已解析歌曲增量提交到 `folder_key`（SAF tree documentId）名下。
 /// 复用桌面同款增量 diff，保证新增/变更/删除在库内一致。
+///
+/// `enumerated_paths`：本轮 Documents 枚举到的全部音频 path_key 全集（含解析
+/// 失败但真实存在的文件），用于删除对账——全集外的 content:// 记录即已删除
+/// 文件，从库中移除。None = 不对账（沿用旧口径，桌面端无此概念）。
 pub fn scan_saf_songs_commit(
     db_path: String,
     folder_key: String,
     songs_json: String,
     minimum_duration_seconds: Option<u32>,
     minimum_file_size_bytes: Option<i64>,
+    enumerated_paths: Option<Vec<String>>,
 ) -> Result<String, String> {
     let songs: Vec<xianyu_core::music::types::Song> =
         serde_json::from_str(&songs_json).map_err(|e| e.to_string())?;
     let mut conn = open_conn(&db_path)?;
     let options = xianyu_core::music::scanner::ScanOptions::new(minimum_duration_seconds, None)
         .with_minimum_file_size_bytes(minimum_file_size_bytes.map(|v| v.max(0) as u64));
-    xianyu_core::music::scanner::commit_saf_scan_songs(&mut conn, &folder_key, songs, &options)?;
+    xianyu_core::music::scanner::commit_saf_scan_songs(
+        &mut conn,
+        &folder_key,
+        songs,
+        &options,
+        enumerated_paths,
+    )?;
     Ok("ok".to_string())
 }
 
@@ -2690,6 +2701,51 @@ pub struct ShareLinkInfoJson {
 /// 照搬桌面 URL_EXTRACTOR 字符排除集）。无 URL 返回 None。
 pub fn extract_first_url(text: String) -> Option<String> {
     xianyu_core::music::playlist_link::extract_first_url(&text)
+}
+
+// =========================================================================
+// v2 歌单同步 ops 应用 + MusicFree 原生音质候选（Core music/playlist_sync_ops
+// + music/quality 单点化，对齐 c91c401；Dart 侧 playlist_sync_ops /
+// plugin_engine_quality 消费）
+// =========================================================================
+
+/// 应用 v2 歌单同步 ops（Core music::playlist_sync_ops::apply_sync_ops，
+/// 语义对齐桌面 playlistOpsApply.ts；契约见 Core 模块文档注释）。
+///
+/// - `state_json`：客户端歌单状态快照 JSON（playlists 必需；library/cloudKeep/
+///   pendingDeleted 可选，缺省视为空曲库/空墓碑集）
+/// - `ops_json`：Server 下发增量 ops 数组 JSON（create_playlist / add_songs /
+///   remove_songs / update_playlist_meta，未知 type 忽略）
+///
+/// 返回 ApplyResult 的 camelCase JSON
+/// `{newState, createdPlaylists, mergedPlaylists, addedSongs, removedSongs, extraSongs}`；
+/// 入参非法或 Core 应用失败返回 None（Dart 侧回退本地实现）。
+pub fn apply_sync_ops(state_json: String, ops_json: String) -> Option<String> {
+    let state: serde_json::Value = serde_json::from_str(&state_json).ok()?;
+    let ops: serde_json::Value = serde_json::from_str(&ops_json).ok()?;
+    let result = xianyu_core::music::playlist_sync_ops::apply_sync_ops(&state, &ops).ok()?;
+    let out = serde_json::json!({
+        "newState": result.new_state,
+        "createdPlaylists": result.created_playlists,
+        "mergedPlaylists": result.merged_playlists,
+        "addedSongs": result.added_songs,
+        "removedSongs": result.removed_songs,
+        "extraSongs": result.extra_songs,
+    });
+    serde_json::to_string(&out).ok()
+}
+
+/// 生成 MusicFree 插件原生音质尝试序列（Core music::quality::mf_native_candidates）。
+/// `policy` ∈ "lower"/"higher"/"pause"（未知按 lower）；无损档位后插入 super；
+/// `declared_keys` 非空时候选先归一再比对声明键，空则取首个候选。
+pub fn mf_native_candidates(
+    preferred: String,
+    policy: String,
+    declared_keys: Vec<String>,
+) -> Vec<String> {
+    let p = xianyu_core::music::quality::QualityFallbackPolicy::parse(&policy);
+    let keys: Vec<&str> = declared_keys.iter().map(|s| s.as_str()).collect();
+    xianyu_core::music::quality::mf_native_candidates(&preferred, p, &keys)
 }
 
 /// 版本号比较（Core version::compare_versions，桌面 pluginUpdateVersion 语义）。

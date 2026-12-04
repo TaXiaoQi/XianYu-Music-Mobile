@@ -18,6 +18,9 @@ class ImportedSong {
   final bool addedInApp;
   final DateTime? addedAt;
   final String path;
+  /// 本地条目文件丢失且重扫无法重匹配：标灰保留（QQ 音乐同款），
+  /// 重扫匹配/插件转在线后自动清除
+  final bool stale;
 
   ImportedSong({
     required this.title,
@@ -35,6 +38,7 @@ class ImportedSong {
     this.addedInApp = false,
     this.addedAt,
     required this.path,
+    this.stale = false,
   });
 
   bool get isLocal => localPath != null && localPath!.isNotEmpty;
@@ -55,6 +59,7 @@ class ImportedSong {
         if (addedInApp) 'addedInApp': true,
         'addedAt': addedAt?.millisecondsSinceEpoch,
         'path': path,
+        if (stale) 'stale': true,
       };
 
   factory ImportedSong.fromJson(Map<String, dynamic> j) => ImportedSong(
@@ -79,6 +84,7 @@ class ImportedSong {
                 (j['addedAt'] as num).toInt(),
               ),
         path: j['path'] as String? ?? '',
+        stale: j['stale'] == true,
       );
 
   ImportedSong copyWith({

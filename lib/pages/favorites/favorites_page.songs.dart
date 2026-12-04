@@ -43,6 +43,13 @@ class _SongsTab extends ConsumerStatefulWidget {
 }
 
 extension _SongsTabBatch on _SongsTabState {
+  /// 点播收藏：失效条目在 notifier 内尝试插件转在线，失败则提示
+  Future<void> _playEntry(FavoriteEntry entry) async {
+    final started = await widget.notifier.playEntry(entry);
+    if (started || !mounted) return;
+    showXianYuToast(context, tr('本地文件已失效，未找到可替代音源'));
+  }
+
   List<FavoriteEntry> _selectedEntries(
       List<FavoriteEntry> entries, SongBatchController batch) {
     return entries.where((e) => batch.selected.contains(e.path)).toList();

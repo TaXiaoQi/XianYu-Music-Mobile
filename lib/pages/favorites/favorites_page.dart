@@ -436,7 +436,9 @@ class _SongsTabState extends ConsumerState<_SongsTab> {
         Widget rowFor(int i) {
           final entry = entries[i];
           if (inBatch) {
-            final row = CoverRow(
+            final row = Opacity(
+              opacity: entry.stale ? 0.45 : 1.0,
+              child: CoverRow(
               background: useLandscape(ref)
                   ? themeTintOrNull(ref, 'ls-lib.row')
                   : null,
@@ -469,8 +471,10 @@ class _SongsTabState extends ConsumerState<_SongsTab> {
                 isOnline: entry.isOnline,
                 source: entry.source,
                 onlineSongJson: entry.onlineSongJson,
+                stale: entry.stale,
               ),
               onTap: () => batch.toggle(entry.path),
+              ),
             );
             return wrapBatchRow(
               context,
@@ -481,7 +485,7 @@ class _SongsTabState extends ConsumerState<_SongsTab> {
           }
           return _FavoriteTile(
             entry: entry,
-            onPlay: () => widget.notifier.playEntry(entry),
+            onPlay: () => _playEntry(entry),
             onRemove: () => widget.notifier.remove(entry.path),
           );
         }
@@ -519,7 +523,7 @@ class _SongsTabState extends ConsumerState<_SongsTab> {
                           padding: const EdgeInsets.only(left: 34),
                           child: _FavoriteTile(
                             entry: entry,
-                            onPlay: () => widget.notifier.playEntry(entry),
+                            onPlay: () => _playEntry(entry),
                             onRemove: () => widget.notifier.remove(entry.path),
                           ),
                         ),
@@ -570,7 +574,9 @@ class _SongsTabState extends ConsumerState<_SongsTab> {
                   itemCount: visible.length,
                   itemBuilder: (context, i) {
                     final entry = visible[i];
-                    final row = CoverRow(
+                    final row = Opacity(
+                      opacity: entry.stale ? 0.45 : 1.0,
+                      child: CoverRow(
                       background: useLandscape(ref)
                           ? themeTintOrNull(ref, 'ls-lib.row')
                           : null,
@@ -604,8 +610,10 @@ class _SongsTabState extends ConsumerState<_SongsTab> {
                         isOnline: entry.isOnline,
                         source: entry.source,
                         onlineSongJson: entry.onlineSongJson,
+                        stale: entry.stale,
                       ),
                       onTap: () => batch.toggle(entry.path),
+                      ),
                     );
                     return RepaintBoundary(
                       key: ValueKey('batch_${entry.path}_$i'),
@@ -653,7 +661,7 @@ class _SongsTabState extends ConsumerState<_SongsTab> {
                               padding: const EdgeInsets.only(left: 34),
                               child: _FavoriteTile(
                                 entry: entry,
-                                onPlay: () => widget.notifier.playEntry(entry),
+                                onPlay: () => _playEntry(entry),
                                 onRemove: () =>
                                     widget.notifier.remove(entry.path),
                               ),
@@ -694,7 +702,7 @@ class _SongsTabState extends ConsumerState<_SongsTab> {
                             padding: const EdgeInsets.only(left: 34),
                             child: _FavoriteTile(
                               entry: entry,
-                              onPlay: () => widget.notifier.playEntry(entry),
+                              onPlay: () => _playEntry(entry),
                               onRemove: () => widget.notifier.remove(entry.path),
                             ),
                           ),
@@ -774,7 +782,7 @@ class _SongsTabState extends ConsumerState<_SongsTab> {
                             padding: const EdgeInsets.only(left: 34),
                             child: _FavoriteTile(
                               entry: entry,
-                              onPlay: () => widget.notifier.playEntry(entry),
+                              onPlay: () => _playEntry(entry),
                               onRemove: () =>
                                   widget.notifier.remove(entry.path),
                             ),
