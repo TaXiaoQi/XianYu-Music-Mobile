@@ -133,6 +133,8 @@ class BakaPluginManager {
     required String fallback,
     required Set<String> declaredKeys,
   }) async {
+    // 确保梯子/别名/legacy 映射已从 Rust（Core music/quality）缓存
+    await ensurePluginQualityFromRust();
     final tryKeys = _qualityCandidates(preferred, fallback, declaredKeys);
     final attempted = <String>{};
     for (final qk in tryKeys) {
@@ -140,7 +142,7 @@ class BakaPluginManager {
       if (!attempted.add(pluginQ)) continue;
       final url = await _tryOnce(engine, source, musicItem, pluginQ, qk);
       if (url != null) return url;
-      final legacy = _legacyQuality(qk);
+      final legacy = pluginBakaLegacyQuality(qk);
       if (legacy != null && attempted.add(legacy)) {
         final legacyUrl = await _tryOnce(engine, source, musicItem, legacy, qk);
         if (legacyUrl != null) return legacyUrl;
@@ -225,27 +227,7 @@ class BakaPluginManager {
     return native;
   }
 
-  static String? _legacyQuality(String q) {
-    switch (q) {
-      case 'mgg':
-      case '128k':
-        return 'low';
-      case '192k':
-        return 'standard';
-      case '320k':
-        return 'high';
-      case 'flac':
-      case 'flac24bit':
-      case 'hires':
-      case 'vinyl':
-      case 'dolby':
-      case 'dts':
-      case 'atmos':
-      case 'atmos_plus':
-      case 'atmos_pro':
-      case 'master':
-        return 'super';
-    }
-    return null;
-  }
+  // legacy 音质降级映射已下沉 Core（music/quality::baka_to_mf_quality），
+  // 由 plugin_engine_quality.dart 从 Rust 缓存（pluginQualityBakaLegacy），
+  // 调用方经 pluginBakaLegacyQuality() 读取。
 }

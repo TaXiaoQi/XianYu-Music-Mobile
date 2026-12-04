@@ -9,6 +9,7 @@ import '../core/db_path.dart';
 import '../core/application_logger.dart';
 import '../core/rust_init.dart';
 import '../core/settings.dart';
+import '../auth/account_api.dart';
 import '../rust/api.dart' as frb;
 import 'baka_plugin_manager.dart';
 import '../sync/plugin_sync_state.dart';
@@ -122,6 +123,15 @@ final pluginEngineProvider = FutureProvider<PluginEngine>((ref) async {
     settingsProvider.select((s) => s.valueOrNull?.onlineQualityFallbackBehavior),
     (_, _) => syncFallback(),
   );
+  // 服务端格式规则下发（plugin_format_rules）：rulesVersion 缓存，失败回退内置
+  engine.formatRulesFetcher = () async {
+    try {
+      return await ref.read(accountApiProvider).pluginFormatRules();
+    } catch (_) {
+      return null;
+    }
+  };
+  unawaited(engine.ensureFormatRules());
   try {
     await frbPluginEngineInit(dataDir);
   } catch (e) { AppLog.warn('plugin', '插件引擎初始化失败: $e'); }
@@ -237,6 +247,8 @@ class PluginManager extends StateNotifier<PluginListState> {
       throw PluginEngineException(tr('插件大小超过 2MB'));
     }
 
+    // 格式判定优先用服务端下发规则（失败回退内置）
+    await engine.ensureFormatRules();
     final isLx = engine.isLxPluginScript(trimmed);
     final isAnime = !isLx && engine.isAnimePluginScript(trimmed);
     final isBakaV2 = !isLx && !isAnime && engine.isBakaV2PluginScript(trimmed);

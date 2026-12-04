@@ -651,6 +651,39 @@ class AccountApi {
         fetchTimeoutMs: 15000);
   }
 
+  // ==================== 插件服务（server commit 0787315） ====================
+  // 统一外层 {code,msg,data} 已由 requestAction 解包，这里直接拿到 data。
+
+  /// 脚本格式判定：data {format, name, version, author}。
+  Future<Map<String, dynamic>> pluginFormatDetect(String script,
+      {int? fetchTimeoutMs}) async {
+    return _action('plugin_format_detect', {'script': script},
+        fetchTimeoutMs: fetchTimeoutMs ?? 15000);
+  }
+
+  /// 订阅解析：data {isBakav2, items:[{name,version,url,platform,format,apiVersion}]}。
+  Future<Map<String, dynamic>> pluginSubscriptionResolve(String url,
+      {int? fetchTimeoutMs}) async {
+    return _action('plugin_subscription_resolve', {'url': url},
+        fetchTimeoutMs: fetchTimeoutMs ?? 20000);
+  }
+
+  /// 批量更新检查（1-50）：
+  /// data {results:[{id,hasUpdate,newVersion,updateUrl,formatChanged,newFormat}]}。
+  Future<Map<String, dynamic>> pluginUpdateCheck(
+      List<Map<String, dynamic>> plugins,
+      {int? fetchTimeoutMs}) async {
+    return _action('plugin_update_check', {'plugins': plugins},
+        fetchTimeoutMs: fetchTimeoutMs ?? 60000);
+  }
+
+  /// 格式判定规则下发：data {rulesVersion, lxPatterns, bakaV2Marker,
+  /// songLevelErrorPatterns}。
+  Future<Map<String, dynamic>> pluginFormatRules({int? fetchTimeoutMs}) async {
+    return _action('plugin_format_rules', {},
+        fetchTimeoutMs: fetchTimeoutMs ?? 15000);
+  }
+
   Future<void> deleteCloudPlugins(List<String> pluginIds) async {
     if (pluginIds.isEmpty) return;
     final ciyuanxiId = _ciyuanxiId;

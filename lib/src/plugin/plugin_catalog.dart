@@ -6,7 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../player/player_provider.dart';
 import '../core/application_logger.dart';
 import '../i18n/i18n.dart';
-import '../rust/api.dart';
+import '../rust/api.dart' as rust;
 import 'host_sheet_import.dart';
 import 'lx_plugin_gate.dart';
 import 'plugin_backup_import.dart' show lxSourceKeyForPlatform;
@@ -25,7 +25,17 @@ class PluginCatalogService {
 
   /// 判断输入是否像歌单分享链接或纯数字歌单 ID。
   /// 自己的歌单只能靠链接/ID 精确导入，公开搜索搜不到。
-  static bool looksLikeSheetLinkOrId(String keyword) {
+  /// 优先调 Rust（Core music/playlist_link 单点实现），失败回退 Dart 实现。
+  static Future<bool> looksLikeSheetLinkOrId(String keyword) async {
+    try {
+      return await rust.looksLikeSheetLinkOrId(keyword: keyword);
+    } catch (_) {
+      return _looksLikeSheetLinkOrIdSync(keyword);
+    }
+  }
+
+  /// Dart 同步实现（fallback，与 Core 行为对齐）。
+  static bool _looksLikeSheetLinkOrIdSync(String keyword) {
     final t = keyword.trim().toLowerCase();
     if (t.isEmpty) return false;
     if (RegExp(r'^\d{6,}$').hasMatch(t)) return true;
@@ -39,9 +49,23 @@ class PluginCatalogService {
   /// playlist.html?id=... 解析不出 ID（只有 &id= 才命中），直接传 URL
   /// 会导致插件把链接当搜索词、导入到无关歌单（歌单名显示成链接）。
   /// 插件普遍支持纯数字 ID（musicfree 标准协议），与桌面端 parseLink 同规则。
-  static String normalizeSheetLinkKeyword(String keyword) {
+  /// 优先调 Rust（Core music/playlist_link 单点实现），失败回退 Dart 实现。
+  static Future<String> normalizeSheetLinkKeyword(String keyword) async {
+    try {
+      final n = await rust.normalizeSheetLinkKeyword(input: keyword);
+      if (n != null) return n.id;
+      return keyword.trim();
+    } catch (_) {
+      return _normalizeSheetLinkKeywordSync(keyword);
+    }
+  }
+
+  /// Dart 同步实现（fallback，与 Core 行为对齐）。
+  static String _normalizeSheetLinkKeywordSync(String keyword) {
     final t = keyword.trim();
-    if (!looksLikeSheetLinkOrId(t) || RegExp(r'^\d+$').hasMatch(t)) return t;
+    if (!_looksLikeSheetLinkOrIdSync(t) || RegExp(r'^\d+$').hasMatch(t)) {
+      return t;
+    }
     // 各平台 id 参数 / 路径 ID（对齐桌面端 playlistImportBase.parseLink）
     final patterns = <RegExp>[
       RegExp(r'/playlist/(\d+)'),
@@ -63,7 +87,7 @@ class PluginCatalogService {
       PluginSource source, String keyword) async {
     // 链接/歌单 ID 优先走 importMusicSheet 精确导入：公开搜索会把链接当
     // 关键词，搜出来的全是别人的同名歌单。
-    final linkLike = looksLikeSheetLinkOrId(keyword);
+    final linkLike = await looksLikeSheetLinkOrId(keyword);
     if (linkLike) {
       final exact = await importSheetExact(source, keyword);
       if (exact != null) return [exact];
@@ -92,7 +116,7 @@ class PluginCatalogService {
   Future<MfSheetItem?> _kgFallbackSheet(
       PluginSource source, String keyword) async {
     final applicable = KgSheetImport.isKgKeyword(keyword) ||
-        (looksLikeSheetLinkOrId(keyword) &&
+        (await looksLikeSheetLinkOrId(keyword) &&
             KgSheetImport.isKgSource(source.name, source.sources));
     // 内置 lx 兜底仅在对应平台有启用插件时可用
     if (!applicable || !hasEnabledLxPluginFor(sources, 'kg')) return null;
@@ -105,7 +129,7 @@ class PluginCatalogService {
   Future<MfSheetItem?> _qsFallbackSheet(
       PluginSource source, String keyword) async {
     final applicable = QishuiSheetImport.isQishuiKeyword(keyword) ||
-        (looksLikeSheetLinkOrId(keyword) &&
+        (await looksLikeSheetLinkOrId(keyword) &&
             QishuiSheetImport.isQishuiSource(source.name, source.sources));
     // 内置兜底仅在存在启用的汽水相关插件时可用
     if (!applicable || !hasEnabledLxPluginFor(sources, 'qishui')) return null;
@@ -118,7 +142,7 @@ class PluginCatalogService {
   Future<MfSheetItem?> _wyFallbackSheet(
       PluginSource source, String keyword) async {
     final applicable = WySheetImport.isWyKeyword(keyword) ||
-        (looksLikeSheetLinkOrId(keyword) &&
+        (await looksLikeSheetLinkOrId(keyword) &&
             WySheetImport.isWySource(source.name, source.sources));
     // 内置 lx 兜底仅在对应平台有启用插件时可用
     if (!applicable || !hasEnabledLxPluginFor(sources, 'wy')) return null;
@@ -131,7 +155,7 @@ class PluginCatalogService {
   Future<MfSheetItem?> _txFallbackSheet(
       PluginSource source, String keyword) async {
     final applicable = TxSheetImport.isTxKeyword(keyword) ||
-        (looksLikeSheetLinkOrId(keyword) &&
+        (await looksLikeSheetLinkOrId(keyword) &&
             TxSheetImport.isTxSource(source.name, source.sources));
     // 内置 lx 兜底仅在对应平台有启用插件时可用
     if (!applicable || !hasEnabledLxPluginFor(sources, 'tx')) return null;
@@ -144,7 +168,7 @@ class PluginCatalogService {
   Future<MfSheetItem?> _kwFallbackSheet(
       PluginSource source, String keyword) async {
     final applicable = KwSheetImport.isKwKeyword(keyword) ||
-        (looksLikeSheetLinkOrId(keyword) &&
+        (await looksLikeSheetLinkOrId(keyword) &&
             KwSheetImport.isKwSource(source.name, source.sources));
     // 内置 lx 兜底仅在对应平台有启用插件时可用
     if (!applicable || !hasEnabledLxPluginFor(sources, 'kw')) return null;
@@ -157,7 +181,7 @@ class PluginCatalogService {
   Future<MfSheetItem?> _mgFallbackSheet(
       PluginSource source, String keyword) async {
     final applicable = MgSheetImport.isMgKeyword(keyword) ||
-        (looksLikeSheetLinkOrId(keyword) &&
+        (await looksLikeSheetLinkOrId(keyword) &&
             MgSheetImport.isMgSource(source.name, source.sources));
     // 内置 lx 兜底仅在对应平台有启用插件时可用
     if (!applicable || !hasEnabledLxPluginFor(sources, 'mg')) return null;

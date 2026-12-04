@@ -7,6 +7,7 @@ import 'frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `LxToplistDetailResult`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `fmt`, `fmt`
 
 /// 批量计算 v2 协议 song_hash。`entries_json` 为 JSON 数组，元素形如
 /// `{"path": "lx://...", "name": "...", "artist": "..."}`（在线歌曲带 path，
@@ -1880,6 +1881,105 @@ Future<String> cloudMetaProbeHead({
   cloudPath: cloudPath,
   durationHintSecs: durationHintSecs,
 );
+
+/// 判断输入是否像歌单分享链接或纯数字歌单 ID（对齐 Dart `looksLikeSheetLinkOrId`）。
+Future<bool> looksLikeSheetLinkOrId({required String keyword}) =>
+    RustLib.instance.api.crateApiLooksLikeSheetLinkOrId(keyword: keyword);
+
+/// 从链接类输入提取纯歌单 ID。未提取到（含非链接关键词）返回 None，
+/// 调用方应原样透传输入；纯数字 ID 透传为 platform="pure_id"。
+Future<NormalizedSheetLink?> normalizeSheetLinkKeyword({
+  required String input,
+}) => RustLib.instance.api.crateApiNormalizeSheetLinkKeyword(input: input);
+
+/// 音质键规范化：trim + 小写 + 去空白 + `-`→`_`，再查梯子/别名。未识别返回 None。
+Future<String?> normalizeQualityKey({required String raw}) =>
+    RustLib.instance.api.crateApiNormalizeQualityKey(raw: raw);
+
+/// 生成插件原生音质尝试序列。
+/// `policy` ∈ "lower"/"higher"/"pause"（未知按 lower）；
+/// `declared_keys` 为插件声明键数组（空则按相邻档位补齐规则处理）。
+Future<List<String>> qualityCandidates({
+  required String preferred,
+  required String policy,
+  required List<String> declaredKeys,
+}) => RustLib.instance.api.crateApiQualityCandidates(
+  preferred: preferred,
+  policy: policy,
+  declaredKeys: declaredKeys,
+);
+
+/// 生成 MusicFree 档位（low/standard/high/super）尝试序列。
+/// `policy` ∈ "lower"/"higher"/"pause"（未知按 lower）。
+Future<List<String>> mfQualityCandidates({
+  required String preferred,
+  required String policy,
+}) => RustLib.instance.api.crateApiMfQualityCandidates(
+  preferred: preferred,
+  policy: policy,
+);
+
+/// Baka 插件 legacy 音质降级映射：mgg/128k→low，192k→standard，320k→high，
+/// flac 及以上→super；未知键返回 None。
+Future<String?> bakaToMfQuality({required String q}) =>
+    RustLib.instance.api.crateApiBakaToMfQuality(q: q);
+
+/// 内部规范键 → 插件字符串：`mgg` → `96k`，其余原样。
+Future<String> qualityKeyToPluginString({required String key}) =>
+    RustLib.instance.api.crateApiQualityKeyToPluginString(key: key);
+
+/// 是否无损及以上（梯子中位于 `flac` 及之后）。
+Future<bool> isLossless({required String key}) =>
+    RustLib.instance.api.crateApiIsLossless(key: key);
+
+/// 音质别名表（按 Core 表内顺序返回），供 Dart 侧缓存。
+Future<List<QualityAlias>> qualityAliases() =>
+    RustLib.instance.api.crateApiQualityAliases();
+
+/// 音质梯子（从低到高，14 档，mgg…master）。
+Future<List<String>> qualityLadder() =>
+    RustLib.instance.api.crateApiQualityLadder();
+
+/// 歌单链接规范化结果（对齐 Core [`NormalizedSheetLink`]）。
+class NormalizedSheetLink {
+  /// 平台标识：pure_id/netease/kugou/kuwo/qq/qishui/douyin/unknown。
+  final String platform;
+
+  /// 提取出的纯歌单 ID。
+  final String id;
+
+  const NormalizedSheetLink({required this.platform, required this.id});
+
+  @override
+  int get hashCode => platform.hashCode ^ id.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is NormalizedSheetLink &&
+          runtimeType == other.runtimeType &&
+          platform == other.platform &&
+          id == other.id;
+}
+
+/// 音质别名条目（非规范键 → 梯子规范键）。
+class QualityAlias {
+  final String from;
+  final String to;
+
+  const QualityAlias({required this.from, required this.to});
+
+  @override
+  int get hashCode => from.hashCode ^ to.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is QualityAlias &&
+          runtimeType == other.runtimeType &&
+          from == other.from &&
+          to == other.to;
+}
 
 /// 已保存远程源的表单覆盖项（编辑时密码留空则沿用存储密码）。
 class WebdavSourceOverrides {
