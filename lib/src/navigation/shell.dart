@@ -486,6 +486,9 @@ class _ShellScaffoldState extends ConsumerState<_ShellScaffold>
 
   bool _pageCaptureScheduled = false;
 
+  /// 上次页面纹理捕获时刻（拖拽换页节流基准，见 _schedulePageCapture）
+  DateTime _pageCaptureAt = DateTime.fromMillisecondsSinceEpoch(0);
+
   /// 液态水滴按压期间逐帧捕获原始页面内容：toImageSync 同步直产 GPU
   /// 纹理（无 await，逐帧无延迟）。由 navDropletSnapshot 驱动——按压/
   /// 拖拽中快照逐帧更新触发监听，帧末捕获下一帧纹理；液态结束停止，
@@ -497,6 +500,16 @@ class _ShellScaffoldState extends ConsumerState<_ShellScaffold>
     if (s == null || !s.liquid) return;
     // chrome 隐藏（二级页/显隐动画）水滴不渲染快照，无需捕获
     if (ref.read(navBarHiddenProvider) > 0 || !_isRootPath) return;
+    // 拖拽换页中 33ms 节流（≈30Hz）：快照逐帧变化逐帧触发 toImageSync
+    //（场景重组+区域光栅）是横移掉帧源之一；透镜折射输入在快速横移下
+    // 单帧滞后不可感（对齐滚动补帧 50ms 节流口径）。仅拖拽窗口生效，
+    // 静态按压态快照停止变化后捕获自然停止，不受影响
+    final now = DateTime.now();
+    if (tabSwipePageFraction.value >= 0 &&
+        now.difference(_pageCaptureAt) < const Duration(milliseconds: 33)) {
+      return;
+    }
+    _pageCaptureAt = now;
     _pageCaptureScheduled = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _pageCaptureScheduled = false;

@@ -470,6 +470,14 @@ class RenderLiquidBacking extends RenderBox {
       _frozen = null;
       _fadeBlend = 0;
     }
+    // chrome 缓存帧纯帧显示稳态（fade=1）：画面恒定——帧只在抓帧侧
+    // ~20Hz 刷新，换帧路径（State._onChromeFrameChanged）自带重绘；
+    // 滚动 tick 逐帧 markNeedsPaint 会让全部 chrome 面在滚动/换页窗口
+    // 每帧重建 squircle 裁剪+裁剪图层（paint 输出逐帧相同），是首页
+    // 横移掉帧主源之一，稳态直接跳过
+    if (_frozen != null && _frozenIsChromeFrame && _fadeBlend >= 0.999) {
+      return;
+    }
     markNeedsPaint();
   }
 

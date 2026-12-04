@@ -479,6 +479,11 @@ class _BiliPaiGlassState extends State<BiliPaiGlass>
     // 二级页首屏无液态实例故一直正常）。老实例转场沿已 _ripple.stop()
     // 不受影响；落定沿 _onTransitionChanged 按 !_idle 恢复波动相位
     if (globalIsTransitioning.value) return;
+    // chrome 缓存帧纯帧显示稳态：帧模式下液态波动完全不可见（画面=
+    // 静态缓存帧，uiTime 不参与绘制），滚动/换页窗口中波动 tick 逐帧
+    // markNeedsPaint 是纯开销（与 backing._onScrollTick 同口径跳过）；
+    // 滚动结束 fade 交叉淡回实时渲染后波动照常恢复（_fade < 1 放行）
+    if (_frozenIsChromeFrame && _fade.value > 0.999) return;
     final ro = _backingKey.currentContext?.findRenderObject();
     if (ro is RenderLiquidBacking) {
       ro.uiTime = _ripple.value * 8.0;
