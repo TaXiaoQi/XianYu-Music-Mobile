@@ -107,9 +107,11 @@ class PluginUpdateService {
   PluginUpdateService(this.engine, this.manager,
       {this.subscriptionsReader, this.api});
 
-  final Map<String, ({int at, List<({String url, String? version, String? name})> items})>
+  final Map<String,
+          ({int at, List<({String url, String? version, String? name})> items, bool isBakav2})>
       _subCache = {};
-  final Map<String, Future<({int at, List<({String url, String? version, String? name})> items})>>
+  final Map<String,
+          Future<({int at, List<({String url, String? version, String? name})> items, bool isBakav2})>>
       _subFetchInFlight = {};
   static const int _subCacheTtlMs = 5 * 60 * 1000;
 
@@ -174,23 +176,62 @@ class PluginUpdateService {
     }
   }
 
-  Future<List<({String url, String? version, String? name})>> _getSubscriptionItems(
-      String subUrl) async {
+  /// 服务端订阅解析（plugin_subscription_resolve）优先：bakav2 拼包与格式
+  /// 采样判定由服务端完成。失败返回 null（回退本地实现）。
+  Future<({List<({String url, String? version, String? name})> items, bool isBakav2})?>
+      _resolveSubscriptionServer(String subUrl) async {
+    final a = api;
+    if (a == null) return null;
+    try {
+      final data = await a.pluginSubscriptionResolve(subUrl);
+      final items = <({String url, String? version, String? name})>[];
+      for (final it in (data['items'] as List? ?? const [])) {
+        if (it is! Map) continue;
+        final url = (it['url'] ?? '').toString().trim();
+        if (url.isEmpty) continue;
+        final version = (it['version'] ?? '').toString().trim();
+        final name = (it['name'] ?? '').toString();
+        items.add((
+          url: url,
+          version: version.isEmpty ? null : version,
+          name: name.isEmpty ? null : name,
+        ));
+      }
+      return (items: items, isBakav2: data['isBakav2'] == true);
+    } catch (e) {
+      AppLog.debug('plugin', '服务端订阅解析失败($subUrl): $e');
+      return null;
+    }
+  }
+
+  Future<({int at, List<({String url, String? version, String? name})> items, bool isBakav2})>
+      _getSubscriptionItems(String subUrl) async {
     final cached = _subCache[subUrl];
     if (cached != null &&
         DateTime.now().millisecondsSinceEpoch - cached.at <= _subCacheTtlMs) {
-      return cached.items;
+      return cached;
     }
-    Future<({int at, List<({String url, String? version, String? name})> items})>?
+    Future<({int at, List<({String url, String? version, String? name})> items, bool isBakav2})>?
         inFlight = _subFetchInFlight[subUrl];
     if (inFlight == null) {
       inFlight = (() async {
+        // 优先服务端解析（bakav2 拼包/格式判定信任服务端结果）
+        final server = await _resolveSubscriptionServer(subUrl);
+        if (server != null) {
+          return (
+            at: DateTime.now().millisecondsSinceEpoch,
+            items: server.items,
+            isBakav2: server.isBakav2,
+          );
+        }
         final content = await _fetchScript(subUrl);
         return (
           at: DateTime.now().millisecondsSinceEpoch,
           items: content == null
               ? <({String url, String? version, String? name})>[]
               : _parseSubscriptionItems(content, subUrl),
+          // 本地解析：bakav2 端点订阅的所有包项都是 baka v2 格式（订阅本身即格式声明）
+          isBakav2: RegExp(r'/bakav2(\?|$)').hasMatch(subUrl.trim()),
         );
       })();
       _subFetchInFlight[subUrl] = inFlight;
@@ -198,7 +239,7 @@ class PluginUpdateService {
     try {
       final entry = await inFlight;
       _subCache[subUrl] = entry;
-      return entry.items;
+      return entry;
     } finally {
       _subFetchInFlight.remove(subUrl);
     }
@@ -241,17 +282,17 @@ class PluginUpdateService {
     if (filePath.isEmpty || !filePath.startsWith('http')) return null;
     for (final sub in subs) {
       if (sub.url.isEmpty) continue;
-      final items = await _getSubscriptionItems(sub.url);
-      for (final item in items) {
+      final entry = await _getSubscriptionItems(sub.url);
+      for (final item in entry.items) {
         if (_matchSubscriptionItem(item, filePath, pluginName)) {
           return (
             url: item.url,
             version: item.version,
             name: item.name,
             subscriptionUrl: sub.url,
-            // bakav2 端点订阅的所有包项都是 baka v2 格式（订阅本身即格式声明）
-            subscriptionIsBakav2:
-                RegExp(r'/bakav2(\?|$)').hasMatch(sub.url.trim()),
+            // 服务端解析时信任 isBakav2；本地解析时 bakav2 端点订阅的
+            // 所有包项都是 baka v2 格式（订阅本身即格式声明）
+            subscriptionIsBakav2: entry.isBakav2,
           );
         }
       }
@@ -259,11 +300,72 @@ class PluginUpdateService {
     return null;
   }
 
+  /// 服务端批量更新检查（plugin_update_check）单插件入口。
+  /// 迁移豁免与版本比较信任服务端结果；服务端不可达/结果不完整时返回
+  /// null 回退本地实现。有更新时本端再拉取新脚本（服务端不回传脚本）。
+  Future<PluginUpdateCheckResult?> _serverCheckUpdate(PluginSource source) async {
+    final a = api;
+    if (a == null) return null;
+    try {
+      final subs = subscriptionsReader?.call() ?? const [];
+      final subPlugin = await _findSubscriptionPlugin(source.sourceUrl, source.name);
+      final subUrl = subPlugin?.subscriptionUrl ??
+          (subs.isNotEmpty && subs.first.url.isNotEmpty ? subs.first.url : null);
+      final data = await a.pluginUpdateCheck([
+        {
+          'id': source.id,
+          'version': source.version,
+          'format': source.format.value,
+          if (subUrl != null) 'subscriptionUrl': subUrl,
+          if (source.sourceUrl.startsWith('http')) 'srcUrl': source.sourceUrl,
+        }
+      ]);
+      final results = data['results'];
+      if (results is! List || results.isEmpty) return null;
+      final r = results.first;
+      if (r is! Map) return null;
+      final hasUpdate = r['hasUpdate'] == true;
+      final newVersion = (r['newVersion'] ?? '').toString();
+      final updateUrl = (r['updateUrl'] ?? '').toString();
+      // 单条失败（hasUpdate=false 且 newVersion/newFormat 为空）：服务端
+      // 结果不可信，回退本地实现
+      if (!hasUpdate && newVersion.isEmpty && (r['newFormat'] ?? '').toString().isEmpty) {
+        return null;
+      }
+      if (!hasUpdate) {
+        return PluginUpdateCheckResult(
+          hasUpdate: false,
+          currentVersion: source.version,
+          newVersion: newVersion.isEmpty ? source.version : newVersion,
+          updateUrl: updateUrl.isEmpty ? source.sourceUrl : updateUrl,
+        );
+      }
+      final url = updateUrl.isNotEmpty ? updateUrl : source.sourceUrl;
+      if (!url.startsWith('http')) return null;
+      final newScript = await _fetchScript(url);
+      if (newScript == null || newScript.isEmpty) return null;
+      return PluginUpdateCheckResult(
+        hasUpdate: true,
+        currentVersion: source.version,
+        newVersion: newVersion,
+        newScript: newScript,
+        updateUrl: url,
+      );
+    } catch (e) {
+      AppLog.debug('plugin', '服务端更新检查失败(${source.id}): $e');
+      return null;
+    }
+  }
+
   Future<PluginUpdateCheckResult?> checkPluginUpdate(
       PluginSource source) async {
     if (await PluginPreferences.getSkipUpdateCheck(source.id)) {
       return null;
     }
+
+    // 服务端更新检查优先（bakav2 迁移豁免信任服务端判定）
+    final serverResult = await _serverCheckUpdate(source);
+    if (serverResult != null) return serverResult;
 
     final subPlugin = await _findSubscriptionPlugin(
         source.sourceUrl, source.name);

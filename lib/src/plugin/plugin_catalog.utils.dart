@@ -409,7 +409,7 @@ Future<String?> fetchLxCoverForSong(
       r.songmid.replaceFirst(RegExp(r'^MUSIC_', caseSensitive: false), '');
   if (rid.isEmpty) return null;
   try {
-    final raw = await getLxCover(songInfoJson: jsonEncode({
+    final raw = await rust.getLxCover(songInfoJson: jsonEncode({
       'songmid': rid,
       'source': platform,
       'name': r.name,

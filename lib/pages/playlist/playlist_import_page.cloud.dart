@@ -178,7 +178,7 @@ class _CloudImportTabState extends ConsumerState<_CloudImportTab> {
     // LX 系音源无歌单搜索协议：关键词输入注定空结果，直接给明确提示
     if (source != null &&
         source.format == PluginFormat.lx &&
-        !PluginCatalogService.looksLikeSheetLinkOrId(keyword)) {
+        !(await PluginCatalogService.looksLikeSheetLinkOrId(keyword))) {
       setState(() {
         _error = tr('LX 音源不支持关键词搜索，请粘贴歌单分享链接或歌单 ID');
       });
@@ -201,7 +201,7 @@ class _CloudImportTabState extends ConsumerState<_CloudImportTab> {
         // 公开搜索对链接/ID 只会返回噪音）。纯数字 ID 存在平台歧义，
         // 以第一个命中的音源为准，也可手动切换音源重试。
         MfSheetItem? hit;
-        if (PluginCatalogService.looksLikeSheetLinkOrId(keyword)) {
+        if (await PluginCatalogService.looksLikeSheetLinkOrId(keyword)) {
           for (final p in plugins) {
             hit = await catalog.importSheetExact(p, keyword);
             if (hit != null) {

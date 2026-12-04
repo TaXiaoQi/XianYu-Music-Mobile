@@ -1,13 +1,18 @@
 // 音质档位映射（part 拆分自 plugin_engine.dart，实现顶层化，PluginEngine 类内保留薄别名）
+// 梯子/别名/legacy 映射数据源改为 Rust（Core music/quality 单点化，commit 3860a42）：
+// 首次使用时经 FRB 缓存一次，Rust 不可用或调用失败时保留下方原常量作 fallback。
 part of 'plugin_engine.dart';
 
-const List<String> pluginQualityLadder = [
+/// fallback 梯子（从低到高）。`mgg` 为内部规范键，传给插件前经
+/// [_pluginQualityKeyToPluginString] 转成 `96k`。
+const List<String> pluginQualityLadderFallback = [
   'mgg', '128k', '192k', '320k', 'flac', 'flac24bit',
   'hires', 'vinyl', 'dolby', 'dts', 'atmos', 'atmos_plus', 'atmos_pro',
   'master',
 ];
 
-const Map<String, String> pluginQualityAliases = {
+/// fallback 别名表：非规范键 → 梯子规范键（含 atmospro/galaxy916→atmos_pro 等）。
+const Map<String, String> pluginQualityAliasesFallback = {
   '96k': 'mgg', 'ogg96': 'mgg', 'mgg': 'mgg',
   '128': '128k', '128k': '128k',
   '192': '192k', '192k': '192k', 'ogg192': '192k',
@@ -23,12 +28,59 @@ const Map<String, String> pluginQualityAliases = {
   'master': 'master',
 };
 
+/// 当前生效的音质梯子（Rust 加载成功后覆盖为 Core 下发数据，否则为 fallback）。
+List<String> pluginQualityLadder = pluginQualityLadderFallback;
+
+/// 当前生效的音质别名表（同上）。
+Map<String, String> pluginQualityAliases = pluginQualityAliasesFallback;
+
+/// 当前生效的 Baka legacy 音质降级映射（Rust baka_to_mf_quality 逐键缓存）。
+Map<String, String> pluginQualityBakaLegacy = const {
+  'mgg': 'low', '128k': 'low', '192k': 'standard', '320k': 'high',
+  'flac': 'super', 'flac24bit': 'super', 'hires': 'super', 'vinyl': 'super',
+  'dolby': 'super', 'dts': 'super', 'atmos': 'super', 'atmos_plus': 'super',
+  'atmos_pro': 'super', 'master': 'super',
+};
+
+bool _pluginQualityLoadStarted = false;
+
+/// 从 Rust（Core music/quality）缓存梯子/别名/legacy 映射一次。
+/// 幂等；失败静默保留 fallback（调用方无需感知）。
+Future<void> ensurePluginQualityFromRust() async {
+  if (_pluginQualityLoadStarted) return;
+  _pluginQualityLoadStarted = true;
+  try {
+    final ladder = await frb.qualityLadder();
+    final aliasList = await frb.qualityAliases();
+    if (ladder.isNotEmpty) {
+      pluginQualityLadder = List.unmodifiable(ladder);
+    }
+    if (aliasList.isNotEmpty) {
+      pluginQualityAliases =
+          Map.unmodifiable({for (final a in aliasList) a.from: a.to});
+    }
+    final legacy = <String, String>{};
+    for (final q in pluginQualityLadder) {
+      final mf = await frb.bakaToMfQuality(q: q);
+      if (mf != null) legacy[q] = mf;
+    }
+    if (legacy.isNotEmpty) {
+      pluginQualityBakaLegacy = Map.unmodifiable(legacy);
+    }
+  } catch (_) {
+    // Rust 桥不可用：保留内置 fallback（数据与 Core 3860a42 一致）
+  }
+}
+
 const List<String> _mfQualityOrder = ['low', 'standard', 'high', 'super'];
 
 String? _pluginNormalizeQualityKey(dynamic raw) {
   if (raw is! String) return null;
-  final normalized =
-      raw.trim().toLowerCase().replaceAll(RegExp(r'\s+'), '').replaceAll('-', '_');
+  final normalized = raw
+      .trim()
+      .toLowerCase()
+      .replaceAll(RegExp(r'\s+'), '')
+      .replaceAll('-', '_');
   if (normalized.isEmpty) return null;
   return pluginQualityLadder.contains(normalized)
       ? normalized
@@ -112,3 +164,6 @@ List<String> _pluginMusicFreeNativeCandidates(
   }
   return candidates.take(1).toList();
 }
+
+/// Baka legacy 音质降级映射（数据源：Rust baka_to_mf_quality 缓存）。
+String? pluginBakaLegacyQuality(String q) => pluginQualityBakaLegacy[q];

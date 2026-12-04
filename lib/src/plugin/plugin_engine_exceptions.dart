@@ -13,8 +13,14 @@ class LxSongLevelError extends PluginEngineException {
   LxSongLevelError(super.message);
 }
 
+/// 服务端下发的歌曲级错误识别规则（plugin_format_rules.songLevelErrorPatterns）。
+/// 非空时优先于内置 patterns。
+List<String> pluginSongLevelErrorPatterns = const [];
+
 bool isSongLevelError(String message) {
-  const patterns = [
+  final patterns = pluginSongLevelErrorPatterns.isNotEmpty
+      ? pluginSongLevelErrorPatterns
+      : const [
     r'歌曲不存在',
     r'歌曲已下架',
     r'已?下架',
