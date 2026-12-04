@@ -74,10 +74,13 @@ final class IosSpotlightPlugin: NSObject, FlutterPlugin {
 
         // Handoff / Siri 建议：与 Spotlight 共用同一 activity 类型，
         // 点击接续时 SceneDelegate 统一转 xianyu://song 深链。
+        // userInfo 携带 title/artist：Handoff 接续方（桌面端）曲库与手机
+        // 相互独立，iOS 本地 path 在对端无意义，桌面端按元数据匹配自家
+        // 曲库播放（title/artist 为空时不携带，避免覆盖旧值语义）。
         let activity = NSUserActivity(activityType: Self.activityType)
         activity.title = artist.isEmpty ? title : "\(title) - \(artist)"
-        activity.userInfo = ["path": path]
-        activity.addUserInfoEntries(from: ["path": path])
+        activity.userInfo = ["path": path, "title": title, "artist": artist]
+        activity.addUserInfoEntries(from: ["path": path, "title": title, "artist": artist])
         activity.isEligibleForSearch = true
         activity.isEligibleForHandoff = true
         activity.contentAttributeSet = attrs
