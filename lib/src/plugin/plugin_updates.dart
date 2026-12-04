@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/application_logger.dart';
 import '../auth/account_api.dart';
+import '../rust/api.dart' as rust;
 import '../sync/plugin_sync_state.dart';
 import 'plugin_engine.dart';
 import 'plugin_models.dart';
@@ -29,47 +30,86 @@ class PluginUpdateCheckResult {
   });
 }
 
-int compareVersions(String a, String b) {
-  final pa = _parseVersion(a);
-  final pb = _parseVersion(b);
-  final maxLen =
-      pa.fields.length > pb.fields.length ? pa.fields.length : pb.fields.length;
+// 版本比较：优先调 Rust（Core version::compare_versions 单点实现，桌面
+// pluginUpdateVersion 语义：任意段数、[._+] 分隔、数字/字母边界拆分、
+// 数值>字符串），Rust 不可用时回退 Dart 实现（行为对齐 Core，
+// prerelease < stable）。
+
+Future<int> compareVersionsWithCore(String a, String b) async {
+  try {
+    return await rust.compareVersions(a: a, b: b);
+  } catch (_) {
+    return _compareVersionsFallback(a, b);
+  }
+}
+
+/// Dart fallback（与 Core compare_versions 对齐：前缀 v/V 剥一次、
+/// 数字↔字母边界插点、[.\-_+] 任意分段、缺段补数值 0、数值恒大于
+/// 字符串 token——字母 token 遇缺段补 0 即数值，故 prerelease < stable）。
+int _compareVersionsFallback(String a, String b) {
+  final va = _parseVersionTokens(a);
+  final vb = _parseVersionTokens(b);
+  final maxLen = va.length > vb.length ? va.length : vb.length;
   for (var i = 0; i < maxLen; i++) {
-    final av = i < pa.fields.length ? pa.fields[i] : 0;
-    final bv = i < pb.fields.length ? pb.fields[i] : 0;
-    if (av != bv) return av.compareTo(bv);
+    final ta = i < va.length ? va[i] : _numToken('0');
+    final tb = i < vb.length ? vb[i] : _numToken('0');
+    final c = _compareVersionToken(ta, tb);
+    if (c != 0) return c;
   }
-  if (pa.pre == null || pb.pre == null) return 0;
-  if (pa.preToken != pb.preToken) {
-    return pa.preToken.compareTo(pb.preToken);
-  }
-  return pa.preNum.compareTo(pb.preNum);
+  return 0;
 }
 
-class _VersionParts {
-  final List<int> fields;
-  final String? pre;
-  final String preToken;
-  final int preNum;
-  const _VersionParts(this.fields, this.pre, this.preToken, this.preNum);
-}
+/// 数值 token 标记前缀（数值段走数值比较，其余段按小写字符串比较）。
+const String _numMark = '\u0000';
 
-_VersionParts _parseVersion(String v) {
+String _numToken(String digits) =>
+    _numMark + BigInt.parse(digits).toString();
+
+List<String> _parseVersionTokens(String v) {
   var s = v.trim();
-  if (s.startsWith('v') || s.startsWith('V')) s = s.substring(1);
-  final dash = s.indexOf('-');
-  final main = dash >= 0 ? s.substring(0, dash) : s;
-  final preStr = dash >= 0 ? s.substring(dash + 1) : null;
-  final fields =
-      main.split(RegExp(r'[._+]')).map((p) => int.tryParse(p) ?? 0).toList();
-  var preToken = '';
-  var preNum = 0;
-  if (preStr != null) {
-    preToken = RegExp(r'^[a-zA-Z]*').firstMatch(preStr)?.group(0) ?? '';
-    final num = RegExp(r'(\d+)').firstMatch(preStr);
-    preNum = num != null ? int.tryParse(num.group(1)!) ?? 0 : 0;
+  if (s.isNotEmpty && (s[0] == 'v' || s[0] == 'V')) {
+    s = s.substring(1).trimLeft();
   }
-  return _VersionParts(fields, preStr, preToken, preNum);
+  // 数字↔字母边界插点（1.2.3b ≡ 1.2.3.b）
+  final buf = StringBuffer();
+  for (var i = 0; i < s.length; i++) {
+    buf.write(s[i]);
+    if (i + 1 < s.length) {
+      final isDigitCur = _isDigit(s[i]);
+      final isDigitNext = _isDigit(s[i + 1]);
+      if ((isDigitCur && _isAlpha(s[i + 1])) ||
+          (!isDigitCur && !isDigitNext && _isAlpha(s[i]) && isDigitNext)) {
+        buf.write('.');
+      }
+    }
+  }
+  return buf
+      .toString()
+      .split(RegExp(r'[.\-_+]'))
+      .where((p) => p.isNotEmpty)
+      .map((p) =>
+          RegExp(r'^\d+$').hasMatch(p) ? _numToken(p) : p.toLowerCase())
+      .toList();
+}
+
+bool _isDigit(String c) =>
+    c.codeUnitAt(0) >= 0x30 && c.codeUnitAt(0) <= 0x39;
+
+bool _isAlpha(String c) {
+  final u = c.toLowerCase().codeUnitAt(0);
+  return u >= 0x61 && u <= 0x7a;
+}
+
+/// 数值 > 字符串（对齐 TS compareVersionToken / Core compare_version_token）。
+int _compareVersionToken(String a, String b) {
+  final aNum = a.startsWith(_numMark);
+  final bNum = b.startsWith(_numMark);
+  if (aNum && bNum) {
+    return BigInt.parse(a.substring(1)).compareTo(BigInt.parse(b.substring(1)));
+  }
+  if (aNum) return 1;
+  if (bNum) return -1;
+  return a.compareTo(b);
 }
 
 String? _extractMusicFreeVersion(String script) {
@@ -376,7 +416,8 @@ class PluginUpdateService {
       final formatMigrated =
           subPlugin.subscriptionIsBakav2 && source.format != PluginFormat.baka;
       if (!formatMigrated &&
-          compareVersions(subPlugin.version!, source.version) <= 0) {
+          await compareVersionsWithCore(subPlugin.version!, source.version) <=
+              0) {
         return PluginUpdateCheckResult(
           hasUpdate: false,
           currentVersion: source.version,
@@ -454,8 +495,8 @@ class PluginUpdateService {
         ? engine.isBakaV2PluginScript(newScript)
         : false;
     final formatMigrated = targetIsBakav2 && source.format != PluginFormat.baka;
-    final hasUpdate =
-        formatMigrated || compareVersions(newVersion, source.version) > 0;
+    final hasUpdate = formatMigrated ||
+        await compareVersionsWithCore(newVersion, source.version) > 0;
     return PluginUpdateCheckResult(
       hasUpdate: hasUpdate,
       currentVersion: source.version,

@@ -51,7 +51,7 @@ class _CloudLinkImportPageState extends ConsumerState<CloudLinkImportPage> {
     try {
       final text = (await Clipboard.getData('text/plain'))?.text?.trim() ?? '';
       if (text.isEmpty || !mounted) return;
-      if (parseUrlToProvider(text) != null) {
+      if (await parseUrlToProvider(text) != null) {
         setState(() => _urlCtrl.text = text);
       }
     } catch (_) {
@@ -61,7 +61,8 @@ class _CloudLinkImportPageState extends ConsumerState<CloudLinkImportPage> {
 
   Future<void> _parse() async {
     if (_parsing) return;
-    final info = parseUrlToProvider(_urlCtrl.text);
+    final info = await parseUrlToProvider(_urlCtrl.text);
+    if (!mounted) return;
     if (info == null) {
       showXianYuToast(context, tr('未识别的分享链接'));
       return;

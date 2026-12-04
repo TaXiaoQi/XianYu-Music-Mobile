@@ -7,7 +7,7 @@ import 'frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `LxToplistDetailResult`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `fmt`, `fmt`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `fmt`, `fmt`, `fmt`
 
 /// 批量计算 v2 协议 song_hash。`entries_json` 为 JSON 数组，元素形如
 /// `{"path": "lx://...", "name": "...", "artist": "..."}`（在线歌曲带 path，
@@ -1940,6 +1940,22 @@ Future<List<QualityAlias>> qualityAliases() =>
 Future<List<String>> qualityLadder() =>
     RustLib.instance.api.crateApiQualityLadder();
 
+/// 分享链接归属识别（Core cloud::parser::parse_share_url）。
+/// 返回 `{providerId, shareId, passcode, url}` JSON（camelCase）；
+/// 未识别返回 None。
+Future<ShareLinkInfoJson?> parseShareLink({required String url}) =>
+    RustLib.instance.api.crateApiParseShareLink(url: url);
+
+/// 从混合文本中抽取第一条 URL（Core music::playlist_link::extract_first_url，
+/// 照搬桌面 URL_EXTRACTOR 字符排除集）。无 URL 返回 None。
+Future<String?> extractFirstUrl({required String text}) =>
+    RustLib.instance.api.crateApiExtractFirstUrl(text: text);
+
+/// 版本号比较（Core version::compare_versions，桌面 pluginUpdateVersion 语义）。
+/// 返回 -1/0/1：a<b / a==b / a>b；prerelease（字母 token）< stable。
+Future<int> compareVersions({required String a, required String b}) =>
+    RustLib.instance.api.crateApiCompareVersions(a: a, b: b);
+
 /// 歌单链接规范化结果（对齐 Core [`NormalizedSheetLink`]）。
 class NormalizedSheetLink {
   /// 平台标识：pure_id/netease/kugou/kuwo/qq/qishui/douyin/unknown。
@@ -1979,6 +1995,43 @@ class QualityAlias {
           runtimeType == other.runtimeType &&
           from == other.from &&
           to == other.to;
+}
+
+/// 分享链接识别结果（对齐 Core [`ShareLinkInfo`]，camelCase JSON）。
+class ShareLinkInfoJson {
+  /// 盘标识：baidu/aliyun/quark/uc/ecloud189/mobile139/thunder/pan123/
+  /// pikpak/lanzou/weiyun。
+  final String providerId;
+
+  /// 各盘分享标识（surl / pwd_id / shareCode…）。
+  final String shareId;
+
+  /// 提取码（无则 null）。
+  final String? passcode;
+
+  /// trim 后的原始 URL。
+  final String url;
+
+  const ShareLinkInfoJson({
+    required this.providerId,
+    required this.shareId,
+    this.passcode,
+    required this.url,
+  });
+
+  @override
+  int get hashCode =>
+      providerId.hashCode ^ shareId.hashCode ^ passcode.hashCode ^ url.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ShareLinkInfoJson &&
+          runtimeType == other.runtimeType &&
+          providerId == other.providerId &&
+          shareId == other.shareId &&
+          passcode == other.passcode &&
+          url == other.url;
 }
 
 /// 已保存远程源的表单覆盖项（编辑时密码留空则沿用存储密码）。
