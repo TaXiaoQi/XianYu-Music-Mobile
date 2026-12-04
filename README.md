@@ -138,8 +138,9 @@ flutter hap          # 鸿蒙调试运行
 ### 构建各平台安装包
 
 ```bash
-# Android（.apk）
-flutter build apk --release
+# Android（.apk）：裸命令即正式构建（自动 --release；显式 --debug/--profile 不受影响）
+# 混淆与归档由 gradle 层完成（extra-gen-snapshot-options + archiveReleaseApk）
+flutter build apk
 
 # iOS 正式安装包（.ipa）：与安卓/鸿蒙对齐，裸命令直接出正式构建
 # 自动注入 --release --obfuscate --split-debug-info（混淆瘦身，符号落 build/symbols/），
