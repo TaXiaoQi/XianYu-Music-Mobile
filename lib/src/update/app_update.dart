@@ -49,6 +49,9 @@ bool hasNewVersion(LatestVersion latest) =>
   return (fields: fields, pre: preStr, preNum: preNum);
 }
 
+// 应用级（App 自身）版本比较：语义化版本三段 + 预发布整串判定，与插件
+// 更新的 Core compare_versions（token 级语义）刻意不同，保持独立不接入
+// Core（对齐既有行为）。
 int compareVersions(String a, String b) {
   final pa = _parseVersion(a);
   final pb = _parseVersion(b);

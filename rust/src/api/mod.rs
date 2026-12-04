@@ -2653,3 +2653,51 @@ pub fn quality_ladder() -> Vec<String> {
         .map(|s| s.to_string())
         .collect()
 }
+
+// =========================================================================
+// 分享链接识别 / URL 抽取 / 版本比较（Core cloud/parser + music/playlist_link
+// + version 单点化，对齐 e889f9e；Dart 侧 share_link_parser / plugin_catalog
+// / plugin_updates 消费）
+// =========================================================================
+
+/// 分享链接归属识别（Core cloud::parser::parse_share_url）。
+/// 返回 `{providerId, shareId, passcode, url}` JSON（camelCase）；
+/// 未识别返回 None。
+pub fn parse_share_link(url: String) -> Option<ShareLinkInfoJson> {
+    xianyu_core::cloud::parser::parse_share_url(&url).map(|i| ShareLinkInfoJson {
+        provider_id: i.provider_id.to_string(),
+        share_id: i.share_id,
+        passcode: i.passcode,
+        url: i.url,
+    })
+}
+
+/// 分享链接识别结果（对齐 Core [`ShareLinkInfo`]，camelCase JSON）。
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct ShareLinkInfoJson {
+    /// 盘标识：baidu/aliyun/quark/uc/ecloud189/mobile139/thunder/pan123/
+    /// pikpak/lanzou/weiyun。
+    pub provider_id: String,
+    /// 各盘分享标识（surl / pwd_id / shareCode…）。
+    pub share_id: String,
+    /// 提取码（无则 null）。
+    pub passcode: Option<String>,
+    /// trim 后的原始 URL。
+    pub url: String,
+}
+
+/// 从混合文本中抽取第一条 URL（Core music::playlist_link::extract_first_url，
+/// 照搬桌面 URL_EXTRACTOR 字符排除集）。无 URL 返回 None。
+pub fn extract_first_url(text: String) -> Option<String> {
+    xianyu_core::music::playlist_link::extract_first_url(&text)
+}
+
+/// 版本号比较（Core version::compare_versions，桌面 pluginUpdateVersion 语义）。
+/// 返回 -1/0/1：a<b / a==b / a>b；prerelease（字母 token）< stable。
+pub fn compare_versions(a: String, b: String) -> i32 {
+    match xianyu_core::version::compare_versions(&a, &b) {
+        std::cmp::Ordering::Less => -1,
+        std::cmp::Ordering::Equal => 0,
+        std::cmp::Ordering::Greater => 1,
+    }
+}
