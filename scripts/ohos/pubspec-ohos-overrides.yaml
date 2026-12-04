@@ -54,11 +54,27 @@ dependency_overrides:
       path: sqflite
 
   # ---- webview_flutter (P2: 登录人机验证 Turnstile/hCaptcha) ----
-  # TPC fork 4.6.0，自包含 webview_flutter_android/_ohos path 依赖。
+  # TPC fork 4.6.0。fork 的主包把 android/platform_interface/wkwebview 三个
+  # 子包全部钉在同一 git 源（git 版 webview_flutter 的依赖声明即 git 约束），
+  # 而主工程对 webview_flutter_android 是 hosted 直依赖——不把这三个子包一并
+  # override 到 git 源，pub 解析直接报 "webview_flutter from git is forbidden"
+  # （2026-12-04 mac 首次验证）。
   webview_flutter:
     git:
       url: https://gitcode.com/openharmony-tpc/flutter_packages.git
       path: packages/webview_flutter/webview_flutter
+  webview_flutter_android:
+    git:
+      url: https://gitcode.com/openharmony-tpc/flutter_packages.git
+      path: packages/webview_flutter/webview_flutter_android
+  webview_flutter_platform_interface:
+    git:
+      url: https://gitcode.com/openharmony-tpc/flutter_packages.git
+      path: packages/webview_flutter/webview_flutter_platform_interface
+  webview_flutter_wkwebview:
+    git:
+      url: https://gitcode.com/openharmony-tpc/flutter_packages.git
+      path: packages/webview_flutter/webview_flutter_wkwebview
 
   # ---- url_launcher (P2: 关于页/更新跳转外部链接) ----
   # TPC fork 6.1.12（含 url_launcher_ohos path 依赖）；sdk 约束为
