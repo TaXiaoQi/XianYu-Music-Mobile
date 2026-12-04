@@ -1,9 +1,8 @@
-
+// 签名材料（证书/profile/p12 与加密密码）仅存本机 ~/.ohos/config，不入库。
+// 本地恢复：node scripts/ohos/ohos-sign-password.mjs <ohos配置目录> <password>
+// 生成 encryptedHex 后按 DevEco signingConfigs 结构回填本文件（本地副本）。
 {
   "app": {
-    // 签名材料（证书/profile/p12 与加密密码）仅存本机 ~/.ohos/config，不入库。
-    // 本地恢复：node scripts/ohos/ohos-sign-password.mjs <ohos配置目录> <password>
-    // 生成 encryptedHex 后按 DevEco signingConfigs 结构回填本文件（本地副本）。
     "signingConfigs": [],
     "products": [
       {

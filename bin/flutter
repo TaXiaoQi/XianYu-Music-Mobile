@@ -2,7 +2,7 @@
 # flutter 子命令分发器 — 承接主 README「运行与调试 / 构建安装包」中的项目扩展命令：
 #   flutter ios        → bin/flutter-ios（iOS 调试，含 Rust 目标自检 / 首次 pod install）
 #   flutter dev        → 等价 flutter run（Android；Rust 编译由 gradle 钩子自动完成）
-#   flutter hap        → 鸿蒙调试（目前仅提供 Windows 工作流 scripts/ohos/*.ps1）
+#   flutter hap        → 鸿蒙调试（scripts/ohos/build-ohos.sh --run，mac/Windows 通用体验）
 #   flutter build ios  → 重映射为 build ipa --release --obfuscate --split-debug-info（正式安装包，
 #                        对齐安卓「裸命令即正式构建」：混淆参数与归档在此层注入，产物归档 releases/ios/）
 #
@@ -14,6 +14,18 @@ DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJ="$(cd "$DIR/.." && pwd)"
 REAL_FLUTTER="${XIANMU_FLUTTER_REAL:-$HOME/flutter/bin/flutter}"
 
+# 驻留鸿蒙态自愈（对齐 Windows profile 的 flutter 包装函数）：官方 SDK 命令
+# （dev/apk/裸 run 等）执行前若工程驻留 ohos 依赖态，自动还原 android 态并
+# 重跑官方 pub get。异常退出残留时同样由此恢复。
+restore_android_state() {
+    # shellcheck source=../scripts/ohos/pub-state.sh
+    source "$PROJ/scripts/ohos/pub-state.sh"
+    if restore_android_pub_state "$PROJ"; then
+        echo "[flutter] 检测到鸿蒙驻留依赖态，已还原 android 态，重跑官方 pub get ..."
+        (cd "$PROJ" && "$REAL_FLUTTER" pub get)
+    fi
+}
+
 [ -x "$REAL_FLUTTER" ] || { echo "[flutter] 未找到官方 flutter：$REAL_FLUTTER" >&2; exit 1; }
 
 cmd="${1:-}"
@@ -24,17 +36,19 @@ case "$cmd" in
     ;;
   dev)
     shift
+    restore_android_state
     exec "$REAL_FLUTTER" run "$@"
     ;;
   hap)
-    echo "[flutter] 鸿蒙调试暂仅提供 Windows 工作流（scripts/ohos/*.ps1），macOS 侧请用 DevEco 打开 ohos/ 工程" >&2
-    exit 1
+    shift
+    exec "$PROJ/scripts/ohos/build-ohos.sh" --run "$@"
     ;;
   build)
     shift
     sub="${1:-}"
     shift || true
     if [ "$sub" != "ios" ]; then
+      restore_android_state
       exec "$REAL_FLUTTER" build ${sub:+"$sub"} "$@"
     fi
     # --- flutter build ios：正式构建安装包（对齐安卓/鸿蒙裸命令出正式包） ---
@@ -64,6 +78,10 @@ case "$cmd" in
     exit 0
     ;;
   *)
+    case "$cmd" in
+      hap|build) ;;  # hap → ohos 工作流；build 由下方分支处理
+      *) restore_android_state ;;
+    esac
     exec "$REAL_FLUTTER" "$@"
     ;;
 esac
