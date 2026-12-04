@@ -1,5 +1,12 @@
 // 分享链接归属识别：输入任意分享 URL，识别属于哪张盘并提取分享码/提取码。
 // 具体解析（列文件/转存/直链）由各 provider.parseShareLink 完成。
+//
+// 优先调 Rust（Core cloud/parser 单点实现，provider id 与 Dart 现值
+// 逐盘一致：baidu/aliyun/quark/uc/ecloud189/mobile139/thunder/pan123/
+// pikpak/lanzou/weiyun），Rust 不可用（测试环境未加载 native 库）时
+// 回退下方 Dart 正则表（行为一致）。
+
+import '../rust/api.dart' as rust;
 
 class ShareLinkInfo {
   const ShareLinkInfo({
@@ -17,8 +24,24 @@ class ShareLinkInfo {
   final String url;
 }
 
-/// 按域名/路径正则逐盘匹配；未识别返回 null。
-ShareLinkInfo? parseUrlToProvider(String raw) {
+/// 优先调 Rust（Core cloud/parser 单点实现），失败回退 Dart 正则逐盘匹配。
+Future<ShareLinkInfo?> parseUrlToProvider(String raw) async {
+  // Core 优先：未识别返回 null（与 Dart 语义一致）
+  try {
+    final i = await rust.parseShareLink(url: raw);
+    if (i != null) {
+      return ShareLinkInfo(
+        providerId: i.providerId,
+        shareId: i.shareId,
+        passcode: i.passcode,
+        url: i.url,
+      );
+    }
+    return null;
+  } catch (_) {
+    // 回退 Dart 正则表
+  }
+  // Dart fallback：按域名/路径正则逐盘匹配（与 Core 正则逐条对齐）
   final url = raw.trim();
   if (url.isEmpty) return null;
 

@@ -34,13 +34,14 @@ class PluginCatalogService {
     }
   }
 
-  /// Dart 同步实现（fallback，与 Core 行为对齐）。
+  /// Dart 同步实现（fallback，与 Core 行为对齐，含酷狗 gcid /
+  /// global_collection_id 关键词）。
   static bool _looksLikeSheetLinkOrIdSync(String keyword) {
     final t = keyword.trim().toLowerCase();
     if (t.isEmpty) return false;
     if (RegExp(r'^\d{6,}$').hasMatch(t)) return true;
     return RegExp(
-            r'https?://|\.com|\.cn|\.cc|netease|kugou|kuwo|qishui|douyin|qq\.com')
+            r'https?://|\.com|\.cn|\.cc|netease|kugou|kuwo|qishui|douyin|qq\.com|gcid_|global_collection_id')
         .hasMatch(t);
   }
 
@@ -49,6 +50,9 @@ class PluginCatalogService {
   /// playlist.html?id=... 解析不出 ID（只有 &id= 才命中），直接传 URL
   /// 会导致插件把链接当搜索词、导入到无关歌单（歌单名显示成链接）。
   /// 插件普遍支持纯数字 ID（musicfree 标准协议），与桌面端 parseLink 同规则。
+  /// 酷狗 gcid/global_collection_id 歌单无纯数字 ID 可提取，Core/桌面均
+  /// 整串透传（保留 gcid_ 前缀 / 原链接），插件 importMusicSheet 的酷狗
+  /// 实现本就按整串 gcid/global_collection_id 匹配，与桌面一致。
   /// 优先调 Rust（Core music/playlist_link 单点实现），失败回退 Dart 实现。
   static Future<String> normalizeSheetLinkKeyword(String keyword) async {
     try {
@@ -60,15 +64,40 @@ class PluginCatalogService {
     }
   }
 
-  /// Dart 同步实现（fallback，与 Core 行为对齐）。
+  /// Dart 同步实现（fallback，与 Core 行为对齐：7 条平台正则 + 酷狗
+  /// gcid/global_collection_id 整串透传 + 网易短链 /playlist/n/n/ 形态 +
+  /// 混合文本抽 URL 两段式）。
   static String _normalizeSheetLinkKeywordSync(String keyword) {
     final t = keyword.trim();
-    if (!_looksLikeSheetLinkOrIdSync(t) || RegExp(r'^\d+$').hasMatch(t)) {
-      return t;
+    // 纯数字 ID 透传（Core `^\d+$` 分支，先于 link-like 判定）
+    if (RegExp(r'^\d+$').hasMatch(t)) return t;
+    if (!_looksLikeSheetLinkOrIdSync(t)) return t;
+    // 混合文本两段式（对齐桌面 parseLink）：整串匹配失败再抽第一条 URL 重试
+    final candidates = <String>[t];
+    final extracted = _extractFirstUrl(t);
+    if (extracted != null && extracted != t) candidates.add(extracted);
+    for (final cand in candidates) {
+      final hit = _matchSheetPatterns(cand);
+      if (hit != null) return hit;
     }
-    // 各平台 id 参数 / 路径 ID（对齐桌面端 playlistImportBase.parseLink）
+    return t;
+  }
+
+  /// 混合文本抽取第一条 URL（对齐桌面 URL_EXTRACTOR 字符排除集）。
+  static String? _extractFirstUrl(String text) {
+    final m = RegExp(r'https?://[^\s<>"{}|\\^`\[\]]+').firstMatch(text);
+    return m?.group(0);
+  }
+
+  /// 酷狗 gcid / global_collection_id 整串透传 + 7 条平台正则
+  /// （对齐 Core match_sheet_patterns 的优先级顺序）。
+  static String? _matchSheetPatterns(String text) {
+    // 酷狗 gcid：命中 → 整串透传（保留 gcid_ 前缀），位于路径正则之前
+    if (RegExp(r'gcid_(\w+)').hasMatch(text)) return text;
     final patterns = <RegExp>[
       RegExp(r'/playlist/(\d+)'),
+      // 网易短链形态（桌面 wyRegex2）：上一条已是超集，显式列出仅作对照
+      RegExp(r'/playlist/(\d+)/\d+/.+'),
       RegExp(r'[?&]id=(\d+)'),
       RegExp(r'playlistId=(\d+)'),
       RegExp(r'playlists?_detail/(\d+)'),
@@ -77,10 +106,12 @@ class PluginCatalogService {
       RegExp(r'/special/(?:single/)?(\d+)'),
     ];
     for (final re in patterns) {
-      final m = re.firstMatch(t);
+      final m = re.firstMatch(text);
       if (m != null) return m.group(1)!;
     }
-    return t;
+    // 酷狗 global_collection_id：整串透传（桌面 matchKg 兜底分支）
+    if (text.contains('global_collection_id')) return text;
+    return null;
   }
 
   Future<List<MfSheetItem>> searchSheets(
