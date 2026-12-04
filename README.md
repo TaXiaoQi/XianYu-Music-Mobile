@@ -159,6 +159,7 @@ flutter build app                        # 商店包（AppGallery 上架用）
 ```
 
 - 产物自动归档到 `releases/`：`弦予音乐v<版本>-Mobile-<架构>.apk/.hap`（版本号取自 `version.ts`）；混淆符号归档到 `releases/symbols/<版本>/app.symbols`
+- 三端包装器构建前会前置直跑 Rust 编译（cargo 进度条实时可见，对齐鸿蒙工作流体验）；gradle/Xcode 内的二次钩子增量检测秒过，`XIANMU_SKIP_RUST=1` 依旧可跳过
 - 鸿蒙构建期间必须**完全关闭 DevEco Studio**（会回写配置清掉签名材料）；装机 `hdc install -r <HAP>`
 - 鸿蒙上液态玻璃自动降级为普通毛玻璃（Flutter-OH 引擎无 Impeller 后端），待引擎支持后同一份代码自动恢复
 

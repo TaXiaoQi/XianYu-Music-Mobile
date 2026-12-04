@@ -17,6 +17,12 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 
 [ "${XIANMU_SKIP_RUST:-0}" = "1" ] && exit 0
 
+# XIANMU_RUST_LIVE=1：由 bin/flutter 包装器在终端前台前置调用时开启——cargo/
+# codegen 输出直出终端（Rust 编译进度条实时可见），不再重定向到
+# build/rust-hook.log；gradle rustHook 内部调用保持重定向行为不变。
+LIVE=0
+[ "${XIANMU_RUST_LIVE:-0}" = "1" ] && LIVE=1
+
 SO_FILE="$ROOT/android/app/src/main/jniLibs/arm64-v8a/libxianyu_core.so"
 BINDINGS="$ROOT/lib/src/rust/frb_generated.dart"
 # 全部 Rust crate 源码（rust/src 为主 crate；rust/core/src 为核心引擎 crate，
@@ -109,12 +115,20 @@ if [ "$needCodegen" -eq 1 ]; then
   beforeHash="$(hashDartBindings)"
   codegen="$CARGO_BIN/flutter_rust_bridge_codegen"
   [ -x "$codegen" ] || codegen="$(command -v flutter_rust_bridge_codegen)" || codegen="flutter_rust_bridge_codegen"
-  if ! (cd "$ROOT" && "$codegen" generate \
-        --rust-root "$ROOT/rust" --rust-output "$ROOT/rust/src/frb_generated.rs" \
-        >"$HOOK_LOG" 2>&1); then
-    tail -n 20 "$HOOK_LOG" >&2
-    log "[rust-hook] Codegen failed"
-    exit 1
+  if [ "$LIVE" -eq 1 ]; then
+    if ! (cd "$ROOT" && "$codegen" generate \
+          --rust-root "$ROOT/rust" --rust-output "$ROOT/rust/src/frb_generated.rs"); then
+      log "[rust-hook] Codegen failed"
+      exit 1
+    fi
+  else
+    if ! (cd "$ROOT" && "$codegen" generate \
+          --rust-root "$ROOT/rust" --rust-output "$ROOT/rust/src/frb_generated.rs" \
+          >"$HOOK_LOG" 2>&1); then
+      tail -n 20 "$HOOK_LOG" >&2
+      log "[rust-hook] Codegen failed"
+      exit 1
+    fi
   fi
   # codegen 产出与现有绑定内容相同时不重写文件 → mtime 不更新 →
   # 下次仍判定 needCodegen → debug 构建死循环退出码 3。强制刷新
@@ -128,10 +142,17 @@ fi
 
 if [ "$needSo" -eq 1 ]; then
   log "[rust-hook] Compiling .so..."
-  if ! (cd "$ROOT/rust" && cargo ndk -t arm64-v8a build --release >"$HOOK_LOG" 2>&1); then
-    tail -n 30 "$HOOK_LOG" >&2
-    log "[rust-hook] cargo ndk build failed"
-    exit 1
+  if [ "$LIVE" -eq 1 ]; then
+    if ! (cd "$ROOT/rust" && cargo ndk -t arm64-v8a build --release); then
+      log "[rust-hook] cargo ndk build failed"
+      exit 1
+    fi
+  else
+    if ! (cd "$ROOT/rust" && cargo ndk -t arm64-v8a build --release >"$HOOK_LOG" 2>&1); then
+      tail -n 30 "$HOOK_LOG" >&2
+      log "[rust-hook] cargo ndk build failed"
+      exit 1
+    fi
   fi
   mkdir -p "$ROOT/android/app/src/main/jniLibs/arm64-v8a"
   cp -f "$ROOT/rust/target/aarch64-linux-android/release/libxianyu_core.so" \

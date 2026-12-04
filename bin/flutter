@@ -63,6 +63,12 @@ case "$cmd" in
         case "$a" in --debug|--profile) mode=();; esac
       done
       restore_android_state
+      # Rust 前置直跑终端（cargo 进度条实时可见，对齐鸿蒙工作流体验）；
+      # gradle rustHook 二次执行时新鲜度检测通过，秒级放行。退出码 3 =
+      # 绑定已重新生成（release 构建当轮直接生效），放行。
+      rc=0
+      XIANMU_RUST_LIVE=1 bash "$PROJ/scripts/gradle-rust-hook.sh" || rc=$?
+      [ "$rc" -eq 0 ] || [ "$rc" -eq 3 ] || exit "$rc"
       exec "$REAL_FLUTTER" build apk "${mode[@]}" "$@"
     fi
     if [ "$sub" != "ios" ]; then
@@ -71,6 +77,9 @@ case "$cmd" in
     fi
     # --- flutter build ios：正式构建安装包（对齐安卓/鸿蒙裸命令出正式包） ---
     cd "$PROJ"
+    # Rust 前置直跑终端（真机目标，cargo 进度条实时可见，对齐鸿蒙工作流体验）；
+    # podspec script phase 二次执行时 cargo 增量编译秒过
+    bash "$PROJ/scripts/ios-rust-hook.sh"
     flags=(--release --obfuscate "--split-debug-info=$PROJ/build/symbols")
     for a in "$@"; do
       if [ "$a" = "--no-codesign" ]; then
