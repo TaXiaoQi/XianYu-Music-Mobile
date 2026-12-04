@@ -37,6 +37,15 @@ export PUB_CACHE="${PUB_CACHE_OVERRIDE:-$XYM_TOOLS/pub-cache}"
 # DevEco SDK root (contains default/openharmony/native/llvm/... on macOS)
 export DEVECO_SDK_HOME="${DEVECO_SDK_HOME:-/Applications/DevEco-Studio.app/Contents/sdk}"
 
+# Java：PackageHap 阶段的签名/打包工具要调 java，系统未装 JRE 时用 DevEco 自带 JBR
+if [ -z "${JAVA_HOME:-}" ]; then
+    JBR_HOME="$DEVECO_SDK_HOME/../jbr/Contents/Home"
+    if [ -x "$JBR_HOME/bin/java" ]; then
+        export JAVA_HOME="$JBR_HOME"
+        export PATH="$JAVA_HOME/bin:$PATH"
+    fi
+fi
+
 # hvigorw must be on PATH (flutter_tools ohos 插件直接按名字调用；Windows 装完
 # DevEco 自动在 PATH，mac 需手动补 DevEco 自带的 hvigor bin)
 HVIGOR_BIN="$DEVECO_SDK_HOME/../tools/hvigor/bin"
