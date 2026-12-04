@@ -5,8 +5,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../auth/auth_provider.dart';
+import '../core/application_logger.dart';
 import '../home/daily_recommend.dart';
 import '../player/player_provider.dart';
+import '../plugin/plugin_provider.dart';
+import '../plugin/plugin_search.dart';
 import '../plugin/sheet_cache.dart';
 import '../sync/sync_trigger.dart';
 
@@ -22,6 +25,9 @@ class FavoriteEntry {
   final String? source;
   final String? onlineInfoJson;
   final int addedAt;
+  /// 本地形态条目文件丢失且重扫无法重匹配：标灰保留（QQ 音乐同款），
+  /// 重扫匹配/插件转在线后自动清除
+  final bool stale;
 
   FavoriteEntry({
     required this.path,
@@ -35,6 +41,7 @@ class FavoriteEntry {
     this.source,
     this.onlineInfoJson,
     required this.addedAt,
+    this.stale = false,
   });
 
   bool get isOnline =>
@@ -65,6 +72,7 @@ class FavoriteEntry {
         'source': source,
         'onlineInfoJson': onlineInfoJson,
         'addedAt': addedAt,
+        if (stale) 'stale': true,
       };
 
   factory FavoriteEntry.fromJson(Map<String, dynamic> j) => FavoriteEntry(
@@ -79,6 +87,32 @@ class FavoriteEntry {
         source: j['source'] as String?,
         onlineInfoJson: j['onlineInfoJson'] as String?,
         addedAt: (j['addedAt'] as num?)?.toInt() ?? 0,
+        stale: j['stale'] == true,
+      );
+
+  FavoriteEntry copyWith({
+    String? path,
+    int? durationMs,
+    String? onlineSongJson,
+    String? onlineQuality,
+    String? coverUrl,
+    String? source,
+    String? onlineInfoJson,
+    bool? stale,
+  }) =>
+      FavoriteEntry(
+        path: path ?? this.path,
+        title: title,
+        artist: artist,
+        album: album,
+        durationMs: durationMs ?? this.durationMs,
+        onlineSongJson: onlineSongJson ?? this.onlineSongJson,
+        onlineQuality: onlineQuality ?? this.onlineQuality,
+        coverUrl: coverUrl ?? this.coverUrl,
+        source: source ?? this.source,
+        onlineInfoJson: onlineInfoJson ?? this.onlineInfoJson,
+        addedAt: addedAt,
+        stale: stale ?? this.stale,
       );
 }
 
@@ -406,13 +440,170 @@ class FavoritesManager extends StateNotifier<FavoritesState> {
   /// 页面闭包持有的行快照可能因同步/刷新与 provider 最新状态错位
   ///（旧实现先 indexOf 预算索引再透传，列表换血后得到 -1，
   /// playQueue 里 items[-1] 直接 RangeError 崩 UI 线程）。
-  Future<void> playEntry(FavoriteEntry entry) async {
+  /// 重扫对账（2026-12-05 用户定稿：死收藏绝不自动移除，QQ 音乐同款标灰保留）。
+  ///
+  /// 收藏以 path 为键的快照，本地文件删除/搬移后感知不到：死条目在收藏/
+  /// 「听过最多」里恒显示「本地」角标且播放必失败（用户反馈根因）。本地
+  /// 曲库重扫完成后由 scanAllFolders 调用，把收藏快照对齐到新库：
+  /// - path 仍在库中：保留，已标失效的自动恢复激活；
+  /// - path 失效：按「曲名一致 + 时长±2s（未知则放行）+ 歌手加分」在库内
+  ///   重匹配（文件改名/搬移/重新下载场景），命中改写 path，收藏不丢；
+  /// - 无法重匹配：保留条目并标失效（stale），UI 标灰 +「失效」角标，
+  ///   等新本地文件/重扫匹配时自动激活，或点播时插件转在线。
+  /// 在线/云盘收藏不参与（path 不是本地文件系统概念）。返回是否变更。
+  Future<bool> reconcileWithLibrary(
+    List<({String path, String title, String artist, int durationMs})>
+    library,
+  ) async {
+    String norm(String s) => s.trim().toLowerCase();
+    final byPath = {for (final s in library) s.path: true};
+    var changed = false;
+    var rebound = 0;
+    var staled = 0;
+    final next = <FavoriteEntry>[];
+    for (final e in state.entries) {
+      if (e.isOnline ||
+          e.path.startsWith('cloud://') ||
+          byPath.containsKey(e.path)) {
+        // path 回到库中（或本就在线）：清除历史失效标记，重新激活
+        if (e.stale) {
+          next.add(e.copyWith(stale: false));
+          changed = true;
+        } else {
+          next.add(e);
+        }
+        continue;
+      }
+      // path 已不在库中：曲名一致 + 时长门槛内找替身
+      FavoriteEntry? best;
+      var bestScore = -1;
+      for (final s in library) {
+        if (s.title.trim().isEmpty || norm(s.title) != norm(e.title)) continue;
+        final diff = (s.durationMs - e.durationMs).abs();
+        final durOk = e.durationMs <= 0 || s.durationMs <= 0 || diff <= 2000;
+        if (!durOk) continue;
+        final artistHit = e.artist.trim().isEmpty ||
+            s.artist.trim().isEmpty ||
+            norm(s.artist).contains(norm(e.artist)) ||
+            norm(e.artist).contains(norm(s.artist));
+        final score = (artistHit ? 1000000 : 0) - diff;
+        if (score > bestScore) {
+          bestScore = score;
+          best = FavoriteEntry(
+            path: s.path,
+            title: e.title,
+            artist: e.artist,
+            album: e.album,
+            durationMs: e.durationMs,
+            onlineSongJson: e.onlineSongJson,
+            onlineQuality: e.onlineQuality,
+            coverUrl: e.coverUrl,
+            source: e.source,
+            onlineInfoJson: e.onlineInfoJson,
+            addedAt: e.addedAt,
+          );
+        }
+      }
+      if (best != null) {
+        next.add(best);
+        rebound++;
+        changed = true;
+      } else {
+        // 无法重匹配：保留并标失效，绝不删条目
+        if (!e.stale) {
+          next.add(e.copyWith(stale: true));
+          staled++;
+          changed = true;
+        } else {
+          next.add(e);
+        }
+      }
+    }
+    if (!changed) return false;
+    state = FavoritesState(entries: next, loading: false);
+    await _persist(next);
+    SyncTrigger.markDirty(const {SyncTrigger.favorites});
+    AppLog.info(
+      'favorites',
+      '重扫收藏对账：重绑定 $rebound 条，标失效 $staled 条（保留条目，'
+      '等重扫匹配或插件转在线恢复）',
+    );
+    return true;
+  }
+
+  /// 点播收藏条目，返回是否已开始播放。本地形态且已标失效（文件丢失）时
+  /// 先尝试插件转在线：按「曲名+歌手」搜索，命中即把条目改写为在线形态
+  ///（path=lx://|plugin://，收藏不丢）并直接播放；无插件/未命中返回
+  /// false 由 UI 提示「失效」。
+  Future<bool> playEntry(FavoriteEntry entry) async {
     final entries = state.entries;
-    if (entries.isEmpty) return;
+    if (entries.isEmpty) return false;
     final index = entries.indexWhere((e) => e.path == entry.path);
-    if (index < 0) return;
-    final items = entries.map((e) => e.toQueueItem()).toList();
-    await _ref.read(playerProvider.notifier).playQueue(items, startIndex: index);
+    if (index < 0) return false;
+    var current = entries[index];
+    if (current.stale && !current.isOnline) {
+      final activated = await _activateStaleViaPlugin(current);
+      if (activated == null) return false;
+      final replaced = [...entries];
+      final at = replaced.indexWhere((e) => e.path == current.path);
+      if (at < 0) return false;
+      replaced[at] = activated;
+      state = FavoritesState(
+        entries: replaced,
+        collections: state.collections,
+        loading: false,
+      );
+      await _persist(replaced);
+      SyncTrigger.markDirty(const {SyncTrigger.favorites});
+      AppLog.info('favorites', '失效收藏已转在线激活: ${current.title}');
+      current = activated;
+    }
+    final items = state.entries.map((e) => e.toQueueItem()).toList();
+    final startAt = state.entries.indexWhere((e) => e.path == current.path);
+    await _ref
+        .read(playerProvider.notifier)
+        .playQueue(items, startIndex: startAt < 0 ? 0 : startAt);
+    return true;
+  }
+
+  /// 失效本地条目转在线：插件搜索「曲名 歌手」，标题归一化全等才采纳
+  ///（防张冠李戴），按插件顺序取首个命中。返回在线形态条目；无插件/
+  /// 未命中/异常返回 null。
+  Future<FavoriteEntry?> _activateStaleViaPlugin(FavoriteEntry entry) async {
+    try {
+      final manager = _ref.read(pluginManagerProvider);
+      if (!manager.sources.any((s) => s.enabled)) return null;
+      final engine = await _ref.read(pluginEngineProvider.future);
+      final service = PluginSearchService(engine, manager.sources);
+      final keyword = entry.artist.trim().isEmpty
+          ? entry.title
+          : '${entry.title} ${entry.artist}';
+      final all = await service.searchAll(keyword, limit: 10);
+      String norm(String s) => s.trim().toLowerCase();
+      final title = norm(entry.title);
+      for (final (source, items) in all) {
+        for (final r in items) {
+          if (norm(r.name) != title) continue;
+          final qi = service.toQueueItem(source, r);
+          return FavoriteEntry(
+            path: qi.path,
+            title: entry.title,
+            artist: entry.artist,
+            album: qi.album.isNotEmpty ? qi.album : entry.album,
+            durationMs: qi.durationMs > 0 ? qi.durationMs : entry.durationMs,
+            onlineSongJson: qi.onlineSongJson,
+            onlineQuality: qi.onlineQuality,
+            coverUrl: qi.coverUrl ?? entry.coverUrl,
+            source: qi.source,
+            onlineInfoJson: qi.onlineInfoJson,
+            addedAt: entry.addedAt,
+          );
+        }
+      }
+    } catch (e) {
+      AppLog.warn('favorites', '失效收藏插件转在线失败: $e');
+    }
+    return null;
   }
 }
 

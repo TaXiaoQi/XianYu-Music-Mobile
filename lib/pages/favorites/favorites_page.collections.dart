@@ -151,7 +151,10 @@ class _FavoriteTile extends ConsumerWidget {
   });
 
   final FavoriteEntry entry;
-  final VoidCallback onPlay;
+
+  /// 异步点播（失效条目插件转在线在 notifier 内完成），false 表示
+  /// 失效且无插件可替代，由调用方提示
+  final Future<void> Function() onPlay;
   final VoidCallback onRemove;
 
   @override
@@ -169,7 +172,7 @@ class _FavoriteTile extends ConsumerWidget {
         networkUrl: entry.coverUrl,
         radius: m.songRadius,
       );
-      if (ok) onPlay();
+      if (ok) await onPlay();
     }
 
     final g = songRowPlay(ref, onPlay: play);
@@ -180,7 +183,10 @@ class _FavoriteTile extends ConsumerWidget {
           onPlay: play,
         );
     return g.wrap(
-      CoverRow(
+      // 失效条目整行标灰（QQ 音乐同款），仍可点按尝试插件转在线/长按操作
+      Opacity(
+        opacity: entry.stale ? 0.45 : 1.0,
+        child: CoverRow(
         cover: Builder(
           builder: (c) {
             coverCtx = c;
@@ -239,8 +245,10 @@ class _FavoriteTile extends ConsumerWidget {
                   ? _fmtDuration(entry.durationMs)
                   : null,
               fontSize: m.subtitleSize,
+              stale: entry.stale,
             ),
           ],
+        ),
         ),
       ),
     );
