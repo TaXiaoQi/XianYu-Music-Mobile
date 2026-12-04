@@ -6,6 +6,8 @@
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
+	<key>CFBundleDisplayName</key>
+	<string>$(APP_DISPLAY_NAME)</string>
 	<key>CFBundleDocumentTypes</key>
 	<array>
 		<dict>
@@ -20,12 +22,6 @@
 				<string>com.netscape.javascript-source</string>
 			</array>
 		</dict>
-		<!-- 音频文件关联：文件 App「分享/用其他 App 打开」菜单出现本应用。
-		     格式清单与桌面端文件关联对齐（audioFileAssociations.ts /
-		     file_assoc.rs AUDIO_EXTENSIONS），另含 Android 端已注册的 opus。
-		     mp3/m4a/wav/aiff/aac 由 public.audio 伞类型覆盖，mp4 走
-		     public.mpeg-4；flac/ogg/opus/m4b 系统未稳定内置 UTI，
-		     经 UTImportedTypeDeclarations 补声明。 -->
 		<dict>
 			<key>CFBundleTypeName</key>
 			<string>Audio</string>
@@ -44,102 +40,6 @@
 			</array>
 		</dict>
 	</array>
-	<!-- 补声明系统未内置的音频 UTI（imported 声明不抢占系统定义，
-	     系统已有同名 UTI 时自动忽略，幂等安全）。 -->
-	<key>UTImportedTypeDeclarations</key>
-	<array>
-		<dict>
-			<key>UTTypeIdentifier</key>
-			<string>org.xiph.flac</string>
-			<key>UTTypeDescription</key>
-			<string>FLAC Audio</string>
-			<key>UTTypeConformsTo</key>
-			<array>
-				<string>public.audio</string>
-			</array>
-			<key>UTTypeTagSpecification</key>
-			<dict>
-				<key>public.filename-extension</key>
-				<array>
-					<string>flac</string>
-				</array>
-				<key>public.mime-type</key>
-				<array>
-					<string>audio/flac</string>
-					<string>application/flac</string>
-				</array>
-			</dict>
-		</dict>
-		<dict>
-			<key>UTTypeIdentifier</key>
-			<string>org.xiph.ogg</string>
-			<key>UTTypeDescription</key>
-			<string>Ogg Audio</string>
-			<key>UTTypeConformsTo</key>
-			<array>
-				<string>public.audio</string>
-			</array>
-			<key>UTTypeTagSpecification</key>
-			<dict>
-				<key>public.filename-extension</key>
-				<array>
-					<string>ogg</string>
-					<string>oga</string>
-				</array>
-				<key>public.mime-type</key>
-				<array>
-					<string>audio/ogg</string>
-					<string>application/ogg</string>
-				</array>
-			</dict>
-		</dict>
-		<dict>
-			<key>UTTypeIdentifier</key>
-			<string>org.xiph.opus</string>
-			<key>UTTypeDescription</key>
-			<string>Opus Audio</string>
-			<key>UTTypeConformsTo</key>
-			<array>
-				<string>public.audio</string>
-			</array>
-			<key>UTTypeTagSpecification</key>
-			<dict>
-				<key>public.filename-extension</key>
-				<array>
-					<string>opus</string>
-				</array>
-				<key>public.mime-type</key>
-				<array>
-					<string>audio/opus</string>
-				</array>
-			</dict>
-		</dict>
-		<dict>
-			<key>UTTypeIdentifier</key>
-			<string>cc.xymusic.mobile.m4b</string>
-			<key>UTTypeDescription</key>
-			<string>MPEG-4 Audio Book</string>
-			<key>UTTypeConformsTo</key>
-			<array>
-				<string>public.audio</string>
-			</array>
-			<key>UTTypeTagSpecification</key>
-			<dict>
-				<key>public.filename-extension</key>
-				<array>
-					<string>m4b</string>
-				</array>
-				<key>public.mime-type</key>
-				<array>
-					<string>audio/mp4</string>
-				</array>
-			</dict>
-		</dict>
-	</array>
-	<key>CFBundleDisplayName</key>
-	<!-- 显示名按构建配置注入：Debug=弦予音乐·测试（与 Android debug 包
-	     命名一致，测试/正式包并存互不覆盖），Release=弦予音乐 -->
-	<string>$(APP_DISPLAY_NAME)</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -160,8 +60,6 @@
 	<string>$(FLUTTER_BUILD_NAME)</string>
 	<key>CFBundleSignature</key>
 	<string>????</string>
-	<key>CFBundleVersion</key>
-	<string>$(FLUTTER_BUILD_NUMBER)</string>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>
@@ -174,12 +72,41 @@
 				<string>xianyu</string>
 			</array>
 		</dict>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>CFBundleURLName</key>
+			<string>tencent</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>tencent1905495962</string>
+			</array>
+		</dict>
+	</array>
+	<key>CFBundleVersion</key>
+	<string>$(FLUTTER_BUILD_NUMBER)</string>
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>mqq</string>
+		<string>mqqapi</string>
+		<string>tim</string>
+		<string>mqqopensdknopasteboard</string>
+		<string>mqqopensdknopasteboardios16</string>
+		<string>mqqopensdkapiV2</string>
+		<string>mqqgamebindinggroup</string>
+		<string>mqqopensdkavatar</string>
+		<string>mqqopensdkfriend</string>
+		<string>mqqopensdklaunchminiapp</string>
+		<string>mqzone</string>
+		<string>tencentapi.qq.reqContent</string>
+		<string>tencentapi.qzone.reqContent</string>
+		<string>mqqthirdappgroup</string>
+		<string>mqqopensdkminiapp</string>
 	</array>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
-	<!-- ATS 全局豁免：音源/插件直链来自第三方 CDN，普遍为 http 明文，
-	     无法穷举白名单域名（Apple Music 风格播放器的通行做法）。
-	     上架审核备注需说明「音频流媒体播放需要加载第三方 http 音源」。 -->
+	<key>LSSupportsOpeningDocumentsInPlace</key>
+	<true/>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsArbitraryLoads</key>
@@ -195,23 +122,14 @@
 	<string>用于听歌识曲的录音辅助功能</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>用于选择图片设置头像与背景壁纸</string>
-	<key>UIBackgroundModes</key>
-	<array>
-		<string>audio</string>
-	</array>
 	<key>NSSupportsLiveActivities</key>
 	<true/>
 	<key>NSSupportsLiveActivitiesFrequentUpdates</key>
 	<true/>
-	<!-- Handoff / Spotlight 接续支持的 NSUserActivity 类型 -->
 	<key>NSUserActivityTypes</key>
 	<array>
 		<string>cc.xymusic.mobile.playback</string>
 	</array>
-	<key>UIFileSharingEnabled</key>
-	<true/>
-	<key>LSSupportsOpeningDocumentsInPlace</key>
-	<true/>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
@@ -235,6 +153,12 @@
 	</dict>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>audio</string>
+	</array>
+	<key>UIFileSharingEnabled</key>
+	<true/>
 	<key>UILaunchStoryboardName</key>
 	<string>LaunchScreen</string>
 	<key>UIMainStoryboardFile</key>
@@ -251,6 +175,96 @@
 		<string>UIInterfaceOrientationPortraitUpsideDown</string>
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
+	</array>
+	<key>UTImportedTypeDeclarations</key>
+	<array>
+		<dict>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.audio</string>
+			</array>
+			<key>UTTypeDescription</key>
+			<string>FLAC Audio</string>
+			<key>UTTypeIdentifier</key>
+			<string>org.xiph.flac</string>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array>
+					<string>flac</string>
+				</array>
+				<key>public.mime-type</key>
+				<array>
+					<string>audio/flac</string>
+					<string>application/flac</string>
+				</array>
+			</dict>
+		</dict>
+		<dict>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.audio</string>
+			</array>
+			<key>UTTypeDescription</key>
+			<string>Ogg Audio</string>
+			<key>UTTypeIdentifier</key>
+			<string>org.xiph.ogg</string>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array>
+					<string>ogg</string>
+					<string>oga</string>
+				</array>
+				<key>public.mime-type</key>
+				<array>
+					<string>audio/ogg</string>
+					<string>application/ogg</string>
+				</array>
+			</dict>
+		</dict>
+		<dict>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.audio</string>
+			</array>
+			<key>UTTypeDescription</key>
+			<string>Opus Audio</string>
+			<key>UTTypeIdentifier</key>
+			<string>org.xiph.opus</string>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array>
+					<string>opus</string>
+				</array>
+				<key>public.mime-type</key>
+				<array>
+					<string>audio/opus</string>
+				</array>
+			</dict>
+		</dict>
+		<dict>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.audio</string>
+			</array>
+			<key>UTTypeDescription</key>
+			<string>MPEG-4 Audio Book</string>
+			<key>UTTypeIdentifier</key>
+			<string>cc.xymusic.mobile.m4b</string>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array>
+					<string>m4b</string>
+				</array>
+				<key>public.mime-type</key>
+				<array>
+					<string>audio/mp4</string>
+				</array>
+			</dict>
+		</dict>
 	</array>
 </dict>
 </plist>
