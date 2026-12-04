@@ -1,28 +1,57 @@
 PODS:
+  - audio_service (0.0.1):
+    - Flutter
   - Flutter (1.0.0)
+  - FMDB (2.7.12):
+    - FMDB/standard (= 2.7.12)
+  - FMDB/Core (2.7.12)
+  - FMDB/standard (2.7.12):
+    - FMDB/Core
+  - sqflite (0.0.2):
+    - Flutter
+    - FMDB (>= 2.7.5)
   - tencent_kit (6.2.0):
     - Flutter
     - tencent_kit/vendor (= 6.2.0)
   - tencent_kit/vendor (6.2.0):
     - Flutter
+  - webview_flutter_wkwebview (0.0.1):
+    - Flutter
   - xianyu_core (0.1.0)
 
 DEPENDENCIES:
+  - audio_service (from `.symlinks/plugins/audio_service/ios`)
   - Flutter (from `Flutter`)
+  - sqflite (from `.symlinks/plugins/sqflite/ios`)
   - tencent_kit (from `.symlinks/plugins/tencent_kit/ios`)
+  - webview_flutter_wkwebview (from `.symlinks/plugins/webview_flutter_wkwebview/ios`)
   - xianyu_core (from `./`)
 
+SPEC REPOS:
+  trunk:
+    - FMDB
+
 EXTERNAL SOURCES:
+  audio_service:
+    :path: ".symlinks/plugins/audio_service/ios"
   Flutter:
     :path: Flutter
+  sqflite:
+    :path: ".symlinks/plugins/sqflite/ios"
   tencent_kit:
     :path: ".symlinks/plugins/tencent_kit/ios"
+  webview_flutter_wkwebview:
+    :path: ".symlinks/plugins/webview_flutter_wkwebview/ios"
   xianyu_core:
     :path: "./"
 
 SPEC CHECKSUMS:
-  Flutter: 71a624a5bc0c04062bf19101d501e466baf2fb47
+  audio_service: 2023a4a1bdb2fd1443e7b00bdbdb1baa321525db
+  Flutter: cabc95a1d2626b1b06e7179b784ebcf0c0cde467
+  FMDB: 728731dd336af3936ce00f91d9d8495f5718a0e6
+  sqflite: 954affaf2567c73cda074440299a625e3b2cbf8a
   tencent_kit: 1f5539145fa8eda244fb9528ec8a8e31d69dc7b0
+  webview_flutter_wkwebview: daa94b5ed120e19439eb7f797649768d6360ebdd
   xianyu_core: 362c8d39d773f7469adb61b6f9c7d7bf23bfef16
 
 PODFILE CHECKSUM: 0effe53af957080924baf183b1b9b3c9c86c35e3
