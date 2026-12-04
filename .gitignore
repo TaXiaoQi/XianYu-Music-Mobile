@@ -116,6 +116,9 @@ third_party/*/ohos/build/
 /ohos/entry/libs/
 /ohos/entry/src/main/resources/rawfile/
 
+# DevEco 6 本机签名材料（证书/p12/profile + 加密密码，机器绑定，永不入 git）
+/ohos/.sign/
+
 # fork 依赖自带的示例工程（仅上游参考用，不入库）
 /third_party/just_audio/example/
 
