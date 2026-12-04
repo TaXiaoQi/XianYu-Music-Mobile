@@ -55,6 +55,16 @@ case "$cmd" in
     if [ "$sub" = "app" ]; then
       exec "$PROJ/scripts/ohos/build-ohos.sh" --app-pack "$@"
     fi
+    # --- flutter build apk：安卓正式包（对齐 hap/app/ios 裸命令即正式构建，
+    #     混淆与归档由 gradle 层 extra-gen-snapshot-options + archiveReleaseApk 完成） ---
+    if [ "$sub" = "apk" ]; then
+      mode=(--release)
+      for a in "$@"; do
+        case "$a" in --debug|--profile) mode=();; esac
+      done
+      restore_android_state
+      exec "$REAL_FLUTTER" build apk "${mode[@]}" "$@"
+    fi
     if [ "$sub" != "ios" ]; then
       restore_android_state
       exec "$REAL_FLUTTER" build ${sub:+"$sub"} "$@"
