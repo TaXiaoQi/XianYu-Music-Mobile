@@ -5,12 +5,51 @@
 // 密钥 32B base64 存 SecureStore；手表是密钥唯一授予方（授予仅限
 // 用户手动发起），手机端只采纳 grant、从不生成。
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
 import 'package:crypto/crypto.dart';
 
 import '../core/secure_store.dart';
+
+/// 单条传输通道（蓝牙 SPP / 云端中继 WS）各自的鉴权会话状态。
+///
+/// 两条通道的握手完全独立：蓝牙断连/重连只允许作废蓝牙侧会话，
+/// 绝不能连带清掉云端中继已通过的鉴权——否则手机 BT 连接事件一抖，
+/// 云链路的业务帧（腕表控制命令）会被「未鉴权丢弃」，而状态推送仍在
+/// 云链路上正常下发，表现为「表上能看、控不了」。
+class LinkChannelAuth {
+  LinkChannelAuth(this.fromCloud);
+
+  /// true = 云端中继通道会话；false = 蓝牙 SPP 通道会话。
+  final bool fromCloud;
+
+  bool authed = false;
+  String? myNonce;
+  Timer? timer;
+
+  void startTimeout(void Function() onTimeout, Duration timeout) {
+    timer?.cancel();
+    timer = Timer(timeout, () {
+      if (!authed) onTimeout();
+    });
+  }
+
+  void markAuthed() {
+    timer?.cancel();
+    timer = null;
+    myNonce = null;
+    authed = true;
+  }
+
+  void reset() {
+    timer?.cancel();
+    timer = null;
+    authed = false;
+    myNonce = null;
+  }
+}
 
 const String kLinkPairSecretKey = 'link.pairSecret.v1';
 
