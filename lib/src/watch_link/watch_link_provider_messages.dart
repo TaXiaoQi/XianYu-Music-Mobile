@@ -17,7 +17,8 @@ extension WatchLinkControllerMessages on WatchLinkController {
           // 仅告警：旧腕端收不到推迟后的业务推送，需升级腕上端
           AppLog.warn('watch', '腕端协议版本过低（$ver），无法完成应用层鉴权');
         }
-        _resetAuth();
+        // 仅作废本通道会话：蓝牙 hello 不清云端中继已通过的鉴权（反之亦然）
+        _resetAuth(fromCloud: fromCloud);
         if (fromCloud) {
           _cloudWatchName = (msg.payload['name'] as String?) ?? '';
           _send(LinkMessage.hello(
@@ -44,13 +45,13 @@ extension WatchLinkControllerMessages on WatchLinkController {
       case LinkMsgType.bye:
         break;
       case LinkMsgType.cmd:
-        if (!_requireAuthed(msg.type)) break;
+        if (!_requireAuthed(msg.type, fromCloud: fromCloud)) break;
         _onCmd(msg);
       case LinkMsgType.backupFile:
-        if (!_requireAuthed(msg.type)) break;
+        if (!_requireAuthed(msg.type, fromCloud: fromCloud)) break;
         _handleIncomingBackup(msg);
       case LinkMsgType.watchLogFile:
-        if (!_requireAuthed(msg.type)) break;
+        if (!_requireAuthed(msg.type, fromCloud: fromCloud)) break;
         _handleIncomingLog(msg, fromCloud: fromCloud);
       default:
         break;
@@ -59,27 +60,28 @@ extension WatchLinkControllerMessages on WatchLinkController {
 
   // ---- 链路鉴权（HMAC-SHA256 挑战-应答，详见 link_auth.dart） ----
 
-  void _resetAuth() {
-    _authTimer?.cancel();
-    _authTimer = null;
-    _peerAuthed = false;
-    _myAuthNonce = null;
+  /// 只作废指定通道的鉴权会话；`fromCloud=false`（蓝牙）绝不影响云端中继会话。
+  void _resetAuth({bool fromCloud = false}) {
+    (fromCloud ? _cloudAuth : _btAuth).reset();
   }
 
-  bool _requireAuthed(int type) {
-    if (_peerAuthed) return true;
-    AppLog.debug('watch', '未鉴权丢弃业务帧: 0x${type.toRadixString(16)}');
+  bool _requireAuthed(int type, {required bool fromCloud}) {
+    final auth = fromCloud ? _cloudAuth : _btAuth;
+    if (auth.authed) return true;
+    AppLog.debug(
+      'watch',
+      '未鉴权丢弃业务帧[${fromCloud ? "cloud" : "bt"}]: 0x${type.toRadixString(16)}',
+    );
     return false;
   }
 
   /// 回完 hello 后发起己方质询（有密钥才发）；业务推送推迟到鉴权通过。
   Future<void> _startAuth({required bool fromCloud}) async {
-    _authTimer?.cancel();
-    _authTimer = Timer(kLinkAuthTimeout, () {
-      if (!_peerAuthed) {
-        AppLog.warn('watch', '链路鉴权未在超时内完成（腕端版本过低或链路异常）');
-      }
-    });
+    final auth = fromCloud ? _cloudAuth : _btAuth;
+    auth.startTimeout(() {
+      AppLog.warn('watch',
+          '链路鉴权未在超时内完成[${fromCloud ? "cloud" : "bt"}]（腕端版本过低或链路异常）');
+    }, kLinkAuthTimeout);
     if (_pairSecret == null) {
       try {
         _pairSecret = await readPairSecret();
@@ -91,7 +93,7 @@ extension WatchLinkControllerMessages on WatchLinkController {
     final secret = _pairSecret;
     if (secret == null) return;
     final nonce = randomNonceHex();
-    _myAuthNonce = nonce;
+    auth.myNonce = nonce;
     _send(LinkMessage.authChallenge(nonce: nonce), cloud: fromCloud);
   }
 
@@ -99,6 +101,7 @@ extension WatchLinkControllerMessages on WatchLinkController {
     LinkMessage msg, {
     required bool fromCloud,
   }) async {
+    final auth = fromCloud ? _cloudAuth : _btAuth;
     final nonce = msg.payload['nonce'] as String? ?? '';
     if (nonce.isEmpty) return;
     final grant = msg.payload['grant'] as String?;
@@ -134,13 +137,14 @@ extension WatchLinkControllerMessages on WatchLinkController {
     ), cloud: fromCloud);
     // 反向质询：验证手表确实持有同一密钥
     final myNonce = randomNonceHex();
-    _myAuthNonce = myNonce;
+    auth.myNonce = myNonce;
     _send(LinkMessage.authChallenge(nonce: myNonce), cloud: fromCloud);
   }
 
   void _onAuthProof(LinkMessage msg, {required bool fromCloud}) {
+    final auth = fromCloud ? _cloudAuth : _btAuth;
     final proof = msg.payload['proof'] as String? ?? '';
-    final nonce = _myAuthNonce;
+    final nonce = auth.myNonce;
     final secret = _pairSecret;
     if (nonce == null || secret == null) return;
     if (!verifyAuthProof(
@@ -148,7 +152,7 @@ extension WatchLinkControllerMessages on WatchLinkController {
       secretBase64: secret,
       proofHex: proof,
     )) {
-      AppLog.warn('watch', '腕端配对密钥校验失败，忽略本次鉴权');
+      AppLog.warn('watch', '腕端配对密钥校验失败[${fromCloud ? "cloud" : "bt"}]，忽略本次鉴权');
       return;
     }
     _onAuthed(fromCloud: fromCloud);
@@ -156,11 +160,8 @@ extension WatchLinkControllerMessages on WatchLinkController {
 
   /// 鉴权通过：补发握手期推迟的业务推送（与旧 hello 直推时序等价）。
   void _onAuthed({required bool fromCloud}) {
-    _authTimer?.cancel();
-    _authTimer = null;
-    _myAuthNonce = null;
-    _peerAuthed = true;
-    AppLog.debug('watch', '链路鉴权通过');
+    (fromCloud ? _cloudAuth : _btAuth).markAuthed();
+    AppLog.debug('watch', '链路鉴权通过[${fromCloud ? "cloud" : "bt"}]');
     if (fromCloud) {
       _pushSnapshot(cloud: true);
       _sendEffects();

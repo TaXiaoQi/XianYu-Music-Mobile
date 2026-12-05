@@ -84,11 +84,12 @@ class WatchLinkController {
   Future<void>? _askInFlight;
 
   // ---- 链路鉴权（HMAC 挑战-应答；手表为密钥授予方，手机只采纳） ----
+  // 蓝牙与云端中继两条通道各自持有独立会话：蓝牙连接事件只作废蓝牙侧，
+  // 云端中继已通过的鉴权不受影响（否则腕表命令在云链路上被未鉴权丢弃）。
 
-  bool _peerAuthed = false;
-  String? _myAuthNonce;
+  final LinkChannelAuth _btAuth = LinkChannelAuth(false);
+  final LinkChannelAuth _cloudAuth = LinkChannelAuth(true);
   String? _pairSecret;
-  Timer? _authTimer;
 
   bool _backupDialogActive = false;
 
@@ -166,7 +167,8 @@ class WatchLinkController {
     beforePlayGate = null;
     _fxPushTimer?.cancel();
     _mvPushTimer?.cancel();
-    _authTimer?.cancel();
+    _btAuth.reset();
+    _cloudAuth.reset();
     for (final s in _subs) {
       s.cancel();
     }
