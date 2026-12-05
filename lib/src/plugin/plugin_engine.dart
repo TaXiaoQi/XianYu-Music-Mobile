@@ -486,7 +486,7 @@ class PluginEngine {
     Set<String> declaredKeys,
   ) =>
       _pluginMusicFreeQualityCandidates(preferred, fallback, declaredKeys);
-  static List<String> _musicFreeNativeCandidates(
+  static Future<List<String>> _musicFreeNativeCandidates(
     String preferred,
     String fallback,
     Set<String> declaredKeys,
@@ -564,7 +564,7 @@ class PluginEngine {
 
     if (unsupportedQuality) {
       final tried = tryQs.toSet();
-      for (final q in _musicFreeNativeCandidates(preferred, fallback, declaredKeys)) {
+      for (final q in await _musicFreeNativeCandidates(preferred, fallback, declaredKeys)) {
         if (tried.contains(q)) continue;
         try {
           final response =

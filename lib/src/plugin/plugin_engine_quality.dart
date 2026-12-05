@@ -119,7 +119,7 @@ List<String> _pluginMusicFreeQualityCandidates(
   return order;
 }
 
-List<String> _pluginMusicFreeNativeCandidates(
+List<String> _pluginMusicFreeNativeCandidatesDart(
   String preferred,
   String fallback,
   Set<String> declaredKeys,
@@ -167,3 +167,41 @@ List<String> _pluginMusicFreeNativeCandidates(
 
 /// Baka legacy 音质降级映射（数据源：Rust baka_to_mf_quality 缓存）。
 String? pluginBakaLegacyQuality(String q) => pluginQualityBakaLegacy[q];
+
+// ==================== mf 原生音质候选：Rust Core 优先（缓存模式） ====================
+// 数据源 Core music::quality::mf_native_candidates（c91c401，无损后插 super、
+// 声明键归一过滤）；Rust 不可用或失败时回退 [_pluginMusicFreeNativeCandidatesDart]。
+
+/// 缓存：键 `preferred|policy|declaredKeys 排序拼接`，值为 Rust 结果。
+final Map<String, List<String>> _mfNativeCandidatesCache = {};
+
+/// Rust 桥失败记账：命中后本进程内不再重试（静默走 Dart fallback）。
+bool _mfNativeCandidatesRustFailed = false;
+
+/// mf 原生音质尝试序列（Core 优先 + 按入参缓存，失败回退 Dart 实现）。
+Future<List<String>> _pluginMusicFreeNativeCandidates(
+  String preferred,
+  String fallback,
+  Set<String> declaredKeys,
+) async {
+  final sortedKeys = declaredKeys.toList()..sort();
+  final cacheKey =
+      '$preferred|$fallback|${sortedKeys.join('\u0000')}';
+  final cached = _mfNativeCandidatesCache[cacheKey];
+  if (cached != null) return cached;
+  if (!_mfNativeCandidatesRustFailed) {
+    try {
+      final rustResult = await frb.mfNativeCandidates(
+        preferred: preferred,
+        policy: fallback,
+        declaredKeys: sortedKeys,
+      );
+      if (rustResult.isNotEmpty) {
+        return _mfNativeCandidatesCache[cacheKey] = List.unmodifiable(rustResult);
+      }
+    } catch (_) {
+      _mfNativeCandidatesRustFailed = true;
+    }
+  }
+  return _pluginMusicFreeNativeCandidatesDart(preferred, fallback, declaredKeys);
+}
