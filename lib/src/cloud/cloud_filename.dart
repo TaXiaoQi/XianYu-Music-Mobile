@@ -1,6 +1,11 @@
 // 网盘音频文件名解析（与桌面端 src/services/cloud/cloudFilename.ts 同构）：
 // 「歌手 - 歌名.flac」「歌名 (FLAC).mp3」等常见命名 → {artist, title}。
 // 解析仅供展示与日推候选匹配，不参与播放（播放用 CloudFile 原始数据）。
+//
+// 拆分核心已单点到 Rust core（cloud::cloud_filename::cloud_split_filename），
+// parseCloudFileName Core 优先；native 库未加载时回退下方同语义 Dart 实现。
+
+import '../rust/api.dart' as rust;
 
 const _kAudioExts = <String>[
   'mp3',
@@ -74,6 +79,12 @@ class CloudNameParts {
 /// 并回歌手。单段整体作歌名。歌名段剥离前导曲目序号，歌手段剔除
 /// feat 合作标注括号、纯数字段不算歌手（声影同款）。
 CloudNameParts parseCloudFileName(String raw) {
+  try {
+    final p = rust.cloudSplitFilename(name: raw);
+    return CloudNameParts(title: p.title, artist: p.artist);
+  } catch (_) {
+    // native 库未加载：走本地 fallback
+  }
   final name = cleanCloudFileName(raw).replaceFirst(_kLeadingIndex, '').trim();
   if (name.isEmpty) return CloudNameParts(title: raw);
   List<String> segments;

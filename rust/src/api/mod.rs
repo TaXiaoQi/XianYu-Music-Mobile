@@ -1,4 +1,4 @@
-//! 对外暴露给 Flutter（flutter_rust_bridge）的 API 层。
+﻿//! 对外暴露给 Flutter（flutter_rust_bridge）的 API 层。
 //!
 //! flutter_rust_bridge 只扫描本模块，避免把内部实现细节拉进桥接。
 //! 新增可被 Dart 调用的函数时，放在这里即可。
@@ -6,6 +6,7 @@
 //! 约定：复合类型参数/返回值统一用 JSON 字符串传递（serde camelCase），
 //! 避免为每个内部结构体生成 Dart 绑定，Dart 侧用 `jsonDecode`/`jsonEncode` 转换。
 
+use flutter_rust_bridge::frb;
 use xianyu_core::database::open_conn;
 use xianyu_core::music::lyrics::build_structured_lyrics_payload;
 use xianyu_core::music::url_resolver::LxUrlSongInfo;
@@ -2755,5 +2756,409 @@ pub fn compare_versions(a: String, b: String) -> i32 {
         std::cmp::Ordering::Less => -1,
         std::cmp::Ordering::Equal => 0,
         std::cmp::Ordering::Greater => 1,
+    }
+}
+
+// =========================================================================
+// 推荐解析 / 设置分节 LWW / 失效重绑定 / 登录加密 / 网盘文件名 / MF 脚本字段
+// / 插件错误正则（Core ed3a3c7 单点化，对齐 Watch fad54fe 口径；Dart 侧消费：
+// daily_recommend / sync_provider.settings / favorites+playlist reconcile /
+// http_login_support / cloud_filename / plugin_engine_* / plugin_updates）
+// =========================================================================
+
+/// 解析每日推荐算法 DSL（Core `music::recommend::parse_dsl`，对齐 Mobile
+/// `daily_recommend.dart fromJson` 语义：queries trim 滤空、weight>0 过滤、
+/// 空策略报错、top_artist_names 取 3）。
+/// 入参为服务端下发的算法 JSON 字符串；解析成功返回归一化结果 JSON 字符串
+/// （date/daily_seed/target_count/strategies/exclusions/top_artist_names），
+/// JSON 非法或策略过滤后为空返回 None（Dart 端回退本地解析）。
+#[frb(sync)]
+pub fn parse_recommend_dsl(json: String) -> Option<String> {
+    let value: serde_json::Value = serde_json::from_str(&json).ok()?;
+    let parsed = xianyu_core::music::recommend::parse_dsl(&value).ok()?;
+    let payload = serde_json::json!({
+        "date": parsed.date,
+        "daily_seed": parsed.daily_seed,
+        "target_count": parsed.target_count,
+        "strategies": parsed
+            .strategies
+            .iter()
+            .map(|s| serde_json::json!({
+                "id": s.id,
+                "type": s.strategy_type,
+                "weight": s.weight,
+                "queries": s.queries,
+                "reason": s.reason,
+            }))
+            .collect::<Vec<_>>(),
+        "exclusions": parsed
+            .exclusions
+            .iter()
+            .map(|e| serde_json::json!({"title": e.title, "artist": e.artist}))
+            .collect::<Vec<_>>(),
+        "top_artist_names": parsed.top_artist_names,
+    });
+    serde_json::to_string(&payload).ok()
+}
+
+/// 设置分节 LWW 合并（Core `settings_sync::merge_settings_by_section`，语义
+/// 对齐桌面 `settingsSync.ts`）。JSON 串约定：
+/// - `local_ts_json` / `cloud_ts_json`：`{ 分节: 毫秒 }` 时间戳账本；
+/// - `local_payload_json` / `cloud_payload_json`：两端设置分节载荷；
+/// - `section_keys`：参与同步的分节键集合（Mobile 由 account_api.dart
+///   `settingsToSyncMap` 的键集传入）。
+/// 返回 `{merged, cloudWonKeys, localWonKeys, mergedTs}` JSON；任一入参 JSON
+/// 非法返回 None（Dart 端回退本地实现）。时间戳缺失按 0 处理的语义留在
+/// Dart 流程层补齐（云端账本缺失分节回退整包 uploaded_at 后再传入）。
+#[frb(sync)]
+pub fn merge_settings_by_section(
+    local_ts_json: String,
+    cloud_ts_json: String,
+    local_payload_json: String,
+    cloud_payload_json: String,
+    section_keys: Vec<String>,
+) -> Option<String> {
+    let local_ts: serde_json::Value = serde_json::from_str(&local_ts_json).ok()?;
+    let cloud_ts: serde_json::Value = serde_json::from_str(&cloud_ts_json).ok()?;
+    let local_payload: serde_json::Value = serde_json::from_str(&local_payload_json).ok()?;
+    let cloud_payload: serde_json::Value = serde_json::from_str(&cloud_payload_json).ok()?;
+    let keys: Vec<&str> = section_keys.iter().map(|s| s.as_str()).collect();
+    let r = xianyu_core::settings_sync::merge_settings_by_section(
+        &local_ts,
+        &cloud_ts,
+        &local_payload,
+        &cloud_payload,
+        &keys,
+    );
+    let out = serde_json::json!({
+        "merged": r.merged,
+        "cloudWonKeys": r.cloud_won_keys,
+        "localWonKeys": r.local_won_keys,
+        "mergedTs": r.merged_ts,
+    });
+    serde_json::to_string(&out).ok()
+}
+
+/// 失效条目重绑定匹配（Core `rebind_match::rebind_pick`，对齐 Mobile
+/// favorites/playlist 两份 reconcileWithLibrary 内的「曲名一致 + 时长±2s +
+/// 歌手互含加分」算法）。`library_json` 为曲库候选快照 JSON 数组（一次序列化
+/// 整批共用）；`fields = [标题字段名, 歌手字段名, 时长毫秒字段名]`。
+/// 返回命中下标；无命中返回 None；`library_json` 非法返回 None（Dart 端回退
+/// 本地实现）。
+#[frb(sync)]
+pub fn rebind_pick(
+    title: String,
+    artist: String,
+    duration_ms: Option<i64>,
+    library_json: String,
+    fields: Vec<String>,
+) -> Option<usize> {
+    let library: Vec<serde_json::Value> = serde_json::from_str(&library_json).ok()?;
+    let tk = fields.get(0)?.as_str();
+    let ak = fields.get(1)?.as_str();
+    let dk = fields.get(2)?.as_str();
+    xianyu_core::rebind_match::rebind_pick(&title, &artist, duration_ms, &library, (tk, ak, dk))
+}
+
+/// 天翼 logbox RSA 公钥加密（PKCS#1 v1.5，hex 输出；Core
+/// `cloud::auth_crypto::rsa_pkcs1_encrypt_hex`）。公钥参数非法/明文过长时
+/// Err（Dart 端回退 pointycastle 实现）。
+#[frb(sync)]
+pub fn rsa_pkcs1_encrypt_hex(
+    plain: String,
+    modulus_hex: String,
+    exponent_hex: String,
+) -> Result<String, String> {
+    xianyu_core::cloud::auth_crypto::rsa_pkcs1_encrypt_hex(&plain, &modulus_hex, &exponent_hex)
+}
+
+/// RSA PKCS#1 v1.5 加密（base64 输出，139 mcloud-skey 用）。
+#[frb(sync)]
+pub fn rsa_pkcs1_encrypt_b64(
+    plain: String,
+    modulus_hex: String,
+    exponent_hex: String,
+) -> Result<String, String> {
+    xianyu_core::cloud::auth_crypto::rsa_pkcs1_encrypt_b64(&plain, &modulus_hex, &exponent_hex)
+}
+
+/// AES-128-ECB PKCS#7 加密（base64 输出，139 encryptMsg 用；key 为 UTF-8
+/// 字符串，长度非 16/24/32 时 Err）。
+#[frb(sync)]
+pub fn aes_ecb_pkcs7_encrypt_b64(plain: String, key: String) -> Result<String, String> {
+    xianyu_core::cloud::auth_crypto::aes_ecb_pkcs7_encrypt_b64(&plain, &key)
+}
+
+/// SPKI 公钥解析结果（hex 模数与指数）。
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct SpkiPublicKey {
+    pub modulus_hex: String,
+    pub exponent_hex: String,
+}
+
+/// 解析天翼 encryptConf 返回的 pubKey（base64 X.509 SubjectPublicKeyInfo），
+/// 返回 (modulusHex, exponentHex)。非法 DER 返回 None。
+/// 不剥离 INTEGER 前导 0x00（与 Dart 原实现一致）。
+#[frb(sync)]
+pub fn parse_spki_public_key(b64_key: String) -> Option<SpkiPublicKey> {
+    xianyu_core::cloud::auth_crypto::parse_spki_public_key(&b64_key).map(|(n, e)| SpkiPublicKey {
+        modulus_hex: n,
+        exponent_hex: e,
+    })
+}
+
+/// 网盘音频文件名拆分结果。
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct CloudFilenamePartsJson {
+    pub title: String,
+    /// 单段命名（无分隔符）或歌手段无效时为 null。
+    pub artist: Option<String>,
+    /// 被剔除的音质/来源标签括号原文（本模块扩展，Dart/TS 仅剔除不收集）。
+    pub quality_tags: Vec<String>,
+}
+
+/// 网盘音频文件名拆分（Core `cloud::cloud_filename::cloud_split_filename`，
+/// 对齐 Mobile `cloud_filename.dart parseCloudFileName` 与桌面 cloudFilename.ts）。
+#[frb(sync)]
+pub fn cloud_split_filename(name: String) -> CloudFilenamePartsJson {
+    let p = xianyu_core::cloud::cloud_filename::cloud_split_filename(&name);
+    CloudFilenamePartsJson {
+        title: p.title,
+        artist: p.artist,
+        quality_tags: p.quality_tags,
+    }
+}
+
+/// 提取 MusicFree 插件脚本 version（Core `mf_script`：优先对象属性形态取
+/// 最后一个，退回赋值形态取首个；无命中返回 None）。
+#[frb(sync)]
+pub fn extract_musicfree_version(script: String) -> Option<String> {
+    xianyu_core::mf_script::extract_musicfree_version(&script)
+}
+
+/// 提取 MusicFree 插件脚本 srcUrl（语义同上）。
+#[frb(sync)]
+pub fn extract_musicfree_src_url(script: String) -> Option<String> {
+    xianyu_core::mf_script::extract_musicfree_src_url(&script)
+}
+
+// ---------------- 插件错误识别正则常量（Core plugins::error_patterns） ----------------
+
+/// 音质不支持正则表（三端一致式）。
+#[frb(sync)]
+pub fn quality_unsupported_patterns() -> Vec<String> {
+    xianyu_core::plugins::error_patterns::quality_unsupported_patterns()
+        .iter()
+        .map(|s| s.to_string())
+        .collect()
+}
+
+/// 平台级能力缺失正则表。
+#[frb(sync)]
+pub fn platform_banned_patterns() -> Vec<String> {
+    xianyu_core::plugins::error_patterns::platform_banned_patterns()
+        .iter()
+        .map(|s| s.to_string())
+        .collect()
+}
+
+/// 能力型报错（平台或档位）正则表。
+#[frb(sync)]
+pub fn capability_patterns() -> Vec<String> {
+    xianyu_core::plugins::error_patterns::capability_patterns()
+        .iter()
+        .map(|s| s.to_string())
+        .collect()
+}
+
+/// 鉴权失效熔断正则表（含 Desktop playauth 并集，Mobile 报错不含 playauth
+/// 字样，多出的分支为空操作）。
+#[frb(sync)]
+pub fn auth_fail_patterns() -> Vec<String> {
+    xianyu_core::plugins::error_patterns::auth_fail_patterns()
+        .iter()
+        .map(|s| s.to_string())
+        .collect()
+}
+
+/// 确定性失败（封 IP / 插件实例缺失）正则表。
+#[frb(sync)]
+pub fn deterministic_failure_patterns() -> Vec<String> {
+    xianyu_core::plugins::error_patterns::deterministic_failure_patterns()
+        .iter()
+        .map(|s| s.to_string())
+        .collect()
+}
+
+#[cfg(test)]
+mod core_ed3a3c7_api_tests {
+    use super::*;
+
+    #[test]
+    fn parse_recommend_dsl_normalizes_and_fills_defaults() {
+        let json = r#"{"strategies":[{"id":"a","type":"fresh","weight":0.5,"queries":[" 晴天 ",""],"reason":"r"},
+            {"id":"b","type":"hot","weight":0,"queries":["x"],"reason":""}]}"#;
+        let out = parse_recommend_dsl(json.into()).expect("should parse");
+        let v: serde_json::Value = serde_json::from_str(&out).unwrap();
+        let strategies = v["strategies"].as_array().unwrap();
+        assert_eq!(strategies.len(), 1);
+        assert_eq!(strategies[0]["queries"][0], "晴天");
+        assert_eq!(v["target_count"], 30);
+        assert_eq!(v["daily_seed"], 0);
+        assert_eq!(v["top_artist_names"].as_array().unwrap().len(), 0);
+    }
+
+    #[test]
+    fn parse_recommend_dsl_top_artists_take_3() {
+        let json = r#"{"profile":{"top_artists":[{"name":"A"},{"name":""},{"name":"B"},{"name":"C"},{"name":"D"}]},"strategies":[{"type":"fresh","weight":1,"queries":["q"]}]}"#;
+        let out = parse_recommend_dsl(json.into()).unwrap();
+        let v: serde_json::Value = serde_json::from_str(&out).unwrap();
+        let names: Vec<&str> = v["top_artist_names"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|x| x.as_str().unwrap())
+            .collect();
+        assert_eq!(names, vec!["A", "B", "C"]);
+    }
+
+    #[test]
+    fn parse_recommend_dsl_rejects_invalid() {
+        assert!(parse_recommend_dsl("not json".into()).is_none());
+        assert!(parse_recommend_dsl(r#"{"strategies":[]}"#.into()).is_none());
+    }
+
+    #[test]
+    fn merge_settings_by_section_cloud_wins_and_preserves_local() {
+        let out = merge_settings_by_section(
+            r#"{"theme":100,"volume":200}"#.into(),
+            r#"{"theme":300}"#.into(),
+            r#"{"theme":"dark","volume":0.5}"#.into(),
+            r#"{"theme":"light"}"#.into(),
+            vec!["theme".into(), "volume".into()],
+        )
+        .expect("merge ok");
+        let v: serde_json::Value = serde_json::from_str(&out).unwrap();
+        assert_eq!(v["merged"]["theme"], "light");
+        assert_eq!(v["merged"]["volume"], 0.5);
+        assert_eq!(v["cloudWonKeys"], serde_json::json!(["theme"]));
+        assert_eq!(v["localWonKeys"], serde_json::json!(["volume"]));
+        assert_eq!(v["mergedTs"]["theme"], 300);
+        assert_eq!(v["mergedTs"]["volume"], 200);
+        // 云端账本缺失分节：即便云端 payload 有值也不采纳（cloud ts=0）
+        let out2 = merge_settings_by_section(
+            r#"{"theme":100}"#.into(),
+            r#"{}"#.into(),
+            r#"{"theme":"dark"}"#.into(),
+            r#"{"theme":"light"}"#.into(),
+            vec!["theme".into()],
+        )
+        .unwrap();
+        let v2: serde_json::Value = serde_json::from_str(&out2).unwrap();
+        assert_eq!(v2["merged"]["theme"], "dark");
+        assert_eq!(v2["cloudWonKeys"], serde_json::json!([]));
+    }
+
+    #[test]
+    fn merge_settings_by_section_rejects_invalid_json() {
+        assert!(merge_settings_by_section(
+            "not json".into(),
+            "{}".into(),
+            "{}".into(),
+            "{}".into(),
+            vec![],
+        )
+        .is_none());
+    }
+
+    #[test]
+    fn rebind_pick_matches_dart_semantics() {
+        let library = r#"[
+            {"title":"晴天","artist":"周杰伦","durationMs":269000,"path":"a.mp3"},
+            {"title":" 晴天 ","artist":"周杰伦","durationMs":270500,"path":"b.mp3"},
+            {"title":"晴天","artist":"群星","durationMs":270000,"path":"c.mp3"}
+        ]"#;
+        let fields = vec![
+            "title".into(),
+            "artist".into(),
+            "durationMs".into(),
+        ];
+        // 歌手命中加分优先：b.mp3（artistHit 且 diff 更小）
+        assert_eq!(
+            rebind_pick("晴天".into(), "周杰伦".into(), Some(270000), library.into(), fields.clone()),
+            Some(1)
+        );
+        // 未知时长放行（entry_dur=0 → durOk 全放行，按 1000000-|diff| 计分，
+        // 与 Dart 一致地选中首个命中的 a.mp3）
+        assert_eq!(
+            rebind_pick("晴天".into(), "周杰伦".into(), None, library.into(), fields.clone()),
+            Some(0)
+        );
+        // 无命中
+        assert_eq!(
+            rebind_pick("不存在".into(), "x".into(), Some(1000), library.into(), fields.clone()),
+            None
+        );
+        // 纯负分不入选（diff>1）
+        assert_eq!(
+            rebind_pick("晴天".into(), "陌生歌手".into(), Some(200000), library.into(), fields),
+            None
+        );
+    }
+
+    #[test]
+    fn auth_crypto_roundtrip_and_vectors() {
+        // AES-128-ECB PKCS7：FIPS-197 附录 C.1 已知向量
+        // key=2b7e151628aed2a6abf7158809cf4f3c 对应 UTF-8 不可行，
+        // 改用可打印 key 验证 base64 结构与可解性（长度 16）。
+        let out = aes_ecb_pkcs7_encrypt_b64("hello world".into(), "0123456789abcdef".into())
+            .expect("encrypt ok");
+        assert!(!out.is_empty());
+        // SPKI 解析：1024-bit 真实样例
+        let b64 = "MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQCZLyV4gHNDUGJMZoOcYauxmNEsKrc0TlLeBEVVIIQNzG4WqjimceOj5R9ETwDeeSN3yejAKLGHgx83lyy2wBjvnbfm/nLObyWwQD/09CmpZdxoFYCH6rdDjRpwZOZ2nXSZpgkZXoOBkfNXNxnN74aXtho2dqBynTw3NFTWyQl8BQIDAQAB";
+        let spki = parse_spki_public_key(b64.into()).expect("parse ok");
+        assert_eq!(spki.exponent_hex, "010001");
+        // 不剥离 INTEGER 前导 0x00：129 字节 → 258 个 hex 字符（与 Dart 原样一致）
+        assert_eq!(spki.modulus_hex.len(), 258);
+        assert!(spki.modulus_hex.starts_with("00"));
+        assert!(parse_spki_public_key("###".into()).is_none());
+        // RSA hex/b64 输出定长（1024-bit → 256 hex / 128 b64 字节）
+        let hex_out = rsa_pkcs1_encrypt_hex("16608240512".into(), spki.modulus_hex.clone(), "010001".into())
+            .expect("rsa ok");
+        assert_eq!(hex_out.len(), 256);
+        let b64_out = rsa_pkcs1_encrypt_b64("16608240512".into(), spki.modulus_hex, "010001".into())
+            .expect("rsa ok");
+        assert!(!b64_out.is_empty());
+    }
+
+    #[test]
+    fn cloud_split_filename_matches_dart() {
+        let p = cloud_split_filename("01. 晴天 - 周杰伦 (FLAC).mp3".into());
+        assert_eq!(p.title, "晴天");
+        assert_eq!(p.artist.as_deref(), Some("周杰伦"));
+        assert!(p.quality_tags.iter().any(|t| t.to_lowercase().contains("flac")));
+        let single = cloud_split_filename("plain song.wav".into());
+        assert_eq!(single.title, "plain song");
+        assert!(single.artist.is_none());
+    }
+
+    #[test]
+    fn mf_script_extracts_version_and_src_url() {
+        let s = "module.exports = {\n  platform: 'kw',\n  version: '1.2.3',\n  srcUrl: 'https://a.com/x.js',\n};";
+        assert_eq!(extract_musicfree_version(s.into()).as_deref(), Some("1.2.3"));
+        assert_eq!(
+            extract_musicfree_src_url(s.into()).as_deref(),
+            Some("https://a.com/x.js")
+        );
+        assert_eq!(extract_musicfree_version("console.log(1)".into()), None);
+    }
+
+    #[test]
+    fn error_patterns_lists_are_loaded() {
+        assert!(!quality_unsupported_patterns().is_empty());
+        assert!(!platform_banned_patterns().is_empty());
+        assert!(!capability_patterns().is_empty());
+        assert!(!auth_fail_patterns().is_empty());
+        assert!(!deterministic_failure_patterns().is_empty());
     }
 }

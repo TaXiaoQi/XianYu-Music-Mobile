@@ -40,11 +40,47 @@ bool isSongLevelError(String message) {
   return false;
 }
 
+// ==================== Core 错误正则常量取表 ====================
+// 内置错误识别正则已三端收口到 Rust core（plugins::error_patterns）。
+// FRB 同步取表并按 key 缓存；native 库未加载或取表失败回退下方各处
+// Dart 内置常量（测试环境无 native 库时走该路径）。
+final Map<String, List<String>?> _corePatternCache = {};
+
+List<String>? _coreErrorPatterns(String key, List<String> Function() fetch) {
+  if (_corePatternCache.containsKey(key)) return _corePatternCache[key];
+  List<String>? out;
+  try {
+    out = fetch();
+  } catch (_) {
+    out = null;
+  }
+  _corePatternCache[key] = out;
+  return out;
+}
+
+/// 用正则表匹配报错文案：`patterns` 为空时使用 `fallback` 内置表。
+/// 全部按 caseSensitive:false 编译（与 Core 侧 (?i) 编译一致）。
+bool _matchPatternList(
+    String message, List<String>? patterns, List<String> fallback) {
+  final list = (patterns == null || patterns.isEmpty) ? fallback : patterns;
+  for (final pattern in list) {
+    if (RegExp(pattern, caseSensitive: false).hasMatch(message)) return true;
+  }
+  return false;
+}
+
 bool isUnsupportedQualityError(String message) {
-  return RegExp(
-    r'不支持.*音质|音质.*不支持|quality.*not\s+support|not\s+support.*quality',
-    caseSensitive: false,
-  ).hasMatch(message);
+  return _matchPatternList(
+    message,
+    _coreErrorPatterns(
+        'qualityUnsupported', () => frb.qualityUnsupportedPatterns()),
+    const [
+      r'不支持.*音质',
+      r'音质.*不支持',
+      r'quality.*not\s+support',
+      r'not\s+support.*quality',
+    ],
+  );
 }
 
 /// 从「不支持的音质: 192k」这类报错里解析出插件自报**支持的档位**。

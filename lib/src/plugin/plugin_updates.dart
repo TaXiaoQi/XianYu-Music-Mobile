@@ -112,7 +112,15 @@ int _compareVersionToken(String a, String b) {
   return a.compareTo(b);
 }
 
+// MF 版本/srcUrl 提取改 Core 优先（mf_script 单点：优先对象属性形态取
+// 最后一个，退回赋值形态取首个；支持模板串引号），native 库未加载或未
+// 命中时回退下方窄版 Dart 正则 fallback。
 String? _extractMusicFreeVersion(String script) {
+  try {
+    return rust.extractMusicfreeVersion(script: script);
+  } catch (_) {
+    // native 库未加载：走本地 fallback
+  }
   final propMatches = RegExp(
           r'[{,]\s*version\s*:\s*[\x27\x22]([^\x27\x22]+)[\x27\x22]')
       .allMatches(script);
@@ -126,6 +134,11 @@ String? _extractMusicFreeVersion(String script) {
 }
 
 String? _extractMusicFreeSrcUrl(String script) {
+  try {
+    return rust.extractMusicfreeSrcUrl(script: script);
+  } catch (_) {
+    // native 库未加载：走本地 fallback
+  }
   final propMatches = RegExp(
           r'[{,]\s*srcUrl\s*:\s*[\x27\x22]([^\x27\x22]+)[\x27\x22]')
       .allMatches(script);

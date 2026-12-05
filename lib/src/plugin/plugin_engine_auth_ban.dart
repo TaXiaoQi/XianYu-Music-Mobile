@@ -20,23 +20,47 @@ String _pluginBanWaitLabel(DateTime until) {
   return '${(secs / 60).ceil()} 分钟';
 }
 
-bool _pluginIsAuthFailureMessage(String msg) =>
-    RegExp(r'API密钥|API\s*key|api[_\s-]?secret|卡密|\b40[13]\b|鉴权失效已临时熔断',
-            caseSensitive: false)
-        .hasMatch(msg);
+// 鉴权失效正则改 Core 常量优先（plugins::error_patterns 三端收口）：
+// FRB 取表（plugin_engine_exceptions.dart 的 _coreErrorPatterns），
+// 失败回退下方 Dart 内置常量。
+bool _pluginIsAuthFailureMessage(String msg) => _matchPatternList(
+      msg,
+      _coreErrorPatterns('authFail', () => frb.authFailPatterns()),
+      const [
+        r'API密钥',
+        r'API\s*key',
+        r'api[_\s-]?secret',
+        r'卡密',
+        r'\b40[13]\b',
+        r'鉴权失效已临时熔断',
+      ],
+    );
 
 /// 能力型报错（账号/卡密不支持某平台或音质）：与鉴权无关，不计入鉴权熔断。
 /// 否则「卡密不支持该平台或音质」连打 5 次会把卡密实际可用的平台也一并
 /// 熔断 30s+（2.0.6-beta7 反馈「洛雪流畅、弦予卡的要命」根因之一）。
-bool _pluginIsCapabilityMessage(String msg) => RegExp(
-        r'不支持该平台|不支持.{0,8}音质|音质.{0,8}不支持|无此音质|未开放平台',
-        caseSensitive: false)
-    .hasMatch(msg);
+bool _pluginIsCapabilityMessage(String msg) => _matchPatternList(
+      msg,
+      _coreErrorPatterns('capability', () => frb.capabilityPatterns()),
+      const [
+        r'不支持该平台',
+        r'不支持.{0,8}音质',
+        r'音质.{0,8}不支持',
+        r'无此音质',
+        r'未开放平台',
+      ],
+    );
 
 /// 平台级能力缺失（该平台所有档位都不可用）：卡密不支持 kw 只应禁 kw，
 /// 不能牵连 tx/kg。
-bool _pluginIsPlatformUnsupportedMessage(String msg) =>
-    RegExp(r'不支持该平台|未开放平台', caseSensitive: false).hasMatch(msg);
+bool _pluginIsPlatformUnsupportedMessage(String msg) => _matchPatternList(
+      msg,
+      _coreErrorPatterns('platformBanned', () => frb.platformBannedPatterns()),
+      const [
+        r'不支持该平台',
+        r'未开放平台',
+      ],
+    );
 
 bool _pluginIsAuthBanned(String pluginId) {
   final until = pluginAuthBannedUntil[pluginId];
@@ -74,8 +98,15 @@ const Duration _deterministicBanTtl = Duration(seconds: 60);
 final Map<String, DateTime> pluginCapabilityBannedUntil = {};
 const Duration _capabilityBanTtl = Duration(seconds: 60);
 
-bool _pluginIsDeterministicFailureMessage(String msg) =>
-    RegExp(r'block\s*ip|插件实例不存在', caseSensitive: false).hasMatch(msg);
+bool _pluginIsDeterministicFailureMessage(String msg) => _matchPatternList(
+      msg,
+      _coreErrorPatterns(
+          'deterministicFailure', () => frb.deterministicFailurePatterns()),
+      const [
+        r'block\s*ip',
+        r'插件实例不存在',
+      ],
+    );
 
 bool _pluginIsDeterministicBanned(String pluginId) {
   final until = pluginDeterministicBannedUntil[pluginId];

@@ -63,24 +63,33 @@ class SettingsSyncService {
       }
 
       // 云端有分节账本：按分节 LWW 合并（云端较新落地本地，本地较新上传云端）。
-      // 云端账本缺失的分节回落到整包 uploaded_at（旧版端上传的快照）
+      // 合并核心在 Rust core（settings_sync::merge_settings_by_section，语义
+      // 对齐桌面 settingsSync.ts）；两条流程层差异留在 Dart：
+      // 1) 云端账本缺失的分节回退整包 uploaded_at（Core 侧缺失按 0，因此
+      //    传入前先补齐 cloudTs）；
+      // 2) 时间戳持平但内容有差异时整体重打点上传（下方流程保留）。
       final cloudAtMs = cloudAt?.millisecondsSinceEpoch ?? 0;
       final localTs = await readSettingsSectionTs();
+      final localMap = settingsToSyncMap(local);
       final m = normalizeCloudSettingsMap(cloud);
+      final cloudTsForCore = <String, dynamic>{
+        for (final key in localMap.keys) key: cloudSectionTs[key] ?? cloudAtMs,
+      };
       final cloudWon = <String, dynamic>{};
       final localWon = <String>[];
-      final mergedTs = <String, int>{};
-      for (final entry in settingsToSyncMap(local).entries) {
-        final cts = cloudSectionTs[entry.key] ?? cloudAtMs;
-        final lts = localTs[entry.key] ?? 0;
-        if (cts > lts && m[entry.key] != null) {
-          cloudWon[entry.key] = m[entry.key];
-          mergedTs[entry.key] = cts;
-        } else {
-          mergedTs[entry.key] = lts;
-          if (lts > cts) localWon.add(entry.key);
-        }
-      }
+      var mergedTs = <String, int>{};
+      final r = mergeSettingsSectionLww(
+        localTs: {
+          for (final key in localMap.keys) key: localTs[key] ?? 0,
+        },
+        cloudTs: cloudTsForCore,
+        localPayload: localMap,
+        cloudPayload: m,
+        sectionKeys: localMap.keys.toList(),
+      );
+      cloudWon.addAll(r.cloudWon);
+      localWon.addAll(r.localWon);
+      mergedTs.addAll(r.mergedTs);
       if (cloudWon.isEmpty &&
           localWon.isEmpty &&
           !areSettingsEqual(local, cloud)) {
@@ -321,4 +330,89 @@ List<String> diffSyncedSettingsLabels(
     out.add(labels[e.key] ?? e.key);
   }
   return out;
+}
+
+/// 分节 LWW 合并结果（合并核心单点化后的 Dart 侧产物）。
+class SettingsSectionLwwResult {
+  /// 云端较新分节 → 云端 payload 值（落地本地用）。
+  final Map<String, dynamic> cloudWon;
+
+  /// 本端较新的分节键（待上传云端）。
+  final List<String> localWon;
+
+  /// 合并后各分节的时间戳账本。
+  final Map<String, int> mergedTs;
+  const SettingsSectionLwwResult({
+    required this.cloudWon,
+    required this.localWon,
+    required this.mergedTs,
+  });
+}
+
+/// 分节 LWW 合并（Core `settings_sync::merge_settings_by_section` 优先，
+/// 语义对齐桌面 settingsSync.ts；native 库未加载或合并失败时回退与 Core
+/// 对齐的本地实现）。时间戳缺失按 0 处理（流程层的 uploaded_at 回退由
+/// 调用方补齐 `cloudTs` 后传入，见 [SettingsSyncService.upload]）。
+SettingsSectionLwwResult mergeSettingsSectionLww({
+  required Map<String, dynamic> localTs,
+  required Map<String, dynamic> cloudTs,
+  required Map<String, dynamic> localPayload,
+  required Map<String, dynamic> cloudPayload,
+  required List<String> sectionKeys,
+}) {
+  // Core 优先
+  try {
+    final rJson = rust.mergeSettingsBySection(
+      localTsJson: jsonEncode(localTs),
+      cloudTsJson: jsonEncode(cloudTs),
+      localPayloadJson: jsonEncode(localPayload),
+      cloudPayloadJson: jsonEncode(cloudPayload),
+      sectionKeys: sectionKeys,
+    );
+    if (rJson != null) {
+      final r = jsonDecode(rJson) as Map<String, dynamic>;
+      final mergedMap =
+          ((r['merged'] as Map?) ?? const {}).cast<String, dynamic>();
+      final cloudWon = <String, dynamic>{};
+      for (final key in (r['cloudWonKeys'] as List? ?? const [])) {
+        final k = key.toString();
+        if (mergedMap[k] != null) cloudWon[k] = mergedMap[k];
+      }
+      return SettingsSectionLwwResult(
+        cloudWon: cloudWon,
+        localWon: (r['localWonKeys'] as List? ?? const [])
+            .map((e) => e.toString())
+            .toList(),
+        mergedTs: {
+          for (final e in (((r['mergedTs'] as Map?) ?? const {})
+                  .cast<String, dynamic>())
+              .entries)
+            e.key: (e.value as num).toInt(),
+        },
+      );
+    }
+  } catch (_) {
+    // native 库未加载或 Core 合并失败：走本地 fallback
+  }
+  // Dart fallback：与 Core merge_settings_by_section 语义对齐的原始实现
+  //（云端 payload 缺失该分节不采纳；持平保持本端值且不记入任一侧）。
+  final cloudWon = <String, dynamic>{};
+  final localWon = <String>[];
+  final mergedTs = <String, int>{};
+  for (final key in sectionKeys) {
+    final cts = (cloudTs[key] as num?)?.toInt() ?? 0;
+    final lts = (localTs[key] as num?)?.toInt() ?? 0;
+    if (cts > lts && cloudPayload[key] != null) {
+      cloudWon[key] = cloudPayload[key];
+      mergedTs[key] = cts;
+    } else {
+      mergedTs[key] = lts;
+      if (lts > cts) localWon.add(key);
+    }
+  }
+  return SettingsSectionLwwResult(
+    cloudWon: cloudWon,
+    localWon: localWon,
+    mergedTs: mergedTs,
+  );
 }

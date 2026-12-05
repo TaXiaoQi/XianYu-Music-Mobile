@@ -11,6 +11,7 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:pointycastle/export.dart';
 
+import '../../rust/api.dart' as rust;
 import '../cloud_types.dart';
 
 class HttpLoginGate {
@@ -71,12 +72,29 @@ String uuidV4() {
 }
 
 /// 天翼 logbox RSA 公钥加密（PKCS#1 v1.5，hex 输出）。
-String rsaPkcs1Hex(String plain, String modulusHex, String exponentHex) =>
-    _rsaPkcs1(plain, modulusHex, exponentHex, (b) => b.map((x) => x.toRadixString(16).padLeft(2, '0')).join());
+/// Core 优先（cloud::auth_crypto 单点）；native 库未加载或参数非法时
+/// 回退 pointycastle Dart 实现（登录链路必须保留 Dart 路径）。
+String rsaPkcs1Hex(String plain, String modulusHex, String exponentHex) {
+  try {
+    return rust.rsaPkcs1EncryptHex(
+        plain: plain, modulusHex: modulusHex, exponentHex: exponentHex);
+  } catch (_) {
+    // native 库未加载 / Core 报错：走本地实现
+  }
+  return _rsaPkcs1(plain, modulusHex, exponentHex,
+      (b) => b.map((x) => x.toRadixString(16).padLeft(2, '0')).join());
+}
 
 /// RSA 公钥加密（PKCS#1 v1.5，base64 输出。139 mcloud-skey 用）。
-String rsaPkcs1B64(String plain, String modulusHex, String exponentHex) =>
-    _rsaPkcs1(plain, modulusHex, exponentHex, base64Encode);
+String rsaPkcs1B64(String plain, String modulusHex, String exponentHex) {
+  try {
+    return rust.rsaPkcs1EncryptB64(
+        plain: plain, modulusHex: modulusHex, exponentHex: exponentHex);
+  } catch (_) {
+    // native 库未加载 / Core 报错：走本地实现
+  }
+  return _rsaPkcs1(plain, modulusHex, exponentHex, base64Encode);
+}
 
 String _rsaPkcs1(String plain, String modulusHex, String exponentHex,
     String Function(List<int> bytes) encode) {
@@ -87,8 +105,14 @@ String _rsaPkcs1(String plain, String modulusHex, String exponentHex,
   return encode(cipher.process(Uint8List.fromList(utf8.encode(plain))));
 }
 
-/// AES-128-ECB PKCS#7 加密（base64 输出。139 encryptMsg 用）。
+/// AES-128-ECB PKCS#7 加密（base64 输出。139 encryptMsg 用）。Core 优先，
+/// 失败回退 pointycastle Dart 实现。
 String aesEcbPkcs7B64(String plain, String key) {
+  try {
+    return rust.aesEcbPkcs7EncryptB64(plain: plain, key: key);
+  } catch (_) {
+    // native 库未加载 / Core 报错：走本地实现
+  }
   final cipher = PaddedBlockCipherImpl(PKCS7Padding(), ECBBlockCipher(AESEngine()))
     ..init(
       true,
@@ -101,8 +125,15 @@ String aesEcbPkcs7B64(String plain, String key) {
 }
 
 /// 解析天翼 encryptConf 返回的 pubKey（base64 编码的 X.509
-/// SubjectPublicKeyInfo），提取 (modulusHex, exponentHex)。
+/// SubjectPublicKeyInfo），提取 (modulusHex, exponentHex)。Core 优先，
+/// 失败回退手写 ASN.1 Dart 实现。
 (String, String) parseSpki(String b64Key) {
+  try {
+    final p = rust.parseSpkiPublicKey(b64Key: b64Key);
+    if (p != null) return (p.modulusHex, p.exponentHex);
+  } catch (_) {
+    // native 库未加载 / Core 报错：走本地实现
+  }
   final d = Uint8List.fromList(base64Decode(b64Key));
   int pos = 0;
   (int, int, int) item() {
