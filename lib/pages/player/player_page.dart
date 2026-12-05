@@ -15,12 +15,14 @@ import 'comment_sheet.dart';
 import '../../src/cloud/cloud_head_meta.dart';
 import '../../src/core/application_logger.dart';
 import '../../src/core/db_path.dart';
+import '../../src/core/platform_caps.dart';
 import '../../src/core/settings.dart';
 import '../../src/core/system_ui.dart';
 import '../../src/theme/theme_icon.dart';
 import '../../src/player/mv_source.dart';
 import '../../src/player/mv_provider.dart';
 import 'package:video_player/video_player.dart';
+import 'package:wakelock_plus/wakelock_plus.dart';
 import '../../src/download/download_provider.dart';
 import '../../src/effects/sound_effect_provider.dart';
 import '../../src/auth/auth_provider.dart';
@@ -151,6 +153,57 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
   /// 同一次点击的 up 阶段会立刻把它再藏回去（唤起失效）
   bool _chromeVisibleAtPointerDown = true;
 
+  /// 歌词界面常亮当前生效态（去重，避免重复切 wakelock）
+  bool? _keepAwakeOn;
+
+  VoidCallback? _lyricsKeepAwakeListener;
+
+  @override
+  void initState() {
+    super.initState();
+    // 歌词页激活状态单点：竖屏 PageView 与横屏传统布局都写
+    // lyricsActive，监听它即可覆盖进入/离开歌词页的全部路径
+    _lyricsKeepAwakeListener = _applyLyricsKeepAwake;
+    PredictiveCoverReturn.instance.lyricsActive.addListener(
+      _lyricsKeepAwakeListener!,
+    );
+    _applyLyricsKeepAwake();
+  }
+
+  @override
+  void dispose() {
+    final listener = _lyricsKeepAwakeListener;
+    if (listener != null) {
+      PredictiveCoverReturn.instance.lyricsActive.removeListener(listener);
+    }
+    _lyricsKeepAwakeListener = null;
+    // 离开播放页强制熄屏恢复，避免常亮泄漏到其它页面
+    if (_keepAwakeOn == true) {
+      _keepAwakeOn = false;
+      WakelockPlus.disable().catchError((Object e) {
+        AppLog.warn('player', '歌词界面常亮关闭失败: $e');
+        return;
+      });
+    }
+    super.dispose();
+  }
+
+  /// 歌词界面常亮：歌词页显示且设置「歌词界面常亮」开启（默认开）时
+  /// 保持亮屏，仅歌词页生效、封面/普通播放页不强制；ohos 无
+  /// wakelock_plus 实现按 PlatformCaps 跳过，调用异常静默不影响播放
+  void _applyLyricsKeepAwake() {
+    if (!mounted || !PlatformCaps.supportsLyricsKeepAwake) return;
+    final enabled =
+        PredictiveCoverReturn.instance.lyricsActive.value &&
+        (ref.read(settingsProvider).valueOrNull?.lyricsKeepScreenOn ?? true);
+    if (_keepAwakeOn == enabled) return;
+    _keepAwakeOn = enabled;
+    WakelockPlus.toggle(enable: enabled).catchError((Object e) {
+      AppLog.warn('player', '歌词界面常亮切换失败: $e');
+      return;
+    });
+  }
+
   void _wakeChrome() {
     _chromeHideTimer?.cancel();
     _chromeHideTimer = null;
@@ -212,6 +265,13 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
     );
 
     final settings = ref.watch(settingsProvider).valueOrNull;
+    // 「歌词界面常亮」开关变化即时生效（歌词页正显示时切换亮/熄）
+    ref.listen(
+      settingsProvider.select(
+        (s) => s.valueOrNull?.lyricsKeepScreenOn ?? true,
+      ),
+      (_, _) => _applyLyricsKeepAwake(),
+    );
     final fontSizeIdx = settings?.lyricFontSize ?? 1;
     final showTranslation = settings?.showLyricsTranslation ?? true;
     final showRomaji = settings?.showLyricsRomaji ?? false;
@@ -730,11 +790,6 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
       ],
       overlay: null,
     );
-  }
-
-  @override
-  void dispose() {
-    super.dispose();
   }
 }
 

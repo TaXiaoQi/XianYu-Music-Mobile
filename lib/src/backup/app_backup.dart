@@ -217,6 +217,7 @@ class AppBackupService {
     'playMode': s.playMode,
     'lastTab': s.lastTab,
     'keepScreenOn': s.keepScreenOn,
+    'lyricsKeepScreenOn': s.lyricsKeepScreenOn,
     'themeMode': s.themeMode.index,
     'accentColor': s.accentColor,
     'showQualityBadges': s.showQualityBadges,
@@ -508,6 +509,7 @@ class AppBackupService {
       volume: j['volume'] is num ? (j['volume'] as num).toDouble() : null,
       playMode: asInt('playMode'),
       keepScreenOn: asBool('keepScreenOn'),
+      lyricsKeepScreenOn: asBool('lyricsKeepScreenOn'),
       themeMode: asInt('themeMode') == null
           ? null
           : ThemeModePreference.values[asInt('themeMode')!.clamp(0, 2)],
