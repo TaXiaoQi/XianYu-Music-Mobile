@@ -280,9 +280,18 @@ class _ForgotPasswordDialogState extends State<ForgotPasswordDialog> {
     });
   }
 
+  /// Core 优先（validation::is_valid_email，7202283，Server 结构化口径）；
+  /// 桥异常回退原 contains('@') 宽松判定。
+  bool _isValidEmail(String email) {
+    try {
+      return isValidEmail(email: email);
+    } catch (_) {}
+    return email.contains('@');
+  }
+
   Future<void> _sendCode() async {
     final email = _emailCtrl.text.trim();
-    if (!email.contains('@')) {
+    if (!_isValidEmail(email)) {
       _toast(tr('请输入正确的邮箱'));
       return;
     }
@@ -314,7 +323,7 @@ class _ForgotPasswordDialogState extends State<ForgotPasswordDialog> {
     final code = _codeCtrl.text.trim();
     final newPwd = _newCtrl.text;
     final confirm = _confirmCtrl.text;
-    if (!email.contains('@')) {
+    if (!_isValidEmail(email)) {
       _toast(tr('请输入正确的邮箱'));
       return;
     }

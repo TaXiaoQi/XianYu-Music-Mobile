@@ -31,7 +31,7 @@ import '../plugin/fallback_modules/types.dart';
 import '../plugin/plugin_models.dart';
 import '../plugin/plugin_provider.dart';
 import '../lyrics/lyrics_repository.dart';
-import '../rust/api.dart';
+import '../rust/api.dart' hide normalizeMediaRequestHeaders, sanitizeMediaUrl;
 import '../i18n/i18n.dart';
 
 enum DownloadStatus { waiting, downloading, done, failed }

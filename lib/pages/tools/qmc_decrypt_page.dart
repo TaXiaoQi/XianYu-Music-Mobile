@@ -64,7 +64,14 @@ class _QmcDecryptPageState extends ConsumerState<QmcDecryptPage> {
       if (path == null || path.isEmpty || !File(path).existsSync()) {
         final bytes = await f.readAsBytes();
         if (bytes.isEmpty) continue;
-        final safeName = f.name.replaceAll(RegExp(r'[\\/:*?"<>|]'), '_');
+        // 文件名清洗 Core 优先（toolbox/rename::sanitize_filename，7202283）；
+        // 桥异常回退原正则替换。
+        String safeName;
+        try {
+          safeName = frb.sanitizeFilename(name: f.name);
+        } catch (_) {
+          safeName = f.name.replaceAll(RegExp(r'[\\/:*?"<>|]'), '_');
+        }
         final tmp = File('${dir.path}/$safeName');
         await tmp.writeAsBytes(bytes);
         path = tmp.path;

@@ -44,9 +44,18 @@ class _BindEmailDialogState extends State<BindEmailDialog> {
     });
   }
 
+  /// Core 优先（validation::is_valid_email，7202283，Server 结构化口径）；
+  /// 桥异常回退原 contains('@') 宽松判定。
+  bool _isValidEmail(String email) {
+    try {
+      return isValidEmail(email: email);
+    } catch (_) {}
+    return email.contains('@');
+  }
+
   Future<void> _sendCode() async {
     final email = _emailCtrl.text.trim();
-    if (!email.contains('@')) {
+    if (!_isValidEmail(email)) {
       _toast(tr('请输入正确的邮箱'));
       return;
     }
@@ -82,7 +91,7 @@ class _BindEmailDialogState extends State<BindEmailDialog> {
       _toast(tr('未获取到当前账号信息，请重新登录'));
       return;
     }
-    if (!email.contains('@')) {
+    if (!_isValidEmail(email)) {
       _toast(tr('请输入正确的邮箱'));
       return;
     }
