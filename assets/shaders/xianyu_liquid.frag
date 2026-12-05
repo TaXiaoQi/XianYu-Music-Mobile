@@ -199,7 +199,11 @@ vec3 compositeIcon(vec3 face, vec2 uv) {
 vec3 tapPage(vec2 screenPos) {
   vec2 uv = (screenPos - uPageOrigin) / max(uPageSize, vec2(1.0));
   if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {
-    return vec3(0.0);
+    // 采样越出页面捕获矩形：回落实时 backdrop（tapRGB 内 clamp 到屏幕）。
+    // 旧「返回纯黑」假设是整页纹理时代「水滴恒不越出页面矩形」；
+    // 12-04 页面纹理区域化后，按压放大+边带折射采样可越出小矩形，
+    // 纯黑即透镜上下缘黑斑根因（12-05 真机定位）。
+    return tapRGB(screenPos);
   }
   return texture(uPageTex, uv).rgb;
 }
