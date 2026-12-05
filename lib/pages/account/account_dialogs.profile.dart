@@ -153,13 +153,28 @@ class _ChangeCiyuanxiDialogState extends State<ChangeCiyuanxiDialog> {
       _toast(tr('未获取到当前弦予号，请重新登录'));
       return;
     }
-    if (target.length < 6 || target.length > 20) {
-      _toast(tr('弦予号需 6-20 位'));
-      return;
-    }
-    if (!RegExp(r'^[a-zA-Z0-9]{6,20}$').hasMatch(target)) {
-      _toast(tr('弦予号仅支持纯数字、纯字母或数字字母组合'));
-      return;
+    // Core 优先（validation::validate_ciyuanxi_id，7202283，Server 口径）；
+    // 桥异常回退原两段正则判定。错误文案沿用原有 i18n 键。
+    var coreChecked = false;
+    try {
+      final idErr = validateCiyuanxiId(id: target);
+      coreChecked = true;
+      if (idErr != null) {
+        _toast(idErr.contains('长度')
+            ? tr('弦予号需 6-20 位')
+            : tr('弦予号仅支持纯数字、纯字母或数字字母组合'));
+        return;
+      }
+    } catch (_) {}
+    if (!coreChecked) {
+      if (target.length < 6 || target.length > 20) {
+        _toast(tr('弦予号需 6-20 位'));
+        return;
+      }
+      if (!RegExp(r'^[a-zA-Z0-9]{6,20}$').hasMatch(target)) {
+        _toast(tr('弦予号仅支持纯数字、纯字母或数字字母组合'));
+        return;
+      }
     }
     if (pwd.isEmpty) {
       _toast(tr('请输入登录密码'));

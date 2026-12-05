@@ -49,7 +49,7 @@ import '../plugin/plugin_models.dart';
 import '../plugin/plugin_provider.dart';
 import '../recent/recent_provider.dart';
 import '../remote/remote_library_service.dart';
-import '../rust/api.dart';
+import '../rust/api.dart' hide normalizeMediaRequestHeaders, sanitizeMediaUrl;
 import '../widgets/app_toast.dart';
 import '../widgets/cover_image.dart';
 import '../navigation/routes.dart';
