@@ -141,7 +141,8 @@ class _NavDropletOverlayState extends ConsumerState<NavDropletOverlay> {
         !ref.watch(navOnRootPathProvider);
     // 水滴隐形排查（一次性状态变化日志）：快照/纹理/显隐三门控哪个没放行
     final gateSig =
-        'snapshot=${s != null}(liquid=${s?.liquid}) '
+        'snapshot=${s != null}(liquid=${s?.liquid} press=${s?.press.toStringAsFixed(2)} '
+        'depth=${s?.depth.toStringAsFixed(2)} rect=${s?.rect}) '
         'tabTex=${navDropletTabTexture.value != null} hidden=$chromeHidden';
     if (gateSig != _lastGateSig) {
       _lastGateSig = gateSig;
