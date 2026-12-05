@@ -498,7 +498,10 @@ class _ShellScaffoldState extends ConsumerState<_ShellScaffold>
     if (_pageCaptureScheduled) return;
     final s = navDropletSnapshot.value;
     // 仅液态水滴存在期间捕获；静息水滴走玻璃面分支不需要原始纹理
-    if (s == null || !s.liquid) return;
+    if (s == null || !s.liquid) {
+      return debugPrint(
+          '[PageTexDiag] no-sched: s=${s != null} liquid=${s?.liquid}');
+    }
     // chrome 隐藏（二级页/显隐动画）水滴不渲染快照，无需捕获
     if (ref.read(navBarHiddenProvider) > 0 || !_isRootPath) return;
     // 拖拽换页中 33ms 节流（≈30Hz）：快照逐帧变化逐帧触发 toImageSync
@@ -514,17 +517,21 @@ class _ShellScaffoldState extends ConsumerState<_ShellScaffold>
     _pageCaptureScheduled = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _pageCaptureScheduled = false;
-      if (!mounted) return;
+      if (!mounted) return debugPrint('[PageTexDiag] skip: unmounted');
       final cur = navDropletSnapshot.value;
-      if (cur == null || !cur.liquid) return;
+      if (cur == null || !cur.liquid) {
+        return debugPrint('[PageTexDiag] skip: liquid=false');
+      }
       final ro = _pageCaptureKey.currentContext?.findRenderObject();
       if (ro is! RenderRepaintBoundary ||
           !ro.attached ||
           !ro.hasSize ||
           ro.size.isEmpty) {
-        return;
+        return debugPrint('[PageTexDiag] skip: bad ro ($ro)');
       }
-      if (kDebugMode && ro.debugNeedsPaint) return;
+      if (kDebugMode && ro.debugNeedsPaint) {
+        return debugPrint('[PageTexDiag] skip: debugNeedsPaint');
+      }
       // rect 用 localToGlobal（含 FittedBox 样式缩放等祖先变换），与
       // shader 的屏幕物理像素采样坐标系一致（同 tabRow 捕获管线）
       final topLeft = ro.localToGlobal(Offset.zero);
@@ -551,6 +558,9 @@ class _ShellScaffoldState extends ConsumerState<_ShellScaffold>
         final old = _pageTex;
         _pageTex = NavDropletTabTexture(image: img, rect: texRect);
         navDropletPageTexture.value = _pageTex;
+        // 采样排查：页面纹理 rect / 水滴 rect / 抓帧方式
+        debugPrint('[PageTexDiag] mode=${regionImg != null ? "region" : "full"} '
+            'tex=$texRect drop=${cur.rect} pageRect=$pageRect');
         if (old != null) {
           // 帧末释放旧纹理（shader/raster 可能仍在采样上一帧的层）
           WidgetsBinding.instance.addPostFrameCallback(
