@@ -2116,6 +2116,188 @@ List<String> authFailPatterns() =>
 List<String> deterministicFailurePatterns() =>
     RustLib.instance.api.crateApiDeterministicFailurePatterns();
 
+/// 规整歌词行时间边界（Core `music::lyrics::lyric_boundary::normalize_line_boundaries`，
+/// 三份 Dart `_normalizeBoundaries` 的单点移植）。`lines_json` 为行数组 JSON，
+/// 契约（见 Core 模块文档）：行 `{time_ms: i64 毫秒, end_ms: i64, text?, words?:
+/// [{text, start: f64 秒, end: 秒, romaji?}]}`；未知字段原样透传。
+/// 入参 JSON 非法返回 None（Dart 端回退本地实现）。
+String? normalizeLyricBoundaries({required String linesJson}) =>
+    RustLib.instance.api.crateApiNormalizeLyricBoundaries(linesJson: linesJson);
+
+/// path 是否为在线同步路径（Core `music::sync_song_hash::is_online_sync_path`：
+/// remote:// / lx:// / plugin:// / http:// / https:// 前缀）。
+bool isOnlineSyncPath({required String path}) =>
+    RustLib.instance.api.crateApiIsOnlineSyncPath(path: path);
+
+/// 结合 source_type 与 path 的在线判定（Core `fallback_is_online`：
+/// source_type ∈ {remote, plugin} 或 path 前缀命中在线清单）。
+bool fallbackIsOnline({String? sourceType, required String path}) => RustLib
+    .instance
+    .api
+    .crateApiFallbackIsOnline(sourceType: sourceType, path: path);
+
+/// song_hash 合法形态：32 位小写 hex。
+bool isValidSongHashFormat({required String hash}) =>
+    RustLib.instance.api.crateApiIsValidSongHashFormat(hash: hash);
+
+/// 服务端口径重算比较键（Core `recompute_diff_key`）：在线 `md5(path)`，
+/// 本地 `md5("{title|name}|{artist}|local")`；无法重算返回 None。
+String? recomputeSongDiffKey({required String songJson}) =>
+    RustLib.instance.api.crateApiRecomputeSongDiffKey(songJson: songJson);
+
+/// 歌单同步比较键单点（Core `song_diff_key`）：优先校验客户端 song_hash，
+/// 非法/不一致时回退重算。`song_json` 非法返回 None（Dart 端回退本地实现）。
+String? songDiffKey({required String songJson}) =>
+    RustLib.instance.api.crateApiSongDiffKey(songJson: songJson);
+
+/// 强归一（Core `music::match_norm::strong_norm`）：小写 + 删除整段括号内容
+/// + 删除空白与常见标点。对齐 player_provider._normSongText 与
+/// daily_recommend._normalizeText。
+String strongNorm({required String text}) =>
+    RustLib.instance.api.crateApiStrongNorm(text: text);
+
+/// 取主唱（Core `first_artist`）：按 `/`、`、`、`,`、`&` 拆分取首段 trim。
+String firstArtist({required String artist}) =>
+    RustLib.instance.api.crateApiFirstArtist(artist: artist);
+
+/// 松归一（Core `loose_norm`）：小写 + 删除空白与常见分隔/标点字符。
+String looseNorm({required String text}) =>
+    RustLib.instance.api.crateApiLooseNorm(text: text);
+
+/// 松匹配（Core `loose_contains`）：松归一相等，或双方 ≥3 字互含；
+/// 任一归一后为空 → false（recognize 版语义）。
+bool looseContains({required String a, required String b}) =>
+    RustLib.instance.api.crateApiLooseContains(a: a, b: b);
+
+/// 简单归一（Core `simple_norm`）：仅 trim + lowercase。
+String simpleNorm({required String text}) =>
+    RustLib.instance.api.crateApiSimpleNorm(text: text);
+
+/// 播放 URL 清洗（Core `music::media_platform::sanitize_media_url`）：截取
+/// 首个 http(s):// 段并剥离尾部脏字符；无 URL 返回空串。
+String sanitizeMediaUrl({required String url}) =>
+    RustLib.instance.api.crateApiSanitizeMediaUrl(url: url);
+
+/// 播放请求头规整（Core `normalize_media_request_headers`）：按 URL 平台判定
+/// 补 Referer/Origin/Accept 缺省。`headers_json` 为现有头对象 JSON（可为 "{}"）；
+/// 返回规整后的头对象 JSON 字符串；入参 JSON 非法返回 None（Dart 端回退本地实现）。
+String? normalizeMediaRequestHeaders({
+  required String url,
+  required String headersJson,
+}) => RustLib.instance.api.crateApiNormalizeMediaRequestHeaders(
+  url: url,
+  headersJson: headersJson,
+);
+
+/// 本地日期键（Core `recommend::local_date_key`）：`yyyy-MM-dd`（本地时区补零）。
+String localDateKey() => RustLib.instance.api.crateApiLocalDateKey();
+
+/// 指定 UTC 毫秒时间戳的本地日期键（可测试形态）。
+String localDateKeyAtMillis({required PlatformInt64 epochMs}) =>
+    RustLib.instance.api.crateApiLocalDateKeyAtMillis(epochMs: epochMs);
+
+/// `"mm:ss"` → 毫秒（Core `recommend::interval_to_ms`）：不匹配返回 0。
+PlatformInt64 intervalToMs({required String interval}) =>
+    RustLib.instance.api.crateApiIntervalToMs(interval: interval);
+
+/// 端侧批次种子（Core `recommend::pick_batch_seed`）：`dailySeed + batch*7919`。
+PlatformInt64 pickBatchSeed({
+  required PlatformInt64 dailySeed,
+  required PlatformInt64 batch,
+}) => RustLib.instance.api.crateApiPickBatchSeed(
+  dailySeed: dailySeed,
+  batch: batch,
+);
+
+/// 端侧批次挑选（Core `recommend::shuffle_picked`）：mulberry32 种子 +
+/// Fisher-Yates 降序洗牌 + 截断到 `max(1, count)`。`items_json` 为候选数组
+/// JSON（元素原样克隆）；入参 JSON 非法返回 None（Dart 端回退本地实现）。
+String? recommendShufflePicked({
+  required String itemsJson,
+  required PlatformInt64 seed,
+  required PlatformInt64 count,
+}) => RustLib.instance.api.crateApiRecommendShufflePicked(
+  itemsJson: itemsJson,
+  seed: seed,
+  count: count,
+);
+
+/// 推荐排除键（Core `recommend_exclusion_key`）：
+/// `strong_norm(title)|strong_norm(first_artist(artist))`。
+String recommendExclusionKey({required String title, required String artist}) =>
+    RustLib.instance.api.crateApiRecommendExclusionKey(
+      title: title,
+      artist: artist,
+    );
+
+/// 可空语义的去重键（Core `recommend_dedup_key`）：任一归一结果为空 → None。
+String? recommendDedupKey({required String title, required String artist}) =>
+    RustLib.instance.api.crateApiRecommendDedupKey(
+      title: title,
+      artist: artist,
+    );
+
+/// 邮箱是否合法（Core `validation::is_valid_email`，Server 结构化校验口径）。
+bool isValidEmail({required String email}) =>
+    RustLib.instance.api.crateApiIsValidEmail(email: email);
+
+/// 弦予号校验（Core `validate_ciyuanxi_id`）：Ok → None；Err → 错误文案。
+String? validateCiyuanxiId({required String id}) =>
+    RustLib.instance.api.crateApiValidateCiyuanxiId(id: id);
+
+/// 昵称校验（Core `validate_nickname`）：长度 [min, max]，仅字母/数字/汉字。
+/// Ok → None；Err → 错误文案。
+String? validateNickname({
+  required String nickname,
+  required PlatformInt64 min,
+  required PlatformInt64 max,
+}) => RustLib.instance.api.crateApiValidateNickname(
+  nickname: nickname,
+  min: min,
+  max: max,
+);
+
+/// 网易云 picId 加密串（Core `music::cover_url::encrypt_netease_pic_id`）。
+String encryptNeteasePicId({required String picId}) =>
+    RustLib.instance.api.crateApiEncryptNeteasePicId(picId: picId);
+
+/// 网易云 picId → 封面 URL（Core `netease_pic_id_to_url`）。
+String neteasePicIdToUrl({required String picId}) =>
+    RustLib.instance.api.crateApiNeteasePicIdToUrl(picId: picId);
+
+/// 酷我专辑封面短路径 → 500 尺寸 URL（Core `build_kuwo_album_cover_url`）；
+/// 无 `/` 分隔等非法形态返回 None。
+String? buildKuwoAlbumCoverUrl({
+  required String webAlbumpicShort,
+  required PlatformInt64 size,
+}) => RustLib.instance.api.crateApiBuildKuwoAlbumCoverUrl(
+  webAlbumpicShort: webAlbumpicShort,
+  size: size,
+);
+
+/// 酷我封面 URL 归一（Core `normalize_kuwo_cover_url`）：http→https、
+/// 非 zimg 域名换 img3.kuwo.cn；非酷我形态返回 None。
+String? normalizeKuwoCoverUrl({required String url}) =>
+    RustLib.instance.api.crateApiNormalizeKuwoCoverUrl(url: url);
+
+/// 简体→繁体转换（Core `s2t::s2t_convert`，两阶段由调用方串接）。
+/// `word_map_json`：多字词组映射对象（键为词组原文）；`char_map_json`：
+/// 单字映射对象（键为单字）。入参 JSON 非法或键非单字返回 None。
+String? s2TConvert({
+  required String text,
+  required String wordMapJson,
+  required String charMapJson,
+}) => RustLib.instance.api.crateApiS2TConvert(
+  text: text,
+  wordMapJson: wordMapJson,
+  charMapJson: charMapJson,
+);
+
+/// 文件名清洗（Core `toolbox::rename::sanitize_filename`）：非法字符
+/// `< > : " / \ | ? *` 逐个替换为 `_`，结果 trim。
+String sanitizeFilename({required String name}) =>
+    RustLib.instance.api.crateApiSanitizeFilename(name: name);
+
 /// 网盘音频文件名拆分结果。
 class CloudFilenamePartsJson {
   final String title;
