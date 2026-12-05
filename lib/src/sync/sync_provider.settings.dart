@@ -309,6 +309,7 @@ List<String> diffSyncedSettingsLabels(
     'volume': '音量',
     'playMode': '播放模式',
     'keepScreenOn': '屏幕常亮',
+    'lyricsKeepScreenOn': '歌词界面常亮',
     'themeMode': '主题模式',
     'accentColor': '主题色',
     'showQualityBadges': '音质标识',

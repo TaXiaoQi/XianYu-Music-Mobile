@@ -42,5 +42,9 @@ abstract final class PlatformCaps {
 
   static bool get supportsInAppUpdate => isAndroid;
 
+  /// 歌词界面常亮：wakelock_plus 官方覆盖 Android/iOS/桌面端，
+  /// ohos 无实现（调用会抛 MissingPluginException），跳过
+  static bool get supportsLyricsKeepAwake => isAndroid || isIOS;
+
   static bool get supportsDownloadNotification => isAndroid;
 }

@@ -585,6 +585,15 @@ extension _SettingsCategoryPageSections on _SettingsCategoryPageState {
             value: s?.enableWordEffect ?? true,
             onChanged: (v) => n.setEnableWordEffect(v),
           ),
+          if (PlatformCaps.supportsLyricsKeepAwake)
+            _switchTile(
+              context,
+              icon: Icons.brightness_high_outlined,
+              title: tr('歌词界面常亮'),
+              subtitle: tr('歌词页显示期间保持屏幕常亮，避免看歌词时息屏'),
+              value: s?.lyricsKeepScreenOn ?? true,
+              onChanged: (v) => n.setLyricsKeepScreenOn(v),
+            ),
         ],
       ),
       _sectionHeader(context, tr('歌词同步')),
