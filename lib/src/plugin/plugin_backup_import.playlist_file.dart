@@ -124,7 +124,15 @@ List<PluginBackupPlaylist> _parseSaltPlayerContent(
   ];
 }
 
-String _normMeta(String s) => s.trim().toLowerCase();
+String _normMeta(String s) {
+  // Core 优先（music/match_norm::simple_norm，7202283）；桥异常回退 Dart 原实现。
+  // plugin_backup_import.dart 未导入 rust api，这里取不到符号时走原实现：
+  // part 文件共享父库导入，故直接 try 调用 simpleNorm。
+  try {
+    return simpleNorm(text: s);
+  } catch (_) {}
+  return s.trim().toLowerCase();
+}
 
 ImportedSong _matchLocalSong(ImportedSong song, List<LocalSongRef> localSongs) {
   if (File(song.path).existsSync()) return song;
