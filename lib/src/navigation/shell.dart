@@ -35,9 +35,10 @@ import '../sync/auto_sync.dart';
 import '../sync/sync_provider.dart' show syncProvider;
 import '../widgets/mini_player_bar.dart' show LiveLiquidSurface;
 import '../widgets/liquid_glass_tab_indicator.dart' show DropletEdgePainter;
+import '../widgets/liquid_droplet_lens.dart' show LiquidDropletLens;
 import '../widgets/page_search_bar.dart';
 import '../widgets/press_scale.dart';
-import '../widgets/bilipai_glass.dart';
+import '../widgets/xianyu_glass.dart';
 import '../widgets/chrome_glass_frame.dart';
 import '../widgets/custom_background.dart'
     show CustomBackgroundLayer, PageWallpaperScope;
@@ -477,7 +478,7 @@ class _ShellScaffoldState extends ConsumerState<_ShellScaffold>
 
   /// 页面原始内容捕获键：包住「背景色+页面内容」的 RepaintBoundary（见
   /// body Stack 首子层）。液态水滴按压期间逐帧 toImageSync 产 GPU 纹理，
-  /// 喂底栏水滴透镜 shader 采样器 2（BiliPai materialBackdrop 等价物）
+  /// 喂底栏水滴透镜 shader 采样器 2（Xianyu materialBackdrop 等价物）
   final GlobalKey _pageCaptureKey = GlobalKey();
 
   /// 最近一次页面原始内容捕获（null=尚未捕获，shader uPageOn=0 退回
@@ -1308,7 +1309,7 @@ class _ShellScaffoldState extends ConsumerState<_ShellScaffold>
                     // 的 loose/unbounded 约束下整棵页面子树布局退化，顶栏
                     // 底栏页面全部不渲染）。液态水滴按压期间
                     // _schedulePageCapture 逐帧 toImageSync 产 GPU 纹理喂
-                    // shader 采样器 2（BiliPai materialBackdrop 等价物）
+                    // shader 采样器 2（Xianyu materialBackdrop 等价物）
                     child: RepaintBoundary(
                       key: _pageCaptureKey,
                       // 捕获边界内垫根层同款背景（appSurfaceBg + 全局壁纸
@@ -1557,7 +1558,7 @@ class _ShellScaffoldState extends ConsumerState<_ShellScaffold>
                             onRecognize: () => context.push('/recognize'),
                             actions: [
                               if (widget.index == 0)
-                                BiliPaiIconButton(
+                                XianyuIconButton(
                                   iconChild: themeSlotWidget(
                                     ref,
                                     'entry.wallpaper',
@@ -1568,13 +1569,13 @@ class _ShellScaffoldState extends ConsumerState<_ShellScaffold>
                                 )
                               else if (useOverride)
                                 for (final action in topOverride.actions)
-                                  BiliPaiIconButton(
+                                  XianyuIconButton(
                                     iconChild: Icon(action.icon),
                                     tooltip: tr(action.tooltip),
                                     onTap: action.onPressed,
                                   )
                               else
-                                BiliPaiIconButton(
+                                XianyuIconButton(
                                   iconChild: themeSlotWidget(
                                     ref,
                                     'mine.settings',
@@ -1588,7 +1589,7 @@ class _ShellScaffoldState extends ConsumerState<_ShellScaffold>
                               // 顶部导航：悬浮顶栏保留侧栏气泡同款玻璃圆球，
                               // 图标显示目标页（首页⇄我的互切），紧挨皮肤/设置
                               if (navTop)
-                                BiliPaiIconButton(
+                                XianyuIconButton(
                                   iconChild: themeSlotIcon(
                                     ref,
                                     widget.index == 0

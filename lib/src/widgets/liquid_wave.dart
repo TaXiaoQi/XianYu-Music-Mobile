@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 
 import '../core/application_logger.dart';
+import 'package:liquid_droplet_glass/liquid_droplet_glass.dart'
+    show DropletAmbience;
 import 'blur_budget.dart';
 
 final ValueNotifier<double> globalScrollOffset = ValueNotifier<double>(0);
@@ -21,6 +23,8 @@ class ScrollOffsetCapture extends StatelessWidget {
         markScrollActivity();
         if (metrics.axis == Axis.vertical) {
           globalScrollOffset.value = metrics.pixels;
+          // 液态玻璃水滴库 shader 槽 2（滚动偏移）注入点
+          DropletAmbience.scrollOffset.value = metrics.pixels;
         }
         return false;
       },
