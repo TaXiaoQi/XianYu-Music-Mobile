@@ -456,7 +456,13 @@ class FavoritesManager extends StateNotifier<FavoritesState> {
     List<({String path, String title, String artist, int durationMs})>
     library,
   ) async {
-    String norm(String s) => s.trim().toLowerCase();
+    // Core 优先（music/match_norm::simple_norm，7202283）；桥异常回退 Dart 原实现
+    String norm(String s) {
+      try {
+        return rust.simpleNorm(text: s);
+      } catch (_) {}
+      return s.trim().toLowerCase();
+    }
     final byPath = {for (final s in library) s.path: true};
     // 曲库候选快照 JSON 化一次，整批重绑定共用（避免逐条重复序列化）。
     // 匹配核心在 Rust core（rebind_match::rebind_pick），失败/未加载时回退
@@ -632,7 +638,13 @@ class FavoritesManager extends StateNotifier<FavoritesState> {
           ? entry.title
           : '${entry.title} ${entry.artist}';
       final all = await service.searchAll(keyword, limit: 10);
-      String norm(String s) => s.trim().toLowerCase();
+      // Core 优先（music/match_norm::simple_norm，7202283）；桥异常回退 Dart 原实现
+      String norm(String s) {
+        try {
+          return rust.simpleNorm(text: s);
+        } catch (_) {}
+        return s.trim().toLowerCase();
+      }
       final title = norm(entry.title);
       for (final (source, items) in all) {
         for (final r in items) {
