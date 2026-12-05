@@ -1339,6 +1339,10 @@ class PlayerNotifier extends StateNotifier<PlaybackState>
   }
 
   static String _normSongText(String input) {
+    // Core 优先（music/match_norm::strong_norm，7202283）；桥异常回退 Dart 原实现
+    try {
+      return strongNorm(text: input);
+    } catch (_) {}
     var s = input.toLowerCase();
     s = s.replaceAll(RegExp(r'[（(【\[][^）)】\]]*[）)】\]]'), '');
     s = s.replaceAll(RegExp(r"[\s'’`·・~～!！?？.。,，、]"), '');
@@ -1346,6 +1350,10 @@ class PlayerNotifier extends StateNotifier<PlaybackState>
   }
 
   static String _firstArtistOf(String artist) {
+    // Core 优先（music/match_norm::first_artist）
+    try {
+      return firstArtist(artist: artist);
+    } catch (_) {}
     final parts = artist.split(RegExp(r'[/、,&]'));
     return parts.isEmpty ? '' : parts.first.trim();
   }
@@ -1431,6 +1439,10 @@ class PlayerNotifier extends StateNotifier<PlaybackState>
   final Map<String, String> _decryptPathCache = {};
 
   static bool _matchOnlineTitle(String a, String b) {
+    // Core 优先（music/match_norm::loose_contains；空串语义更严：归一后为空 → false）
+    try {
+      return looseContains(a: a, b: b);
+    } catch (_) {}
     String norm(String s) =>
         s.toLowerCase().replaceAll(RegExp(r'[\s\-_（）()【】\[\].、，,·/\\+&]'), '');
     final na = norm(a);

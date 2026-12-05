@@ -196,11 +196,21 @@ class _RecognizePageState extends ConsumerState<RecognizePage>
     }
   }
 
-  static String _normTitle(String s) => s
-      .toLowerCase()
-      .replaceAll(RegExp(r'[\s\-_（）()【】\[\].、，,·/\\+&]'), '');
+  static String _normTitle(String s) {
+    // Core 优先（music/match_norm::loose_norm，7202283）；桥异常回退 Dart 原实现
+    try {
+      return looseNorm(text: s);
+    } catch (_) {}
+    return s
+        .toLowerCase()
+        .replaceAll(RegExp(r'[\s\-_（）()【】\[\].、，,·/\\+&]'), '');
+  }
 
   static bool _titleMatches(String a, String b) {
+    // Core 优先（music/match_norm::loose_contains：归一后为空 → false、双方 ≥3 字互含）
+    try {
+      return looseContains(a: a, b: b);
+    } catch (_) {}
     final na = _normTitle(a);
     final nb = _normTitle(b);
     if (na.isEmpty || nb.isEmpty) return false;
@@ -212,6 +222,7 @@ class _RecognizePageState extends ConsumerState<RecognizePage>
   }
 
   static bool _artistMatches(String a, String b) {
+    // 归一走 Core（loose_norm）；互含规则保留 Dart 原语义（无 ≥3 字限制）
     final na = _normTitle(a);
     final nb = _normTitle(b);
     if (na.isEmpty || nb.isEmpty) return false;

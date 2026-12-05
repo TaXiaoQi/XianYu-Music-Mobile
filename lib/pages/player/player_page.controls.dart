@@ -1,4 +1,4 @@
-﻿part of 'player_page.dart';
+part of 'player_page.dart';
 
 class _GlassControlCard extends ConsumerWidget {
   const _GlassControlCard({
@@ -1814,6 +1814,48 @@ List<_LyricLineItem> _parseLyricsJson(String jsonStr) {
 }
 
 List<_LyricLineItem> _normalizeBoundaries(List<_LyricLineItem> lines) {
+  // Core 优先（music/lyrics/lyric_boundary 单点移植，7202283）：桥异常回退
+  // 下方 Dart 原实现。
+  try {
+    final out = jsonDecode(normalizeLyricBoundaries(
+          linesJson: jsonEncode([
+            for (final line in lines)
+              {
+                'time_ms': line.timeMs,
+                'end_ms': line.endTimeMs,
+                'text': line.text,
+                if (line.translation != null) 'translation': line.translation,
+                if (line.romaji != null) 'romaji': line.romaji,
+                'words': [
+                  for (final w in line.words)
+                    {'text': w.text, 'start': w.start, 'end': w.end},
+                ],
+              },
+          ]),
+        )!);
+    if (out is List) {
+      return [
+        for (final m in out)
+          _LyricLineItem(
+            timeMs: ((m['time_ms'] as num?) ?? 0).toInt(),
+            endTimeMs: ((m['end_ms'] as num?) ?? 0).toInt(),
+            text: (m['text'] as String?) ?? '',
+            translation: m['translation'] as String?,
+            romaji: m['romaji'] as String?,
+            words: [
+              for (final w in (m['words'] as List? ?? const []))
+                _LyricWordItem(
+                  text: (w['text'] as String?) ?? '',
+                  start: ((w['start'] as num?) ?? 0).toDouble(),
+                  end: ((w['end'] as num?) ?? 0).toDouble(),
+                ),
+            ],
+          ),
+      ];
+    }
+  } catch (_) {
+    // Core 桥异常：走 Dart 原实现
+  }
   final result = <_LyricLineItem>[];
   for (var i = 0; i < lines.length; i++) {
     final line = lines[i];

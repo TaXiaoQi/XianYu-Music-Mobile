@@ -758,6 +758,64 @@ List<LyricLine> _parseLyricsJson(String jsonStr) {
 }
 
 List<LyricLine> _normalizeBoundaries(List<LyricLine> lines) {
+  // Core 优先（music/lyrics/lyric_boundary 单点移植，7202283）：序列化行数组
+  // 经 Rust 规整后重建；桥不可用/返回异常时回退下方 Dart 原实现。
+  try {
+    final out = jsonDecode(normalizeLyricBoundaries(
+          linesJson: jsonEncode([
+            for (final line in lines)
+              {
+                'time_ms': line.timeMs,
+                'end_ms': line.endTimeMs,
+                'text': line.text,
+                if (line.translation != null) 'translation': line.translation,
+                if (line.romaji != null) 'romaji': line.romaji,
+                if (line.secondary.isNotEmpty) 'secondary': line.secondary,
+                if (line.speaker != null) 'speaker': line.speaker,
+                'isBg': line.isBg,
+                'isDuet': line.isDuet,
+                'isDuetPartner': line.isDuetPartner,
+                'words': [
+                  for (final w in line.words)
+                    {
+                      'text': w.text,
+                      'start': w.start,
+                      'end': w.end,
+                      if (w.romaji != null) 'romaji': w.romaji,
+                    },
+                ],
+              },
+          ]),
+        )!);
+    if (out is List) {
+      return [
+        for (final m in out)
+          LyricLine(
+            timeMs: ((m['time_ms'] as num?) ?? 0).toInt(),
+            endTimeMs: ((m['end_ms'] as num?) ?? 0).toInt(),
+            text: (m['text'] as String?) ?? '',
+            translation: m['translation'] as String?,
+            romaji: m['romaji'] as String?,
+            words: [
+              for (final w in (m['words'] as List? ?? const []))
+                LyricWord(
+                  text: (w['text'] as String?) ?? '',
+                  start: ((w['start'] as num?) ?? 0).toDouble(),
+                  end: ((w['end'] as num?) ?? 0).toDouble(),
+                  romaji: w['romaji'] as String?,
+                ),
+            ],
+            secondary: (m['secondary'] as List?)?.cast<String>() ?? const [],
+            speaker: m['speaker'] as String?,
+            isBg: m['isBg'] == true,
+            isDuet: m['isDuet'] == true,
+            isDuetPartner: m['isDuetPartner'] == true,
+          ),
+      ];
+    }
+  } catch (_) {
+    // Core 桥异常：走 Dart 原实现
+  }
   final result = <LyricLine>[];
   for (var i = 0; i < lines.length; i++) {
     final line = lines[i];
