@@ -124,6 +124,8 @@ class _NavDropletOverlayState extends ConsumerState<NavDropletOverlay> {
     super.dispose();
   }
 
+  String? _lastGateSig;
+
   void _onSnapshot() {
     if (mounted) setState(() {});
   }
@@ -137,6 +139,14 @@ class _NavDropletOverlayState extends ConsumerState<NavDropletOverlay> {
     final chromeHidden =
         ref.watch(navBarHiddenProvider) > 0 ||
         !ref.watch(navOnRootPathProvider);
+    // 水滴隐形排查（一次性状态变化日志）：快照/纹理/显隐三门控哪个没放行
+    final gateSig =
+        'snapshot=${s != null}(liquid=${s?.liquid}) '
+        'tabTex=${navDropletTabTexture.value != null} hidden=$chromeHidden';
+    if (gateSig != _lastGateSig) {
+      _lastGateSig = gateSig;
+      debugPrint('[NavDropletGate] $gateSig');
+    }
     return Positioned.fill(
       child: IgnorePointer(
         child: AnimatedOpacity(
@@ -367,6 +377,8 @@ class _SlidingNavBottomState extends State<_SlidingNavBottom>
   double _sxPos = 0, _sxSpd = 0;
   double _syPos = 0, _sySpd = 0;
   Duration? _lastDragTime;
+
+  bool? _lastOverlayDroplet;
 
   // ---- 手动拖拽换页的水滴跟手（消费 PageSwitchTabView.tabSwipePageFraction）----
   // 页面横拖时水滴在相邻页签间等比插值+保持液态胀大，随页面实时移动；
@@ -773,6 +785,14 @@ class _SlidingNavBottomState extends State<_SlidingNavBottom>
       builder: (context, _) => LayoutBuilder(
         builder: (context, constraints) {
           final overlayDroplet = widget.lens && widget.glassBuilder != null;
+          // 水滴隐形排查：底栏侧液态管线开关状态
+          if (overlayDroplet != _lastOverlayDroplet) {
+            _lastOverlayDroplet = overlayDroplet;
+            debugPrint(
+                '[NavDropletGate] bottomBar overlayDroplet=$overlayDroplet '
+                'lens=${widget.lens} '
+                'glassBuilder=${widget.glassBuilder != null}');
+          }
           final maxW = constraints.maxWidth;
           final maxH = overlayDroplet
               ? navBarContentHeight

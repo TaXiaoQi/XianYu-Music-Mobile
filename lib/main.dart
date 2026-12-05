@@ -27,6 +27,9 @@ import 'src/lyrics/status_bar_lyrics.dart';
 import 'src/navigation/routes.dart';
 import 'src/watch_link/watch_link_provider.dart';
 import 'src/widgets/xianyu_glass.dart' show ensureIconSamplerPlaceholder;
+import 'dart:ui' as ui show FragmentProgram;
+import 'package:liquid_droplet_glass/liquid_droplet_glass.dart'
+    show liquidGlassOverrideProgramFuture;
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -53,6 +56,13 @@ Future<void> main() async {
   // 栏内容纹理未捕获时兜底（运行期才创建会与首帧渲染竞态抛
   // "missing a sampler uniform"）
   await ensureIconSamplerPlaceholder();
+
+  // 水滴独立库 shader 注入：本机 Flutter 栈对 packages/ 键的 fromAsset 走
+  // AssetManifest 校验并抛 "Payload does not have valid identifier"（真机
+  // 实测），改用 app 自家已验证可加载的同名 frag 注入绕开
+  liquidGlassOverrideProgramFuture = ui.FragmentProgram.fromAsset(
+    'assets/shaders/xianyu_liquid.frag',
+  );
 
   unawaited(LiquidGlassWidgets.initialize().catchError((Object _) {}));
 
