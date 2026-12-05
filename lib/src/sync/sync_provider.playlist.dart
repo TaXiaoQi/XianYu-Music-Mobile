@@ -350,8 +350,25 @@ class PlaylistSyncService {
           keepAll[cloudId]?.containsKey(path) ?? false,
       isSongPendingDeleted: (cloudId, path) =>
           pendingAll[cloudId]?.contains(path) ?? false,
+      // Core 路径快照：三项齐备时 applySyncOps 优先走 Rust Core（桌面口径），
+      // 缺失任一项时 Dart 侧自动回退本地实现（resolveSong 等回调仍被 Dart 路径使用）
+      librarySnapshot: [
+        for (final s in index.byPath.values)
+          {
+            'path': s.path,
+            'title': s.title,
+            'artist': s.artist,
+            'duration': s.duration,
+          },
+      ],
+      cloudKeep: {
+        for (final e in keepAll.entries) e.key: e.value.keys.toSet(),
+      },
+      pendingDeleted: {
+        for (final e in pendingAll.entries) e.key: e.value.toSet(),
+      },
     );
-    final outcome = applySyncOps(filteredOps, target);
+    final outcome = await applySyncOps(filteredOps, target);
     await store.saveAll(target.playlists);
     // remove_songs 已被云端确认，清理对应待上报删除墓碑（对齐 v1 下载语义）
     for (final op in filteredOps) {

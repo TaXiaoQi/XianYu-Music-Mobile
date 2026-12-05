@@ -40,6 +40,9 @@ class SyncOpsTarget {
     required this.resolveSong,
     required this.isSongKept,
     required this.isSongPendingDeleted,
+    this.librarySnapshot,
+    this.cloudKeep,
+    this.pendingDeleted,
   });
 
   final List<ImportedPlaylist> playlists;
@@ -52,6 +55,17 @@ class SyncOpsTarget {
 
   /// 待上报删除墓碑
   final bool Function(String cloudId, String path) isSongPendingDeleted;
+
+  /// 本地曲库快照（Core 路径入参 state.library：{path,title,artist,duration}）。
+  /// 三项快照齐备时优先走 Rust Core apply_sync_ops（Core=桌面口径），
+  /// 任一缺失则保守走 Dart 本地实现。
+  final List<Map<String, dynamic>>? librarySnapshot;
+
+  /// 客户端 keep 墓碑集（cloudId → 云端路径集合，与 isSongKept 同源）。
+  final Map<String, Set<String>>? cloudKeep;
+
+  /// 待上报删除墓碑集（cloudId → 云端路径集合，与 isSongPendingDeleted 同源）。
+  final Map<String, Set<String>>? pendingDeleted;
 }
 
 class SyncOpsOutcome {
@@ -227,7 +241,127 @@ ImportedPlaylist _buildNewPlaylist(
   );
 }
 
-SyncOpsOutcome applySyncOps(
+/// 应用 v2 歌单同步 ops：Rust Core（playlist_sync_ops，对齐桌面口径）优先，
+/// Core 不可用（快照未提供 / FRB 失败 / 返回异常）时回退 Dart 本地实现。
+/// 原地更新 [target].playlists，返回计数。
+Future<SyncOpsOutcome> applySyncOps(
+    List<Map<String, dynamic>> ops, SyncOpsTarget target) async {
+  final viaCore = await _applySyncOpsViaCore(ops, target);
+  if (viaCore != null) return viaCore;
+  return _applySyncOpsDart(ops, target);
+}
+
+/// Core 路径：把工作集序列化为 state JSON（playlists + library/cloudKeep/
+/// pendingDeleted），调 Rust apply_sync_ops，再把 new_state.playlists 重建回
+/// [SyncOpsTarget.playlists]。返回 null 表示走 Dart 回退。
+///
+/// resolveSong 回调 → Core 入参映射：
+/// - 本地曲库解析 → `state.library` 快照（Core 内部按 path 直查 + title|artist
+///   元数据兜底匹配，与 Dart byPath/byMeta 同构）；
+/// - isSongKept/isSongPendingDeleted → `state.cloudKeep` / `pendingDeleted`
+///   （cloudId → 云端路径集合）；
+/// - 云端载荷字段覆写（path/title/artist/duration、plugin:// → lx:// 转换）由
+///   Core payload_to_song 完成，结果经 ImportedSong.fromJson 重建，未识别字段
+///   原样丢弃（与 Dart resolveSong 展开载荷一致）。
+Future<SyncOpsOutcome?> _applySyncOpsViaCore(
+    List<Map<String, dynamic>> ops, SyncOpsTarget target) async {
+  final library = target.librarySnapshot;
+  final cloudKeep = target.cloudKeep;
+  final pendingDeleted = target.pendingDeleted;
+  if (library == null || cloudKeep == null || pendingDeleted == null) {
+    return null;
+  }
+  final originals = List<ImportedPlaylist>.of(target.playlists);
+  try {
+    final state = {
+      'playlists': [
+        for (final p in originals)
+          {
+            ...p.toJson(),
+            'songPaths': p.songs.map((s) => s.path).toList(),
+          },
+      ],
+      'library': library,
+      'cloudKeep': {
+        for (final e in cloudKeep.entries) e.key: e.value.toList(),
+      },
+      'pendingDeleted': {
+        for (final e in pendingDeleted.entries) e.key: e.value.toList(),
+      },
+    };
+    final resultJson = await rust.applySyncOps(
+      stateJson: jsonEncode(state),
+      opsJson: jsonEncode(ops),
+    );
+    if (resultJson == null) return null;
+    final result = jsonDecode(resultJson) as Map;
+    final newState = result['newState'];
+    if (newState is! Map) return null;
+    final playlistsJson =
+        ((newState['playlists'] as List?) ?? const []).whereType<Map>().toList();
+    // Core 不重排既有歌单：前 originals.length 项一一对应原工作集，
+    // 其后为 create_playlist 新建歌单（id 可能缺省/冲突，按 Dart 规则补齐）
+    final rebuilt = <ImportedPlaylist>[];
+    final usedIds = originals.map((p) => p.id).toSet();
+    for (var i = 0; i < playlistsJson.length; i++) {
+      final raw = playlistsJson[i].cast<String, dynamic>();
+      final fallback = i < originals.length ? originals[i] : null;
+      final pl = _playlistFromCoreJson(raw, fallback, usedIds);
+      usedIds.add(pl.id);
+      rebuilt.add(pl);
+    }
+    target.playlists
+      ..clear()
+      ..addAll(rebuilt);
+    int count(String key) => (result[key] as num?)?.toInt() ?? 0;
+    return SyncOpsOutcome(
+      createdPlaylists: count('createdPlaylists'),
+      mergedPlaylists: count('mergedPlaylists'),
+      addedSongs: count('addedSongs'),
+      removedSongs: count('removedSongs'),
+    );
+  } catch (_) {
+    // Core 桥异常：回退 Dart 实现（originals 未被改动，直接丢弃残局）
+    return null;
+  }
+}
+
+/// Core 输出歌单 JSON → ImportedPlaylist。existing 非空表示原有歌单
+/// （id 信任原值，避免 Core 直采云端 id 导致的重复）；新建歌单 id 缺省或与
+/// 既有冲突时用 PlaylistStore.newId 补齐（loadAll 侧仍有重复修复兜底）。
+/// importedAt 缺省（Core 新建歌单不带该字段）时取当前时间，对齐 Dart 原行为。
+ImportedPlaylist _playlistFromCoreJson(
+  Map<String, dynamic> j,
+  ImportedPlaylist? existing,
+  Set<String> usedIds,
+) {
+  var id = existing?.id ?? (j['id'] as String?) ?? '';
+  if (id.isEmpty || (existing == null && usedIds.contains(id))) {
+    id = PlaylistStore.newId(usedIds);
+  }
+  final songs = ((j['songs'] as List?) ?? const [])
+      .whereType<Map>()
+      .map((e) => ImportedSong.fromJson(e.cast<String, dynamic>()))
+      .toList();
+  return ImportedPlaylist(
+    id: id,
+    name: (j['name'] as String?) ?? existing?.name ?? '',
+    songs: songs,
+    importedAt: (j['importedAt'] as num?)?.toInt() ??
+        existing?.importedAt ??
+        DateTime.now().millisecondsSinceEpoch,
+    cloudId: (j['cloudId'] as String?) ?? existing?.cloudId,
+    isCloud: j['isCloud'] == true || (existing?.isCloud ?? false),
+    sourcePluginId: (j['sourcePluginId'] as String?) ?? existing?.sourcePluginId,
+    sourceUrl: (j['sourceUrl'] as String?) ?? existing?.sourceUrl,
+    sourceRaw: j['sourceRaw'] is Map
+        ? (j['sourceRaw'] as Map).cast<String, dynamic>()
+        : existing?.sourceRaw,
+    renamedAt: (j['renamedAt'] as num?)?.toInt() ?? existing?.renamedAt ?? 0,
+  );
+}
+
+SyncOpsOutcome _applySyncOpsDart(
     List<Map<String, dynamic>> ops, SyncOpsTarget target) {
   var created = 0;
   var merged = 0;
