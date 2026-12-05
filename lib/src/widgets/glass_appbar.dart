@@ -50,7 +50,7 @@ Widget glassBandWrap(
   final inner = Container(
     decoration: BoxDecoration(
       color: glassFill,
-      // 胶囊形态描边（搜索胶囊/BiliPaiPill 同款语言）：盖住 blur 层顶/底
+      // 胶囊形态描边（搜索胶囊/XianyuPill 同款语言）：盖住 blur 层顶/底
       // 缘 1-2px 采样亮线伪影（Impeller clip 边缘 clamp 采样，带外亮
       // 壁纸渗入）；solid/flat 无 blur 无伪影不描边，通栏方角带不描边
       border: (!solid && !flatBackdrop && borderRadius != null)

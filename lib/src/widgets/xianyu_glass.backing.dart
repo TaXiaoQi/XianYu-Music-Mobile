@@ -1,4 +1,4 @@
-part of 'bilipai_glass.dart';
+part of 'xianyu_glass.dart';
 
 class _LiquidBacking extends SingleChildRenderObjectWidget {
   const _LiquidBacking({
@@ -788,7 +788,7 @@ class RenderLiquidBacking extends RenderBox {
         ..setFloat(18, _depthEffect * boot)
         ..setFloat(19, uiTime)
         ..setFloat(20, squircleN.toDouble())
-        // 水滴透镜（槽 21-27，见 bilipai_liquid.frag）
+        // 水滴透镜（槽 21-27，见 xianyu_liquid.frag）
         ..setFloat(21, lensCx)
         ..setFloat(22, lensCy)
         ..setFloat(23, lensR)
@@ -796,7 +796,7 @@ class RenderLiquidBacking extends RenderBox {
         ..setFloat(25, lensBand)
         ..setFloat(26, lensRefract)
         ..setFloat(27, lensChroma)
-        // 栏内容捕获纹理（槽 28-32，采样器 1）：BiliPai tabsBackdrop 等价
+        // 栏内容捕获纹理（槽 28-32，采样器 1）：Xianyu tabsBackdrop 等价
         // 物，透镜折射「整个底部栏」的图标供给。逻辑屏幕坐标统一乘 viewDpr
         ..setFloat(28, lens != null && lens.iconImage != null &&
                 lens.iconSize.width > 0

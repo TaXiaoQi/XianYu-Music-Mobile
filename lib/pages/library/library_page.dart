@@ -526,7 +526,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage>
           hint: tr('搜索歌曲、歌手、专辑'),
         ),
         action: PlatformCaps.showsLibraryAddEntry
-            ? BiliPaiIconButton(
+            ? XianyuIconButton(
                 icon: Icons.add,
                 tooltip: tr('文件夹'),
                 // 横屏音乐库容器内：切换右侧容器到文件夹管理页；竖屏走路由

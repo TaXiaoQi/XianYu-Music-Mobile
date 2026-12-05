@@ -36,7 +36,7 @@ import 'src/widgets/privacy_policy.dart';
 import 'src/widgets/custom_background.dart';
 import 'src/widgets/chrome_glass_frame.dart';
 import 'src/widgets/liquid_wave.dart';
-import 'src/widgets/bilipai_glass.dart';
+import 'src/widgets/xianyu_glass.dart';
 import 'src/widgets/press_scale.dart';
 import 'src/widgets/blur_budget.dart'
     show BlurSurfaceType, watchBlurBudget, surfaceBlurSigma,
@@ -60,7 +60,7 @@ const SnackBarThemeData _toastTheme = SnackBarThemeData(
   insetPadding: EdgeInsets.symmetric(vertical: 14),
 );
 
-/// 新安卓（API 35+）三键区液态玻璃垫：液态底栏同款 BiliPaiGlass shader
+/// 新安卓（API 35+）三键区液态玻璃垫：液态底栏同款 XianyuGlass shader
 /// （同 refract/specular/edge/blur 档位），radius 0 全宽矩形。
 /// 转场/换页窗口降级纯色块：垫是三大键适配新增的液态采样面（此前液态
 /// 导航优化时不存在），路由转场中页面在它身后滑动，合成器每帧对其
@@ -111,20 +111,20 @@ class _SystemNavLiquidPadState extends ConsumerState<_SystemNavLiquidPad> {
       child: ClipRect(
         child: _degraded
             ? ColoredBox(color: widget.fill)
-            : BiliPaiGlass(
+            : XianyuGlass(
                 radius: 0,
-                refract: bilipaiRefractOf(quality),
-                chroma: bilipaiChromaOf(quality),
+                refract: xianyuRefractOf(quality),
+                chroma: xianyuChromaOf(quality),
                 blurSigma: surfaceBlurSigma(
-                  base: bilipaiBackdropBlurOf(quality),
+                  base: xianyuBackdropBlurOf(quality),
                   budget: budget,
                   type: BlurSurfaceType.bottomBar,
                   crispAtRest: true,
                 ),
                 backgroundColor: widget.fill,
-                specular: bilipaiSpecularOf(quality),
-                edgeAmount: bilipaiEdgeOf(quality),
-                saturation: bilipaiSaturationOf(quality),
+                specular: xianyuSpecularOf(quality),
+                edgeAmount: xianyuEdgeOf(quality),
+                saturation: xianyuSaturationOf(quality),
                 child: const SizedBox.expand(),
               ),
       ),
@@ -721,7 +721,7 @@ class _XianYuAppState extends ConsumerState<XianYuApp> with WidgetsBindingObserv
                     // 树，长按放大鼓出栏缘、覆盖并折射上方内容
                     const NavDropletOverlay(),
                     // 材质档液态三键区垫（含壁纸模式）：必须垫在 mini
-                    // 播放条/底栏水滴之上——垫内 BiliPaiGlass 的 shader
+                    // 播放条/底栏水滴之上——垫内 XianyuGlass 的 shader
                     // backdrop 层位于 mini（LiveLiquidSurface 实时窗口
                     // 内每帧重建）之下时，新安卓真机 mini 采样 backdrop
                     // 读黑（整条发灰）；矩形互不重叠，上移不改观感，

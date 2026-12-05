@@ -1,4 +1,4 @@
-part of 'bilipai_glass.dart';
+part of 'xianyu_glass.dart';
 
 /// 玻璃侧连续曲率路径：贴合 shader 圆角 SDF 填充边缘（0.92 缩放），
 /// 实现在 squircle.dart（玻璃与内容卡片共用）。

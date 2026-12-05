@@ -1,4 +1,4 @@
-﻿part of 'shell.dart';
+part of 'shell.dart';
 
 class _FixedChrome extends StatelessWidget {
   const _FixedChrome({
@@ -244,7 +244,7 @@ class _LiquidNavBarState extends ConsumerState<_LiquidNavBar> {
       ),
     );
     // 液态开关与引擎能力分开算:用户开了液态但引擎不支持 shader 时,
-    // BiliPaiGlass 自身会降级(blur+淡底),裸分支观感接近透明(用户读作透底),
+    // XianyuGlass 自身会降级(blur+淡底),裸分支观感接近透明(用户读作透底),
     // 但 lens 水滴的按住放大折射(LiveLiquidSurface 伪折射)是好的,必须保留。
     // → 引擎支持才走裸分支;降级场景走 _frostedGlass(degradedLiquid:
     //    磨砂级胶囊底+标准 blur,禁实底兜底),折射水滴原样保留。
@@ -273,7 +273,7 @@ class _LiquidNavBarState extends ConsumerState<_LiquidNavBar> {
     final liquidBgTint = themeTint(
       ref,
       'nav.bar',
-      bilipaiSurfaceTint(context, ref, dropletQuality),
+      xianyuSurfaceTint(context, ref, dropletQuality),
     );
     final tabs = _SlidingNavBottom(
       index: index,
@@ -284,9 +284,9 @@ class _LiquidNavBarState extends ConsumerState<_LiquidNavBar> {
             (s) => s.valueOrNull?.navOrderPortrait ?? kDefaultNavOrder)),
       ),
       lens: realLiquid,
-      lensBoost: bilipaiIndicatorLensBoostOf(dropletQuality),
-      edgeBoost: bilipaiIndicatorEdgeBoostOf(dropletQuality),
-      dropletChroma: bilipaiIndicatorChromaOf(dropletQuality),
+      lensBoost: xianyuIndicatorLensBoostOf(dropletQuality),
+      edgeBoost: xianyuIndicatorEdgeBoostOf(dropletQuality),
+      dropletChroma: xianyuIndicatorChromaOf(dropletQuality),
       glassBuilder: liquid
           ? (Widget content) => _liquidGlass(
                 context,
@@ -325,7 +325,7 @@ class _LiquidNavBarState extends ConsumerState<_LiquidNavBar> {
     required Color backgroundColor,
   }) {
     // 液态水滴整圆由顶层 NavDropletOverlay 的 LiveLiquidSurface 水滴分支
-    // 渲染（blur 后「页面+栏面」合成面 + 捕获纹理锐利图标，BiliPai
+    // 渲染（blur 后「页面+栏面」合成面 + 捕获纹理锐利图标，Xianyu
     // combinedBackdrop 同构）；底栏玻璃本体只渲染栏面，不开透镜分支——
     // 嵌套 backdrop 采不到栏面玻璃输出，在栏内开透镜只会折射原始页面
     // 内容（白团违和），且会被顶层整圆透镜覆盖成双渲染
@@ -336,21 +336,21 @@ class _LiquidNavBarState extends ConsumerState<_LiquidNavBar> {
     // 调用——本方法体内严禁 ref.watch/themeTint 等订阅（脏 provider 在
     // 布局期 notify 会 markNeedsBuild 抛 setState during build，启动期
     // 真机 fatal 实录）；全部依赖由 build() 期预计算传入
-    final glass = BiliPaiGlass(
+    final glass = XianyuGlass(
       radius: 999,
       useChromeFrame: true,
-      refract: bilipaiRefractOf(quality),
-      chroma: bilipaiChromaOf(quality),
+      refract: xianyuRefractOf(quality),
+      chroma: xianyuChromaOf(quality),
       blurSigma: surfaceBlurSigma(
-        base: bilipaiBackdropBlurOf(quality),
+        base: xianyuBackdropBlurOf(quality),
         budget: budget,
         type: BlurSurfaceType.bottomBar,
         crispAtRest: true,
       ),
       backgroundColor: backgroundColor,
-      specular: bilipaiSpecularOf(quality),
-      edgeAmount: bilipaiEdgeOf(quality),
-      saturation: bilipaiSaturationOf(quality),
+      specular: xianyuSpecularOf(quality),
+      edgeAmount: xianyuEdgeOf(quality),
+      saturation: xianyuSaturationOf(quality),
       child: tabs,
     );
     return liquidGlassShell(context, child: glass, radius: 999);
@@ -395,7 +395,7 @@ class _LiquidNavBarState extends ConsumerState<_LiquidNavBar> {
     final sigma = degradedLiquid && !wallpaper
         ? surfaceBlurSigma(
             // 液态降级胶囊用液态档 blur(磨砂观感,而非导航面弱模糊)
-            base: bilipaiBackdropBlurOf(liquidGlassQualitySetting(ref)),
+            base: xianyuBackdropBlurOf(liquidGlassQualitySetting(ref)),
             budget: effBudget,
             type: BlurSurfaceType.bottomBar,
             crispAtRest: true,

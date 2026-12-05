@@ -13,14 +13,14 @@ import 'chrome_glass_frame.dart';
 import 'squircle.dart';
 import 'glass_settings.dart';
 import 'liquid_wave.dart';
-part 'bilipai_glass.backing.dart';
-part 'bilipai_glass.rim.dart';
+part 'xianyu_glass.backing.dart';
+part 'xianyu_glass.rim.dart';
 
 typedef BackingOverlayCallback =
     void Function(PaintingContext context, Offset offset);
 
 /// 栏内容捕获纹理：底栏液态期间低频 toImage tabRow（图标+文字的
-/// RepaintBoundary）产物。喂给底栏玻璃 shader 采样器 1 —— BiliPai
+/// RepaintBoundary）产物。喂给底栏玻璃 shader 采样器 1 —— Xianyu
 /// combinedBackdrop（materialBackdrop + tabsBackdrop 回放）的 Flutter
 /// 等价物：嵌套 backdrop 采不到栏面图标，水滴透镜折射「整个底部栏」
 /// 必须显式喂纹理。
@@ -40,7 +40,7 @@ final ValueNotifier<NavDropletTabTexture?> navDropletTabTexture = ValueNotifier(
 
 /// 页面原始内容捕获纹理：app 内容（背景色+页面，不含 chrome/玻璃效果）
 /// 的 RepaintBoundary toImageSync 产物。液态水滴按压期间逐帧更新，喂
-/// 底栏水滴透镜 shader 采样器 2 —— BiliPai materialBackdrop 等价物：
+/// 底栏水滴透镜 shader 采样器 2 —— Xianyu materialBackdrop 等价物：
 /// 透镜直接折射原始页面内容，不再折射毛玻璃合成结果。null=未捕获
 ///（uPageOn=0，shader 退回玻璃面分支）
 final ValueNotifier<NavDropletTabTexture?> navDropletPageTexture = ValueNotifier(
@@ -80,7 +80,7 @@ ui.Image? get iconSamplerPlaceholder => _iconSamplerPlaceholder;
 
 /// 水滴透镜参数（逻辑屏幕坐标，backing 统一乘 viewDpr 转物理像素）。
 /// 底栏玻璃专用：shader 在该圆内对玻璃面自身采样做放大+边带折射
-///（BiliPai LiquidLens 同构），圆外像素不变。null=透镜关闭。
+///（Xianyu LiquidLens 同构），圆外像素不变。null=透镜关闭。
 class GlassDropletLens {
   const GlassDropletLens({
     required this.center,
@@ -112,7 +112,7 @@ class GlassDropletLens {
   /// 色差强度
   final double chroma;
 
-  /// 栏内容捕获纹理（tabRow 的 RepaintBoundary toImage 产物）。BiliPai
+  /// 栏内容捕获纹理（tabRow 的 RepaintBoundary toImage 产物）。Xianyu
   /// combinedBackdrop（materialBackdrop+tabsBackdrop）的 Flutter 等价物：
   /// 嵌套 backdrop 采不到图标，透镜折射「整个底部栏」必须显式喂纹理。
   /// null=纯玻璃面折射（无图标）。
@@ -143,8 +143,8 @@ class GlassDropletLens {
       iconSize);
 }
 
-class BiliPaiGlass extends StatefulWidget {
-  const BiliPaiGlass({
+class XianyuGlass extends StatefulWidget {
+  const XianyuGlass({
     super.key,
     required this.radius,
     required this.refract,
@@ -196,10 +196,10 @@ class BiliPaiGlass extends StatefulWidget {
   final Widget child;
 
   @override
-  State<BiliPaiGlass> createState() => _BiliPaiGlassState();
+  State<XianyuGlass> createState() => _XianyuGlassState();
 }
 
-class _BiliPaiGlassState extends State<BiliPaiGlass>
+class _XianyuGlassState extends State<XianyuGlass>
     with TickerProviderStateMixin {
   ui.FragmentShader? _shader;
 
@@ -494,7 +494,7 @@ class _BiliPaiGlassState extends State<BiliPaiGlass>
   Future<void> _load() async {
     try {
       _programFuture ??= ui.FragmentProgram.fromAsset(
-          'assets/shaders/bilipai_liquid.frag');
+          'assets/shaders/xianyu_liquid.frag');
       final program = await _programFuture!;
       _cachedProgram = program;
       if (!mounted) return;
