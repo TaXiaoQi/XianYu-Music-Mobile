@@ -100,19 +100,19 @@ class _GlassControlCard extends ConsumerWidget {
 
     if (playerLiquid) {
       final quality = liquidGlassQualitySetting(ref);
-      return BiliPaiGlass(
+      return XianyuGlass(
         radius: 26,
-        refract: bilipaiRefractOf(quality),
-        chroma: bilipaiChromaOf(quality),
+        refract: xianyuRefractOf(quality),
+        chroma: xianyuChromaOf(quality),
         blurSigma: surfaceBlurSigma(
           base: 4,
           budget: budget,
           type: BlurSurfaceType.drawerOrSheet,
         ),
-        backgroundColor: bilipaiSurfaceTint(context, ref, quality),
-        specular: bilipaiSpecularOf(quality),
-        edgeAmount: bilipaiEdgeOf(quality),
-        saturation: bilipaiSaturationOf(quality),
+        backgroundColor: xianyuSurfaceTint(context, ref, quality),
+        specular: xianyuSpecularOf(quality),
+        edgeAmount: xianyuEdgeOf(quality),
+        saturation: xianyuSaturationOf(quality),
         child: content,
       );
     }

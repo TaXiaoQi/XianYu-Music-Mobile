@@ -8,7 +8,7 @@ import '../player/player_provider.dart';
 import '../core/application_logger.dart';
 import '../core/settings.dart';
 import '../i18n/i18n.dart';
-import 'bilipai_glass.dart';
+import 'xianyu_glass.dart';
 import 'glass_settings.dart';
 import 'press_scale.dart';
 
@@ -324,8 +324,8 @@ class _ScrollFabState extends ConsumerState<_ScrollFab> {
       final quality = liquidGlassQualitySetting(ref);
       // 液态参数单点计算，兜底磨砂直接复用同一变量：液态磨砂公式
       // 将来调整时兜底自动跟随，不会出现两处口径漂移
-      final blur = bilipaiBackdropBlurOf(quality);
-      final tint = bilipaiSurfaceTint(context, ref, quality);
+      final blur = xianyuBackdropBlurOf(quality);
+      final tint = xianyuSurfaceTint(context, ref, quality);
       if (widget.degraded) {
         // 兜底磨砂（opacity<1 的 saveLayer 窗口内不能上 shader）
         surface = ClipOval(
@@ -346,15 +346,15 @@ class _ScrollFabState extends ConsumerState<_ScrollFab> {
           ),
         );
       } else {
-        surface = BiliPaiGlass(
+        surface = XianyuGlass(
           radius: 20,
-          refract: bilipaiRefractOf(quality),
-          chroma: bilipaiChromaOf(quality),
+          refract: xianyuRefractOf(quality),
+          chroma: xianyuChromaOf(quality),
           blurSigma: blur,
           backgroundColor: tint,
-          specular: bilipaiSpecularOf(quality),
-          edgeAmount: bilipaiEdgeOf(quality),
-          saturation: bilipaiSaturationOf(quality),
+          specular: xianyuSpecularOf(quality),
+          edgeAmount: xianyuEdgeOf(quality),
+          saturation: xianyuSaturationOf(quality),
           child: button(
             Container(
               width: 40,

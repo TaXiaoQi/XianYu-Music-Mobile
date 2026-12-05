@@ -67,7 +67,7 @@ class _AboutPageState extends ConsumerState<AboutPage> {
         AcknowledgementItem(
             name: 'BakaMusic', url: 'https://github.com/Zencok/BakaMusic'),
         AcknowledgementItem(
-            name: 'BiliPai', url: 'https://github.com/jay3-yy/BiliPai/releases'),
+            name: 'Xianyu', url: 'https://github.com/jay3-yy/Xianyu/releases'),
         AcknowledgementItem(
             name: 'RawS', url: 'https://github.com/QFDY-GZC/RawS-Music'),
       ];

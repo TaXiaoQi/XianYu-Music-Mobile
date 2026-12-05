@@ -320,7 +320,7 @@ class _RecentPageState extends ConsumerState<RecentPage> with HidesShellChrome {
                           hint: tr('搜索歌曲、歌手、专辑'),
                         ),
                         action: recent.entries.isNotEmpty
-                            ? BiliPaiIconButton(
+                            ? XianyuIconButton(
                                 icon: Icons.delete_sweep_outlined,
                                 tooltip: tr('清空'),
                                 onTap: () => _confirmClear(context, notifier),

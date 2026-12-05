@@ -43,7 +43,7 @@ import '../../src/share/share_service.dart';
 import '../../src/share/share_sheet.dart';
 import '../../src/widgets/app_toast.dart';
 import '../../src/widgets/add_to_playlist_sheet.dart';
-import '../../src/widgets/bilipai_glass.dart';
+import '../../src/widgets/xianyu_glass.dart';
 import '../../src/widgets/blur_budget.dart';
 import '../../src/widgets/committed_slider.dart';
 import '../../src/widgets/cover_hero.dart';

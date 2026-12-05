@@ -275,7 +275,7 @@ class _FavoritesPageState extends ConsumerState<FavoritesPage>
                                     _batchToggle(context, floating: true),
                                     if (!_batch.batchMode) ...[
                                       const SizedBox(width: 10),
-                                      BiliPaiIconButton(
+                                      XianyuIconButton(
                                         icon:
                                             Icons.delete_sweep_outlined,
                                         tooltip: tr('清空'),

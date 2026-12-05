@@ -688,7 +688,7 @@ class _CloudDiskPageState extends ConsumerState<CloudDiskPage>
     if (floating) {
       return PressableScale(
         pressScale: 0.88,
-        child: BiliPaiIconButton(
+        child: XianyuIconButton(
           icon: refreshing ? null : Icons.refresh,
           iconChild: refreshing ? loading : null,
           tooltip: tr('刷新'),

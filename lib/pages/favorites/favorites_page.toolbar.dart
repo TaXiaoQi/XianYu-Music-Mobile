@@ -20,7 +20,7 @@ extension _FavoritesPageToolbar on _FavoritesPageState {
         final tip = active ? tr('完成') : tr('批量');
         void onTap() => active ? _batch.exit() : _batch.enter();
         if (floating) {
-          return BiliPaiIconButton(
+          return XianyuIconButton(
             icon: icon,
             tooltip: tip,
             color: active ? Theme.of(context).colorScheme.primary : null,
