@@ -3,15 +3,15 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart' show Ticker;
 
-import '../core/settings.dart';
-import 'glass_settings.dart';
-import 'mini_player_bar.dart';
+import 'liquid_droplet_lens.dart';
 
 /// 液态玻璃 tab 水滴指示器（公共类）：从 floating_search_bar._TabDroplet
 /// 抽出，供所有顶部分段 tab 栏（FloatingTabPill 内 TabBar）与后续底栏共
-/// 用——BiliPai 分层同构：顶栏胶囊用液态玻璃材质（LiveLiquidSurface 非
-/// droplet 模式：tint 按内容亮度动态反色 + 轻边带折射 + rim 高光），无
-/// 透镜折射/图标捕获（那是底栏 droplet 管线专属）。
+/// 用——Xianyu 分层同构：顶栏胶囊用液态玻璃材质，渲染走公共
+/// LiquidDropletLens（底栏静息/按压水滴同一管线）：droplet 分支全表面
+/// 放大 + 边带折射 + 色散 + 捕获标签纹理 1:1 合成 + tint 动态反色 +
+/// rim 高光（此前非 droplet 模式只有 tint 色块无透镜效果，用户报障
+/// 「顶栏水滴没效果」即此）。
 ///
 /// 观感与弹簧参数均取自底栏 _SlidingNavBottom——位置由 TabController 动画
 /// 驱动（点按/TabBarView 滑动均连续跟随），动画速度驱动横向拉伸+纵向压扁
@@ -23,11 +23,22 @@ class LiquidGlassTabIndicator extends StatefulWidget {
     super.key,
     required this.controller,
     required this.barHeight,
+    this.contentCaptureKey,
+    this.dropletRectOut,
   });
 
   final TabController controller;
 
   final double barHeight;
+
+  /// 包住 TabBar 内容的 RepaintBoundary 键（FloatingTabPill 侧包裹）：
+  /// 提供时做底栏同款内容捕获（标签纹理 1:1 合成进透镜），null 则透镜
+  /// 只折射玻璃面
+  final GlobalKey? contentCaptureKey;
+
+  /// 水滴胶囊矩形逐帧输出（本地坐标，FloatingTabPill 侧消费做孔裁剪
+  /// ——真实标签在水滴内让位捕获纹理，防按压放大时双影）
+  final ValueNotifier<Rect?>? dropletRectOut;
 
   @override
   State<LiquidGlassTabIndicator> createState() =>
@@ -66,6 +77,11 @@ class _LiquidGlassTabIndicatorState extends State<LiquidGlassTabIndicator>
   bool _pressTarget = false;
   double _press = 0;
 
+  /// 栏内容捕获（DropletContentCapture 公共类，底栏同构）：标签纹理
+  /// 1:1 合成进透镜
+  DropletContentCapture? _cap;
+  GlobalKey? _capKey;
+
   @override
   void initState() {
     super.initState();
@@ -91,6 +107,7 @@ class _LiquidGlassTabIndicatorState extends State<LiquidGlassTabIndicator>
   void dispose() {
     widget.controller.animation!.removeListener(_onAnim);
     _tickerC?.dispose();
+    _cap?.dispose();
     super.dispose();
   }
 
@@ -264,10 +281,38 @@ class _LiquidGlassTabIndicatorState extends State<LiquidGlassTabIndicator>
           );
           final w = (tabW - 8) * k;
           final h = dropH * hFactor;
-          // 边带折射随按压 10→30dp（底栏 band 公式同构）：BiliPai 按压
+          // 边带折射随按压 10→30dp（底栏 band 公式同构）：Xianyu 按压
           // 态 refractionHeight 接近水滴半径，镜缘弯折明显
-          final band = dropH * (10.0 + 20.0 * _press) / 56.0;
           final isDark = Theme.of(context).brightness == Brightness.dark;
+          // 液态透镜参数（底栏 _SlidingNavBottom 同配方）：depth=按压+速度
+          // 分量（mf），band 10→30dp 随按压、refract 14/56×1.25 恒定全强度
+          final velPx = (_dragActive ? _dragVel : _animVel).abs() * tabW;
+          final dragMf =
+              velPx > 45 ? ((velPx - 45) / 1400).clamp(0.0, 1.0) : 0.0;
+          final mf = math.max(_press, dragMf);
+          final tex = _cap?.texture;
+          final barRect = tex?.rect;
+          // 内容捕获（公共类）：按压/拖拽变形中跳过（歪纹理防烘焙）
+          final capKey = widget.contentCaptureKey;
+          if (capKey != null) {
+            if (!identical(_capKey, capKey)) {
+              _capKey = capKey;
+              _cap?.dispose();
+              _cap = DropletContentCapture(captureKey: capKey);
+            }
+            _cap!.schedule(context: context, busy: _pressTarget || _dragActive);
+          }
+          // 水滴胶囊矩形逐帧输出（孔裁剪消费）：本地坐标与 Positioned 同源
+          final out = widget.dropletRectOut;
+          if (out != null) {
+            final left = _pos * tabW + 4 - (w - (tabW - 8)) / 2;
+            final top = (constraints.maxHeight - h) / 2;
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (!mounted) return;
+              final r = Rect.fromLTWH(left, top, w, h);
+              if (out.value != r) out.value = r;
+            });
+          }
           return Stack(
             // 按压胀大允许越出槽位（Stack 默认 hardEdge 会裁掉 Bloom）
             clipBehavior: Clip.none,
@@ -283,39 +328,26 @@ class _LiquidGlassTabIndicatorState extends State<LiquidGlassTabIndicator>
                     transform: Matrix4.diagonal3Values(sx, sy, 1)
                       ..setEntry(0, 1,
                           (_dragActive ? _dragVel : _animVel).sign * _sx * 0.15),
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        // 液态玻璃胶囊（BiliPai Miuix 分段胶囊同构）：
-                        // tint 按内容亮度动态反色（亮背景黑 10%/暗背景
-                        // 白 10%），边带折射弯折胶囊底下内容。非 droplet
-                        // 模式：无透镜折射/图标捕获（底栏管线专属）
-                        LiveLiquidSurface(
-                          radius: h / 2,
-                          refract: 0,
-                          chroma: 0,
-                          blurSigma: 0,
-                          backgroundColor: bilipaiGlassTint(
-                            isDark,
-                            LiquidGlassQuality.medium,
-                          ),
-                          tintInvert: true,
-                          specular: 0.12,
-                          edgeAmount: band,
-                          saturation: 1.4,
-                          depthEffect: 0,
-                          child: const SizedBox.expand(),
-                        ),
-                        // rim 高光描边（底栏通透透镜同款 7892b1e2 配方）：
-                        // 中心辉光 0.06+0.10p + 顶部透光，厚度阴影关
-                        CustomPaint(
-                          painter: DropletEdgePainter(
-                            _press.clamp(0.0, 1.0),
-                            isDark,
-                            thicknessShadow: false,
-                          ),
-                        ),
-                      ],
+                    // 液态水滴透镜（公共类 LiquidDropletLens，底栏静息/
+                    // 按压水滴同一管线）：droplet 分支全表面放大+边带折射
+                    //+色散+捕获标签纹理 1:1 合成+tint 动态反色+rim 高光
+                    child: LiquidDropletLens(
+                      radius: h / 2,
+                      press: _press.clamp(0.0, 1.0),
+                      depth: mf,
+                      band: dropH * (10.0 + 20.0 * mf) / 56.0,
+                      refract: dropH * 14.0 / 56.0 * 1.25,
+                      chroma: 0.5,
+                      isDark: isDark,
+                      iconImage: tex?.image,
+                      iconOrigin: tex?.rect.topLeft ?? Offset.zero,
+                      iconSize: tex?.rect.size ?? Size.zero,
+                      iconAccent: Theme.of(context).colorScheme.primary,
+                      barTop: barRect == null ? 0 : barRect.top + 4,
+                      barBottom: barRect == null ? 0 : barRect.bottom - 4,
+                      gapBand: barRect == null
+                          ? 0
+                          : math.max(0.0, h / 2 - barRect.height / 2),
                     ),
                   ),
                 ),
@@ -350,7 +382,7 @@ class DropletEdgePainter extends CustomPainter {
     final outer = Offset.zero & size;
     const white = Colors.white;
 
-    // ② 中央径向高光：中心亮→外缘消失（BiliPai centerGlow radial）。
+    // ② 中央径向高光：中心亮→外缘消失（Xianyu centerGlow radial）。
     // 白量 0.06-0.16：上轮 0.14-0.30 白膜把镜内折射糊成奶白平面
     final glow = 0.06 + 0.10 * p;
     canvas.drawRect(
@@ -367,7 +399,7 @@ class DropletEdgePainter extends CustomPainter {
         ).createShader(outer),
     );
 
-    // ③ 纵向渐变：顶部透光 → 底部厚度阴影（BiliPai verticalGradient）。
+    // ③ 纵向渐变：顶部透光 → 底部厚度阴影（Xianyu verticalGradient）。
     // thicknessShadow=false（放大水滴）时底部黑量归零，只留顶部透光
     canvas.drawRect(
       outer,
@@ -387,7 +419,7 @@ class DropletEdgePainter extends CustomPainter {
         ).createShader(outer),
     );
 
-    // ⑤ 内阴影（BiliPai floatingDockIndicatorOptics 同构）：radius =
+    // ⑤ 内阴影（Xianyu floatingDockIndicatorOptics 同构）：radius =
     // 8dp·progress、黑 15%、整体 alpha = progress——玻璃厚度的贴边暗带
     // 随按压渐强。实现为外扩环模糊：环体在边界外侧 shadowR 带，模糊后
     // 内半跨进边界形成向内衰减的暗带，外半被外层 ClipRRect/ClipOval 裁

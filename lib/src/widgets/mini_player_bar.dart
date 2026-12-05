@@ -1,11 +1,9 @@
-﻿import 'dart:async';
+import 'dart:async';
 import 'dart:math' as math;
-import 'dart:ui' as ui;
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 
-import '../core/application_logger.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -15,7 +13,7 @@ import '../player/player_provider.dart';
 import '../theme/theme_icon.dart';
 import '../theme/theme_store.dart' show themeLibraryProvider;
 import '../theme/theme_tint.dart';
-import 'bilipai_glass.dart';
+import 'xianyu_glass.dart';
 import 'blur_budget.dart';
 import '../navigation/routes.dart'
     show appRouter, openPlayer, playerOpenNotifier;
@@ -26,7 +24,8 @@ import 'predictive_cover_return.dart';
 import 'play_pause_icon.dart';
 import 'press_scale.dart';
 import 'glass_settings.dart';
-import 'liquid_wave.dart';
+import 'liquid_droplet_lens.dart' show LiveLiquidSurface;
+export 'liquid_droplet_lens.dart' show LiveLiquidSurface;
 
 final batchBarLiftProvider = StateProvider<double>((ref) => 0.0);
 
@@ -54,17 +53,17 @@ Widget playbarGlassSurface(
 
   if (liquid) {
     final quality = liquidGlassQualitySetting(ref);
-    final glass = BiliPaiGlass(
+    final glass = XianyuGlass(
       radius: radius,
       // chrome 缓存帧：mini 条是 shell 常驻 chrome 条之一，与底栏/悬浮
       // 顶栏同轨。push 二级页（如设置）时条在跑隐藏动画，逐帧 opacity
       // 变化会让液态 shader backdrop 层每帧重采样（我的⇄设置转场 raster
       // 三连卡主源）；缓存帧裁剪无采样，落定后交叉淡回实时渲染
       useChromeFrame: true,
-      refract: bilipaiRefractOf(quality),
-      chroma: bilipaiChromaOf(quality),
+      refract: xianyuRefractOf(quality),
+      chroma: xianyuChromaOf(quality),
       blurSigma: surfaceBlurSigma(
-        base: bilipaiBackdropBlurOf(quality),
+        base: xianyuBackdropBlurOf(quality),
         budget: budget,
         type: BlurSurfaceType.bottomBar,
         crispAtRest: true,
@@ -72,11 +71,11 @@ Widget playbarGlassSurface(
       backgroundColor: themeTint(
         ref,
         'mini.bar',
-        bilipaiSurfaceTint(context, ref, quality),
+        xianyuSurfaceTint(context, ref, quality),
       ),
-      specular: bilipaiSpecularOf(quality),
-      edgeAmount: bilipaiEdgeOf(quality),
-      saturation: bilipaiSaturationOf(quality),
+      specular: xianyuSpecularOf(quality),
+      edgeAmount: xianyuEdgeOf(quality),
+      saturation: xianyuSaturationOf(quality),
       // 不用 alwaysLive：恒每帧重建 shader backdrop 层在新安卓真机
       // （Impeller）上采样读暗（均匀发灰）；idle 静帧、滚动/拖拽恢复
       // 波动，与底栏/条带垫同构（彼等保留层复用采样正常，互为对照）
@@ -689,7 +688,7 @@ class _MiniPlayerBarState extends ConsumerState<MiniPlayerBar>
     );
 
     // 淡入/还原首帧的采样黑闪由 overlay 层 0.01 保底持续绘制 +
-    // BiliPaiGlass 预烘焙图续展兜住，液态面保持实时玻璃不切实底
+    // XianyuGlass 预烘焙图续展兜住，液态面保持实时玻璃不切实底
     final bar = PressableScale(
       pressScale: 0.92,
       child: GestureDetector(
@@ -788,17 +787,17 @@ class _MiniPlayerBarState extends ConsumerState<MiniPlayerBar>
             radius: 999,
             child: LiveLiquidSurface(
               radius: _barH / 2,
-              refract: bilipaiRefractOf(quality),
-              chroma: bilipaiChromaOf(quality),
-              blurSigma: bilipaiBackdropBlurOf(quality),
+              refract: xianyuRefractOf(quality),
+              chroma: xianyuChromaOf(quality),
+              blurSigma: xianyuBackdropBlurOf(quality),
               backgroundColor: themeTint(
                 ref,
                 'mini.bar',
-                bilipaiSurfaceTint(context, ref, quality),
+                xianyuSurfaceTint(context, ref, quality),
               ),
-              specular: bilipaiSpecularOf(quality),
-              edgeAmount: bilipaiEdgeOf(quality),
-              saturation: bilipaiSaturationOf(quality),
+              specular: xianyuSpecularOf(quality),
+              edgeAmount: xianyuEdgeOf(quality),
+              saturation: xianyuSaturationOf(quality),
               degraded: widget.degraded,
               child: content,
             ),
@@ -978,453 +977,4 @@ class _RingPainter extends CustomPainter {
       oldDelegate.progress != progress ||
       oldDelegate.color != color ||
       oldDelegate.stroke != stroke;
-}
-
-class LiveLiquidSurface extends StatefulWidget {
-  const LiveLiquidSurface({
-    super.key,
-    required this.radius,
-    required this.refract,
-    required this.chroma,
-    required this.blurSigma,
-    required this.backgroundColor,
-    required this.specular,
-    required this.edgeAmount,
-    required this.saturation,
-    this.depthEffect = 0.0,
-    this.degraded = false,
-    // 水滴透镜（底栏顶层水滴专用）：droplet=true 时 shader 走水滴分支
-    //（全表面放大 + 边带折射 + 7 谱色散 + 图标纹理合成，即 BiliPai
-    // LiquidIndicator 采样 combinedBackdrop 的完整公式）。mini 播放条等
-    // 其余实例保持默认关闭
-    this.droplet = false,
-    this.dropletDepth = 0.0,
-    this.dropletBand = 0.0,
-    this.dropletRefract = 0.0,
-    this.dropletChroma = 0.0,
-    this.dropletGapBand = 0.0,
-    // 水滴面 tint 动态反色（BiliPai 空闲水滴面同构）：shader 按水滴圆心
-    // 处实时折射内容亮度选 tint——亮背景黑 10%、暗背景白 10%，修复
-    // 纯色白底上白 tint 水滴隐形。仅 droplet 实例有意义
-    this.tintInvert = false,
-    this.barTop = 0.0,
-    this.barBottom = 0.0,
-    this.iconImage,
-    this.iconOrigin = Offset.zero,
-    this.iconSize = Size.zero,
-    // 图标 accent 重着色（槽 43-45，shader uP10.rgb）：透镜内图标/文字
-    // 像素统一染此色（BiliPai tinted capture 同构）。仅 droplet 实例有
-    // 意义——compositeIcon 仅 uIconOn>0.5 时运行，其余实例不设置
-    this.iconAccent = const Color(0x00000000),
-    // 页面原始内容捕获纹理（采样器 2）：app 内容 RepaintBoundary
-    // toImageSync 产物，BiliPai materialBackdrop 等价物。null 时绑占位图
-    //（uPageOn=0，shader 退回玻璃面分支）
-    this.pageImage,
-    this.pageOrigin = Offset.zero,
-    this.pageSize = Size.zero,
-    // 屏幕坐标玻璃矩形直传（逻辑 px，与 Positioned.fromRect 同源）：提供
-    // 时 _measureGeometry 直接采用，跳过 localToGlobal 实测。顶层水滴
-    // overlay 专用——快照 rect 是帧末 postFrame 写入、overlay 下一帧以
-    // Positioned.fromRect 裁剪；而 build 期 localToGlobal 测到的是上一帧
-    // layout 的位置（本帧 layout 尚未执行），快速甩页时透镜 SDF 落后裁剪
-    // 1 帧位移（≈30-60px），裁剪内未覆盖区漏出壳层玻璃兜底面 = 白色月牙
-    // 残影（真机截图确认）。直传同一 rect 使 SDF 与裁剪逐帧严格同源
-    this.screenRect,
-    required this.child,
-  });
-
-  final double radius;
-  final double refract;
-  final double chroma;
-  final double blurSigma;
-  final Color backgroundColor;
-  final double specular;
-  final double edgeAmount;
-  final double saturation;
-
-  final double depthEffect;
-
-  /// 磨砂降级（透明度<1 的 saveLayer 窗口内 shader 采样失效 → 黑底）
-  final bool degraded;
-
-  /// 水滴透镜开关：true 时透镜圆心/半径由 _measureGeometry 实测的面几何
-  /// 推导（surface 即水滴包围圆），无需外部传几何
-  final bool droplet;
-
-  /// 水滴面 tint 动态反色开关（shader 槽 35，见 bilipai_liquid.frag）
-  final bool tintInvert;
-
-  /// 栏顶全局 y（逻辑 px，水滴实例槽 36）：>0 时按压镜面把落入栏条带
-  /// 的采样替换为干净玻璃色，栏顶以上保持透出（BiliPai combinedBackdrop
-  /// 等效观感）
-  final double barTop;
-
-  /// 栏底全局 y（逻辑 px，水滴实例槽 42）：与 [barTop] 成对——独立透镜
-  /// 「完整区域画面」归属判据（barC 落在栏上下缘之间=栏面，缘外=缩栏
-  /// 露出的上下原始内容）
-  final double barBottom;
-
-  /// 水滴全表面放大深度（0..1，随按压 mf 渐强）
-  final double dropletDepth;
-
-  /// 水滴边带厚度（逻辑像素）
-  final double dropletBand;
-
-  /// 水滴边带折射量（逻辑像素）
-  final double dropletRefract;
-
-  /// 水滴色差强度
-  final double dropletChroma;
-
-  /// 色散外溢带（逻辑像素，BiliPai chromaticEdgeBand）：水滴超出栏缘的
-  /// 溢出量，彩虹只画上下缘外溢月牙带；0=无色散
-  final double dropletGapBand;
-
-  /// 栏内容捕获纹理（tabRow 图标+文字的 toImage 产物）；null 时绑占位图
-  final ui.Image? iconImage;
-
-  /// 透镜内图标/文字像素的统一 accent（直线色，槽 43-45）；见构造函数注
-  final Color iconAccent;
-
-  /// 栏内容纹理左上角（逻辑屏幕坐标，与 localToGlobal 同系）
-  final Offset iconOrigin;
-
-  /// 屏幕坐标玻璃矩形直传（逻辑 px）：非 null 时几何不再实测，见构造
-  /// 函数注释（顶层水滴 SDF 与裁剪同源防快帧月牙残影）
-  final Rect? screenRect;
-
-  /// 栏内容纹理尺寸（逻辑）
-  final Size iconSize;
-
-  /// 页面原始内容捕获纹理（BiliPai materialBackdrop 等价物）；null 时绑
-  /// 占位图，shader uPageOn=0 走玻璃面分支
-  final ui.Image? pageImage;
-
-  /// 页面纹理左上角（逻辑屏幕坐标，与 localToGlobal 同系）
-  final Offset pageOrigin;
-
-  /// 页面纹理尺寸（逻辑）
-  final Size pageSize;
-
-  final Widget child;
-
-  @override
-  State<LiveLiquidSurface> createState() => LiveLiquidSurfaceState();
-}
-
-class LiveLiquidSurfaceState extends State<LiveLiquidSurface>
-    with SingleTickerProviderStateMixin {
-  static Future<ui.FragmentProgram>? _programFuture;
-
-  static bool _kCapabilityWarned = false;
-  // 水滴透镜诊断日志节流（每次冷启前 4 帧，供 adb 联调核对 uniform 值）
-  static int _kDropletDiagCount = 0;
-
-  AnimationController? _tickC;
-  AnimationController get _tick =>
-      _tickC ??= AnimationController(
-        vsync: this,
-        duration: const Duration(seconds: 8),
-        value: 3.0,
-      );
-
-  static const _kIdleFreezeMs = 1600;
-  Timer? _idleTimer;
-
-  ui.FragmentShader? _shader;
-  final GlobalKey _surfaceKey = GlobalKey();
-
-  double _glassDx = 0;
-  double _glassDy = 0;
-  double _glassW = 1;
-  double _glassH = 1;
-
-  @override
-  void initState() {
-    super.initState();
-    _programFuture ??=
-        ui.FragmentProgram.fromAsset('assets/shaders/bilipai_liquid.frag');
-    _programFuture!.then((p) {
-      if (!mounted) return;
-      // 引擎 ValidateImageFilter 要求索引 ≥1 的采样器在创建
-      // ImageFilter.shader 前已绑定：本路径无图标纹理，绑 1×1 占位图兜底
-      //（uIconOn=0 时 shader 不采样它）。占位图缺失则保持 _shader=null
-      // 走磨砂降级分支，避免抛 "missing a sampler uniform"
-      final placeholder = iconSamplerPlaceholder;
-      if (placeholder == null) {
-        AppLog.warn('glass', '液态玻璃降级：占位采样图未就绪');
-        return;
-      }
-      _shader = p.fragmentShader();
-      _shader!.setImageSampler(1, placeholder);
-      // 采样器 2（页面原始内容纹理）同样必须预绑占位图：shader 声明了
-      // uPageTex，ValidateImageFilter 要求索引 ≥1 的采样器全部非 null
-      _shader!.setImageSampler(2, placeholder);
-      _writeUniforms(_shader!);
-      setState(() {});
-    }).catchError((Object e) {
-      AppLog.warn('glass', 'bilipai_liquid.frag 加载失败：$e');
-    });
-    _tick.addListener(_onTick);
-    globalIsDragging.addListener(_onDraggingChanged);
-    globalScrollTick.addListener(_onScrollTick);
-    _nudgeLive();
-  }
-
-  @override
-  void didUpdateWidget(LiveLiquidSurface oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    // 宿主每帧重建（长按放大/拖动）时同步重测玻璃几何并刷 uniforms：
-    // 折射透镜矩形必须跟随水滴当前位置与尺寸。导航栏水滴的交互不经过
-    // globalIsDragging/globalScrollTick，自身 tick 空闲冻结后，这里是
-    // 唯一的几何刷新入口——不重测则透镜停在旧位置，折射看起来"消失"
-    final shader = _shader;
-    if (shader != null) {
-      _measureGeometry();
-      _writeUniforms(shader);
-    }
-  }
-
-  @override
-  void dispose() {
-    globalIsDragging.removeListener(_onDraggingChanged);
-    globalScrollTick.removeListener(_onScrollTick);
-    _idleTimer?.cancel();
-    _tickC?..removeListener(_onTick)..dispose();
-    super.dispose();
-  }
-
-  void _nudgeLive() {
-    if (!mounted) return;
-    _tick.repeat();
-    _idleTimer?.cancel();
-    _idleTimer = Timer(const Duration(milliseconds: _kIdleFreezeMs), () {
-      if (mounted) _tick.stop();
-    });
-  }
-
-  void _onDraggingChanged() {
-    if (globalIsDragging.value) _nudgeLive();
-  }
-
-  void _onScrollTick() {
-    // 换页滑动（PageView）：mini 条位于路由之上，背后整段内容在滑，
-    // 逐帧 live 重建（setState+uniforms+双层 backdrop）是换页卡顿主源
-    // 之一——转场口径静默，retained 层由合成器继续采样 backdrop，
-    // 折射内容跟随滑动，仅液态波动相位冻结 320ms
-    if (globalIsTabSwitching.value) return;
-    _nudgeLive();
-  }
-
-  void _onTick() {
-    if (!mounted) return;
-    _measureGeometry();
-    final shader = _shader;
-    if (shader != null) _writeUniforms(shader);
-    setState(() {});
-  }
-
-  void _measureGeometry() {
-    // 直传几何（顶层水滴）：与宿主 Positioned.fromRect 用同一 rect，
-    // build 期即可得本帧正确值——不依赖 RenderObject 的上一帧 layout
-    // 位置（快速移动时落后 1 帧 = 白月牙残影根因，见构造函数注释）
-    final sr = widget.screenRect;
-    if (sr != null) {
-      final dpr = View.of(context).devicePixelRatio;
-      _glassDx = sr.left * dpr;
-      _glassDy = sr.top * dpr;
-      _glassW = math.max(1.0, sr.width * dpr);
-      _glassH = math.max(1.0, sr.height * dpr);
-      return;
-    }
-    final ro = _surfaceKey.currentContext?.findRenderObject();
-    if (ro is! RenderBox || !ro.attached || !ro.hasSize) return;
-    // 真实视图 dpr（与液态垫 backing 同款修正）：MediaQuery 的 dpr 会被
-    // UI 缩放覆盖，采样原点必须信 view dpr——否则折射透镜全局错位，
-    // 且偏移量随玻璃尺寸/位置变化（iOS 26 水滴歪移实测）
-    final dpr = View.of(context).devicePixelRatio;
-    final global = ro.localToGlobal(Offset.zero);
-    _glassDx = global.dx * dpr;
-    _glassDy = global.dy * dpr;
-    _glassW = math.max(1.0, ro.size.width * dpr);
-    _glassH = math.max(1.0, ro.size.height * dpr);
-  }
-
-  void _writeUniforms(ui.FragmentShader shader) {
-    final dpr = View.of(context).devicePixelRatio;
-    final view = View.of(context);
-    final bg = widget.backgroundColor;
-    final a = bg.a;
-    final minSide = math.min(_glassW, _glassH) / dpr;
-    // 胶囊/超大半径钳到半短边再传 shader（与 bilipai_glass.backing 同款）：
-    // 原值 999 会让 SDF 零线远在玻璃外，折射带整圈失效
-    final effRadius = math.min(widget.radius, minSide / 2);
-    shader
-      ..setFloat(0, view.physicalSize.width)
-      ..setFloat(1, view.physicalSize.height)
-      ..setFloat(2, globalScrollOffset.value)
-      ..setFloat(3, math.min(widget.refract, minSide * 0.375) * dpr)
-      ..setFloat(4, widget.chroma)
-      ..setFloat(5, 1.5 * dpr)
-      ..setFloat(6, bg.r * a)
-      ..setFloat(7, bg.g * a)
-      ..setFloat(8, bg.b * a)
-      ..setFloat(9, a)
-      ..setFloat(10, widget.specular)
-      ..setFloat(11, effRadius * dpr)
-      ..setFloat(12, _glassDx)
-      ..setFloat(13, _glassDy)
-      ..setFloat(14, _glassW)
-      ..setFloat(15, _glassH)
-      ..setFloat(16, math.min(widget.edgeAmount, minSide * 0.42) * dpr)
-      ..setFloat(17, widget.saturation)
-      ..setFloat(18, widget.depthEffect)
-      ..setFloat(19, _tick.value * 8.0)
-      // 超椭圆指数：与 shader SDF/Dart squircle 裁剪同源（胶囊/圆形 n=2，
-      // 非胶囊恒 2.2，标定见 squircle.dart）
-      ..setFloat(
-        20,
-        effRadius >= minSide / 2 - 0.5 ? 2.0 : 2.2,
-      );
-    if (widget.droplet) {
-      // 水滴透镜（槽 21-27）：圆心/半径由实测面几何推导——surface 即水滴
-      // 包围圆（Transform 剪切时 localToGlobal 已含变换，透镜跟随可见圆）
-      // 坐标系与 backing 一致：屏幕物理像素 = 逻辑 × 真实视图 dpr
-      final dpr = View.of(context).devicePixelRatio;
-      final hasIcon =
-          widget.iconImage != null && widget.iconSize.width > 0;
-      if (_kDropletDiagCount < 4) {
-        _kDropletDiagCount++;
-        AppLog.warn(
-          'glass',
-          '[XYDropletDiag] center=(${_glassDx + _glassW / 2},'
-          '${_glassDy + _glassH / 2}) halfW=${_glassW / 2} '
-          'r=${math.min(_glassW, _glassH) / 2} depth=${widget.dropletDepth} '
-          'band=${widget.dropletBand * dpr} '
-          'refract=${widget.dropletRefract * dpr} '
-          'chroma=${widget.dropletChroma} '
-          'gap=${widget.dropletGapBand * dpr} icon=$hasIcon '
-          'iconSize=${widget.iconSize} origin=${widget.iconOrigin}',
-        );
-      }
-      shader
-        ..setFloat(21, _glassDx + _glassW / 2)
-        ..setFloat(22, _glassDy + _glassH / 2)
-        // 胶囊水滴：纵向半径取短边一半，横向半长 = 宽一半（BiliPai
-        // LiquidIndicator stadium 同构；两者相等时 shader 退化圆）
-        ..setFloat(23, math.min(_glassW, _glassH) / 2)
-        ..setFloat(34, _glassW / 2)
-        ..setFloat(24, widget.dropletDepth)
-        ..setFloat(25, widget.dropletBand * dpr)
-        ..setFloat(26, widget.dropletRefract * dpr)
-        ..setFloat(27, widget.dropletChroma)
-        // 色散外溢带（槽 33）：逻辑 × 真实视图 dpr，与 band/refract 同规
-        ..setFloat(33, widget.dropletGapBand * dpr)
-        // 栏内容捕获纹理（槽 28-32，采样器 1）：BiliPai tabsBackdrop 等价
-        ..setFloat(28, hasIcon ? 1.0 : 0.0)
-        ..setFloat(29, widget.iconOrigin.dx * dpr)
-        ..setFloat(30, widget.iconOrigin.dy * dpr)
-        ..setFloat(31, widget.iconSize.width * dpr)
-        ..setFloat(32, widget.iconSize.height * dpr)
-        // tint 动态反色开关（槽 35）：BiliPai Shadow/Highlight 空闲
-        // 水滴面同构，亮背景黑 10%/暗背景白 10%
-        ..setFloat(35, widget.tintInvert ? 1.0 : 0.0)
-        // 栏顶全局 y（槽 36，物理 px = 逻辑 × dpr，与槽 21-22 同空间）：
-        // 按压透镜「虚拟合成栈」的栏带判据——采样坐标 y 落在栏上下缘
-        // 之间读栏面（玻璃面+图标一起弯折），缘外读缩栏露出的原始页面
-        ..setFloat(36, widget.barTop * dpr)
-        ..setFloat(42, widget.barBottom * dpr)
-        // 图标 accent 重着色（槽 43-45，直线色非预乘）：透镜内图标/文
-        // 字像素统一染 accent（BiliPai "moving capture owns the accent"
-        // 同构，见 bilipai_liquid.frag uP10 注释）
-        ..setFloat(43, widget.iconAccent.r)
-        ..setFloat(44, widget.iconAccent.g)
-        ..setFloat(45, widget.iconAccent.b);
-      // 页面原始内容捕获纹理（槽 37-41，采样器 2）：BiliPai
-      // materialBackdrop 等价物，按压透镜折射原始页面内容
-      final hasPage = widget.pageImage != null && widget.pageSize.width > 0;
-      shader
-        ..setFloat(37, hasPage ? 1.0 : 0.0)
-        ..setFloat(38, widget.pageOrigin.dx * dpr)
-        ..setFloat(39, widget.pageOrigin.dy * dpr)
-        ..setFloat(40, widget.pageSize.width * dpr)
-        ..setFloat(41, widget.pageSize.height * dpr);
-      // 采样器 1/2 每帧绑定：真实纹理 ?? 1×1 占位图（引擎
-      // ValidateImageFilter 要求索引 ≥1 采样器非 null）
-      final iconTex = widget.iconImage;
-      if (iconTex != null) {
-        shader.setImageSampler(1, iconTex);
-      } else {
-        final placeholder = iconSamplerPlaceholder;
-        if (placeholder != null) shader.setImageSampler(1, placeholder);
-      }
-      final pageTex = widget.pageImage;
-      if (pageTex != null) {
-        shader.setImageSampler(2, pageTex);
-      } else {
-        final placeholder = iconSamplerPlaceholder;
-        if (placeholder != null) shader.setImageSampler(2, placeholder);
-      }
-    } else {
-      // 非水滴实例（mini 播放条壳路径）：显式归零，防 didUpdateWidget
-      // 切换透镜开关后残留旧透镜几何
-      for (var i = 21; i <= 42; i++) {
-        shader.setFloat(i, 0.0);
-      }
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final shader = _shader;
-    // degraded：宿主处于透明度<1 的淡入淡出窗口（saveLayer 生效），shader
-    // 在其中采样图层自身内容（空）→ 黑底；普通 blur 不受影响，故降级磨砂卡
-    if (widget.degraded ||
-        shader == null ||
-        !ui.ImageFilter.isShaderFilterSupported) {
-      // warn 仅限能力位真的缺失：degraded 淡入淡出窗口的降级是预期设计，
-      // 此前文案把 degraded 误报成「引擎不支持」，液态实际一直生效
-      if (!_kCapabilityWarned &&
-          shader != null &&
-          !ui.ImageFilter.isShaderFilterSupported) {
-        _kCapabilityWarned = true;
-        AppLog.warn('glass',
-            '液态玻璃降级：isShaderFilterSupported=false（引擎不支持 ImageFilter.shader）');
-      }
-      return ClipRRect(
-        borderRadius: BorderRadius.circular(widget.radius),
-        child: BackdropFilter(
-          filter: ui.ImageFilter.blur(
-              sigmaX: widget.blurSigma, sigmaY: widget.blurSigma),
-          child: ColoredBox(
-            color: widget.backgroundColor,
-            child: widget.child,
-          ),
-        ),
-      );
-    }
-    return ClipRRect(
-      key: _surfaceKey,
-      borderRadius: BorderRadius.circular(widget.radius),
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          Positioned.fill(
-            child: BackdropFilter(
-              filter: ui.ImageFilter.blur(
-                  sigmaX: widget.blurSigma, sigmaY: widget.blurSigma),
-              child: const SizedBox.expand(),
-            ),
-          ),
-          Positioned.fill(
-            child: BackdropFilter(
-              filter: ui.ImageFilter.shader(shader),
-              child: const SizedBox.expand(),
-            ),
-          ),
-          widget.child,
-        ],
-      ),
-    );
-  }
 }

@@ -36,6 +36,10 @@ dependencies:
   flutter:
     sdk: flutter
 
+  # 液态玻璃水滴指示器独立效果库（本地仓，同根目录）
+  liquid_droplet_glass:
+    path: ../liquid_droplet_glass
+
   # 国际化：本地化代理 + intl 复数/日期格式化
   flutter_localizations:
     sdk: flutter
