@@ -112,6 +112,8 @@ extension WatchLinkControllerConnection on WatchLinkController {
     _songKey = null;
     _precachedPaths.clear();
     _decoder = FrameDecoder();
+    // 只作废蓝牙侧鉴权：云端中继是独立会话，腕表命令的放行不受
+    // 蓝牙连接抖动（回探升级/断连事件时序）影响。
     _resetAuth();
     _resetTxPump();
   }
