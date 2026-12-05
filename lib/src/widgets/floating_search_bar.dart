@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/settings.dart';
@@ -6,9 +6,10 @@ import '../cloud/cloud_credentials_store.dart';
 import '../i18n/i18n.dart';
 import '../plugin/plugin_provider.dart';
 import '../theme/theme_tint.dart';
-import 'bilipai_glass.dart';
+import 'xianyu_glass.dart';
 import 'blur_budget.dart';
 import 'glass_settings.dart';
+import 'liquid_droplet_lens.dart';
 import 'liquid_glass_tab_indicator.dart';
 import 'page_search_bar.dart';
 import 'press_scale.dart';
@@ -122,7 +123,7 @@ class FloatingGlassSurface extends ConsumerWidget {
 
   final double radius;
 
-  // chrome 缓存帧：仅 shell 常驻 chrome 条开启（见 BiliPaiGlass.useChromeFrame）
+  // chrome 缓存帧：仅 shell 常驻 chrome 条开启（见 XianyuGlass.useChromeFrame）
   final bool chromeFrame;
 
   @override
@@ -142,21 +143,21 @@ class FloatingGlassSurface extends ConsumerWidget {
       // 液态分支半径视觉补偿：squircle（n=2.2）视觉角半径 0.86r，26≈
       // 毛玻璃分支 RRect 22 的角部观感，两材质切换形状不变
       final liquidRadius = radius / 0.86;
-      final glass = BiliPaiGlass(
+      final glass = XianyuGlass(
         radius: liquidRadius,
         useChromeFrame: chromeFrame,
-        refract: bilipaiRefractOf(quality),
-        chroma: bilipaiChromaOf(quality),
+        refract: xianyuRefractOf(quality),
+        chroma: xianyuChromaOf(quality),
         blurSigma: surfaceBlurSigma(
-          base: bilipaiBackdropBlurOf(quality),
+          base: xianyuBackdropBlurOf(quality),
           budget: budget,
           type: BlurSurfaceType.header,
           crispAtRest: true,
         ),
-        backgroundColor: bilipaiSurfaceTint(context, ref, quality),
-        specular: bilipaiSpecularOf(quality),
-        edgeAmount: bilipaiEdgeOf(quality),
-        saturation: bilipaiSaturationOf(quality),
+        backgroundColor: xianyuSurfaceTint(context, ref, quality),
+        specular: xianyuSpecularOf(quality),
+        edgeAmount: xianyuEdgeOf(quality),
+        saturation: xianyuSaturationOf(quality),
         child: child,
       );
       return liquidGlassShell(context, child: glass, radius: liquidRadius);
@@ -173,8 +174,8 @@ class FloatingGlassSurface extends ConsumerWidget {
   }
 }
 
-class BiliPaiPill extends ConsumerWidget {
-  const BiliPaiPill({
+class XianyuPill extends ConsumerWidget {
+  const XianyuPill({
     super.key,
     required this.child,
     this.onTap,
@@ -194,7 +195,7 @@ class BiliPaiPill extends ConsumerWidget {
 
   final bool freshBackdrop;
 
-  // chrome 缓存帧：仅 shell 常驻 chrome 条开启（见 BiliPaiGlass.useChromeFrame）
+  // chrome 缓存帧：仅 shell 常驻 chrome 条开启（见 XianyuGlass.useChromeFrame）
   final bool chromeFrame;
 
   @override
@@ -221,23 +222,23 @@ class BiliPaiPill extends ConsumerWidget {
 
     if (liquid) {
       final quality = liquidGlassQualitySetting(ref);
-      final glass = BiliPaiGlass(
+      final glass = XianyuGlass(
         radius: radius,
         alwaysLive: alwaysLive,
         freshBackdrop: freshBackdrop,
         useChromeFrame: chromeFrame,
-        refract: bilipaiRefractOf(quality),
-        chroma: bilipaiChromaOf(quality),
+        refract: xianyuRefractOf(quality),
+        chroma: xianyuChromaOf(quality),
         blurSigma: surfaceBlurSigma(
-          base: bilipaiBackdropBlurOf(quality),
+          base: xianyuBackdropBlurOf(quality),
           budget: budget,
           type: BlurSurfaceType.header,
           crispAtRest: true,
         ),
-        backgroundColor: bilipaiSurfaceTint(context, ref, quality),
-        specular: bilipaiSpecularOf(quality),
-        edgeAmount: bilipaiEdgeOf(quality),
-        saturation: bilipaiSaturationOf(quality),
+        backgroundColor: xianyuSurfaceTint(context, ref, quality),
+        specular: xianyuSpecularOf(quality),
+        edgeAmount: xianyuEdgeOf(quality),
+        saturation: xianyuSaturationOf(quality),
         child: content,
       );
       // 可点胶囊整体按压缩放；无 onTap 的标题/装饰胶囊不参与
@@ -282,7 +283,7 @@ class FloatingSourcePill extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = Theme.of(context).colorScheme;
     final radius = height / 2;
-    return BiliPaiPill(
+    return XianyuPill(
       onTap: onTap,
       radius: radius,
       alwaysLive: true,
@@ -294,7 +295,7 @@ class FloatingSourcePill extends ConsumerWidget {
         ),
         padding: EdgeInsets.symmetric(horizontal: 14),
         alignment: Alignment.center,
-        // sr.pill 的底色画在这层内层 Container 上，不必改公共玻璃原语 BiliPaiPill。
+        // sr.pill 的底色画在这层内层 Container 上，不必改公共玻璃原语 XianyuPill。
         // 未启用主题时 themeTintOrNull 返回 null，即不上色——观感与接线前一致。
         // 必须带圆角：这一层自身没有圆角，方形底色会从胶囊圆角边缘漏出来。
         decoration: BoxDecoration(
@@ -318,8 +319,8 @@ class FloatingSourcePill extends ConsumerWidget {
   }
 }
 
-class BiliPaiIconButton extends StatelessWidget {
-  const BiliPaiIconButton({
+class XianyuIconButton extends StatelessWidget {
+  const XianyuIconButton({
     super.key,
     this.icon,
     this.iconChild,
@@ -351,7 +352,7 @@ class BiliPaiIconButton extends StatelessWidget {
             ),
       ),
     );
-    return BiliPaiPill(
+    return XianyuPill(
       onTap: onTap,
       child: tooltip == null
           ? iconWidget
@@ -385,7 +386,7 @@ class FloatingTopBar extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        BiliPaiPill(
+        XianyuPill(
           radius: 20,
           chromeFrame: chromeFrame,
           child: Padding(
@@ -574,37 +575,84 @@ class FloatingTabPill extends ConsumerWidget {
                     ),
                     child: child,
                   )
-                : Stack(
-                    children: [
-                      // TabBar 在底层;水滴层在最上但 translucent 命中,
-                      // 点击仍归 TabBar,横向拖动归水滴(底栏同款拖动换页)
-                      Theme(
-                        data: Theme.of(context).copyWith(
-                          tabBarTheme: TabBarThemeData(
-                            dividerColor: Colors.transparent,
-                            // 指示块由 _TabDroplet 绘制,TabBar 自身透明
-                            indicator: const BoxDecoration(),
-                            indicatorSize: TabBarIndicatorSize.tab,
-                            // 同上:关掉 hover/按压高亮,避免第二指示块观感
-                            overlayColor: const WidgetStatePropertyAll(
-                                Colors.transparent),
-                            labelPadding:
-                                const EdgeInsets.symmetric(horizontal: 8),
-                          ),
-                        ),
-                        child: child,
-                      ),
-                      Positioned.fill(
-                        child: LiquidGlassTabIndicator(
-                          controller: controller!,
-                          barHeight: height,
-                        ),
-                      ),
-                    ],
+                : _TabDropletStack(
+                    controller: controller!,
+                    height: height,
+                    child: child,
                   ),
           ),
         ),
       ),
+    );
+  }
+}
+
+/// 液态水滴顶栏分段栈：TabBar 包 RepaintBoundary（供 LiquidGlassTabIndicator
+/// 捕获标签纹理）+ 胶囊孔裁剪（真实标签在水滴内让位 1:1 捕获纹理，防
+/// 按压放大双影）；水滴层在最上 translucent 命中，点击归 TabBar、横向
+/// 拖动归水滴（底栏同款拖动换页）
+class _TabDropletStack extends StatefulWidget {
+  const _TabDropletStack({
+    required this.controller,
+    required this.height,
+    required this.child,
+  });
+
+  final TabController controller;
+
+  final double height;
+
+  /// TabBar（页签内容）
+  final Widget child;
+
+  @override
+  State<_TabDropletStack> createState() => _TabDropletStackState();
+}
+
+class _TabDropletStackState extends State<_TabDropletStack> {
+  final GlobalKey _contentKey = GlobalKey();
+  final ValueNotifier<Rect?> _dropletRect = ValueNotifier(null);
+
+  @override
+  void dispose() {
+    _dropletRect.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      children: [
+        TabDropletHoleClip(
+          rect: _dropletRect,
+          child: RepaintBoundary(
+            key: _contentKey,
+            child: Theme(
+              data: Theme.of(context).copyWith(
+                tabBarTheme: TabBarThemeData(
+                  dividerColor: Colors.transparent,
+                  // 指示块由 LiquidGlassTabIndicator 水滴绘制,TabBar 自身透明
+                  indicator: const BoxDecoration(),
+                  indicatorSize: TabBarIndicatorSize.tab,
+                  // 同上:关掉 hover/按压高亮,避免第二指示块观感
+                  overlayColor:
+                      const WidgetStatePropertyAll(Colors.transparent),
+                  labelPadding: const EdgeInsets.symmetric(horizontal: 8),
+                ),
+              ),
+              child: widget.child,
+            ),
+          ),
+        ),
+        Positioned.fill(
+          child: LiquidGlassTabIndicator(
+            controller: widget.controller,
+            barHeight: widget.height,
+            contentCaptureKey: _contentKey,
+            dropletRectOut: _dropletRect,
+          ),
+        ),
+      ],
     );
   }
 }
@@ -638,7 +686,7 @@ class FloatingSearchTopBar extends StatelessWidget {
         Row(
           children: [
             if (onBack != null) ...[
-              BiliPaiIconButton(icon: Icons.arrow_back, onTap: onBack),
+              XianyuIconButton(icon: Icons.arrow_back, onTap: onBack),
               const SizedBox(width: 10),
             ],
             Expanded(child: field),
@@ -669,7 +717,7 @@ Widget floatingChromeBar(
   PreferredSizeWidget? bottom,
   TabController? bottomTabController,
   /// true：title 自带胶囊形态（横屏悬浮搜索条），直接 Expanded 撑满，
-  /// 不再包 BiliPaiPill（防双层胶囊）；默认 false 走竖屏页签标题胶囊
+  /// 不再包 XianyuPill（防双层胶囊）；默认 false 走竖屏页签标题胶囊
   bool expandedTitle = false,
   /// 顶距覆盖：横屏延伸进摄像头区时 statusBar 是挖孔高度（60+），
   /// 悬浮 chrome 要贴顶，由调用方传 8 绕开
@@ -738,7 +786,7 @@ Widget floatingChromeBar(
                       if (expandedTitle)
                         Expanded(child: title)
                       else ...[
-                        BiliPaiPill(
+                        XianyuPill(
                           radius: 20,
                           child: Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 14),
@@ -784,7 +832,7 @@ Widget floatingChromeBar(
 
 Widget _chromeGlassAction(BuildContext context, Widget w) {
   if (w is BackButton) {
-    return BiliPaiIconButton(
+    return XianyuIconButton(
       icon: Icons.arrow_back,
       onTap: w.onPressed ?? () => Navigator.of(context).maybePop(),
       tooltip: MaterialLocalizations.of(context).backButtonTooltip,
@@ -792,7 +840,7 @@ Widget _chromeGlassAction(BuildContext context, Widget w) {
   }
   if (w is IconButton) {
     final ic = w.icon;
-    return BiliPaiIconButton(
+    return XianyuIconButton(
       icon: ic is Icon ? ic.icon : null,
       iconChild: ic is Icon ? null : ic,
       color: w.color ?? (ic is Icon ? ic.color : null),
@@ -801,7 +849,7 @@ Widget _chromeGlassAction(BuildContext context, Widget w) {
     );
   }
   if (w is SizedBox) return w;
-  return BiliPaiPill(
+  return XianyuPill(
     radius: 20,
     child: IconTheme(
       data: const IconThemeData(size: 20)

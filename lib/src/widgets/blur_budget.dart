@@ -6,6 +6,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/settings.dart';
+import 'package:liquid_droplet_glass/liquid_droplet_glass.dart'
+    show DropletAmbience;
 import 'predictive_dialog_route.dart';
 
 final ValueNotifier<bool> globalIsScrolling = ValueNotifier(false);
@@ -15,6 +17,8 @@ Timer? _scrollTimer;
 void markScrollActivity() {
   globalIsScrolling.value = true;
   globalScrollTick.value++;
+  // 液态玻璃水滴库的空闲冻结/滚动唤醒信号（独立包注入点）
+  DropletAmbience.scrollTick.value++;
   _scrollTimer?.cancel();
   _scrollTimer = Timer(const Duration(milliseconds: 200), () {
     globalIsScrolling.value = false;
@@ -25,6 +29,7 @@ final ValueNotifier<bool> globalIsTabSwitching = ValueNotifier(false);
 
 void setTabSwitching(bool value) {
   globalIsTabSwitching.value = value;
+  DropletAmbience.isTransitioning.value = value;
 }
 
 final ValueNotifier<bool> globalIsDragging = ValueNotifier(false);
@@ -34,12 +39,14 @@ Timer? _dragReleaseTimer;
 void setGlobalDragging(bool value) {
   if (value) _dragReleaseTimer?.cancel();
   globalIsDragging.value = value;
+  DropletAmbience.isDragging.value = value;
 }
 
 void releaseGlobalDragging() {
   _dragReleaseTimer?.cancel();
   _dragReleaseTimer = Timer(const Duration(milliseconds: 400), () {
     globalIsDragging.value = false;
+    DropletAmbience.isDragging.value = false;
   });
 }
 
@@ -263,7 +270,7 @@ Color surfaceFillWithBudget(Color baseFill, BlurBudget budget) => baseFill;
 /// flags 变更只打 `_dependencyMayHaveChanged` 懒标记，直到某消费者读时
 /// 才 flush 重算。若该次读取发生在某 widget 的 build 期（该消费者因
 /// 其它原因当帧重建），重算后的 notify 会 markNeedsBuild 其它已构建/
-/// 未调度的同型消费者（header 的 FloatingGlassSurface 与 BiliPaiPill
+/// 未调度的同型消费者（header 的 FloatingGlassSurface 与 XianyuPill
 /// 互为 Row 兄弟）→ Flutter 仅允许标记当前构建目标的后代 → throw
 /// （riverpod element.dart setState 对 Notifier 是同步 notify，而
 /// Provider 依赖 _performBuild，时序不同）。改为消费端直接 watch
