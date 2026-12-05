@@ -545,9 +545,13 @@ class _ShellScaffoldState extends ConsumerState<_ShellScaffold>
         // 只抓水滴圆周边带区域，不再整页 toImageSync——首页拖拽换页
         // 期间此捕获逐帧执行，整页 GPU 纹理是横移掉帧主源
         //（2026-12-04 用户定稿：透镜/玻璃面一律区域采样，不采样全屏）。
-        // 外扩余量覆盖折射带/剪切位移/深度鼓包；shader 按纹理 rect
-        // （pageOrigin/pageSize uniform）映射 UV，局部纹理无需改 shader
-        final margin = cur.radius + 32;
+        // 外扩余量必须覆盖「放大+折射」采样的最大伸距：shader tapPage
+        // 在矩形外返回纯黑（tapPage 注释的「水滴永不越出页面矩形」假设
+        // 只在整页纹理下成立），margin=radius+32 的旧余量在 depth=1 时
+        // 被放大采样越界 → 透镜上下缘黑斑（真机实测）。放大采样把源点
+        // 向圆心收 0.5、边带折射向内压 ~refract，最大外伸 ≈ 半径×2，
+        // 取 2.5 倍留余；区域宽高仍 < 半屏，远小于整页捕获
+        final margin = cur.radius * 2.5 + 48;
         final region = cur.rect.inflate(margin).intersect(pageRect);
         // 区域抓帧不可用（层未就绪等）时整页读回型兜底，rect 与实际
         // 抓取范围一致保证 UV 映射正确
