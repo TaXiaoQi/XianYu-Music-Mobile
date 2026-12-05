@@ -354,6 +354,7 @@ class PluginUpdateService {
       final data = await a.pluginUpdateCheck([
         {
           'id': source.id,
+          'name': source.name,
           'version': source.version,
           'format': source.format.value,
           if (subUrl != null) 'subscriptionUrl': subUrl,
