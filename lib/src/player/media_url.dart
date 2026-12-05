@@ -2,7 +2,7 @@
 import 'dart:convert';
 
 import '../core/application_logger.dart';
-import '../rust/api.dart';
+import '../rust/api.dart' as rust;
 
 /// 汽水原生取流（lx://qs）：Rust 侧 track_v2 → 按品质选档 → PlayAuth→CEK，
 /// 绕过 lx 源脚本（脚本仅回 url，无 cek 通道）。加密流由播放器 CENC 通道解密。
@@ -14,7 +14,7 @@ Future<ResolvedMediaUrl?> resolveQsUrl(
   final trackId = (songInfo['songmid'] ?? songInfo['id'] ?? '').toString();
   if (trackId.isEmpty) return null;
   try {
-    final raw = await resolveQsPlay(trackId: trackId, quality: quality)
+    final raw = await rust.resolveQsPlay(trackId: trackId, quality: quality)
         .timeout(const Duration(seconds: 10));
     final data = jsonDecode(raw) as Map<String, dynamic>;
     final url = data['url'] as String?;
@@ -70,6 +70,11 @@ String _stripTrailingDirty(String s) {
 }
 
 String sanitizeMediaUrl(String raw) {
+  // Core 优先（music/media_platform::sanitize_media_url，7202283）；
+  // 桥异常回退 Dart 原实现。
+  try {
+    return rust.sanitizeMediaUrl(url: raw);
+  } catch (_) {}
   if (raw.isEmpty) return '';
   final httpsIdx = raw.indexOf('https://');
   final httpIdx = raw.indexOf('http://');
@@ -98,6 +103,21 @@ Map<String, String>? normalizeMediaRequestHeaders(
   String url,
   Map<String, String>? rawHeaders,
 ) {
+  // Core 优先（music/media_platform::normalize_media_request_headers，7202283）；
+  // 桥异常回退 Dart 原实现。
+  try {
+    final resultJson = rust.normalizeMediaRequestHeaders(
+      url: url,
+      headersJson: jsonEncode(rawHeaders ?? <String, String>{}),
+    );
+    if (resultJson != null) {
+      final decoded = jsonDecode(resultJson);
+      if (decoded == null) return null;
+      if (decoded is Map) {
+        return decoded.map((k, v) => MapEntry(k.toString(), v?.toString() ?? ''));
+      }
+    }
+  } catch (_) {}
   final cleaned = sanitizeMediaUrl(url);
   if (cleaned.isEmpty ||
       !RegExp(r'^https?://', caseSensitive: false).hasMatch(cleaned)) {
