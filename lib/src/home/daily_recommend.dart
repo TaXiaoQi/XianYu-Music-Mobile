@@ -185,6 +185,10 @@ class DailyRecommendItem {
   int get durationMs => _intervalToMs((song['interval'] as String?) ?? '');
 
   String? get dedupKey {
+    // Core 优先（music/recommend::recommend_dedup_key，7202283）；桥异常回退 Dart 原实现
+    try {
+      return recommendDedupKey(title: title, artist: artist);
+    } catch (_) {}
     final normTitle = _normalizeText(title);
     final normArtist = _normalizeText(_firstArtist(artist));
     if (normTitle.isEmpty || normArtist.isEmpty) return null;
@@ -279,6 +283,10 @@ double Function() _mulberry32(int seed) {
 }
 
 String _normalizeText(String input) {
+  // Core 优先（music/match_norm::strong_norm，7202283）；桥异常回退 Dart 原实现
+  try {
+    return strongNorm(text: input);
+  } catch (_) {}
   var s = input.toLowerCase();
   s = s.replaceAll(RegExp(r'[（(【\[][^）)】\]]*[）)】\]]'), '');
   s = s.replaceAll(RegExp(r"[\s'’`·・~～!！?？.。,，、]"), '');
@@ -286,17 +294,29 @@ String _normalizeText(String input) {
 }
 
 String _firstArtist(String artist) {
+  // Core 优先（music/match_norm::first_artist）
+  try {
+    return firstArtist(artist: artist);
+  } catch (_) {}
   final parts = artist.split(RegExp(r'[/、,&]'));
   return parts.isEmpty ? '' : parts.first.trim();
 }
 
 int _intervalToMs(String interval) {
+  // Core 优先（music/recommend::interval_to_ms，7202283）；桥异常回退 Dart 原实现
+  try {
+    return intervalToMs(interval: interval);
+  } catch (_) {}
   final m = RegExp(r'^(\d+):(\d+)$').firstMatch(interval.trim());
   if (m == null) return 0;
   return (int.parse(m.group(1)!) * 60 + int.parse(m.group(2)!)) * 1000;
 }
 
 String _localDateKey() {
+  // Core 优先（music/recommend::local_date_key）；桥异常回退 Dart 原实现
+  try {
+    return localDateKey();
+  } catch (_) {}
   final now = DateTime.now();
   return '${now.year.toString().padLeft(4, '0')}-'
       '${now.month.toString().padLeft(2, '0')}-'
@@ -320,7 +340,13 @@ Future<List<DailyRecommendItem>> _executeAlgorithm(
   final exclusionSet = <String>{};
   for (final e in algorithm.exclusions) {
     if (e.title.isEmpty) continue;
-    exclusionSet.add('${_normalizeText(e.title)}|${_normalizeText(_firstArtist(e.artist))}');
+    // Core 优先（music/recommend::recommend_exclusion_key，7202283）
+    try {
+      exclusionSet.add(recommendExclusionKey(title: e.title, artist: e.artist));
+    } catch (_) {
+      exclusionSet.add(
+          '${_normalizeText(e.title)}|${_normalizeText(_firstArtist(e.artist))}');
+    }
   }
 
   final enabledPlugins = pluginSources.where((s) => s.enabled).toList();
@@ -359,6 +385,20 @@ Future<List<DailyRecommendItem>> _executeAlgorithm(
   }
 
   final candidates = best.values.map((v) => v.item).toList();
+  // Core 优先（music/recommend::shuffle_picked，7202283）：mulberry32(dailySeed)
+  // 洗牌；桥异常回退 Dart mulberry32 原实现。
+  try {
+    final shuffled = jsonDecode(recommendShufflePicked(
+          itemsJson: jsonEncode([for (final c in candidates) _itemJson(c)]),
+          seed: algorithm.dailySeed,
+          count: _maxCandidates,
+        )!);
+    if (shuffled is List) {
+      return [
+        for (final m in shuffled) _itemFromJson((m as Map).cast<String, dynamic>()),
+      ];
+    }
+  } catch (_) {}
   final rand = _mulberry32(algorithm.dailySeed);
   for (var i = candidates.length - 1; i > 0; i--) {
     final j = (rand() * (i + 1)).floor();
@@ -370,6 +410,27 @@ Future<List<DailyRecommendItem>> _executeAlgorithm(
       ? candidates.sublist(0, _maxCandidates)
       : candidates;
 }
+
+/// DailyRecommendItem ↔ JSON（与 _DailyCache 候选序列化同构）。
+Map<String, dynamic> _itemJson(DailyRecommendItem c) => {
+      'song': c.song,
+      'reason': c.reason,
+      'strategyId': c.strategyId,
+      'pluginId': c.pluginId,
+      'pluginFormat': c.pluginFormat,
+      if (c.cloud != null) 'cloud': c.cloud,
+      if (c.local != null) 'local': c.local,
+    };
+
+DailyRecommendItem _itemFromJson(Map<String, dynamic> e) => DailyRecommendItem(
+      song: (e['song'] as Map?)?.cast<String, dynamic>() ?? const {},
+      reason: (e['reason'] as String?) ?? '',
+      strategyId: (e['strategyId'] as String?) ?? '',
+      pluginId: (e['pluginId'] as String?) ?? '',
+      pluginFormat: e['pluginFormat'] as String? ?? 'musicfree',
+      cloud: (e['cloud'] as Map?)?.cast<String, dynamic>(),
+      local: (e['local'] as Map?)?.cast<String, dynamic>(),
+    );
 
 Future<void> _searchAll(
   PluginEngine engine,
@@ -687,6 +748,20 @@ bool _accept(DailyRecommendItem item,
 
 List<DailyRecommendItem> _pickBatch(List<DailyRecommendItem> candidates,
     DailyRecommendAlgorithm algorithm, int batch) {
+  // Core 优先（music/recommend::pick_batch_seed + shuffle_picked，7202283）；
+  // 桥异常回退 Dart mulberry32 原实现。
+  try {
+    final shuffled = jsonDecode(recommendShufflePicked(
+          itemsJson: jsonEncode([for (final c in candidates) _itemJson(c)]),
+          seed: pickBatchSeed(dailySeed: algorithm.dailySeed, batch: batch),
+          count: algorithm.targetCount,
+        )!);
+    if (shuffled is List) {
+      return [
+        for (final m in shuffled) _itemFromJson((m as Map).cast<String, dynamic>()),
+      ];
+    }
+  } catch (_) {}
   final seed = algorithm.dailySeed + batch * 7919;
   final rand = _mulberry32(seed);
   final pool = List<DailyRecommendItem>.from(candidates);
