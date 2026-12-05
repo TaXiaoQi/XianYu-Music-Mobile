@@ -114,6 +114,22 @@ class PluginCatalogService {
     return null;
   }
 
+  /// 判断输入是否为「缺歌单 id 的 QQ 分享页链接」（对齐 Core
+  /// playlist_link::qq_share_link_missing_id，正则同源）。
+  /// 背景（实测）：n3/taoge 分享页无 id 时页面返回「歌单不存在」，
+  /// hosteuin 仅是分享者 uin，链接本身换不出 disstid；直传插件会把
+  /// URL 当搜索词导入到无关歌单，端上需跳过直传链路。
+  static bool qqShareLinkMissingId(String keyword) {
+    final t = keyword.trim().toLowerCase();
+    if (!t.contains('y.qq.com')) return false;
+    if (!t.contains('playlist.html') && !t.contains('taoge.html')) {
+      return false;
+    }
+    return !RegExp(
+      r'[?&]id=\d+|/playlist/\d+|/playsquare/\d+|"?(disstid|dissid)"?\s*:',
+    ).hasMatch(t);
+  }
+
   Future<List<MfSheetItem>> searchSheets(
       PluginSource source, String keyword) async {
     // 链接/歌单 ID 优先走 importMusicSheet 精确导入：公开搜索会把链接当

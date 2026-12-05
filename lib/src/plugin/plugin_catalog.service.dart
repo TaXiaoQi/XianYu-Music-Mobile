@@ -710,6 +710,15 @@ extension PluginCatalogServiceMethods on PluginCatalogService {
     // normalizeSheetLinkKeyword 注释）；对象返回（带真实歌单名）优先用其名
     final importKeyword =
         await PluginCatalogService.normalizeSheetLinkKeyword(keyword);
+    // QQ 分享页缺歌单 id（实测：n3/taoge 页无 id 参数时 hosteuin 换不出
+    // disstid）：跳过插件直传，避免插件把 URL 当搜索词导入到无关歌单；
+    // 先试宿主 QQ 抓取（taoge 短链 302 后带 id 的形态可命中），仍失败
+    // 即终止该音源精确导入（调用方回退搜索链路）。
+    if (PluginCatalogService.qqShareLinkMissingId(keyword)) {
+      final txSheet = await _txFallbackSheet(source, keyword);
+      if (txSheet != null) return txSheet;
+      return null;
+    }
     final directRaw = await _tryCallRaw(source, 'importMusicSheet', [importKeyword]);
     final directTracks = <Map<String, dynamic>>[];
     var directTitle = '';

@@ -54,4 +54,34 @@ void main() {
       'https://example.com/x',
     );
   });
+
+  // 反馈实测：QQ 客户端分享的 n3 链接无 id 参数（hosteuin 只是分享者
+  // uin，换不出 disstid），须标记「缺 id」让导入链路跳过插件直传，
+  // 避免插件把链接当搜索词导入到无关歌单。
+  test('QQ 无 id 分享页链接标记为缺歌单 ID', () {
+    const feedbackLink =
+        'https://i2.y.qq.com/n3/other/pages/details/playlist.html?platform=118&appshare=android_qq&appversion=20090508&hosteuin=oK6kowEAoK4z7eS5NK4F7i-';
+    expect(PluginCatalogService.qqShareLinkMissingId(feedbackLink), isTrue);
+    expect(PluginCatalogService.qqShareLinkMissingId('分享歌单 $feedbackLink 快听'),
+        isTrue);
+    expect(
+        PluginCatalogService.qqShareLinkMissingId(
+            'https://i.y.qq.com/n2/m/share/details/taoge.html?hosteuin=abc'),
+        isTrue);
+  });
+
+  test('带 id 的 QQ 链接与其它平台链接不算缺 ID', () {
+    expect(
+        PluginCatalogService.qqShareLinkMissingId(
+            'https://i2.y.qq.com/n3/other/pages/details/playlist.html?id=2301168231&hosteuin='),
+        isFalse);
+    expect(
+        PluginCatalogService.qqShareLinkMissingId(
+            'https://i.y.qq.com/n2/m/share/details/taoge.html?hosteuin=abc&id=8722212590'),
+        isFalse);
+    expect(
+        PluginCatalogService.qqShareLinkMissingId(
+            'https://music.163.com/playlist?id=7268074324'),
+        isFalse);
+  });
 }
