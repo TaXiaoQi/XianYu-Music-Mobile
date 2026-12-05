@@ -7,7 +7,7 @@ import 'frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `LxToplistDetailResult`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `fmt`, `fmt`, `fmt`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `clone`, `clone`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`
 
 /// 批量计算 v2 协议 song_hash。`entries_json` 为 JSON 数组，元素形如
 /// `{"path": "lx://...", "name": "...", "artist": "..."}`（在线歌曲带 path，
@@ -1994,6 +1994,157 @@ Future<List<String>> mfNativeCandidates({
 Future<int> compareVersions({required String a, required String b}) =>
     RustLib.instance.api.crateApiCompareVersions(a: a, b: b);
 
+/// 解析每日推荐算法 DSL（Core `music::recommend::parse_dsl`，对齐 Mobile
+/// `daily_recommend.dart fromJson` 语义：queries trim 滤空、weight>0 过滤、
+/// 空策略报错、top_artist_names 取 3）。
+/// 入参为服务端下发的算法 JSON 字符串；解析成功返回归一化结果 JSON 字符串
+/// （date/daily_seed/target_count/strategies/exclusions/top_artist_names），
+/// JSON 非法或策略过滤后为空返回 None（Dart 端回退本地解析）。
+String? parseRecommendDsl({required String json}) =>
+    RustLib.instance.api.crateApiParseRecommendDsl(json: json);
+
+/// 设置分节 LWW 合并（Core `settings_sync::merge_settings_by_section`，语义
+/// 对齐桌面 `settingsSync.ts`）。JSON 串约定：
+/// - `local_ts_json` / `cloud_ts_json`：`{ 分节: 毫秒 }` 时间戳账本；
+/// - `local_payload_json` / `cloud_payload_json`：两端设置分节载荷；
+/// - `section_keys`：参与同步的分节键集合（Mobile 由 account_api.dart
+///   `settingsToSyncMap` 的键集传入）。
+/// 返回 `{merged, cloudWonKeys, localWonKeys, mergedTs}` JSON；任一入参 JSON
+/// 非法返回 None（Dart 端回退本地实现）。时间戳缺失按 0 处理的语义留在
+/// Dart 流程层补齐（云端账本缺失分节回退整包 uploaded_at 后再传入）。
+String? mergeSettingsBySection({
+  required String localTsJson,
+  required String cloudTsJson,
+  required String localPayloadJson,
+  required String cloudPayloadJson,
+  required List<String> sectionKeys,
+}) => RustLib.instance.api.crateApiMergeSettingsBySection(
+  localTsJson: localTsJson,
+  cloudTsJson: cloudTsJson,
+  localPayloadJson: localPayloadJson,
+  cloudPayloadJson: cloudPayloadJson,
+  sectionKeys: sectionKeys,
+);
+
+/// 失效条目重绑定匹配（Core `rebind_match::rebind_pick`，对齐 Mobile
+/// favorites/playlist 两份 reconcileWithLibrary 内的「曲名一致 + 时长±2s +
+/// 歌手互含加分」算法）。`library_json` 为曲库候选快照 JSON 数组（一次序列化
+/// 整批共用）；`fields = [标题字段名, 歌手字段名, 时长毫秒字段名]`。
+/// 返回命中下标；无命中返回 None；`library_json` 非法返回 None（Dart 端回退
+/// 本地实现）。
+BigInt? rebindPick({
+  required String title,
+  required String artist,
+  PlatformInt64? durationMs,
+  required String libraryJson,
+  required List<String> fields,
+}) => RustLib.instance.api.crateApiRebindPick(
+  title: title,
+  artist: artist,
+  durationMs: durationMs,
+  libraryJson: libraryJson,
+  fields: fields,
+);
+
+/// 天翼 logbox RSA 公钥加密（PKCS#1 v1.5，hex 输出；Core
+/// `cloud::auth_crypto::rsa_pkcs1_encrypt_hex`）。公钥参数非法/明文过长时
+/// Err（Dart 端回退 pointycastle 实现）。
+String rsaPkcs1EncryptHex({
+  required String plain,
+  required String modulusHex,
+  required String exponentHex,
+}) => RustLib.instance.api.crateApiRsaPkcs1EncryptHex(
+  plain: plain,
+  modulusHex: modulusHex,
+  exponentHex: exponentHex,
+);
+
+/// RSA PKCS#1 v1.5 加密（base64 输出，139 mcloud-skey 用）。
+String rsaPkcs1EncryptB64({
+  required String plain,
+  required String modulusHex,
+  required String exponentHex,
+}) => RustLib.instance.api.crateApiRsaPkcs1EncryptB64(
+  plain: plain,
+  modulusHex: modulusHex,
+  exponentHex: exponentHex,
+);
+
+/// AES-128-ECB PKCS#7 加密（base64 输出，139 encryptMsg 用；key 为 UTF-8
+/// 字符串，长度非 16/24/32 时 Err）。
+String aesEcbPkcs7EncryptB64({required String plain, required String key}) =>
+    RustLib.instance.api.crateApiAesEcbPkcs7EncryptB64(plain: plain, key: key);
+
+/// 解析天翼 encryptConf 返回的 pubKey（base64 X.509 SubjectPublicKeyInfo），
+/// 返回 (modulusHex, exponentHex)。非法 DER 返回 None。
+/// 不剥离 INTEGER 前导 0x00（与 Dart 原实现一致）。
+SpkiPublicKey? parseSpkiPublicKey({required String b64Key}) =>
+    RustLib.instance.api.crateApiParseSpkiPublicKey(b64Key: b64Key);
+
+/// 网盘音频文件名拆分（Core `cloud::cloud_filename::cloud_split_filename`，
+/// 对齐 Mobile `cloud_filename.dart parseCloudFileName` 与桌面 cloudFilename.ts）。
+CloudFilenamePartsJson cloudSplitFilename({required String name}) =>
+    RustLib.instance.api.crateApiCloudSplitFilename(name: name);
+
+/// 提取 MusicFree 插件脚本 version（Core `mf_script`：优先对象属性形态取
+/// 最后一个，退回赋值形态取首个；无命中返回 None）。
+String? extractMusicfreeVersion({required String script}) =>
+    RustLib.instance.api.crateApiExtractMusicfreeVersion(script: script);
+
+/// 提取 MusicFree 插件脚本 srcUrl（语义同上）。
+String? extractMusicfreeSrcUrl({required String script}) =>
+    RustLib.instance.api.crateApiExtractMusicfreeSrcUrl(script: script);
+
+/// 音质不支持正则表（三端一致式）。
+List<String> qualityUnsupportedPatterns() =>
+    RustLib.instance.api.crateApiQualityUnsupportedPatterns();
+
+/// 平台级能力缺失正则表。
+List<String> platformBannedPatterns() =>
+    RustLib.instance.api.crateApiPlatformBannedPatterns();
+
+/// 能力型报错（平台或档位）正则表。
+List<String> capabilityPatterns() =>
+    RustLib.instance.api.crateApiCapabilityPatterns();
+
+/// 鉴权失效熔断正则表（含 Desktop playauth 并集，Mobile 报错不含 playauth
+/// 字样，多出的分支为空操作）。
+List<String> authFailPatterns() =>
+    RustLib.instance.api.crateApiAuthFailPatterns();
+
+/// 确定性失败（封 IP / 插件实例缺失）正则表。
+List<String> deterministicFailurePatterns() =>
+    RustLib.instance.api.crateApiDeterministicFailurePatterns();
+
+/// 网盘音频文件名拆分结果。
+class CloudFilenamePartsJson {
+  final String title;
+
+  /// 单段命名（无分隔符）或歌手段无效时为 null。
+  final String? artist;
+
+  /// 被剔除的音质/来源标签括号原文（本模块扩展，Dart/TS 仅剔除不收集）。
+  final List<String> qualityTags;
+
+  const CloudFilenamePartsJson({
+    required this.title,
+    this.artist,
+    required this.qualityTags,
+  });
+
+  @override
+  int get hashCode => title.hashCode ^ artist.hashCode ^ qualityTags.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is CloudFilenamePartsJson &&
+          runtimeType == other.runtimeType &&
+          title == other.title &&
+          artist == other.artist &&
+          qualityTags == other.qualityTags;
+}
+
 /// 歌单链接规范化结果（对齐 Core [`NormalizedSheetLink`]）。
 class NormalizedSheetLink {
   /// 平台标识：pure_id/netease/kugou/kuwo/qq/qishui/douyin/unknown。
@@ -2070,6 +2221,25 @@ class ShareLinkInfoJson {
           shareId == other.shareId &&
           passcode == other.passcode &&
           url == other.url;
+}
+
+/// SPKI 公钥解析结果（hex 模数与指数）。
+class SpkiPublicKey {
+  final String modulusHex;
+  final String exponentHex;
+
+  const SpkiPublicKey({required this.modulusHex, required this.exponentHex});
+
+  @override
+  int get hashCode => modulusHex.hashCode ^ exponentHex.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is SpkiPublicKey &&
+          runtimeType == other.runtimeType &&
+          modulusHex == other.modulusHex &&
+          exponentHex == other.exponentHex;
 }
 
 /// 已保存远程源的表单覆盖项（编辑时密码留空则沿用存储密码）。

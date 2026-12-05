@@ -59,6 +59,51 @@ class DailyRecommendAlgorithm {
   });
 
   factory DailyRecommendAlgorithm.fromJson(Map<String, dynamic> j) {
+    // Core 优先：单点实现在 Rust core（music::recommend::parse_dsl），返回已按
+    // 本地语义归一化的 JSON；Rust 不可用或解析失败时回退本地实现。
+    try {
+      final rustJson = parseRecommendDsl(json: jsonEncode(j));
+      if (rustJson != null) {
+        final r = jsonDecode(rustJson) as Map<String, dynamic>;
+        final strategies = (r['strategies'] as List? ?? const [])
+            .map((e) => e as Map<String, dynamic>)
+            .map(
+              (e) => DailyRecommendStrategy(
+                id: (e['id'] as String?) ?? '',
+                type: (e['type'] as String?) ?? '',
+                weight: (e['weight'] as num?)?.toDouble() ?? 0,
+                queries: (e['queries'] as List? ?? const [])
+                    .map((q) => q.toString())
+                    .toList(),
+                reason: (e['reason'] as String?) ?? '',
+              ),
+            )
+            .toList();
+        final exclusions = (r['exclusions'] as List? ?? const [])
+            .map((e) => e as Map<String, dynamic>)
+            .map(
+              (e) => (
+                title: (e['title'] as String?) ?? '',
+                artist: (e['artist'] as String?) ?? '',
+              ),
+            )
+            .toList();
+        return DailyRecommendAlgorithm(
+          raw: j,
+          date: (r['date'] as String?) ?? '',
+          dailySeed: (r['daily_seed'] as num?)?.toInt() ?? 0,
+          targetCount: (r['target_count'] as num?)?.toInt() ?? 30,
+          strategies: strategies,
+          exclusions: exclusions,
+          topArtistNames: (r['top_artist_names'] as List? ?? const [])
+              .map((e) => e.toString())
+              .toList(),
+        );
+      }
+    } catch (_) {
+      // native 库未加载或 Core 解析失败：走本地 fallback
+    }
+    // 本地 fallback：与 Core parse_dsl 语义对齐的原始实现。
     final strategies = (j['strategies'] as List? ?? const [])
         .map((e) => e as Map<String, dynamic>)
         .map((e) => DailyRecommendStrategy(

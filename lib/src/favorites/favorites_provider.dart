@@ -11,6 +11,7 @@ import '../player/player_provider.dart';
 import '../plugin/plugin_provider.dart';
 import '../plugin/plugin_search.dart';
 import '../plugin/sheet_cache.dart';
+import '../rust/api.dart' as rust;
 import '../sync/sync_trigger.dart';
 
 class FavoriteEntry {
@@ -457,6 +458,37 @@ class FavoritesManager extends StateNotifier<FavoritesState> {
   ) async {
     String norm(String s) => s.trim().toLowerCase();
     final byPath = {for (final s in library) s.path: true};
+    // 曲库候选快照 JSON 化一次，整批重绑定共用（避免逐条重复序列化）。
+    // 匹配核心在 Rust core（rebind_match::rebind_pick），失败/未加载时回退
+    // 内联实现；仅 path 失效条目进入匹配，通常为少量条目。
+    final libraryJson = jsonEncode([
+      for (final s in library)
+        {
+          'path': s.path,
+          'title': s.title,
+          'artist': s.artist,
+          'durationMs': s.durationMs,
+        },
+    ]);
+    var coreRebindOk = true;
+    int? corePick(FavoriteEntry e) {
+      if (!coreRebindOk) return null;
+      try {
+        return rust
+            .rebindPick(
+              title: e.title,
+              artist: e.artist,
+              durationMs: e.durationMs,
+              libraryJson: libraryJson,
+              fields: const ['title', 'artist', 'durationMs'],
+            )
+            ?.toInt();
+      } catch (_) {
+        coreRebindOk = false;
+        return null;
+      }
+    }
+
     var changed = false;
     var rebound = 0;
     var staled = 0;
@@ -476,32 +508,53 @@ class FavoritesManager extends StateNotifier<FavoritesState> {
       }
       // path 已不在库中：曲名一致 + 时长门槛内找替身
       FavoriteEntry? best;
-      var bestScore = -1;
-      for (final s in library) {
-        if (s.title.trim().isEmpty || norm(s.title) != norm(e.title)) continue;
-        final diff = (s.durationMs - e.durationMs).abs();
-        final durOk = e.durationMs <= 0 || s.durationMs <= 0 || diff <= 2000;
-        if (!durOk) continue;
-        final artistHit = e.artist.trim().isEmpty ||
-            s.artist.trim().isEmpty ||
-            norm(s.artist).contains(norm(e.artist)) ||
-            norm(e.artist).contains(norm(s.artist));
-        final score = (artistHit ? 1000000 : 0) - diff;
-        if (score > bestScore) {
-          bestScore = score;
-          best = FavoriteEntry(
-            path: s.path,
-            title: e.title,
-            artist: e.artist,
-            album: e.album,
-            durationMs: e.durationMs,
-            onlineSongJson: e.onlineSongJson,
-            onlineQuality: e.onlineQuality,
-            coverUrl: e.coverUrl,
-            source: e.source,
-            onlineInfoJson: e.onlineInfoJson,
-            addedAt: e.addedAt,
-          );
+      final picked = corePick(e);
+      if (picked != null) {
+        final s = library[picked];
+        best = FavoriteEntry(
+          path: s.path,
+          title: e.title,
+          artist: e.artist,
+          album: e.album,
+          durationMs: e.durationMs,
+          onlineSongJson: e.onlineSongJson,
+          onlineQuality: e.onlineQuality,
+          coverUrl: e.coverUrl,
+          source: e.source,
+          onlineInfoJson: e.onlineInfoJson,
+          addedAt: e.addedAt,
+        );
+      } else if (!coreRebindOk) {
+        // Dart fallback：与 Core rebind_pick 语义对齐的原始实现
+        var bestScore = -1;
+        for (final s in library) {
+          if (s.title.trim().isEmpty || norm(s.title) != norm(e.title)) {
+            continue;
+          }
+          final diff = (s.durationMs - e.durationMs).abs();
+          final durOk = e.durationMs <= 0 || s.durationMs <= 0 || diff <= 2000;
+          if (!durOk) continue;
+          final artistHit = e.artist.trim().isEmpty ||
+              s.artist.trim().isEmpty ||
+              norm(s.artist).contains(norm(e.artist)) ||
+              norm(e.artist).contains(norm(s.artist));
+          final score = (artistHit ? 1000000 : 0) - diff;
+          if (score > bestScore) {
+            bestScore = score;
+            best = FavoriteEntry(
+              path: s.path,
+              title: e.title,
+              artist: e.artist,
+              album: e.album,
+              durationMs: e.durationMs,
+              onlineSongJson: e.onlineSongJson,
+              onlineQuality: e.onlineQuality,
+              coverUrl: e.coverUrl,
+              source: e.source,
+              onlineInfoJson: e.onlineInfoJson,
+              addedAt: e.addedAt,
+            );
+          }
         }
       }
       if (best != null) {

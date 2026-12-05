@@ -7,6 +7,7 @@ import '../plugin/plugin_backup_import.dart';
 import '../plugin/plugin_provider.dart';
 import '../plugin/plugin_search.dart';
 import '../player/player_provider.dart';
+import '../rust/api.dart' as rust;
 import '../sync/sync_trigger.dart';
 import 'playlist_store.dart';
 
@@ -237,6 +238,37 @@ class PlaylistManager extends StateNotifier<ImportedPlaylistState> {
   ) async {
     String norm(String s) => s.trim().toLowerCase();
     final byPath = {for (final s in library) s.path: true};
+    // 曲库候选快照 JSON 化一次，整批重绑定共用（避免逐条重复序列化）。
+    // 匹配核心在 Rust core（rebind_match::rebind_pick），失败/未加载时回退
+    // 内联实现；仅 path 失效条目进入匹配，通常为少量条目。
+    final libraryJson = jsonEncode([
+      for (final s in library)
+        {
+          'path': s.path,
+          'title': s.title,
+          'artist': s.artist,
+          'durationMs': s.durationMs,
+        },
+    ]);
+    var coreRebindOk = true;
+    int? corePick(String title, String artist, int durationMs) {
+      if (!coreRebindOk) return null;
+      try {
+        return rust
+            .rebindPick(
+              title: title,
+              artist: artist,
+              durationMs: durationMs,
+              libraryJson: libraryJson,
+              fields: const ['title', 'artist', 'durationMs'],
+            )
+            ?.toInt();
+      } catch (_) {
+        coreRebindOk = false;
+        return null;
+      }
+    }
+
     var changed = false;
     var rebound = 0;
     var staled = 0;
@@ -257,40 +289,64 @@ class PlaylistManager extends StateNotifier<ImportedPlaylistState> {
         }
         // path 已不在库中：曲名一致 + 时长门槛内找替身
         ImportedSong? best;
-        var bestScore = -1;
-        for (final cand in library) {
-          if (cand.title.trim().isEmpty ||
-              norm(cand.title) != norm(s.title)) {
-            continue;
-          }
-          final diff = (cand.durationMs - s.duration * 1000).abs();
-          final durOk =
-              s.duration <= 0 || cand.durationMs <= 0 || diff <= 2000;
-          if (!durOk) continue;
-          final artistHit = s.artist.trim().isEmpty ||
-              cand.artist.trim().isEmpty ||
-              norm(cand.artist).contains(norm(s.artist)) ||
-              norm(s.artist).contains(norm(cand.artist));
-          final score = (artistHit ? 1000000 : 0) - diff;
-          if (score > bestScore) {
-            bestScore = score;
-            best = ImportedSong(
-              title: s.title,
-              artist: s.artist,
-              album: s.album,
-              duration: s.duration,
-              coverUrl: s.coverUrl,
-              coverThumbPath: s.coverThumbPath,
-              lyricsRaw: s.lyricsRaw,
-              localPath: cand.path,
-              pluginId: s.pluginId,
-              source: s.source,
-              format: s.format,
-              musicInfo: s.musicInfo,
-              addedInApp: s.addedInApp,
-              addedAt: s.addedAt,
-              path: cand.path,
-            );
+        final picked =
+            corePick(s.title, s.artist, (s.duration * 1000).round());
+        if (picked != null) {
+          final cand = library[picked];
+          best = ImportedSong(
+            title: s.title,
+            artist: s.artist,
+            album: s.album,
+            duration: s.duration,
+            coverUrl: s.coverUrl,
+            coverThumbPath: s.coverThumbPath,
+            lyricsRaw: s.lyricsRaw,
+            localPath: cand.path,
+            pluginId: s.pluginId,
+            source: s.source,
+            format: s.format,
+            musicInfo: s.musicInfo,
+            addedInApp: s.addedInApp,
+            addedAt: s.addedAt,
+            path: cand.path,
+          );
+        } else if (!coreRebindOk) {
+          // Dart fallback：与 Core rebind_pick 语义对齐的原始实现
+          var bestScore = -1;
+          for (final cand in library) {
+            if (cand.title.trim().isEmpty ||
+                norm(cand.title) != norm(s.title)) {
+              continue;
+            }
+            final diff = (cand.durationMs - s.duration * 1000).abs();
+            final durOk =
+                s.duration <= 0 || cand.durationMs <= 0 || diff <= 2000;
+            if (!durOk) continue;
+            final artistHit = s.artist.trim().isEmpty ||
+                cand.artist.trim().isEmpty ||
+                norm(cand.artist).contains(norm(s.artist)) ||
+                norm(s.artist).contains(norm(cand.artist));
+            final score = (artistHit ? 1000000 : 0) - diff;
+            if (score > bestScore) {
+              bestScore = score;
+              best = ImportedSong(
+                title: s.title,
+                artist: s.artist,
+                album: s.album,
+                duration: s.duration,
+                coverUrl: s.coverUrl,
+                coverThumbPath: s.coverThumbPath,
+                lyricsRaw: s.lyricsRaw,
+                localPath: cand.path,
+                pluginId: s.pluginId,
+                source: s.source,
+                format: s.format,
+                musicInfo: s.musicInfo,
+                addedInApp: s.addedInApp,
+                addedAt: s.addedAt,
+                path: cand.path,
+              );
+            }
           }
         }
         if (best != null) {
