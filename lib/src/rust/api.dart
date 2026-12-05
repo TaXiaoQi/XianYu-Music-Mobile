@@ -224,16 +224,6 @@ Future<double> loudnessPlaybackGainForFile({
   preventClipping: preventClipping,
 );
 
-/// 查询指定歌曲的响度分析缓存记录（LUFS/峰值等），返回 `LoudnessRecord` JSON。
-/// 无记录返回 `"null"`。
-Future<String> getTrackLoudnessInfo({
-  required String dbPath,
-  required PlatformInt64 songId,
-}) => RustLib.instance.api.crateApiGetTrackLoudnessInfo(
-  dbPath: dbPath,
-  songId: songId,
-);
-
 /// 记录一次播放事件（含聚合统计与播放历史）。
 ///
 /// - `db_path`：SQLite 数据库文件路径
@@ -291,38 +281,6 @@ Future<void> statsRemoveFromRecentHistory({
   songPaths: songPaths,
 );
 
-/// 导出统计备份到 JSON 文件。
-///
-/// - `options_json`：[`StatisticsExportOptions`] 的 JSON（camelCase，含 `filePath`/`includeRecentPlays`）
-Future<String> statsExportStatisticsFile({
-  required String dbPath,
-  required String optionsJson,
-}) => RustLib.instance.api.crateApiStatsExportStatisticsFile(
-  dbPath: dbPath,
-  optionsJson: optionsJson,
-);
-
-/// 预览统计备份导入（不写库）。
-Future<String> statsPreviewStatisticsImport({
-  required String dbPath,
-  required String optionsJson,
-}) => RustLib.instance.api.crateApiStatsPreviewStatisticsImport(
-  dbPath: dbPath,
-  optionsJson: optionsJson,
-);
-
-/// 导入统计备份。
-///
-/// - `options_json`：[`StatisticsImportOptions`] 的 JSON（camelCase，
-///   含 `filePath`/`mode`("overwrite"|"merge")/`continueDuplicateImport`）
-Future<String> statsImportStatisticsFile({
-  required String dbPath,
-  required String optionsJson,
-}) => RustLib.instance.api.crateApiStatsImportStatisticsFile(
-  dbPath: dbPath,
-  optionsJson: optionsJson,
-);
-
 /// 增量扫描一个音乐文件夹，将新增/更新/删除写入数据库，返回该文件夹全部歌曲 JSON。
 ///
 /// - `db_path`：SQLite 数据库文件路径
@@ -340,29 +298,6 @@ Future<String> scanMusicFolder({
   minimumDurationSeconds: minimumDurationSeconds,
   minimumFileSizeBytes: minimumFileSizeBytes,
   allowedFormats: allowedFormats,
-);
-
-/// 批量解析一组音频文件的元数据（不写库），返回 `Song[]` JSON。对齐桌面端 `parse_audio_files`。
-Future<String> parseAudioFiles({
-  required List<String> paths,
-  int? minimumDurationSeconds,
-  PlatformInt64? minimumFileSizeBytes,
-}) => RustLib.instance.api.crateApiParseAudioFiles(
-  paths: paths,
-  minimumDurationSeconds: minimumDurationSeconds,
-  minimumFileSizeBytes: minimumFileSizeBytes,
-);
-
-/// 递归扫描文件夹内全部受支持音频并解析元数据（不写库），返回 `Song[]` JSON。
-/// 对齐桌面端 `parse_music_folder`。
-Future<String> parseMusicFolder({
-  required String folderPath,
-  int? minimumDurationSeconds,
-  PlatformInt64? minimumFileSizeBytes,
-}) => RustLib.instance.api.crateApiParseMusicFolder(
-  folderPath: folderPath,
-  minimumDurationSeconds: minimumDurationSeconds,
-  minimumFileSizeBytes: minimumFileSizeBytes,
 );
 
 /// Android SAF：从一个已被 Android 侧通过 ContentResolver 打开的 fd 解析单个音频，
@@ -689,43 +624,6 @@ Future<String> saveSongLyrics({
 Future<String> getSongLyrics({required String dbPath, required String path}) =>
     RustLib.instance.api.crateApiGetSongLyrics(dbPath: dbPath, path: path);
 
-/// 读取用户主动选择的 .lrc 歌词文件源码（返回解码后的歌词文本）。
-Future<String> readLyricsFile({required String path}) =>
-    RustLib.instance.api.crateApiReadLyricsFile(path: path);
-
-/// 保存歌曲背景图到背景根目录下 `song_backgrounds/` 并写入数据库，返回保存后的背景图路径。
-Future<String> saveSongBackground({
-  required String dbPath,
-  required String songBackgroundsRoot,
-  required String songPath,
-  required String backgroundPath,
-}) => RustLib.instance.api.crateApiSaveSongBackground(
-  dbPath: dbPath,
-  songBackgroundsRoot: songBackgroundsRoot,
-  songPath: songPath,
-  backgroundPath: backgroundPath,
-);
-
-/// 查询歌曲背景图路径，无则返回 JSON `null`。
-Future<String> getSongBackground({
-  required String dbPath,
-  required String songPath,
-}) => RustLib.instance.api.crateApiGetSongBackground(
-  dbPath: dbPath,
-  songPath: songPath,
-);
-
-/// 清除歌曲背景图（删除本地文件 + 数据库记录）。
-Future<void> clearSongBackground({
-  required String dbPath,
-  required String songBackgroundsRoot,
-  required String songPath,
-}) => RustLib.instance.api.crateApiClearSongBackground(
-  dbPath: dbPath,
-  songBackgroundsRoot: songBackgroundsRoot,
-  songPath: songPath,
-);
-
 /// 保存歌曲信息标签（返回 `SaveSongInfoResponse` JSON）。
 Future<String> saveSongInfo({
   required String dbPath,
@@ -753,14 +651,6 @@ Future<void> savePlaybackSession({
 /// 从 SQLite 加载播放会话到内存，返回 `PlaybackSessionData` JSON。
 Future<String> loadPlaybackSession({required String dbPath}) =>
     RustLib.instance.api.crateApiLoadPlaybackSession(dbPath: dbPath);
-
-/// 只读查询当前播放会话状态（读内存权威状态），返回 `PlaybackSessionData` JSON。
-Future<String> sessionGetPlaybackSession({required String dbPath}) =>
-    RustLib.instance.api.crateApiSessionGetPlaybackSession(dbPath: dbPath);
-
-/// 强制将当前播放会话内存状态持久化到 SQLite（定时刷新或退出时调用）。
-Future<void> sessionFlushPlaybackSession({required String dbPath}) =>
-    RustLib.instance.api.crateApiSessionFlushPlaybackSession(dbPath: dbPath);
 
 Future<void> updatePlaybackPosition({
   required String dbPath,
@@ -916,10 +806,6 @@ Future<void> setUsbExclusiveSoundEffect({required String settingsJson}) =>
       settingsJson: settingsJson,
     );
 
-/// 运行时切换 Bit-perfect 直出：开启绕过响度/EQ/音效/音量，关闭恢复 DSP 链。
-Future<void> setUsbExclusiveBitPerfect({required bool enabled}) =>
-    RustLib.instance.api.crateApiSetUsbExclusiveBitPerfect(enabled: enabled);
-
 /// 运行时切换跳过静音：静音段只保留 `keep_ms`，多出来的丢掉。
 /// 位置上报会把丢掉的时长加回去，所以进度条仍按原曲时间轴走。
 Future<void> setUsbExclusiveSkipSilence({
@@ -951,10 +837,6 @@ Future<void> cancelUsbExclusiveNext() =>
 /// 设置曲间交叉淡入淡出时长（毫秒，0 = 关闭）。运行期可改，不用重启管线。
 Future<void> setUsbExclusiveCrossfade({required int ms}) =>
     RustLib.instance.api.crateApiSetUsbExclusiveCrossfade(ms: ms);
-
-/// 当前独占播放是否处于 Bit-perfect 直出状态。
-Future<bool> getUsbExclusiveBitPerfect() =>
-    RustLib.instance.api.crateApiGetUsbExclusiveBitPerfect();
 
 /// 取出并清空当前管线的诊断信息（seek/拼接/交叉/跳过静音等关键事件）。
 ///
@@ -1048,10 +930,6 @@ Future<String> readPluginFile({required String path}) =>
 Future<String> proxyImage({required String url, String? referer}) =>
     RustLib.instance.api.crateApiProxyImage(url: url, referer: referer);
 
-/// 读取本地图片文件为 base64，返回 JSON `{"mime":..., "base64":...}`（分享封面上传用）。
-Future<String> readImageBase64({required String path}) =>
-    RustLib.instance.api.crateApiReadImageBase64(path: path);
-
 /// 将插件解析得到的视频流式写入 `video-background` 缓存，返回缓存文件完整路径。
 /// `cache_dir` 为应用缓存根目录（如 Flutter getApplicationCacheDirectory()）。
 Future<String> downloadVideoToCache({
@@ -1074,40 +952,9 @@ Future<void> removeCachedBackgroundVideo({
   path: path,
 );
 
-/// QQ 音乐 zzcSign 签名。
-Future<String> hostZzcSign({required String text}) =>
-    RustLib.instance.api.crateApiHostZzcSign(text: text);
-
-/// 酷狗参数签名（`platform` 为 `"web"` 用 web 盐，其余用 android 盐）。
-Future<String> hostKugouSign({
-  required String params,
-  required String platform,
-  String? body,
-}) => RustLib.instance.api.crateApiHostKugouSign(
-  params: params,
-  platform: platform,
-  body: body,
-);
-
-/// 酷狗请求密钥（android 盐）。
-Future<String> hostKugouRequestKey() =>
-    RustLib.instance.api.crateApiHostKugouRequestKey();
-
-/// 咪咕搜索签名。返回 JSON `{"sign":..., "deviceId":...}`。
-Future<String> hostMiguSign({required String text, required String time}) =>
-    RustLib.instance.api.crateApiHostMiguSign(text: text, time: time);
-
-/// 网易云 linuxapi 加密（AES-128-ECB PKCS7 → hex 大写）。
-Future<String> hostLinuxapiEncrypt({required String payload}) =>
-    RustLib.instance.api.crateApiHostLinuxapiEncrypt(payload: payload);
-
 /// 网易云 weapi 加密。返回 JSON `{"params":..., "encSecKey":...}`。
 Future<String> hostWeapiEncrypt({required String payload}) =>
     RustLib.instance.api.crateApiHostWeapiEncrypt(payload: payload);
-
-/// 通用 SHA-256 hex（插件脚本哈希等）。
-Future<String> hostSha256Hex({required String text}) =>
-    RustLib.instance.api.crateApiHostSha256Hex(text: text);
 
 /// 校验服务端下发的兜底配置签名（ed25519，双公钥槽位）。
 /// `key_id` 为响应携带的 keyId（可选）：已知 keyId 仅对该槽位严格验签，
@@ -1223,99 +1070,6 @@ Future<BigInt> streamCacheMaxBytes() =>
 Future<void> clearStreamCache() =>
     RustLib.instance.api.crateApiClearStreamCache();
 
-/// 读取音质分布（返回 [`QualityDistribution`] JSON）。
-Future<String> statsGetQualityDistribution({required String dbPath}) =>
-    RustLib.instance.api.crateApiStatsGetQualityDistribution(dbPath: dbPath);
-
-/// 读取格式分布（返回 [`FormatDistribution`] JSON）。
-Future<String> statsGetFormatDistribution({required String dbPath}) =>
-    RustLib.instance.api.crateApiStatsGetFormatDistribution(dbPath: dbPath);
-
-/// 读取曲库统计（歌曲/歌手/专辑数等，返回 [`LibraryStats`] JSON）。
-Future<String> statsGetLibraryStats({required String dbPath}) =>
-    RustLib.instance.api.crateApiStatsGetLibraryStats(dbPath: dbPath);
-
-/// 重置本地听歌统计（清空播放计数/时长等，不清收藏与下载）。
-Future<void> statsResetLocalStatistics({required String dbPath}) =>
-    RustLib.instance.api.crateApiStatsResetLocalStatistics(dbPath: dbPath);
-
-/// 收藏歌手目录：`favorite_paths` 为收藏的歌曲路径数组。
-/// 返回 [`ArtistCatalogItem[]`] JSON。
-Future<String> statsGetFavoriteArtistCatalog({
-  required String dbPath,
-  required List<String> favoritePaths,
-}) => RustLib.instance.api.crateApiStatsGetFavoriteArtistCatalog(
-  dbPath: dbPath,
-  favoritePaths: favoritePaths,
-);
-
-/// 收藏专辑目录：`favorite_paths` 为收藏的歌曲路径数组。
-/// 返回 [`AlbumCatalogItem[]`] JSON。
-Future<String> statsGetFavoriteAlbumCatalog({
-  required String dbPath,
-  required List<String> favoritePaths,
-}) => RustLib.instance.api.crateApiStatsGetFavoriteAlbumCatalog(
-  dbPath: dbPath,
-  favoritePaths: favoritePaths,
-);
-
-/// 收藏歌曲路径视图：`favorite_paths` 为收藏的歌曲路径数组。
-/// 返回排序过滤后的 `String[]`（歌曲路径）。`sort_mode` 为 [`SongPathSortMode`] 的 snake_case 字符串。
-Future<String> statsGetFavoriteSongPathsView({
-  required String dbPath,
-  required List<String> favoritePaths,
-  String? query,
-  required String sortMode,
-  String? detailFilterType,
-  String? detailFilterValue,
-}) => RustLib.instance.api.crateApiStatsGetFavoriteSongPathsView(
-  dbPath: dbPath,
-  favoritePaths: favoritePaths,
-  query: query,
-  sortMode: sortMode,
-  detailFilterType: detailFilterType,
-  detailFilterValue: detailFilterValue,
-);
-
-/// 近期专辑目录：`recent_entries_json` 为 [`RecentHistoryImportEntry[]`] 的 camelCase JSON。
-/// 返回 [`RecentAlbumCatalogItem[]`] JSON。
-Future<String> statsGetRecentAlbumCatalog({
-  required String dbPath,
-  required String recentEntriesJson,
-}) => RustLib.instance.api.crateApiStatsGetRecentAlbumCatalog(
-  dbPath: dbPath,
-  recentEntriesJson: recentEntriesJson,
-);
-
-/// 近期歌曲路径视图：`recent_entries_json` 为 [`RecentHistoryImportEntry[]`] 的 camelCase JSON。
-/// 返回排序过滤后的 `String[]`。
-Future<String> statsGetRecentSongPathsView({
-  required String dbPath,
-  required String recentEntriesJson,
-  String? query,
-  required String sortMode,
-}) => RustLib.instance.api.crateApiStatsGetRecentSongPathsView(
-  dbPath: dbPath,
-  recentEntriesJson: recentEntriesJson,
-  query: query,
-  sortMode: sortMode,
-);
-
-/// 近期歌单目录：`playlists_json` 为 [`PlaylistImportItem[]`] 的 camelCase JSON，
-/// `recent_entries_json` 为 [`RecentHistoryImportEntry[]`] 的 camelCase JSON。
-/// 返回 [`RecentPlaylistCatalogItem[]`] JSON。
-Future<String> statsGetRecentPlaylistCatalog({
-  required String playlistsJson,
-  required String recentEntriesJson,
-}) => RustLib.instance.api.crateApiStatsGetRecentPlaylistCatalog(
-  playlistsJson: playlistsJson,
-  recentEntriesJson: recentEntriesJson,
-);
-
-/// 清空封面缓存目录，并同步清空无图负缓存（释放「提取失败」记忆，允许立即重试）。
-Future<void> clearCoverCache({required String cacheDir}) =>
-    RustLib.instance.api.crateApiClearCoverCache(cacheDir: cacheDir);
-
 /// 获取 LX 音乐源封面 URL。`song_info_json` 为 [`LxUrlSongInfo`] 的 camelCase JSON。
 Future<String> getLxCover({required String songInfoJson}) =>
     RustLib.instance.api.crateApiGetLxCover(songInfoJson: songInfoJson);
@@ -1408,116 +1162,6 @@ Future<String> fetchImageBytes({required String url}) =>
 Future<void> embedAudioMetadata({required String requestJson}) =>
     RustLib.instance.api.crateApiEmbedAudioMetadata(requestJson: requestJson);
 
-/// 判断路径是否为目录。
-Future<bool> isDirectory({required String path}) =>
-    RustLib.instance.api.crateApiIsDirectory(path: path);
-
-/// 保存歌手头像到封面目录，并可选写入该歌手所有歌曲标签。
-/// 返回头像路径（`save_artist_avatar_response.avatar_path` 的 JSON 字符串）。
-Future<String> saveArtistAvatar({
-  required String dbPath,
-  required String coversRoot,
-  required PlatformInt64 artistId,
-  required String imagePath,
-  required bool writeToTags,
-}) => RustLib.instance.api.crateApiSaveArtistAvatar(
-  dbPath: dbPath,
-  coversRoot: coversRoot,
-  artistId: artistId,
-  imagePath: imagePath,
-  writeToTags: writeToTags,
-);
-
-/// 音乐库「全部歌曲」视图（支持查询过滤、歌手/专辑过滤、排序），返回 `String[]` 路径。
-Future<String> getLibrarySongPathsForAllView({
-  required String dbPath,
-  String? query,
-  String? artistFilter,
-  String? albumFilter,
-  required String sortMode,
-}) => RustLib.instance.api.crateApiGetLibrarySongPathsForAllView(
-  dbPath: dbPath,
-  query: query,
-  artistFilter: artistFilter,
-  albumFilter: albumFilter,
-  sortMode: sortMode,
-);
-
-/// 扫描音乐库下所有已添加文件夹，返回全部 `LibrarySong[]`。
-Future<String> scanLibrary({
-  required String dbPath,
-  int? minimumDurationSeconds,
-  PlatformInt64? minimumFileSizeBytes,
-}) => RustLib.instance.api.crateApiScanLibrary(
-  dbPath: dbPath,
-  minimumDurationSeconds: minimumDurationSeconds,
-  minimumFileSizeBytes: minimumFileSizeBytes,
-);
-
-/// 获取文件夹的直接子目录节点（返回 `FolderNode[]`）。
-Future<String> getFolderChildren({
-  required String dbPath,
-  required String folderPath,
-}) => RustLib.instance.api.crateApiGetFolderChildren(
-  dbPath: dbPath,
-  folderPath: folderPath,
-);
-
-/// 递归查找某文件夹下的第一首歌曲路径（用于文件夹视图预览）。
-Future<String> getFolderFirstSong({
-  required String dbPath,
-  required String folderPath,
-}) => RustLib.instance.api.crateApiGetFolderFirstSong(
-  dbPath: dbPath,
-  folderPath: folderPath,
-);
-
-/// 在父目录下创建新文件夹，返回新文件夹路径。
-Future<String> createFolder({
-  required String parentPath,
-  required String folderName,
-}) => RustLib.instance.api.crateApiCreateFolder(
-  parentPath: parentPath,
-  folderName: folderName,
-);
-
-/// 删除文件夹（递归删除目录下所有内容）。注意：真删，不会进回收站。
-Future<void> deleteFolder({required String path}) =>
-    RustLib.instance.api.crateApiDeleteFolder(path: path);
-
-/// 移动文件到目标文件夹（同步数据库中的歌曲路径）。
-Future<void> moveFileToFolder({
-  required String dbPath,
-  required String sourcePath,
-  required String targetFolder,
-}) => RustLib.instance.api.crateApiMoveFileToFolder(
-  dbPath: dbPath,
-  sourcePath: sourcePath,
-  targetFolder: targetFolder,
-);
-
-/// 批量移动音乐文件到目标文件夹（返回 `BatchMoveMusicFilesResult` JSON）。
-Future<String> batchMoveMusicFiles({
-  required String dbPath,
-  required List<String> paths,
-  required String targetFolder,
-}) => RustLib.instance.api.crateApiBatchMoveMusicFiles(
-  dbPath: dbPath,
-  paths: paths,
-  targetFolder: targetFolder,
-);
-
-/// 移动单个音乐文件到新路径（同步数据库路径）。
-Future<void> moveMusicFile({
-  required String dbPath,
-  required String oldPath,
-  required String newPath,
-}) => RustLib.instance.api.crateApiMoveMusicFile(
-  dbPath: dbPath,
-  oldPath: oldPath,
-  newPath: newPath,
-);
-
 /// 删除音乐文件（真删，不回收）。
 Future<void> deleteMusicFile({required String path}) =>
     RustLib.instance.api.crateApiDeleteMusicFile(path: path);
@@ -1572,21 +1216,6 @@ Future<String> saveDownloadLyrics({
   content: content,
   destPath: destPath,
 );
-
-/// 获取流缓存信息，返回 `{"current":u64,"max":u64}` JSON。
-Future<String> getStreamCacheInfo() =>
-    RustLib.instance.api.crateApiGetStreamCacheInfo();
-
-/// 判断某个 URL 是否已缓存完整。
-Future<bool> isStreamCached({required String url}) =>
-    RustLib.instance.api.crateApiIsStreamCached(url: url);
-
-/// 将已缓存的 URL 文件复制到目标路径，返回实际写入字节数。
-Future<BigInt> copyStreamCache({
-  required String url,
-  required String destPath,
-}) =>
-    RustLib.instance.api.crateApiCopyStreamCache(url: url, destPath: destPath);
 
 /// 等待某个 URL 缓存下载完成（超时秒数），完成返回 true。
 Future<bool> waitStreamComplete({
@@ -1670,25 +1299,6 @@ Future<String> analyzeMvSyncLocal({
   songPosSec: songPosSec,
   windowSec: windowSec,
   songDurSec: songDurSec,
-);
-
-/// 在播放前评估/更新响度元数据并计算目标线性增益。
-/// `enabled` 为 true 时按 `gain_offset_db`（dB）与 `prevent_clipping` 计算，
-/// 返回 `ProcessLoudnessResult` JSON；`enabled` 为 false 时返回 1.0（原始音量）。
-Future<String> updateLoudnessSettings({
-  required String dbPath,
-  required bool enabled,
-  PlatformInt64? songId,
-  String? songPath,
-  required double gainOffsetDb,
-  required bool preventClipping,
-}) => RustLib.instance.api.crateApiUpdateLoudnessSettings(
-  dbPath: dbPath,
-  enabled: enabled,
-  songId: songId,
-  songPath: songPath,
-  gainOffsetDb: gainOffsetDb,
-  preventClipping: preventClipping,
 );
 
 /// 清零本地累计 + 每日听歌统计（服务端后台清零后下发）。
@@ -1789,10 +1399,6 @@ Future<int> dlnaEnableRenderer({
 Future<void> dlnaDisableRenderer() =>
     RustLib.instance.api.crateApiDlnaDisableRenderer();
 
-/// 渲染器状态，返回 `{"running":bool,"friendlyName":String,"port":u16}` JSON。
-Future<String> dlnaRendererStatus() =>
-    RustLib.instance.api.crateApiDlnaRendererStatus();
-
 /// 长轮询下一条 DMR 指令（超时返回 None），返回 `DmrCommand` JSON。
 Future<String?> dlnaDmrNextCommand({required BigInt timeoutMs}) =>
     RustLib.instance.api.crateApiDlnaDmrNextCommand(timeoutMs: timeoutMs);
@@ -1826,14 +1432,6 @@ Future<String> convertAudioBatch({
   outDir: outDir,
   optionsJson: optionsJson,
 );
-
-/// 查询输入文件是否可被本模块解码。
-Future<List<String>> audioConvertSupportedInputs() =>
-    RustLib.instance.api.crateApiAudioConvertSupportedInputs();
-
-/// 本模块支持的目标输出格式。
-Future<List<String>> audioConvertSupportedOutputs() =>
-    RustLib.instance.api.crateApiAudioConvertSupportedOutputs();
 
 /// 单文件音频剪辑（时间段截取 + 重编码）。
 /// `options_json` 格式：`{"targetFormat":"wav"|"flac"|"mp3","sampleRate":null|u32,
@@ -1913,16 +1511,6 @@ Future<List<String>> qualityCandidates({
   preferred: preferred,
   policy: policy,
   declaredKeys: declaredKeys,
-);
-
-/// 生成 MusicFree 档位（low/standard/high/super）尝试序列。
-/// `policy` ∈ "lower"/"higher"/"pause"（未知按 lower）。
-Future<List<String>> mfQualityCandidates({
-  required String preferred,
-  required String policy,
-}) => RustLib.instance.api.crateApiMfQualityCandidates(
-  preferred: preferred,
-  policy: policy,
 );
 
 /// Baka 插件 legacy 音质降级映射：mgg/128k→low，192k→standard，320k→high，
@@ -2129,22 +1717,6 @@ String? normalizeLyricBoundaries({required String linesJson}) =>
 bool isOnlineSyncPath({required String path}) =>
     RustLib.instance.api.crateApiIsOnlineSyncPath(path: path);
 
-/// 结合 source_type 与 path 的在线判定（Core `fallback_is_online`：
-/// source_type ∈ {remote, plugin} 或 path 前缀命中在线清单）。
-bool fallbackIsOnline({String? sourceType, required String path}) => RustLib
-    .instance
-    .api
-    .crateApiFallbackIsOnline(sourceType: sourceType, path: path);
-
-/// song_hash 合法形态：32 位小写 hex。
-bool isValidSongHashFormat({required String hash}) =>
-    RustLib.instance.api.crateApiIsValidSongHashFormat(hash: hash);
-
-/// 服务端口径重算比较键（Core `recompute_diff_key`）：在线 `md5(path)`，
-/// 本地 `md5("{title|name}|{artist}|local")`；无法重算返回 None。
-String? recomputeSongDiffKey({required String songJson}) =>
-    RustLib.instance.api.crateApiRecomputeSongDiffKey(songJson: songJson);
-
 /// 歌单同步比较键单点（Core `song_diff_key`）：优先校验客户端 song_hash，
 /// 非法/不一致时回退重算。`song_json` 非法返回 None（Dart 端回退本地实现）。
 String? songDiffKey({required String songJson}) =>
@@ -2191,10 +1763,6 @@ String? normalizeMediaRequestHeaders({
 
 /// 本地日期键（Core `recommend::local_date_key`）：`yyyy-MM-dd`（本地时区补零）。
 String localDateKey() => RustLib.instance.api.crateApiLocalDateKey();
-
-/// 指定 UTC 毫秒时间戳的本地日期键（可测试形态）。
-String localDateKeyAtMillis({required PlatformInt64 epochMs}) =>
-    RustLib.instance.api.crateApiLocalDateKeyAtMillis(epochMs: epochMs);
 
 /// `"mm:ss"` → 毫秒（Core `recommend::interval_to_ms`）：不匹配返回 0。
 PlatformInt64 intervalToMs({required String interval}) =>
@@ -2245,25 +1813,9 @@ bool isValidEmail({required String email}) =>
 String? validateCiyuanxiId({required String id}) =>
     RustLib.instance.api.crateApiValidateCiyuanxiId(id: id);
 
-/// 昵称校验（Core `validate_nickname`）：长度 [min, max]，仅字母/数字/汉字。
-/// Ok → None；Err → 错误文案。
-String? validateNickname({
-  required String nickname,
-  required PlatformInt64 min,
-  required PlatformInt64 max,
-}) => RustLib.instance.api.crateApiValidateNickname(
-  nickname: nickname,
-  min: min,
-  max: max,
-);
-
 /// 网易云 picId 加密串（Core `music::cover_url::encrypt_netease_pic_id`）。
 String encryptNeteasePicId({required String picId}) =>
     RustLib.instance.api.crateApiEncryptNeteasePicId(picId: picId);
-
-/// 网易云 picId → 封面 URL（Core `netease_pic_id_to_url`）。
-String neteasePicIdToUrl({required String picId}) =>
-    RustLib.instance.api.crateApiNeteasePicIdToUrl(picId: picId);
 
 /// 酷我专辑封面短路径 → 500 尺寸 URL（Core `build_kuwo_album_cover_url`）；
 /// 无 `/` 分隔等非法形态返回 None。
