@@ -1,4 +1,4 @@
-﻿//! 对外暴露给 Flutter（flutter_rust_bridge）的 API 层。
+//! 对外暴露给 Flutter（flutter_rust_bridge）的 API 层。
 //!
 //! flutter_rust_bridge 只扫描本模块，避免把内部实现细节拉进桥接。
 //! 新增可被 Dart 调用的函数时，放在这里即可。
@@ -2990,6 +2990,251 @@ pub fn deterministic_failure_patterns() -> Vec<String> {
         .collect()
 }
 
+// =========================================================================
+// Core 第六波单点接入（7202283：歌词边界 / sync_song_hash / match_norm /
+// media_platform / recommend 端侧批次工具 / validation / cover_url / s2t /
+// toolbox::rename::sanitize_filename；Dart 侧消费：lyrics_repository +
+// player_page.controls / sync_provider / player_provider + recognize_page +
+// daily_recommend 等散点 / media_url / account_dialogs.profile + 邮箱校验 /
+// plugin_catalog.utils / i18n / 文件名清洗 5 处工具页）
+// =========================================================================
+
+/// 规整歌词行时间边界（Core `music::lyrics::lyric_boundary::normalize_line_boundaries`，
+/// 三份 Dart `_normalizeBoundaries` 的单点移植）。`lines_json` 为行数组 JSON，
+/// 契约（见 Core 模块文档）：行 `{time_ms: i64 毫秒, end_ms: i64, text?, words?:
+/// [{text, start: f64 秒, end: 秒, romaji?}]}`；未知字段原样透传。
+/// 入参 JSON 非法返回 None（Dart 端回退本地实现）。
+#[frb(sync)]
+pub fn normalize_lyric_boundaries(lines_json: String) -> Option<String> {
+    let lines: Vec<serde_json::Value> = serde_json::from_str(&lines_json).ok()?;
+    let out = xianyu_core::music::lyrics::normalize_line_boundaries(&lines);
+    serde_json::to_string(&out).ok()
+}
+
+/// path 是否为在线同步路径（Core `music::sync_song_hash::is_online_sync_path`：
+/// remote:// / lx:// / plugin:// / http:// / https:// 前缀）。
+#[frb(sync)]
+pub fn is_online_sync_path(path: String) -> bool {
+    xianyu_core::music::sync_song_hash::is_online_sync_path(&path)
+}
+
+/// 结合 source_type 与 path 的在线判定（Core `fallback_is_online`：
+/// source_type ∈ {remote, plugin} 或 path 前缀命中在线清单）。
+#[frb(sync)]
+pub fn fallback_is_online(source_type: Option<String>, path: String) -> bool {
+    xianyu_core::music::sync_song_hash::fallback_is_online(source_type.as_deref(), &path)
+}
+
+/// song_hash 合法形态：32 位小写 hex。
+#[frb(sync)]
+pub fn is_valid_song_hash_format(hash: String) -> bool {
+    xianyu_core::music::sync_song_hash::is_valid_song_hash_format(&hash)
+}
+
+/// 服务端口径重算比较键（Core `recompute_diff_key`）：在线 `md5(path)`，
+/// 本地 `md5("{title|name}|{artist}|local")`；无法重算返回 None。
+#[frb(sync)]
+pub fn recompute_song_diff_key(song_json: String) -> Option<String> {
+    let song: serde_json::Value = serde_json::from_str(&song_json).ok()?;
+    xianyu_core::music::sync_song_hash::recompute_diff_key(&song)
+}
+
+/// 歌单同步比较键单点（Core `song_diff_key`）：优先校验客户端 song_hash，
+/// 非法/不一致时回退重算。`song_json` 非法返回 None（Dart 端回退本地实现）。
+#[frb(sync)]
+pub fn song_diff_key(song_json: String) -> Option<String> {
+    let song: serde_json::Value = serde_json::from_str(&song_json).ok()?;
+    Some(xianyu_core::music::sync_song_hash::song_diff_key(&song))
+}
+
+/// 强归一（Core `music::match_norm::strong_norm`）：小写 + 删除整段括号内容
+/// + 删除空白与常见标点。对齐 player_provider._normSongText 与
+/// daily_recommend._normalizeText。
+#[frb(sync)]
+pub fn strong_norm(text: String) -> String {
+    xianyu_core::music::match_norm::strong_norm(&text)
+}
+
+/// 取主唱（Core `first_artist`）：按 `/`、`、`、`,`、`&` 拆分取首段 trim。
+#[frb(sync)]
+pub fn first_artist(artist: String) -> String {
+    xianyu_core::music::match_norm::first_artist(&artist)
+}
+
+/// 松归一（Core `loose_norm`）：小写 + 删除空白与常见分隔/标点字符。
+#[frb(sync)]
+pub fn loose_norm(text: String) -> String {
+    xianyu_core::music::match_norm::loose_norm(&text)
+}
+
+/// 松匹配（Core `loose_contains`）：松归一相等，或双方 ≥3 字互含；
+/// 任一归一后为空 → false（recognize 版语义）。
+#[frb(sync)]
+pub fn loose_contains(a: String, b: String) -> bool {
+    xianyu_core::music::match_norm::loose_contains(&a, &b)
+}
+
+/// 简单归一（Core `simple_norm`）：仅 trim + lowercase。
+#[frb(sync)]
+pub fn simple_norm(text: String) -> String {
+    xianyu_core::music::match_norm::simple_norm(&text)
+}
+
+/// 播放 URL 清洗（Core `music::media_platform::sanitize_media_url`）：截取
+/// 首个 http(s):// 段并剥离尾部脏字符；无 URL 返回空串。
+#[frb(sync)]
+pub fn sanitize_media_url(url: String) -> String {
+    xianyu_core::music::media_platform::sanitize_media_url(&url)
+}
+
+/// 播放请求头规整（Core `normalize_media_request_headers`）：按 URL 平台判定
+/// 补 Referer/Origin/Accept 缺省。`headers_json` 为现有头对象 JSON（可为 "{}"）；
+/// 返回规整后的头对象 JSON 字符串；入参 JSON 非法返回 None（Dart 端回退本地实现）。
+#[frb(sync)]
+pub fn normalize_media_request_headers(url: String, headers_json: String) -> Option<String> {
+    let headers: serde_json::Value = serde_json::from_str(&headers_json).ok()?;
+    let out = xianyu_core::music::media_platform::normalize_media_request_headers(&url, &headers);
+    serde_json::to_string(&out).ok()
+}
+
+/// 本地日期键（Core `recommend::local_date_key`）：`yyyy-MM-dd`（本地时区补零）。
+#[frb(sync)]
+pub fn local_date_key() -> String {
+    xianyu_core::music::recommend::local_date_key()
+}
+
+/// 指定 UTC 毫秒时间戳的本地日期键（可测试形态）。
+#[frb(sync)]
+pub fn local_date_key_at_millis(epoch_ms: i64) -> String {
+    xianyu_core::music::recommend::local_date_key_at_millis(epoch_ms)
+}
+
+/// `"mm:ss"` → 毫秒（Core `recommend::interval_to_ms`）：不匹配返回 0。
+#[frb(sync)]
+pub fn interval_to_ms(interval: String) -> i64 {
+    xianyu_core::music::recommend::interval_to_ms(&interval)
+}
+
+/// 端侧批次种子（Core `recommend::pick_batch_seed`）：`dailySeed + batch*7919`。
+#[frb(sync)]
+pub fn pick_batch_seed(daily_seed: i64, batch: i64) -> i64 {
+    xianyu_core::music::recommend::pick_batch_seed(daily_seed, batch) as i64
+}
+
+/// 端侧批次挑选（Core `recommend::shuffle_picked`）：mulberry32 种子 +
+/// Fisher-Yates 降序洗牌 + 截断到 `max(1, count)`。`items_json` 为候选数组
+/// JSON（元素原样克隆）；入参 JSON 非法返回 None（Dart 端回退本地实现）。
+#[frb(sync)]
+pub fn recommend_shuffle_picked(items_json: String, seed: i64, count: i64) -> Option<String> {
+    let items: Vec<serde_json::Value> = serde_json::from_str(&items_json).ok()?;
+    let out = xianyu_core::music::recommend::shuffle_picked(
+        &items,
+        seed as u64,
+        count.max(0) as usize,
+    );
+    serde_json::to_string(&out).ok()
+}
+
+/// 推荐排除键（Core `recommend_exclusion_key`）：
+/// `strong_norm(title)|strong_norm(first_artist(artist))`。
+#[frb(sync)]
+pub fn recommend_exclusion_key(title: String, artist: String) -> String {
+    xianyu_core::music::recommend::recommend_exclusion_key(&title, &artist)
+}
+
+/// 可空语义的去重键（Core `recommend_dedup_key`）：任一归一结果为空 → None。
+#[frb(sync)]
+pub fn recommend_dedup_key(title: String, artist: String) -> Option<String> {
+    xianyu_core::music::recommend::recommend_dedup_key(&title, &artist)
+}
+
+/// 邮箱是否合法（Core `validation::is_valid_email`，Server 结构化校验口径）。
+#[frb(sync)]
+pub fn is_valid_email(email: String) -> bool {
+    xianyu_core::validation::is_valid_email(&email)
+}
+
+/// 弦予号校验（Core `validate_ciyuanxi_id`）：Ok → None；Err → 错误文案。
+#[frb(sync)]
+pub fn validate_ciyuanxi_id(id: String) -> Option<String> {
+    xianyu_core::validation::validate_ciyuanxi_id(&id)
+        .err()
+        .map(|s| s.to_string())
+}
+
+/// 昵称校验（Core `validate_nickname`）：长度 [min, max]，仅字母/数字/汉字。
+/// Ok → None；Err → 错误文案。
+#[frb(sync)]
+pub fn validate_nickname(nickname: String, min: i64, max: i64) -> Option<String> {
+    xianyu_core::validation::validate_nickname(&nickname, min.max(0) as usize, max.max(0) as usize)
+        .err()
+        .map(|s| s.to_string())
+}
+
+/// 网易云 picId 加密串（Core `music::cover_url::encrypt_netease_pic_id`）。
+#[frb(sync)]
+pub fn encrypt_netease_pic_id(pic_id: String) -> String {
+    xianyu_core::music::cover_url::encrypt_netease_pic_id(&pic_id)
+}
+
+/// 网易云 picId → 封面 URL（Core `netease_pic_id_to_url`）。
+#[frb(sync)]
+pub fn netease_pic_id_to_url(pic_id: String) -> String {
+    xianyu_core::music::cover_url::netease_pic_id_to_url(&pic_id)
+}
+
+/// 酷我专辑封面短路径 → 500 尺寸 URL（Core `build_kuwo_album_cover_url`）；
+/// 无 `/` 分隔等非法形态返回 None。
+#[frb(sync)]
+pub fn build_kuwo_album_cover_url(web_albumpic_short: String, size: i64) -> Option<String> {
+    xianyu_core::music::cover_url::build_kuwo_album_cover_url(&web_albumpic_short, size.max(0) as u32)
+}
+
+/// 酷我封面 URL 归一（Core `normalize_kuwo_cover_url`）：http→https、
+/// 非 zimg 域名换 img3.kuwo.cn；非酷我形态返回 None。
+#[frb(sync)]
+pub fn normalize_kuwo_cover_url(url: String) -> Option<String> {
+    xianyu_core::music::cover_url::normalize_kuwo_cover_url(&url)
+}
+
+/// 简体→繁体转换（Core `s2t::s2t_convert`，两阶段由调用方串接）。
+/// `word_map_json`：多字词组映射对象（键为词组原文）；`char_map_json`：
+/// 单字映射对象（键为单字）。入参 JSON 非法或键非单字返回 None。
+#[frb(sync)]
+pub fn s2t_convert(text: String, word_map_json: String, char_map_json: String) -> Option<String> {
+    let raw_words: serde_json::Map<String, serde_json::Value> =
+        serde_json::from_str(&word_map_json).ok()?;
+    let raw_chars: serde_json::Map<String, serde_json::Value> =
+        serde_json::from_str(&char_map_json).ok()?;
+    let word_map: std::collections::HashMap<String, String> = raw_words
+        .into_iter()
+        .filter_map(|(k, v)| v.as_str().map(|s| (k, s.to_string())))
+        .collect();
+    let char_map: std::collections::HashMap<char, char> = raw_chars
+        .into_iter()
+        .filter_map(|(k, v)| {
+            let val = v.as_str()?;
+            let kc = k.chars().next()?;
+            if k.chars().count() != 1 {
+                return None;
+            }
+            let vc = val.chars().next()?;
+            if val.chars().count() != 1 {
+                return None;
+            }
+            Some((kc, vc))
+        })
+        .collect();
+    Some(xianyu_core::s2t::s2t_convert(&text, &word_map, &char_map))
+}
+
+/// 文件名清洗（Core `toolbox::rename::sanitize_filename`）：非法字符
+/// `< > : " / \ | ? *` 逐个替换为 `_`，结果 trim。
+#[frb(sync)]
+pub fn sanitize_filename(name: String) -> String {
+    xianyu_core::toolbox::sanitize_filename(&name)
+}
+
 #[cfg(test)]
 mod core_ed3a3c7_api_tests {
     use super::*;
@@ -3160,5 +3405,161 @@ mod core_ed3a3c7_api_tests {
         assert!(!capability_patterns().is_empty());
         assert!(!auth_fail_patterns().is_empty());
         assert!(!deterministic_failure_patterns().is_empty());
+    }
+}
+
+#[cfg(test)]
+mod core_7202283_api_tests {
+    use super::*;
+
+    #[test]
+    fn normalize_lyric_boundaries_matches_dart_semantics() {
+        // gap=4000 → lead-in=300 → end=4700
+        let out = normalize_lyric_boundaries(
+            r#"[{"time_ms":1000,"end_ms":1000,"text":"a","extra":true},{"time_ms":5000,"end_ms":8000}]"#.into(),
+        )
+        .expect("ok");
+        let v: serde_json::Value = serde_json::from_str(&out).unwrap();
+        assert_eq!(v[0]["end_ms"], 4700);
+        assert_eq!(v[0]["extra"], true); // 未知字段透传
+        assert_eq!(v[1]["end_ms"], 8000);
+        // 末行无效端点 → start+5000
+        let out2 = normalize_lyric_boundaries(r#"[{"time_ms":1000,"end_ms":0}]"#.into()).unwrap();
+        let v2: serde_json::Value = serde_json::from_str(&out2).unwrap();
+        assert_eq!(v2[0]["end_ms"], 6000);
+        // 多字词拆分：romaji 仅保留在首字词
+        let out3 = normalize_lyric_boundaries(
+            r#"[{"time_ms":1000,"end_ms":5000,"words":[{"text":"ab","start":1.0,"end":3.0,"romaji":"xy"}]}]"#.into(),
+        )
+        .unwrap();
+        let v3: serde_json::Value = serde_json::from_str(&out3).unwrap();
+        let words = v3[0]["words"].as_array().unwrap();
+        assert_eq!(words.len(), 2);
+        assert_eq!(words[0]["romaji"], "xy");
+        assert!(words[1]["romaji"].is_null());
+        assert!(normalize_lyric_boundaries("not json".into()).is_none());
+    }
+
+    #[test]
+    fn sync_song_hash_paths_and_keys() {
+        assert!(is_online_sync_path("lx://kw/123".into()));
+        assert!(is_online_sync_path("remote://a/b".into()));
+        assert!(!is_online_sync_path("/sdcard/a.mp3".into()));
+        assert!(fallback_is_online(Some("plugin".into()), "/x".into()));
+        assert!(fallback_is_online(None, "https://a.com/x".into()));
+        assert!(!fallback_is_online(Some("local".into()), "/x".into()));
+        assert!(is_valid_song_hash_format("0123456789abcdef0123456789abcdef".into()));
+        assert!(!is_valid_song_hash_format("ABCDEF0123456789abcdef0123456789".into()));
+        // 在线 → md5(path)：与重算键一致即可（md5 实现单点在 Core）
+        let k = recompute_song_diff_key(r#"{"path":"lx://kw/1","source_type":"plugin"}"#.into()).unwrap();
+        assert_eq!(k.len(), 32);
+        // 本地 → md5("title|artist|local")： artist 缺省为空串
+        let k2 = recompute_song_diff_key(r#"{"title":"晴天","artist":"周杰伦"}"#.into()).unwrap();
+        let k3 = recompute_song_diff_key(r#"{"name":"晴天","artist":"周杰伦"}"#.into()).unwrap();
+        assert_eq!(k2, k3); // title/name 等价取首个非空
+        assert!(recompute_song_diff_key(r#"{"artist":"x"}"#.into()).is_none());
+        // song_diff_key：hash 字段格式非法 → 忽略客户端值走重算（返回合法键）
+        let d = song_diff_key(r#"{"title":"t","artist":"","song_hash":""}"#.into()).unwrap();
+        let d2 = recompute_song_diff_key(r#"{"title":"t","artist":""}"#.into()).unwrap();
+        assert_eq!(d, d2);
+        assert!(song_diff_key("not json".into()).is_none());
+    }
+
+    #[test]
+    fn match_norm_fns_match_dart() {
+        assert_eq!(strong_norm("晴天 (Live)".into()), strong_norm("晴天".into()));
+        assert_eq!(strong_norm("  Hello, World! ".into()), "helloworld");
+        assert_eq!(first_artist("A、B&C,D".into()), "A");
+        assert_eq!(loose_norm("Hello - World_V2".into()), "helloworldv2");
+        assert!(loose_contains("Hello - World".into(), "hello world".into()));
+        assert!(!loose_contains("晴天（Live）".into(), "晴天".into()));
+        assert_eq!(simple_norm("  Song (DJ)  ".into()), "song (dj)");
+    }
+
+    #[test]
+    fn media_platform_fns_roundtrip() {
+        assert_eq!(sanitize_media_url("xx https://a.com/x?k=1,, ".into()), "https://a.com/x?k=1");
+        assert_eq!(sanitize_media_url("no url here".into()), "");
+        let headers = normalize_media_request_headers(
+            "https://service.kugou.com/v1/x".into(),
+            r#"{"X":"1"}"#.into(),
+        )
+        .unwrap();
+        let v: serde_json::Value = serde_json::from_str(&headers).unwrap();
+        assert_eq!(v["X"], "1");
+        assert_eq!(v["Referer"], "https://www.kugou.com/");
+        assert!(normalize_media_request_headers("u".into(), "bad".into()).is_none());
+    }
+
+    #[test]
+    fn recommend_batch_fns_match_dart() {
+        assert_eq!(pick_batch_seed(5, 2), 5 + 2 * 7919);
+        assert_eq!(interval_to_ms("03:45".into()), 225000);
+        assert_eq!(interval_to_ms("bad".into()), 0);
+        assert_eq!(recommend_exclusion_key("晴天 (Live)".into(), "A、B".into()), "晴天|a");
+        assert_eq!(recommend_dedup_key("晴天".into(), "".into()), None);
+        assert_eq!(
+            recommend_dedup_key("晴天".into(), "周杰伦".into()).as_deref(),
+            Some("晴天|周杰伦")
+        );
+        // 洗牌确定性：同 seed 同序
+        let items = r#"[{"i":1},{"i":2},{"i":3},{"i":4},{"i":5}]"#;
+        let a = recommend_shuffle_picked(items.into(), 42, 3).unwrap();
+        let b = recommend_shuffle_picked(items.into(), 42, 3).unwrap();
+        assert_eq!(a, b);
+        let va: serde_json::Value = serde_json::from_str(&a).unwrap();
+        assert_eq!(va.as_array().unwrap().len(), 3);
+        assert!(recommend_shuffle_picked("bad".into(), 1, 3).is_none());
+        // local_date_key 形态
+        let dk = local_date_key();
+        assert_eq!(dk.len(), 10);
+        assert_eq!(dk.as_bytes()[4], b'-');
+        assert!(!local_date_key_at_millis(0).is_empty());
+    }
+
+    #[test]
+    fn validation_and_cover_and_s2t_and_filename() {
+        assert!(is_valid_email("a@b.com".into()));
+        assert!(!is_valid_email("a@b".into()));
+        assert!(!is_valid_email("a@.com".into()));
+        assert_eq!(validate_ciyuanxi_id("abc123".into()), None);
+        assert!(validate_ciyuanxi_id("abc".into()).is_some());
+        assert_eq!(validate_nickname("小明".into(), 1, 20), None);
+        assert!(validate_nickname("a!".into(), 1, 20).is_some());
+        // 网易 picId 加密：无歧义性（非空、url-safe base64 字符集）
+        let enc = encrypt_netease_pic_id("109951".into());
+        assert!(!enc.is_empty() && !enc.contains('/') && !enc.contains('+'));
+        assert!(netease_pic_id_to_url("109951".into()).starts_with("https://p1.music.126.net/"));
+        assert_eq!(
+            build_kuwo_album_cover_url("90/120/abc.jpg".into(), 500).as_deref(),
+            Some("https://img3.kuwo.cn/star/albumcover/500/120/abc.jpg")
+        );
+        // Core 版不要求含 `/` 段：无尺寸段时原样拼接（Dart 侧保留空/无 `/` 前置 guard）
+        assert_eq!(
+            build_kuwo_album_cover_url("noseparator".into(), 500).as_deref(),
+            Some("https://img3.kuwo.cn/star/albumcover/noseparator")
+        );
+        assert_eq!(
+            normalize_kuwo_cover_url("http://img4.kuwo.cn/a/b.jpg".into()).as_deref(),
+            Some("https://img3.kuwo.cn/a/b.jpg")
+        );
+        // 非酷我域名原样透传（Dart 侧 None/透传均回退原值）
+        assert_eq!(
+            normalize_kuwo_cover_url("https://example.com/x.jpg".into()).as_deref(),
+            Some("https://example.com/x.jpg")
+        );
+        // s2t：词组优先（「检查」→单字回退链）。字表由调用方传入，这里用自造表验证算法
+        let out = s2t_convert(
+            "检查头".into(),
+            r#"{"检查":"檢查"}"#.into(),
+            r#"{"检":"檢","查":"查","头":"頭"}"#.into(),
+        )
+        .unwrap();
+        assert_eq!(out, "檢查頭");
+        // 空表原样返回
+        assert_eq!(s2t_convert("abc".into(), "{}".into(), "{}".into()).as_deref(), Some("abc"));
+        assert!(s2t_convert("x".into(), "bad".into(), "{}".into()).is_none());
+        assert_eq!(sanitize_filename("a<b>c:d\"e/f\\g|h?i*j".into()), "a_b_c_d_e_f_g_h_i_j");
+        assert_eq!(sanitize_filename("  x y  ".into()), "x y");
     }
 }
