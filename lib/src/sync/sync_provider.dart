@@ -526,7 +526,13 @@ class SyncNotifier extends StateNotifier<SyncState> {
       path.startsWith('http://') ||
       path.startsWith('https://');
 
-  static String _normMeta(String s) => s.trim().toLowerCase();
+  static String _normMeta(String s) {
+    // Core 优先（music/match_norm::simple_norm，7202283）；桥异常回退 Dart 原实现
+    try {
+      return rust.simpleNorm(text: s);
+    } catch (_) {}
+    return s.trim().toLowerCase();
+  }
 
   static Map<String, dynamic> _asMap(Object? v) =>
       v is Map ? v.cast<String, dynamic>() : const {};

@@ -3,6 +3,8 @@
 import 'dart:io';
 import 'dart:convert';
 
+import '../rust/api.dart';
+
 import 'package:flutter/services.dart';
 import 'package:flutter/material.dart' show Icons, ListTile, showModalBottomSheet, SafeArea;
 import 'package:flutter/widgets.dart';
@@ -933,5 +935,11 @@ class XianYuDeepLink {
     return best;
   }
 
-  static String _normMeta(String s) => s.trim().toLowerCase();
+  static String _normMeta(String s) {
+    // Core 优先（music/match_norm::simple_norm，7202283）；桥异常回退 Dart 原实现
+    try {
+      return simpleNorm(text: s);
+    } catch (_) {}
+    return s.trim().toLowerCase();
+  }
 }

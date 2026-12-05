@@ -5,6 +5,7 @@ import 'dart:io';
 
 import 'plugin_models.dart';
 import '../i18n/i18n.dart';
+import '../rust/api.dart';
 
 part 'plugin_backup_import.models.dart';
 part 'plugin_backup_import.platform.dart';
