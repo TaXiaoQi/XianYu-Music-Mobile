@@ -1,5 +1,8 @@
+import 'dart:convert' show jsonEncode;
+
 import 'package:flutter/foundation.dart' show ValueNotifier;
 
+import '../rust/api.dart';
 import 's2t_table.dart';
 import 'en_dict_gen.dart';
 import 'en_dict_manual.dart';
@@ -69,6 +72,21 @@ String _toTraditional(String text) {
 
 String _convertS2t(String text) {
   if (!_containsHan(text)) return text;
+  // Core 优先（s2t::s2t_convert 两阶段，7202283；字表照传、缓存留在调用层）；
+  // 桥异常回退 Dart 原实现。
+  try {
+    final stage1 = s2TConvert(
+        text: text,
+        wordMapJson: jsonEncode(s2tPhrases),
+        charMapJson: jsonEncode(s2tChars));
+    if (stage1 != null) {
+      return s2TConvert(
+              text: stage1,
+              wordMapJson: jsonEncode(twPhrases),
+              charMapJson: jsonEncode(twVariantChars)) ??
+          stage1;
+    }
+  } catch (_) {}
   _maxS2tPhraseLen ??= _maxKeyLen(s2tPhrases);
   final stage1 = _mapSegments(text, s2tPhrases, _maxS2tPhraseLen!, s2tChars);
   _maxTwPhraseLen ??= _maxKeyLen(twPhrases);

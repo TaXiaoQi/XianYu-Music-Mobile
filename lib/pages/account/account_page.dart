@@ -10,6 +10,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../src/auth/auth_provider.dart';
+import '../../src/rust/api.dart';
 import '../../src/core/app_colors.dart';
 import '../../src/core/application_logger.dart';
 import '../../src/core/settings.dart';

@@ -205,7 +205,7 @@ Future<Map<String, String>?> withBilibiliStreamCookie(
     return headers;
   }
   try {
-    final cookie = await pluginEngineCookieHeaderForDomain(
+    final cookie = await rust.pluginEngineCookieHeaderForDomain(
       dataDir: await dataDir,
       domain: 'bilibili',
     );

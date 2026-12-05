@@ -105,6 +105,11 @@ String? _extractAlbumId(Map<String, dynamic> item) {
 }
 
 String _encryptNeteasePicId(String id) {
+  // Core 优先（music/cover_url::encrypt_netease_pic_id，7202283）；
+  // 桥异常回退 Dart 原实现。
+  try {
+    return rust.encryptNeteasePicId(picId: id);
+  } catch (_) {}
   const magic = '3go8&\$8*3*3h0k(2)2';
   final m = magic.codeUnits;
   final xored = List<int>.generate(
@@ -145,6 +150,12 @@ String? _neteaseCoverUrl(Map<String, dynamic> node) {
 }
 
 String _normalizeKuwoCoverUrl(String url) {
+  // Core 优先（music/cover_url::normalize_kuwo_cover_url，7202283，zimg 特判
+  // 已含在内）；桥异常/空值回退 Dart 原实现。
+  try {
+    final out = rust.normalizeKuwoCoverUrl(url: url);
+    if (out != null && out.isNotEmpty) return out;
+  } catch (_) {}
   var out = url.trim().replaceFirst(RegExp(r'^http://'), 'https://');
   if (RegExp(r'^https://zimg\.kuwo\.cn/', caseSensitive: false).hasMatch(out)) {
     return out;
@@ -156,9 +167,14 @@ String _normalizeKuwoCoverUrl(String url) {
 }
 
 String? _buildKuwoShortCover(dynamic shortPath) {
+  // 空/无 `/` 分隔段仍按原规则拒绝；尺寸改写与拼主机走 Core
+  // （music/cover_url::build_kuwo_album_cover_url，7202283）。
   if (shortPath is! String || shortPath.trim().isEmpty) return null;
   var short = shortPath.trim().replaceFirst(RegExp(r'^/+'), '');
   if (short.isEmpty || !short.contains('/')) return null;
+  try {
+    return rust.buildKuwoAlbumCoverUrl(webAlbumpicShort: short, size: 500);
+  } catch (_) {}
   short = short.replaceFirstMapped(RegExp(r'^\d+/'), (m) => '500/');
   return 'https://img3.kuwo.cn/star/albumcover/$short';
 }
