@@ -196,6 +196,9 @@ const Map<String, String> enDictManual = {
   '榜单': 'Charts',
   '薄荷': 'Mint',
   '保持屏幕常亮': 'Keep screen on',
+  '歌词界面常亮': 'Keep lyrics screen on',
+  '歌词页显示期间保持屏幕常亮，避免看歌词时息屏':
+      'Keep the screen on while the lyrics page is showing, so it does not sleep while you read the lyrics',
   '保存壁纸': 'Save wallpaper',
   '本地无音源': 'Source not available locally',
   '本地无音源，前往在线播放': 'No local source, play online',

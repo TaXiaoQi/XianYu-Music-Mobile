@@ -226,6 +226,7 @@ class AppSettings {
     this.playMode = 0,
     this.lastTab = 0,
     this.keepScreenOn = true,
+    this.lyricsKeepScreenOn = true,
     this.themeMode = ThemeModePreference.system,
     this.accentColor = 0xFFEC4141,
     this.customBackground = CustomBackground.none,
@@ -361,6 +362,11 @@ class AppSettings {
   final int playMode;
   final int lastTab;
   final bool keepScreenOn;
+
+  /// 歌词界面常亮：歌词页（歌词模式）显示期间保持屏幕常亮，默认开。
+  /// 仅影响歌词页，普通播放页/封面页不强制（wakelock_plus，
+  /// ohos 无实现按 PlatformCaps 跳过）。
+  final bool lyricsKeepScreenOn;
   final ThemeModePreference themeMode;
   final int accentColor;
   final CustomBackground customBackground;
@@ -629,6 +635,7 @@ class AppSettings {
     int? playMode,
     int? lastTab,
     bool? keepScreenOn,
+    bool? lyricsKeepScreenOn,
     ThemeModePreference? themeMode,
     int? accentColor,
     CustomBackground? customBackground,
@@ -761,6 +768,7 @@ class AppSettings {
       volume: volume ?? this.volume,
       playMode: playMode ?? this.playMode,
       keepScreenOn: keepScreenOn ?? this.keepScreenOn,
+      lyricsKeepScreenOn: lyricsKeepScreenOn ?? this.lyricsKeepScreenOn,
       themeMode: themeMode ?? this.themeMode,
       accentColor: accentColor ?? this.accentColor,
       customBackground: customBackground ?? this.customBackground,
@@ -969,6 +977,7 @@ class SettingsNotifier extends AsyncNotifier<AppSettings> {
       playMode: prefs.getInt('playMode') ?? 0,
       lastTab: prefs.getInt('lastTab') ?? 0,
       keepScreenOn: prefs.getBool('keepScreenOn') ?? true,
+      lyricsKeepScreenOn: prefs.getBool('lyricsKeepScreenOn') ?? true,
       themeMode: _themeFromInt(prefs.getInt('themeMode') ?? 0),
       accentColor: prefs.getInt('accentColor') ?? 0xFFEC4141,
       showQualityBadges: prefs.getBool('showQualityBadges') ?? true,

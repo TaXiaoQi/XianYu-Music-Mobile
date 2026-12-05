@@ -1424,7 +1424,7 @@ const _settingsSearchItems = <_SearchItem>[
     path: '/settings/lyrics',
     categoryName: '歌词',
     isCategory: true,
-    keywords: '桌面歌词 悬浮歌词 卡拉OK 歌词页',
+    keywords: '桌面歌词 悬浮歌词 卡拉OK 歌词页 常亮',
   ),
   _SearchItem(
     label: '播放',

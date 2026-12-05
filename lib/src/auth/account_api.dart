@@ -1017,6 +1017,7 @@ Map<String, dynamic> settingsToSyncMap(AppSettings s) => {
       'volume': s.volume,
       'playMode': s.playMode,
       'keepScreenOn': s.keepScreenOn,
+      'lyricsKeepScreenOn': s.lyricsKeepScreenOn,
       'themeMode': s.themeMode.index,
       'accentColor': s.accentColor,
       'showQualityBadges': s.showQualityBadges,
@@ -1076,6 +1077,7 @@ Map<String, Object?> normalizeCloudSettingsMap(Map<String, dynamic> cloud) {
     'volume': (pick('volume') as num?)?.toDouble(),
     'playMode': (pick('playMode') as num?)?.toInt(),
     'keepScreenOn': boolOf(pick('keepScreenOn')),
+    'lyricsKeepScreenOn': boolOf(pick('lyricsKeepScreenOn')),
     'themeMode': themeModeOf(pick('themeMode', 'theme.mode')),
     'accentColor': accentColorOf(pick('accentColor', 'theme.accentColor')),
     'showQualityBadges': boolOf(pick('showQualityBadges')),
@@ -1101,6 +1103,8 @@ AppSettings applySyncedSettings(AppSettings local, Map<String, dynamic> cloud) {
     volume: (m['volume'] as double?) ?? local.volume,
     playMode: (m['playMode'] as int?) ?? local.playMode,
     keepScreenOn: (m['keepScreenOn'] as bool?) ?? local.keepScreenOn,
+    lyricsKeepScreenOn:
+        (m['lyricsKeepScreenOn'] as bool?) ?? local.lyricsKeepScreenOn,
     themeMode: themeIdx == null
         ? local.themeMode
         : ThemeModePreference.values[themeIdx.clamp(0, maxIdx)],
