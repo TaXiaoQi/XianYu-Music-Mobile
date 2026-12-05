@@ -1,4 +1,4 @@
-﻿part of 'shell.dart';
+part of 'shell.dart';
 
 class _ThreeBarsIcon extends StatelessWidget {
   const _ThreeBarsIcon({required this.color});
@@ -339,24 +339,24 @@ class _SideNavRailState extends ConsumerState<_SideNavRail>
         Widget panelWidget;
         if (liquid) {
           final quality = liquidGlassQualitySetting(ref);
-          final glass = BiliPaiGlass(
+          final glass = XianyuGlass(
             radius: 24,
             // 来源胶囊同款修法：Impeller 缓存背板快照，逐帧重抓才能折射跟手
             alwaysLive: true,
             freshBackdrop: true,
-            refract: bilipaiRefractOf(quality),
-            chroma: bilipaiChromaOf(quality),
+            refract: xianyuRefractOf(quality),
+            chroma: xianyuChromaOf(quality),
             blurSigma: surfaceBlurSigma(
-              base: bilipaiBackdropBlurOf(quality),
+              base: xianyuBackdropBlurOf(quality),
               budget: budget,
               type: BlurSurfaceType.header,
               crispAtRest: true,
             ),
-            // 顶栏胶囊同款：纯 bilipaiSurfaceTint，不叠主题槽
-            backgroundColor: bilipaiSurfaceTint(context, ref, quality),
-            specular: bilipaiSpecularOf(quality),
-            edgeAmount: bilipaiEdgeOf(quality),
-            saturation: bilipaiSaturationOf(quality),
+            // 顶栏胶囊同款：纯 xianyuSurfaceTint，不叠主题槽
+            backgroundColor: xianyuSurfaceTint(context, ref, quality),
+            specular: xianyuSpecularOf(quality),
+            edgeAmount: xianyuEdgeOf(quality),
+            saturation: xianyuSaturationOf(quality),
             child: SizedBox(width: panelWidth, child: panelBody),
           );
           // 顶栏胶囊/底栏/mini 条同款外层 rim 壳（描边+高光），缺了观感发白发散

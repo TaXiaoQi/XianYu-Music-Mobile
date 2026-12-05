@@ -292,13 +292,13 @@ class _SettingsPageState extends ConsumerState<SettingsPage> with HideMiniBar {
               children: [
                 PressableScale(
                   pressScale: 0.88,
-                  child: BiliPaiIconButton(
+                  child: XianyuIconButton(
                     icon: Icons.arrow_back,
                     onTap: () => Navigator.of(context).maybePop(),
                   ),
                 ),
                 const SizedBox(width: 10),
-                BiliPaiPill(
+                XianyuPill(
                   radius: 20,
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 14),
@@ -604,7 +604,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> with HideMiniBar {
                                           children: [
                                             PressableScale(
                                               pressScale: 0.88,
-                                              child: BiliPaiIconButton(
+                                              child: XianyuIconButton(
                                                 icon: Icons.arrow_back,
                                                 onTap: () => Navigator.of(
                                                         context)
@@ -612,7 +612,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> with HideMiniBar {
                                               ),
                                             ),
                                             const SizedBox(width: 8),
-                                            BiliPaiPill(
+                                            XianyuPill(
                                               radius: 20,
                                               child: Padding(
                                                 padding: const EdgeInsets
@@ -892,7 +892,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> with HideMiniBar {
     final back = isSub
         ? PressableScale(
             pressScale: 0.88,
-            child: BiliPaiIconButton(
+            child: XianyuIconButton(
               icon: Icons.arrow_back,
               onTap: () => ref
                   .read(landscapeSettingsCategoryProvider.notifier)
@@ -900,7 +900,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> with HideMiniBar {
             ),
           )
         : null;
-    final titlePill = BiliPaiPill(
+    final titlePill = XianyuPill(
       radius: 20,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12),

@@ -26,7 +26,7 @@ import 'src/lyrics/floating_lyrics.dart';
 import 'src/lyrics/status_bar_lyrics.dart';
 import 'src/navigation/routes.dart';
 import 'src/watch_link/watch_link_provider.dart';
-import 'src/widgets/bilipai_glass.dart' show ensureIconSamplerPlaceholder;
+import 'src/widgets/xianyu_glass.dart' show ensureIconSamplerPlaceholder;
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();

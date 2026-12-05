@@ -154,13 +154,13 @@ class PlaylistsPage extends ConsumerWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       if (floating) ...[
-                        BiliPaiIconButton(
+                        XianyuIconButton(
                           icon: Icons.add,
                           tooltip: tr('新建歌单'),
                           onTap: () => _promptCreate(context, manager),
                         ),
                         const SizedBox(width: 10),
-                        BiliPaiIconButton(
+                        XianyuIconButton(
                           icon: Icons.file_download_outlined,
                           tooltip: tr('导入歌单'),
                           onTap: () => openPlaylistImport(context),
@@ -191,7 +191,7 @@ class PlaylistsPage extends ConsumerWidget {
                 child: landscapeFixed
                     ? Row(
                         children: [
-                          BiliPaiPill(
+                          XianyuPill(
                             radius: 20,
                             child: Padding(
                               padding:
@@ -212,13 +212,13 @@ class PlaylistsPage extends ConsumerWidget {
                             ),
                           ),
                           const Spacer(),
-                          BiliPaiIconButton(
+                          XianyuIconButton(
                             icon: Icons.add,
                             tooltip: tr('新建歌单'),
                             onTap: () => _promptCreate(context, manager),
                           ),
                           const SizedBox(width: 10),
-                          BiliPaiIconButton(
+                          XianyuIconButton(
                             icon: Icons.file_download_outlined,
                             tooltip: tr('导入歌单'),
                             onTap: () => openPlaylistImport(context),
@@ -451,7 +451,7 @@ class _PlaylistDetailPageState extends ConsumerState<PlaylistDetailPage>
                             if (showBatch)
                               _batchToggle(context, floating: true),
                             const SizedBox(width: 10),
-                            BiliPaiIconButton(
+                            XianyuIconButton(
                               icon: Icons.edit_outlined,
                               tooltip: tr('重命名'),
                               onTap: () async {
@@ -467,7 +467,7 @@ class _PlaylistDetailPageState extends ConsumerState<PlaylistDetailPage>
                             // 删除」）。删除后 provider state 移除该歌单，
                             // build 自动落到「歌单已不存在」占位页
                             const SizedBox(width: 10),
-                            BiliPaiIconButton(
+                            XianyuIconButton(
                               icon: Icons.delete_outline,
                               tooltip: tr('删除歌单'),
                               onTap: () =>

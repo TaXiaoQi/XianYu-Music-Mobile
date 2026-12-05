@@ -147,7 +147,7 @@ class _SearchPageState extends ConsumerState<SearchPage>
                 ),
                 action: PressableScale(
                   pressScale: 0.88,
-                  child: BiliPaiIconButton(
+                  child: XianyuIconButton(
                     icon: Icons.search,
                     tooltip: tr('搜索'),
                     color: scheme.primary,
@@ -397,7 +397,7 @@ class _SearchResultPageState extends ConsumerState<SearchResultPage>
                   ),
                   action: PressableScale(
                     pressScale: 0.88,
-                    child: BiliPaiIconButton(
+                    child: XianyuIconButton(
                       icon: Icons.search,
                       tooltip: tr('返回搜索'),
                       color: scheme.primary,

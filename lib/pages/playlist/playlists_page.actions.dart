@@ -140,7 +140,7 @@ extension _PlaylistDetailActions on _PlaylistDetailPageState {
         if (floating) {
           return PressableScale(
             pressScale: 0.88,
-            child: BiliPaiIconButton(
+            child: XianyuIconButton(
               icon: icon,
               tooltip: tip,
               color: active ? Theme.of(context).colorScheme.primary : null,

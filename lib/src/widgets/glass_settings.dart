@@ -1,4 +1,4 @@
-﻿import 'dart:ui' show ImageFilter;
+import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -162,7 +162,7 @@ class SystemNavGlassPad extends ConsumerWidget {
 
 /// 系统三键区条带玻璃垫样式：毛玻璃档=底栏同源 fill（fixedNavBarSurface
 /// Fill 在 shell 库内，由调用方传入）+ 导航面档位 sigma；液态档（毛玻璃
-/// 关）=液态底栏同款 tint，垫体由调用方换用 BiliPaiGlass 呈现折射
+/// 关）=液态底栏同款 tint，垫体由调用方换用 XianyuGlass 呈现折射
 (Color fill, bool liquid) systemNavStripGlassStyle(
     BuildContext context, WidgetRef ref, Color frostedFill) {
   final frostedOn = ref.watch(
@@ -172,7 +172,7 @@ class SystemNavGlassPad extends ConsumerWidget {
     themeTint(
       ref,
       'nav.bar',
-      bilipaiSurfaceTint(
+      xianyuSurfaceTint(
         context,
         ref,
         liquidGlassQualitySetting(ref),
@@ -287,19 +287,19 @@ LiquidGlassQuality liquidGlassQualitySetting(WidgetRef ref) => ref.watch(
     settingsProvider.select((s) => s.valueOrNull?.liquidGlassQuality ??
         LiquidGlassQuality.medium));
 
-double bilipaiRefractOf(LiquidGlassQuality q) => switch (q) {
+double xianyuRefractOf(LiquidGlassQuality q) => switch (q) {
       LiquidGlassQuality.low => 24.0,
       LiquidGlassQuality.medium => 24.0,
       LiquidGlassQuality.high => 24.0,
     };
 
-double bilipaiChromaOf(LiquidGlassQuality q) => switch (q) {
+double xianyuChromaOf(LiquidGlassQuality q) => switch (q) {
       LiquidGlassQuality.low => 0.0,
       LiquidGlassQuality.medium => 0.0,
       LiquidGlassQuality.high => 0.0,
     };
 
-Color bilipaiGlassTint(bool isDark, LiquidGlassQuality quality) {
+Color xianyuGlassTint(bool isDark, LiquidGlassQuality quality) {
   // 深色玻璃底=白 ~9%（iOS 取证：tab bar fill 29 vs 背景 10 ≈ 白 8%，
   // 灰底给玻璃「体感」，纯透明则材质打折）；浅色=白 0.40 提亮
   final a = switch (quality) {
@@ -312,57 +312,57 @@ Color bilipaiGlassTint(bool isDark, LiquidGlassQuality quality) {
       : Color.fromARGB((a * 255).round(), 0xFF, 0xFF, 0xFF);
 }
 
-Color bilipaiSurfaceTint(BuildContext context, WidgetRef ref,
+Color xianyuSurfaceTint(BuildContext context, WidgetRef ref,
         LiquidGlassQuality quality) =>
     wallpaperGlassActive(ref)
         // 壁纸模式组件色块：跟随设置的组件色块强度（widgetAlpha）与文字
         // 模式底色，与其他壁纸组件口径一致；此前误用导航面固定强度，
         // 导致组件色块设置在液态组件上无效（恒为满强度）
         ? wallpaperGlassFill(context, ref)
-        : bilipaiGlassTint(
+        : xianyuGlassTint(
             Theme.of(context).brightness == Brightness.dark, quality);
 
-double bilipaiSpecularOf(LiquidGlassQuality q) => switch (q) {
+double xianyuSpecularOf(LiquidGlassQuality q) => switch (q) {
       LiquidGlassQuality.low => 0.20,
       LiquidGlassQuality.medium => 0.29,
       LiquidGlassQuality.high => 0.38,
     };
 
-double bilipaiBackdropBlurOf(LiquidGlassQuality q) => switch (q) {
+double xianyuBackdropBlurOf(LiquidGlassQuality q) => switch (q) {
       // 液态独立低模糊，不对齐毛玻璃导航面基准：对齐后最低档 4.48 观感
       // 仍糊成一团（真机实测），液态观感由「轻模糊 + 边缘折射」构成，
-      // 模糊只负责柔化透底（BiliPai 中档 backdropBlurRadius 仅 4px 的
+      // 模糊只负责柔化透底（Xianyu 中档 backdropBlurRadius 仅 4px 的
       // 等效量级），加重会埋掉折射细节
       LiquidGlassQuality.low => 1.5,
       LiquidGlassQuality.medium => 2.1,
       LiquidGlassQuality.high => 2.75,
     };
 
-double bilipaiEdgeOf(LiquidGlassQuality q) => switch (q) {
+double xianyuEdgeOf(LiquidGlassQuality q) => switch (q) {
       LiquidGlassQuality.low => 24.0,
       LiquidGlassQuality.medium => 24.0,
       LiquidGlassQuality.high => 24.0,
     };
 
-double bilipaiSaturationOf(LiquidGlassQuality q) => switch (q) {
+double xianyuSaturationOf(LiquidGlassQuality q) => switch (q) {
       LiquidGlassQuality.low => 1.5,
       LiquidGlassQuality.medium => 1.5,
       LiquidGlassQuality.high => 1.5,
     };
 
-double bilipaiIndicatorLensBoostOf(LiquidGlassQuality q) => switch (q) {
+double xianyuIndicatorLensBoostOf(LiquidGlassQuality q) => switch (q) {
       LiquidGlassQuality.low => 1.35,
       LiquidGlassQuality.medium => 1.18,
       LiquidGlassQuality.high => 1.0,
     };
 
-double bilipaiIndicatorEdgeBoostOf(LiquidGlassQuality q) => switch (q) {
+double xianyuIndicatorEdgeBoostOf(LiquidGlassQuality q) => switch (q) {
       LiquidGlassQuality.low => 1.40,
       LiquidGlassQuality.medium => 1.20,
       LiquidGlassQuality.high => 1.0,
     };
 
-double bilipaiIndicatorChromaOf(LiquidGlassQuality q) => switch (q) {
+double xianyuIndicatorChromaOf(LiquidGlassQuality q) => switch (q) {
       LiquidGlassQuality.low => 0.0,
       LiquidGlassQuality.medium => 0.25,
       LiquidGlassQuality.high => 0.5,
@@ -370,7 +370,7 @@ double bilipaiIndicatorChromaOf(LiquidGlassQuality q) => switch (q) {
 
 bool glassShouldUseSolid(WidgetRef ref, {required bool lowPerf}) {
   if (lowPerf) return true;
-  // 壁纸模式下转场还原首帧的采样黑闪由 BiliPaiGlass 的预烘焙图续展
+  // 壁纸模式下转场还原首帧的采样黑闪由 XianyuGlass 的预烘焙图续展
   // （_startTransitionResume）兜住，不再用实底热身切换材质（暗色下
   // 实底本身读作「黑一下再出玻璃」）
   return !(ref.watch(settingsProvider.select(
