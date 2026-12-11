@@ -223,8 +223,11 @@ extension PlayerNotifierAudioChain on PlayerNotifier {
     if (simultaneousPlaybackActive == enabled) return;
     simultaneousPlaybackActive = enabled;
     await _configureAudioSession(enabled);
-    if (state.isPlaying) return;
-    if (enabled) {
+    if (enabled && Platform.operatingSystem == 'android') {
+      // 开启即释放残留焦点（播放中也释放）：旧播放器实例（构建期固定
+      // handleAudioSessionActivation=true）play() 申请的焦点若不释放，
+      // 其他应用抢焦点仍会触发打断暂停，共存目标落空。iOS 无焦点概念，
+      // 共存经 mixWithOthers 实现，setActive(false) 反而会掐断播放。
       try {
         final session = await AudioSession.instance;
         await session.setActive(false);
@@ -232,6 +235,7 @@ extension PlayerNotifierAudioChain on PlayerNotifier {
         AppLog.warn('audio_session', 'abandon focus failed: $e');
       }
     }
+    if (state.isPlaying) return;
     final cur = state.current;
     if (cur != null && state.queueIndex >= 0) {
       if (cur.isOnline) {
@@ -249,13 +253,24 @@ extension PlayerNotifierAudioChain on PlayerNotifier {
   /// 鸿蒙版：audio_session 插件无 ohos 实现（必然抛异常），且 OHAudio 渲染流
   /// 由系统音频焦点自动托管（被抢焦点时系统直接暂停渲染流），直接放行。
   /// 焦点被拒（如正在通话）时不接管，回落系统播放器路径由其 play() 内部申请。
-  /// 「同时播放」开启时跳过申请：共存模式下不打断其他应用。
+  /// 「同时播放」开启时主动释放焦点而非仅跳过申请：共存前 ExoPlayer 播放
+  /// 申请的焦点可能仍被本应用持有（播放中切开关不重建播放器、管线接管也
+  /// 不会释放），不释放的话其他应用一抢焦点系统就投递打断事件，把本应用
+  /// 暂停——「同时播放失效」的根因。iOS 会话由管线专用会话托管不动。
   Future<bool> _ensurePipelineAudioFocus() async {
     if (_isOhos) {
       AppLog.info('audio_session', '鸿蒙版 OHAudio 由系统焦点托管，跳过 audio_session 申请');
       return true;
     }
     if (simultaneousPlaybackActive) {
+      if (Platform.operatingSystem == 'android') {
+        try {
+          final session = await AudioSession.instance;
+          await session.setActive(false);
+        } catch (e) {
+          AppLog.warn('audio_session', '共存模式释放残留焦点失败: $e');
+        }
+      }
       return true;
     }
     try {
