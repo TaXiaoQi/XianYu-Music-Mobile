@@ -793,6 +793,17 @@ pub fn removal_trash_usage(trash_root: String) -> Result<String, String> {
     removal_json(&serde_json::json!({"entries": entries, "bytes": bytes}))
 }
 
+/// 宿主平台 → 本地音乐文件管理能力矩阵（JSON）。
+///
+/// 平台标识由 Dart 侧传入（android / ios / harmony_os / windows / linux /
+/// macos / watch_android / watch_harmonyos）——core 是跨平台静态库，不靠
+/// 编译期 cfg 猜测宿主。同步函数：只查表，无 IO，供 UI 首帧直接用。
+#[flutter_rust_bridge::frb(sync)]
+pub fn library_capabilities(platform: String) -> Result<String, String> {
+    let caps = xianyu_core::music::library_platform::caps_for_name(&platform);
+    serde_json::to_string(&caps).map_err(|e| e.to_string())
+}
+
 /// 按路径批量查询歌曲（返回 `LibrarySong[]` JSON）。
 pub fn get_library_songs_by_paths(db_path: String, paths: Vec<String>) -> Result<String, String> {
     let conn = open_conn(&db_path)?;

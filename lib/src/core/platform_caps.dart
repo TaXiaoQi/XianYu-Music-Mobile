@@ -2,12 +2,19 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
+import 'library_platform.dart';
+
 abstract final class PlatformCaps {
   static bool get isAndroid => !kIsWeb && Platform.isAndroid;
 
   static bool get isIOS => !kIsWeb && Platform.isIOS;
 
   static bool get isOhos => !kIsWeb && Platform.operatingSystem == 'ohos';
+
+  /// 本地音乐文件管理的能力矩阵（目录授权 / 扫描 / 删除 / 排序），
+  /// 全部来自共享核心 `music::library_platform`。新平台接入时只需改核心表，
+  /// 页面判断改读这里而不是继续堆 `Platform.isAndroid || Platform.isIOS`。
+  static LibraryPlatformCaps get libraryCaps => LibraryPlatformCaps.current;
 
   /// 桌面歌词：Android 走系统悬浮窗；iOS 走画中画（PiP）小窗，
   /// 两者都是「跨应用悬浮」的合法手段，Dart 层协议一致

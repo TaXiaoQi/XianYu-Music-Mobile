@@ -1,7 +1,7 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../core/platform_caps.dart';
 
 import '../core/settings.dart';
 import '../i18n/i18n.dart';
@@ -22,9 +22,9 @@ Future<SongRemovalMode?> chooseSongRemovalMode(
   required bool hasSaf,
   required bool hasRealFile,
 }) async {
-  // 彻底删除只在 Android 提供：iOS 曲库来自「文件」App 的沙盒外目录，
-  // 删掉的是用户在系统里的原始资产，风险最高（各家 iOS 播放器也只做出库）
-  final allowDelete = Platform.isAndroid &&
+  // 档位可用性来自共享核心的能力矩阵（Android=platform_channel，
+  // iOS 鸿蒙=record_only），再叠加用户设置里的显式开关
+  final allowDelete = PlatformCaps.libraryCaps.showsDeleteFileEntry &&
       (ref.read(settingsProvider).valueOrNull?.removeFileOnDelete ?? false);
   final scheme = Theme.of(context).colorScheme;
   final picked = await showSheetDialog<SongRemovalMode>(

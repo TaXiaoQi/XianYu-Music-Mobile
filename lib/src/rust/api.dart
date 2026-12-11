@@ -578,6 +578,14 @@ Future<String> removalTrashEnforceQuota({required String trashRoot}) =>
 Future<String> removalTrashUsage({required String trashRoot}) =>
     RustLib.instance.api.crateApiRemovalTrashUsage(trashRoot: trashRoot);
 
+/// 宿主平台 → 本地音乐文件管理能力矩阵（JSON）。
+///
+/// 平台标识由 Dart 侧传入（android / ios / harmony_os / windows / linux /
+/// macos / watch_android / watch_harmonyos）——core 是跨平台静态库，不靠
+/// 编译期 cfg 猜测宿主。同步函数：只查表，无 IO，供 UI 首帧直接用。
+String libraryCapabilities({required String platform}) =>
+    RustLib.instance.api.crateApiLibraryCapabilities(platform: platform);
+
 /// 按路径批量查询歌曲（返回 `LibrarySong[]` JSON）。
 Future<String> getLibrarySongsByPaths({
   required String dbPath,
