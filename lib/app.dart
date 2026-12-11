@@ -151,6 +151,10 @@ class _XianYuAppState extends ConsumerState<XianYuApp> with WidgetsBindingObserv
   ThemeData? _darkTheme;
   bool _loggedHomeFirstFrame = false;
 
+  /// 已预缓存过的壁纸路径：build 每次都 precache 会在壁纸文件缺失后
+  /// 逐帧抛 PathNotFoundException（经 FlutterError.onError 打成 FATAL）
+  String? _precachedBgPath;
+
   // ---- 应用锁（iOS Face ID / 触控 ID）----
   bool _appLocked = false;
   bool _appLockInitialChecked = false;
@@ -191,6 +195,27 @@ class _XianYuAppState extends ConsumerState<XianYuApp> with WidgetsBindingObserv
       _appWasPaused = false;
       _maybeRequireAppLock();
     }
+  }
+
+  /// 壁纸预缓存：只在路径变化时执行一次。
+  /// 原实现每次 build 都往 post-frame 挂一次 precacheImage，而音效页
+  /// 拖动滑杆会连续提交设置、根 widget 随之反复重建；壁纸文件一旦缺失
+  /// （壁纸缓存淘汰/手动删除），每帧都会重试解码同一个不存在的文件，
+  /// PathNotFoundException 经 FlutterError.onError 记成 FATAL，形成
+  /// 「297 条致命崩溃」日志风暴。这里改为：路径未变不重试、文件不存在
+  /// 不发起解码、解码失败由 onError 静默吞掉（不落到 FlutterError）。
+  void _precacheWallpaper(String path) {
+    if (path.isEmpty || _precachedBgPath == path) return;
+    _precachedBgPath = path;
+    if (!File(path).existsSync()) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      precacheImage(
+        FileImage(File(path)),
+        context,
+        onError: (_, _) {},
+      ).catchError((_) {});
+    });
   }
 
   /// 开启应用锁时置锁定态并自动弹验证。
@@ -448,14 +473,7 @@ class _XianYuAppState extends ConsumerState<XianYuApp> with WidgetsBindingObserv
     final ThemeData theme = _lightTheme!;
     final ThemeData darkTheme = _darkTheme!;
     final cb = settings?.customBackground;
-    if (cb?.active == true) {
-      final bgPath = cb!.imagePath;
-      if (bgPath.isNotEmpty) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          precacheImage(FileImage(File(bgPath)), this.context);
-        });
-      }
-    }
+    if (cb?.active == true) _precacheWallpaper(cb!.imagePath);
     final language = settings?.language ?? AppLanguage.system;
     final locale = _localeFor(language);
     I18n.setMode(_i18nModeFor(language));

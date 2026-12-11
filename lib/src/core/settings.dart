@@ -359,6 +359,7 @@ class AppSettings {
     this.dlnaRendererEnabled = false,
     this.dlnaRendererName = '',
     this.showRealSourceName = false,
+    this.removeFileOnDelete = false,
   });
 
   final double volume;
@@ -633,6 +634,11 @@ class AppSettings {
 
   final bool showRealSourceName;
 
+  /// 曲库删除时是否允许「彻底删除文件」这一档（默认关闭）。
+  /// 关闭时只提供「从曲库移除」「移入回收站」两种非破坏动作——误删本地
+  /// 音乐是不可逆的，破坏性动作必须由用户显式打开开关后才出现。
+  final bool removeFileOnDelete;
+
   AppSettings copyWith({
     double? volume,
     int? playMode,
@@ -766,6 +772,7 @@ class AppSettings {
     bool? dlnaRendererEnabled,
     String? dlnaRendererName,
     bool? showRealSourceName,
+    bool? removeFileOnDelete,
   }) {
     return AppSettings(
       volume: volume ?? this.volume,
@@ -950,6 +957,7 @@ class AppSettings {
       dlnaRendererEnabled: dlnaRendererEnabled ?? this.dlnaRendererEnabled,
       dlnaRendererName: dlnaRendererName ?? this.dlnaRendererName,
       showRealSourceName: showRealSourceName ?? this.showRealSourceName,
+      removeFileOnDelete: removeFileOnDelete ?? this.removeFileOnDelete,
     );
   }
 }
@@ -1167,6 +1175,7 @@ class SettingsNotifier extends AsyncNotifier<AppSettings> {
       dlnaRendererEnabled: prefs.getBool('dlnaRendererEnabled') ?? false,
       dlnaRendererName: prefs.getString('dlnaRendererName') ?? '',
       showRealSourceName: prefs.getBool('showRealSourceName') ?? false,
+      removeFileOnDelete: prefs.getBool('removeFileOnDelete') ?? false,
       customBackground: CustomBackground(
         enabled: prefs.getBool('customBackgroundEnabled') ?? false,
         imagePath: prefs.getString('customBackgroundImagePath') ?? '',

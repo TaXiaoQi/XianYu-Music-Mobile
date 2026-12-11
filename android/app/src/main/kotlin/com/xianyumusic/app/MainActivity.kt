@@ -54,6 +54,14 @@ class MainActivity : AudioServiceActivity() {
 
         /** 第二实例移交的深链，由存活实例 onResume 领取派发。 */
         private var handoffLink: String? = null
+
+        /**
+         * 系统级删除确认框的回填目标。
+         *
+         * 与 SAF 目录选择同理：确认框是系统 Activity，期间本 Activity 可能被
+         * 回收重建，实例字段会丢回填目标 → Dart 侧 Future 永久挂起。放 companion。
+         */
+        private var pendingMediaDeleteResult: MethodChannel.Result? = null
     }
 
     /** 非空时表示本实例是「应自毁移交」的第二实例（onCreate 期确定，只读）。 */
@@ -61,6 +69,8 @@ class MainActivity : AudioServiceActivity() {
 
     private val CHANNEL = "xianyu/audio_devices"
     private val SAF_CHANNEL = "xianyu/saf"
+    // 曲库删除：系统级删除确认 + 直删能力探测（见 SongDeleteEngine 调用方）
+    private val SONG_DELETE_CHANNEL = "xianyu/song_delete"
     private val DEEP_LINK_CHANNEL = "xianyu/deeplink"
     private val ROTATION_EVENT_CHANNEL = "xianyu/rotation/events"
     private val DEVICE_INFO_CHANNEL = "xianyu/device_info"
@@ -69,6 +79,8 @@ class MainActivity : AudioServiceActivity() {
     private val REQ_CHOOSE_TREE = 1001
     // 蓝牙 codec 查询的 BLUETOOTH_CONNECT 运行时权限（避开 1001 SAF / 4201 WatchLink）
     private val REQ_BT_CODEC = 4202
+    // 曲库「彻底删除」的系统确认框（MediaStore.createDeleteRequest）
+    private val REQ_MEDIA_DELETE = 1004
 
     // 横竖屏旋转事件：旋转一开始系统即回调 onConfigurationChanged，把当前屏幕
     // 方向（1 竖 / 2 横）推给 Dart 侧，让布局在旋转开始就切换，尽量第一帧出横屏，
@@ -191,6 +203,38 @@ class MainActivity : AudioServiceActivity() {
                     result.error("saf_error", e.message ?: "unknown", null)
                 }
             }
+        }
+    }
+
+    /** 共享存储能否直接 File.delete：API<30 或已授予「所有文件访问」。 */
+    @Suppress("NewApi")
+    private fun canDeleteDirectFiles(): Boolean =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.R ||
+            android.os.Environment.isExternalStorageManager()
+
+    /**
+     * Android 11+ 系统级删除确认：弹系统的「允许删除」框，用户点允许后由
+     * MediaStore 执行真正的删除，结果经 onActivityResult 回填。
+     * 这批文件若不在媒体库索引里（例如自建的非常规目录），uris 为空 → false，
+     * Dart 侧据此提示用户改用系统文件管理器。
+     */
+    @androidx.annotation.RequiresApi(Build.VERSION_CODES.R)
+    private fun startMediaDeleteRequest(
+        paths: List<String>,
+        result: MethodChannel.Result,
+    ) {
+        val uris = saf.mediaStoreUrisFor(paths)
+        if (uris.isEmpty()) {
+            result.success(false)
+            return
+        }
+        pendingMediaDeleteResult = result
+        try {
+            val pi = android.provider.MediaStore.createDeleteRequest(contentResolver, uris)
+            startIntentSenderForResult(pi.intentSender, REQ_MEDIA_DELETE, null, 0, 0, 0)
+        } catch (_: Exception) {
+            pendingMediaDeleteResult = null
+            result.success(false)
         }
     }
 
@@ -706,6 +750,11 @@ class MainActivity : AudioServiceActivity() {
         if (requestCode == REQ_CHOOSE_TREE) {
             saf.onTreeResult(data?.data)
         }
+        if (requestCode == REQ_MEDIA_DELETE) {
+            val result = pendingMediaDeleteResult
+            pendingMediaDeleteResult = null
+            result?.success(resultCode == RESULT_OK)
+        }
     }
 
     override fun onRequestPermissionsResult(
@@ -1083,6 +1132,36 @@ class MainActivity : AudioServiceActivity() {
                         val destDir = call.argument<String>("destDir") ?: ""
                         safAsync(result) { saf.copyTreeDocToInternal(uri, docId, destDir) }
                     }
+                    "deleteTreeDoc" -> {
+                        val uri = call.argument<String>("uri") ?: ""
+                        val docId = call.argument<String>("docId") ?: ""
+                        safAsync(result) { saf.deleteTreeDoc(uri, docId) }
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, SONG_DELETE_CHANNEL)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "canDeleteDirect" -> result.success(canDeleteDirectFiles())
+                    "requestDelete" -> {
+                        val paths = (call.argument<List<*>>("paths") ?: emptyList<Any>())
+                            .map { it.toString() }
+                        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || paths.isEmpty()) {
+                            result.success(false)
+                        } else {
+                            startMediaDeleteRequest(paths, result)
+                        }
+                    }
+                    "deleteViaMediaStore" -> {
+                        // 不弹窗的兜底：只对本应用拥有的媒体条目有效
+                        val paths = (call.argument<List<*>>("paths") ?: emptyList<Any>())
+                            .map { it.toString() }
+                        safAsync(result) {
+                            paths.count { MediaStoreWriter.deleteMedia(this, it) }
+                        }
+                    }
+                    "sdkInt" -> result.success(Build.VERSION.SDK_INT)
                     else -> result.notImplemented()
                 }
             }

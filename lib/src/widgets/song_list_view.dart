@@ -141,6 +141,10 @@ class SongsListView extends ConsumerStatefulWidget {
 
   /// 进入页面时行自下而上错峰浮入（桌面端同款入场）。
   final bool staggerEnter;
+
+  /// 传入时长按菜单追加「移除」项（曲库页接删除/出库流程；
+  /// 歌单页等其他调用方不传即不显示，共享菜单不感知页面上下文）
+  final void Function(Song song)? onRemoveSong;
   const SongsListView({
     super.key,
     required this.songs,
@@ -154,6 +158,7 @@ class SongsListView extends ConsumerStatefulWidget {
     this.batch,
     this.themeSlot,
     this.staggerEnter = false,
+    this.onRemoveSong,
   });
 
   @override
@@ -263,6 +268,9 @@ class _SongsListViewState extends ConsumerState<SongsListView> {
                           ref: ref,
                           item: s.toQueueItem(),
                           onPlay: play,
+                          onRemove: widget.onRemoveSong == null
+                              ? null
+                              : () => widget.onRemoveSong!(s),
                         )
                     : null;
                 final scheme = Theme.of(rowContext).colorScheme;

@@ -6,6 +6,7 @@
 import 'frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
+// These functions are ignored because they are not marked as `pub`: `removal_json`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `LxToplistDetailResult`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `clone`, `clone`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`
 
@@ -491,6 +492,91 @@ Future<void> removeLibraryFolder({
 /// 读取全部本地曲库歌曲（返回 `LibrarySong[]` JSON）。
 Future<String> getLibrarySongsCached({required String dbPath}) =>
     RustLib.instance.api.crateApiGetLibrarySongsCached(dbPath: dbPath);
+
+/// 用户手动「从曲库移除 / 恢复」：记录级操作，不动文件、不动收藏与歌单条目。
+/// `hidden = true` 把 `paths` 从曲库隐去（excluded_by_user=1），`false` 恢复。
+/// 与扫描门槛（scan_excluded）分列存放，重扫不会把隐藏的算回来。
+/// 返回受影响行数。
+Future<int> setLibrarySongsHidden({
+  required String dbPath,
+  required List<String> paths,
+  required bool hidden,
+}) => RustLib.instance.api.crateApiSetLibrarySongsHidden(
+  dbPath: dbPath,
+  paths: paths,
+  hidden: hidden,
+);
+
+/// 已被用户移出曲库的歌曲（文件仍在磁盘），供「已隐藏的歌曲」恢复页使用。
+/// 返回 `LibrarySong[]` JSON。
+Future<String> listHiddenLibrarySongs({required String dbPath}) =>
+    RustLib.instance.api.crateApiListHiddenLibrarySongs(dbPath: dbPath);
+
+/// 生成移除计划：条目分类为真实路径 / SAF 文档，并列出需要平台通道的路径。
+/// 返回 `RemovalPlan` JSON。
+Future<String> removalBuildPlan({
+  required List<String> paths,
+  required String mode,
+}) => RustLib.instance.api.crateApiRemovalBuildPlan(paths: paths, mode: mode);
+
+/// 把真实路径文件移入回收站（SAF 条目会标 platform_required 交回 Dart）。
+/// 返回 `RemovalReport` JSON。
+Future<String> removalMoveToTrash({
+  required String trashRoot,
+  required List<String> paths,
+}) => RustLib.instance.api.crateApiRemovalMoveToTrash(
+  trashRoot: trashRoot,
+  paths: paths,
+);
+
+/// 直接删除真实路径文件（SAF 条目同样交回 Dart）。
+/// 返回 `RemovalReport` JSON。
+Future<String> removalDeleteFiles({required List<String> paths}) =>
+    RustLib.instance.api.crateApiRemovalDeleteFiles(paths: paths);
+
+/// 从曲库隐去 / 恢复（记录级，不动文件）。返回受影响行数。
+Future<int> removalSetHidden({
+  required String dbPath,
+  required List<String> paths,
+  required bool hidden,
+}) => RustLib.instance.api.crateApiRemovalSetHidden(
+  dbPath: dbPath,
+  paths: paths,
+  hidden: hidden,
+);
+
+/// 回收站条目列表（按搬入时间升序）。返回 `TrashEntry[]` JSON。
+Future<String> removalTrashList({required String trashRoot}) =>
+    RustLib.instance.api.crateApiRemovalTrashList(trashRoot: trashRoot);
+
+/// 从回收站恢复单个槽位。返回 `RestoreOutcome` 的 JSON 字符串
+/// （`"restored"` / `"target_exists"` / `"missing"`）。
+Future<String> removalTrashRestore({
+  required String trashRoot,
+  required String slot,
+  String? targetOverride,
+}) => RustLib.instance.api.crateApiRemovalTrashRestore(
+  trashRoot: trashRoot,
+  slot: slot,
+  targetOverride: targetOverride,
+);
+
+/// 永久清空指定槽位，返回清掉的条数。
+Future<int> removalTrashPurge({
+  required String trashRoot,
+  required List<String> slots,
+}) => RustLib.instance.api.crateApiRemovalTrashPurge(
+  trashRoot: trashRoot,
+  slots: slots,
+);
+
+/// 按默认配额收敛回收站，返回 `QuotaReport` JSON。
+Future<String> removalTrashEnforceQuota({required String trashRoot}) =>
+    RustLib.instance.api.crateApiRemovalTrashEnforceQuota(trashRoot: trashRoot);
+
+/// 回收站占用：返回 `{"entries":N,"bytes":M}` JSON。
+Future<String> removalTrashUsage({required String trashRoot}) =>
+    RustLib.instance.api.crateApiRemovalTrashUsage(trashRoot: trashRoot);
 
 /// 按路径批量查询歌曲（返回 `LibrarySong[]` JSON）。
 Future<String> getLibrarySongsByPaths({

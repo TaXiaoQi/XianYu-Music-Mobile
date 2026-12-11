@@ -70,6 +70,9 @@ class _CustomWallpaperEditorState extends ConsumerState<CustomWallpaperEditor> {
         blur: 0,
         maskAlpha: 18,
       );
+      // 传入的可能是任意外部路径（深链/分享/其他页面临时文件）：先入库
+      // 再落盘设置，避免原文件被清掉后壁纸失效
+      unawaited(_adoptInitialAssets());
     } else {
       _draft =
           ref.read(settingsProvider).valueOrNull?.customBackground ??
@@ -77,52 +80,23 @@ class _CustomWallpaperEditorState extends ConsumerState<CustomWallpaperEditor> {
     }
   }
 
-  Future<String?> _prepareImageForWallpaper(File src, String target) async {
-    try {
-      final raf = src.openSync();
-      var isGif = false;
-      try {
-        final head = raf.readSync(6);
-        isGif = head.length >= 4 &&
-            head[0] == 0x47 &&
-            head[1] == 0x49 &&
-            head[2] == 0x46 &&
-            head[3] == 0x38;
-      } finally {
-        raf.closeSync();
-      }
-      if (isGif) {
-        await src.copy(target);
-        AppLog.warn('wallpaper', 'prepare gif copy=$target');
-        return target;
-      }
-    } catch (e) { AppLog.debug('wallpaper', 'GIF 探测失败: $e'); }
-    try {
-      final bytes = await src.readAsBytes();
-      final codec = await ui.instantiateImageCodec(
-        bytes,
-        targetWidth: 64,
-        targetHeight: 64,
-      );
-      final frame = await codec.getNextFrame();
-      frame.image.dispose();
-      codec.dispose();
-      await src.copy(target);
-      return target;
-    } catch (e) { AppLog.debug('wallpaper', '图片解码探测失败: $e'); }
-    final converted = await FlutterImageCompress.compressAndGetFile(
-      src.path,
-      target,
-      quality: 90,
-      format: CompressFormat.jpeg,
-    );
-    final convertedPath = converted?.path;
-    if (convertedPath != null &&
-        File(convertedPath).existsSync() &&
-        File(convertedPath).lengthSync() > 0) {
-      return convertedPath;
+  /// 初始媒体若不在资产库内则复制一份，并把草稿指向副本
+  Future<void> _adoptInitialAssets() async {
+    final ip = _draft.imagePath;
+    if (ip.isEmpty || MediaAssets.isManaged(ip)) return;
+    final adopted = await MediaAssets.adoptWallpaper(ip, stem: 'external');
+    if (!mounted || adopted == null || adopted == ip) return;
+    final vp = _draft.motionVideoPath;
+    var video = vp;
+    if (vp.isNotEmpty && !MediaAssets.isManaged(vp)) {
+      final adoptedVideo =
+          await MediaAssets.adoptWallpaper(vp, stem: 'external_video');
+      if (!mounted) return;
+      if (adoptedVideo != null) video = adoptedVideo;
     }
-    return null;
+    setState(
+      () => _draft = _draft.copyWith(imagePath: adopted, motionVideoPath: video),
+    );
   }
 
   Future<void> _pickImage() async {
@@ -133,20 +107,9 @@ class _CustomWallpaperEditorState extends ConsumerState<CustomWallpaperEditor> {
     }
     AppLog.warn('wallpaper', 'pickImage picked path=${picked.path}');
     try {
-      final pickedLen = File(picked.path).lengthSync();
-      final raf = File(picked.path).openSync();
-      var isJpeg = false;
-      try {
-        final head = raf.readSync(2);
-        isJpeg = head.length >= 2 && head[0] == 0xff && head[1] == 0xd8;
-      } finally {
-        raf.closeSync();
-      }
-      AppLog.warn('wallpaper', 'pickImage picked len=$pickedLen jpeg=$isJpeg');
-      final docs = await getApplicationDocumentsDirectory();
-      final dir = Directory(p.join(docs.path, 'custom_background'));
-      if (!dir.existsSync()) dir.createSync(recursive: true);
+      final dir = await MediaAssets.customBackgroundDir();
       final ts = DateTime.now().millisecondsSinceEpoch;
+      // 动态照片：内嵌视频抽出到资产库，静帧也入库，可在编辑器切换形态
       final videoTarget = p.join(dir.path, 'wallpaper_$ts.mp4');
       final extracted = await extractMotionPhotoVideo(
         File(picked.path),
@@ -154,11 +117,9 @@ class _CustomWallpaperEditorState extends ConsumerState<CustomWallpaperEditor> {
       );
       AppLog.warn('wallpaper', 'pickImage motionExtract=$extracted');
       if (extracted != null) {
-        // 动态图片：静帧与内嵌视频都保留，可在编辑器切换展示形态
-        final stillTarget = p.join(dir.path, 'wallpaper_$ts.jpg');
-        final still = await _prepareImageForWallpaper(
-          File(picked.path),
-          stillTarget,
+        final still = await MediaAssets.adoptWallpaper(
+          picked.path,
+          stem: 'wallpaper_still',
         );
         if (!mounted) return;
         if (still != null) {
@@ -171,7 +132,7 @@ class _CustomWallpaperEditorState extends ConsumerState<CustomWallpaperEditor> {
             ),
           );
         } else {
-          // 静帧处理失败：退回纯视频模式（与旧行为一致）
+          // 静帧入库失败：退回纯视频模式（与旧行为一致）
           _cleanupOldBackgroundFiles(dir, keep: extracted);
           setState(
             () => _draft = _draft.copyWith(
@@ -183,11 +144,10 @@ class _CustomWallpaperEditorState extends ConsumerState<CustomWallpaperEditor> {
         }
         return;
       }
-      final ext = p.extension(picked.path).toLowerCase();
-      final target = p.join(dir.path, 'wallpaper_$ts${ext.isEmpty ? '.jpg' : ext}');
-      final ready = await _prepareImageForWallpaper(
-        File(picked.path),
-        target,
+      // 入库：GIF 原样保留动画，未知格式转 JPEG，原文件删了也不影响
+      final ready = await MediaAssets.adoptWallpaper(
+        picked.path,
+        stem: 'wallpaper',
       );
       AppLog.warn('wallpaper', 'pickImage ready=$ready');
       if (ready != null) {
@@ -214,19 +174,25 @@ class _CustomWallpaperEditorState extends ConsumerState<CustomWallpaperEditor> {
     final picked = await ImagePicker().pickVideo(source: ImageSource.gallery);
     if (picked == null) return;
     try {
-      final docs = await getApplicationDocumentsDirectory();
-      final dir = Directory(p.join(docs.path, 'custom_background'));
-      if (!dir.existsSync()) dir.createSync(recursive: true);
-      final ts = DateTime.now().millisecondsSinceEpoch;
-      var ext = p.extension(picked.path).toLowerCase();
-      if (ext.isEmpty) ext = '.mp4';
-      final target = p.join(dir.path, 'wallpaper_$ts$ext');
-      await picked.saveTo(target);
+      final dir = await MediaAssets.customBackgroundDir();
+      var target = await MediaAssets.adoptWallpaper(
+        picked.path,
+        stem: 'wallpaper',
+      );
+      if (target == null) {
+        // 部分机型 picker 只给不可直读的缓存路径：先落到目录再入库
+        final ts = DateTime.now().millisecondsSinceEpoch;
+        var ext = p.extension(picked.path).toLowerCase();
+        if (ext.isEmpty || ext.length > 5) ext = '.mp4';
+        final fallback = p.join(dir.path, 'wallpaper_$ts$ext');
+        await picked.saveTo(fallback);
+        target = fallback;
+      }
       _cleanupOldBackgroundFiles(dir, keep: target);
       if (!mounted) return;
       setState(
         () => _draft = _draft.copyWith(
-          imagePath: target,
+          imagePath: target!,
           motionVideoPath: '',
           mediaType: WallpaperMediaType.video,
         ),
@@ -255,7 +221,10 @@ class _CustomWallpaperEditorState extends ConsumerState<CustomWallpaperEditor> {
             path == alsoKeep) {
           continue;
         }
-        if (p.basename(path).startsWith('wallpaper_')) {
+        final name = p.basename(path);
+        if (name.startsWith('wallpaper_') ||
+            name.startsWith('asset_') ||
+            name.startsWith('external')) {
           e.deleteSync();
         }
       }

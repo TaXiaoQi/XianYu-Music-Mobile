@@ -670,6 +670,129 @@ pub fn get_library_songs_cached(db_path: String) -> Result<String, String> {
     serde_json::to_string(&songs).map_err(|e| e.to_string())
 }
 
+/// 用户手动「从曲库移除 / 恢复」：记录级操作，不动文件、不动收藏与歌单条目。
+/// `hidden = true` 把 `paths` 从曲库隐去（excluded_by_user=1），`false` 恢复。
+/// 与扫描门槛（scan_excluded）分列存放，重扫不会把隐藏的算回来。
+/// 返回受影响行数。
+pub fn set_library_songs_hidden(
+    db_path: String,
+    paths: Vec<String>,
+    hidden: bool,
+) -> Result<u32, String> {
+    if paths.is_empty() {
+        return Ok(0);
+    }
+    let conn = open_conn(&db_path)?;
+    let empty: Vec<String> = Vec::new();
+    let affected = if hidden {
+        xianyu_core::music::library::set_songs_user_excluded(&conn, &empty, &paths)
+    } else {
+        xianyu_core::music::library::set_songs_user_excluded(&conn, &paths, &empty)
+    }?;
+    Ok(u32::try_from(affected).unwrap_or(u32::MAX))
+}
+
+/// 已被用户移出曲库的歌曲（文件仍在磁盘），供「已隐藏的歌曲」恢复页使用。
+/// 返回 `LibrarySong[]` JSON。
+pub fn list_hidden_library_songs(db_path: String) -> Result<String, String> {
+    let conn = open_conn(&db_path)?;
+    let songs = xianyu_core::music::library::list_user_excluded_songs(&conn)?;
+    serde_json::to_string(&songs).map_err(|e| e.to_string())
+}
+
+// =========================================================================
+// 曲库移除（三档语义 / 回收站 / 计划与报告全部来自 xianyu_core::music::removal）
+// 这里只做「原语 + JSON」的薄包装：平台差异（SAF 删除、MediaStore 确认）
+// 由 Dart 侧派发，核心不阻塞等平台回调。
+// =========================================================================
+
+fn removal_json<T: serde::Serialize>(value: &T) -> Result<String, String> {
+    serde_json::to_string(value).map_err(|e| e.to_string())
+}
+
+/// 生成移除计划：条目分类为真实路径 / SAF 文档，并列出需要平台通道的路径。
+/// 返回 `RemovalPlan` JSON。
+pub fn removal_build_plan(paths: Vec<String>, mode: String) -> Result<String, String> {
+    let mode = xianyu_core::music::removal::RemovalMode::parse(&mode)?;
+    let plan = xianyu_core::music::removal::build_plan(&paths, mode);
+    removal_json(&plan)
+}
+
+/// 把真实路径文件移入回收站（SAF 条目会标 platform_required 交回 Dart）。
+/// 返回 `RemovalReport` JSON。
+pub fn removal_move_to_trash(trash_root: String, paths: Vec<String>) -> Result<String, String> {
+    let report = xianyu_core::music::removal::move_into_trash(
+        std::path::Path::new(&trash_root),
+        &paths,
+    );
+    removal_json(&report)
+}
+
+/// 直接删除真实路径文件（SAF 条目同样交回 Dart）。
+/// 返回 `RemovalReport` JSON。
+pub fn removal_delete_files(paths: Vec<String>) -> Result<String, String> {
+    let report = xianyu_core::music::removal::delete_files(&paths);
+    removal_json(&report)
+}
+
+/// 从曲库隐去 / 恢复（记录级，不动文件）。返回受影响行数。
+pub fn removal_set_hidden(
+    db_path: String,
+    paths: Vec<String>,
+    hidden: bool,
+) -> Result<u32, String> {
+    let conn = open_conn(&db_path)?;
+    let affected = if hidden {
+        xianyu_core::music::removal::mark_hidden(&conn, &paths)
+    } else {
+        xianyu_core::music::removal::unhide(&conn, &paths)
+    }?;
+    Ok(u32::try_from(affected).unwrap_or(u32::MAX))
+}
+
+/// 回收站条目列表（按搬入时间升序）。返回 `TrashEntry[]` JSON。
+pub fn removal_trash_list(trash_root: String) -> Result<String, String> {
+    let entries = xianyu_core::music::removal::list_trash(std::path::Path::new(&trash_root));
+    removal_json(&entries)
+}
+
+/// 从回收站恢复单个槽位。返回 `RestoreOutcome` 的 JSON 字符串
+/// （`"restored"` / `"target_exists"` / `"missing"`）。
+pub fn removal_trash_restore(
+    trash_root: String,
+    slot: String,
+    target_override: Option<String>,
+) -> Result<String, String> {
+    let outcome = xianyu_core::music::removal::restore_from_trash(
+        std::path::Path::new(&trash_root),
+        &slot,
+        target_override.as_deref(),
+    )?;
+    removal_json(&outcome)
+}
+
+/// 永久清空指定槽位，返回清掉的条数。
+pub fn removal_trash_purge(trash_root: String, slots: Vec<String>) -> Result<u32, String> {
+    let purged = xianyu_core::music::removal::purge_trash(
+        std::path::Path::new(&trash_root),
+        &slots,
+    );
+    Ok(u32::try_from(purged).unwrap_or(u32::MAX))
+}
+
+/// 按默认配额收敛回收站，返回 `QuotaReport` JSON。
+pub fn removal_trash_enforce_quota(trash_root: String) -> Result<String, String> {
+    let report =
+        xianyu_core::music::removal::enforce_quota(std::path::Path::new(&trash_root))?;
+    removal_json(&report)
+}
+
+/// 回收站占用：返回 `{"entries":N,"bytes":M}` JSON。
+pub fn removal_trash_usage(trash_root: String) -> Result<String, String> {
+    let (entries, bytes) = xianyu_core::music::removal::trash_usage(std::path::Path::new(&trash_root));
+    removal_json(&serde_json::json!({"entries": entries, "bytes": bytes}))
+}
+
 /// 按路径批量查询歌曲（返回 `LibrarySong[]` JSON）。
 pub fn get_library_songs_by_paths(db_path: String, paths: Vec<String>) -> Result<String, String> {
     let conn = open_conn(&db_path)?;

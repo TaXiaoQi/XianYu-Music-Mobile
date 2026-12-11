@@ -70,6 +70,9 @@ class LetterIndexSongList extends ConsumerStatefulWidget {
 
   /// 进入页面时行自下而上错峰浮入（桌面端同款入场）。
   final bool staggerEnter;
+
+  /// 长按菜单追加「移除」项（曲库页接删除/出库流程）
+  final void Function(Song song)? onRemoveSong;
   const LetterIndexSongList({
     super.key,
     required this.songs,
@@ -81,6 +84,7 @@ class LetterIndexSongList extends ConsumerStatefulWidget {
     this.enableScrollFabs = false,
     this.batch,
     this.staggerEnter = false,
+    this.onRemoveSong,
   });
 
   @override
@@ -249,6 +253,7 @@ class _LetterIndexSongListState extends ConsumerState<LetterIndexSongList> {
                     enableActions: widget.enableActions,
                     inBatch: inBatch,
                     batch: batch,
+                    onRemoveSong: widget.onRemoveSong,
                   ),
                 ),
               );
@@ -330,6 +335,7 @@ class _SongRowItem extends ConsumerWidget {
   final bool enableActions;
   final bool inBatch;
   final SongBatchController? batch;
+  final void Function(Song song)? onRemoveSong;
   const _SongRowItem({
     required this.song,
     required this.originalIndex,
@@ -341,6 +347,7 @@ class _SongRowItem extends ConsumerWidget {
     required this.enableActions,
     required this.inBatch,
     this.batch,
+    this.onRemoveSong,
   });
 
   @override
@@ -400,6 +407,9 @@ class _SongRowItem extends ConsumerWidget {
                   ref: ref,
                   item: s.toQueueItem(),
                   onPlay: play,
+                  onRemove: onRemoveSong == null
+                      ? null
+                      : () => onRemoveSong!(s),
                 )
             : null;
         final row = CoverRow(
