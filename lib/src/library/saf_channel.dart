@@ -152,6 +152,25 @@ class SafChannel {
         '';
   }
 
+  /// 删除 SAF 授权目录内的真实文件（DocumentsContract.deleteDocument）。
+  /// 失败（只读授权/目录被移除/文件已不存在）返回 false，调用方据此降级。
+  static Future<bool> deleteTreeDoc(String treeUri, String docId) async {
+    if (!isSupported) return false;
+    return await _channel.invokeMethod<bool>('deleteTreeDoc', {
+          'uri': treeUri,
+          'docId': docId,
+        }) ??
+        false;
+  }
+
+  /// 把 `content://…/document/<docId>` 形态的曲库路径反解成 (treeUri, docId)。
+  static (String, String)? splitSafPath(String songPath) {
+    const marker = '/document/';
+    final idx = songPath.indexOf(marker);
+    if (idx < 0) return null;
+    return (songPath.substring(0, idx), songPath.substring(idx + marker.length));
+  }
+
   static final Map<String, String> _playbackCopies = {};
   static const _maxPlaybackCopies = 3;
 

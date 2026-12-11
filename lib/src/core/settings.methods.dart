@@ -15,6 +15,9 @@ class SettingsStore {
   final AppSettings Function() _current;
   final Future<void> Function(AppSettings) _commit;
 
+  /// 当前生效设置（只读快照），供自愈类方法先判断再决定是否写盘
+  AppSettings get current => _current();
+
   /// 应用变换并提交（状态 + 落盘）
   Future<void> update(AppSettings Function(AppSettings) transform) {
     final prev = _current();
@@ -236,6 +239,7 @@ class SettingsStore {
       prefs.setBool('dlnaRendererEnabled', next.dlnaRendererEnabled),
       prefs.setString('dlnaRendererName', next.dlnaRendererName),
       prefs.setBool('showRealSourceName', next.showRealSourceName),
+      prefs.setBool('removeFileOnDelete', next.removeFileOnDelete),
       prefs.setBool('customBackgroundEnabled', next.customBackground.enabled),
       prefs.setString(
         'customBackgroundImagePath',
@@ -393,6 +397,9 @@ extension SettingsNotifierMethods on SettingsNotifier {
       _settingsStore.update((s) => s.copyWith(dlnaRendererName: v));
   Future<void> setShowRealSourceName(bool v) =>
       _settingsStore.update((s) => s.copyWith(showRealSourceName: v));
+
+  Future<void> setRemoveFileOnDelete(bool v) =>
+      _settingsStore.update((s) => s.copyWith(removeFileOnDelete: v));
   Future<void> setKeepScreenOn(bool v) =>
       _settingsStore.update((s) => s.copyWith(keepScreenOn: v));
   Future<void> setLyricsKeepScreenOn(bool v) =>
@@ -659,6 +666,25 @@ extension SettingsNotifierMethods on SettingsNotifier {
 
   Future<void> setCustomBackground(CustomBackground v) =>
       _settingsStore.update((s) => s.copyWith(customBackground: v));
+
+  /// 壁纸文件已不存在（缓存淘汰/手动删除/外部存储卸载）时清掉失效引用。
+  /// 不清的话背景层每帧都会用同一个不存在的路径构造 ImageProvider，
+  /// 解码失败 → FlutterError.onError → FATAL 日志风暴，同时页面永远
+  /// 停在「有壁纸但画不出来」的半透明观感上。清空后回落默认背景。
+  Future<void> dropMissingWallpaper(String path) {
+    if (path.isEmpty) return Future<void>.value();
+    final cb = _settingsStore.current.customBackground;
+    if (cb.imagePath != path) return Future<void>.value();
+    return _settingsStore.update(
+      (s) => s.copyWith(
+        customBackground: s.customBackground.copyWith(
+          enabled: false,
+          imagePath: '',
+          motionVideoPath: '',
+        ),
+      ),
+    );
+  }
 
   Future<void> saveAll(AppSettings next) => _save(next);
 }

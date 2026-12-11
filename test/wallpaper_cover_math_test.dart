@@ -68,4 +68,31 @@ void main() {
       expect(box.height, greaterThanOrEqualTo(2340));
     });
   });
+
+  group('壁纸缺失登记（缺失文件不再构造 ImageProvider）', () {
+    const missing =
+        '/data/user/0/com.xianyumusic.app/app_flutter/XianYuWallpapers/'
+        'wallpaper_5_壁纸.jpg';
+
+    test('未登记路径不判缺失', () {
+      expect(WallpaperMediaAspect.knownMissing(missing), isFalse);
+      expect(
+        WallpaperMediaAspect.knownMissing('/nonexistent/never_probed.jpg'),
+        isFalse,
+      );
+    });
+
+    test('登记后判定缺失（TTL 窗口内不再重试解码）', () {
+      WallpaperMediaAspect.markMissing(missing);
+      expect(WallpaperMediaAspect.knownMissing(missing), isTrue);
+      // 重复登记幂等，不抛错
+      WallpaperMediaAspect.markMissing(missing);
+      expect(WallpaperMediaAspect.knownMissing(missing), isTrue);
+    });
+
+    test('空路径登记为无操作', () {
+      WallpaperMediaAspect.markMissing('');
+      expect(WallpaperMediaAspect.knownMissing(''), isFalse);
+    });
+  });
 }

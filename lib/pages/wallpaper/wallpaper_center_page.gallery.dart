@@ -352,9 +352,7 @@ class _WallpaperPreviewPageState extends ConsumerState<_WallpaperPreviewPage> {
         ? ((widget.wallpaper['videoUrl'] as String?) ?? '')
         : ((widget.wallpaper['imageUrl'] as String?) ?? '');
     if (url.isEmpty) throw Exception(tr('壁纸地址无效'));
-    final docs = await getApplicationDocumentsDirectory();
-    final dir = Directory(p.join(docs.path, 'XianYuWallpapers'));
-    if (!dir.existsSync()) dir.createSync(recursive: true);
+    final dir = await MediaAssets.wallpaperDir();
     final id = widget.wallpaper['id'];
     final sha = (widget.wallpaper['videoSha256'] as String?) ?? '';
     final ext = isVideo ? 'mp4' : 'jpg';
@@ -390,7 +388,7 @@ class _WallpaperPreviewPageState extends ConsumerState<_WallpaperPreviewPage> {
     await file.writeAsBytes(bytes);
     if (!silent) {
       await _recordDownload(widget.wallpaper, file.path);
-      await _evictWallpaperCache(dir);
+      await _evictWallpaperCache(dir, keepPath: file.path);
       _downloadsRevision.value++;
       setState(() => _localPath = file.path);
       if (_isVideo) await _initPreviewVideo();
@@ -401,9 +399,7 @@ class _WallpaperPreviewPageState extends ConsumerState<_WallpaperPreviewPage> {
   /// 确保视频壁纸的静帧封面在本地，供编辑器内切换「展示图片」；失败不阻塞
   Future<String?> _ensurePosterLocal() async {
     try {
-      final docs = await getApplicationDocumentsDirectory();
-      final dir = Directory(p.join(docs.path, 'XianYuWallpapers'));
-      if (!dir.existsSync()) dir.createSync(recursive: true);
+      final dir = await MediaAssets.wallpaperDir();
       final id = widget.wallpaper['id'];
       final posterFile = File(p.join(dir.path, 'wallpaper_${id}_poster.jpg'));
       if (posterFile.existsSync() && posterFile.lengthSync() > 0) {
@@ -431,17 +427,65 @@ class _WallpaperPreviewPageState extends ConsumerState<_WallpaperPreviewPage> {
 
   static const _cacheLimitBytes = 300 * 1024 * 1024;
 
-  Future<void> _evictWallpaperCache(Directory dir) async {
+  /// 受保护的壁纸路径：正被引用的（全局背景 / 主题包页面壁纸）、下载记录
+  /// 里登记的、以及刚写入的文件，一律不能当「缓存」淘汰。
+  ///
+  /// `XianYuWallpapers/` 语义上已是市场壁纸的资产库，不是可随手清空的缓存：
+  /// 删掉受保护文件 = 用户「我的下载」里点开就报「本地文件已不存在」，
+  /// 正在用的背景还会触发 PathNotFoundException。
+  Set<String> _appliedWallpaperPaths() {
+    final out = <String>{};
+    final cb = ref.read(settingsProvider).valueOrNull?.customBackground;
+    if (cb != null) {
+      if (cb.imagePath.isNotEmpty) out.add(cb.imagePath);
+      if (cb.motionVideoPath.isNotEmpty) out.add(cb.motionVideoPath);
+    }
+    final active = ref.read(themeLibraryProvider).active;
+    final pages = active?.wallpapers;
+    if (pages != null) {
+      for (final PageWallpaper wp in pages.values) {
+        if (wp.ref.isNotEmpty) out.add(wp.ref);
+      }
+    }
+    return out;
+  }
+
+  /// 下载记录里登记的本地文件同样视为已入库资产
+  Future<Set<String>> _protectedWallpaperPaths({String? keepPath}) async {
+    final keep = _appliedWallpaperPaths();
+    if (keepPath != null && keepPath.isNotEmpty) keep.add(keepPath);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString('xianyu_downloaded_wallpapers_v1');
+      if (raw != null) {
+        final list = jsonDecode(raw);
+        if (list is List) {
+          for (final item in list) {
+            if (item is! Map) continue;
+            final lp = item['localPath'];
+            if (lp is String && lp.isNotEmpty) keep.add(lp);
+          }
+        }
+      }
+    } catch (e) {
+      AppLog.debug('wallpaper', '读取下载记录失败: $e');
+    }
+    return keep;
+  }
+
+  Future<void> _evictWallpaperCache(Directory dir, {String? keepPath}) async {
     try {
       final files = dir.listSync().whereType<File>().toList();
       var total = files.fold<int>(0, (s, f) => s + _fileSize(f));
       if (total <= _cacheLimitBytes) return;
+      final keep = await _protectedWallpaperPaths(keepPath: keepPath);
       final active = _localPath;
       files.sort(
         (a, b) => a.statSync().modified.compareTo(b.statSync().modified),
       );
       for (final f in files) {
         if (f.path == active) continue;
+        if (keep.contains(f.path)) continue;
         final s = _fileSize(f);
         try {
           await f.delete();

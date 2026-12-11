@@ -22,6 +22,31 @@ class WallpaperMediaAspect {
 
   static final Map<String, Size> _cache = <String, Size>{};
   static final Set<String> _failed = <String>{};
+
+  /// 已知缺失的壁纸路径 → 首次判定时间。
+  /// 命中后短时间内不再构造 ImageProvider：文件被缓存淘汰/手动删除后，
+  /// 每个 build 都会重试解码同一个不存在的文件，PathNotFoundException
+  /// 经 FlutterError.onError 记成 FATAL。留 30 秒窗口，文件被重新写入
+  /// （用户重新下载同名壁纸）后仍能自动恢复显示。
+  static final Map<String, DateTime> _missing = <String, DateTime>{};
+  static const _missingTtl = Duration(seconds: 30);
+
+  static bool knownMissing(String path) {
+    final at = _missing[path];
+    if (at == null) return false;
+    if (DateTime.now().difference(at) < _missingTtl) return true;
+    // 窗口过期：解除标记，允许重新探测（文件可能已被重新写入）
+    _missing.remove(path);
+    _failed.remove(path);
+    return false;
+  }
+
+  static void markMissing(String path) {
+    if (path.isEmpty) return;
+    _missing[path] = DateTime.now();
+    _failed.add(path);
+  }
+
   static final Map<String, Set<VoidCallback>> _pending =
       <String, Set<VoidCallback>>{};
 
@@ -43,7 +68,7 @@ class WallpaperMediaAspect {
   static void _startProbe(String path) {
     final file = File(path);
     if (!file.existsSync()) {
-      _failed.add(path);
+      markMissing(path);
       _finishProbe(path);
       return;
     }
@@ -360,6 +385,22 @@ class _CustomBackgroundLayerState extends ConsumerState<CustomBackgroundLayer>
     return _render(cb);
   }
 
+  /// 壁纸文件存在性判定（带短时缓存）：缺失即登记并触发一次设置自愈，
+  /// 避免每帧同步 stat，也避免反复用坏路径构造 ImageProvider。
+  bool _wallpaperMissing(String path) {
+    if (path.isEmpty) return true;
+    if (WallpaperMediaAspect.knownMissing(path)) return true;
+    if (File(path).existsSync()) return false;
+    WallpaperMediaAspect.markMissing(path);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      unawaited(
+        ref.read(settingsProvider.notifier).dropMissingWallpaper(path),
+      );
+    });
+    return true;
+  }
+
   Widget _render(CustomBackground cb) {
     final file = File(cb.imagePath);
     final hasMedia = file.path.isNotEmpty;
@@ -372,6 +413,11 @@ class _CustomBackgroundLayerState extends ConsumerState<CustomBackgroundLayer>
     final video = _videoController;
     final videoReady = isVideo && _videoReady && video != null;
     final blurSig = cb.blur * 0.6;
+    // 壁纸文件可能已被缓存淘汰/手动删除：直接构造 Image.file 会让
+    // ImageProvider 异步解码失败并经 FlutterError.onError 记成 FATAL，
+    // 且每次重建都重试。缺失时跳过整个媒体层（露出页面底色），
+    // 并把设置里的失效引用清掉，彻底停止重试。
+    final mediaMissing = hasMedia && _wallpaperMissing(file.path);
     return LayoutBuilder(
       builder: (context, constraints) {
         final w = constraints.maxWidth;
@@ -403,7 +449,7 @@ class _CustomBackgroundLayerState extends ConsumerState<CustomBackgroundLayer>
             child: Stack(
               fit: StackFit.expand,
               children: [
-                if (hasMedia)
+                if (hasMedia && !mediaMissing)
                   ClipRect(
                     child: !isVideo
                         ? _buildImageLayer(

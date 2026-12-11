@@ -250,6 +250,59 @@ class SafEngine(private val context: Context) {
     }
 
     /**
+     * 删除 tree 下某个 document（SAF 授权目录内的真实文件）。
+     *
+     * 曲库「彻底删除」用：SAF 授权只给到目录树，路径是 `content://` 形态，
+     * 不能用 File.delete，必须经 DocumentsContract 由文档提供器代为删除。
+     * 返回 false 表示提供器拒绝（只读授权、目录被移除、文件已不存在等），
+     * 调用方据此回退到「移入回收站」或提示用户用系统文件管理器。
+     */
+    fun deleteTreeDoc(treeUriStr: String, docId: String): Boolean {
+        val treeUri = Uri.parse(treeUriStr)
+        val docUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, docId)
+        return try {
+            DocumentsContract.deleteDocument(resolver, docUri)
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    /**
+     * 把一批真实路径映射成 MediaStore 的 content URI（供系统级删除确认框用）。
+     *
+     * 只返回在媒体库里能查到的条目：未被索引的文件（新拷贝、非常规目录）
+     * 交给调用方按普通文件处理。API 30+ 的 `MediaStore.createDeleteRequest`
+     * 需要的就是这些 URI。
+     */
+    fun mediaStoreUrisFor(paths: List<String>): List<Uri> {
+        if (paths.isEmpty()) return emptyList()
+        val collection = MediaStore.Files.getContentUri("external")
+        val out = ArrayList<Uri>(paths.size)
+        for (path in paths) {
+            if (path.isBlank()) continue
+            try {
+                resolver.query(
+                    collection,
+                    arrayOf(MediaStore.Files.FileColumns._ID),
+                    "${MediaStore.Files.FileColumns.DATA} = ?",
+                    arrayOf(path),
+                    null,
+                )?.use { c ->
+                    if (c.moveToFirst()) {
+                        out.add(
+                            android.content.ContentUris.withAppendedId(
+                                collection, c.getLong(0))
+                        )
+                    }
+                }
+            } catch (_: Exception) {
+                // 单条查询失败不影响其余条目
+            }
+        }
+        return out
+    }
+
+    /**
      * 把 tree 下某个 document 的内容流式复制到应用内部临时目录，返回真实文件路径。
      *
      * just_audio 无法可靠播放 `content://` 树文档 URI，故播放时将文件物化为

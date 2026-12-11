@@ -13,6 +13,9 @@ import '../../src/core/settings.dart';
 import '../../src/cloud/cloud_registry.dart';
 import '../../src/favorites/favorites_provider.dart';
 import '../../src/library/library_provider.dart';
+import '../../src/library/saf_channel.dart';
+import '../../src/library/song_removal.dart';
+import '../../src/navigation/routes.dart' show coverPageRoute;
 import '../../src/navigation/shell.dart';
 import '../../src/responsive/landscape.dart';
 import '../../src/player/player_provider.dart';
@@ -27,10 +30,13 @@ import '../../src/widgets/app_toast.dart';
 import '../../src/widgets/batch_action_bar.dart';
 import '../../src/widgets/sheet_dialog.dart';
 import '../../src/widgets/song_list_view.dart';
+import '../../src/widgets/song_removal_sheet.dart';
 import '../../src/widgets/letter_index_song_list.dart';
 import '../../src/widgets/sort_dropdown.dart';
 import '../download/download_page.dart';
 import 'song_list_page.dart';
+import 'hidden_songs_page.dart';
+import 'trash_page.dart';
 import '../../src/i18n/i18n.dart';
 
 class LibraryPage extends ConsumerStatefulWidget {
@@ -883,6 +889,115 @@ class _AllSongsTab extends ConsumerStatefulWidget {
 }
 
 class _AllSongsTabState extends ConsumerState<_AllSongsTab> {
+  /// 从曲库移除（长按单曲 / 批量栏共用）。
+  /// 三段式：仅出库（默认，可恢复）、移入回收站（可恢复）、彻底删除
+  /// （需设置开关 + 二次确认，Android 11+ 还有系统确认框）。
+  Future<void> _removeSongs(List<Song> target) async {
+    if (target.isEmpty) return;
+    final hasSaf = target.any((s) => SafChannel.isSafPath(s.path));
+    final hasReal = target.any((s) => !SafChannel.isSafPath(s.path));
+    final mode = await chooseSongRemovalMode(
+      context,
+      ref,
+      count: target.length,
+      hasSaf: hasSaf,
+      hasRealFile: hasReal,
+    );
+    if (mode == null || !mounted) return;
+    final outcome = await ref.read(songRemovalProvider).apply(target, mode);
+    if (!mounted) return;
+    widget.batch.exit();
+    _notifyRemoval(outcome);
+  }
+
+  void _notifyRemoval(SongRemovalOutcome outcome) {
+    final n = outcome.removed.length;
+    final failed = outcome.failed.length;
+    final base = switch (outcome.mode) {
+      SongRemovalMode.hideOnly => tr('已从曲库移除 {n} 首', {'n': n}),
+      SongRemovalMode.moveToTrash => tr('已移入回收站 {n} 首', {'n': n}),
+      SongRemovalMode.deleteFile => tr('已删除 {n} 首', {'n': n}),
+    };
+    final msg = failed > 0 ? '$base · ${tr('{n} 首失败', {'n': failed})}' : base;
+    final note = outcome.note;
+    showXianYuToast(context, note == null ? msg : '$msg\n$note');
+    // 彻底删除不可撤销，不给撤销入口（避免误导）；其余两档给 Snackbar 撤销
+    if (outcome.mode == SongRemovalMode.deleteFile) return;
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    messenger?.clearSnackBars();
+    messenger?.showSnackBar(
+      SnackBar(
+        content: Text(msg),
+        action: SnackBarAction(
+          label: tr('撤销'),
+          onPressed: () {
+            ref.read(songRemovalProvider).undo(outcome);
+          },
+        ),
+      ),
+    );
+  }
+
+  /// 曲库页「更多」：删除开关 + 已隐藏歌曲 + 回收站入口。
+  /// 删除开关默认关闭——不打开时移除流程里不会出现「彻底删除文件」。
+  Future<void> _showLibraryMore(BuildContext context) async {
+    var allow =
+        ref.read(settingsProvider).valueOrNull?.removeFileOnDelete ?? false;
+    await showSheetDialog<void>(
+      context,
+      (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) => SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SwitchListTile(
+                secondary: const Icon(Icons.delete_forever_outlined),
+                title: Text(tr('允许删除本地文件')),
+                subtitle: Text(tr('开启后，移除歌曲时可选择彻底删除文件（会再次确认）')),
+                value: allow,
+                onChanged: (v) async {
+                  setLocal(() => allow = v);
+                  await ref
+                      .read(settingsProvider.notifier)
+                      .setRemoveFileOnDelete(v);
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.visibility_off_outlined),
+                title: Text(tr('已隐藏的歌曲')),
+                subtitle: Text(tr('从曲库移除但文件仍保留的条目')),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  Navigator.of(context).push(
+                    coverPageRoute<void>(
+                      context,
+                      (_) => const HiddenSongsPage(),
+                    ),
+                  );
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.delete_outline),
+                title: Text(tr('回收站')),
+                subtitle: Text(tr('移入回收站的歌曲文件，可恢复或永久删除')),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  Navigator.of(context).push(
+                    coverPageRoute<void>(
+                      context,
+                      (_) => const SongTrashPage(),
+                    ),
+                  );
+                },
+              ),
+              const SizedBox(height: 8),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Future<void> _batchPlay(List<Song> songs) async {
     final sel = songs
         .where((s) => widget.batch.selected.contains(s.path))
@@ -944,6 +1059,7 @@ class _AllSongsTabState extends ConsumerState<_AllSongsTab> {
                 enableScrollFabs: true,
                 batch: widget.batch,
                 padding: EdgeInsets.only(top: topPad, bottom: bottomPad),
+                onRemoveSong: (s) => _removeSongs([s]),
                 onPlay: (list, i) =>
                     ref.read(libraryProvider.notifier).playList(list, i),
                 onReorder: (oldIndex, newIndex) {
@@ -970,6 +1086,7 @@ class _AllSongsTabState extends ConsumerState<_AllSongsTab> {
                 enableScrollFabs: true,
                 batch: widget.batch,
                 padding: EdgeInsets.only(top: topPad, bottom: bottomPad),
+                onRemoveSong: (s) => _removeSongs([s]),
                 onPlay: (list, i) =>
                     ref.read(libraryProvider.notifier).playList(list, i),
               );
@@ -1070,6 +1187,11 @@ class _AllSongsTabState extends ConsumerState<_AllSongsTab> {
                               ? widget.batch.exit()
                               : widget.batch.enter(),
                         ),
+                        IconButton(
+                          icon: const Icon(Icons.more_vert, size: 22),
+                          tooltip: tr('更多'),
+                          onPressed: () => _showLibraryMore(context),
+                        ),
                       ],
                     ),
                   ),
@@ -1087,14 +1209,18 @@ class _AllSongsTabState extends ConsumerState<_AllSongsTab> {
                   showFavorite: true,
                   showPlaylist: true,
                   showDownload: false,
-                  showRemove: false,
+                  showRemove: true,
                   onSelectAll: () => widget.batch.toggleSelectAll({
                     for (final s in songs) s.path,
                   }),
                   onPlay: () => _batchPlay(songs),
                   onFavorite: () => _batchAddToFavorites(songs),
                   onPlaylist: () => _batchAddToPlaylist(songs),
-                  onRemove: () {},
+                  onRemove: () => _removeSongs(
+                    songs
+                        .where((s) => widget.batch.selected.contains(s.path))
+                        .toList(),
+                  ),
                   onDone: widget.batch.exit,
                 ),
               ),

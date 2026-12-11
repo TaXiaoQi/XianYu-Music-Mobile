@@ -4,11 +4,11 @@ import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/application_logger.dart';
 import '../core/app_http.dart';
+import '../core/media_assets.dart';
 import '../core/settings.dart';
 import 'theme_package.dart';
 
@@ -24,9 +24,24 @@ class ThemeAssetException implements Exception {
 }
 
 /// 壁纸资产落盘目录：{docs}/themes/{pkgId}/，随包删除一并清理。
-Future<Directory> _themeAssetDir(String pkgId) async {
-  final docs = await getApplicationDocumentsDirectory();
-  return Directory(p.join(docs.path, 'themes', pkgId)).create(recursive: true);
+/// 主题包和实体插件同等待遇：包内引用的资产一律复制进这里，外部原文件
+/// （桌面上的图片、聊天软件临时目录）删掉后主题仍然完整可用。
+Future<Directory> _themeAssetDir(String pkgId) => MediaAssets.themeDir(pkgId);
+
+/// 解析「已经是本地路径」的资产引用：
+/// `file:///…`、POSIX 绝对路径、Windows 盘符路径。
+/// 返回 null 表示不是本地路径（data:/http(s): 由各自分支处理）。
+String? _localPathOf(String ref) {
+  if (ref.startsWith('file://')) {
+    try {
+      return Uri.parse(ref).toFilePath();
+    } catch (_) {
+      return null;
+    }
+  }
+  if (ref.startsWith('/')) return ref;
+  if (RegExp(r'^[A-Za-z]:[\\/]').hasMatch(ref)) return ref;
+  return null;
 }
 
 Uint8List? _decodeDataUrl(String dataUrl) {
@@ -214,6 +229,22 @@ class ThemeLibraryNotifier extends StateNotifier<ThemeLibraryState> {
         localPath = p.join(dir.path, 'wall_$page.${_sniffImageExt(bytes)}');
         await File(localPath).writeAsBytes(bytes, flush: true);
       } else {
+        // 本地路径（编辑器直接引用桌面/相册文件）：复制进包资产目录，
+        // 原文件被删除/移动后主题仍然可用
+        final source = _localPathOf(ref);
+        if (source == null) continue;
+        final adopted = await MediaAssets.adoptThemeFile(
+          source,
+          pkgId: pkg.id,
+          stem: 'wall_$page',
+        );
+        if (adopted == null) {
+          // 源文件已不可用：保留原 ref，渲染层按缺图回落，不阻断导入
+          AppLog.warn('theme', '页面壁纸源文件不可用: $page $source');
+          continue;
+        }
+        wp['ref'] = adopted;
+        changed = true;
         continue;
       }
       wp['ref'] = localPath;
@@ -261,6 +292,20 @@ class ThemeLibraryNotifier extends StateNotifier<ThemeLibraryState> {
           localPath = p.join(dir.path, '${prefix}_$key.${_sniffImageExt(bytes)}');
           await File(localPath).writeAsBytes(bytes, flush: true);
         } else {
+          // 本地路径：复制进包资产目录（与页面壁纸同口径）
+          final source = _localPathOf(ref);
+          if (source == null) continue;
+          final adopted = await MediaAssets.adoptThemeFile(
+            source,
+            pkgId: pkg.id,
+            stem: '${prefix}_$key',
+          );
+          if (adopted == null) {
+            AppLog.warn('theme', '主题资产源文件不可用: $slot.$key $source');
+            continue;
+          }
+          map[key] = adopted;
+          changed = true;
           continue;
         }
         map[key] = localPath;
@@ -283,13 +328,14 @@ class ThemeLibraryNotifier extends StateNotifier<ThemeLibraryState> {
     if (wasActive) {
       await _restorePrevSettings();
     }
-    // 清理该包落盘的壁纸资产目录；失败不阻断（目录可能已不存在）。
+    // 清理该包落盘的资产目录；失败不阻断（目录可能已不存在）。
+    // 目录名必须走 MediaAssets.safeSegment，与写入时保持一致，否则
+    // 含空格/斜杠的包 id 会留下删不掉的资产副本。
     try {
-      final docs = await getApplicationDocumentsDirectory();
-      final dir = Directory(p.join(docs.path, 'themes', id));
+      final dir = await MediaAssets.themeDir(id);
       if (dir.existsSync()) await dir.delete(recursive: true);
     } catch (e) {
-      AppLog.debug('theme', '清理主题壁纸资产目录失败: $e');
+      AppLog.debug('theme', '清理主题资产目录失败: $e');
     }
   }
 

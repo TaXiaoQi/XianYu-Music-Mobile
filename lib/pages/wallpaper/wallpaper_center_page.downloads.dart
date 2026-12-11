@@ -1,15 +1,15 @@
 part of 'wallpaper_center_page.dart';
 
-class _MyDownloadsTab extends StatefulWidget {
+class _MyDownloadsTab extends ConsumerStatefulWidget {
   const _MyDownloadsTab({this.topInset = 0});
 
   final double topInset;
 
   @override
-  State<_MyDownloadsTab> createState() => _MyDownloadsTabState();
+  ConsumerState<_MyDownloadsTab> createState() => _MyDownloadsTabState();
 }
 
-class _MyDownloadsTabState extends State<_MyDownloadsTab>
+class _MyDownloadsTabState extends ConsumerState<_MyDownloadsTab>
     with AutomaticKeepAliveClientMixin {
   List<Map<String, dynamic>> _downloads = [];
 
@@ -45,6 +45,9 @@ class _MyDownloadsTabState extends State<_MyDownloadsTab>
     } catch (e) { AppLog.warn('wallpaper', '读取下载列表失败: $e'); }
   }
 
+  /// 删除下载记录：同时删掉数据目录里的副本。
+  /// 若这份副本正被用作背景，必须顺手清掉设置里的引用——否则背景层会
+  /// 一直指向已删除的文件（观感回落空背景 + PathNotFound 日志）。
   Future<void> _remove(int index) async {
     final list = [..._downloads];
     final removed = list.removeAt(index);
@@ -57,8 +60,21 @@ class _MyDownloadsTabState extends State<_MyDownloadsTab>
       );
       final localPath = removed['localPath'] as String?;
       if (localPath != null && localPath.isNotEmpty) {
+        final applied =
+            ref.read(settingsProvider).valueOrNull?.customBackground;
+        final inUse = applied != null &&
+            (applied.imagePath == localPath ||
+                applied.motionVideoPath == localPath);
         final f = File(localPath);
         if (await f.exists()) await f.delete();
+        if (inUse) {
+          await ref
+              .read(settingsProvider.notifier)
+              .setCustomBackground(CustomBackground.none);
+          if (mounted) {
+            showXianYuToast(context, tr('该壁纸正在使用，已恢复默认背景'));
+          }
+        }
       }
     } catch (e) { AppLog.warn('wallpaper', '删除下载记录失败: $e'); }
   }
