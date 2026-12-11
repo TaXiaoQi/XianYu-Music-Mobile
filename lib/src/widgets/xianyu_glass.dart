@@ -8,6 +8,9 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 
 import '../core/application_logger.dart';
+// 顶层水滴下沉机制：纹理类型与底栏通道来自液态水滴效果库
+import 'package:liquid_droplet_glass/liquid_droplet_glass.dart'
+    show DropletTexture, bottomBarDropletChannel;
 import 'blur_budget.dart';
 import 'chrome_glass_frame.dart';
 import 'squircle.dart';
@@ -19,33 +22,20 @@ part 'xianyu_glass.rim.dart';
 typedef BackingOverlayCallback =
     void Function(PaintingContext context, Offset offset);
 
-/// 栏内容捕获纹理：底栏液态期间低频 toImage tabRow（图标+文字的
-/// RepaintBoundary）产物。喂给底栏玻璃 shader 采样器 1 —— Xianyu
-/// combinedBackdrop（materialBackdrop + tabsBackdrop 回放）的 Flutter
-/// 等价物：嵌套 backdrop 采不到栏面图标，水滴透镜折射「整个底部栏」
-/// 必须显式喂纹理。
-class NavDropletTabTexture {
-  const NavDropletTabTexture({required this.image, required this.rect});
+/// 栏内容捕获纹理（旧名兼容）：实现已下沉液态水滴效果库的
+/// DropletTexture——底栏/顶栏水滴共用（底栏液态期间低频 toImage
+/// tabRow 喂透镜采样器 1，Xianyu tabsBackdrop 等价物）
+typedef NavDropletTabTexture = DropletTexture;
 
-  /// tabRow 捕获图（pixelRatio = 视图 dpr，透明底、预乘 alpha）
-  final ui.Image image;
+/// 底栏通道纹理槽（旧名兼容）：库内 bottomBarDropletChannel 的
+/// 栏内容纹理，顶层 DropletOverlayHost 消费渲染
+final navDropletTabTexture = bottomBarDropletChannel.barTexture;
 
-  /// 捕获区域（逻辑屏幕坐标，与 NavDropletSnapshot.rect 同一坐标系）
-  final Rect rect;
-}
-
-final ValueNotifier<NavDropletTabTexture?> navDropletTabTexture = ValueNotifier(
-  null,
-);
-
-/// 页面原始内容捕获纹理：app 内容（背景色+页面，不含 chrome/玻璃效果）
-/// 的 RepaintBoundary toImageSync 产物。液态水滴按压期间逐帧更新，喂
-/// 底栏水滴透镜 shader 采样器 2 —— Xianyu materialBackdrop 等价物：
-/// 透镜直接折射原始页面内容，不再折射毛玻璃合成结果。null=未捕获
+/// 页面原始内容捕获纹理槽（旧名兼容）：app 内容（背景色+页面，不含
+/// chrome/玻璃效果）的 RepaintBoundary toImageSync 产物，喂底栏水滴
+/// 透镜采样器 2 —— Xianyu materialBackdrop 等价物。null=未捕获
 ///（uPageOn=0，shader 退回玻璃面分支）
-final ValueNotifier<NavDropletTabTexture?> navDropletPageTexture = ValueNotifier(
-  null,
-);
+final navDropletPageTexture = bottomBarDropletChannel.pageTexture;
 
 /// ImageFilter.shader 的引擎校验（ReusableFragmentShader::ValidateImageFilter）
 /// 要求索引 ≥1 的采样器在创建滤镜前已绑定（索引 0 由引擎绑 backdrop 输入）。

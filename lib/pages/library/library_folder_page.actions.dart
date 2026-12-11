@@ -270,8 +270,9 @@ extension _LibraryFolderPageActions on _LibraryFolderPageState {
         duration: const Duration(seconds: 2),
       );
     } catch (e) {
+      AppLog.warn('library', '一键扫描失败: $e');
       if (!mounted) return;
-      showXianYuToast(context, tr('扫描失败：{e}', {'e': e}));
+      showXianYuToast(context, tr('扫描失败：{e}', {'e': e}), duration: const Duration(seconds: 4));
     } finally {
       if (mounted) setState(() => _scanning = false);
     }

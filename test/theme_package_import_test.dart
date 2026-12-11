@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -44,8 +45,26 @@ String pkgJson({
       'payload': payload,
     });
 
-void main() {
+void main() async {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  // 主题导入/就绪链路会触达文档目录（data URL 图标/壁纸落盘物化、资产目录
+  // 清理），而 path_provider_windows 走 FFI 不经方法通道，须 mock 平台接口
+  // 本身。壁纸组各自装 mock，这里给其余组装全局兜底。
+  final docsDir = await Directory.systemTemp.createTemp('xianyu_theme_test');
+  final savedProvider = PathProviderPlatform.instance;
+  PathProviderPlatform.instance = _DocsDirMock(docsDir.path);
+  // 导入会把 http(s) 图标/贴纸下载落盘（62d5a0d0），flutter_test 默认把所有
+  // HTTP 拦截为 400 → 导入直接失败。换伪造客户端：任意 URL 返回 200 + 1x1 PNG。
+  // 注：本 SDK 的 HttpOverrides 无 public getter，还原时置 null 即可。
+  HttpOverrides.global = _FakeHttpOverrides();
+  tearDownAll(() async {
+    PathProviderPlatform.instance = savedProvider;
+    HttpOverrides.global = null;
+    if (await docsDir.exists()) {
+      await docsDir.delete(recursive: true);
+    }
+  });
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
@@ -218,8 +237,10 @@ void main() {
       expect(settings.themeMode, ThemeModePreference.dark);
 
       final lib = c.read(themeLibraryProvider);
-      expect(lib.themeIcon('nav.home'), 'https://example.com/a.png');
-      expect(lib.themeSticker('recognize.deco'), 'https://example.com/b.png');
+      expect(lib.themeIcon('nav.home'), endsWith('icon_nav.home.png'),
+          reason: 'http(s) 图标导入时已下载落盘');
+      expect(lib.themeSticker('recognize.deco'),
+          endsWith('sticker_recognize.deco.png'));
       expect(lib.themeSurface('home.stat')!.color, 0xFF7C4DFF);
       expect(lib.themeIcon('未设置的槽'), isNull);
     });
@@ -251,7 +272,8 @@ void main() {
       final lib = second.read(themeLibraryProvider);
       expect(lib.packages, hasLength(1));
       expect(lib.activeId, pkg.id);
-      expect(lib.themeIcon('nav.home'), 'https://example.com/a.png');
+      expect(lib.themeIcon('nav.home'), endsWith('icon_nav.home.png'),
+          reason: '落盘后的本地路径随 prefs 持久化');
     });
 
     test('删除已激活的包：列表移除且激活状态回落为空', () async {
@@ -731,4 +753,85 @@ class _DocsDirMock extends PathProviderPlatform {
 
   @override
   Future<String?> getApplicationDocumentsPath() async => docsPath;
+}
+
+/// 任意 URL 返回 200 + 1x1 PNG 的 HTTP 替身：主题导入会把 http(s) 图标/
+/// 贴纸下载落盘，flutter_test 默认拦截所有请求为 400 导致导入直接失败。
+/// appGet 经共享 HttpClient（模块级懒初始化），构造时读取 HttpOverrides.global。
+class _FakeHttpOverrides extends HttpOverrides {
+  @override
+  HttpClient createHttpClient(SecurityContext? context) => _FakeHttpClient();
+}
+
+class _FakeHttpClient implements HttpClient {
+  @override
+  Future<HttpClientRequest> openUrl(String method, Uri url) async =>
+      _FakeRequest();
+
+  @override
+  set connectionTimeout(Duration? timeout) {}
+
+  @override
+  set autoUncompress(bool value) {}
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => null;
+}
+
+class _FakeRequest implements HttpClientRequest {
+  @override
+  final HttpHeaders headers = _FakeHeaders();
+
+  @override
+  bool followRedirects = true;
+
+  @override
+  int maxRedirects = 5;
+
+  @override
+  void add(List<int> data) {}
+
+  @override
+  Future<HttpClientResponse> close() async => _FakeResponse();
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => null;
+}
+
+class _FakeResponse extends Stream<List<int>> implements HttpClientResponse {
+  /// 1x1 PNG（与壁纸组 pngB64 同源），魔数嗅探落盘为 .png
+  static final List<int> _png = base64Decode(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==');
+
+  @override
+  int get statusCode => 200;
+
+  @override
+  final HttpHeaders headers = _FakeHeaders();
+
+  @override
+  StreamSubscription<List<int>> listen(void Function(List<int> event)? onData,
+      {Function? onError,
+      void Function()? onDone,
+      bool? cancelOnError = false}) {
+    return Stream<List<int>>.value(_png).listen(onData,
+        onDone: onDone, onError: onError, cancelOnError: cancelOnError);
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => null;
+}
+
+class _FakeHeaders implements HttpHeaders {
+  @override
+  void set(String name, Object value, {bool preserveHeaderCase = false}) {}
+
+  @override
+  List<String>? operator [](String name) => null;
+
+  @override
+  String? value(String name) => null;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => null;
 }

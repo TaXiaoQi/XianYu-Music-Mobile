@@ -21,10 +21,59 @@ class SettingsSyncService {
 
   // ==================== 设置同步 ====================
 
+  /// 公共层：canonical 字段逐字段 LWW（settings_common.json）。
+  /// 云端较新字段落地本地，本端较新字段与云端缺失字段随合并视图上传。
+  Future<void> _syncCommonSettings() async {
+    final local = await _ref.read(settingsProvider.future);
+    final localTs = await readCommonSectionTs();
+    final (snap, at, _) = await _api.downloadSettingsCrossPlatform();
+    final now = DateTime.now().millisecondsSinceEpoch;
+
+    Map<String, dynamic> cloudPayload = const {};
+    Map<String, int> cloudTs = {};
+    if (snap != null && snap.isNotEmpty) {
+      cloudPayload = Map<String, dynamic>.from(snap)
+        ..remove('__sectionTs__');
+      final table = sanitizeSectionTs(snap['__sectionTs__']);
+      cloudTs = {
+        for (final k in kCommonSettingKeys)
+          k: table?[k] ?? at?.millisecondsSinceEpoch ?? 0,
+      };
+    }
+
+    var merged = local;
+    final uploadTs = Map<String, int>.from(localTs);
+    final uploadPayload = <String, dynamic>{};
+    for (final key in kCommonSettingKeys) {
+      final cts = cloudTs[key] ?? 0;
+      final lts = localTs[key] ?? 0;
+      final cloudHas = cloudPayload.containsKey(key);
+      if (cts > lts && cloudHas) {
+        merged = applyCommonSettings(merged, {key: cloudPayload[key]});
+        uploadTs[key] = cts;
+      } else {
+        uploadTs[key] = lts;
+        if (lts > cts || !cloudHas) {
+          // 本端较新，或云端缺失该字段（公共层首次入网）：推本端值
+          uploadPayload[key] = commonSettingsToSyncMap(merged)[key];
+          if (lts <= 0) uploadTs[key] = now;
+        }
+      }
+    }
+
+    if (!identical(merged, local)) {
+      await _ref.read(settingsProvider.notifier).saveAll(merged);
+    }
+    await writeCommonSectionTs(uploadTs);
+    if (uploadPayload.isEmpty) return;
+    await _api.uploadCommonSettings(uploadPayload, sectionTs: uploadTs);
+  }
+
   /// 对称双向同步（自动同步/手动上传入口）：先下载云端再做分节 LWW 决策，
   /// 对齐桌面端 uploadSettingsOnly。下载失败必须中止——不能当作「云端无数据」
-  /// 把本地全量推上去覆盖云端。
+  /// 把本地全量推上去覆盖云端。先走公共层（可能更新本地设置），再走平台层。
   Future<void> upload() async {
+    await _syncCommonSettings();
     _lens.item = _lens.item.copyWith(syncing: true, errors: []);
     try {
       final local = _ref.read(settingsProvider).valueOrNull;
@@ -138,6 +187,12 @@ class SettingsSyncService {
 
   Future<void> download() async {
     _lens.item = _lens.item.copyWith(syncing: true, errors: []);
+    // 公共层先行（逐字段 LWW 自带上传侧，失败不阻断平台层下载）
+    try {
+      await _syncCommonSettings();
+    } catch (e) {
+      AppLog.warn('sync', '公共设置同步失败: $e');
+    }
     try {
       final (cloud, cloudAt, cloudSectionTs) =
           await _api.downloadSettingsCrossPlatform();
@@ -184,6 +239,12 @@ class SettingsSyncService {
 
   Future<void> sync(BuildContext context) async {
     _lens.item = _lens.item.copyWith(syncing: true, errors: []);
+    // 公共层先行静默 LWW（失败不阻断平台层冲突流程）
+    try {
+      await _syncCommonSettings();
+    } catch (e) {
+      AppLog.warn('sync', '公共设置同步失败: $e');
+    }
     try {
       final local = _ref.read(settingsProvider).valueOrNull;
       if (local == null) {
@@ -301,8 +362,8 @@ class SettingsSyncService {
   }
 }
 
-/// 对比本地与云端设置，返回不一致项的中文名列表（用于冲突弹窗展示具体冲突）。
-/// 与 [areSettingsEqual] 同规则：云端缺失的字段不算冲突。
+/// 对比本地与云端（平台层）设置，返回不一致项的中文名列表（用于冲突弹窗
+/// 展示具体冲突）。与 [areSettingsEqual] 同规则：云端缺失的字段不算冲突。
 List<String> diffSyncedSettingsLabels(
     AppSettings local, Map<String, dynamic> cloud) {
   const labels = {
@@ -321,13 +382,22 @@ List<String> diffSyncedSettingsLabels(
     'downloadQuality': '下载音质',
     'downloadLyrics': '下载歌词',
     'organizeRule': '整理规则',
+    'crossfadeEnabled': '曲间淡入淡出',
+    'crossfadeSeconds': '淡入淡出时长',
+    'skipSilenceEnabled': '跳过静音',
+    'skipSilenceThresholdDb': '跳过静音阈值',
+    'skipSilenceKeepMs': '跳过静音保留时长',
+    'sharePlaybackFailureBehavior': '分享链接播放失败行为',
+    'mobileExtras': '移动端扩展设置',
   };
   final localMap = settingsToSyncMap(local);
   final m = normalizeCloudSettingsMap(cloud);
   final out = <String>[];
+  bool sameValue(Object? x, Object? y) =>
+      x is Map && y is Map ? jsonEncode(x) == jsonEncode(y) : x == y;
   for (final e in localMap.entries) {
     final cv = m[e.key];
-    if (cv == null || cv == e.value) continue;
+    if (cv == null || sameValue(cv, e.value)) continue;
     out.add(labels[e.key] ?? e.key);
   }
   return out;

@@ -422,18 +422,17 @@ class _PlaylistSongsState extends ConsumerState<_PlaylistSongs> {
     widget.batch.exit();
   }
 
-  Future<void> _confirmBatchRemove(List<ImportedSong> songs) async {
-    final sel = _selected(songs);
-    if (sel.isEmpty) return;
+  /// 从歌单移除（多选批量与长按单首共用）：同步歌单先解析删除 scope
+  /// （云端/本地双删语义），本地歌单弹确认框后逐首删除。
+  /// 返回是否实际执行了移除（取消/无选中返回 false）。
+  Future<bool> _removeFromPlaylist(List<ImportedSong> sel) async {
+    if (sel.isEmpty) return false;
     final loggedIn =
         (ref.read(accountApiProvider).ciyuanxiId ?? '').isNotEmpty;
     final synced =
         loggedIn && (widget.playlist.cloudId ?? '').isNotEmpty;
     if (synced) {
-      final removed = await removePlaylistSongsWithScope(
-          context, ref, widget.playlist, sel);
-      if (removed) widget.batch.exit();
-      return;
+      return removePlaylistSongsWithScope(context, ref, widget.playlist, sel);
     }
     final ok = await showPredictiveDialog<bool>(
       context: context,
@@ -452,11 +451,18 @@ class _PlaylistSongsState extends ConsumerState<_PlaylistSongs> {
         ],
       ),
     );
-    if (ok != true) return;
+    if (ok != true) return false;
     for (final s in sel) {
       await widget.manager.removeSong(widget.playlist.id, s.path);
     }
-    widget.batch.exit();
+    return true;
+  }
+
+  Future<void> _confirmBatchRemove(List<ImportedSong> songs) async {
+    final sel = _selected(songs);
+    if (sel.isEmpty) return;
+    final removed = await _removeFromPlaylist(sel);
+    if (removed) widget.batch.exit();
   }
 
   @override
@@ -658,6 +664,11 @@ class _PlaylistSongsState extends ConsumerState<_PlaylistSongs> {
                             context,
                             ref: ref,
                             item: _queueItemFromImported(song),
+                            // 长按菜单「移除」：与多选栏移除同流程
+                            // （同步歌单走 scope 解析，本地歌单确认后删除）
+                            onRemove: () {
+                              _removeFromPlaylist([song]);
+                            },
                           ),
                         ),
                         // 来源标与时长上下叠放（收藏页同款行尾）

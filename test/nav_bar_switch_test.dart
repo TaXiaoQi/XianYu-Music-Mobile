@@ -11,12 +11,12 @@ void main() {
   });
 
   group('navBarInsetProvider', () {
-    test('悬浮式返回 175，页面需自行避让', () async {
+    test('悬浮式返回 165，页面需自行避让', () async {
       final c = ProviderContainer();
       addTearDown(c.dispose);
       await c.read(settingsProvider.future);
       await c.read(settingsProvider.notifier).setFloatingNavBar(true);
-      expect(c.read(navBarInsetProvider), 175);
+      expect(c.read(navBarInsetProvider), 165);
     });
 
     test('固定式返回 82，仅为悬浮播放条留白', () async {

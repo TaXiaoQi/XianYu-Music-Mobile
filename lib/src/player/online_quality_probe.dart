@@ -104,6 +104,14 @@ class SongQualityProbe {
   bool _rateLimited = false;
   bool _seeded = false;
 
+  /// 最近活跃时刻（probe/seed 触碰）：注册表 TTL 清理依据——非在途且
+  /// 超时未用的探针废弃（桌面端 prune 同款）
+  DateTime _lastActivity = DateTime.now();
+
+  DateTime get lastActivityAt => _lastActivity;
+
+  void _touch() => _lastActivity = DateTime.now();
+
   void attachResolver(Future<ResolvedMediaUrl?> Function(String quality) resolve) {
     _resolveQuality = resolve;
   }
@@ -126,6 +134,7 @@ class SongQualityProbe {
       {Map<String, String>? headers, String? ekey, String? cek}) {
     if (_seeded || _done.isNotEmpty || _rateLimited || url.isEmpty) return;
     _seeded = true;
+    _touch();
     final result = QualityProbeResult(
       url: url,
       quality: quality,
@@ -201,6 +210,7 @@ class SongQualityProbe {
       if (DateTime.now().isBefore(failAt)) return Future.value(null);
       _failCooldownUntil.remove(quality);
     }
+    _touch();
 
     final future = _runInSlot(() async {
       if (_disposed) return null;
@@ -217,6 +227,9 @@ class SongQualityProbe {
         }
         return null;
       }
+      // 中止语义（桌面端 abort 同款）：探针已被废弃（切歌中止/TTL 清理）
+      // 时，在途插件请求完成后的结果一律丢弃，不污染已废弃实例
+      if (_disposed) return null;
       if (res == null || res.url.isEmpty) {
         lastFailureReason ??= '$quality: 无结果';
         return null;
@@ -226,6 +239,7 @@ class SongQualityProbe {
         lastFailureReason = '$quality: 直链预检不可播';
         return null;
       }
+      if (_disposed) return null;
       final actual = resolveActualQuality(res.quality ?? quality, res.url);
       _done.add(QualityProbeResult(
         url: res.url,
@@ -369,10 +383,16 @@ final class OnlineQualityProbeRegistry {
   final int maxConcurrency;
   final Map<String, SongQualityProbe> _registry = {};
 
+  /// 空闲探针 TTL：非在途且超时未用的探针在下次 ensure 时废弃
+  ///（桌面端 prune 同款；探针持解析结果直链，回收即省内存，过期后
+  /// 重访音质菜单会重新解析——10 分钟足够覆盖回听场景）
+  static const Duration _probeIdleTtl = Duration(minutes: 10);
+
   SongQualityProbe ensure(
     String songKey,
     Future<ResolvedMediaUrl?> Function(String q) resolve,
   ) {
+    _prune();
     final existing = _registry[songKey];
     if (existing != null) {
       if (existing.probing ||
@@ -407,6 +427,37 @@ final class OnlineQualityProbeRegistry {
   }
 
   SongQualityProbe? peek(String songKey) => _registry[songKey];
+
+  /// 切歌中止（桌面端 abort 同款语义）：保留 [currentKey] 的探针，废弃
+  /// 其余在途探针——排队任务立即丢弃、在途插件请求完成后结果同样丢弃
+  ///（probe 任务的 _disposed 守卫）。非在途探针（done 缓存）保留，回听
+  /// 直接命中；预缓存目标随 OnlinePrecache 下次 schedule 重新 ensure 重建
+  void abortOthers(String currentKey) {
+    for (final entry in _registry.entries.toList()) {
+      if (entry.key == currentKey) continue;
+      final p = entry.value;
+      if (p.probing) {
+        _registry.remove(entry.key);
+        p.dispose();
+      }
+    }
+  }
+
+  /// TTL 清理（ensure 顺带执行）：非在途且超时未用的探针废弃
+  void _prune() {
+    final now = DateTime.now();
+    final stale = <String>[];
+    for (final e in _registry.entries) {
+      final p = e.value;
+      if (!p.probing && now.difference(p.lastActivityAt) > _probeIdleTtl) {
+        stale.add(e.key);
+      }
+    }
+    for (final k in stale) {
+      final p = _registry.remove(k);
+      p?.dispose();
+    }
+  }
 
   void invalidate(String songKey) {
     final probe = _registry.remove(songKey);
