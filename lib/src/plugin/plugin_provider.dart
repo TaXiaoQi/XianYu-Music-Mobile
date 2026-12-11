@@ -18,6 +18,7 @@ import 'plugin_engine.dart';
 import 'plugin_models.dart';
 import 'plugin_store.dart';
 import 'plugin_subscriptions.dart';
+import 'plugin_updates.dart' show compareVersionsWithCore;
 import 'plugin_user_vars.dart';
 import '../i18n/i18n.dart';
 
@@ -296,16 +297,96 @@ class PluginManager extends StateNotifier<PluginListState> {
     // 被零宽混淆，纯混淆串会连带 fallback 链失效（存进去渲染为空白）
     final rawName = (nameOverride ?? fallbackName).toString();
     final cleanName = stripInvisibleChars(rawName).trim();
+    final finalName = cleanName.isNotEmpty ? cleanName : tr('未知插件');
+    final newFormat = isLx
+        ? PluginFormat.lx
+        : (isAnime
+            ? PluginFormat.anime
+            : (isBakaV2 ? PluginFormat.baka : PluginFormat.musicfree));
+
+    // 同名替换护栏（对齐桌面端 installSinglePluginScript）：脚本字节不同
+    // → sha256 id 不同 → 直接 append 会堆出重复卡片。按名字去重：
+    // 同格式须新版本更高才替换；跨格式迁移（mf 兼容脚本 → baka v2 首行
+    // 标记脚本）会重置版本号（v1.0.x < 已装 mf v1.3.x），豁免版本比较
+    // （桌面端 8cc10aa9 同款护栏语义）
+    final namesakes = state.sources
+        .where((s) =>
+            !s.isBuiltin &&
+            s.id != id &&
+            stripInvisibleChars(s.name).trim() == finalName)
+        .toList();
+    if (namesakes.isNotEmpty) {
+      final old = namesakes.first;
+      final sameFormat = old.format == newFormat;
+      final versionCmp = await compareVersionsWithCore(
+        mVersion.isEmpty ? '0' : mVersion,
+        old.version.isEmpty ? '0' : old.version,
+      );
+      if (sameFormat && versionCmp <= 0) {
+        // 新版本未更高：跳过安装返回现有插件（云同步重复下发的根因）
+        return old;
+      }
+      // 跨格式迁移或版本提升：原位替换旧记录（保排序位置与开关状态），
+      // 迁移用户变量/别名/云端记账，与桌面端及 performPluginUpdate 的
+      // 换 id 语义一致
+      final source = PluginSource(
+        id: id,
+        name: finalName,
+        format: newFormat,
+        version: mVersion,
+        author: mAuthor,
+        description: mDesc,
+        filePath: path,
+        sourceUrl: sourceUrl ?? '',
+        importedAt: DateTime.now().millisecondsSinceEpoch,
+        enabled: old.enabled,
+        sources: sources,
+        sortOrder: old.sortOrder ?? state.sources.indexOf(old),
+      );
+      try {
+        final oldVars = await _ref
+            .read(pluginUserVarValuesProvider.notifier)
+            .valuesOf(old.id);
+        if (oldVars.isNotEmpty) {
+          await _ref
+              .read(pluginUserVarValuesProvider.notifier)
+              .save(source.id, oldVars);
+        }
+      } catch (e) {
+        AppLog.warn('plugin', '同名替换迁移用户变量失败(${old.id}): $e');
+      }
+      await engine.destroy(old.id);
+      await engine.store.deleteScript(old.id);
+      bakaManager.clearCache(old.id);
+      await linkPluginAlias(old.id, source.id);
+      final replaced = [...state.sources];
+      replaced[replaced.indexOf(old)] = source;
+      await engine.store.saveSources(replaced);
+      state = state.copyWith(sources: replaced);
+      await PluginSyncState.clearTombstones([source.id]);
+      // 云端记账：旧 id 不再从云端恢复，云端旧版本删除（对齐 performPluginUpdate）
+      try {
+        final wasSynced = await PluginSyncState.isSynced(old.id);
+        await PluginSyncState.addDownloadSkipIds([old.id]);
+        await PluginSyncState.removeSyncedIds([old.id]);
+        final ciyuanxiId = _ref.read(accountApiProvider).ciyuanxiId;
+        if (wasSynced &&
+            ciyuanxiId != null &&
+            ciyuanxiId.isNotEmpty) {
+          await _ref.read(accountApiProvider).deleteCloudPlugins([old.id]);
+        }
+      } catch (e) {
+        AppLog.warn('plugin', '同名替换云端记账失败(${old.id}): $e');
+      }
+      return source;
+    }
+
     final source = PluginSource(
       id: id,
-      name: cleanName.isNotEmpty ? cleanName : tr('未知插件'),
+      name: finalName,
       // Baka V2 插件（首行 '// @baka-provider 2'）：一等 baka 格式，
       // 走 BakaPluginManager 专用处理
-      format: isLx
-          ? PluginFormat.lx
-          : (isAnime
-              ? PluginFormat.anime
-              : (isBakaV2 ? PluginFormat.baka : PluginFormat.musicfree)),
+      format: newFormat,
       version: mVersion,
       author: mAuthor,
       description: mDesc,

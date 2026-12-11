@@ -55,7 +55,9 @@ class PluginEngine {
   // rulesVersion 缓存：相同版本不重复拉取。
   String? formatRulesVersion;
   List<({String pattern, String? require})> _lxPatterns = const [];
-  String? _bakaV2Marker;
+  // baka v2 首行标记（服务端下发正则字符串，编译失败回退内置默认，
+  // 对齐桌面端 pluginFormatRules.getBakaV2Marker/compileRulePattern）
+  RegExp? _bakaV2MarkerRe;
   bool _formatRulesFetched = false;
 
   /// 规则拉取器由上层注入（plugin_provider 接 AccountApi.pluginFormatRules）。
@@ -78,7 +80,13 @@ class PluginEngine {
     }
     if (lx.isNotEmpty) _lxPatterns = List.unmodifiable(lx);
     final marker = (data['bakaV2Marker'] ?? '').toString();
-    if (marker.isNotEmpty) _bakaV2Marker = marker;
+    if (marker.isNotEmpty) {
+      try {
+        _bakaV2MarkerRe = RegExp(marker);
+      } catch (_) {
+        // 下发标记非法：保留内置默认
+      }
+    }
     final songPatterns = <String>[];
     for (final p in (data['songLevelErrorPatterns'] as List? ?? const [])) {
       if (p is Map && (p['pattern'] ?? '').toString().isNotEmpty) {
@@ -181,13 +189,19 @@ class PluginEngine {
   bool isAnimePluginScript(String script) =>
       RegExp(r"""["']animemusic\/1["']""").hasMatch(script);
 
-  /// Baka V2 插件：首行必须精确为 baka v2 标记（默认 `// @baka-provider 2`，
-  /// 服务端下发 bakaV2Marker 时以其为准；允许 BOM/\r）
+  /// Baka V2 插件：脚本首行命中 baka v2 标记。标记按正则匹配（默认
+  /// `^//\s*@baka-provider\s+2`，服务端下发 bakaV2Marker 正则字符串时以其
+  /// 为准，非法回退默认）——桌面端 pluginFormatRules.isBakaV2PluginScript
+  /// 同语义。此前按首行字面量全等判定：脚本首行多一个空格、或服务端下发
+  /// 的正则字符串被拿来全等比较，都会把 baka v2 误判成 musicfree（#QQ音乐[T]
+  /// 显示成 MF）。
   bool isBakaV2PluginScript(String script) {
-    var body = script.startsWith('\uFEFF') ? script.substring(1) : script;
+    final markerRe =
+        _bakaV2MarkerRe ?? RegExp(r'^//\s*@baka-provider\s+2');
+    final body = script.trim();
     final nl = body.indexOf('\n');
-    final first = nl < 0 ? body : body.substring(0, nl);
-    return first.replaceAll('\r', '') == (_bakaV2Marker ?? '// @baka-provider 2');
+    final first = (nl < 0 ? body : body.substring(0, nl)).trim();
+    return markerRe.hasMatch(first);
   }
 
   Map<String, String> parseLxScriptInfo(String script) {

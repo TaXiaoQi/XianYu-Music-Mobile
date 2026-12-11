@@ -368,7 +368,11 @@ class LibraryNotifier extends StateNotifier<LibraryState> {
       } on FolderUnauthorizedException catch (e) {
         errors.add(e.toString());
       } catch (e) {
-        errors.add('$folder: $e');
+        // 每目录失败落日志：toast 容量有限会被截断（URI 占满后真实错误
+        // 不可见），导出日志又过滤 debug 级别，无此行远程无法定位根因
+        final friendly = SafChannel.friendlyFolderName(folder);
+        AppLog.warn('library', '扫描目录失败 $friendly: $e');
+        errors.add('$friendly: $e');
       }
       await _reloadSongsFromDb();
     }
@@ -474,6 +478,13 @@ class LibraryNotifier extends StateNotifier<LibraryState> {
     int minDuration,
     int minFileSizeBytes,
   ) async {
+    // 存储的 URI 可能带 Dart 无法解析的非法百分号编码（Kotlin 宽松/Dart
+    // 严格），提前拦截给出可操作提示，避免扫描中途抛 Invalid argument
+    // 且真实原因被 URI 全文淹没
+    if (!SafChannel.canParseUri(treeUri)) {
+      throw FolderUnauthorizedException(
+          '${SafChannel.friendlyFolderName(treeUri)}（目录信息异常，请删除后重新添加）');
+    }
     if (!await SafChannel.isTreeAvailable(treeUri)) {
       throw FolderUnauthorizedException(
           await SafChannel.friendlyTreeName(treeUri));

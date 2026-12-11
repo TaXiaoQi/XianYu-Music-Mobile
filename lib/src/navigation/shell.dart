@@ -12,6 +12,25 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+// 顶层水滴下沉机制（快照/通道/配方）：底栏与顶栏 tab 水滴共用库内
+// 顶层宿主与按压动力学配方
+import 'package:liquid_droplet_glass/liquid_droplet_glass.dart'
+    show
+        DropletOverlaySnapshot,
+        DropletDeformSpring,
+        bottomBarDropletChannel,
+        topTabDropletChannel,
+        dropletBand,
+        dropletHoleActive,
+        dropletRefractBase,
+        dropletVelocityMf,
+        kDropletBulge,
+        kDropletDeformCompY,
+        kDropletDeformX,
+        kDropletPressCap,
+        kDropletPressGain,
+        kDropletRefractBoost,
+        kDropletVelocityGain;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../core/application_logger.dart';
 import '../core/app_colors.dart';
@@ -35,7 +54,6 @@ import '../sync/auto_sync.dart';
 import '../sync/sync_provider.dart' show syncProvider;
 import '../widgets/mini_player_bar.dart' show LiveLiquidSurface;
 import '../widgets/liquid_glass_tab_indicator.dart' show DropletEdgePainter;
-import '../widgets/liquid_droplet_lens.dart' show LiquidDropletLens;
 import '../widgets/page_search_bar.dart';
 import '../widgets/press_scale.dart';
 import '../widgets/xianyu_glass.dart';
@@ -226,7 +244,7 @@ final navBarHiddenProvider = StateProvider<int>((ref) => 0);
 
 /// 当前是否处于根路径（'/'、'/home'、'/mine'）：底栏 hidden = 计数 >0 ||
 /// 非 root 路径，设置等未混 HidesShellChrome 的二级页面靠后者隐藏；
-/// 顶层 NavDropletOverlay 据此对齐底栏显隐
+/// 顶层水滴宿主（DropletOverlayHost，app.dart 传 hidden）据此对齐底栏显隐
 final navOnRootPathProvider = StateProvider<bool>((ref) => true);
 
 /// 壳层顶栏分支覆盖：分支页（如插件管理）把标题与右上角动作上交壳层，
@@ -496,7 +514,13 @@ class _ShellScaffoldState extends ConsumerState<_ShellScaffold>
   /// 最后一张保留供松手收缩动画采样
   void _schedulePageCapture() {
     if (_pageCaptureScheduled) return;
-    final s = navDropletSnapshot.value;
+    // 双通道驱动（底栏 + 顶栏 pill）：任一液态水滴存在期间捕获，
+    // 顶栏 pill 按压/拖拽液态同样需要页面原始纹理喂透镜采样器 2
+    final b = navDropletSnapshot.value;
+    final t = topTabDropletChannel.snapshot.value;
+    final s = (b != null && b.liquid)
+        ? b
+        : (t != null && t.liquid ? t : null);
     // 仅液态水滴存在期间捕获；静息水滴走玻璃面分支不需要原始纹理
     if (s == null || !s.liquid) {
       return debugPrint(
@@ -518,7 +542,11 @@ class _ShellScaffoldState extends ConsumerState<_ShellScaffold>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _pageCaptureScheduled = false;
       if (!mounted) return debugPrint('[PageTexDiag] skip: unmounted');
-      final cur = navDropletSnapshot.value;
+      final b2 = navDropletSnapshot.value;
+      final t2 = topTabDropletChannel.snapshot.value;
+      final cur = (b2 != null && b2.liquid)
+          ? b2
+          : (t2 != null && t2.liquid ? t2 : null);
       if (cur == null || !cur.liquid) {
         return debugPrint('[PageTexDiag] skip: liquid=false');
       }
@@ -546,12 +574,15 @@ class _ShellScaffoldState extends ConsumerState<_ShellScaffold>
         // 期间此捕获逐帧执行，整页 GPU 纹理是横移掉帧主源
         //（2026-12-04 用户定稿：透镜/玻璃面一律区域采样，不采样全屏）。
         // 外扩余量必须覆盖「放大+折射」采样的最大伸距：shader tapPage
-        // 在矩形外返回纯黑（tapPage 注释的「水滴永不越出页面矩形」假设
-        // 只在整页纹理下成立），margin=radius+32 的旧余量在 depth=1 时
-        // 被放大采样越界 → 透镜上下缘黑斑（真机实测）。放大采样把源点
-        // 向圆心收 0.5、边带折射向内压 ~refract，最大外伸 ≈ 半径×2，
-        // 取 2.5 倍留余；区域宽高仍 < 半屏，远小于整页捕获
-        final margin = cur.radius * 2.5 + 48;
+        // 在矩形外回落实时 backdrop（tapPage 注释的「水滴永不越出页面
+        // 矩形」假设只在整页纹理下成立），margin=radius+32 的旧余量在
+        // depth=1 时被放大采样越界 → 透镜上下缘黑斑（真机实测）。放大
+        // 采样把源点向圆心收 0.5、边带折射向内压 ~refract，理论最大外伸
+        // ≈ 半径×2，但色散偏移 off=(p-pc)×chroma 在 chroma×dispW>1 时
+        // 越出采样点向外伸，2.5 倍实测仍偏紧（12-05 用户反馈采不到周边
+        // ——根因另有 captureRegionSync 场景锚定 bug，此处一并加余量），
+        // 取 3.5 倍 + 96；区域宽高仍远小于整页捕获
+        final margin = cur.radius * 3.5 + 96;
         final region = cur.rect.inflate(margin).intersect(pageRect);
         // 区域抓帧不可用（层未就绪等）时整页读回型兜底，rect 与实际
         // 抓取范围一致保证 UV 映射正确
@@ -562,13 +593,21 @@ class _ShellScaffoldState extends ConsumerState<_ShellScaffold>
         final old = _pageTex;
         _pageTex = NavDropletTabTexture(image: img, rect: texRect);
         navDropletPageTexture.value = _pageTex;
+        // 顶栏 pill 通道同纹理：顶栏水滴透镜采样器 2 与底栏同源，否则
+        // uPageOn=0 走玻璃面分支——按压放大只折射 pill 白玻璃，
+        // 「内容内折射」在顶栏无对应效果（根因修复）
+        topTabDropletChannel.pageTexture.value = _pageTex;
         // 采样排查：页面纹理 rect / 水滴 rect / 抓帧方式
         debugPrint('[PageTexDiag] mode=${regionImg != null ? "region" : "full"} '
             'tex=$texRect drop=${cur.rect} pageRect=$pageRect');
         if (old != null) {
-          // 帧末释放旧纹理（shader/raster 可能仍在采样上一帧的层）
+          // 两帧延迟释放（库内 DropletContentCapture 同口径）：顶层宿主
+          // 次帧 build 才换新纹理，其透镜 tick 在次帧 beginFrame 更早
+          // 执行，一帧释放会让 tick 采样已释放旧图崩溃丢帧（残影根因）
           WidgetsBinding.instance.addPostFrameCallback(
-            (_) => old.image.dispose(),
+            (_) => WidgetsBinding.instance.addPostFrameCallback(
+              (_) => old.image.dispose(),
+            ),
           );
         }
       } catch (_) {
@@ -643,6 +682,8 @@ class _ShellScaffoldState extends ConsumerState<_ShellScaffold>
     _syncChromeGone(ref.read(navBarHiddenProvider) > 0 || !_isRootPath);
     // 液态水滴按压期间逐帧捕获原始页面内容（快照逐帧更新触发）
     navDropletSnapshot.addListener(_schedulePageCapture);
+    // 顶栏 pill 液态快照同驱动页面纹理捕获（透镜采样器 2 双通道同源）
+    topTabDropletChannel.snapshot.addListener(_schedulePageCapture);
     if (defaultTargetPlatform == TargetPlatform.android) {
       _rotationSub = const EventChannel(
         'xianyu/rotation/events',
@@ -685,12 +726,14 @@ class _ShellScaffoldState extends ConsumerState<_ShellScaffold>
     WidgetsBinding.instance.removeObserver(this);
     _router.routerDelegate.removeListener(_onRouteChanged);
     navDropletSnapshot.removeListener(_schedulePageCapture);
+    topTabDropletChannel.snapshot.removeListener(_schedulePageCapture);
     // 帧末清理页面纹理：dispose 中同步置空/释放可能仍被当前帧 raster
     // 采样，延迟到下一帧末（同 navDropletTabTexture 清理时序）
     final pageTex = _pageTex;
     _pageTex = null;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       navDropletPageTexture.value = null;
+      topTabDropletChannel.pageTexture.value = null;
       pageTex?.image.dispose();
     });
     _libPaneMountTimer?.cancel();

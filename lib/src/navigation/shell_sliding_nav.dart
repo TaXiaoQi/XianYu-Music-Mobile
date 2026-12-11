@@ -1,56 +1,14 @@
 part of 'shell.dart';
 
-/// 顶层水滴快照：_SlidingNavBottom 每帧写入，NavDropletOverlay 消费渲染
+/// 顶层水滴快照（旧名兼容）：实现已下沉液态水滴效果库
+/// liquid_droplet_glass 的 DropletOverlaySnapshot——底栏/顶栏 tab 水
+/// 滴共用库内快照+通道+顶层宿主（droplet_overlay.dart），按压放大
+/// 鼓出栏缘的机制不再是底栏私有实现
+typedef NavDropletSnapshot = DropletOverlaySnapshot;
 
-class NavDropletSnapshot {
-  const NavDropletSnapshot({
-    required this.rect,
-    required this.shear,
-    required this.liquid,
-    required this.radius,
-    required this.refract,
-    required this.band,
-    required this.chroma,
-    required this.depth,
-    required this.press,
-    required this.isDark,
-    required this.barTop,
-    required this.barHeight,
-  });
-
-  /// 水滴屏幕坐标矩形（帧末实测，含底栏显隐动画变换）
-  final Rect rect;
-
-  /// 拖拽水平剪切（果冻拉伸的斜切分量）
-  final double shear;
-
-  /// true=液态水滴（按住/滑动中），false=静息浅色胶囊
-  final bool liquid;
-  final double radius;
-  final double refract;
-  final double band;
-  final double chroma;
-
-  /// 凸透镜深度（∝mf，长按渐强；驱动 shader 全表面放大+边带径向）
-  final double depth;
-  final double press;
-  final bool isDark;
-
-  /// 底栏玻璃面顶缘的全局逻辑 Y（_barKey RenderBox 实测）。顶层水滴的
-  /// 反圆孔裁剪（_DropletHoleClipper）按此取「栏顶以下」条带：真实图标
-  /// 只在栏内让位折射图标，越过栏顶的 badge 不裁
-  final double barTop;
-
-  /// 底栏玻璃面的视觉高度（含显隐动画/FittedBox 变换，逻辑口径）。
-  /// 色散外溢带 = 水滴半径 − 栏轨半高（Xianyu
-  /// resolveFloatingDockChromaticGapBand 同构：彩虹只在水滴超出栏缘的
-  /// 月牙带）
-  final double barHeight;
-}
-
-final ValueNotifier<NavDropletSnapshot?> navDropletSnapshot = ValueNotifier(
-  null,
-);
+/// 旧名兼容：底栏顶层水滴快照通道（_SlidingNavBottom 每帧写入，应用
+/// 顶层 DropletOverlayHost 消费渲染）
+final navDropletSnapshot = bottomBarDropletChannel.snapshot;
 
 /// 水滴换页弹簧按飞行距离自适应（见 _flightSpringFor）；stiffness 统一
 /// 460（ζ≈0.5-0.78 对应 damping 21.5-33.4）
@@ -84,195 +42,6 @@ const Tolerance kNavDropletTolerance = Tolerance(
   distance: 0.01,
   velocity: 0.06,
 );
-
-/// 透镜内栏带判定缘内缩（逻辑像素，2026-11-27 用户「透镜下的条小一点，
-/// 衔接自然点」定稿）：传给 LiveLiquidSurface.barTop/barBottom 时上下缘
-/// 各收 4px，透镜内白带从整条栏高收窄成中央细带、缘区改读页面原始内容。
-/// 槽 36/42 仅 shader lensTap 的 band 判定消费，不改几何栏体 s.barTop
-/// 本义，裁剪 rect 与色散 gapBand 均不受影响
-const double kLensBarBandInset = 4.0;
-
-/// 顶层水滴 overlay 宿主：挂在 app.dart builder Stack 中 mini 播放条之上。
-/// 底栏指示水滴独立于底栏树渲染——长按放大可鼓出栏缘、覆盖并折射上方
-/// 内容（对齐 B 站参考效果），不再被顶层播放条盖住上缘。
-
-class NavDropletOverlay extends ConsumerStatefulWidget {
-  const NavDropletOverlay({super.key});
-
-  @override
-  ConsumerState<NavDropletOverlay> createState() => _NavDropletOverlayState();
-}
-
-class _NavDropletOverlayState extends ConsumerState<NavDropletOverlay> {
-  @override
-  void initState() {
-    super.initState();
-    navDropletSnapshot.addListener(_onSnapshot);
-    // 栏内容捕获纹理到货（液态起始帧 postFrame，约滞后 1-2 帧）：重建
-    // 把纹理传给水滴透镜，圆内开始合成锐利折射图标
-    navDropletTabTexture.addListener(_onSnapshot);
-    // 页面原始内容捕获纹理到货（按压起始帧）：重建把纹理传给透镜，
-    // 按压态启用原始内容折射（uPageOn=1）
-    navDropletPageTexture.addListener(_onSnapshot);
-  }
-
-  @override
-  void dispose() {
-    navDropletSnapshot.removeListener(_onSnapshot);
-    navDropletTabTexture.removeListener(_onSnapshot);
-    navDropletPageTexture.removeListener(_onSnapshot);
-    super.dispose();
-  }
-
-  String? _lastGateSig;
-
-  void _onSnapshot() {
-    if (mounted) setState(() {});
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final s = navDropletSnapshot.value;
-    // 底栏 hidden = navBarHidden 计数 >0 || 非 root 路径（设置等页面走
-    // 后者且会 postFrame 重写快照，仅靠清快照拦不住残影），overlay 显隐
-    // 条件必须与 _ShellScaffold 的 hidden 完全一致
-    final chromeHidden =
-        ref.watch(navBarHiddenProvider) > 0 ||
-        !ref.watch(navOnRootPathProvider);
-    // 水滴隐形排查（一次性状态变化日志）：快照/纹理/显隐三门控哪个没放行
-    final gateSig =
-        'snapshot=${s != null}(liquid=${s?.liquid} press=${s?.press.toStringAsFixed(2)} '
-        'depth=${s?.depth.toStringAsFixed(2)} rect=${s?.rect}) '
-        'tabTex=${navDropletTabTexture.value != null} hidden=$chromeHidden';
-    if (gateSig != _lastGateSig) {
-      _lastGateSig = gateSig;
-      debugPrint('[NavDropletGate] $gateSig');
-    }
-    return Positioned.fill(
-      child: IgnorePointer(
-        child: AnimatedOpacity(
-          duration: const Duration(milliseconds: 240),
-          curve: Curves.easeOutCubic,
-          // 液态 shader 0.01 保温防重显黑闪；毛玻璃归零停绘防淡入闪白
-          opacity: chromeHidden ? glassHiddenOpacityFloor(ref) : 1.0,
-          child: Stack(
-            clipBehavior: Clip.none,
-            children: [
-              // chromeHidden 时不渲染快照：快照是逐帧写入的「活性数据」，
-              // 底栏隐藏后不再更新，残留旧几何会被全亮画成灰圆残影
-              //（Impeller 下 0.01 兜底绘制也会以异常 alpha 泄漏）
-              // 静息水滴还等图标纹理到货：冷启动首捕有 2.5s 入场动画门 +
-              // rect 稳定门，窗口期内透镜无图标可合成，只剩灰玻璃泡盖在
-              // 孔洞上（用户截图「初始化丢图标」）。液态（按压/拖拽）不
-              // 等——折射内容本身就是主角
-              if (!chromeHidden &&
-                  s != null &&
-                  (s.liquid || navDropletTabTexture.value != null))
-                Positioned.fromRect(
-                  rect: s.rect,
-                  child: Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      // 暗晕已删除（用户否决「外面一圈东西」）：黑模糊环在
-                      // 彩色内容上读成脏晕，Xianyu 水滴外圈就是干净的，
-                      // 立体感由 rim/反光弧承担，不靠外阴影
-                      Transform(
-                        alignment: Alignment.center,
-                        transform: Matrix4.identity()..setEntry(0, 1, s.shear),
-                        child: ClipRRect(
-                          // 胶囊水滴（Xianyu LiquidIndicator 同构）：
-                          // 圆角 = rect 高/2 成 stadium，契合底栏
-                          borderRadius: BorderRadius.circular(
-                            s.rect.height / 2,
-                          ),
-                          clipBehavior: Clip.antiAlias,
-                          child: Stack(
-                            fit: StackFit.expand,
-                            children: [
-                              // 整圆水滴透镜（对齐 Xianyu LiquidIndicator
-                              // 单一渲染者架构）：overlay 位于 mini 播放条
-                              // 之上，其 backdrop = 页面 + 底栏完整渲染
-                              // 结果（combinedBackdrop 的 Flutter 等价物
-                              // ——底栏此时不再开透镜，见
-                              // shell_bottom_bar._liquidGlass）。shader
-                              // 走水滴分支：blur 后的合成面 + tint
-                              // = B 站「白色玻璃面」，捕获纹理合成锐利
-                              // 放大图标，边带折射 + 7 谱色散全量生效。
-                              // tint 动态反色（Xianyu 空闲水滴面
-                              // Shadow/Highlight 同构）：按水滴圆心处
-                              // 实时折射内容亮度选黑/白 10%——纯色
-                              // 白底上白 tint 水滴完全隐形（用户截图
-                              // 否决），壁纸/暗色页面同理自适应。
-                              // backgroundColor 仅作 shader 不可用
-                              // 时的纯 blur 兜底 tint；壳路径折射/
-                              // 放大全关（edgeAmount/depthEffect/chroma
-                              // 归零），避免与水滴分支双重作用
-                              // 整圆水滴透镜（公共类 LiquidDropletLens，
-                              // 与顶栏指示器/树内按压水滴同一渲染配方）：
-                              // overlay 位于 mini 播放条之上，其 backdrop
-                              // = 页面 + 底栏完整渲染结果。shader 走水滴
-                              // 分支：blur 后的合成面 + tint = B 站「白色
-                              // 玻璃面」，捕获纹理合成锐利放大图标，边带
-                              // 折射 + 色散全量生效。静息（depth=0）与
-                              // 按压放大同一管线
-                              LiquidDropletLens(
-                                radius: s.radius,
-                                // 玻璃几何直传（与 Positioned.fromRect
-                                // 同一 rect）：透镜 SDF 与裁剪 stadium
-                                // 逐帧严格同源，防快帧月牙残影
-                                screenRect: s.rect,
-                                press: s.press,
-                                depth: s.liquid
-                                    ? s.depth.clamp(0.0, 1.0)
-                                    : 0.0,
-                                refract: s.refract,
-                                band: s.band,
-                                chroma: s.chroma,
-                                isDark: s.isDark,
-                                // 透镜内图标 accent 重着色（槽 43-45）：
-                                // 基础行全灰，高亮由透镜承担
-                                iconAccent:
-                                    Theme.of(context).colorScheme.primary,
-                                // 栏顶/栏底 y：独立透镜「完整区域画面」
-                                // 归属判据，上下缘各内缩 kLensBarBandInset
-                                barTop: s.barTop + kLensBarBandInset,
-                                barBottom:
-                                    s.barTop + s.barHeight - kLensBarBandInset,
-                                // 色散外溢带：水滴超出栏缘的溢出量，
-                                // 彩虹只画上下缘外溢月牙带
-                                gapBand: math.max(
-                                  0.0,
-                                  s.radius - s.barHeight / 2,
-                                ),
-                                iconImage: navDropletTabTexture.value?.image,
-                                iconOrigin:
-                                    navDropletTabTexture.value?.rect.topLeft ??
-                                    Offset.zero,
-                                iconSize:
-                                    navDropletTabTexture.value?.rect.size ??
-                                    Size.zero,
-                                pageImage: navDropletPageTexture.value?.image,
-                                pageOrigin:
-                                    navDropletPageTexture.value?.rect.topLeft ??
-                                    Offset.zero,
-                                pageSize:
-                                    navDropletPageTexture.value?.rect.size ??
-                                    Size.zero,
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
 
 /// 底栏内容高度：iOS 上 70pt 相对原生 Liquid Glass 标签栏（约 83pt）
 /// 明显扁窄（用户反馈 iOS 26 观感），抬到 80pt；安卓维持 70pt 不变。
@@ -349,24 +118,22 @@ class _SlidingNavBottomState extends State<_SlidingNavBottom>
 
     final dragging = _dragging || _pageDrag;
     final vn = dragging ? (_dragVel.abs() / 4.0).clamp(0.0, 1.0) : 0.0;
-    const defX = 0.40, compY = 0.54;
-    final tX = dragging ? vn * defX : 0.0;
-    final tY = dragging ? -vn * defX * compY : 0.0;
-    const sStiff = 620.0, sDamp = 22.9;
-    _sxSpd += ((tX - _sxPos) * sStiff - _sxSpd * sDamp) * dt;
-    _sxPos += _sxSpd * dt;
-    _sySpd += ((tY - _syPos) * sStiff - _sySpd * sDamp) * dt;
-    _syPos += _sySpd * dt;
+    // 形变弹簧（配方在库内 DropletDeformSpring：620/22.9，拉伸 0.40/
+    // 压扁补偿 0.54）
+    _defX.step(dragging ? vn * kDropletDeformX : 0.0, dt);
+    _defY.step(
+      dragging ? -vn * kDropletDeformX * kDropletDeformCompY : 0.0,
+      dt,
+    );
 
     final settled =
         !_dragging &&
         !_pageDrag &&
-        _sxSpd.abs() < 0.001 &&
-        _sxPos.abs() < 0.002 &&
-        _sySpd.abs() < 0.001 &&
-        _syPos.abs() < 0.002;
+        _defX.settled &&
+        _defY.settled;
     if (settled) {
-      _sxPos = _sxSpd = _syPos = _sySpd = 0;
+      _defX.settle();
+      _defY.settle();
       _springTicker.stop();
     }
     if (mounted) setState(() {});
@@ -375,11 +142,10 @@ class _SlidingNavBottomState extends State<_SlidingNavBottom>
   bool _dragging = false;
   double _dragPos = 0;
   double _dragVel = 0;
-  double _sxPos = 0, _sxSpd = 0;
-  double _syPos = 0, _sySpd = 0;
+  // 横向拉伸/纵向压扁形变弹簧（库内配方）
+  final DropletDeformSpring _defX = DropletDeformSpring();
+  final DropletDeformSpring _defY = DropletDeformSpring();
   Duration? _lastDragTime;
-
-  bool? _lastOverlayDroplet;
 
   // ---- 手动拖拽换页的水滴跟手（消费 PageSwitchTabView.tabSwipePageFraction）----
   // 页面横拖时水滴在相邻页签间等比插值+保持液态胀大，随页面实时移动；
@@ -648,7 +414,7 @@ class _SlidingNavBottomState extends State<_SlidingNavBottom>
 
   /// 栏内容纹理捕获（overlay 水滴存在期间低频，静息含在内）：帧末对
   /// tabRow 的 RepaintBoundary toImage。子树无 backdrop 滤镜，离屏渲染
-  /// 采样不会黑帧；捕获区域同帧实测（与 NavDropletSnapshot.rect 同一
+  /// 采样不会黑帧；捕获区域同帧实测（与 DropletOverlaySnapshot.rect 同一
   /// localToGlobal 坐标系，含底栏显隐动画 paint 变换）。旧图在替换帧末
   /// 释放（shader/raster 可能仍在采样上一帧的层）
   void _scheduleTabCapture({required bool liquid}) {
@@ -746,9 +512,14 @@ class _SlidingNavBottomState extends State<_SlidingNavBottom>
       });
       navDropletTabTexture.value = _tabTex;
       if (old != null) {
-        WidgetsBinding.instance.addPostFrameCallback(
-          (_) => old.image.dispose(),
-        );
+        // 两帧延迟释放（库内 DropletContentCapture 同口径）：顶层宿主
+        // 次帧 build 才换新纹理，其透镜 tick 在次帧 beginFrame 更早
+        // 执行，一帧释放会让 tick 采样已释放旧图崩溃丢帧（残影根因）
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          WidgetsBinding.instance.addPostFrameCallback(
+            (_) => old.image.dispose(),
+          );
+        });
       }
     } catch (_) {
       // 捕获失败保持上次纹理（透镜退化为纯玻璃面折射，不闪黑）
@@ -762,12 +533,11 @@ class _SlidingNavBottomState extends State<_SlidingNavBottom>
     // 若此后永久不再挂载（横屏侧栏模式），仅滞留一张 ui.Image 至进程
     // 结束（可接受）。旧图统一在替换路径帧末释放（_captureTabRowWhenStable）
     // 底栏卸载（横屏侧栏/固定底栏切换等）时清顶层水滴快照，防残影。
-    // 推迟到帧末：dispose 可能发生在 finalizeTree 的锁定窗口（chrome
-    // 整树卸载帧），同步写 ValueNotifier 会通知 NavDropletOverlay 在
-    // 锁定树中 setState 抛「widget tree was locked」异常
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      navDropletSnapshot.value = null;
-    });
+    // 帧末清理由库内通道统一提供（clearSnapshotDeferred，顶栏 dispose 同
+    // 口径）：dispose 可能发生在 finalizeTree 的锁定窗口（chrome 整树
+    // 卸载帧），同步写 ValueNotifier 会通知顶层水滴宿主在锁定树中
+    // setState 抛「widget tree was locked」异常
+    bottomBarDropletChannel.clearSnapshotDeferred();
     tabSwipePageFraction.removeListener(_onPageFraction);
     _coverAnim?.removeStatusListener(_onCoverAnimStatus);
     _moveC?.dispose();
@@ -786,14 +556,6 @@ class _SlidingNavBottomState extends State<_SlidingNavBottom>
       builder: (context, _) => LayoutBuilder(
         builder: (context, constraints) {
           final overlayDroplet = widget.lens && widget.glassBuilder != null;
-          // 水滴隐形排查：底栏侧液态管线开关状态
-          if (overlayDroplet != _lastOverlayDroplet) {
-            _lastOverlayDroplet = overlayDroplet;
-            debugPrint(
-                '[NavDropletGate] bottomBar overlayDroplet=$overlayDroplet '
-                'lens=${widget.lens} '
-                'glassBuilder=${widget.glassBuilder != null}');
-          }
           final maxW = constraints.maxWidth;
           final maxH = overlayDroplet
               ? navBarContentHeight
@@ -851,7 +613,7 @@ class _SlidingNavBottomState extends State<_SlidingNavBottom>
           final velPx = velTab * tabW;
           final dragMf = pageDragging
               ? math.max(0.18, (velPx / 2600).clamp(0.0, 1.0))
-              : (velPx > 45 ? ((velPx - 45) / 1400).clamp(0.0, 1.0) : 0.0);
+              : dropletVelocityMf(velPx);
           final pressG = Curves.easeOut.transform(_press.value);
           // 页面横拖没有 _press 按压量（那是页签自身的按下动画），水滴
           // 只有速度分量、胀大和高光都弱于点击态。补等效按压分量 1.0，
@@ -862,19 +624,20 @@ class _SlidingNavBottomState extends State<_SlidingNavBottom>
           if (pageDragging && !_springTicker.isActive) _ensureTicker();
 
           // 按压胀大系数：恢复原档（2026-11-26 用户定稿「水滴大小也恢复」）
-          // ——按压分量 0.39、上限 1.39（LiquidIndicator 56dp→78dp bloom），
-          // 纵向鼓出 ×1.35 不变；速度分量 0.22 不变
-          double k = 1 + dragMf * 0.22 + effPress * 0.39;
+          // ——按压/速度增益与上限在库内配方（kDropletPressGain 0.39、
+          // kDropletVelocityGain 0.22、上限 1.39 = LiquidIndicator 56dp→78dp
+          // bloom），纵向鼓出 ×kDropletBulge 不变
+          double k = 1 + dragMf * kDropletVelocityGain + effPress * kDropletPressGain;
           if (!overlayDroplet) {
             // 树内水滴（玻璃引擎降级路径）嵌入玻璃内部，按住胀大被玻璃裁剪，
             // 上限钳到栏高防硬切边。overlay 顶层水滴不钳——它画在 mini 播放条
             // 之上，鼓出栏缘覆盖折射上方内容正是设计意图。
             k = math.min(k, maxH / dropH);
           } else {
-            k = math.min(k, 1.39);
+            k = math.min(k, kDropletPressCap);
           }
-          final stretchX = pageDragging ? _sxPos : 0.0;
-          final stretchY = pageDragging ? _syPos : 0.0;
+          final stretchX = pageDragging ? _defX.x : 0.0;
+          final stretchY = pageDragging ? _defY.x : 0.0;
           // 红色胶囊（非液态）样式：滑动选择时长度收一点，松手回到原长。
           // 用 _press 驱动，收和放都是 150ms 平滑过渡，不会在松手瞬间硬跳；
           // 横向也不再跟着 k 变长，否则快速拖动时反而比静止时更长。
@@ -894,12 +657,13 @@ class _SlidingNavBottomState extends State<_SlidingNavBottom>
             // 折射参数对齐 Xianyu LiquidGlassTuning：refractionHeight 10dp、
             // refractionAmount 14dp（按 56dp 水滴比例换算）——band 16/amount 18
             // 的旧配方边带近参考 2 倍厚，色散被摊薄成宽白边。
-            // band 随按压 10→30dp：Xianyu 按压态 refractionHeight 放大到
-            // 接近水滴半径，底栏边缘穿过水滴中部也在折射带内被大幅弯折
-            //（「底栏弯曲」的核心）；固定 10dp 只弯贴边细环，栏缘穿过
-            // 内部 1:1 区纹丝不动（用户对比截图否决）
-            final band = d * (10.0 + 20.0 * mf) / 56.0 * widget.edgeBoost;
-            final amount = d * 14.0 / 56.0 * mf * widget.lensBoost;
+            // band 随按压 10→30dp（配方在库内 dropletBand）：Xianyu 按压
+            // 态 refractionHeight 放大到接近水滴半径，底栏边缘穿过水滴
+            // 中部也在折射带内被大幅弯折（「底栏弯曲」的核心）；固定
+            // 10dp 只弯贴边细环，栏缘穿过内部 1:1 区纹丝不动（用户对比
+            // 截图否决）
+            final band = dropletBand(d, mf, edgeBoost: widget.edgeBoost);
+            final amount = dropletRefractBase(d, lensBoost: widget.lensBoost) * mf;
             final press = pressG.clamp(0.0, 1.0);
             indicator = ClipOval(
               clipBehavior: Clip.antiAlias,
@@ -1031,10 +795,15 @@ class _SlidingNavBottomState extends State<_SlidingNavBottom>
                   clipper: _DropletHoleClipper(
                     contentKey: _tabCaptureKey,
                     barKey: _barKey,
-                    // 冷启动首捕窗口（_tabTex 未到货）且非液态时不裁孔：
-                    // 此刻静息 overlay 水滴不渲染（见 _NavDropletOverlayState
-                    // 门控），孔开着会把真图标裁没 = 灰色空泡。液态恒裁
-                    active: dropletOn || _tabTex != null,
+                    // 开孔门控=库内 dropletHoleActive（顶栏 pill 同语义）：
+                    // 液态恒开孔（真实图标让位折射图标）；冷启动首捕窗口
+                    // （_tabTex 未到货）且非液态时不裁孔——此刻静息 overlay
+                    // 水滴不渲染（顶层宿主静息等纹理门控），孔开着会把真
+                    // 图标裁没 = 灰色空泡
+                    active: dropletHoleActive(
+                      liquid: dropletOn,
+                      textureReady: _tabTex != null,
+                    ),
                   ),
                   child: RepaintBoundary(key: _tabCaptureKey, child: tabRow),
                 )
@@ -1091,7 +860,7 @@ class _SlidingNavBottomState extends State<_SlidingNavBottom>
                             child: Transform(
                               alignment: Alignment.center,
                               transform: Matrix4.diagonal3Values(sx, sy, 1)
-                                ..setEntry(0, 1, _dragVel.sign * _sxPos * 0.15),
+                                ..setEntry(0, 1, _dragVel.sign * _defX.x * 0.15),
                               child: indicator,
                             ),
                           ),
@@ -1110,9 +879,10 @@ class _SlidingNavBottomState extends State<_SlidingNavBottom>
           );
 
           if (overlayDroplet) {
-            // 按压放大水滴：原样式原大小（k=1.39、纵向 ×1.35 鼓出栏缘）
+            // 按压放大水滴：原样式原大小（k 上限 1.39、纵向
+            // ×kDropletBulge 鼓出栏缘）
             final w = indicatorW * sx;
-            final h = dropH * (1 + (sy - 1) * 1.35);
+            final h = dropH * (1 + (sy - 1) * kDropletBulge);
             var cx = 10 + pos * tabW + tabW / 2;
             // 栏缘墙：放大水滴的渲染落点钳在栏内容区内。只钳快照 cx、
             // 不钳 pos 本体——弹簧回弹与拖拽插值不受影响，撞墙段由
@@ -1128,9 +898,9 @@ class _SlidingNavBottomState extends State<_SlidingNavBottom>
               cx = cx.clamp(wallLo, wallHi);
             }
             // 顶层水滴快照：水滴不再渲染在底栏树内，而是逐帧把几何/参数写进
-            // navDropletSnapshot，由 app.dart 顶层 NavDropletOverlay（位于
-            // mini 播放条之上）绘制——长按放大鼓出栏缘、覆盖并折射上方
-            // 内容，不再被顶层播放条盖住上缘。
+            // navDropletSnapshot（库内通用通道），由 app.dart 顶层
+            // DropletOverlayHost（位于 mini 播放条之上）绘制——长按放大鼓出
+            // 栏缘、覆盖并折射上方内容，不再被顶层播放条盖住上缘。
             // rect 在帧末实测（此时布局已定，localToGlobal 含显隐动画变换）。
             final isDark = Theme.of(context).brightness == Brightness.dark;
             _syncSnapshot(
@@ -1143,14 +913,18 @@ class _SlidingNavBottomState extends State<_SlidingNavBottom>
               // 边带折射恒定全强度（用户否决随按压缩放：静息水滴在内容
               // 丰富背景上没有折射定义就糊成一团看不见）。方向静息与按压
               // 一致（镜缘内容向外推开，Xianyu 折弯同构）。
-              // ×1.25 基础强化恢复（「折射大小调回去」2026-11-26 用户定稿）
-              refract: d * 14.0 / 56.0 * widget.lensBoost * 1.25,
-              // band 随按压 10→30dp（同树内按压路径）：Xianyu 按压态
-              // refractionHeight 接近水滴半径，底栏边缘穿过水滴中部也
-              // 被大幅弯折；固定 10dp 栏缘在内部 1:1 区不动（用户否决）
-              band: d * (10.0 + 20.0 * mf) / 56.0 * widget.edgeBoost,
+              // ×kDropletRefractBoost 基础强化恢复（「折射大小调回去」
+              // 2026-11-26 用户定稿）
+              refract:
+                  dropletRefractBase(d, lensBoost: widget.lensBoost) *
+                  kDropletRefractBoost,
+              // band 随按压 10→30dp（同树内按压路径，配方 dropletBand）：
+              // Xianyu 按压态 refractionHeight 接近水滴半径，底栏边缘穿过
+              // 水滴中部也被大幅弯折；固定 10dp 栏缘在内部 1:1 区不动
+              //（用户否决）
+              band: dropletBand(d, mf, edgeBoost: widget.edgeBoost),
               chroma: widget.dropletChroma,
-              shear: _dragVel.sign * _sxPos * 0.12,
+              shear: _dragVel.sign * _defX.x * 0.12,
               depth: 1.0 * mf,
               press: pressG.clamp(0.0, 1.0),
               isDark: isDark,

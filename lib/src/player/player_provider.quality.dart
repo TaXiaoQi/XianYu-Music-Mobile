@@ -86,11 +86,25 @@ extension PlayerNotifierQuality on PlayerNotifier {
   String _songProbeKey(Map<String, dynamic> songJson, QueueItem item) {
     final pid = songJson['pluginId'];
     final src = songJson['source'];
-    final mid = songJson['songmid'] ?? songJson['id'];
+    // 歌曲唯一键：优先平台歌曲 ID（songmid/id/hash）——songJson 顶层没有
+    // ID（在 musicInfo 内），旧实现取不到就回退歌名，导致同名不同歌手的
+    // 歌共用同一探针缓存（registry 按 key 存 SongQualityProbe），后点的
+    // 歌全播放第一首的解析结果（用户实测）。ID 缺失时回退 musicInfo
+    // 内容哈希（逐曲唯一），杜绝按歌名碰撞
+    final info = songJson['musicInfo'];
+    final mid = songJson['songmid'] ??
+        songJson['id'] ??
+        (info is Map<String, dynamic>
+            ? (info['songmid'] ?? info['id'] ?? info['hash'])
+            : null);
+    final key = mid ??
+        (info is Map<String, dynamic> && info.isNotEmpty
+            ? 'mi:${sha256.convert(utf8.encode(jsonEncode(info))).toString().substring(0, 16)}'
+            : item.title);
     if (pid != null) {
-      return 'plugin:$pid:${mid ?? songJson['title'] ?? item.title}';
+      return 'plugin:$pid:$key';
     }
-    return 'lx:$src:${mid ?? item.title}';
+    return 'lx:$src:$key';
   }
 
   Future<List<String>> _declaredQualities(Map<String, dynamic> songJson) async {

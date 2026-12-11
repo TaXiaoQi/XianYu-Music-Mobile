@@ -8,6 +8,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+// 顶层水滴下沉机制：底栏/顶栏水滴共用库内顶层宿主
+import 'package:liquid_droplet_glass/liquid_droplet_glass.dart'
+    show DropletOverlayHost, bottomBarDropletChannel, topTabDropletChannel;
 
 import 'src/core/rust_init.dart';
 import 'src/core/settings.dart';
@@ -19,7 +22,6 @@ import 'src/navigation/mini_player_overlay.dart';
 import 'src/navigation/routes.dart';
 import 'src/navigation/shell.dart'
     show
-        NavDropletOverlay,
         fixedNavBarSurfaceFill,
         isLandscapeProvider,
         navBarHiddenProvider,
@@ -717,9 +719,23 @@ class _XianYuAppState extends ConsumerState<XianYuApp> with WidgetsBindingObserv
                     // mini 播放条顶层宿主：位于 Navigator 之上，
                     // 所有页面（含播放页）转场都从播放条背后滑过
                     const MiniPlayerOverlay(),
-                    // 底栏水滴顶层宿主：位于播放条之上——水滴独立于底栏
-                    // 树，长按放大鼓出栏缘、覆盖并折射上方内容
-                    const NavDropletOverlay(),
+                    // 底栏水滴顶层宿主（库内通用机制）：位于播放条之上——
+                    // 水滴独立于底栏树，长按放大鼓出栏缘、覆盖并折射上方
+                    // 内容。显隐门控与 _ShellScaffold 的 hidden 完全一致
+                    //（设置等非 root 页面快照会被 postFrame 重写，仅靠清
+                    // 快照拦不住残影）；静息等栏内容纹理到货（冷启动首捕
+                    // 窗口期内透镜无图标可合成，只剩灰玻璃泡盖在孔洞上）
+                    DropletOverlayHost(
+                      channel: bottomBarDropletChannel,
+                      hidden: navPadHidden,
+                      hiddenOpacity: glassHiddenOpacityFloor(ref),
+                      requireBarTextureAtRest: true,
+                    ),
+                    // 顶栏水滴顶层宿主（库内通用机制）：底栏同层同构，
+                    // 快照存在即渲染、清除即退场——顶栏 pill 按压放大鼓出
+                    // pill 缘、覆盖并折射上方内容（此前顶栏只有树内静息
+                    // 水滴）
+                    DropletOverlayHost(channel: topTabDropletChannel),
                     // 材质档液态三键区垫（含壁纸模式）：必须垫在 mini
                     // 播放条/底栏水滴之上——垫内 XianyuGlass 的 shader
                     // backdrop 层位于 mini（LiveLiquidSurface 实时窗口

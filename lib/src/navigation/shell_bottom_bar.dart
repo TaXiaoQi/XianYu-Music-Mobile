@@ -324,7 +324,7 @@ class _LiquidNavBarState extends ConsumerState<_LiquidNavBar> {
     required BlurBudget budget,
     required Color backgroundColor,
   }) {
-    // 液态水滴整圆由顶层 NavDropletOverlay 的 LiveLiquidSurface 水滴分支
+    // 液态水滴整圆由顶层水滴宿主（库内 DropletOverlayHost）的水滴分支
     // 渲染（blur 后「页面+栏面」合成面 + 捕获纹理锐利图标，Xianyu
     // combinedBackdrop 同构）；底栏玻璃本体只渲染栏面，不开透镜分支——
     // 嵌套 backdrop 采不到栏面玻璃输出，在栏内开透镜只会折射原始页面

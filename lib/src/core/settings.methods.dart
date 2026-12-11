@@ -19,10 +19,14 @@ class SettingsStore {
   Future<void> update(AppSettings Function(AppSettings) transform) {
     final prev = _current();
     final next = transform(prev);
-    // 分节时间戳账本打点：仅用户侧 setter 走 update，云端合并/整机恢复走
-    // save，不会把云端值误标成本地变更
+    // 分节时间戳账本打点（公共层 canonical 字段 + 平台层分节）：
+    // 仅用户侧 setter 走 update，云端合并/整机恢复走 save，不会把云端值
+    // 误标成本地变更
     unawaited(
-      markSettingsSectionsChanged(changedSyncableSettingKeys(prev, next)),
+      markSettingsSectionsChanged([
+        ...changedCommonSettingKeys(prev, next),
+        ...changedSyncableSettingKeys(prev, next),
+      ]),
     );
     return _commit(next);
   }

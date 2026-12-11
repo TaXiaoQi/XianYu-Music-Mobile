@@ -236,9 +236,16 @@ class SafChannel {
   }
 
   static String treeRootDocId(String treeUri) {
-    final uri = Uri.parse(treeUri);
-    final seg = uri.pathSegments.isNotEmpty ? uri.pathSegments.last : '';
-    return Uri.decodeComponent(seg);
+    try {
+      final uri = Uri.parse(treeUri);
+      final seg = uri.pathSegments.isNotEmpty ? uri.pathSegments.last : '';
+      return Uri.decodeComponent(seg);
+    } catch (_) {
+      // Dart Uri 对百分号编码严格校验（Kotlin 宽松），ROM 撤权/异常存储
+      // 后的 URI 可能带非法 % 序列——解析失败返回原文，绝不抛异常打断
+      // 扫描/错误提示链路（曾在 per-folder catch 内二次抛错逃逸）
+      return treeUri;
+    }
   }
 
   static String treeRootPath(String treeUri) =>
@@ -251,4 +258,35 @@ class SafChannel {
 
   static bool isSafTree(String pathOrUri) =>
       isSupported && pathOrUri.startsWith('content://');
+
+  /// Dart 侧能否安全解析（Uri.parse 对非法 % 宽松，但 pathSegments/
+  /// decodeComponent 解码阶段抛 "Illegal percent encoding in URI"——
+  /// Kotlin 宽松、Dart 严格，存储的 tree URI 异常时扫描必须提前走
+  /// 可理解的失败路径，而不是在 scan 中途抛 Invalid argument）。
+  static bool canParseUri(String uriStr) {
+    try {
+      final uri = Uri.parse(uriStr);
+      final seg =
+          uri.pathSegments.isNotEmpty ? uri.pathSegments.last : '';
+      Uri.decodeComponent(seg);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// SAF tree URI → 用户可读路径（primary:Music → 内部存储/Music），
+  /// 非 SAF 路径原样返回。错误提示专用：content URI 全长百分号编码
+  /// 会把 toast/日志占满，掩盖尾部的真实错误文本。
+  static String friendlyFolderName(String pathOrUri) {
+    if (!pathOrUri.startsWith('content://')) return pathOrUri;
+    final docId = treeRootDocId(pathOrUri);
+    final idx = docId.indexOf(':');
+    if (idx < 0) return docId;
+    final volume = docId.substring(0, idx);
+    final path = docId.substring(idx + 1);
+    final label =
+        (volume == 'primary' || volume == 'home') ? '内部存储' : '存储卡';
+    return path.isEmpty ? label : '$label/$path';
+  }
 }

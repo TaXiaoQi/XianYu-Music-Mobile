@@ -229,9 +229,24 @@ ui.Image? captureRegionSync(
   try {
     builder.pushTransform(
         Matrix4.diagonal3Values(dpr, dpr, 1).storage);
-    if (region != null) builder.pushClipRect(region);
+    if (region != null) {
+      // 场景光栅锚定 (0,0)：Scene.toImageSync 从场景原点开始光栅化，
+      // 必须把 region.topLeft 平移回原点，否则图像内容是「屏幕左上角
+      // (0,0)-(region宽,region高) ∩ region」而非 region 本身——region
+      // 离原点远时（底栏水滴页面纹理在屏幕下部）交集为空，抓到全透明
+      // 图，透镜采不到周边真实内容（12-05 真机定位）。顶栏 chrome 面
+      // region 贴 (0,0) 起步所以此前未暴露错位
+      builder.pushOffset(-region.left, -region.top);
+      builder.pushClipRect(region);
+    }
+    // addToScene 必须无条件执行：region==null 的整屏帧也要入场景，
+    // 空场景 toImageSync 会产出全黑帧，静息态 chrome 面裁剪整面失效
+    // （12-06 真机定位：顶栏/底栏液态玻璃观感丢失即此）
     layer.addToScene(builder);
-    if (region != null) builder.pop();
+    if (region != null) {
+      builder.pop();
+      builder.pop();
+    }
     builder.pop();
     final scene = builder.build();
     try {

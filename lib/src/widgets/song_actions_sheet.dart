@@ -18,6 +18,9 @@ Future<void> showSongActionsSheet(
   required WidgetRef ref,
   required QueueItem item,
   VoidCallback? onPlay,
+  // 传入时菜单追加「移除」项（多选栏同款语义）：由调用方决定该页是否
+  // 可移除（如歌单详情页从歌单移除），共享菜单不感知页面上下文
+  VoidCallback? onRemove,
 }) async {
   final scheme = Theme.of(context).colorScheme;
   final favorites = ref.read(favoritesProvider.notifier);
@@ -156,6 +159,16 @@ Future<void> showSongActionsSheet(
                       showXianYuToast(context, e.toString());
                     }
                   }
+                },
+              )),
+            if (onRemove != null)
+              PressableScale(child: ListTile(
+                leading: Icon(Icons.delete_outline_rounded,
+                    color: scheme.error, size: 22),
+                title: Text(tr('移除'), style: TextStyle(color: scheme.error)),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  onRemove();
                 },
               )),
             if (onPlay != null)
