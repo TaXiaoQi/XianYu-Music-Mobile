@@ -209,7 +209,7 @@ class _ScanFoldersCard extends ConsumerWidget {
                 ),
                 const SizedBox(width: 8),
                 Text(
-                  folders.isEmpty ? tr('扫描目录') : '扫描目录 · ${folders.length}',
+                  folders.isEmpty ? tr('音乐文件夹') : '音乐文件夹 · ${folders.length}',
                   style: const TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
@@ -219,7 +219,7 @@ class _ScanFoldersCard extends ConsumerWidget {
                 PressableScale(
                   pressScale: 0.88,
                   child: IconButton(
-                    tooltip: importMode ? tr('选择音乐文件夹') : tr('添加目录'),
+                    tooltip: tr('添加文件夹'),
                     onPressed: onAdd,
                     icon: adding
                         ? const SizedBox(
@@ -238,7 +238,7 @@ class _ScanFoldersCard extends ConsumerWidget {
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
               child: Text(
                 importMode
-                    ? tr('下载/导入的音乐会自动扫描；点「+」选择音乐文件夹')
+                    ? tr('点「+」添加音乐文件夹；已添加的文件夹会自动扫描入库')
                     : tr('还没有扫描目录，点击右上角「+」选择包含音乐的文件夹\n（仅首次需要授予音乐读取权限）'),
                 style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
               ),

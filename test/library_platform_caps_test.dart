@@ -19,6 +19,7 @@ void main() {
         'needs_platform_delete_channel': true,
         'needs_system_delete_confirm': true,
         'removal_support': 'platform_channel',
+        'export_strategy': 'none',
         'sort_modes': ['title', 'artist', 'track_number'],
         'library_sync_only': false,
       });
@@ -30,6 +31,9 @@ void main() {
       expect(caps.showsAddFolderEntry, isTrue);
       expect(caps.showsDeleteFileEntry, isTrue);
       expect(caps.isSandboxLibrary, isFalse);
+      expect(caps.supportsDirectScan, isTrue, reason: 'Android 走 SAF 直接枚举');
+      expect(caps.usesSandboxLibrary, isFalse);
+      expect(caps.supportsPublicDirExport, isFalse);
     });
 
     test('字段缺失时全部取保守默认值（不误开入口）', () {
@@ -56,6 +60,9 @@ void main() {
       final caps = LibraryPlatformCaps.fallback('harmony_os');
       expect(caps.folderAccess, 'sandbox_copy');
       expect(caps.isSandboxLibrary, isTrue);
+      expect(caps.usesSandboxLibrary, isTrue);
+      expect(caps.supportsDirectScan, isFalse);
+      expect(caps.supportsPublicDirExport, isTrue, reason: '鸿蒙有公共目录写权限');
       expect(caps.showsAddFolderEntry, isTrue);
       expect(caps.showsDeleteFileEntry, isFalse);
     });
@@ -64,6 +71,9 @@ void main() {
       final caps = LibraryPlatformCaps.fallback('ios');
       expect(caps.folderAccess, 'security_scope_bookmark');
       expect(caps.needsPersistentGrant, isTrue);
+      expect(caps.usesSandboxLibrary, isTrue);
+      expect(caps.supportsDirectScan, isFalse);
+      expect(caps.supportsPublicDirExport, isFalse);
       expect(caps.showsAddFolderEntry, isTrue);
       expect(caps.showsDeleteFileEntry, isFalse);
     });
@@ -72,6 +82,8 @@ void main() {
       for (final platform in ['windows', 'linux', 'macos']) {
         final caps = LibraryPlatformCaps.fallback(platform);
         expect(caps.folderAccess, 'direct_path', reason: platform);
+        expect(caps.supportsDirectScan, isTrue, reason: platform);
+        expect(caps.usesSandboxLibrary, isFalse, reason: platform);
         expect(caps.showsDeleteFileEntry, isTrue, reason: platform);
         expect(caps.needsPersistentGrant, isFalse, reason: platform);
       }
