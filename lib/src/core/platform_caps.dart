@@ -31,17 +31,19 @@ abstract final class PlatformCaps {
 
   static bool get supportsLiveActivity => isIOS;
 
-  static bool get supportsFolderScan => isAndroid;
+  /// 直接扫描系统目录（Android SAF tree / 桌面真实路径），不需要沙盒导入。
+  /// 判定来自共享能力矩阵，页面不再写 `Platform.isAndroid`。
+  static bool get supportsFolderScan => libraryCaps.supportsDirectScan;
 
-  /// 沙盒曲库模型：无系统级媒体库扫描的平台，通过文件选择器把音频
-  /// 复制进应用沙盒目录（Documents/Music 等）后扫描入库。
-  /// 鸿蒙原生如此；iOS 沙盒同理（file_picker 文档选择器 → 拷贝 → 扫描）
-  static bool get supportsSandboxLibrary => isOhos || isIOS;
+  /// 需要把文件纳入「应用可见范围」的曲库模型：鸿蒙复制进沙盒、
+  /// iOS 走安全作用域书签授权。这类平台的「添加文件夹」是导入分支。
+  static bool get supportsSandboxLibrary => libraryCaps.usesSandboxLibrary;
 
   /// 下载歌曲批量移动到系统公共目录：仅鸿蒙有公共目录写权限
-  static bool get supportsBatchMoveToPublicDir => isOhos;
+  static bool get supportsBatchMoveToPublicDir =>
+      libraryCaps.supportsPublicDirExport;
 
-  static bool get showsLibraryAddEntry => supportsFolderScan || supportsSandboxLibrary;
+  static bool get showsLibraryAddEntry => libraryCaps.showsAddFolderEntry;
 
   static bool get supportsCustomDownloadDir => isAndroid;
 

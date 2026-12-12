@@ -43,7 +43,8 @@ extension _LibraryFolderPageActions on _LibraryFolderPageState {
   Future<void> _importFolder() async {
     setState(() => _adding = true);
     try {
-      if (Platform.isIOS) {
+      // 目录授权模型决定走哪条原生通道（来自共享能力矩阵，不再写平台分支）
+      if (PlatformCaps.libraryCaps.folderAccess == 'security_scope_bookmark') {
         final picked = await IosFolderChannel.instance.pickFolder();
         if (picked == null || !mounted) return;
         // 先登记书签再拉起授权（ensureAccess 依赖书签存在）；解析出的
@@ -99,7 +100,8 @@ extension _LibraryFolderPageActions on _LibraryFolderPageState {
   }
 
   Future<bool> _ensureStoragePermission() async {
-    if (!Platform.isAndroid) return true;
+    // 只有 SAF tree 模型需要 Android 媒体/存储运行时权限
+    if (PlatformCaps.libraryCaps.folderAccess != 'saf_tree') return true;
     final sdkInt = await SafChannel.androidSdkInt();
     if (sdkInt >= 33) {
       if (await Permission.audio.isGranted) return true;
@@ -129,7 +131,7 @@ extension _LibraryFolderPageActions on _LibraryFolderPageState {
     }
     setState(() => _adding = true);
     try {
-      if (Platform.isAndroid) {
+      if (PlatformCaps.libraryCaps.folderAccess == 'saf_tree') {
         final granted = await _ensureStoragePermission();
         if (!mounted) return;
         if (granted) {
@@ -225,7 +227,7 @@ extension _LibraryFolderPageActions on _LibraryFolderPageState {
       if (SafChannel.isSafTree(path)) {
         await SafChannel.releasePermission(path);
       }
-      if (Platform.isIOS) {
+      if (PlatformCaps.libraryCaps.folderAccess == 'security_scope_bookmark') {
         await IosFolderChannel.instance.removeBookmark(path);
       }
       _toast(tr('已移除'));

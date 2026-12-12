@@ -36,6 +36,7 @@ class LibraryPlatformCaps {
     required this.needsPlatformDeleteChannel,
     required this.needsSystemDeleteConfirm,
     required this.removalSupport,
+    required this.exportStrategy,
     required this.sortModes,
     required this.librarySyncOnly,
   });
@@ -56,6 +57,9 @@ class LibraryPlatformCaps {
 
   /// full_files / platform_channel / record_only
   final String removalSupport;
+
+  /// none / system_picker_export（当前仅鸿蒙提供导出到公共目录）
+  final String exportStrategy;
   final List<String> sortModes;
   final bool librarySyncOnly;
 
@@ -68,6 +72,19 @@ class LibraryPlatformCaps {
 
   /// 是否走「先复制进沙盒再扫描」（鸿蒙选择器的实际形态）
   bool get isSandboxLibrary => scanStrategy == 'materialize_then_walk';
+
+  /// 曲库文件是否需先进入「应用可见范围」（沙盒复制 / 书签授权）：
+  /// 这类平台的「添加文件夹」本质是导入授权目录。
+  bool get usesSandboxLibrary =>
+      folderAccess == 'sandbox_copy' ||
+      folderAccess == 'security_scope_bookmark';
+
+  /// 是否支持直接枚举系统目录做扫描（SAF tree / 真实路径）
+  bool get supportsDirectScan =>
+      folderAccess == 'saf_tree' || folderAccess == 'direct_path';
+
+  /// 是否提供「导出到系统公共目录」入口
+  bool get supportsPublicDirExport => exportStrategy != 'none';
 
   /// 目录是否需要长期授权（SAF / iOS 书签）
   bool get needsPersistentGrant =>
@@ -87,6 +104,7 @@ class LibraryPlatformCaps {
         needsSystemDeleteConfirm:
             j['needs_system_delete_confirm'] as bool? ?? false,
         removalSupport: j['removal_support'] as String? ?? 'record_only',
+        exportStrategy: j['export_strategy'] as String? ?? 'none',
         sortModes: [
           for (final m in (j['sort_modes'] as List? ?? const [])) '$m',
         ],
@@ -109,6 +127,7 @@ class LibraryPlatformCaps {
           needsPlatformDeleteChannel: true,
           needsSystemDeleteConfirm: true,
           removalSupport: 'platform_channel',
+          exportStrategy: 'none',
           sortModes: _commonSortModes,
           librarySyncOnly: false,
         );
@@ -124,6 +143,7 @@ class LibraryPlatformCaps {
           needsPlatformDeleteChannel: false,
           needsSystemDeleteConfirm: false,
           removalSupport: 'record_only',
+          exportStrategy: 'none',
           sortModes: _commonSortModes,
           librarySyncOnly: false,
         );
@@ -139,6 +159,7 @@ class LibraryPlatformCaps {
           needsPlatformDeleteChannel: false,
           needsSystemDeleteConfirm: false,
           removalSupport: 'record_only',
+          exportStrategy: 'system_picker_export',
           sortModes: _commonSortModes,
           librarySyncOnly: false,
         );
@@ -154,6 +175,7 @@ class LibraryPlatformCaps {
           needsPlatformDeleteChannel: false,
           needsSystemDeleteConfirm: false,
           removalSupport: 'full_files',
+          exportStrategy: 'none',
           sortModes: _commonSortModes,
           librarySyncOnly: false,
         );

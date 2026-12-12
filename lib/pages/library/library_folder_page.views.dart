@@ -45,7 +45,7 @@ extension _LibraryFolderPageViews on _LibraryFolderPageState {
                       _ScanHero(
                         scanning: _scanning,
                         onScan: _startScan,
-                        onSafFallback: Platform.isAndroid && !_adding
+                        onSafFallback: PlatformCaps.libraryCaps.folderAccess == 'saf_tree' && !_adding
                             ? _addFolderViaSaf
                             : null,
                       ),
@@ -209,7 +209,7 @@ extension _LibraryFolderPageViews on _LibraryFolderPageState {
                           _ScanHero(
                             scanning: _scanning,
                             onScan: _startScan,
-                            onSafFallback: Platform.isAndroid && !_adding
+                            onSafFallback: PlatformCaps.libraryCaps.folderAccess == 'saf_tree' && !_adding
                                 ? _addFolderViaSaf
                                 : null,
                           ),
