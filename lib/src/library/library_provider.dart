@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/application_logger.dart';
 import '../core/db_path.dart';
+import '../core/platform_caps.dart';
 import '../core/settings.dart';
 import '../favorites/favorites_provider.dart';
 import '../player/player_provider.dart';
@@ -448,13 +449,22 @@ class LibraryNotifier extends StateNotifier<LibraryState> {
     int minDuration,
     int minFileSizeBytes,
   ) async {
-    if (SafChannel.isSafTree(folder)) {
+    // 分派读能力矩阵（scan_strategy），不再按平台硬编码：
+    // - enumerate_tree_docs：SAF 文档逐条解析（Android）
+    // - recursive_walk：真实路径递归（桌面/Android 直读/iOS 书签解析后/手表）
+    // - materialize_then_walk：已复制进沙盒的目录，本质上也是递归
+    // - none：无本地扫描能力
+    final caps = PlatformCaps.libraryCaps;
+    if (caps.scanStrategy == 'none') return 0;
+    if (caps.canEnumerateTree &&
+        SafChannel.isSafTree(folder) &&
+        caps.scanStrategy == 'enumerate_tree_docs') {
       return _scanSafTree(dbPath, folder, allowed, minDuration, minFileSizeBytes);
     }
-    // iOS 书签目录：扫描前拉起访问授权；解析出的真实路径可能与登记
-    // 路径不同（iCloud 重新挂载），按解析路径扫描。失败 → 目录失效。
+    // 授权目录（iOS 安全作用域书签）：扫描前拉起访问授权；解析出的真实路径
+    // 可能与登记路径不同（iCloud 重新挂载），按解析路径扫描。失败 → 目录失效。
     var scanPath = folder;
-    if (Platform.isIOS) {
+    if (caps.folderAccess == 'security_scope_bookmark' && Platform.isIOS) {
       final resolved = await IosFolderChannel.instance.ensureAccess(folder);
       if (resolved == null) {
         throw FolderUnauthorizedException(folder);
