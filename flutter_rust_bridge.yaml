@@ -1,3 +1,16 @@
 rust_input: crate::api
 # 正斜杠路径：Windows / macOS / Linux 通用（反斜杠仅 Windows 可解析，macOS 侧 codegen 会写错目录）
 dart_output: lib/src/rust
+# 关键：跳过「自动升级依赖」这一步。
+#
+# codegen 默认会跑一次 pub 解析（等价 flutter pub get），而本项目的
+# pubspec_overrides.yaml 把 audio_service 等依赖指到鸿蒙分支 / third_party，
+# 一旦用标准 SDK 跑 pub get，pubspec.lock 就会被改写成另一套来源
+# （third_party 路径 + pub.flutter-io.cn），鸿蒙构建随之漂移。
+#
+# 实测（2026-12-12）：关上该开关后 codegen 仍正常完成，且 pubspec.lock 的
+# SHA256 前后完全一致；开着（默认）会重写 234 增 / 219 删。
+#
+# 注意 YAML 里写的是正名 `auto_upgrade_dependency: false`（不是 CLI 的
+# --no-auto-upgrade-dependency；yaml 不认识 no_ 前缀，写错会直接解析失败）。
+auto_upgrade_dependency: false
