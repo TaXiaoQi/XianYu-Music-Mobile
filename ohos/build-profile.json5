@@ -3,7 +3,7 @@
 // 生成 encryptedHex 后按 DevEco signingConfigs 结构回填本文件（本地副本）。
 {
   "app": {
-    "signingConfigs": [{"name":"default","type":"HarmonyOS","material":{"certpath":"/Users/xiaoqing/.ohos/config/xianyu_root_ca.cer","keyAlias":"debugKey","keyPassword":"***","profile":"/Users/xiaoqing/.ohos/config/弦予音乐Release.p7b","signAlg":"SHA256withECDSA","storeFile":"/Users/xiaoqing/.ohos/config/default_ohos_qFRiZBEIRmHA4sssAF4ofZAwJYiNUbh0ljLRmTkJP2g=.p12","storePassword":"***"}}],
+    "signingConfigs": [],
     "products": [
       {
         "name": "default",
