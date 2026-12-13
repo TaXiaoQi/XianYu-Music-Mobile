@@ -25,6 +25,7 @@ import '../../src/plugin/plugin_subscriptions.dart';
 import '../../src/plugin/plugin_updates.dart';
 import '../../src/plugin/plugin_user_vars.dart';
 import '../../src/widgets/app_toast.dart';
+import '../../src/widgets/batch_action_bar.dart';
 import '../../src/widgets/glass_appbar.dart';
 import '../../src/widgets/glass_settings.dart';
 import '../../src/widgets/page_search_bar.dart';
@@ -33,10 +34,12 @@ import '../../src/widgets/predictive_dialog_route.dart';
 import '../../src/widgets/sheet_dialog.dart';
 import '../../src/widgets/source_tag.dart';
 import '../../src/i18n/i18n.dart';
+import '../../src/sync/plugin_sync_state.dart';
 import 'plugin_delete.dart';
 part 'plugin_page.list.dart';
 part 'plugin_page.install.dart';
 part 'plugin_page.updates.dart';
+part 'plugin_page.batch.dart';
 part 'plugin_page.settings.dart';
 part 'plugin_page.cards.dart';
 part 'plugin_page.detail_sheet.dart';
@@ -85,8 +88,12 @@ class _PluginPageState extends ConsumerState<PluginPage> with HidesShellChrome {
 
   bool _installing = false;
   bool _checkingUpdates = false;
-  bool _togglingAll = false;
   bool _savingAutoUpdate = false;
+
+  // 批量操作状态（对齐桌面端多选）：勾选插件后经底部动作面板批量处理
+  bool _batchModeFlag = false;
+  final Set<String> _selectedIds = {};
+  bool _batchBusy = false;
 
   // 网盘伪音源行：每个已绑定网盘一条（开关/排序/删除=解绑），配置存 PluginPreferences
   Map<String, int> _cloudAccountCounts = {};
@@ -425,12 +432,17 @@ class _PluginPageState extends ConsumerState<PluginPage> with HidesShellChrome {
                               // 不会因 Flexible+Spacer 平分余量而悬在中间）
                               Expanded(
                                 child: Text(
-                                  tr('已启用 {enabled} / 共 {total}', {
-                                    'enabled': sources
-                                        .where((s) => s.enabled)
-                                        .length,
-                                    'total': sources.length,
-                                  }),
+                                  _batchModeFlag
+                                      ? tr('已选 {n} / 共 {m}', {
+                                          'n': _selectedIds.length,
+                                          'm': sources.length,
+                                        })
+                                      : tr('已启用 {enabled} / 共 {total}', {
+                                          'enabled': sources
+                                              .where((s) => s.enabled)
+                                              .length,
+                                          'total': sources.length,
+                                        }),
                                   style: TextStyle(
                                     fontSize: 12,
                                     // onSurfaceVariant 在壁纸文字「跟随主题」
@@ -449,7 +461,9 @@ class _PluginPageState extends ConsumerState<PluginPage> with HidesShellChrome {
                                   visualDensity: VisualDensity.compact,
                                   color: appSecondaryFg(scheme),
                                   tooltip: tr('插件设置'),
-                                  onPressed: _showPluginSettingsSheet,
+                                  onPressed: _batchModeFlag
+                                      ? null
+                                      : _showPluginSettingsSheet,
                                   icon: const Icon(
                                     Icons.settings_outlined,
                                     size: 20,
@@ -459,80 +473,133 @@ class _PluginPageState extends ConsumerState<PluginPage> with HidesShellChrome {
                                   visualDensity: VisualDensity.compact,
                                   color: appSecondaryFg(scheme),
                                   tooltip: tr('安装插件'),
-                                  onPressed: _installing
+                                  onPressed: (_installing || _batchModeFlag)
                                       ? null
                                       : _showInstallSheet,
                                   icon: const Icon(Icons.add, size: 22),
                                 ),
                                 const SizedBox(width: 4),
                               ],
-                              FilledButton.tonalIcon(
-                                style: FilledButton.styleFrom(
-                                  visualDensity: VisualDensity.compact,
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 10,
+                              if (_batchModeFlag) ...[
+                                // 批量模式：全选（作用于当前搜索结果）+
+                                // 底部弹起动作面板 + 退出；替换「检查全部更新」
+                                FilledButton.tonalIcon(
+                                  style: FilledButton.styleFrom(
+                                    visualDensity: VisualDensity.compact,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                    ),
+                                    textStyle: const TextStyle(fontSize: 12.5),
                                   ),
-                                  textStyle: const TextStyle(fontSize: 12.5),
-                                ),
-                                onPressed: (_togglingAll || sources.isEmpty)
-                                    ? null
-                                    : () => _toggleAllPlugins(
-                                        !sources.every((s) => s.enabled),
-                                      ),
-                                icon: _togglingAll
-                                    ? const SizedBox(
-                                        width: 14,
-                                        height: 14,
-                                        child: CircularProgressIndicator(
-                                          strokeWidth: 2,
-                                        ),
-                                      )
-                                    : Icon(
-                                        sources.every((s) => s.enabled)
-                                            ? Icons.toggle_off_outlined
-                                            : Icons.toggle_on_outlined,
-                                        size: 16,
-                                      ),
-                                label: Text(
-                                  _togglingAll
-                                      ? tr('处理中...')
-                                      : tr(
-                                          sources.every((s) => s.enabled)
-                                              ? '全部禁用'
-                                              : '全部启用',
-                                        ),
-                                ),
-                              ),
-                              const SizedBox(width: 6),
-                              FilledButton.tonalIcon(
-                                style: FilledButton.styleFrom(
-                                  visualDensity: VisualDensity.compact,
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 10,
+                                  onPressed: filtered.isEmpty
+                                      ? null
+                                      : () => _toggleSelectAllFiltered(filtered),
+                                  icon: const Icon(
+                                    Icons.select_all_outlined,
+                                    size: 16,
                                   ),
-                                  textStyle: const TextStyle(fontSize: 12.5),
+                                  label: Text(
+                                    filtered.isNotEmpty &&
+                                            filtered.every(
+                                              (p) => _selectedIds.contains(p.id),
+                                            )
+                                        ? tr('取消全选')
+                                        : tr('全选'),
+                                  ),
                                 ),
-                                onPressed: (_checkingUpdates || sources.isEmpty)
-                                    ? null
-                                    : _checkAllUpdates,
-                                icon: _checkingUpdates
-                                    ? const SizedBox(
-                                        width: 14,
-                                        height: 14,
-                                        child: CircularProgressIndicator(
-                                          strokeWidth: 2,
+                                const SizedBox(width: 6),
+                                FilledButton.tonalIcon(
+                                  style: FilledButton.styleFrom(
+                                    visualDensity: VisualDensity.compact,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                    ),
+                                    textStyle: const TextStyle(fontSize: 12.5),
+                                  ),
+                                  onPressed: _selectedIds.isEmpty
+                                      ? null
+                                      : _showBatchActionsSheet,
+                                  icon: _batchBusy
+                                      ? const SizedBox(
+                                          width: 14,
+                                          height: 14,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                          ),
+                                        )
+                                      : const Icon(
+                                          Icons.checklist_rounded,
+                                          size: 16,
                                         ),
-                                      )
-                                    : const Icon(
-                                        Icons.system_update_alt_outlined,
-                                        size: 16,
-                                      ),
-                                label: Text(
-                                  _checkingUpdates
-                                      ? tr('检查中...')
-                                      : tr('检查全部更新'),
+                                  label: Text(
+                                    _batchBusy
+                                        ? tr('处理中...')
+                                        : tr('批量操作'),
+                                  ),
                                 ),
-                              ),
+                                const SizedBox(width: 6),
+                                FilledButton.tonal(
+                                  style: FilledButton.styleFrom(
+                                    visualDensity: VisualDensity.compact,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                    ),
+                                    textStyle: const TextStyle(fontSize: 12.5),
+                                  ),
+                                  onPressed: _batchBusy
+                                      ? null
+                                      : _exitBatchMode,
+                                  child: Text(tr('完成')),
+                                ),
+                              ] else ...[
+                                FilledButton.tonalIcon(
+                                  style: FilledButton.styleFrom(
+                                    visualDensity: VisualDensity.compact,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                    ),
+                                    textStyle: const TextStyle(fontSize: 12.5),
+                                  ),
+                                  onPressed: (_checkingUpdates || sources.isEmpty)
+                                      ? null
+                                      : _checkAllUpdates,
+                                  icon: _checkingUpdates
+                                      ? const SizedBox(
+                                          width: 14,
+                                          height: 14,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                          ),
+                                        )
+                                      : const Icon(
+                                          Icons.system_update_alt_outlined,
+                                          size: 16,
+                                        ),
+                                  label: Text(
+                                    _checkingUpdates
+                                        ? tr('检查中...')
+                                        : tr('检查全部更新'),
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                FilledButton.tonalIcon(
+                                  style: FilledButton.styleFrom(
+                                    visualDensity: VisualDensity.compact,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                    ),
+                                    textStyle: const TextStyle(fontSize: 12.5),
+                                  ),
+                                  onPressed: sources.isEmpty
+                                      ? null
+                                      : _enterBatchMode,
+                                  icon: const Icon(
+                                    Icons.checklist_rounded,
+                                    size: 16,
+                                  ),
+                                  label: Text(tr('批量操作')),
+                                ),
+                              ],
                             ],
                           ),
                           const SizedBox(height: 10),
@@ -607,7 +674,15 @@ class _PluginPageState extends ConsumerState<PluginPage> with HidesShellChrome {
                                 ? _PluginCard(
                                     source: plugin,
                                     index: i,
-                                    dragEnabled: _query.isEmpty,
+                                    dragEnabled:
+                                        _query.isEmpty && !_batchModeFlag,
+                                    batchMode: _batchModeFlag,
+                                    batchSelected: _selectedIds.contains(
+                                      plugin.id,
+                                    ),
+                                    onToggleSelect: _batchModeFlag
+                                        ? () => _toggleSelect(plugin.id)
+                                        : null,
                                     hasVars: _hasVars[plugin.id] == true,
                                     onUpdate: (ctx) =>
                                         _updatePlugin(ctx, plugin),
@@ -615,7 +690,8 @@ class _PluginPageState extends ConsumerState<PluginPage> with HidesShellChrome {
                                 : _CloudCard(
                                     providerId: row.cloudProviderId!,
                                     index: i,
-                                    dragEnabled: _query.isEmpty,
+                                    dragEnabled:
+                                        _query.isEmpty && !_batchModeFlag,
                                     accountCount:
                                         _cloudAccountCounts[row
                                             .cloudProviderId!] ??
