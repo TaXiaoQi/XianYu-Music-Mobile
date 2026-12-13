@@ -79,25 +79,4 @@ extension _PluginPageUpdates on _PluginPageState {
       _updatingIds.remove(source.id);
     }
   }
-
-  Future<void> _toggleAllPlugins(bool targetEnabled) async {
-    setState(() => _togglingAll = true);
-    try {
-      await ref.read(pluginManagerProvider.notifier).toggleAll(targetEnabled);
-      if (!mounted) return;
-      final count = ref.read(pluginManagerProvider).sources.length;
-      showXianYuToast(
-        context,
-        tr(
-          targetEnabled ? '已启用 {n} 个插件' : '已禁用 {n} 个插件',
-          {'n': count},
-        ),
-      );
-    } catch (e) {
-      if (!mounted) return;
-      showXianYuToast(context, tr('操作失败：{e}', {'e': e}));
-    } finally {
-      if (mounted) setState(() => _togglingAll = false);
-    }
-  }
 }

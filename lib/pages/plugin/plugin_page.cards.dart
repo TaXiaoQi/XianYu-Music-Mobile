@@ -427,6 +427,9 @@ class _PluginCard extends ConsumerWidget {
     required this.source,
     required this.index,
     required this.dragEnabled,
+    this.batchMode = false,
+    this.batchSelected = false,
+    this.onToggleSelect,
     required this.hasVars,
     required this.onUpdate,
   });
@@ -434,6 +437,12 @@ class _PluginCard extends ConsumerWidget {
   final PluginSource source;
   final int index;
   final bool dragEnabled;
+
+  /// 批量多选模式：左侧拖拽柄换成勾选圈，整卡点击切换选中，
+  /// 卡内开关/动作禁用（动作统一收进底部批量面板）
+  final bool batchMode;
+  final bool batchSelected;
+  final VoidCallback? onToggleSelect;
   final bool hasVars;
   final Future<void> Function(BuildContext context) onUpdate;
 
@@ -488,43 +497,51 @@ class _PluginCard extends ConsumerWidget {
           borderRadius: BorderRadius.circular(14),
           side: BorderSide.none,
         ),
-        child: Stack(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(50, 8, 8, 6),
-              child: _buildBody(
-                context,
-                ref,
-                scheme,
-                iconBg,
-                iconColor,
-                subText,
-                tagLabel,
+        child: InkWell(
+          onTap: batchMode ? onToggleSelect : null,
+          child: Stack(
+            children: [
+              Padding(
+                padding: EdgeInsets.fromLTRB(batchMode ? 40 : 50, 8, 8, 6),
+                child: _buildBody(
+                  context,
+                  ref,
+                  scheme,
+                  iconBg,
+                  iconColor,
+                  subText,
+                  tagLabel,
+                ),
               ),
-            ),
-            Positioned(
-              left: 4,
-              top: 0,
-              bottom: 0,
-              width: 36,
-              child: Center(
-                child: dragEnabled
-                    ? _HoldDragStartListener(
-                        index: index,
-                        child: Icon(
+              Positioned(
+                left: 4,
+                top: 0,
+                bottom: 0,
+                width: 36,
+                child: Center(
+                  child: batchMode
+                      ? SongBatchCheckbox(
+                          selected: batchSelected,
+                          onTap: onToggleSelect ?? () {},
+                        )
+                      : dragEnabled
+                      ? _HoldDragStartListener(
+                          index: index,
+                          child: Icon(
+                            Icons.drag_indicator,
+                            size: 34,
+                            color: appSecondaryFg(scheme),
+                          ),
+                        )
+                      : Icon(
                           Icons.drag_indicator,
                           size: 34,
                           color: appSecondaryFg(scheme),
                         ),
-                      )
-                    : Icon(
-                        Icons.drag_indicator,
-                        size: 34,
-                        color: appSecondaryFg(scheme),
-                      ),
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -654,7 +671,9 @@ class _PluginCard extends ConsumerWidget {
     final toggle = Switch(
       value: source.enabled,
       activeThumbColor: iconColor,
-      onChanged: (_) => manager.toggleEnabled(source.id),
+      onChanged: batchMode
+          ? null
+          : (_) => manager.toggleEnabled(source.id),
     );
 
     final actions = Row(
@@ -684,6 +703,11 @@ class _PluginCard extends ConsumerWidget {
       ],
     );
 
+    // 批量模式：卡内动作统一收进底部批量面板，行内动作禁用置灰
+    final gatedActions = batchMode
+        ? Opacity(opacity: 0.45, child: IgnorePointer(child: actions))
+        : actions;
+
     final isWide = MediaQuery.orientationOf(context) == Orientation.landscape;
 
     if (isWide) {
@@ -693,7 +717,7 @@ class _PluginCard extends ConsumerWidget {
           const SizedBox(width: 12),
           Expanded(child: info),
           const SizedBox(width: 8),
-          actions,
+          gatedActions,
           const SizedBox(width: 4),
           toggle,
         ],
@@ -714,7 +738,7 @@ class _PluginCard extends ConsumerWidget {
           ],
         ),
         const SizedBox(height: 4),
-        actions,
+        gatedActions,
       ],
     );
   }
