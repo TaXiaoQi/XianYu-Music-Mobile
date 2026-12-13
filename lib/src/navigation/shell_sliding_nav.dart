@@ -517,7 +517,7 @@ class _SlidingNavBottomState extends State<_SlidingNavBottom>
         // 执行，一帧释放会让 tick 采样已释放旧图崩溃丢帧（残影根因）
         WidgetsBinding.instance.addPostFrameCallback((_) {
           WidgetsBinding.instance.addPostFrameCallback(
-            (_) => old.image.dispose(),
+            (_) => disposeImageSafe(old.image),
           );
         });
       }
@@ -1388,4 +1388,3 @@ class _RenderPaintOnlyHoleClip extends RenderProxyBox {
     );
   }
 }
-

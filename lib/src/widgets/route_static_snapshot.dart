@@ -1,5 +1,6 @@
 import 'dart:ui' as ui;
 
+import 'ui_image_safe_dispose.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -77,7 +78,7 @@ class _RouteStaticSnapshotState extends ConsumerState<RouteStaticSnapshot> {
   @override
   void dispose() {
     widget.animation.removeStatusListener(_onStatus);
-    _image?.dispose();
+    disposeImageSafe(_image);
     _image = null;
     _size = null;
     super.dispose();

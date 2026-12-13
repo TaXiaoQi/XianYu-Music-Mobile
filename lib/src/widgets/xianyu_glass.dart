@@ -1,3 +1,4 @@
+import 'ui_image_safe_dispose.dart';
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
@@ -607,7 +608,7 @@ class _XianyuGlassState extends State<XianyuGlass>
       if (!mounted ||
           globalIsTransitioning.value ||
           globalIsTabSwitching.value) {
-        image.dispose();
+        disposeImageSafe(image);
         return;
       }
       _captureRetry?.cancel();
@@ -637,7 +638,7 @@ class _XianyuGlassState extends State<XianyuGlass>
       // toImage 离屏渲染中 shader 的 backdrop 采样无内容（产物恒黑），
       // 图不保存不展示——capture 仅作为「backdrop 已验证就绪」的一次性
       // 标志，图立即释放（从未上屏，无 scene 引用）
-      image.dispose();
+      disposeImageSafe(image);
     } finally {
       _capturing = false;
     }

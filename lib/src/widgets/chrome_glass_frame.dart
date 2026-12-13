@@ -1,3 +1,4 @@
+import 'ui_image_safe_dispose.dart';
 import 'dart:async';
 import 'dart:ui' as ui;
 
@@ -318,7 +319,7 @@ Future<void> _capture() async {
     // 延迟一帧释放旧帧：消费方 paint 可能还持有引用读取
     if (old != null) {
       SchedulerBinding.instance.addPostFrameCallback((_) {
-        old.image.dispose();
+        disposeImageSafe(old.image);
       });
     }
   } catch (_) {

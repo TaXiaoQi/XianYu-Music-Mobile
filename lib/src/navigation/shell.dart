@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'dart:ui';
+import '../widgets/ui_image_safe_dispose.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart' show kBackMouseButton;
 import 'package:flutter/material.dart';
@@ -349,7 +350,7 @@ class _AppShellState extends ConsumerState<AppShell> {
       chromeGlassFrame.value = null;
       if (stale != null) {
         WidgetsBinding.instance.addPostFrameCallback(
-          (_) => stale.image.dispose(),
+          (_) => disposeImageSafe(stale.image),
         );
       }
       schedule(const Duration(milliseconds: 300));
@@ -605,8 +606,8 @@ class _ShellScaffoldState extends ConsumerState<_ShellScaffold>
           // 次帧 build 才换新纹理，其透镜 tick 在次帧 beginFrame 更早
           // 执行，一帧释放会让 tick 采样已释放旧图崩溃丢帧（残影根因）
           WidgetsBinding.instance.addPostFrameCallback(
-            (_) => WidgetsBinding.instance.addPostFrameCallback(
-              (_) => old.image.dispose(),
+              (_) => WidgetsBinding.instance.addPostFrameCallback(
+                (_) => disposeImageSafe(old.image),
             ),
           );
         }
@@ -643,7 +644,7 @@ class _ShellScaffoldState extends ConsumerState<_ShellScaffold>
         if (stale != null) {
           chromeGlassFrame.value = null;
           WidgetsBinding.instance.addPostFrameCallback(
-            (_) => stale.image.dispose(),
+            (_) => disposeImageSafe(stale.image),
           );
         }
       });
@@ -734,7 +735,7 @@ class _ShellScaffoldState extends ConsumerState<_ShellScaffold>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       navDropletPageTexture.value = null;
       topTabDropletChannel.pageTexture.value = null;
-      pageTex?.image.dispose();
+      disposeImageSafe(pageTex?.image);
     });
     _libPaneMountTimer?.cancel();
     _rotationSub?.cancel();
