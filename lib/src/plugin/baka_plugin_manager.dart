@@ -39,16 +39,22 @@ class BakaPluginManager {
   }
 
   bool _detectBakaPlugin(Map<String, dynamic> meta) {
-    // V1 author 特征已随 V1 适配移除；仅保留运行时能力启发式
+    // 2026-12-13 修正：评论 API 已不再是 Baka 独占能力（弦予 MF/AM 插件也支持），
+    // 与桌面端对齐改为「双信号」：需同时具备评论 API 与 baka 档位声明才判 Baka。
+    // 旧 Baka V1 脚本（Toskysun/时迁酱）两者都具备，不受影响。
     final methods = meta['_availableMethods'];
-    if (methods is List && methods.contains('getMusicComments')) return true;
+    final hasComment = methods is List && methods.contains('getMusicComments');
     final raw = meta['supportedQualities'];
+    var hasBakaQuality = false;
     if (raw is List) {
       for (final dq in raw) {
-        if (PluginEngine.normalizeQualityKey(dq) != null) return true;
+        if (PluginEngine.normalizeQualityKey(dq) != null) {
+          hasBakaQuality = true;
+          break;
+        }
       }
     }
-    return false;
+    return hasComment && hasBakaQuality;
   }
 
   void clearCache([String? pluginId]) {
