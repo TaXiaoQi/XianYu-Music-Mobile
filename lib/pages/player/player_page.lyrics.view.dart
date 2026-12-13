@@ -1487,7 +1487,7 @@ class _BlurredLineSnapshot {
   final double width;
   final double height;
 
-  void dispose() => image.dispose();
+  void dispose() => disposeImageSafe(image);
 }
 
 class _BlurCaptureTask {
