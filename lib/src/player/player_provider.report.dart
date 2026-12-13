@@ -25,10 +25,14 @@ class PlayStatsReporter {
   }
 
   /// 切曲且不复用统计会话时清零累计口径。
+  ///
+  /// _eventAccum 的 <60 秒余额**跨切曲保留**：事件流水按秒数幂等入队，
+  /// 余额始终只会在凑满阈值后上报一次，保留不会重报；丢弃则每切一首
+  /// 最多丢 59 秒——连续切歌型用户（反馈实例：个人中心 2h53m vs 榜单
+  /// 2h18m，差 35 分钟）的听歌时长被系统性少报。
   void resetCounters() {
     _currentPlayCountRecorded = false;
     _accumulatedTime = 0;
-    _eventAccum = 0; // 不足 60 秒的余额丢弃——宁可少报，绝不重报
   }
 
   /// 听歌时长累计口径：服务端快照 + 本地会话增量；达到阈值即落库。

@@ -316,10 +316,14 @@ Future<void> _capture() async {
       logicalSize: box.size,
       region: region,
     );
-    // 延迟一帧释放旧帧：消费方 paint 可能还持有引用读取
+    // 延迟两帧释放旧帧：消费方 paint 可能还持有引用读取，且光栅线程在
+    // GPU 背压时可落后 UI 线程 1-2 帧——单帧余量在重滚动时不够
+    // （反馈实例：滚动中「Image has been disposed」以帧率连续打点）
     if (old != null) {
       SchedulerBinding.instance.addPostFrameCallback((_) {
-        disposeImageSafe(old.image);
+        SchedulerBinding.instance.addPostFrameCallback((_) {
+          disposeImageSafe(old.image);
+        });
       });
     }
   } catch (_) {

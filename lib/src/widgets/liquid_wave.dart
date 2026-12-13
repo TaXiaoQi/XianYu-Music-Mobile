@@ -2,6 +2,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
+import 'package:flutter/scheduler.dart' show SchedulerBinding;
 
 import '../core/application_logger.dart';
 import 'package:liquid_droplet_glass/liquid_droplet_glass.dart'
@@ -106,8 +107,18 @@ class _LiquidWaveState extends State<LiquidWave> {
       final image = await renderObject.toImage(pixelRatio: dpr);
       if (!mounted) return;
       setState(() {
-        _bg?.dispose();
+        // 旧图延迟两帧释放：paint 已把它编进上一帧 scene，光栅线程
+        // （GPU 背压时可落后 UI 线程 1-2 帧）可能还在用；同步 dispose
+        // 会让光栅拿已释放纹理 → 「Image has been disposed」逐帧崩溃
+        final old = _bg;
         _bg = image;
+        if (old != null) {
+          SchedulerBinding.instance.addPostFrameCallback((_) {
+            SchedulerBinding.instance.addPostFrameCallback((_) {
+              old.dispose();
+            });
+          });
+        }
       });
     } finally {
       _capturing = false;

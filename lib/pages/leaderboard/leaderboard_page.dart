@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../src/auth/account_api.dart';
+import '../../src/home/home_providers.dart';
 import '../../src/core/app_colors.dart';
 import '../../src/core/application_logger.dart';
 import '../../src/auth/auth_provider.dart';
@@ -267,6 +270,10 @@ class _PeriodBoardState extends ConsumerState<_PeriodBoard> {
     });
     try {
       if (!mounted || requestId != _requestId) return;
+      // 榜单数据源是服务端已确认的听歌流水；个人中心会叠加本地 pending，
+      // 这里不先 flush 的话，「我的」时长与个人中心存在未上报差值
+      // （反馈实例：2h18m vs 2h53m）。与个人中心同口径：开页先推一把
+      unawaited(ref.read(listenStatsSyncProvider.notifier).flush());
       final data = await ref
           .read(accountApiProvider)
           .fetchLeaderboard(limit: 15, period: widget.period);

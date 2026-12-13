@@ -88,6 +88,29 @@ class ApplicationLogManager extends StateNotifier<List<AppLogEntry>> {
   void log(LogLevel level, String category, String message) {
     // debug 级为开发期探针，生产构建不记录
     if (!kDebugMode && level == LogLevel.debug) return;
+    // 同内容 fatal 高频合并：paint 期每帧崩溃（如 Image has been disposed）
+    // 会以帧率连续打点，一次滑动 300 条 fatal 刷爆日志环并触发服务端限流。
+    // 窗口内同 category+message 只记首条，窗口过期后的同消息记录累计条数
+    if (level == LogLevel.fatal) {
+      final key = '$category|$message';
+      final last = _fatalDedup[key];
+      final now = DateTime.now().millisecondsSinceEpoch;
+      if (last != null && now - last.$1 < _fatalDedupWindowMs) {
+        _fatalDedup[key] = (last.$1, last.$2 + 1);
+        debugPrint('[AppLog:fatal] [$category] $message (×${last.$2 + 1} suppressed)');
+        return;
+      }
+      final suppressed = last?.$2 ?? 0;
+      _fatalDedup[key] = (now, 0);
+      if (_fatalDedup.length > 32) {
+        _fatalDedup.removeWhere(
+          (_, v) => now - v.$1 >= _fatalDedupWindowMs,
+        );
+      }
+      if (suppressed > 0) {
+        message = '$message（前一窗口已抑制 $suppressed 条同源日志）';
+      }
+    }
     _seq++;
     final now = DateTime.now().millisecondsSinceEpoch;
     final entry = AppLogEntry(
@@ -120,6 +143,10 @@ class ApplicationLogManager extends StateNotifier<List<AppLogEntry>> {
   void warn(String category, String m) => log(LogLevel.warn, category, m);
   void error(String category, String m) => log(LogLevel.error, category, m);
   void fatal(String category, String m) => log(LogLevel.fatal, category, m);
+
+  // 同源 fatal 去重窗口与状态（category|message → (首条时间, 已抑制条数)）
+  static const int _fatalDedupWindowMs = 5000;
+  final Map<String, (int, int)> _fatalDedup = {};
 
   static List<AppLogEntry> _appendAndTrim(
     List<AppLogEntry> current,
