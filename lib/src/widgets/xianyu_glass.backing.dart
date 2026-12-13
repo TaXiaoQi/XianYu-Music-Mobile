@@ -494,7 +494,13 @@ class RenderLiquidBacking extends RenderBox {
         !_liveUseShader &&
         !globalModalOpen.value &&
         _chromeFrameUsable()) {
-      final frame = chromeGlassFrame.value!;
+      // 判空后二次读取：抓帧侧在滚动/换页沿可能把 value 置 null，
+      // `!` 直取会在 paint 期抛空断言（每帧重绘时即每帧一条）
+      final frame = chromeGlassFrame.value;
+      if (frame == null) {
+        _paintLive(context, offset);
+        return;
+      }
       if (_paintChromeFrame(
         context,
         offset,
