@@ -1,0 +1,210 @@
+{
+  "base_name_vectors": [
+    {
+      "expected": "c.mp3",
+      "path": "a/b/c.mp3"
+    },
+    {
+      "expected": "c.mp3",
+      "path": "a\\b\\c.mp3"
+    },
+    {
+      "expected": "d.mp3",
+      "path": "a/b\\d.mp3"
+    },
+    {
+      "expected": "plain.mp3",
+      "path": "plain.mp3"
+    }
+  ],
+  "known_divergences": [
+    "文本比较序：Core/Mobile 小写化码点序；桌面 zh-CN localeCompare（拼音序）",
+    "Name 档字段：Core/Mobile 取 path 基名；桌面取 song.name 元数据字段（共享向量保证两者同值）",
+    "Title 档回退链：Core 取 title 空时回退 name（桌面 title||name||'' 超集语义）；Mobile title 必填等价",
+    "AddedAt 空值：Core/Mobile 恒沉底不翻转；桌面 || 0 当 0 参与排序",
+    "方向暴露：Mobile 全档双向；桌面歌单 UI 文本档仅升序、added_at 双向"
+  ],
+  "locale_divergence": {
+    "core_and_mobile_expected_order": [
+      "c2",
+      "c1"
+    ],
+    "desktop_zh_cn_expected_order": [
+      "c1",
+      "c2"
+    ],
+    "mode": "titleAsc",
+    "note": "Core 采用小写化码点序（与 Dart compareTo 一致）；桌面 zh-CN localeCompare 按拼音排序，属两端现状的已知分叉，各自断言",
+    "songs": [
+      {
+        "added_at_ms": 1,
+        "artist": "",
+        "id": "c1",
+        "name": "ba.mp3",
+        "path": "c/ba.mp3",
+        "title": "吧"
+      },
+      {
+        "added_at_ms": 2,
+        "artist": "",
+        "id": "c2",
+        "name": "cong.mp3",
+        "path": "c/cong.mp3",
+        "title": "从"
+      }
+    ]
+  },
+  "mobile_only_vectors": [
+    {
+      "expected_order": [
+        "s2",
+        "s4",
+        "s3",
+        "s1",
+        "s5"
+      ],
+      "mode": "addedAtAsc",
+      "note": "added_at 空值恒沉底（不随方向翻转），Mobile/Core 语义；桌面 `|| 0` 为已知分叉"
+    },
+    {
+      "expected_order": [
+        "s1",
+        "s3",
+        "s4",
+        "s2",
+        "s5"
+      ],
+      "mode": "addedAtDesc",
+      "note": "added_at 空值恒沉底（不随方向翻转），Mobile/Core 语义；桌面 `|| 0` 为已知分叉"
+    }
+  ],
+  "persist_key": "player_playlist_sort_mode",
+  "regenerate": "cd XianYu-Music-Core; $env:UPDATE_FIXTURES='1'; cargo test --test decision_fixtures；随后复制到桌面 fixtures/core/ 与 Mobile/Watch test/fixtures/core/",
+  "songs": [
+    {
+      "added_at_ms": 300,
+      "artist": "ada",
+      "id": "s1",
+      "name": "alpha.mp3",
+      "path": "lib/9/alpha.mp3",
+      "title": "Alpha"
+    },
+    {
+      "added_at_ms": 100,
+      "artist": "Zed",
+      "id": "s2",
+      "name": "beta.mp3",
+      "path": "lib/1/beta.mp3",
+      "title": "beta"
+    },
+    {
+      "added_at_ms": 200,
+      "artist": "bee",
+      "id": "s3",
+      "name": "charlie.mp3",
+      "path": "w/charlie.mp3",
+      "title": "Charlie"
+    },
+    {
+      "added_at_ms": 150,
+      "artist": "",
+      "id": "s4",
+      "name": "delta.mp3",
+      "path": "lib/0/delta.mp3",
+      "title": "DeltaX"
+    }
+  ],
+  "source": "XianYu-Music-Core src/music/playlist_sort.rs（Mobile _PlaylistSort / Desktop PlaylistSortMode 收敛单点）",
+  "vectors": [
+    {
+      "desktop_mode": "title",
+      "expected_order": [
+        "s1",
+        "s2",
+        "s3",
+        "s4"
+      ],
+      "mode": "titleAsc"
+    },
+    {
+      "desktop_mode": null,
+      "expected_order": [
+        "s4",
+        "s3",
+        "s2",
+        "s1"
+      ],
+      "mode": "titleDesc"
+    },
+    {
+      "desktop_mode": "name",
+      "expected_order": [
+        "s1",
+        "s2",
+        "s3",
+        "s4"
+      ],
+      "mode": "nameAsc"
+    },
+    {
+      "desktop_mode": null,
+      "expected_order": [
+        "s4",
+        "s3",
+        "s2",
+        "s1"
+      ],
+      "mode": "nameDesc"
+    },
+    {
+      "desktop_mode": "artist",
+      "expected_order": [
+        "s4",
+        "s1",
+        "s3",
+        "s2"
+      ],
+      "mode": "artistAsc"
+    },
+    {
+      "desktop_mode": null,
+      "expected_order": [
+        "s2",
+        "s3",
+        "s1",
+        "s4"
+      ],
+      "mode": "artistDesc"
+    },
+    {
+      "desktop_mode": "added_at_asc",
+      "expected_order": [
+        "s2",
+        "s4",
+        "s3",
+        "s1"
+      ],
+      "mode": "addedAtAsc"
+    },
+    {
+      "desktop_mode": "added_at",
+      "expected_order": [
+        "s1",
+        "s3",
+        "s4",
+        "s2"
+      ],
+      "mode": "addedAtDesc"
+    },
+    {
+      "desktop_mode": "custom",
+      "expected_order": [
+        "s1",
+        "s2",
+        "s3",
+        "s4"
+      ],
+      "mode": "custom"
+    }
+  ]
+}

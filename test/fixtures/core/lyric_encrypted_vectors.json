@@ -1,0 +1,62 @@
+{
+  "regenerate": "cd XianYu-Music-Core; $env:UPDATE_FIXTURES='1'; cargo test --test core_fixtures；随后复制到桌面 fixtures/core/ 与移动端 test/fixtures/core/",
+  "source": "XianYu-Music-Core src/music/lyrics/lyric_encrypted.rs（对齐桌面 pluginLyricsBuilder.ts / 移动端 lyrics_repository.dart 的 pluginLyricLooksEncrypted）",
+  "usage": "判定应在解密（lyric_formats::decrypt_qrc_hex / decrypt_plugin_lyric）之前调用",
+  "vectors": [
+    {
+      "expected": false,
+      "input": "",
+      "name": "empty"
+    },
+    {
+      "expected": false,
+      "input": "abcdef0123",
+      "name": "short_hex_10"
+    },
+    {
+      "expected": false,
+      "input": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "name": "hex_47_chars"
+    },
+    {
+      "expected": true,
+      "input": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "name": "hex_96_chars"
+    },
+    {
+      "expected": true,
+      "input": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789ab",
+      "name": "hex_60_chars"
+    },
+    {
+      "expected": true,
+      "input": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaazzzzz",
+      "name": "boundary_5pct_nonhex"
+    },
+    {
+      "expected": false,
+      "input": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaazzzzzz",
+      "name": "over_5pct_nonhex"
+    },
+    {
+      "expected": false,
+      "input": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789ab\n[00:01.00]x",
+      "name": "hex_with_timestamp_line"
+    },
+    {
+      "expected": true,
+      "input": "0123456789abcdef\n0123456789abcdef\n0123456789abcdef\n0123456789",
+      "name": "spaced_hex_lines"
+    },
+    {
+      "expected": false,
+      "input": "{\"lines\":[{\"time\":\"00:01.000\",\"text\":\"hello world\"},{\"time\":\"00:02.000\",\"text\":\"second line here\"}]}",
+      "name": "plain_json_lyrics"
+    },
+    {
+      "expected": false,
+      "input": "[00:10.000]<00:10.000>你好[00:12.000]<00:12.400>世界",
+      "name": "plain_qrc_word_timed"
+    }
+  ]
+}

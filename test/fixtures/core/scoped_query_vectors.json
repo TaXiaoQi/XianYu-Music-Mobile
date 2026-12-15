@@ -1,0 +1,159 @@
+{
+  "audio_extensions": [
+    "mp3",
+    "flac",
+    "wav",
+    "m4a",
+    "aac",
+    "ogg",
+    "ape",
+    "dsf",
+    "dff",
+    "wma",
+    "opus",
+    "aiff",
+    "aif",
+    "alac",
+    "wv",
+    "tak",
+    "tta",
+    "ac3",
+    "dts"
+  ],
+  "files": [
+    {
+      "id": "a",
+      "isDir": false,
+      "name": "Song One.mp3"
+    },
+    {
+      "id": "b",
+      "isDir": false,
+      "name": "song two.FLAC"
+    },
+    {
+      "id": "c",
+      "isDir": true,
+      "name": "song dir"
+    },
+    {
+      "id": "d",
+      "isDir": false,
+      "name": "note.txt"
+    },
+    {
+      "id": "e",
+      "isDir": false,
+      "name": "unrelated.mp3"
+    },
+    {
+      "id": "h",
+      "isDir": false,
+      "name": "华语歌曲.flac"
+    },
+    {
+      "id": "m",
+      "isDir": false,
+      "name": "a.b.mp3"
+    }
+  ],
+  "filter_vectors": [
+    {
+      "expected_ids": [],
+      "keyword": ""
+    },
+    {
+      "expected_ids": [],
+      "keyword": "   "
+    },
+    {
+      "expected_ids": [
+        "a",
+        "b"
+      ],
+      "keyword": "SONG"
+    },
+    {
+      "expected_ids": [
+        "a",
+        "b"
+      ],
+      "keyword": "song"
+    },
+    {
+      "expected_ids": [
+        "h"
+      ],
+      "keyword": "华语"
+    },
+    {
+      "expected_ids": [
+        "m"
+      ],
+      "keyword": "a.b"
+    },
+    {
+      "expected_ids": [
+        "a"
+      ],
+      "keyword": "one.MP3"
+    }
+  ],
+  "is_audio_name_vectors": [
+    {
+      "expected": true,
+      "name": "Song One.mp3"
+    },
+    {
+      "expected": true,
+      "name": "TRACK.MP3"
+    },
+    {
+      "expected": true,
+      "name": "a.b.mp3"
+    },
+    {
+      "expected": true,
+      "name": ".mp3"
+    },
+    {
+      "expected": true,
+      "name": "华语歌曲.flac"
+    },
+    {
+      "expected": false,
+      "name": "clip.webm"
+    },
+    {
+      "expected": false,
+      "name": "name."
+    },
+    {
+      "expected": false,
+      "name": "noext"
+    },
+    {
+      "expected": false,
+      "name": "note.txt"
+    },
+    {
+      "expected": false,
+      "name": ""
+    },
+    {
+      "expected": false,
+      "name": "song dir"
+    },
+    {
+      "expected": false,
+      "name": "name.mp4"
+    },
+    {
+      "expected": false,
+      "name": "clip.WEBM"
+    }
+  ],
+  "known_divergence": "端上网盘清单（19 项）不含 AUDIO_EXTENSIONS_UNION 中的 webm/mp4；clip.webm 两端均判非音频，以此为锁定点",
+  "regenerate": "cd XianYu-Music-Core; $env:UPDATE_FIXTURES='1'; cargo test --test core_fixtures；随后复制到桌面 fixtures/core/ 与移动端 test/fixtures/core/",
+  "source": "XianYu-Music-Core src/cloud/scoped_query.rs（对齐桌面 cloudScopedQuery.ts filterCachedAudio / 移动端 cloud_scoped_query.dart filterCachedAudio）"
+}

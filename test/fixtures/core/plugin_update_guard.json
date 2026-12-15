@@ -1,0 +1,226 @@
+{
+  "action_semantics": {
+    "install": "无同名旧插件：直接新增记录",
+    "reject": "同格式且新版本未更高：Mobile 返回旧插件 / 桌面返回 skip 错误",
+    "replace_with_migration": "同名换 id 且放行：原位替换 + 别名表/用户变量/云端记账迁移（端上执行）",
+    "silent_update": "同名同 id（或护栏被 skip）：静默覆盖原记录，无迁移"
+  },
+  "actions": [
+    "install",
+    "silent_update",
+    "reject",
+    "replace_with_migration"
+  ],
+  "known_divergences": [
+    "同名判定：Mobile stripInvisibleChars+trim 归一且排除内置插件；桌面精确匹配 name（Core 单点采用归一判定，桌面端可对齐）",
+    "skip_version_check：桌面订阅「跳过版本检查」豁免；Mobile 无此参数（恒 false）",
+    "skip 豁免时桌面连换 id 迁移也跳过直接 addPluginSource；判定层面 Core 折叠为放行"
+  ],
+  "namesake_vectors": [
+    {
+      "expected": true,
+      "incoming_name": "AB",
+      "stored_name": "A​B"
+    },
+    {
+      "expected": true,
+      "incoming_name": "A",
+      "stored_name": "﻿A­"
+    },
+    {
+      "expected": true,
+      "incoming_name": "A",
+      "stored_name": " A "
+    },
+    {
+      "expected": false,
+      "incoming_name": "AC",
+      "stored_name": "AB"
+    },
+    {
+      "expected": true,
+      "incoming_name": "音乐",
+      "stored_name": "音乐"
+    },
+    {
+      "expected": true,
+      "incoming_name": "音乐",
+      "stored_name": "音乐ㅤ"
+    }
+  ],
+  "regenerate": "cd XianYu-Music-Core; $env:UPDATE_FIXTURES='1'; cargo test --test decision_fixtures；随后复制到桌面 fixtures/core/ 与 Mobile/Watch test/fixtures/core/",
+  "source": "XianYu-Music-Core src/plugins/update_guard.rs（Mobile installFromScript 同名护栏 / Desktop installSinglePluginScript 收敛单点）",
+  "vectors": [
+    {
+      "expected": "install",
+      "new": {
+        "format": "musicfree",
+        "id": "id-new",
+        "name": "A",
+        "version": "1.0.0"
+      },
+      "old": null,
+      "skip_version_check": false
+    },
+    {
+      "expected": "silent_update",
+      "new": {
+        "format": "musicfree",
+        "id": "id-1",
+        "name": "A",
+        "version": "0.9.0"
+      },
+      "old": {
+        "format": "musicfree",
+        "id": "id-1",
+        "name": "A",
+        "version": "1.3.0"
+      },
+      "skip_version_check": false
+    },
+    {
+      "expected": "reject",
+      "new": {
+        "format": "musicfree",
+        "id": "new",
+        "name": "A",
+        "version": "1.0.7"
+      },
+      "old": {
+        "format": "musicfree",
+        "id": "old",
+        "name": "A",
+        "version": "1.3.0"
+      },
+      "skip_version_check": false
+    },
+    {
+      "expected": "reject",
+      "new": {
+        "format": "musicfree",
+        "id": "new",
+        "name": "A",
+        "version": "1.3.0"
+      },
+      "old": {
+        "format": "musicfree",
+        "id": "old",
+        "name": "A",
+        "version": "1.3.0"
+      },
+      "skip_version_check": false
+    },
+    {
+      "expected": "replace_with_migration",
+      "new": {
+        "format": "musicfree",
+        "id": "new",
+        "name": "A",
+        "version": "1.4.0"
+      },
+      "old": {
+        "format": "musicfree",
+        "id": "old",
+        "name": "A",
+        "version": "1.3.0"
+      },
+      "skip_version_check": false
+    },
+    {
+      "expected": "replace_with_migration",
+      "new": {
+        "format": "baka",
+        "id": "new",
+        "name": "A",
+        "version": "1.0.0"
+      },
+      "old": {
+        "format": "musicfree",
+        "id": "old",
+        "name": "A",
+        "version": "1.3.0"
+      },
+      "skip_version_check": false
+    },
+    {
+      "expected": "reject",
+      "new": {
+        "format": "musicfree",
+        "id": "new",
+        "name": "A",
+        "version": ""
+      },
+      "old": {
+        "format": "musicfree",
+        "id": "old",
+        "name": "A",
+        "version": ""
+      },
+      "skip_version_check": false
+    },
+    {
+      "expected": "replace_with_migration",
+      "new": {
+        "format": "musicfree",
+        "id": "new",
+        "name": "A",
+        "version": "0.1"
+      },
+      "old": {
+        "format": "musicfree",
+        "id": "old",
+        "name": "A",
+        "version": ""
+      },
+      "skip_version_check": false
+    },
+    {
+      "expected": "replace_with_migration",
+      "new": {
+        "format": "musicfree",
+        "id": "new",
+        "name": "A",
+        "version": "0.0.1"
+      },
+      "old": {
+        "format": "musicfree",
+        "id": "old",
+        "name": "A",
+        "version": "9.9.9"
+      },
+      "skip_version_check": true
+    },
+    {
+      "expected": "silent_update",
+      "new": {
+        "format": "musicfree",
+        "id": "old",
+        "name": "A",
+        "version": "0.0.1"
+      },
+      "old": {
+        "format": "musicfree",
+        "id": "old",
+        "name": "A",
+        "version": "9.9.9"
+      },
+      "skip_version_check": true
+    },
+    {
+      "expected": "replace_with_migration",
+      "new": {
+        "format": "lx",
+        "id": "new",
+        "name": "A",
+        "version": "2.1"
+      },
+      "old": {
+        "format": "lx",
+        "id": "old",
+        "name": "A",
+        "version": "2.0"
+      },
+      "skip_version_check": false
+    }
+  ]
+}
