@@ -1,0 +1,151 @@
+{
+  "regenerate": "cd XianYu-Music-Core; $env:UPDATE_FIXTURES='1'; cargo test --test core_fixtures；随后复制到桌面 fixtures/core/ 与移动端 test/fixtures/core/",
+  "source": "XianYu-Music-Core src/version.rs compare_versions（TS pluginUpdateVersion 语义）",
+  "vectors": [
+    {
+      "a": "1.0.0-beta",
+      "b": "1.0.0",
+      "expected": "less"
+    },
+    {
+      "a": "1.0.0",
+      "b": "1.0.0-beta",
+      "expected": "greater"
+    },
+    {
+      "a": "2.0.1-beta.6",
+      "b": "2.0.1",
+      "expected": "less"
+    },
+    {
+      "a": "1.0.0-alpha",
+      "b": "1.0.0-beta",
+      "expected": "less"
+    },
+    {
+      "a": "1.0.0-rc",
+      "b": "1.0.0-beta",
+      "expected": "greater"
+    },
+    {
+      "a": "1.2.3.4",
+      "b": "1.2.3",
+      "expected": "greater"
+    },
+    {
+      "a": "1.2.3",
+      "b": "1.2.3.4",
+      "expected": "less"
+    },
+    {
+      "a": "1.2.3.0",
+      "b": "1.2.3",
+      "expected": "equal"
+    },
+    {
+      "a": "1.0",
+      "b": "1.0.0.0.0",
+      "expected": "equal"
+    },
+    {
+      "a": "1.2.3b",
+      "b": "1.2.3",
+      "expected": "less"
+    },
+    {
+      "a": "1.2.3",
+      "b": "1.2.3b",
+      "expected": "greater"
+    },
+    {
+      "a": "1.2.3b",
+      "b": "1.2.3a",
+      "expected": "greater"
+    },
+    {
+      "a": "1.0.0-alpha",
+      "b": "1.0.0-alpha.1",
+      "expected": "less"
+    },
+    {
+      "a": "1.0.0-BETA",
+      "b": "1.0.0-beta",
+      "expected": "equal"
+    },
+    {
+      "a": "1_2+3-a",
+      "b": "1.2.3.a",
+      "expected": "equal"
+    },
+    {
+      "a": "v1.2.3",
+      "b": "1.2.3",
+      "expected": "equal"
+    },
+    {
+      "a": "V 1.2.3",
+      "b": "1.2.3",
+      "expected": "equal"
+    },
+    {
+      "a": "1-2-3",
+      "b": "1.2.3",
+      "expected": "equal"
+    },
+    {
+      "a": "1.2.3-beta_1",
+      "b": "1.2.3-beta.1",
+      "expected": "equal"
+    },
+    {
+      "a": "v2.0.1-beta.6",
+      "b": "2.0.1-beta.5",
+      "expected": "greater"
+    },
+    {
+      "a": "10.0.0",
+      "b": "9.99.99",
+      "expected": "greater"
+    },
+    {
+      "a": "1.10",
+      "b": "1.9",
+      "expected": "greater"
+    },
+    {
+      "a": "1.2.3",
+      "b": "1.2.3",
+      "expected": "equal"
+    },
+    {
+      "a": "",
+      "b": "",
+      "expected": "equal"
+    },
+    {
+      "a": "abc",
+      "b": "abd",
+      "expected": "less"
+    },
+    {
+      "a": "2.0",
+      "b": "2.0.x",
+      "expected": "greater"
+    },
+    {
+      "a": "1.2.3-2",
+      "b": "1.2.3-beta",
+      "expected": "greater"
+    },
+    {
+      "a": "0.0.1",
+      "b": "0.0.1-rc1",
+      "expected": "greater"
+    },
+    {
+      "a": "2.0.1-beta.6",
+      "b": "2.0.1-beta.6",
+      "expected": "equal"
+    }
+  ]
+}

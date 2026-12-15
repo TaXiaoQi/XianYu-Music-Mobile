@@ -82,6 +82,17 @@ String linkPlayModeToString(LinkPlayMode m) {
   }
 }
 
+LinkPlayMode linkPlayModeFromString(String? s) {
+  switch (s) {
+    case 'shuffle':
+      return LinkPlayMode.shuffle;
+    case 'one':
+      return LinkPlayMode.one;
+    default:
+      return LinkPlayMode.order;
+  }
+}
+
 LinkPlayMode linkPlayModeFromInt(int m) {
   switch (m) {
     case 1:
@@ -91,6 +102,13 @@ LinkPlayMode linkPlayModeFromInt(int m) {
     default:
       return LinkPlayMode.order;
   }
+}
+
+/// 兼容解析：先按字符串（v2 wire 格式），失败再按 int（旧固件数字枚举）。
+LinkPlayMode linkPlayModeFromDynamic(dynamic v) {
+  if (v is String) return linkPlayModeFromString(v);
+  if (v is int) return linkPlayModeFromInt(v);
+  return LinkPlayMode.order;
 }
 
 class LinkCmdAction {
@@ -370,6 +388,14 @@ class FrameDecoder {
   }
 
   LinkMessage? _decodeFrame(Uint8List frame) {
+    try {
+      return _decodeFrameInner(frame);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  LinkMessage? _decodeFrameInner(Uint8List frame) {
     final type = frame[5];
     final len = _readU32(frame, 8);
     final expectCrc = _readU16(frame, 12);
@@ -394,7 +420,15 @@ class FrameDecoder {
     final idx = map['idx'] as int;
     final innerType = map['type'] as int;
     final data = map['data'] as String;
-    final session = _chunks.putIfAbsent(cid, () => _ChunkSession(total, innerType));
+    if (total <= 0 || total > 8192) return null;
+    if (idx < 0 || idx >= total) return null;
+    if (_chunks.length > 8 && !_chunks.containsKey(cid)) {
+      _chunks.remove(_chunks.keys.first);
+    }
+    final session = _chunks.putIfAbsent(
+      cid,
+      () => _ChunkSession(total, innerType),
+    );
     session.parts[idx] = data;
     if (session.parts.length == total) {
       _chunks.remove(cid);

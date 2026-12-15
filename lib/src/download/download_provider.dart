@@ -1075,7 +1075,51 @@ class DownloadManager extends StateNotifier<DownloadState> {
     final engine = await _ref.read(pluginEngineProvider.future);
     final sources = await engine.store.loadSources();
     final source = sources.where((s) => s.id == pluginId).toList();
-    if (source.isEmpty) throw StateError(tr('插件未启用'));
+    if (source.isEmpty) {
+      // 入库插件快照失效（插件被禁用/删除/指纹变化）不再直接抛「插件未
+      // 启用」终止整曲下载——播放链路 resolveLxUrl 本就按平台键在全部
+      // 启用 lx 插件间轮转，下载回退同款：任一插件解析出直链即用。
+      // 此前 10 首批量下载只成 1 首，即快照失效歌全在此处抛错跳过
+      AppLog.warn(
+          'download', '入库插件快照失效 pluginId=$pluginId，回退全插件解析');
+      final mapped = lxSourceKeyForPlatform(sourceKey);
+      final base = <String, dynamic>{...musicInfo};
+      final cands = <String>{
+        if (mapped.isNotEmpty) mapped,
+        lxSourceKeyForPlatform(musicInfo['source']?.toString() ?? ''),
+        lxSourceKeyForPlatform(musicInfo['platform']?.toString() ?? ''),
+      }.toList()
+        ..remove('');
+      if (cands.isEmpty) cands.add(sourceKey);
+      for (final cand in cands) {
+        base['source'] = cand;
+        try {
+          final resolved = await engine
+              .resolveLxUrl(base, quality)
+              .timeout(const Duration(seconds: 20));
+          final url = resolved?['url'] as String?;
+          if (url == null || url.isEmpty) continue;
+          final type = resolved?['type'];
+          final reported =
+              type is String && type.isNotEmpty
+                  ? PluginEngine.normalizeQualityKey(type)
+                  : null;
+          return ResolvedMediaUrl(
+            url: url,
+            quality: reported,
+            headers: resolved?['headers'] as Map<String, String>?,
+          );
+        } on TimeoutException {
+          continue;
+        } on PluginEngineException catch (e) {
+          if (PluginEngine.isAuthFailureMessage(e.message)) rethrow;
+          continue;
+        } catch (_) {
+          continue;
+        }
+      }
+      return null;
+    }
 
     if (usesMfSandboxValue(format)) {
       return pluginGetMediaUrl(

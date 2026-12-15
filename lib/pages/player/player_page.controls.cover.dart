@@ -305,7 +305,14 @@ class _LyricPreviewState extends ConsumerState<_LyricPreview>
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               for (final w in line.words)
-                                _buildKaraokeWord(w, posSec, 14, null),
+                                _buildKaraokeWord(
+                                  w,
+                                  posSec,
+                                  14,
+                                  null,
+                                  Colors.white,
+                                  Colors.white,
+                                ),
                             ],
                           ),
                         ),

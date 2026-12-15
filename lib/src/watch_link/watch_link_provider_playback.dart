@@ -40,7 +40,7 @@ extension WatchLinkControllerPlayback on WatchLinkController {
       if (item != null) _pushNowPlayingBlock(st, item);
       return;
     }
-    final mode = linkPlayModeFromInt(st.playMode);
+    final mode = linkPlayModeFromDynamic(st.playMode);
     if (isPlaying != wasPlaying ||
         mode != _lastMode ||
         _likedOf(item) != _lastLiked) {

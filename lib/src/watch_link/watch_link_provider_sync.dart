@@ -6,7 +6,7 @@ extension WatchLinkControllerSync on WatchLinkController {
     final st = _container.read(playerProvider);
     final item = st.current;
     _lastPlaying = st.isPlaying;
-    _lastMode = linkPlayModeFromInt(st.playMode);
+    _lastMode = linkPlayModeFromDynamic(st.playMode);
     _lastLiked = _likedOf(item);
     _send(LinkMessage.state(
       isPlaying: st.isPlaying,
@@ -83,7 +83,7 @@ extension WatchLinkControllerSync on WatchLinkController {
         ? null
         : '${item.path}|${item.title}|${item.artist}|${item.durationMs}';
     _lastPlaying = st.isPlaying;
-    _lastMode = linkPlayModeFromInt(st.playMode);
+    _lastMode = linkPlayModeFromDynamic(st.playMode);
     _lastLiked = _likedOf(item);
     _send(LinkMessage.nowPlaying(
       id: item?.path ?? '',

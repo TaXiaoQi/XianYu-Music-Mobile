@@ -10,8 +10,10 @@ import '../rust/api.dart' as frb;
 import 'auth_provider.dart';
 import 'server_models.dart';
 import '../i18n/i18n.dart';
+import '../sync/settings_section_map.generated.dart'
+    show kCoreCommonSettingKeys;
 
-const appVersion = '2.0.6-beta9';
+const appVersion = '2.0.6';
 
 /// 已验签内测资格响应的本地缓存键（fail-closed：断网凭缓存放行，无缓存/过期则锁）。
 const _betaAccessCacheKey = 'beta_access_signed_payload_v1';
@@ -817,7 +819,17 @@ class AccountApi {
       'limit': limit,
       'period': period,
     }, fetchTimeoutMs: 12000);
-    return LeaderboardData.fromJson(data);
+    // 归一化走统一后端（core leaderboard：nickname 回落、is_me 双保险、
+    // total_users 回落），与桌面端共用同一语义单点
+    final normalized = await frb.normalizeLeaderboard(
+      payloadJson: jsonEncode(data),
+      viewerCiyuanxiId: (ciyuanxiId != null && ciyuanxiId.isNotEmpty)
+          ? ciyuanxiId
+          : null,
+    );
+    return LeaderboardData.fromJson(
+      jsonDecode(normalized) as Map<String, dynamic>,
+    );
   }
 
   Future<Map<String, dynamic>> reportListenStatsDelta({
@@ -1044,7 +1056,11 @@ const List<String> kCommonSettingKeys = [
   'showRealQualitySizes',
 ];
 
-bool isCommonSettingKey(String key) => kCommonSettingKeys.contains(key);
+/// Core 单点路由（settings_sync::section_ledger_layer）：公共 canonical 键
+/// 判定收敛到 Core 生成的 kCoreCommonSettingKeys（settings_section_map.generated.dart，
+/// fixture 锁 test/settings_section_map_test.dart）；kCommonSettingKeys 原表
+/// 保留作 fallback 数据源，测试锁定两者一致。
+bool isCommonSettingKey(String key) => kCoreCommonSettingKeys.contains(key);
 
 /// 公共层载荷（canonical 键）
 Map<String, dynamic> commonSettingsToSyncMap(AppSettings s) => {
@@ -1260,6 +1276,10 @@ final List<_ExtraField> _mobileExtrasCodec = [
       (s, v) => s.copyWith(floatingLyricsTextColor: _iOf(v))),
   _ExtraField('floatingLyricsUnplayedColor', (s) => s.floatingLyricsUnplayedColor,
       (s, v) => s.copyWith(floatingLyricsUnplayedColor: _iOf(v))),
+  _ExtraField('lyricsPlayedColor', (s) => s.lyricsPlayedColor,
+      (s, v) => s.copyWith(lyricsPlayedColor: _iOf(v))),
+  _ExtraField('lyricsUnplayedColor', (s) => s.lyricsUnplayedColor,
+      (s, v) => s.copyWith(lyricsUnplayedColor: _iOf(v))),
   _ExtraField('floatingLyricsOpacity', (s) => s.floatingLyricsOpacity,
       (s, v) => s.copyWith(floatingLyricsOpacity: _iOf(v))),
   _ExtraField('floatingLyricsFontScale', (s) => s.floatingLyricsFontScale,

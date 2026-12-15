@@ -1707,6 +1707,20 @@ const _settingsSearchItems = <_SearchItem>[
     keywords: '翻译 translation',
   ),
   _SearchItem(
+    label: '已播放颜色',
+    section: '歌词显示',
+    path: '/settings/lyrics',
+    categoryName: '歌词',
+    keywords: '歌词颜色 已播放',
+  ),
+  _SearchItem(
+    label: '未播放颜色',
+    section: '歌词显示',
+    path: '/settings/lyrics',
+    categoryName: '歌词',
+    keywords: '歌词颜色 未播放',
+  ),
+  _SearchItem(
     label: '逐字动效',
     section: '歌词显示',
     path: '/settings/lyrics',

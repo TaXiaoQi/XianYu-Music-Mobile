@@ -4,15 +4,30 @@ part of 'plugin_engine.dart';
 // Map 为可变单例：PluginEngine 类内 _authBannedUntil/_authFailStreak 别名引用同一对象。
 final Map<String, DateTime> pluginAuthBannedUntil = {};
 final Map<String, int> pluginAuthFailStreak = {};
-const Duration _authBanTtlBase = Duration(seconds: 30);
-const Duration _authBanTtlMax = Duration(minutes: 5);
-const int _authBanThreshold = 5;
+// ==================== TTL 口径单点：Core plugins::failure_ledger ====================
+// 数值由 Core fixture（test/fixtures/core/failure_ledger_policy.json）防漂移
+// 测试锁定（test/core_fixture_sync_test.dart）。统一口径行为变化：Auth 上限
+// 原 5min → 600s（Mobile 源级持久失败档 10min 映射为 Auth 递增上限），
+// 低 streak（第 5 次起 30s 逐级翻倍）行为不变。
+const int pluginFailureLedgerAuthBanThreshold = 5;
+const Duration pluginFailureLedgerAuthBanTtlBase = Duration(seconds: 30);
+const Duration pluginFailureLedgerAuthBanTtlMax = Duration(seconds: 600);
+const Duration pluginFailureLedgerDeterministicBanTtl = Duration(seconds: 60);
+const Duration pluginFailureLedgerCapabilityBanTtl = Duration(seconds: 60);
+const int _authBanThreshold = pluginFailureLedgerAuthBanThreshold;
 
-Duration _pluginBanTtlFor(int streak) {
-  final doublings = (streak - _authBanThreshold).clamp(0, 8);
-  final secs = _authBanTtlBase.inSeconds << doublings;
-  return secs >= _authBanTtlMax.inSeconds ? _authBanTtlMax : Duration(seconds: secs);
+Duration pluginFailureAuthBanTtlFor(int streak) {
+  // 阈值前不熔断（Core ban_ttl 返回 0 语义：只记账）。
+  if (streak < pluginFailureLedgerAuthBanThreshold) return Duration.zero;
+  final doublings = (streak - pluginFailureLedgerAuthBanThreshold).clamp(0, 8);
+  final secs =
+      pluginFailureLedgerAuthBanTtlBase.inSeconds << doublings;
+  return secs >= pluginFailureLedgerAuthBanTtlMax.inSeconds
+      ? pluginFailureLedgerAuthBanTtlMax
+      : Duration(seconds: secs);
 }
+
+Duration _pluginBanTtlFor(int streak) => pluginFailureAuthBanTtlFor(streak);
 
 String _pluginBanWaitLabel(DateTime until) {
   final secs = until.difference(DateTime.now()).inSeconds.clamp(1, 3600);
@@ -86,17 +101,17 @@ void _pluginMarkAuthFailure(String pluginId, String msg) {
   }
 }
 
-// ==================== 确定性失败负缓存 ====================
+// ==================== 确定性失败负缓存（口径单点：Core failure_ledger） ====================
 // 封 IP / 插件实例缺失等重试注定同样失败的错误：按插件记 60s 冷却，窗口内
 // 请求直接短路（此前每首歌会按音质阶梯 × 兜底插件逐级重打数百次）。
 // 任一成功响应即解除（插件恢复/实例重新加载完成）。
 final Map<String, DateTime> pluginDeterministicBannedUntil = {};
-const Duration _deterministicBanTtl = Duration(seconds: 60);
+const Duration _deterministicBanTtl = pluginFailureLedgerDeterministicBanTtl;
 
 // 平台/平台+档位级能力缺失：卡密不支持 kw 只禁 kw，档位不支持只禁该档位
 // 组合，60s 冷却内同组合请求短路，不再逐档位逐插件空转。
 final Map<String, DateTime> pluginCapabilityBannedUntil = {};
-const Duration _capabilityBanTtl = Duration(seconds: 60);
+const Duration _capabilityBanTtl = pluginFailureLedgerCapabilityBanTtl;
 
 bool _pluginIsDeterministicFailureMessage(String msg) => _matchPatternList(
       msg,

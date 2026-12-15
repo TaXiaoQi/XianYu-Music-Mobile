@@ -1,11 +1,16 @@
-import 'dart:io' show Platform;
+import 'dart:convert';
+import 'dart:io' show Directory, Platform;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'dart:async';
 
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../lyrics/lyric_font.dart';
+import '../rust/api.dart' as frb;
+import 'application_logger.dart';
 // 与 account_api 存在库级循环引用（account_api 使用 AppSettings），
 // Dart 支持该形态；仅用其顶层函数做设置分节变更打点
 import '../auth/account_api.dart'
@@ -14,6 +19,7 @@ import '../auth/account_api.dart'
         changedSyncableSettingKeys,
         markSettingsSectionsChanged;
 part 'settings.methods.dart';
+part 'settings.backend.dart';
 
 enum ThemeModePreference { system, light, dark }
 
@@ -325,6 +331,9 @@ class AppSettings {
     this.floatingLyricsTextColor = 0xFFFFFFFF,
     // 0 = 跟随主色（未播放部分按主色降低透明度渲染，即历史行为）
     this.floatingLyricsUnplayedColor = 0,
+    // 播放页歌词自定义颜色；0 = 默认（白系）
+    this.lyricsPlayedColor = 0,
+    this.lyricsUnplayedColor = 0,
     this.floatingLyricsOpacity = 100,
     this.floatingLyricsFontScale = 100,
     this.floatingLyricsSecondaryScale = 88,
@@ -563,6 +572,12 @@ class AppSettings {
   /// 桌面歌词未播放文字颜色；0 表示跟随主色（按主色降透明度渲染）
   final int floatingLyricsUnplayedColor;
 
+  /// 播放页主歌词已播放颜色；0 表示默认白
+  final int lyricsPlayedColor;
+
+  /// 播放页主歌词未播放颜色；0 表示默认白（历史行为：按透明度衰减）
+  final int lyricsUnplayedColor;
+
   final int floatingLyricsOpacity;
 
   final int floatingLyricsFontScale;
@@ -739,6 +754,8 @@ class AppSettings {
     bool? floatingLyricsLocked,
     int? floatingLyricsTextColor,
     int? floatingLyricsUnplayedColor,
+    int? lyricsPlayedColor,
+    int? lyricsUnplayedColor,
     int? floatingLyricsOpacity,
     int? floatingLyricsFontScale,
     int? floatingLyricsSecondaryScale,
@@ -904,6 +921,8 @@ class AppSettings {
           floatingLyricsTextColor ?? this.floatingLyricsTextColor,
       floatingLyricsUnplayedColor:
           floatingLyricsUnplayedColor ?? this.floatingLyricsUnplayedColor,
+      lyricsPlayedColor: lyricsPlayedColor ?? this.lyricsPlayedColor,
+      lyricsUnplayedColor: lyricsUnplayedColor ?? this.lyricsUnplayedColor,
       floatingLyricsOpacity:
           floatingLyricsOpacity ?? this.floatingLyricsOpacity,
       floatingLyricsFontScale:
@@ -976,227 +995,239 @@ class SettingsNotifier extends AsyncNotifier<AppSettings> {
 
   @override
   Future<AppSettings> build() async {
-    final prefs = await _prefs();
-    final savedName = prefs.getString('lyricFontName') ?? '';
-    final savedPath = prefs.getString('lyricFontPath') ?? '';
+    // 统一后端优先：core settings_kv 有数据（本端曾写入或已完成迁移）时，
+    // 用 _KvPrefsReader 跑同一套 getX 链；否则走本端 prefs 并后台迁移进后端
+    final kvDoc = await _loadKvBackend();
+    final SettingsPrefsReader r;
+    SharedPreferences? legacy;
+    if (kvDoc != null) {
+      r = KvPrefsReader(kvDoc);
+    } else {      legacy = await _prefs();
+      r = PrefsReader(legacy);
+      unawaited(_migratePrefsIntoKvBackend(legacy));
+    }
+    final savedName = r.getString('lyricFontName') ?? '';
+    final savedPath = r.getString('lyricFontPath') ?? '';
     unawaited(LyricFontManager.loadSavedFont(savedName, savedPath));
-    final liquidGlass = prefs.getBool('liquidGlass') ?? false;
-    final frostedGlass = prefs.getBool('frostedGlass') ?? false;
+    final liquidGlass = r.getBool('liquidGlass') ?? false;
+    final frostedGlass = r.getBool('frostedGlass') ?? false;
 
     return AppSettings(
-      volume: prefs.getDouble('volume') ?? 1.0,
-      playMode: prefs.getInt('playMode') ?? 0,
-      lastTab: prefs.getInt('lastTab') ?? 0,
-      keepScreenOn: prefs.getBool('keepScreenOn') ?? true,
-      lyricsKeepScreenOn: prefs.getBool('lyricsKeepScreenOn') ?? true,
-      themeMode: _themeFromInt(prefs.getInt('themeMode') ?? 0),
-      accentColor: prefs.getInt('accentColor') ?? 0xFFEC4141,
-      showQualityBadges: prefs.getBool('showQualityBadges') ?? true,
-      enableScrollToTopButton: prefs.getBool('enableScrollToTopButton') ?? true,
-      onlineDefaultQuality: prefs.getString('onlineDefaultQuality') ?? '320k',
-      libraryMinDurationSeconds: prefs.getInt('libraryMinDurationSeconds') ?? 0,
-      libraryMinFileSizeMb: prefs.getDouble('libraryMinFileSizeMb') ?? 0,
-      showLyricsTranslation: prefs.getBool('showLyricsTranslation') ?? true,
-      showLyricsRomaji: prefs.getBool('showLyricsRomaji') ?? false,
-      lyricBlur: prefs.getBool('lyricBlur') ?? true,
-      lyricFontName: prefs.getString('lyricFontName') ?? '',
-      lyricFontPath: prefs.getString('lyricFontPath') ?? '',
-      enableWordEffect: prefs.getBool('enableWordEffect') ?? true,
-      downloadPath: prefs.getString('downloadPath') ?? '',
-      downloadQuality: prefs.getString('downloadQuality') ?? '320k',
-      downloadLyrics: prefs.getBool('downloadLyrics') ?? false,
-      downloadConcurrency: prefs.getInt('downloadConcurrency') ?? 3,
-      overwriteExisting: prefs.getBool('overwriteExisting') ?? false,
+      volume: r.getDouble('volume') ?? 1.0,
+      playMode: r.getInt('playMode') ?? 0,
+      lastTab: r.getInt('lastTab') ?? 0,
+      keepScreenOn: r.getBool('keepScreenOn') ?? true,
+      lyricsKeepScreenOn: r.getBool('lyricsKeepScreenOn') ?? true,
+      themeMode: _themeFromInt(r.getInt('themeMode') ?? 0),
+      accentColor: r.getInt('accentColor') ?? 0xFFEC4141,
+      showQualityBadges: r.getBool('showQualityBadges') ?? true,
+      enableScrollToTopButton: r.getBool('enableScrollToTopButton') ?? true,
+      onlineDefaultQuality: r.getString('onlineDefaultQuality') ?? '320k',
+      libraryMinDurationSeconds: r.getInt('libraryMinDurationSeconds') ?? 0,
+      libraryMinFileSizeMb: r.getDouble('libraryMinFileSizeMb') ?? 0,
+      showLyricsTranslation: r.getBool('showLyricsTranslation') ?? true,
+      showLyricsRomaji: r.getBool('showLyricsRomaji') ?? false,
+      lyricBlur: r.getBool('lyricBlur') ?? true,
+      lyricFontName: r.getString('lyricFontName') ?? '',
+      lyricFontPath: r.getString('lyricFontPath') ?? '',
+      enableWordEffect: r.getBool('enableWordEffect') ?? true,
+      downloadPath: r.getString('downloadPath') ?? '',
+      downloadQuality: r.getString('downloadQuality') ?? '320k',
+      downloadLyrics: r.getBool('downloadLyrics') ?? false,
+      downloadConcurrency: r.getInt('downloadConcurrency') ?? 3,
+      overwriteExisting: r.getBool('overwriteExisting') ?? false,
       downloadFileNameStyle:
-          prefs.getString('downloadFileNameStyle') ?? 'artist-title',
-      embedDownloadMetadata: prefs.getBool('embedDownloadMetadata') ?? true,
-      embedDownloadLyrics: prefs.getBool('embedDownloadLyrics') ?? true,
-      embedDownloadCover: prefs.getBool('embedDownloadCover') ?? true,
-      downloadBehavior: prefs.getString('downloadBehavior') ?? 'default',
+          r.getString('downloadFileNameStyle') ?? 'artist-title',
+      embedDownloadMetadata: r.getBool('embedDownloadMetadata') ?? true,
+      embedDownloadLyrics: r.getBool('embedDownloadLyrics') ?? true,
+      embedDownloadCover: r.getBool('embedDownloadCover') ?? true,
+      downloadBehavior: r.getString('downloadBehavior') ?? 'default',
       downloadQualityFallbackBehavior:
-          prefs.getString('downloadQualityFallbackBehavior') ?? 'lower',
+          r.getString('downloadQualityFallbackBehavior') ?? 'lower',
       onlineDefaultMvQuality:
-          prefs.getString('onlineDefaultMvQuality') ?? '720p',
+          r.getString('onlineDefaultMvQuality') ?? '720p',
       onlineMvQualityFallbackBehavior:
-          prefs.getString('onlineMvQualityFallbackBehavior') ?? 'lower',
-      downloadMvQuality: prefs.getString('downloadMvQuality') ?? '720p',
+          r.getString('onlineMvQualityFallbackBehavior') ?? 'lower',
+      downloadMvQuality: r.getString('downloadMvQuality') ?? '720p',
       downloadMvQualityFallbackBehavior:
-          prefs.getString('downloadMvQualityFallbackBehavior') ?? 'lower',
-      keepSourceFilename: prefs.getBool('keepSourceFilename') ?? false,
-      downloadLyricsFormat: prefs.getString('downloadLyricsFormat') ?? 'lrc',
+          r.getString('downloadMvQualityFallbackBehavior') ?? 'lower',
+      keepSourceFilename: r.getBool('keepSourceFilename') ?? false,
+      downloadLyricsFormat: r.getString('downloadLyricsFormat') ?? 'lrc',
       downloadLyricsStyle:
-          prefs.getString('downloadLyricsStyle') ?? 'word-by-word',
+          r.getString('downloadLyricsStyle') ?? 'word-by-word',
       organizeRule:
-          prefs.getString('organizeRule') ?? '{Artist}/{Album}/{Title}',
-      lyricFontSize: prefs.getInt('lyricFontSize') ?? 1,
-      lyricOffsetMs: prefs.getInt('lyricOffsetMs') ?? 0,
-      lyricAlignment: prefs.getString('lyricAlignment') ?? 'center',
+          r.getString('organizeRule') ?? '{Artist}/{Album}/{Title}',
+      lyricFontSize: r.getInt('lyricFontSize') ?? 1,
+      lyricOffsetMs: r.getInt('lyricOffsetMs') ?? 0,
+      lyricAlignment: r.getString('lyricAlignment') ?? 'center',
       liquidGlass: liquidGlass,
       frostedGlass: frostedGlass,
       frostedGlassLevel: _fglFromString(
-        prefs.getString('frostedGlassLevel') ?? 'medium',
+        r.getString('frostedGlassLevel') ?? 'medium',
       ),
-      playerLiquidGlass: prefs.getBool('playerLiquidGlass') ?? false,
-      playerFlowingBackground: prefs.getBool('playerFlowingBackground') ?? true,
+      playerLiquidGlass: r.getBool('playerLiquidGlass') ?? false,
+      playerFlowingBackground: r.getBool('playerFlowingBackground') ?? true,
       liquidGlassQuality: _lgqFromString(
-        prefs.getString('liquidGlassQuality') ?? 'medium',
+        r.getString('liquidGlassQuality') ?? 'medium',
       ),
       performanceMode: _perfFromString(
-        prefs.getString('performanceMode') ?? 'auto',
+        r.getString('performanceMode') ?? 'auto',
       ),
-      hapticStrength: prefs.getInt('hapticStrength') ?? 1,
-      updateCheckMode: prefs.getString('updateCheckMode') ?? 'startup',
-      streamCacheSizeMB: prefs.getInt('streamCacheSizeMB') ?? 500,
-      scanFormats: _mergeScanFormats(prefs.getStringList('scanFormats')),
-      floatingNavBar: prefs.getBool('floatingNavBar') ?? false,
-      floatingSearchBar: prefs.getBool('floatingSearchBar') ?? false,
-      navShowPlugins: prefs.getBool('navShowPlugins') ?? false,
+      hapticStrength: r.getInt('hapticStrength') ?? 1,
+      updateCheckMode: r.getString('updateCheckMode') ?? 'startup',
+      streamCacheSizeMB: r.getInt('streamCacheSizeMB') ?? 500,
+      scanFormats: _mergeScanFormats(r.getStringList('scanFormats')),
+      floatingNavBar: r.getBool('floatingNavBar') ?? false,
+      floatingSearchBar: r.getBool('floatingSearchBar') ?? false,
+      navShowPlugins: r.getBool('navShowPlugins') ?? false,
       navOrderPortrait: normalizeNavOrder(
-        prefs.getStringList('navOrderPortrait'),
+        r.getStringList('navOrderPortrait'),
       ),
       navOrderLandscape: normalizeNavOrderLandscape(
-        prefs.getStringList('navOrderLandscape'),
+        r.getStringList('navOrderLandscape'),
       ),
       navBarPosition:
-          NavBarPosition.values.asNameMap()[prefs.getString(
+          NavBarPosition.values.asNameMap()[r.getString(
             'navBarPosition',
           )] ??
           NavBarPosition.bottom,
       pageTransitionStyle:
-          (prefs.getString('pageTransitionStyle') ?? 'cover') == 'smooth'
+          (r.getString('pageTransitionStyle') ?? 'cover') == 'smooth'
           ? PageTransitionStyle.smooth
           : PageTransitionStyle.cover,
       landscapeTransitionEnabled:
-          prefs.getBool('landscapeTransitionEnabled') ?? true,
+          r.getBool('landscapeTransitionEnabled') ?? true,
       sideBarExpandDirection:
-          (prefs.getString('sideBarExpandDirection') ?? 'down') == 'up'
+          (r.getString('sideBarExpandDirection') ?? 'down') == 'up'
           ? SideBarExpandDirection.up
           : SideBarExpandDirection.down,
-      usbExclusiveOutput: prefs.getBool('usbExclusiveOutput') ?? false,
-      dspEngineEnabled: prefs.getBool('dspEngineEnabled') ?? true,
-      honorHiResEnabled: prefs.getBool('honorHiResEnabled') ?? false,
-      bitPerfectOutput: prefs.getBool('bitPerfectOutput') ?? false,
-      dsdNativePassthrough: prefs.getBool('dsdNativePassthrough') ?? false,
-      skipSilenceEnabled: prefs.getBool('skipSilenceEnabled') ?? false,
+      usbExclusiveOutput: r.getBool('usbExclusiveOutput') ?? false,
+      dspEngineEnabled: r.getBool('dspEngineEnabled') ?? true,
+      honorHiResEnabled: r.getBool('honorHiResEnabled') ?? false,
+      bitPerfectOutput: r.getBool('bitPerfectOutput') ?? false,
+      dsdNativePassthrough: r.getBool('dsdNativePassthrough') ?? false,
+      skipSilenceEnabled: r.getBool('skipSilenceEnabled') ?? false,
       skipSilenceThresholdDb:
-          prefs.getDouble('skipSilenceThresholdDb') ?? -45.0,
-      skipSilenceKeepMs: prefs.getInt('skipSilenceKeepMs') ?? 500,
-      gaplessEnabled: prefs.getBool('gaplessEnabled') ?? true,
-      crossfadeEnabled: prefs.getBool('crossfadeEnabled') ?? false,
-      crossfadeSeconds: prefs.getInt('crossfadeSeconds') ?? 5,
-      volumeBalanceEnabled: prefs.getBool('volumeBalanceEnabled') ?? false,
+          r.getDouble('skipSilenceThresholdDb') ?? -45.0,
+      skipSilenceKeepMs: r.getInt('skipSilenceKeepMs') ?? 500,
+      gaplessEnabled: r.getBool('gaplessEnabled') ?? true,
+      crossfadeEnabled: r.getBool('crossfadeEnabled') ?? false,
+      crossfadeSeconds: r.getInt('crossfadeSeconds') ?? 5,
+      volumeBalanceEnabled: r.getBool('volumeBalanceEnabled') ?? false,
       volumeBalanceGainOffsetDb:
-          prefs.getDouble('volumeBalanceGainOffsetDb') ?? 0,
+          r.getDouble('volumeBalanceGainOffsetDb') ?? 0,
       volumeBalancePreventClipping:
-          prefs.getBool('volumeBalancePreventClipping') ?? true,
+          r.getBool('volumeBalancePreventClipping') ?? true,
       autoResumeAfterInterruption:
-          prefs.getBool('autoResumeAfterInterruption') ?? true,
-      showRealQualitySizes: prefs.getBool('showRealQualitySizes') ?? false,
+          r.getBool('autoResumeAfterInterruption') ?? true,
+      showRealQualitySizes: r.getBool('showRealQualitySizes') ?? false,
       onlineFailureBehavior:
-          prefs.getString('onlineFailureBehavior') == 'autoswitch'
+          r.getString('onlineFailureBehavior') == 'autoswitch'
           ? 'autoswitch'
-          : prefs.getString('onlineFailureBehavior') == 'skip'
+          : r.getString('onlineFailureBehavior') == 'skip'
           ? 'skip'
           : 'stop',
       onlineQualityFallbackBehavior:
-          prefs.getString('onlineQualityFallbackBehavior') ?? 'lower',
+          r.getString('onlineQualityFallbackBehavior') ?? 'lower',
       preferredOnlineSource: _preferredSourceValid(
-        prefs.getString('preferredOnlineSource') ?? '',
+        r.getString('preferredOnlineSource') ?? '',
       ),
-      usbExclusiveDeviceId: prefs.getInt('usbExclusiveDeviceId') ?? -1,
-      songClickAction: prefs.getString('songClickAction') ?? 'single',
-      enablePredictiveBack: prefs.getBool('enablePredictiveBack') ?? false,
-      language: _langFromString(prefs.getString('language') ?? 'system'),
-      listSize: _listSizeFromString(prefs.getString('listSize') ?? 'medium'),
-      fontSize: _fontSizeFromString(prefs.getString('fontSize') ?? 'standard'),
-      uiScaleIndex: prefs.getInt('uiScaleIndex') ?? 1,
-      uiScaleUnified: prefs.getBool('uiScaleUnified') ?? true,
-      uiScaleIndexLandscape: prefs.getInt('uiScaleIndexLandscape') ?? 1,
-      shareLinkValidityMinutes: prefs.getInt('shareLinkValidityMinutes') ?? 120,
+      usbExclusiveDeviceId: r.getInt('usbExclusiveDeviceId') ?? -1,
+      songClickAction: r.getString('songClickAction') ?? 'single',
+      enablePredictiveBack: r.getBool('enablePredictiveBack') ?? false,
+      language: _langFromString(r.getString('language') ?? 'system'),
+      listSize: _listSizeFromString(r.getString('listSize') ?? 'medium'),
+      fontSize: _fontSizeFromString(r.getString('fontSize') ?? 'standard'),
+      uiScaleIndex: r.getInt('uiScaleIndex') ?? 1,
+      uiScaleUnified: r.getBool('uiScaleUnified') ?? true,
+      uiScaleIndexLandscape: r.getInt('uiScaleIndexLandscape') ?? 1,
+      shareLinkValidityMinutes: r.getInt('shareLinkValidityMinutes') ?? 120,
       sharePlaybackFailureBehavior:
-          prefs.getString('sharePlaybackFailureBehavior') ?? 'pause',
+          r.getString('sharePlaybackFailureBehavior') ?? 'pause',
       playerStyle: _playerStyleFromString(
-        prefs.getString('playerStyle') ?? 'traditional',
+        r.getString('playerStyle') ?? 'traditional',
       ),
-      immersiveCover: prefs.getBool('immersiveCover') ?? false,
-      landscapeAutoHideChrome: prefs.getBool('landscapeAutoHideChrome') ?? true,
+      immersiveCover: r.getBool('immersiveCover') ?? false,
+      landscapeAutoHideChrome: r.getBool('landscapeAutoHideChrome') ?? true,
       landscapeTapToHideChrome:
-          prefs.getBool('landscapeTapToHideChrome') ?? true,
-      floatingLyricsEnabled: prefs.getBool('floatingLyricsEnabled') ?? false,
-      floatingLyricsLocked: prefs.getBool('floatingLyricsLocked') ?? false,
+          r.getBool('landscapeTapToHideChrome') ?? true,
+      floatingLyricsEnabled: r.getBool('floatingLyricsEnabled') ?? false,
+      floatingLyricsLocked: r.getBool('floatingLyricsLocked') ?? false,
       floatingLyricsTextColor:
-          prefs.getInt('floatingLyricsTextColor') ?? 0xFFFFFFFF,
+          r.getInt('floatingLyricsTextColor') ?? 0xFFFFFFFF,
       floatingLyricsUnplayedColor:
-          prefs.getInt('floatingLyricsUnplayedColor') ?? 0,
-      floatingLyricsOpacity: prefs.getInt('floatingLyricsOpacity') ?? 100,
-      floatingLyricsFontScale: prefs.getInt('floatingLyricsFontScale') ?? 100,
+          r.getInt('floatingLyricsUnplayedColor') ?? 0,
+      lyricsPlayedColor: r.getInt('lyricsPlayedColor') ?? 0,
+      lyricsUnplayedColor: r.getInt('lyricsUnplayedColor') ?? 0,
+      floatingLyricsOpacity: r.getInt('floatingLyricsOpacity') ?? 100,
+      floatingLyricsFontScale: r.getInt('floatingLyricsFontScale') ?? 100,
       floatingLyricsSecondaryScale:
-          prefs.getInt('floatingLyricsSecondaryScale') ?? 88,
+          r.getInt('floatingLyricsSecondaryScale') ?? 88,
       floatingLyricsShowTranslation:
-          prefs.getBool('floatingLyricsShowTranslation') ?? true,
+          r.getBool('floatingLyricsShowTranslation') ?? true,
       floatingLyricsShowNextLine:
-          prefs.getBool('floatingLyricsShowNextLine') ?? false,
+          r.getBool('floatingLyricsShowNextLine') ?? false,
       floatingLyricsShowRomanization:
-          prefs.getBool('floatingLyricsShowRomanization') ?? false,
+          r.getBool('floatingLyricsShowRomanization') ?? false,
       floatingLyricsShowBackground:
-          prefs.getBool('floatingLyricsShowBackground') ?? true,
+          r.getBool('floatingLyricsShowBackground') ?? true,
       floatingLyricsHideWhenPaused:
-          prefs.getBool('floatingLyricsHideWhenPaused') ?? false,
+          r.getBool('floatingLyricsHideWhenPaused') ?? false,
       floatingLyricsHideInLandscape:
-          prefs.getBool('floatingLyricsHideInLandscape') ?? false,
-      landscapeBarSize: prefs.getInt('landscapeBarSize') ?? 1,
+          r.getBool('floatingLyricsHideInLandscape') ?? false,
+      landscapeBarSize: r.getInt('landscapeBarSize') ?? 1,
       miniBarLockPortrait:
-          prefs.getBool('miniBarLockPortrait') ?? false,
+          r.getBool('miniBarLockPortrait') ?? false,
       miniBarLockLandscape:
-          prefs.getBool('miniBarLockLandscape') ?? false,
+          r.getBool('miniBarLockLandscape') ?? false,
       floatingLyricsWidthPercent:
-          prefs.getInt('floatingLyricsWidthPercent') ?? 92,
+          r.getInt('floatingLyricsWidthPercent') ?? 92,
       floatingLyricsUseLyricFont:
-          prefs.getBool('floatingLyricsUseLyricFont') ?? false,
-      statusBarLyricsEnabled: prefs.getBool('statusBarLyricsEnabled') ?? false,
-      bluetoothLyricsEnabled: prefs.getBool('bluetoothLyricsEnabled') ?? false,
+          r.getBool('floatingLyricsUseLyricFont') ?? false,
+      statusBarLyricsEnabled: r.getBool('statusBarLyricsEnabled') ?? false,
+      bluetoothLyricsEnabled: r.getBool('bluetoothLyricsEnabled') ?? false,
       bluetoothLyricsAutoEnabled:
-          prefs.getBool('bluetoothLyricsAutoEnabled') ?? false,
+          r.getBool('bluetoothLyricsAutoEnabled') ?? false,
       bluetoothAutoResumeEnabled:
-          prefs.getBool('bluetoothAutoResumeEnabled') ?? false,
-      autoPlayOnLaunch: prefs.getBool('autoPlayOnLaunch') ?? false,
-      appLockEnabled: prefs.getBool('appLockEnabled') ?? false,
+          r.getBool('bluetoothAutoResumeEnabled') ?? false,
+      autoPlayOnLaunch: r.getBool('autoPlayOnLaunch') ?? false,
+      appLockEnabled: r.getBool('appLockEnabled') ?? false,
       simultaneousPlaybackEnabled:
-          prefs.getBool('simultaneousPlaybackEnabled') ?? false,
-      floatingLyricsX: prefs.getInt('floatingLyricsX') ?? 0,
-      floatingLyricsY: prefs.getInt('floatingLyricsY') ?? 96,
-      watchLinkageEnabled: prefs.getBool('watchLinkageEnabled') ?? true,
-      watchLinkTransferMode: prefs.getString('watchLinkTransferMode') ?? 'ask',
-      watchLinkAutoTransfer: prefs.getBool('watchLinkAutoTransfer') ?? false,
-      watchLinkAskDate: prefs.getString('watchLinkAskDate') ?? '',
-      watchLinkAskGranted: prefs.getBool('watchLinkAskGranted') ?? false,
-      watchLinkCloudEnabled: prefs.getBool('watchLinkCloudEnabled') ?? true,
-      watchLinkCloudKey: prefs.getString('watchLinkCloudKey') ?? '',
-      dlnaRendererEnabled: prefs.getBool('dlnaRendererEnabled') ?? false,
-      dlnaRendererName: prefs.getString('dlnaRendererName') ?? '',
-      showRealSourceName: prefs.getBool('showRealSourceName') ?? false,
-      removeFileOnDelete: prefs.getBool('removeFileOnDelete') ?? false,
+          r.getBool('simultaneousPlaybackEnabled') ?? false,
+      floatingLyricsX: r.getInt('floatingLyricsX') ?? 0,
+      floatingLyricsY: r.getInt('floatingLyricsY') ?? 96,
+      watchLinkageEnabled: r.getBool('watchLinkageEnabled') ?? true,
+      watchLinkTransferMode: r.getString('watchLinkTransferMode') ?? 'ask',
+      watchLinkAutoTransfer: r.getBool('watchLinkAutoTransfer') ?? false,
+      watchLinkAskDate: r.getString('watchLinkAskDate') ?? '',
+      watchLinkAskGranted: r.getBool('watchLinkAskGranted') ?? false,
+      watchLinkCloudEnabled: r.getBool('watchLinkCloudEnabled') ?? true,
+      watchLinkCloudKey: r.getString('watchLinkCloudKey') ?? '',
+      dlnaRendererEnabled: r.getBool('dlnaRendererEnabled') ?? false,
+      dlnaRendererName: r.getString('dlnaRendererName') ?? '',
+      showRealSourceName: r.getBool('showRealSourceName') ?? false,
+      removeFileOnDelete: r.getBool('removeFileOnDelete') ?? false,
       customBackground: CustomBackground(
-        enabled: prefs.getBool('customBackgroundEnabled') ?? false,
-        imagePath: prefs.getString('customBackgroundImagePath') ?? '',
+        enabled: r.getBool('customBackgroundEnabled') ?? false,
+        imagePath: r.getString('customBackgroundImagePath') ?? '',
         mediaType: WallpaperMediaType
-            .values[prefs.getInt('customBackgroundMediaType') ?? 0],
+            .values[r.getInt('customBackgroundMediaType') ?? 0],
         motionVideoPath:
-            prefs.getString('customBackgroundMotionVideoPath') ?? '',
-        blur: prefs.getInt('customBackgroundBlur') ?? 20,
-        opacity: prefs.getInt('customBackgroundOpacity') ?? 100,
-        maskAlpha: prefs.getInt('customBackgroundMaskAlpha') ?? 40,
-        scale: prefs.getInt('customBackgroundScale') ?? 100,
-        translateX: prefs.getInt('customBackgroundTranslateX') ?? 0,
-        translateY: prefs.getInt('customBackgroundTranslateY') ?? 0,
-        landscapeScale: prefs.getInt('customBackgroundLandscapeScale') ?? 100,
+            r.getString('customBackgroundMotionVideoPath') ?? '',
+        blur: r.getInt('customBackgroundBlur') ?? 20,
+        opacity: r.getInt('customBackgroundOpacity') ?? 100,
+        maskAlpha: r.getInt('customBackgroundMaskAlpha') ?? 40,
+        scale: r.getInt('customBackgroundScale') ?? 100,
+        translateX: r.getInt('customBackgroundTranslateX') ?? 0,
+        translateY: r.getInt('customBackgroundTranslateY') ?? 0,
+        landscapeScale: r.getInt('customBackgroundLandscapeScale') ?? 100,
         landscapeTranslateX:
-            prefs.getInt('customBackgroundLandscapeTranslateX') ?? 0,
+            r.getInt('customBackgroundLandscapeTranslateX') ?? 0,
         landscapeTranslateY:
-            prefs.getInt('customBackgroundLandscapeTranslateY') ?? 0,
+            r.getInt('customBackgroundLandscapeTranslateY') ?? 0,
         textMode: WallpaperTextColor
-            .values[prefs.getInt('customBackgroundTextMode') ?? 0],
-        widgetAlpha: prefs.getInt('customBackgroundWidgetAlpha') ?? 30,
+            .values[r.getInt('customBackgroundTextMode') ?? 0],
+        widgetAlpha: r.getInt('customBackgroundWidgetAlpha') ?? 30,
       ),
     );
   }

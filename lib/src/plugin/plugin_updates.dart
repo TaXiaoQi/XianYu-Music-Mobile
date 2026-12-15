@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
+import 'package:meta/meta.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/application_logger.dart';
@@ -94,6 +95,12 @@ List<String> _parseVersionTokens(String v) {
 
 bool _isDigit(String c) =>
     c.codeUnitAt(0) >= 0x30 && c.codeUnitAt(0) <= 0x39;
+
+/// 供测试使用：直接走 Dart fallback 比较（绕过 Rust 桥），配合
+/// test/fixtures/core/version_vectors.json 防 Core 漂移。
+@visibleForTesting
+int compareVersionsFallbackForTest(String a, String b) =>
+    _compareVersionsFallback(a, b);
 
 bool _isAlpha(String c) {
   final u = c.toLowerCase().codeUnitAt(0);

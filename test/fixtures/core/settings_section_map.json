@@ -1,0 +1,1199 @@
+{
+  "audio_section_fields": [
+    "crossfadeEnabled",
+    "crossfadeSeconds",
+    "gaplessEnabled",
+    "skipSilenceEnabled",
+    "skipSilenceThresholdDb",
+    "skipSilenceKeepMs"
+  ],
+  "canonical_renames": [
+    [
+      "onlineDefaultQuality",
+      "onlineQuality"
+    ]
+  ],
+  "common_keys": [
+    "volume",
+    "playMode",
+    "keepScreenOn",
+    "onlineQuality",
+    "libraryMinDurationSeconds",
+    "libraryMinFileSizeMb",
+    "showLyricsTranslation",
+    "lyricFontSize",
+    "lyricOffsetMs",
+    "streamCacheSizeMB",
+    "autoResumeAfterInterruption",
+    "showRealQualitySizes"
+  ],
+  "device_local_keys": [
+    "upload",
+    "organizeRoot",
+    "lastTab",
+    "customBackground",
+    "downloadPath",
+    "lyricFontName",
+    "lyricFontPath",
+    "usbExclusiveDeviceId",
+    "floatingLyricsX",
+    "floatingLyricsY",
+    "appLockEnabled",
+    "scanFormats",
+    "watchLinkCloudKey",
+    "watchLinkAskGranted"
+  ],
+  "mobile_extras_fields": [
+    "enableScrollToTopButton",
+    "showLyricsRomaji",
+    "lyricBlur",
+    "songClickAction",
+    "enablePredictiveBack",
+    "language",
+    "listSize",
+    "fontSize",
+    "uiScaleIndex",
+    "uiScaleUnified",
+    "uiScaleIndexLandscape",
+    "hapticStrength",
+    "performanceMode",
+    "updateCheckMode",
+    "liquidGlass",
+    "playerLiquidGlass",
+    "playerFlowingBackground",
+    "frostedGlass",
+    "frostedGlassLevel",
+    "liquidGlassQuality",
+    "playerStyle",
+    "immersiveCover",
+    "floatingNavBar",
+    "floatingSearchBar",
+    "navShowPlugins",
+    "navOrderPortrait",
+    "navOrderLandscape",
+    "navBarPosition",
+    "pageTransitionStyle",
+    "landscapeTransitionEnabled",
+    "sideBarExpandDirection",
+    "landscapeAutoHideChrome",
+    "landscapeTapToHideChrome",
+    "landscapeBarSize",
+    "miniBarLockPortrait",
+    "miniBarLockLandscape",
+    "lyricAlignment",
+    "floatingLyricsEnabled",
+    "floatingLyricsLocked",
+    "floatingLyricsTextColor",
+    "floatingLyricsUnplayedColor",
+    "lyricsPlayedColor",
+    "lyricsUnplayedColor",
+    "floatingLyricsOpacity",
+    "floatingLyricsFontScale",
+    "floatingLyricsSecondaryScale",
+    "floatingLyricsShowTranslation",
+    "floatingLyricsShowNextLine",
+    "floatingLyricsShowRomanization",
+    "floatingLyricsShowBackground",
+    "floatingLyricsHideWhenPaused",
+    "floatingLyricsHideInLandscape",
+    "floatingLyricsWidthPercent",
+    "floatingLyricsUseLyricFont",
+    "statusBarLyricsEnabled",
+    "bluetoothLyricsEnabled",
+    "bluetoothLyricsAutoEnabled",
+    "bluetoothAutoResumeEnabled",
+    "autoPlayOnLaunch",
+    "simultaneousPlaybackEnabled",
+    "usbExclusiveOutput",
+    "dspEngineEnabled",
+    "bitPerfectOutput",
+    "dsdNativePassthrough",
+    "honorHiResEnabled",
+    "volumeBalanceEnabled",
+    "volumeBalanceGainOffsetDb",
+    "volumeBalancePreventClipping",
+    "onlineFailureBehavior",
+    "onlineQualityFallbackBehavior",
+    "preferredOnlineSource",
+    "showRealSourceName",
+    "downloadConcurrency",
+    "overwriteExisting",
+    "downloadFileNameStyle",
+    "embedDownloadMetadata",
+    "embedDownloadLyrics",
+    "embedDownloadCover",
+    "downloadBehavior",
+    "downloadQualityFallbackBehavior",
+    "onlineDefaultMvQuality",
+    "onlineMvQualityFallbackBehavior",
+    "downloadMvQuality",
+    "downloadMvQualityFallbackBehavior",
+    "keepSourceFilename",
+    "downloadLyricsFormat",
+    "downloadLyricsStyle",
+    "shareLinkValidityMinutes",
+    "dlnaRendererEnabled",
+    "dlnaRendererName",
+    "watchLinkageEnabled",
+    "watchLinkTransferMode",
+    "watchLinkAutoTransfer",
+    "watchLinkAskDate",
+    "watchLinkCloudEnabled"
+  ],
+  "regenerate": "cd XianYu-Music-Core; $env:UPDATE_FIXTURES='1'; cargo test --test core_fixtures；随后复制到桌面 fixtures/core/ 与移动端 test/fixtures/core/",
+  "source": "XianYu-Music-Core src/settings_sync.rs section_affected（设置键→分节映射 + LWW 账本写入语义单点）",
+  "vectors": [
+    {
+      "key": "theme",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "theme"
+      ]
+    },
+    {
+      "key": "sidebar",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "sidebar"
+      ]
+    },
+    {
+      "key": "footerLayout",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "footerLayout"
+      ]
+    },
+    {
+      "key": "topBarLayout",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "topBarLayout"
+      ]
+    },
+    {
+      "key": "audio",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "audio"
+      ]
+    },
+    {
+      "key": "mobileExtras",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "mobileExtras"
+      ]
+    },
+    {
+      "key": "onlineDefaultQuality",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "onlineQuality"
+      ]
+    },
+    {
+      "key": "volume",
+      "layer": "common",
+      "scope": "sections",
+      "sections": [
+        "volume"
+      ]
+    },
+    {
+      "key": "playMode",
+      "layer": "common",
+      "scope": "sections",
+      "sections": [
+        "playMode"
+      ]
+    },
+    {
+      "key": "keepScreenOn",
+      "layer": "common",
+      "scope": "sections",
+      "sections": [
+        "keepScreenOn"
+      ]
+    },
+    {
+      "key": "onlineQuality",
+      "layer": "common",
+      "scope": "sections",
+      "sections": [
+        "onlineQuality"
+      ]
+    },
+    {
+      "key": "libraryMinDurationSeconds",
+      "layer": "common",
+      "scope": "sections",
+      "sections": [
+        "libraryMinDurationSeconds"
+      ]
+    },
+    {
+      "key": "libraryMinFileSizeMb",
+      "layer": "common",
+      "scope": "sections",
+      "sections": [
+        "libraryMinFileSizeMb"
+      ]
+    },
+    {
+      "key": "showLyricsTranslation",
+      "layer": "common",
+      "scope": "sections",
+      "sections": [
+        "showLyricsTranslation"
+      ]
+    },
+    {
+      "key": "lyricFontSize",
+      "layer": "common",
+      "scope": "sections",
+      "sections": [
+        "lyricFontSize"
+      ]
+    },
+    {
+      "key": "lyricOffsetMs",
+      "layer": "common",
+      "scope": "sections",
+      "sections": [
+        "lyricOffsetMs"
+      ]
+    },
+    {
+      "key": "streamCacheSizeMB",
+      "layer": "common",
+      "scope": "sections",
+      "sections": [
+        "streamCacheSizeMB"
+      ]
+    },
+    {
+      "key": "autoResumeAfterInterruption",
+      "layer": "common",
+      "scope": "sections",
+      "sections": [
+        "autoResumeAfterInterruption"
+      ]
+    },
+    {
+      "key": "showRealQualitySizes",
+      "layer": "common",
+      "scope": "sections",
+      "sections": [
+        "showRealQualitySizes"
+      ]
+    },
+    {
+      "key": "crossfadeEnabled",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "audio"
+      ]
+    },
+    {
+      "key": "crossfadeSeconds",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "audio"
+      ]
+    },
+    {
+      "key": "gaplessEnabled",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "audio"
+      ]
+    },
+    {
+      "key": "skipSilenceEnabled",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "audio"
+      ]
+    },
+    {
+      "key": "skipSilenceThresholdDb",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "audio"
+      ]
+    },
+    {
+      "key": "skipSilenceKeepMs",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "audio"
+      ]
+    },
+    {
+      "key": "enableScrollToTopButton",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "mobileExtras"
+      ]
+    },
+    {
+      "key": "showLyricsRomaji",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "mobileExtras"
+      ]
+    },
+    {
+      "key": "lyricBlur",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "mobileExtras"
+      ]
+    },
+    {
+      "key": "songClickAction",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "mobileExtras"
+      ]
+    },
+    {
+      "key": "enablePredictiveBack",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "mobileExtras"
+      ]
+    },
+    {
+      "key": "language",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "mobileExtras"
+      ]
+    },
+    {
+      "key": "listSize",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "mobileExtras"
+      ]
+    },
+    {
+      "key": "fontSize",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "mobileExtras"
+      ]
+    },
+    {
+      "key": "uiScaleIndex",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "mobileExtras"
+      ]
+    },
+    {
+      "key": "uiScaleUnified",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "mobileExtras"
+      ]
+    },
+    {
+      "key": "uiScaleIndexLandscape",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "mobileExtras"
+      ]
+    },
+    {
+      "key": "hapticStrength",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "mobileExtras"
+      ]
+    },
+    {
+      "key": "performanceMode",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "mobileExtras"
+      ]
+    },
+    {
+      "key": "updateCheckMode",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "mobileExtras"
+      ]
+    },
+    {
+      "key": "liquidGlass",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "mobileExtras"
+      ]
+    },
+    {
+      "key": "playerLiquidGlass",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "mobileExtras"
+      ]
+    },
+    {
+      "key": "playerFlowingBackground",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "mobileExtras"
+      ]
+    },
+    {
+      "key": "frostedGlass",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "mobileExtras"
+      ]
+    },
+    {
+      "key": "frostedGlassLevel",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "mobileExtras"
+      ]
+    },
+    {
+      "key": "liquidGlassQuality",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "mobileExtras"
+      ]
+    },
+    {
+      "key": "playerStyle",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "mobileExtras"
+      ]
+    },
+    {
+      "key": "immersiveCover",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "mobileExtras"
+      ]
+    },
+    {
+      "key": "floatingNavBar",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "mobileExtras"
+      ]
+    },
+    {
+      "key": "floatingSearchBar",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "mobileExtras"
+      ]
+    },
+    {
+      "key": "navShowPlugins",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "mobileExtras"
+      ]
+    },
+    {
+      "key": "navOrderPortrait",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "mobileExtras"
+      ]
+    },
+    {
+      "key": "navOrderLandscape",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "mobileExtras"
+      ]
+    },
+    {
+      "key": "navBarPosition",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "mobileExtras"
+      ]
+    },
+    {
+      "key": "pageTransitionStyle",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "mobileExtras"
+      ]
+    },
+    {
+      "key": "landscapeTransitionEnabled",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "mobileExtras"
+      ]
+    },
+    {
+      "key": "sideBarExpandDirection",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "mobileExtras"
+      ]
+    },
+    {
+      "key": "landscapeAutoHideChrome",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "mobileExtras"
+      ]
+    },
+    {
+      "key": "landscapeTapToHideChrome",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "mobileExtras"
+      ]
+    },
+    {
+      "key": "landscapeBarSize",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "mobileExtras"
+      ]
+    },
+    {
+      "key": "miniBarLockPortrait",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "mobileExtras"
+      ]
+    },
+    {
+      "key": "miniBarLockLandscape",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "mobileExtras"
+      ]
+    },
+    {
+      "key": "lyricAlignment",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "mobileExtras"
+      ]
+    },
+    {
+      "key": "floatingLyricsEnabled",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "mobileExtras"
+      ]
+    },
+    {
+      "key": "floatingLyricsLocked",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "mobileExtras"
+      ]
+    },
+    {
+      "key": "floatingLyricsTextColor",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "mobileExtras"
+      ]
+    },
+    {
+      "key": "floatingLyricsUnplayedColor",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "mobileExtras"
+      ]
+    },
+    {
+      "key": "lyricsPlayedColor",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "mobileExtras"
+      ]
+    },
+    {
+      "key": "lyricsUnplayedColor",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "mobileExtras"
+      ]
+    },
+    {
+      "key": "floatingLyricsOpacity",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "mobileExtras"
+      ]
+    },
+    {
+      "key": "floatingLyricsFontScale",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "mobileExtras"
+      ]
+    },
+    {
+      "key": "floatingLyricsSecondaryScale",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "mobileExtras"
+      ]
+    },
+    {
+      "key": "floatingLyricsShowTranslation",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "mobileExtras"
+      ]
+    },
+    {
+      "key": "floatingLyricsShowNextLine",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "mobileExtras"
+      ]
+    },
+    {
+      "key": "floatingLyricsShowRomanization",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "mobileExtras"
+      ]
+    },
+    {
+      "key": "floatingLyricsShowBackground",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "mobileExtras"
+      ]
+    },
+    {
+      "key": "floatingLyricsHideWhenPaused",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "mobileExtras"
+      ]
+    },
+    {
+      "key": "floatingLyricsHideInLandscape",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "mobileExtras"
+      ]
+    },
+    {
+      "key": "floatingLyricsWidthPercent",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "mobileExtras"
+      ]
+    },
+    {
+      "key": "floatingLyricsUseLyricFont",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "mobileExtras"
+      ]
+    },
+    {
+      "key": "statusBarLyricsEnabled",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "mobileExtras"
+      ]
+    },
+    {
+      "key": "bluetoothLyricsEnabled",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "mobileExtras"
+      ]
+    },
+    {
+      "key": "bluetoothLyricsAutoEnabled",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "mobileExtras"
+      ]
+    },
+    {
+      "key": "bluetoothAutoResumeEnabled",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "mobileExtras"
+      ]
+    },
+    {
+      "key": "autoPlayOnLaunch",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "mobileExtras"
+      ]
+    },
+    {
+      "key": "simultaneousPlaybackEnabled",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "mobileExtras"
+      ]
+    },
+    {
+      "key": "usbExclusiveOutput",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "mobileExtras"
+      ]
+    },
+    {
+      "key": "dspEngineEnabled",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "mobileExtras"
+      ]
+    },
+    {
+      "key": "bitPerfectOutput",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "mobileExtras"
+      ]
+    },
+    {
+      "key": "dsdNativePassthrough",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "mobileExtras"
+      ]
+    },
+    {
+      "key": "honorHiResEnabled",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "mobileExtras"
+      ]
+    },
+    {
+      "key": "volumeBalanceEnabled",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "mobileExtras"
+      ]
+    },
+    {
+      "key": "volumeBalanceGainOffsetDb",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "mobileExtras"
+      ]
+    },
+    {
+      "key": "volumeBalancePreventClipping",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "mobileExtras"
+      ]
+    },
+    {
+      "key": "onlineFailureBehavior",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "mobileExtras"
+      ]
+    },
+    {
+      "key": "onlineQualityFallbackBehavior",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "mobileExtras"
+      ]
+    },
+    {
+      "key": "preferredOnlineSource",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "mobileExtras"
+      ]
+    },
+    {
+      "key": "showRealSourceName",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "mobileExtras"
+      ]
+    },
+    {
+      "key": "downloadConcurrency",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "mobileExtras"
+      ]
+    },
+    {
+      "key": "overwriteExisting",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "mobileExtras"
+      ]
+    },
+    {
+      "key": "downloadFileNameStyle",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "mobileExtras"
+      ]
+    },
+    {
+      "key": "embedDownloadMetadata",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "mobileExtras"
+      ]
+    },
+    {
+      "key": "embedDownloadLyrics",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "mobileExtras"
+      ]
+    },
+    {
+      "key": "embedDownloadCover",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "mobileExtras"
+      ]
+    },
+    {
+      "key": "downloadBehavior",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "mobileExtras"
+      ]
+    },
+    {
+      "key": "downloadQualityFallbackBehavior",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "mobileExtras"
+      ]
+    },
+    {
+      "key": "onlineDefaultMvQuality",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "mobileExtras"
+      ]
+    },
+    {
+      "key": "onlineMvQualityFallbackBehavior",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "mobileExtras"
+      ]
+    },
+    {
+      "key": "downloadMvQuality",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "mobileExtras"
+      ]
+    },
+    {
+      "key": "downloadMvQualityFallbackBehavior",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "mobileExtras"
+      ]
+    },
+    {
+      "key": "keepSourceFilename",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "mobileExtras"
+      ]
+    },
+    {
+      "key": "downloadLyricsFormat",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "mobileExtras"
+      ]
+    },
+    {
+      "key": "downloadLyricsStyle",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "mobileExtras"
+      ]
+    },
+    {
+      "key": "shareLinkValidityMinutes",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "mobileExtras"
+      ]
+    },
+    {
+      "key": "dlnaRendererEnabled",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "mobileExtras"
+      ]
+    },
+    {
+      "key": "dlnaRendererName",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "mobileExtras"
+      ]
+    },
+    {
+      "key": "watchLinkageEnabled",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "mobileExtras"
+      ]
+    },
+    {
+      "key": "watchLinkTransferMode",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "mobileExtras"
+      ]
+    },
+    {
+      "key": "watchLinkAutoTransfer",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "mobileExtras"
+      ]
+    },
+    {
+      "key": "watchLinkAskDate",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "mobileExtras"
+      ]
+    },
+    {
+      "key": "watchLinkCloudEnabled",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "mobileExtras"
+      ]
+    },
+    {
+      "key": "upload",
+      "layer": "deviceLocal",
+      "scope": "none",
+      "sections": []
+    },
+    {
+      "key": "organizeRoot",
+      "layer": "deviceLocal",
+      "scope": "none",
+      "sections": []
+    },
+    {
+      "key": "lastTab",
+      "layer": "deviceLocal",
+      "scope": "none",
+      "sections": []
+    },
+    {
+      "key": "customBackground",
+      "layer": "deviceLocal",
+      "scope": "none",
+      "sections": []
+    },
+    {
+      "key": "downloadPath",
+      "layer": "deviceLocal",
+      "scope": "none",
+      "sections": []
+    },
+    {
+      "key": "lyricFontName",
+      "layer": "deviceLocal",
+      "scope": "none",
+      "sections": []
+    },
+    {
+      "key": "lyricFontPath",
+      "layer": "deviceLocal",
+      "scope": "none",
+      "sections": []
+    },
+    {
+      "key": "usbExclusiveDeviceId",
+      "layer": "deviceLocal",
+      "scope": "none",
+      "sections": []
+    },
+    {
+      "key": "floatingLyricsX",
+      "layer": "deviceLocal",
+      "scope": "none",
+      "sections": []
+    },
+    {
+      "key": "floatingLyricsY",
+      "layer": "deviceLocal",
+      "scope": "none",
+      "sections": []
+    },
+    {
+      "key": "appLockEnabled",
+      "layer": "deviceLocal",
+      "scope": "none",
+      "sections": []
+    },
+    {
+      "key": "scanFormats",
+      "layer": "deviceLocal",
+      "scope": "none",
+      "sections": []
+    },
+    {
+      "key": "watchLinkCloudKey",
+      "layer": "deviceLocal",
+      "scope": "none",
+      "sections": []
+    },
+    {
+      "key": "watchLinkAskGranted",
+      "layer": "deviceLocal",
+      "scope": "none",
+      "sections": []
+    },
+    {
+      "key": "__unknown_key__",
+      "layer": "platform",
+      "scope": "sections",
+      "sections": [
+        "__unknown_key__"
+      ]
+    }
+  ]
+}

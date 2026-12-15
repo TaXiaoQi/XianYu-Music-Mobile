@@ -585,6 +585,31 @@ extension _SettingsCategoryPageSections on _SettingsCategoryPageState {
             value: s?.enableWordEffect ?? true,
             onChanged: (v) => n.setEnableWordEffect(v),
           ),
+          _tile(
+            context,
+            icon: Icons.format_color_fill_outlined,
+            title: tr('已播放颜色'),
+            subtitle: tr('播放页主歌词已播放部分的颜色，默认纯白'),
+            trailing: _ColorDot(
+              color: (s?.lyricsPlayedColor ?? 0) == 0
+                  ? Colors.white
+                  : Color(s!.lyricsPlayedColor),
+            ),
+            onTap: () => _pickLyricsPlayedColor(context, ref, s),
+          ),
+          _tile(
+            context,
+            icon: Icons.format_color_reset_outlined,
+            title: tr('未播放颜色'),
+            subtitle: tr('播放页主歌词未播放部分的颜色，默认白系淡显'),
+            trailing: _ColorDot(
+              // 0 = 默认：以白色按淡度预览
+              color: (s?.lyricsUnplayedColor ?? 0) == 0
+                  ? Colors.white.withValues(alpha: 0.38)
+                  : Color(s!.lyricsUnplayedColor),
+            ),
+            onTap: () => _pickLyricsUnplayedColor(context, ref, s),
+          ),
         ],
       ),
       _sectionHeader(context, tr('歌词同步')),
