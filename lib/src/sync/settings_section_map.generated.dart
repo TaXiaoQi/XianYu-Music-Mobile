@@ -1,7 +1,7 @@
-﻿// 自动生成：勿手改。数据源自 XianYu-Music-Core src/settings_sync.rs
-// section_affected（设置键→分节映射 + LWW 账本写入语义单点），
-// fixture 锁见 Core tests/core_fixtures.rs（settings_section_map.json，
-// 移动端拷贝 test/fixtures/core/）；漂移时在 Core 侧再生成并同步本文件。
+// 自动生成：勿手改。由 tool/gen_settings_section_map.py 从
+// test/fixtures/core/settings_section_map.json 生成。数据源自
+// XianYu-Music-Core src/settings_sync.rs section_affected（设置键→分节
+// 映射 + LWW 账本写入语义单点），fixture 锁见 Core tests/core_fixtures.rs；
 // test/settings_section_map_test.dart 校验本文件与 fixture 一致。
 
 /// 公共层 canonical 键 v1（对齐 kCommonSettingKeys，Core 单点为准）

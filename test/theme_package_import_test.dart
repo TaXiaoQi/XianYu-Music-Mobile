@@ -61,9 +61,9 @@ void main() async {
   tearDownAll(() async {
     PathProviderPlatform.instance = savedProvider;
     HttpOverrides.global = null;
-    if (await docsDir.exists()) {
-      await docsDir.delete(recursive: true);
-    }
+    // Windows 下 flutter_cache_manager 等单例可能仍持有句柄，删除失败
+    // 不视为测试失败（目录在系统 temp，进程退出后由系统回收）
+    await _safeDeleteTemp(docsDir);
   });
 
   setUp(() {
@@ -245,17 +245,22 @@ void main() async {
       expect(lib.themeIcon('未设置的槽'), isNull);
     });
 
-    test('取消激活：槽位查询回落 null，但已写入的强调色保持不动', () async {
+    test('取消激活：槽位查询回落 null，主题色/深浅恢复激活前快照', () async {
       final c = await boot();
       final n = c.read(themeLibraryProvider.notifier);
       final pkg = (await n.importJson(pkgJson()))!;
+      final before = c.read(settingsProvider).valueOrNull!.accentColor;
       await n.activate(pkg.id);
+      expect(c.read(settingsProvider).valueOrNull!.accentColor, 0xFFFF5722,
+          reason: '激活写入包主题色');
 
       await n.deactivate();
 
       expect(c.read(themeLibraryProvider).themeIcon('nav.home'), isNull);
-      expect(c.read(settingsProvider).valueOrNull!.accentColor, 0xFFFF5722,
-          reason: '取消主题只解除槽位映射，不该回滚用户设置');
+      // 57b3dffa 语义：取消应用恢复激活前快照（含主题色/深浅），
+      // 用户设置回到激活前的值。
+      expect(c.read(settingsProvider).valueOrNull!.accentColor, before,
+          reason: '取消主题恢复激活前快照');
     });
 
     test('重启后从 prefs 恢复导入列表与激活状态', () async {
@@ -416,11 +421,13 @@ void main() async {
       expect((captured.single as Icon).icon, Icons.home);
     });
 
-    testWidgets('激活后该槽出网络图，未设置的槽仍回落内置图标', (tester) async {
+    testWidgets('激活后该槽出已物化的主题图，未设置的槽仍回落内置图标', (tester) async {
       final c = await boot();
       final n = c.read(themeLibraryProvider.notifier);
-      final pkg = (await n.importJson(pkgJson()))!;
-      await n.activate(pkg.id);
+      // 导入/激活会走 appGet → SSRF 校验（真实 DNS 解析）与落盘 IO，
+      // 必须在 runAsync 的真实异步区完成，fake-async 区永远等不到。
+      final pkg = (await tester.runAsync(() => n.importJson(pkgJson())))!;
+      await tester.runAsync(() => n.activate(pkg.id));
 
       var captured = <String, Widget>{};
       await tester.pumpWidget(
@@ -442,7 +449,9 @@ void main() async {
         ),
       );
 
-      expect(captured['set'], isA<CachedNetworkImage>());
+      // 导入时 http 图标已下载落盘物化（主流形态），渲染走文件图分支；
+      // CachedNetworkImage 分支仅剩 preview 与未物化存量包兜底。
+      expect(captured['set'], isA<Image>());
       expect(captured['unset'], isA<Icon>());
       expect((captured['unset'] as Icon).icon, Icons.queue_music);
     });
@@ -512,8 +521,9 @@ void main() async {
     testWidgets('激活但该槽未设置时同样原样返回', (tester) async {
       final c = await boot();
       final n = c.read(themeLibraryProvider.notifier);
-      final pkg = (await n.importJson(pkgJson()))!;
-      await n.activate(pkg.id);
+      // runAsync：导入/激活含真实 DNS 与落盘 IO（同上）
+      final pkg = (await tester.runAsync(() => n.importJson(pkgJson())))!;
+      await tester.runAsync(() => n.activate(pkg.id));
 
       // 样例包里只设了 home.stat，nav.bar 未设置。
       expect(await tintOf(tester, c, 'nav.bar', base), base);
@@ -522,8 +532,9 @@ void main() async {
     testWidgets('该槽设置后按 o 叠在 base 之上，结果既非 base 也非纯主题色', (tester) async {
       final c = await boot();
       final n = c.read(themeLibraryProvider.notifier);
-      final pkg = (await n.importJson(pkgJson()))!;
-      await n.activate(pkg.id);
+      // runAsync：导入/激活含真实 DNS 与落盘 IO（同上）
+      final pkg = (await tester.runAsync(() => n.importJson(pkgJson())))!;
+      await tester.runAsync(() => n.activate(pkg.id));
 
       // home.stat: #7C4DFF @ 0.35
       final out = await tintOf(tester, c, 'home.stat', base);
@@ -557,8 +568,9 @@ void main() async {
       expect(unset, isNull, reason: '未激活时调用方不应新增容器');
 
       final n = c.read(themeLibraryProvider.notifier);
-      final pkg = (await n.importJson(pkgJson()))!;
-      await n.activate(pkg.id);
+      // runAsync：导入/激活含真实 DNS 与落盘 IO（同上）
+      final pkg = (await tester.runAsync(() => n.importJson(pkgJson())))!;
+      await tester.runAsync(() => n.activate(pkg.id));
 
       Color? set;
       await tester.pumpWidget(
@@ -599,9 +611,8 @@ void main() async {
       if (_savedProvider != null) {
         PathProviderPlatform.instance = _savedProvider!;
       }
-      if (await tempDir.exists()) {
-        await tempDir.delete(recursive: true);
-      }
+      // 同 tearDownAll：Windows 句柄占用时忽略删除失败
+      await _safeDeleteTemp(tempDir);
     });
 
     Future<ProviderContainer> boot() async {
@@ -745,14 +756,36 @@ void main() async {
   });
 }
 
+/// 容错删除临时目录：Windows 下若有句柄未释放，重试几次后放弃
+Future<void> _safeDeleteTemp(Directory dir) async {
+  for (var i = 0; i < 3; i++) {
+    try {
+      if (await dir.exists()) {
+        await dir.delete(recursive: true);
+      }
+      return;
+    } on FileSystemException {
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+    }
+  }
+}
+
 /// 文档目录指向临时目录：壁纸资产落盘测试的 path_provider 替身
-class _DocsDirMock extends PathProviderPlatform {
-  _DocsDirMock(this.docsPath);
+class _DocsDirMock extends PathProviderPlatform {  _DocsDirMock(this.docsPath);
 
   final String docsPath;
 
   @override
   Future<String?> getApplicationDocumentsPath() async => docsPath;
+
+  // flutter_cache_manager（CachedNetworkImage 默认缓存后端）还需要
+  // support（数据库）与 temp（文件缓存）路径；不 mock 会抛
+  // UnimplementedError 并在 provider 内部无限重试 → testWidgets 挂死。
+  @override
+  Future<String?> getApplicationSupportPath() async => docsPath;
+
+  @override
+  Future<String?> getTemporaryPath() async => docsPath;
 }
 
 /// 任意 URL 返回 200 + 1x1 PNG 的 HTTP 替身：主题导入会把 http(s) 图标/
@@ -767,6 +800,23 @@ class _FakeHttpClient implements HttpClient {
   @override
   Future<HttpClientRequest> openUrl(String method, Uri url) async =>
       _FakeRequest();
+
+  @override
+  Future<HttpClientRequest> open(String method, String host, int port,
+          String path) async =>
+      _FakeRequest();
+
+  @override
+  Future<HttpClientRequest> getUrl(Uri url) async => _FakeRequest();
+
+  @override
+  Future<HttpClientRequest> headUrl(Uri url) async => _FakeRequest();
+
+  @override
+  Future<HttpClientRequest> deleteUrl(Uri url) async => _FakeRequest();
+
+  @override
+  void close({bool force = false}) {}
 
   @override
   set connectionTimeout(Duration? timeout) {}

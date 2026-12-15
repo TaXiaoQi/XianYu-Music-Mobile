@@ -167,9 +167,34 @@ class ApplicationLogManager extends StateNotifier<List<AppLogEntry>> {
     _schedulePersist();
   }
 
+  bool get _inFlutterTest =>
+      Platform.environment.containsKey('FLUTTER_TEST');
+
+  /// 800ms debounce 落盘。flutter test 环境下直接落盘且不起 Timer：
+  /// 单例 ApplicationLogManager 跨测试存活，遗留的 debounce Timer 会
+  /// 触发 testWidgets 的「A Timer is still pending」断言并挂死全量套件
+  /// （theme_package_import_test 此前即因此大面积 Pending timers）。
+  /// 测试需要等待落盘完成时用 [flushPersistForTest]。
   void _schedulePersist() {
     _persistDebounce?.cancel();
+    _persistDebounce = null;
+    if (_inFlutterTest) {
+      unawaited(_persist());
+      return;
+    }
     _persistDebounce = Timer(const Duration(milliseconds: 800), _persist);
+  }
+
+  /// 测试钩子：等待挂起的落盘完成（生产为 debounce，测试为直落）。
+  Future<void> flushPersistForTest() async {
+    final t = _persistDebounce;
+    if (t != null) {
+      t.cancel();
+      _persistDebounce = null;
+      unawaited(_persist());
+    }
+    // _persist 内部 try/catch 吞异常，不会抛出；等待一轮微任务即可
+    await Future<void>.delayed(Duration.zero);
   }
 
   Future<File> get _storageFile async {
