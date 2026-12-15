@@ -6,6 +6,10 @@ import 'package:xianyu_music_mobile/src/core/settings.dart';
 import 'package:xianyu_music_mobile/src/navigation/shell.dart';
 
 void main() {
+  // 设置写入链路会经 AppLog 访问 SchedulerBinding.instance，
+  // 必须先初始化绑定（此前该文件直跑全量时报
+  // 「Binding has not yet been initialized」批量失败）
+  TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() {
     SharedPreferences.setMockInitialValues({});
   });

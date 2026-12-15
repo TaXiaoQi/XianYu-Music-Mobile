@@ -58,8 +58,11 @@ class MediaAssets {
   /// 目录/文件名的安全化：主题包 id 由 name|author|preview 派生，可能含
   /// 空白、斜杠等，直接拼路径会造出非法名或越级写入。
   static String safeSegment(String raw) {
-    final s = raw.replaceAll(RegExp(r'[\\/:*?"<>|\s]+'), '_').trim();
-    return s.isEmpty ? 'asset' : s;
+    final s = raw.replaceAll(RegExp(r'[\\/:*?"<>|\s]+'), '_');
+    // 空串/纯空白/纯非法字符：替换后只剩 '_'（此时 trim 已无效），
+    // 回落固定名，避免造出空语义目录名
+    if (s.replaceAll('_', '').isEmpty) return 'asset';
+    return s;
   }
 
   /// 路径是否落在某个资产子目录内（统一用 `/` 比较，兼容 Windows 反斜杠；
