@@ -45,6 +45,26 @@ const _kMvIdKeys = [
 
 final Map<String, bool> _mvProbeResult = {};
 
+/// 供 Core fixture 锁测试复用：对合并后 song map 按移动语义判定
+/// （Core 单点 src/music/mv_id.rs，键序表 _kMvIdKeys 锁于
+/// test/core_mv_id_fixture_test.dart）。
+bool hasMvIdentityHintForTest(Map<String, dynamic> song) {
+  for (final key in _kMvIdKeys) {
+    final v = song[key];
+    if (v == null) continue;
+    final s = v is String ? v.trim() : v.toString();
+    if (s.isNotEmpty &&
+        s != '0' &&
+        s.toLowerCase() != 'false' &&
+        s.toLowerCase() != 'null') {
+      return true;
+    }
+  }
+  return false;
+}
+
+const List<String> mvIdKeysForTest = _kMvIdKeys;
+
 String _mvProbeKey(QueueItem c) {
   try {
     final raw = jsonDecode(c.onlineSongJson ?? '');

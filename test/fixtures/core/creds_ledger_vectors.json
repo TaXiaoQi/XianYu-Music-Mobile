@@ -1,0 +1,411 @@
+{
+  "clock_align_vectors": [
+    {
+      "expected": {
+        "changeAt": 7,
+        "syncedAt": 7
+      },
+      "meta": {
+        "changeAt": 7,
+        "syncedAt": 3
+      },
+      "op": "mark_synced"
+    },
+    {
+      "expected": {
+        "changeAt": 50,
+        "syncedAt": 50
+      },
+      "meta": {
+        "changeAt": 7,
+        "syncedAt": 3
+      },
+      "op": "align_synced(cloudTs=50)"
+    },
+    {
+      "expected": {
+        "changeAt": null,
+        "syncedAt": null
+      },
+      "meta": {
+        "changeAt": null,
+        "syncedAt": null
+      },
+      "op": "align_synced(cloudTs=null)"
+    }
+  ],
+  "constants": {
+    "reserved_keys": [
+      "__ts__",
+      "__fsel__",
+      "__fnames__"
+    ],
+    "seal_prefix": "xy1:",
+    "sync_meta_key": "xianyu.cloud.creds.sync_meta.v1",
+    "upload_debounce_secs": 3
+  },
+  "known_divergences": [
+    "旧格式并集合并：Desktop 合并后做同昵称去重；Mobile 只做 accountId upsert 不去重（Core 采用 Desktop 超集，Mobile 待对齐）",
+    "__ts__ 合法性：Desktop 要求 number>0（parseSyncTs）；Mobile 仅判 int 类型（0/负数也视作 v2）——Core 采用 Desktop 超集语义",
+    "needs_upload：端上是 setTimeout 防抖 + changeAt!=syncedAt 判定；Core 收敛为纯时钟判定（now ≥ changeAt+3s 且未对齐）",
+    "v2 应用后时钟对齐：Desktop 双钟直接置 cloudTs；Mobile 落盘后调 alignSynced——最终状态一致",
+    "Watch（腕上端）仍为 v1 并集合并消费方：export/import 无 __ts__ 双钟与 LWW，凭据以 accountId upsert 覆盖；待对齐 v2（消费 creds_ledger fixture 锁 schema/常量）"
+  ],
+  "legacy_id_vectors": [
+    {
+      "account_id": "0123456789ab",
+      "expected": true
+    },
+    {
+      "account_id": "0123456789AB",
+      "expected": false
+    },
+    {
+      "account_id": "u_1234567890",
+      "expected": false
+    },
+    {
+      "account_id": "0123456789abc",
+      "expected": false
+    },
+    {
+      "account_id": "",
+      "expected": false
+    }
+  ],
+  "lww_vectors": [
+    {
+      "cloud_ts": 100,
+      "expected": "skip_local_newer",
+      "local_change_at": 200
+    },
+    {
+      "cloud_ts": 100,
+      "expected": "apply_replace",
+      "local_change_at": 100
+    },
+    {
+      "cloud_ts": 100,
+      "expected": "apply_replace",
+      "local_change_at": null
+    }
+  ],
+  "merge_vectors": [
+    {
+      "case": "upsert_same_id_and_append",
+      "changed": true,
+      "incoming": [
+        {
+          "accountId": "a",
+          "boundAt": 200,
+          "cred": {
+            "cookie": "c"
+          },
+          "nickname": "张三-v2",
+          "provider": "baidu"
+        },
+        {
+          "accountId": "c",
+          "boundAt": 300,
+          "cred": {
+            "cookie": "c"
+          },
+          "nickname": "李四",
+          "provider": "baidu"
+        }
+      ],
+      "local": [
+        {
+          "accountId": "a",
+          "boundAt": 100,
+          "cred": {
+            "cookie": "c"
+          },
+          "nickname": "张三",
+          "provider": "baidu"
+        },
+        {
+          "accountId": "b",
+          "boundAt": 100,
+          "cred": {
+            "cookie": "c"
+          },
+          "nickname": "",
+          "provider": "baidu"
+        }
+      ],
+      "merged": [
+        {
+          "accountId": "a",
+          "boundAt": 200,
+          "cred": {
+            "cookie": "c"
+          },
+          "nickname": "张三-v2",
+          "provider": "baidu"
+        },
+        {
+          "accountId": "b",
+          "boundAt": 100,
+          "cred": {
+            "cookie": "c"
+          },
+          "nickname": "",
+          "provider": "baidu"
+        },
+        {
+          "accountId": "c",
+          "boundAt": 300,
+          "cred": {
+            "cookie": "c"
+          },
+          "nickname": "李四",
+          "provider": "baidu"
+        }
+      ],
+      "merged_ids": [
+        "a",
+        "b",
+        "c"
+      ]
+    },
+    {
+      "case": "nickname_dedupe_keeps_newest",
+      "changed": true,
+      "incoming": [],
+      "local": [
+        {
+          "accountId": "x",
+          "boundAt": 100,
+          "cred": {
+            "cookie": "c"
+          },
+          "nickname": "李四",
+          "provider": "baidu"
+        },
+        {
+          "accountId": "y",
+          "boundAt": 200,
+          "cred": {
+            "cookie": "c"
+          },
+          "nickname": "李四",
+          "provider": "baidu"
+        }
+      ],
+      "merged": [
+        {
+          "accountId": "y",
+          "boundAt": 200,
+          "cred": {
+            "cookie": "c"
+          },
+          "nickname": "李四",
+          "provider": "baidu"
+        }
+      ],
+      "merged_ids": [
+        "y"
+      ]
+    },
+    {
+      "case": "no_change_is_noop",
+      "changed": false,
+      "incoming": [
+        {
+          "accountId": "a",
+          "boundAt": 100,
+          "cred": {
+            "cookie": "c"
+          },
+          "nickname": "张三",
+          "provider": "baidu"
+        }
+      ],
+      "local": [
+        {
+          "accountId": "a",
+          "boundAt": 100,
+          "cred": {
+            "cookie": "c"
+          },
+          "nickname": "张三",
+          "provider": "baidu"
+        }
+      ],
+      "merged": [
+        {
+          "accountId": "a",
+          "boundAt": 100,
+          "cred": {
+            "cookie": "c"
+          },
+          "nickname": "张三",
+          "provider": "baidu"
+        }
+      ],
+      "merged_ids": [
+        "a"
+      ]
+    }
+  ],
+  "needs_upload_vectors": [
+    {
+      "case": "never_changed",
+      "debounce_secs": 3,
+      "expected": false,
+      "meta": {
+        "changeAt": null,
+        "syncedAt": null
+      },
+      "now": 1700000100000
+    },
+    {
+      "case": "aligned",
+      "debounce_secs": 3,
+      "expected": false,
+      "meta": {
+        "changeAt": 1700000000000,
+        "syncedAt": 1700000000000
+      },
+      "now": 1700000100000
+    },
+    {
+      "case": "dirty_in_window",
+      "debounce_secs": 3,
+      "expected": false,
+      "meta": {
+        "changeAt": 1700000000000,
+        "syncedAt": 1699999999000
+      },
+      "now": 1700000002999
+    },
+    {
+      "case": "dirty_after_window",
+      "debounce_secs": 3,
+      "expected": true,
+      "meta": {
+        "changeAt": 1700000000000,
+        "syncedAt": 1699999999000
+      },
+      "now": 1700000003000
+    }
+  ],
+  "payload_kind_vectors": [
+    {
+      "input": {
+        "__ts__": 1700000000000,
+        "quark": []
+      },
+      "kind": {
+        "v2": 1700000000000
+      }
+    },
+    {
+      "input": {
+        "__ts__": 0,
+        "quark": []
+      },
+      "kind": "legacy"
+    },
+    {
+      "input": {
+        "__ts__": -5,
+        "quark": []
+      },
+      "kind": "legacy"
+    },
+    {
+      "input": {
+        "__ts__": "x",
+        "quark": []
+      },
+      "kind": "legacy"
+    },
+    {
+      "input": {
+        "quark": []
+      },
+      "kind": "legacy"
+    },
+    {
+      "input": [],
+      "kind": "invalid"
+    }
+  ],
+  "regenerate": "cd XianYu-Music-Core; $env:UPDATE_FIXTURES='1'; cargo test --test creds_localfirst_fixtures；随后复制到桌面 fixtures/core/、Mobile 与 Watch test/fixtures/core/（Watch 仅 creds_ledger）",
+  "schema_vectors": [
+    {
+      "error": null,
+      "input": {
+        "accountId": "u_abc",
+        "boundAt": 1700000000000,
+        "cred": {
+          "cookie": "ck",
+          "kua_id": "1"
+        },
+        "nickname": "阿夸",
+        "provider": "quark"
+      },
+      "normalized": {
+        "accountId": "u_abc",
+        "boundAt": 1700000000000,
+        "cred": {
+          "cookie": "ck",
+          "kua_id": "1"
+        },
+        "nickname": "阿夸",
+        "provider": "quark"
+      },
+      "valid": true
+    },
+    {
+      "error": null,
+      "input": {
+        "accountId": 123,
+        "boundAt": "bad",
+        "cred": {
+          "cookie": 42
+        },
+        "nickname": null,
+        "provider": "baidu"
+      },
+      "normalized": {
+        "accountId": "123",
+        "boundAt": 0,
+        "cred": {
+          "cookie": "42"
+        },
+        "nickname": "",
+        "provider": "baidu"
+      },
+      "valid": true
+    },
+    {
+      "error": null,
+      "input": {},
+      "normalized": {
+        "accountId": "",
+        "boundAt": 0,
+        "cred": {},
+        "nickname": "",
+        "provider": ""
+      },
+      "valid": true
+    },
+    {
+      "error": "账本条目 schema 违例：期望对象，得到 []",
+      "input": [],
+      "normalized": null,
+      "valid": false
+    },
+    {
+      "error": "账本条目 schema 违例：期望对象，得到 \"x\"",
+      "input": "x",
+      "normalized": null,
+      "valid": false
+    }
+  ],
+  "source": "XianYu-Music-Core src/cloud/creds_ledger.rs（Desktop cloudCredentialsStore.ts / Mobile cloud_credentials_store.dart 收敛单点）",
+  "stable_serialization_key_order_free": true
+}

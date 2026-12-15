@@ -1,0 +1,144 @@
+{
+  "gate_vectors": [
+    {
+      "downloaded_key": "lx://kw/1",
+      "expected": true,
+      "local_path": "D:/dl/song.mp3",
+      "pref": "auto",
+      "song_source_key": "lx://kw/1"
+    },
+    {
+      "downloaded_key": null,
+      "expected": false,
+      "local_path": null,
+      "pref": "auto",
+      "song_source_key": "lx://kw/1"
+    },
+    {
+      "downloaded_key": "lx://wy/2",
+      "expected": false,
+      "local_path": "D:/dl/other.mp3",
+      "pref": "auto",
+      "song_source_key": "lx://kw/1"
+    },
+    {
+      "downloaded_key": "lx://kw/1",
+      "expected": false,
+      "local_path": "",
+      "pref": "auto",
+      "song_source_key": "lx://kw/1"
+    },
+    {
+      "downloaded_key": "lx://kw/1",
+      "expected": false,
+      "local_path": "D:/dl/song.mp3",
+      "pref": "off",
+      "song_source_key": "lx://kw/1"
+    },
+    {
+      "downloaded_key": "cloud://b/u/f",
+      "expected": true,
+      "local_path": "D:/dl/song.mp3",
+      "pref": "offline_only",
+      "song_source_key": "cloud://b/u/f"
+    },
+    {
+      "downloaded_key": null,
+      "expected": false,
+      "local_path": null,
+      "pref": "offline_only",
+      "song_source_key": "cloud://b/u/f"
+    }
+  ],
+  "kind_vectors": [
+    {
+      "expected_kind": "online",
+      "fuzzy_allowed": true,
+      "gate_applies": true,
+      "has_online_info": false,
+      "path": "lx://kw/123"
+    },
+    {
+      "expected_kind": "online",
+      "fuzzy_allowed": true,
+      "gate_applies": true,
+      "has_online_info": false,
+      "path": "plugin://foo/song"
+    },
+    {
+      "expected_kind": "online",
+      "fuzzy_allowed": true,
+      "gate_applies": true,
+      "has_online_info": true,
+      "path": "plain/path.mp3"
+    },
+    {
+      "expected_kind": "cloud",
+      "fuzzy_allowed": false,
+      "gate_applies": true,
+      "has_online_info": false,
+      "path": "cloud://baidu/u1/f.json"
+    },
+    {
+      "expected_kind": "local",
+      "fuzzy_allowed": false,
+      "gate_applies": false,
+      "has_online_info": false,
+      "path": "music/song.mp3"
+    }
+  ],
+  "known_divergences": [
+    "模糊匹配兜底：两端一致仅在线播链参与（标题+歌手归一+时长±3s），网盘歌只做精确匹配——属端上实现，Core 只锁适用性判定（fuzzy_allowed）",
+    "本地文件有效性：Mobile 验 exists && length>0；Desktop checkDownloadExists——端上文件系统层，Core 键匹配层只要求路径非空",
+    "Desktop 模糊匹配由 prepareOnlinePlayback 在线准备阶段执行；Mobile 在本地优先总闸内联执行——位置不同、判定等价"
+  ],
+  "pref_semantics": {
+    "auto": "两端当前唯一在用档：已下载且本地文件仍在 → 换本地源（队列播链不动，文件被清理后回退在线）",
+    "off": "预留档：一律不换本地源",
+    "offline_only": "预留档（两端并集）：本地缺失时阻断在线解析"
+  },
+  "pref_values": [
+    "off",
+    "auto",
+    "offline_only"
+  ],
+  "regenerate": "cd XianYu-Music-Core; $env:UPDATE_FIXTURES='1'; cargo test --test creds_localfirst_fixtures；随后复制到桌面 fixtures/core/ 与 Mobile test/fixtures/core/（Watch 无本地优先消费方）",
+  "source": "XianYu-Music-Core src/music/local_first.rs（Mobile player_provider.dart 本地优先总闸 / Desktop onlinePlaybackFacade.ts prepareOnlinePlayback 收敛单点）",
+  "switch_vectors": [
+    {
+      "current_key": "lx://kw/1",
+      "expected": true,
+      "just_downloaded_key": "lx://kw/1",
+      "pref": "auto",
+      "source_kind": "online"
+    },
+    {
+      "current_key": "cloud://b/u/f",
+      "expected": true,
+      "just_downloaded_key": "cloud://b/u/f",
+      "pref": "auto",
+      "source_kind": "cloud"
+    },
+    {
+      "current_key": "music/a.mp3",
+      "expected": false,
+      "just_downloaded_key": "music/a.mp3",
+      "pref": "auto",
+      "source_kind": "local"
+    },
+    {
+      "current_key": "lx://kw/1",
+      "expected": false,
+      "just_downloaded_key": "lx://kw/2",
+      "pref": "auto",
+      "source_kind": "online"
+    },
+    {
+      "current_key": "lx://kw/1",
+      "expected": false,
+      "just_downloaded_key": "lx://kw/1",
+      "pref": "off",
+      "source_kind": "online"
+    }
+  ]
+}
