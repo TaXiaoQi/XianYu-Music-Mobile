@@ -1,0 +1,138 @@
+{
+  "invalid_value_literals": [
+    "",
+    "0",
+    "false",
+    "null"
+  ],
+  "invalid_value_semantics": "字符串 trim 后为空/\"0\"/大小写不敏感的 false/null 视为无标识；数字/布尔先字符串化再判定",
+  "known_divergences": [
+    "字段位置：桌面只查 rawData；移动查合并后顶层（含 rawData 四键回填）。Core 取并集：顶层优先、rawData 兜底"
+  ],
+  "lookup_semantics": "先查歌曲 map 顶层键（移动端 mvSongOf 合并后语义），顶层无果再查嵌套 rawData 对象（桌面端 nestedValue(rawData) 语义）",
+  "mv_id_keys": [
+    "mv",
+    "mvHash",
+    "mvdata",
+    "mvVid",
+    "mvId",
+    "vid",
+    "vid_hash",
+    "vhash",
+    "bvid",
+    "aid",
+    "cid",
+    "id",
+    "songmid",
+    "mvid",
+    "mid",
+    "hash"
+  ],
+  "not_sunk": [
+    "错误短文案 _shortMvError/shortMvError：错误码枚举与播放器 UI 耦合，留在端上",
+    "插件门控 isMusicVideoSong（source_type==='plugin' 且有 plugin_id）：端上 Song/QueueItem 模型语义",
+    "探测结果缓存 _mvProbeResult：端内带状态行为"
+  ],
+  "regenerate": "cd XianYu-Music-Core; $env:UPDATE_FIXTURES='1'; cargo test --test decision_fixtures；随后复制到桌面 fixtures/core/ 与 Mobile test/fixtures/core/（Watch 无消费方不拷贝）",
+  "source": "XianYu-Music-Core src/music/mv_id.rs（Mobile _kMvIdKeys/_hasMvIdentityHint / Desktop MV_ID_KEYS/hasMvIdentityHint 收敛单点）",
+  "vectors": [
+    {
+      "expected_hint": true,
+      "expected_hit_key": "mv",
+      "expected_hit_value": "M1",
+      "song": {
+        "aid": 42,
+        "bvid": "BV1",
+        "mv": "M1",
+        "mvHash": "H"
+      }
+    },
+    {
+      "expected_hint": true,
+      "expected_hit_key": "mvId",
+      "expected_hit_value": "real",
+      "song": {
+        "mv": "0",
+        "mvHash": "  ",
+        "mvId": "real",
+        "mvVid": "NULL",
+        "mvdata": "false"
+      }
+    },
+    {
+      "expected_hint": true,
+      "expected_hit_key": "vid_hash",
+      "expected_hit_value": "vh9",
+      "song": {
+        "plugin_id": "p1",
+        "rawData": {
+          "hash": "hk",
+          "vid_hash": "vh9"
+        },
+        "source_type": "plugin"
+      }
+    },
+    {
+      "expected_hint": true,
+      "expected_hit_key": "mv",
+      "expected_hit_value": "mv-top",
+      "song": {
+        "format": "musicfree",
+        "musicInfo": {
+          "mv": "inner"
+        },
+        "mv": "mv-top",
+        "pluginId": "p1"
+      }
+    },
+    {
+      "expected_hint": true,
+      "expected_hit_key": "aid",
+      "expected_hit_value": "12345",
+      "song": {
+        "aid": 12345
+      }
+    },
+    {
+      "expected_hint": true,
+      "expected_hit_key": "hash",
+      "expected_hit_value": "true",
+      "song": {
+        "hash": true
+      }
+    },
+    {
+      "expected_hint": false,
+      "expected_hit_key": null,
+      "expected_hit_value": null,
+      "song": {
+        "cid": 0
+      }
+    },
+    {
+      "expected_hint": false,
+      "expected_hit_key": null,
+      "expected_hit_value": null,
+      "song": {
+        "artist": "a",
+        "mv": null,
+        "title": "song"
+      }
+    },
+    {
+      "expected_hint": false,
+      "expected_hit_key": null,
+      "expected_hit_value": null,
+      "song": {
+        "aid": false,
+        "bvid": ""
+      }
+    },
+    {
+      "expected_hint": false,
+      "expected_hit_key": null,
+      "expected_hit_value": null,
+      "song": {}
+    }
+  ]
+}

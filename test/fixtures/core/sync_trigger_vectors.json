@@ -1,0 +1,143 @@
+{
+  "dirty_debounce_secs": 8,
+  "domain_strings": [
+    "playlists",
+    "plugins",
+    "favorites",
+    "settings",
+    "history",
+    "cloud_creds"
+  ],
+  "known_divergences": [
+    "桌面 collectionsStore.$subscribe 不区分脏域：任意集合变更整轮 performAutoSync（域内由 upload 开关与内容对比收敛）；移动 _syncDomains 按域分发",
+    "移动 SyncTrigger.settings 常量已定义但从未 markDirty；设置域仅走周期同步。Core 保留 settings_changed→[Settings] 映射供端上对齐",
+    "播放历史/网盘凭据两端均不在 dirty 触发面（仅周期同步）；Core 给出映射但不要求接入"
+  ],
+  "not_sunk": [
+    "端内 timer 调度：8s 防抖 Timer、移动 busy 重试 15s、60s 周期心跳、nextSyncAt 持久化，均保留端上"
+  ],
+  "regenerate": "cd XianYu-Music-Core; $env:UPDATE_FIXTURES='1'; cargo test --test decision_fixtures；随后复制到桌面 fixtures/core/ 与 Mobile test/fixtures/core/（Watch 无消费方不拷贝）",
+  "source": "XianYu-Music-Core src/sync/trigger_policy.rs（Mobile SyncTrigger.markDirty + auto_sync.dart _onDirty/_syncDomains / Desktop autoSync.ts triggerSync + usePlaylistSyncCore.ts collectionsStore.$subscribe 收敛单点）",
+  "vectors": [
+    {
+      "change_kind": "playlist_added",
+      "expected_sections": [
+        "playlists"
+      ]
+    },
+    {
+      "change_kind": "playlist_removed",
+      "expected_sections": [
+        "playlists"
+      ]
+    },
+    {
+      "change_kind": "playlist_updated",
+      "expected_sections": [
+        "playlists"
+      ]
+    },
+    {
+      "change_kind": "playlist_reordered",
+      "expected_sections": [
+        "playlists"
+      ]
+    },
+    {
+      "change_kind": "plugin_installed",
+      "expected_sections": [
+        "plugins"
+      ]
+    },
+    {
+      "change_kind": "plugin_removed",
+      "expected_sections": [
+        "plugins"
+      ]
+    },
+    {
+      "change_kind": "plugin_updated",
+      "expected_sections": [
+        "plugins"
+      ]
+    },
+    {
+      "change_kind": "plugin_replaced",
+      "expected_sections": [
+        "plugins"
+      ]
+    },
+    {
+      "change_kind": "favorite_added",
+      "expected_sections": [
+        "favorites"
+      ]
+    },
+    {
+      "change_kind": "favorite_removed",
+      "expected_sections": [
+        "favorites"
+      ]
+    },
+    {
+      "change_kind": "favorite_updated",
+      "expected_sections": [
+        "favorites"
+      ]
+    },
+    {
+      "change_kind": "favorites_reordered",
+      "expected_sections": [
+        "favorites"
+      ]
+    },
+    {
+      "change_kind": "settings_changed",
+      "expected_sections": [
+        "settings"
+      ]
+    },
+    {
+      "change_kind": "settings_section_changed",
+      "expected_sections": [
+        "settings"
+      ]
+    },
+    {
+      "change_kind": "history_appended",
+      "expected_sections": [
+        "history"
+      ]
+    },
+    {
+      "change_kind": "history_cleared",
+      "expected_sections": [
+        "history"
+      ]
+    },
+    {
+      "change_kind": "cloud_cred_bound",
+      "expected_sections": [
+        "cloud_creds"
+      ]
+    },
+    {
+      "change_kind": "cloud_cred_rotated",
+      "expected_sections": [
+        "cloud_creds"
+      ]
+    },
+    {
+      "change_kind": "",
+      "expected_sections": []
+    },
+    {
+      "change_kind": "playlists_changed",
+      "expected_sections": []
+    },
+    {
+      "change_kind": "PLAYLIST_ADDED",
+      "expected_sections": []
+    }
+  ]
+}
