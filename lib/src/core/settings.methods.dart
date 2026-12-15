@@ -55,6 +55,7 @@ class SettingsStore {
       prefs.setDouble('libraryMinFileSizeMb', next.libraryMinFileSizeMb),
       prefs.setBool('showLyricsTranslation', next.showLyricsTranslation),
       prefs.setBool('showLyricsRomaji', next.showLyricsRomaji),
+      prefs.setBool('lyricBlur', next.lyricBlur),
       prefs.setString('lyricFontName', next.lyricFontName),
       prefs.setString('lyricFontPath', next.lyricFontPath),
       prefs.setBool('enableWordEffect', next.enableWordEffect),
@@ -171,6 +172,8 @@ class SettingsStore {
         'floatingLyricsUnplayedColor',
         next.floatingLyricsUnplayedColor,
       ),
+      prefs.setInt('lyricsPlayedColor', next.lyricsPlayedColor),
+      prefs.setInt('lyricsUnplayedColor', next.lyricsUnplayedColor),
       prefs.setInt('floatingLyricsOpacity', next.floatingLyricsOpacity),
       prefs.setInt('floatingLyricsFontScale', next.floatingLyricsFontScale),
       prefs.setInt(
@@ -223,6 +226,7 @@ class SettingsStore {
         next.bluetoothAutoResumeEnabled,
       ),
       prefs.setBool('autoPlayOnLaunch', next.autoPlayOnLaunch),
+      prefs.setBool('appLockEnabled', next.appLockEnabled),
       prefs.setBool(
         'simultaneousPlaybackEnabled',
         next.simultaneousPlaybackEnabled,
@@ -289,6 +293,9 @@ class SettingsStore {
         next.customBackground.widgetAlpha,
       ),
     ]);
+    // 统一后端镜像：同一条目集单事务写入 core settings_kv（键=Dart 字段名，
+    // 与同步 payload 同键空间）。失败不阻断本端持久化（见 _persistKvBackend）
+    await _persistKvBackend(next);
   }
 }
 
@@ -631,6 +638,10 @@ extension SettingsNotifierMethods on SettingsNotifier {
       _settingsStore.update((s) => s.copyWith(floatingLyricsTextColor: v));
   Future<void> setFloatingLyricsUnplayedColor(int v) =>
       _settingsStore.update((s) => s.copyWith(floatingLyricsUnplayedColor: v));
+  Future<void> setLyricsPlayedColor(int v) =>
+      _settingsStore.update((s) => s.copyWith(lyricsPlayedColor: v));
+  Future<void> setLyricsUnplayedColor(int v) =>
+      _settingsStore.update((s) => s.copyWith(lyricsUnplayedColor: v));
   Future<void> setFloatingLyricsOpacity(int v) =>
       _settingsStore.update((s) => s.copyWith(floatingLyricsOpacity: v));
   Future<void> setFloatingLyricsFontScale(int v) =>

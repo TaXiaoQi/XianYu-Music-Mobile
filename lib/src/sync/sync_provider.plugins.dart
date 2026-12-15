@@ -18,6 +18,13 @@ String _pluginContentHash(String script, Map<String, String> userVars) {
   return sha256.convert(utf8.encode(payload)).toString();
 }
 
+// 仅供测试：Core sync_fingerprint 单点 fixture（sync_fingerprint.json）锁定入口
+String pluginContentHashForTest(String script, Map<String, String> userVars) =>
+    _pluginContentHash(script, userVars);
+
+bool pluginHasHttpSourceForTest(String sourceUrl, String filePath) =>
+    _pluginHasHttpSource(sourceUrl, filePath);
+
 /// 插件同步服务：由 [SyncNotifier] 装配，状态经 [SyncDomainLens] 读写。
 class PluginsSyncService {
   PluginsSyncService(this._ref, this._lens);

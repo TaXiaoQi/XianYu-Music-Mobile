@@ -89,7 +89,16 @@ bool isUnsupportedQualityError(String message) {
 /// `不支持的音质: 192k，支持的音质: 128k, 320k, flac, flac24bit, hires, ...`
 /// 拿到这份清单就能直接跳到可用档位，不必再按梯形逐档发起网络往返
 /// （日志中同一首歌被 192k 连续拒绝数次即由此而来）。
-List<String> parseSupportedQualities(String message) {
+Future<List<String>> parseSupportedQualities(String message) async {
+  // core 单点（plugins::resolve_plan）；native 不可用回退 Dart 内置
+  try {
+    final out = await frb.pluginParseSupportedQualities(
+      message: message,
+      ladderJson: jsonEncode(PluginEngine.qualityLadder),
+    );
+    final list = jsonDecode(out);
+    if (list is List) return list.cast<String>();
+  } catch (_) {}
   // 必须排除「不支持的音质: 192k」这半句——否则被拒绝的档位也会被当成
   // 可用档位（曾实测把 192k 解析进清单）。(?<!不) 只匹配肯定表述。
   final m = RegExp(
@@ -112,11 +121,21 @@ List<String> parseSupportedQualities(String message) {
 /// 按用户偏好从插件自报的可用档位里挑一个：优先不低于偏好（升档），
 /// 没有更高的则退回其中最高档（降档）。保持用户偏好语义不变，
 /// 只是把「该音源实际能给的档位」映射出来。
-String? pickSupportedQuality(
+Future<String?> pickSupportedQuality(
   String preferred,
   String fallback,
   List<String> supported,
-) {
+) async {
+  // core 单点（plugins::resolve_plan）；native 不可用回退 Dart 内置
+  try {
+    final picked = await frb.pluginPickSupportedQuality(
+      preferred: preferred,
+      fallback: fallback,
+      supportedJson: jsonEncode(supported),
+      ladderJson: jsonEncode(PluginEngine.qualityLadder),
+    );
+    return picked.isEmpty ? null : picked;
+  } catch (_) {}
   if (supported.isEmpty) return null;
   final byRank = supported.toSet().toList()
     ..sort((a, b) =>

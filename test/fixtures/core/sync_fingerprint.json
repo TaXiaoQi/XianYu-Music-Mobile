@@ -1,0 +1,98 @@
+{
+  "content_hash_vectors": [
+    {
+      "expected": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d",
+      "name": "empty",
+      "script": "",
+      "userVars": {}
+    },
+    {
+      "expected": "0818a163cd59965391c2d1b7e7dfc6f8ac75340055f58ed952d2dbd0bca95975",
+      "name": "plain",
+      "script": "console.log('hi');",
+      "userVars": {}
+    },
+    {
+      "expected": "89459de1fd385c4363ee724b92eaee5ee09dc98422ba0d43823b8467a0ea77a9",
+      "name": "vars",
+      "script": "// music plugin v1",
+      "userVars": {
+        "bilibiliCookie": "SESSDATA=abc; uid=42",
+        "uid": "42"
+      }
+    },
+    {
+      "expected": "5777bd73023c6b40be14c6f7f2be102b0db48451fa2bf97960194366c46bf180",
+      "name": "unicode",
+      "script": "/* 弦予音乐 插件 */",
+      "userVars": {
+        "备注": "héllo→世界",
+        "歌单": "每日推荐"
+      }
+    },
+    {
+      "expected": "c17672a9397d7f2eba98ab6a209661da730823b9c990a6bb6783f6d23736b274",
+      "name": "multiline",
+      "script": "const a=1;\nconst b=\"x\u0001y\";\nexport default a;",
+      "userVars": {
+        "a": "2",
+        "m": "3",
+        "z": "1"
+      }
+    },
+    {
+      "expected": "b83b4f64b65284094c01d5a220508c3a4b094e0b3675cd76c201181493333f68",
+      "name": "astral_key_order",
+      "script": "",
+      "userVars": {
+        "�key": "v2",
+        "🎵key": "v1"
+      }
+    }
+  ],
+  "expected_source": "期望 hash 由桌面 TS 实现现算（Node crypto sha256，UTF-8 payload）",
+  "http_source_vectors": [
+    {
+      "expected": true,
+      "filePath": "",
+      "sourceUrl": "https://example.com/a.js"
+    },
+    {
+      "expected": true,
+      "filePath": "",
+      "sourceUrl": "HTTP://EXAMPLE.COM"
+    },
+    {
+      "expected": true,
+      "filePath": "http://fallback/x.js",
+      "sourceUrl": ""
+    },
+    {
+      "expected": true,
+      "filePath": "HTTPS://x/y.js",
+      "sourceUrl": "ftp://example.com"
+    },
+    {
+      "expected": false,
+      "filePath": "file:///C:/a.js",
+      "sourceUrl": "ftp://example.com"
+    },
+    {
+      "expected": false,
+      "filePath": "",
+      "sourceUrl": "lx://bilibili"
+    },
+    {
+      "expected": false,
+      "filePath": "",
+      "sourceUrl": ""
+    },
+    {
+      "expected": false,
+      "filePath": "",
+      "sourceUrl": " https://leading.space"
+    }
+  ],
+  "regenerate": "cd XianYu-Music-Core; $env:UPDATE_FIXTURES='1'; cargo test --test core_fixtures；随后复制到桌面 fixtures/core/ 与 Mobile/Watch test/fixtures/",
+  "source": "XianYu-Music-Core src/plugins/sync_fingerprint.rs（语义单点，对齐桌面 pluginSync.ts contentHash / pluginHasHttpSource）"
+}

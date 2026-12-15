@@ -1,0 +1,179 @@
+{
+  "classification": {
+    "fallback_class": "transient",
+    "order": [
+      "deterministic",
+      "capability",
+      "auth"
+    ],
+    "patterns": {
+      "auth": [
+        "解密\\s*playauth\\s*失败",
+        "decrypt\\s*playauth\\s*failed",
+        "playauth",
+        "API密钥",
+        "API\\s*key",
+        "api[_\\s-]?secret",
+        "卡密",
+        "\\b40[13]\\b",
+        "鉴权失效已临时熔断"
+      ],
+      "capability": [
+        "不支持该平台",
+        "不支持.{0,8}音质",
+        "音质.{0,8}不支持",
+        "无此音质",
+        "未开放平台"
+      ],
+      "deterministic": [
+        "block\\s*ip",
+        "插件实例不存在"
+      ]
+    }
+  },
+  "classify_vectors": [
+    {
+      "expected": "deterministic",
+      "message": "Block IP detected"
+    },
+    {
+      "expected": "deterministic",
+      "message": "插件实例不存在"
+    },
+    {
+      "expected": "capability",
+      "message": "卡密不支持该平台"
+    },
+    {
+      "expected": "capability",
+      "message": "无此音质: hires"
+    },
+    {
+      "expected": "capability",
+      "message": "未开放平台，请升级卡密"
+    },
+    {
+      "expected": "capability",
+      "message": "不支持的音质: 192k"
+    },
+    {
+      "expected": "auth",
+      "message": "API密钥无效"
+    },
+    {
+      "expected": "auth",
+      "message": "HTTP 403 Forbidden"
+    },
+    {
+      "expected": "auth",
+      "message": "卡密不存在"
+    },
+    {
+      "expected": "auth",
+      "message": "解密 playauth 失败: bad token"
+    },
+    {
+      "expected": "transient",
+      "message": "网络超时"
+    },
+    {
+      "expected": "transient",
+      "message": "请求过于频繁"
+    }
+  ],
+  "regenerate": "cd XianYu-Music-Core; $env:UPDATE_FIXTURES='1'; cargo test --test core_fixtures；随后复制到桌面 fixtures/core/ 与 Mobile/Watch test/fixtures/core/",
+  "source": "XianYu-Music-Core src/plugins/failure_ledger.rs（插件失败熔断/负缓存决策单点）",
+  "ttl": {
+    "auth": {
+      "base": 30,
+      "cap": 600,
+      "doubling": true,
+      "threshold": 5
+    },
+    "capability": {
+      "base": 60,
+      "cap": 60,
+      "doubling": false,
+      "threshold": 0
+    },
+    "deterministic": {
+      "base": 60,
+      "cap": 60,
+      "doubling": false,
+      "threshold": 0
+    },
+    "transient": {
+      "base": 30,
+      "cap": 30,
+      "doubling": false,
+      "threshold": 0
+    }
+  },
+  "ttl_vectors": [
+    {
+      "class": "deterministic",
+      "consecutive_failures": 1,
+      "expected": 60
+    },
+    {
+      "class": "deterministic",
+      "consecutive_failures": 100,
+      "expected": 60
+    },
+    {
+      "class": "capability",
+      "consecutive_failures": 1,
+      "expected": 60
+    },
+    {
+      "class": "capability",
+      "consecutive_failures": 100,
+      "expected": 60
+    },
+    {
+      "class": "transient",
+      "consecutive_failures": 1,
+      "expected": 30
+    },
+    {
+      "class": "auth",
+      "consecutive_failures": 0,
+      "expected": 0
+    },
+    {
+      "class": "auth",
+      "consecutive_failures": 4,
+      "expected": 0
+    },
+    {
+      "class": "auth",
+      "consecutive_failures": 5,
+      "expected": 30
+    },
+    {
+      "class": "auth",
+      "consecutive_failures": 6,
+      "expected": 60
+    },
+    {
+      "class": "auth",
+      "consecutive_failures": 7,
+      "expected": 120
+    },
+    {
+      "class": "auth",
+      "consecutive_failures": 8,
+      "expected": 240
+    },
+    {
+      "class": "auth",
+      "consecutive_failures": 12,
+      "expected": 600
+    },
+    {
+      "class": "auth",
+      "consecutive_failures": 100,
+      "expected": 600
+    }
+  ]
+}

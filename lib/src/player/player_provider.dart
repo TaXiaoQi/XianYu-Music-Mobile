@@ -1911,6 +1911,13 @@ class PlayerNotifier extends StateNotifier<PlaybackState>
     caseSensitive: false,
   );
 
+  // ==================== 源级失败负缓存（口径单点：Core failure_ledger） ====================
+  // 临时档 30s 对齐 Core Transient 类；持久档 600s 对齐 Core Auth 递增上限
+  // （fixture: failure_ledger_policy.json，test/core_fixture_sync_test.dart
+  // 防漂移锁定）。
+  static const Duration onlineSourceTemporaryFailureTtl = Duration(seconds: 30);
+  static const Duration onlineSourcePersistentFailureTtl = Duration(seconds: 600);
+
   void _markOnlineSourceFailed(QueueItem item, {Object? error}) {
     final key = _onlineSourceKey(item);
     if (key == null) return;
@@ -1934,10 +1941,10 @@ class PlayerNotifier extends StateNotifier<PlaybackState>
     if (key == null) return false;
     final t = _failedOnlineSources[key];
     if (t == null) return false;
-    // 临时性故障 30 秒即过期（对齐插件熔断量级），持久性故障 10 分钟
+    // 临时性故障 30 秒即过期（对齐插件熔断量级），持久性故障 600 秒
     final ttl = _failedOnlineSourcesTemporary.contains(key)
-        ? const Duration(seconds: 30)
-        : const Duration(minutes: 10);
+        ? onlineSourceTemporaryFailureTtl
+        : onlineSourcePersistentFailureTtl;
     if (DateTime.now().difference(t) > ttl) {
       _failedOnlineSources.remove(key);
       _failedOnlineSourcesTemporary.remove(key);

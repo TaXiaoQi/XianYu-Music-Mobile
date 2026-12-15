@@ -1509,6 +1509,57 @@ pub async fn plugin_engine_destroy_all(data_dir: String) -> Result<(), String> {
     Ok(())
 }
 
+// =========================================================================
+// 音乐直链解析策略（三端单点，core plugins::resolve_plan）：纯策略无 IO，
+// 插件执行仍由端侧编排层驱动。JSON 进出对齐本文件既有插件 API 风格。
+// =========================================================================
+
+/// 解析缓存键的歌曲 id：kg 取对应档位 hash、mg 取 copyrightId、其余 songmid。
+pub fn plugin_lx_cache_song_id(song_info_json: String, quality: String) -> Result<String, String> {
+    xianyu_core::plugins::resolve_plan::lx_cache_song_id(&song_info_json, &quality)
+}
+
+/// kg 源按请求档位改写 hash（选中档写入 hash + 档位字段并清更高档）。
+pub fn plugin_kg_quality_hash_song_info(
+    song_info_json: String,
+    quality: String,
+) -> Result<String, String> {
+    xianyu_core::plugins::resolve_plan::kg_quality_hash_song_info(&song_info_json, &quality)
+}
+
+/// 解析候选计划：启用 lx 插件中声明支持该音源者优先，无声明返回空数组。
+pub fn plugin_plan_music_url_resolve(plugins_json: String, source: String) -> Result<String, String> {
+    xianyu_core::plugins::resolve_plan::plan_music_url_resolve(&plugins_json, &source)
+}
+
+/// 从报错文案解析插件自报支持的档位（仅收录梯子内档位）。
+pub fn plugin_parse_supported_qualities(
+    message: String,
+    ladder_json: String,
+) -> Result<String, String> {
+    xianyu_core::plugins::resolve_plan::parse_supported_qualities(&message, &ladder_json)
+}
+
+/// 按用户偏好从可用档位里挑一个（空串 = 无可挑）。
+pub fn plugin_pick_supported_quality(
+    preferred: String,
+    fallback: String,
+    supported_json: String,
+    ladder_json: String,
+) -> Result<String, String> {
+    xianyu_core::plugins::resolve_plan::pick_supported_quality(
+        &preferred,
+        &fallback,
+        &supported_json,
+        &ladder_json,
+    )
+}
+
+/// 报错是否「不支持该档位」类（core error_patterns 收口）。
+pub fn plugin_is_unsupported_quality_error(message: String) -> Result<bool, String> {
+    Ok(xianyu_core::plugins::error_patterns::is_unsupported_quality(&message))
+}
+
 /// 取消正在进行的音频识别。
 pub fn cancel_recognize_system_audio() -> Result<(), String> {
     xianyu_core::recognize::cancel_recognize_system_audio()
@@ -3120,4 +3171,46 @@ mod core_7202283_api_tests {
         assert_eq!(sanitize_filename("a<b>c:d\"e/f\\g|h?i*j".into()), "a_b_c_d_e_f_g_h_i_j");
         assert_eq!(sanitize_filename("  x y  ".into()), "x y");
     }
+}
+
+
+// =========================================================================
+// 设置统一后端存储（settings_store）：键 = Dart 字段名，值 = JSON 原始值。
+// 与设置同步 payload 同键空间，存储/同步/恢复一源三用。
+// =========================================================================
+
+/// 全量读取设置 kv，返回 `{ "字段名": 原始JSON值, ... }` 对象 JSON 串。
+pub fn settings_kv_get_all(db_path: String) -> Result<String, String> {
+    let conn = open_conn(&db_path)?;
+    xianyu_core::settings_store::get_all_settings_json(&conn)
+}
+
+/// 批量 upsert 设置 kv（单事务）。`entries_json` 为
+/// `{ "字段名": 原始JSON值, ... }`；空对象 no-op。
+pub fn settings_kv_set(db_path: String, entries_json: String) -> Result<(), String> {
+    let mut conn = open_conn(&db_path)?;
+    xianyu_core::settings_store::set_settings_json(&mut conn, &entries_json)
+}
+
+/// 批量删除设置 kv（`keys_json` 为键名 JSON 数组），返回删除行数。
+pub fn settings_kv_delete(db_path: String, keys_json: String) -> Result<i64, String> {
+    let mut conn = open_conn(&db_path)?;
+    Ok(xianyu_core::settings_store::delete_settings_keys(&mut conn, &keys_json)? as i64)
+}
+
+
+// =========================================================================
+// 排行榜 payload 归一化（统一后端 leaderboard 模块）：字段归一 + is_me
+// 双保险 + total_users 回落，三端单点语义。
+// =========================================================================
+
+/// 归一化单个周期排行榜 payload；`viewer_ciyuanxi_id` 为空表示未登录视角。
+pub fn normalize_leaderboard(
+    payload_json: String,
+    viewer_ciyuanxi_id: Option<String>,
+) -> Result<String, String> {
+    xianyu_core::leaderboard::normalize_leaderboard_payload(
+        &payload_json,
+        viewer_ciyuanxi_id.as_deref(),
+    )
 }

@@ -699,7 +699,13 @@ class PluginEngine {
 
   // ==================== LX 直链解析编排 ====================
 
-  String _lxCacheSongId(Map<String, dynamic> songInfo, String quality) {
+  Future<String> _lxCacheSongId(Map<String, dynamic> songInfo, String quality) async {
+    // core 单点（plugins::resolve_plan，三端同口径）；native 不可用时回退
+    // Dart 内置实现（测试环境）
+    try {
+      return await frb.pluginLxCacheSongId(
+          songInfoJson: jsonEncode(songInfo), quality: quality);
+    } catch (_) {}
     final songmid = songInfo['songmid']?.toString() ?? '';
     switch (songInfo['source']?.toString() ?? '') {
       case 'kg':
@@ -726,10 +732,20 @@ class PluginEngine {
     return v is String ? v.trim() : '';
   }
 
-  /// kg 源按请求档位改写 hash：优先 _types 中该档位的 hash（搜索结果自带），
-  /// 否则按档位取顶层字段（320k→320hash、flac→sqhash、扩展档→ResFileHash 回落）。
-  /// 选中档同时写入 hash 与对应档位字段并清掉更高档字段，防止插件误选（对齐 baka）。
-  Map<String, dynamic> _kgQualityHashSongInfo(
+  Future<Map<String, dynamic>> _kgQualityHashSongInfo(
+      Map<String, dynamic> songInfo, String quality) async {
+    // core 单点（plugins::resolve_plan）；native 不可用回退 Dart 内置
+    try {
+      final out = await frb.pluginKgQualityHashSongInfo(
+          songInfoJson: jsonEncode(songInfo), quality: quality);
+      final decoded = jsonDecode(out);
+      if (decoded is Map<String, dynamic>) return decoded;
+    } catch (_) {}
+    return _kgQualityHashSongInfoDart(songInfo, quality);
+  }
+
+  /// Dart 内置兜底实现（core native 不可用时使用）
+  Map<String, dynamic> _kgQualityHashSongInfoDart(
       Map<String, dynamic> songInfo, String quality) {
     String selected = '';
     final types = songInfo['_types'];
@@ -800,9 +816,10 @@ class PluginEngine {
   ) async {
     final source = songInfo['source']?.toString() ?? '';
     // kg 源按请求档位改写 hash（扩展档走 ResFileHash 等，不再共用默认 hash）
-    final effectiveSongInfo =
-        source == 'kg' ? _kgQualityHashSongInfo(songInfo, quality) : songInfo;
-    final songId = _lxCacheSongId(effectiveSongInfo, quality);
+    final effectiveSongInfo = source == 'kg'
+        ? await _kgQualityHashSongInfo(songInfo, quality)
+        : songInfo;
+    final songId = await _lxCacheSongId(effectiveSongInfo, quality);
     if (source.isEmpty || songId.isEmpty) return null;
     final cacheKey = '$source/$songId/$quality';
 
@@ -839,12 +856,42 @@ class PluginEngine {
         .where((p) => p.enabled && p.format == PluginFormat.lx)
         .toList();
     if (lxPlugins.isEmpty) return null;
-    // 声明支持该音源的插件优先；lx 协议 musicUrl 的 source 必须是插件声明
+    // 声明支持该音源的插件优先（候选计划 core 单点 plugins::resolve_plan，
+    // 与 Watch/桌面同口径）；lx 协议 musicUrl 的 source 必须是插件声明
     // 支持的平台（musicfree 歌曲跨格式兜底会带来「汽水音乐」这类平台名），
     // 没有任何插件声明支持时逐插件请求只会收获「未开放平台」错误——
     // 直接放弃，不做注定失败的网络空转
-    final candidates =
-        lxPlugins.where((p) => p.sources.contains(source)).toList();
+    List<PluginSource> candidates;
+    try {
+      final planJson = await frb.pluginPlanMusicUrlResolve(
+        pluginsJson: jsonEncode(lxPlugins
+            .map((p) => {
+                  'id': p.id,
+                  'name': p.name,
+                  'format': p.format.name,
+                  'enabled': p.enabled,
+                  'sources': p.sources,
+                })
+            .toList()),
+        source: source,
+      );
+      final ids = (jsonDecode(planJson) as List)
+          .map((e) => e is Map ? e['pluginId']?.toString() ?? '' : '')
+          .where((id) => id.isNotEmpty)
+          .toSet()
+          .toList();
+      candidates = ids
+          .map((id) => lxPlugins.where((p) => p.id == id).firstOrNull)
+          .whereType<PluginSource>()
+          .toList();
+    } catch (_) {
+      candidates = const [];
+    }
+    if (candidates.isEmpty) {
+      // native 不可用 / 计划为空：回退 Dart 内置过滤（语义与 core 一致）
+      candidates =
+          lxPlugins.where((p) => p.sources.contains(source)).toList();
+    }
     if (candidates.isEmpty) return null;
     for (final plugin in candidates) {
       // 插件自报「不支持该档位」时改用它声明支持的档位重试一次：
@@ -856,8 +903,8 @@ class PluginEngine {
           result = await getMusicUrl(plugin, source, songInfo, effectiveQuality);
         } on PluginEngineException catch (e) {
           if (attempt == 0 && isUnsupportedQualityError(e.message)) {
-            final supported = parseSupportedQualities(e.message);
-            final pick = pickSupportedQuality(
+            final supported = await parseSupportedQualities(e.message);
+            final pick = await pickSupportedQuality(
                 quality, lxFallbackBehavior, supported);
             if (pick != null && pick != effectiveQuality) {
               AppLog.info('plugin',
@@ -869,8 +916,8 @@ class PluginEngine {
           rethrow;
         } catch (e) {
           if (attempt == 0 && isUnsupportedQualityError(e.toString())) {
-            final supported = parseSupportedQualities(e.toString());
-            final pick = pickSupportedQuality(
+            final supported = await parseSupportedQualities(e.toString());
+            final pick = await pickSupportedQuality(
                 quality, lxFallbackBehavior, supported);
             if (pick != null && pick != effectiveQuality) {
               AppLog.info('plugin',

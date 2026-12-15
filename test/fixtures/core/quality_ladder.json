@@ -1,0 +1,504 @@
+{
+  "aliases": [
+    [
+      "96k",
+      "mgg"
+    ],
+    [
+      "ogg96",
+      "mgg"
+    ],
+    [
+      "mgg",
+      "mgg"
+    ],
+    [
+      "128",
+      "128k"
+    ],
+    [
+      "128k",
+      "128k"
+    ],
+    [
+      "192",
+      "192k"
+    ],
+    [
+      "192k",
+      "192k"
+    ],
+    [
+      "ogg192",
+      "192k"
+    ],
+    [
+      "320",
+      "320k"
+    ],
+    [
+      "320k",
+      "320k"
+    ],
+    [
+      "ogg320",
+      "320k"
+    ],
+    [
+      "exhigh",
+      "320k"
+    ],
+    [
+      "flac",
+      "flac"
+    ],
+    [
+      "sq",
+      "flac"
+    ],
+    [
+      "super",
+      "flac"
+    ],
+    [
+      "lossless",
+      "flac"
+    ],
+    [
+      "flac24",
+      "flac24bit"
+    ],
+    [
+      "24bit",
+      "flac24bit"
+    ],
+    [
+      "24bits",
+      "flac24bit"
+    ],
+    [
+      "24_bit",
+      "flac24bit"
+    ],
+    [
+      "flac24bit",
+      "flac24bit"
+    ],
+    [
+      "hires",
+      "hires"
+    ],
+    [
+      "hi-res",
+      "hires"
+    ],
+    [
+      "hi_res",
+      "hires"
+    ],
+    [
+      "hr",
+      "hires"
+    ],
+    [
+      "vinyl",
+      "vinyl"
+    ],
+    [
+      "dolby",
+      "dolby"
+    ],
+    [
+      "dts",
+      "dts"
+    ],
+    [
+      "atmos",
+      "atmos"
+    ],
+    [
+      "galaxy",
+      "atmos"
+    ],
+    [
+      "atmosplus",
+      "atmos_plus"
+    ],
+    [
+      "atmos_plus",
+      "atmos_plus"
+    ],
+    [
+      "atmos+",
+      "atmos_plus"
+    ],
+    [
+      "galaxy51",
+      "atmos_plus"
+    ],
+    [
+      "atmospro",
+      "atmos_pro"
+    ],
+    [
+      "atmos_pro",
+      "atmos_pro"
+    ],
+    [
+      "galaxy916",
+      "atmos_pro"
+    ],
+    [
+      "master",
+      "master"
+    ]
+  ],
+  "baka_legacy": [
+    [
+      "mgg",
+      "low"
+    ],
+    [
+      "128k",
+      "low"
+    ],
+    [
+      "192k",
+      "standard"
+    ],
+    [
+      "320k",
+      "high"
+    ],
+    [
+      "flac",
+      "super"
+    ],
+    [
+      "flac24bit",
+      "super"
+    ],
+    [
+      "hires",
+      "super"
+    ],
+    [
+      "vinyl",
+      "super"
+    ],
+    [
+      "dolby",
+      "super"
+    ],
+    [
+      "dts",
+      "super"
+    ],
+    [
+      "atmos",
+      "super"
+    ],
+    [
+      "atmos_plus",
+      "super"
+    ],
+    [
+      "atmos_pro",
+      "super"
+    ],
+    [
+      "master",
+      "super"
+    ]
+  ],
+  "ladder": [
+    "mgg",
+    "128k",
+    "192k",
+    "320k",
+    "flac",
+    "flac24bit",
+    "hires",
+    "vinyl",
+    "dolby",
+    "dts",
+    "atmos",
+    "atmos_plus",
+    "atmos_pro",
+    "master"
+  ],
+  "mf_quality_order": [
+    "low",
+    "standard",
+    "high",
+    "super"
+  ],
+  "normalize_vectors": [
+    {
+      "expected": "mgg",
+      "input": "mgg"
+    },
+    {
+      "expected": "128k",
+      "input": "128k"
+    },
+    {
+      "expected": "192k",
+      "input": "192k"
+    },
+    {
+      "expected": "320k",
+      "input": "320k"
+    },
+    {
+      "expected": "flac",
+      "input": "flac"
+    },
+    {
+      "expected": "flac24bit",
+      "input": "flac24bit"
+    },
+    {
+      "expected": "hires",
+      "input": "hires"
+    },
+    {
+      "expected": "vinyl",
+      "input": "vinyl"
+    },
+    {
+      "expected": "dolby",
+      "input": "dolby"
+    },
+    {
+      "expected": "dts",
+      "input": "dts"
+    },
+    {
+      "expected": "atmos",
+      "input": "atmos"
+    },
+    {
+      "expected": "atmos_plus",
+      "input": "atmos_plus"
+    },
+    {
+      "expected": "atmos_pro",
+      "input": "atmos_pro"
+    },
+    {
+      "expected": "master",
+      "input": "master"
+    },
+    {
+      "expected": "mgg",
+      "input": "96k"
+    },
+    {
+      "expected": "mgg",
+      "input": "ogg96"
+    },
+    {
+      "expected": "mgg",
+      "input": "mgg"
+    },
+    {
+      "expected": "128k",
+      "input": "128"
+    },
+    {
+      "expected": "128k",
+      "input": "128k"
+    },
+    {
+      "expected": "192k",
+      "input": "192"
+    },
+    {
+      "expected": "192k",
+      "input": "192k"
+    },
+    {
+      "expected": "192k",
+      "input": "ogg192"
+    },
+    {
+      "expected": "320k",
+      "input": "320"
+    },
+    {
+      "expected": "320k",
+      "input": "320k"
+    },
+    {
+      "expected": "320k",
+      "input": "ogg320"
+    },
+    {
+      "expected": "320k",
+      "input": "exhigh"
+    },
+    {
+      "expected": "flac",
+      "input": "flac"
+    },
+    {
+      "expected": "flac",
+      "input": "sq"
+    },
+    {
+      "expected": "flac",
+      "input": "super"
+    },
+    {
+      "expected": "flac",
+      "input": "lossless"
+    },
+    {
+      "expected": "flac24bit",
+      "input": "flac24"
+    },
+    {
+      "expected": "flac24bit",
+      "input": "24bit"
+    },
+    {
+      "expected": "flac24bit",
+      "input": "24bits"
+    },
+    {
+      "expected": "flac24bit",
+      "input": "24_bit"
+    },
+    {
+      "expected": "flac24bit",
+      "input": "flac24bit"
+    },
+    {
+      "expected": "hires",
+      "input": "hires"
+    },
+    {
+      "expected": "hires",
+      "input": "hi-res"
+    },
+    {
+      "expected": "hires",
+      "input": "hi_res"
+    },
+    {
+      "expected": "hires",
+      "input": "hr"
+    },
+    {
+      "expected": "vinyl",
+      "input": "vinyl"
+    },
+    {
+      "expected": "dolby",
+      "input": "dolby"
+    },
+    {
+      "expected": "dts",
+      "input": "dts"
+    },
+    {
+      "expected": "atmos",
+      "input": "atmos"
+    },
+    {
+      "expected": "atmos",
+      "input": "galaxy"
+    },
+    {
+      "expected": "atmos_plus",
+      "input": "atmosplus"
+    },
+    {
+      "expected": "atmos_plus",
+      "input": "atmos_plus"
+    },
+    {
+      "expected": "atmos_plus",
+      "input": "atmos+"
+    },
+    {
+      "expected": "atmos_plus",
+      "input": "galaxy51"
+    },
+    {
+      "expected": "atmos_pro",
+      "input": "atmospro"
+    },
+    {
+      "expected": "atmos_pro",
+      "input": "atmos_pro"
+    },
+    {
+      "expected": "atmos_pro",
+      "input": "galaxy916"
+    },
+    {
+      "expected": "master",
+      "input": "master"
+    },
+    {
+      "expected": "mgg",
+      "input": " 96K "
+    },
+    {
+      "expected": "hires",
+      "input": "HI-Res"
+    },
+    {
+      "expected": "atmos_plus",
+      "input": "ATMOS+"
+    },
+    {
+      "expected": "flac24bit",
+      "input": "FLAC24BIT"
+    },
+    {
+      "expected": "flac24bit",
+      "input": "24-BIT"
+    },
+    {
+      "expected": "flac24bit",
+      "input": "  flac24bit  "
+    },
+    {
+      "expected": "atmos_pro",
+      "input": "galaxy916"
+    },
+    {
+      "expected": "320k",
+      "input": "EXHIGH"
+    },
+    {
+      "expected": "flac",
+      "input": "SUPER"
+    },
+    {
+      "expected": "flac",
+      "input": "LossLess"
+    },
+    {
+      "expected": null,
+      "input": "unknown"
+    },
+    {
+      "expected": null,
+      "input": "   "
+    },
+    {
+      "expected": null,
+      "input": "FLAC24-BIT"
+    },
+    {
+      "expected": null,
+      "input": "spatial"
+    }
+  ],
+  "regenerate": "cd XianYu-Music-Core; $env:UPDATE_FIXTURES='1'; cargo test --test core_fixtures；随后复制到桌面 fixtures/core/ 与移动端 test/fixtures/core/",
+  "source": "XianYu-Music-Core src/music/quality.rs（commit 3860a42 起为音质单点）"
+}

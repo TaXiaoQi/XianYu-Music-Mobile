@@ -103,6 +103,11 @@ class _LyricsViewState extends ConsumerState<_LyricsView>
   bool _showTranslation = true;
   bool _showRomaji = false;
 
+  /// 播放页歌词自定义颜色（设置项 lyricsPlayedColor/lyricsUnplayedColor，
+  /// 0 = 默认白系）；0 值由 build 内归一为白
+  Color _lyricsPlayedColor = Colors.white;
+  Color _lyricsUnplayedColor = Colors.white;
+
   /// 非当前行模糊总开关（歌词调节弹窗「歌词模糊」，默认开）
   bool _blurEnabled = true;
   int _offsetMs = 0;
@@ -833,6 +838,14 @@ class _LyricsViewState extends ConsumerState<_LyricsView>
     _showRomaji = newShowRomaji;
     _blurEnabled = settings?.lyricBlur ?? true;
     _align = newAlign;
+    final playedSetting = settings?.lyricsPlayedColor ?? 0;
+    final unplayedSetting = settings?.lyricsUnplayedColor ?? 0;
+    _lyricsPlayedColor = playedSetting == 0
+        ? Colors.white
+        : Color(playedSetting);
+    _lyricsUnplayedColor = unplayedSetting == 0
+        ? Colors.white
+        : Color(unplayedSetting);
     final lyricFontFamily = (settings?.lyricFontName ?? '').isNotEmpty
         ? settings!.lyricFontName
         : null;
@@ -975,6 +988,8 @@ class _LyricsViewState extends ConsumerState<_LyricsView>
                                     pos - _offsetMs / 1000.0,
                                     mainFont,
                                     lyricFontFamily,
+                                    _lyricsPlayedColor,
+                                    _lyricsUnplayedColor,
                                   ),
                               ],
                             );
@@ -989,10 +1004,12 @@ class _LyricsViewState extends ConsumerState<_LyricsView>
                           fontSize: mainFont,
                           fontWeight: FontWeight.w700,
                           color: isDragging
-                              ? Colors.white
-                              : Colors.white.withValues(
-                                  alpha: isActive ? 1.0 : inactiveAlpha,
-                                ),
+                              ? _lyricsPlayedColor
+                              : (isActive
+                                    ? _lyricsPlayedColor
+                                    : _lyricsUnplayedColor.withValues(
+                                        alpha: inactiveAlpha,
+                                      )),
                           height: 1.35,
                           fontFamily: lyricFontFamily,
                         ),
@@ -1427,12 +1444,14 @@ Widget _buildKaraokeWord(
   double position,
   double fontSize,
   String? fontFamily,
+  Color playedColor,
+  Color unplayedColor,
 ) {
   final duration = math.max(0.001, word.end - word.start);
   final progress = ((position - word.start) / duration).clamp(0.0, 1.0);
 
-  const highlightColor = Colors.white;
-  final dimColor = Colors.white.withValues(alpha: 0.28);
+  final highlightColor = playedColor;
+  final dimColor = unplayedColor.withValues(alpha: 0.28);
 
   final style = TextStyle(
     fontSize: fontSize,
@@ -1451,7 +1470,7 @@ Widget _buildKaraokeWord(
       style: style.copyWith(
         color: highlightColor,
         shadows: [
-          Shadow(color: Colors.white.withValues(alpha: 0.35), blurRadius: 10),
+          Shadow(color: playedColor.withValues(alpha: 0.35), blurRadius: 10),
         ],
       ),
     );
@@ -1470,7 +1489,7 @@ Widget _buildKaraokeWord(
             stops: [progress, featherEnd],
           ).createShader(bounds);
         },
-        child: Text(word.text, style: style.copyWith(color: Colors.white)),
+        child: Text(word.text, style: style.copyWith(color: playedColor)),
       ),
     ),
   );

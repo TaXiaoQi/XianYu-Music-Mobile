@@ -890,6 +890,13 @@ const Map<String, String> enDictManual = {
   '文件中未找到有效的歌曲路径': 'No valid song paths found in the file',
   '文字颜色': 'Text color',
   '未播放颜色': 'Unplayed color',
+  '已播放颜色': 'Played color',
+  '播放页主歌词已播放部分的颜色，默认纯白':
+      'Color of the played part of main lyrics; default white',
+  '播放页主歌词未播放部分的颜色，默认白系淡显':
+      'Color of the upcoming part of main lyrics; default dimmed white',
+  '播放页歌词 · 已播放颜色': 'Lyrics · Played color',
+  '播放页歌词 · 未播放颜色': 'Lyrics · Upcoming color',
   '未播放文字颜色': 'Unplayed lyrics color',
   '跟随主色': 'Follow main color',
   '无版权': 'Not licensed',

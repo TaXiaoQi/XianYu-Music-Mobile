@@ -308,6 +308,48 @@ extension _SettingsCategoryPageControls on _SettingsCategoryPageState {
     }
   }
 
+  /// 播放页歌词颜色（对齐桌面端「主歌词 已播放/未播放」槽位）；
+  /// 0 = 默认白系（历史行为）
+  Future<void> _pickLyricsPlayedColor(
+    BuildContext context,
+    WidgetRef ref,
+    AppSettings? s,
+  ) async {
+    final choice = await showSheetDialog<int>(
+      context,
+      (ctx) => _AccentColorSheet(
+        current: s?.lyricsPlayedColor ?? 0,
+        title: tr('播放页歌词 · 已播放颜色'),
+        presets: _AccentColorSheet.lyricPresets,
+        autoLabel: tr('默认'),
+        autoColor: Colors.white,
+      ),
+    );
+    if (choice != null) {
+      await ref.read(settingsProvider.notifier).setLyricsPlayedColor(choice);
+    }
+  }
+
+  Future<void> _pickLyricsUnplayedColor(
+    BuildContext context,
+    WidgetRef ref,
+    AppSettings? s,
+  ) async {
+    final choice = await showSheetDialog<int>(
+      context,
+      (ctx) => _AccentColorSheet(
+        current: s?.lyricsUnplayedColor ?? 0,
+        title: tr('播放页歌词 · 未播放颜色'),
+        presets: _AccentColorSheet.lyricPresets,
+        autoLabel: tr('默认'),
+        autoColor: Colors.white.withValues(alpha: 0.38),
+      ),
+    );
+    if (choice != null) {
+      await ref.read(settingsProvider.notifier).setLyricsUnplayedColor(choice);
+    }
+  }
+
   Widget _floatingLyricsOpacitySlider(AppSettings? s, SettingsNotifier n) {
     final enabled = s?.floatingLyricsEnabled ?? false;
     final v = (s?.floatingLyricsOpacity ?? 100).toDouble();
