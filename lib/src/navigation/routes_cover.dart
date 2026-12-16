@@ -183,7 +183,7 @@ class _ZoomExpandForwards extends StatelessWidget {
     );
     return AnimatedBuilder(
       animation: Listenable.merge([animation, secondaryAnimation]),
-      builder: (context, _) {
+      builder: (context, child) {
         final open = curved.value.clamp(0.0, 1.0);
         // 返回方向（pop/手势收回）：alpha 窗口与底色节奏换返回档
         final returning = animation.status == AnimationStatus.reverse ||
@@ -191,48 +191,62 @@ class _ZoomExpandForwards extends StatelessWidget {
         final radius = (sourceRadius * (1 - open)).clamp(0.0, 44.0);
         final contentAlpha =
             _contentAlpha(open, returning).clamp(0.0, 1.0);
+        // 容器几何插值（BiliPai resolveSettingsContainerFrame 同构）：
+        // 被点控件矩形 → 全屏；页面恒按最终尺寸布局，随容器左上角平移，
+        // 只动视口不做形变。此前漏掉位移——裁剪恒全屏只剩圆角+淡入，
+        // 观感即「闪一下切换」
+        final frame = Rect.lerp(source, Offset.zero & screen, open)!;
         return _ZoomRecede(
           secondaryAnimation: secondaryAnimation,
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(radius),
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                // 容器底色：卡片色 → 页面色（BiliPai lerp(source.color,
-                // pageColor) 同构）——小视口阶段是卡片延续而非黑洞
-                ColoredBox(
-                  color: Color.lerp(
-                    isDark ? const Color(0xFF2A2A2E) : const Color(0xFFF6F6F8),
-                    isDark ? const Color(0xFF121212) : const Color(0xFFFAFAFA),
-                    open,
-                  )!,
-                ),
-                // 页面按全屏原始尺寸渲染，左上角对齐当前视口（平移进裁剪，
-                // 无缩放形变）；内容 alpha 与容器共用一个透明度时钟
-                if (contentAlpha > 0)
-                  IgnorePointer(
-                    ignoring: contentAlpha < 1,
-                    child: Opacity(
-                      opacity: contentAlpha,
-                      child: OverflowBox(
-                        alignment: Alignment.topLeft,
-                        minWidth: screen.width,
-                        maxWidth: screen.width,
-                        minHeight: screen.height,
-                        maxHeight: screen.height,
-                        child: SizedBox(
-                          width: screen.width,
-                          height: screen.height,
-                          child: child,
-                        ),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              Positioned.fromRect(
+                rect: frame,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(radius),
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      // 容器底色：卡片色 → 页面色（BiliPai lerp(source.color,
+                      // pageColor) 同构）——小视口阶段是卡片延续而非黑洞
+                      ColoredBox(
+                        color: Color.lerp(
+                          isDark ? const Color(0xFF2A2A2E) : const Color(0xFFF6F6F8),
+                          isDark ? const Color(0xFF121212) : const Color(0xFFFAFAFA),
+                          open,
+                        )!,
                       ),
-                    ),
+                      // 页面按全屏原始尺寸渲染，左上角对齐当前视口（平移进裁剪，
+                      // 无缩放形变）；内容 alpha 与容器共用一个透明度时钟
+                      if (contentAlpha > 0)
+                        IgnorePointer(
+                          ignoring: contentAlpha < 1,
+                          child: Opacity(
+                            opacity: contentAlpha,
+                            child: OverflowBox(
+                              alignment: Alignment.topLeft,
+                              minWidth: screen.width,
+                              maxWidth: screen.width,
+                              minHeight: screen.height,
+                              maxHeight: screen.height,
+                              child: SizedBox(
+                                width: screen.width,
+                                height: screen.height,
+                                child: child,
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
-              ],
-            ),
+                ),
+              ),
+            ],
           ),
         );
       },
+      child: child,
     );
   }
 }

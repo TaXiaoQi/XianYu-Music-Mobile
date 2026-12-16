@@ -77,6 +77,10 @@ uniform float uDropletBarBottom;
 // 水滴的图标/文字像素统一重着色为 accent。仅 uIconOn>0.5（水滴实例）
 // 时被读取，其余实例不设置（默认 0，compositeIcon 不运行）
 uniform vec4 uP10;
+// 槽 47-50：x=uSnapOn（1=转场静默窗口：uImage 改读采样器 3 的整屏合成
+// 快照——转场期 backdrop 实时采样在部分 Impeller 设备上失效，BiliPai
+// 同构的「快照替代实时采样」；0=常规路径）。yzw 保留。
+uniform vec4 uP11;
 
 // 各槽位语义详注（原 33 散装声明版，解包见 main() 开头）：
 //   槽 2  uScrollOffset   槽位保留（滚动耦合波浪默认关闭）
@@ -117,6 +121,11 @@ uniform sampler2D uIconTex;
 // 玻璃模糊/栏面 chrome）。BiliPai materialBackdrop 等价物——按压透镜
 // 直接折射原始页面内容，不再折射毛玻璃合成结果
 uniform sampler2D uPageTex;
+// 转场静默窗口的整屏合成快照（采样器 3，Dart 侧 setImageSampler(3) 绑定，
+// chrome_glass_frame 静默沿同步抓取）：uSnapOn=1 时 tapRGB 全部改采此
+// 纹理——合成期零 backdrop 依赖（BiliPai 转场快照模糊同构），液态折射
+// 照常输出、内容定格在切页前
+uniform sampler2D uSnapTex;
 
 out vec4 fragColor;
 
@@ -135,12 +144,19 @@ float uDropletHalfW;      float uDropletTintInvert;
 float uDropletBarTop;     float uPageOn;
 vec2  uPageOrigin;        vec2  uPageSize;
 vec3  uIconAccent;
+float uSnapOn;
 
 vec2 texel() {
   return 1.0 / max(uSize, vec2(1.0));
 }
 
 vec3 tapRGB(vec2 screenPos) {
+  // 快照模式：整屏合成帧与 backdrop 同为全屏物理分辨率（view dpr），
+  // uv 映射与实时路径完全一致——仅数据源从「合成期实时采样」换成
+  // 「静默沿定格纹理」
+  if (uSnapOn > 0.5) {
+    return texture(uSnapTex, clamp(screenPos * texel(), 0.0, 1.0)).rgb;
+  }
   return texture(uImage, clamp(screenPos * texel(), 0.0, 1.0)).rgb;
 }
 
@@ -276,6 +292,7 @@ void main() {
   uPageSize          = uP9.zw;  // 槽 40-41
   // uDropletBarBottom 为独立 float uniform（槽 42），无需解包
   uIconAccent        = uP10.rgb; // 槽 43-45（图标 accent 直线色）
+  uSnapOn            = uP11.x;   // 槽 47
 
   vec2 p = FlutterFragCoord().xy;
 

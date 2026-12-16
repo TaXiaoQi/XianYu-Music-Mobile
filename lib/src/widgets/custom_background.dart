@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -209,12 +210,46 @@ class _CustomBackgroundLayerState extends ConsumerState<CustomBackgroundLayer>
   String? _videoKey;
   Size? _videoSize;
 
+  /// 页面可见性（统一后端口径）：路由覆盖（Navigator 对 offstage 路由
+  /// 自动 TickerMode(false)）与 keepAlive 页签失活均收敛到这里。
+  /// 视频壁纸是原生解码器而非 vsync ticker，TickerMode 静默不会自动
+  /// 暂停播放——隐藏态继续逐帧解码是累积型耗电/耗 CPU（每个挂视频
+  /// 壁纸的隐藏页各一份），必须显式接入门控。
+  ValueListenable<TickerModeData>? _tickerMode;
+  bool _lifecycleResumed = true;
+
   final GlobalKey _captureKey = GlobalKey();
   Timer? _colorTimer;
 
   bool get _videoShouldAutoPlay {
     final s = ref.read(settingsProvider);
     return s.valueOrNull?.performanceMode != PerformanceMode.performance;
+  }
+
+  /// 汇聚三个门控源（性能档 / 页面可见性 / 应用生命周期）统一决策播放
+  void _applyVideoPlaybackGate() {
+    final v = _videoController;
+    if (v == null || !_videoReady) return;
+    final tickerOn = _tickerMode?.value.enabled ?? true;
+    final shouldPlay =
+        _videoShouldAutoPlay && tickerOn && _lifecycleResumed;
+    if (shouldPlay) {
+      unawaited(v.play());
+    } else {
+      unawaited(v.pause());
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final notifier = TickerMode.getValuesNotifier(context);
+    if (!identical(notifier, _tickerMode)) {
+      _tickerMode?.removeListener(_applyVideoPlaybackGate);
+      notifier.addListener(_applyVideoPlaybackGate);
+      _tickerMode = notifier;
+    }
+    _applyVideoPlaybackGate();
   }
 
   @override
@@ -250,13 +285,17 @@ class _CustomBackgroundLayerState extends ConsumerState<CustomBackgroundLayer>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    final v = _videoController;
-    if (v == null || !_videoReady) return;
-    if (state == AppLifecycleState.resumed) {
-      if (_videoShouldAutoPlay) unawaited(v.play());
-    } else {
-      unawaited(v.pause());
-    }
+    _lifecycleResumed = state == AppLifecycleState.resumed;
+    _applyVideoPlaybackGate();
+  }
+
+  @override
+  void dispose() {
+    _tickerMode?.removeListener(_applyVideoPlaybackGate);
+    _colorTimer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    _videoController?.dispose();
+    super.dispose();
   }
 
   Future<void> _syncVideo(CustomBackground? cb) async {
@@ -305,10 +344,7 @@ class _CustomBackgroundLayerState extends ConsumerState<CustomBackgroundLayer>
           : size;
     });
     await controller.setVolume(0);
-    if (_videoShouldAutoPlay &&
-        WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
-      unawaited(controller.play());
-    }
+    _applyVideoPlaybackGate();
     _startColorSampling();
   }
 
@@ -357,26 +393,10 @@ class _CustomBackgroundLayerState extends ConsumerState<CustomBackgroundLayer>
   }
 
   @override
-  void dispose() {
-    _colorTimer?.cancel();
-    WidgetsBinding.instance.removeObserver(this);
-    _videoController?.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
     ref.listen<AsyncValue<AppSettings>>(settingsProvider, (_, next) {
-      final v = _videoController;
-      if (v == null || !_videoReady) return;
-      final perf =
-          next.valueOrNull?.performanceMode == PerformanceMode.performance;
-      if (perf) {
-        unawaited(v.pause());
-      } else if (WidgetsBinding.instance.lifecycleState ==
-          AppLifecycleState.resumed) {
-        unawaited(v.play());
-      }
+      // 性能档切换走统一门控（可见性/生命周期一并裁决）
+      _applyVideoPlaybackGate();
     });
     final cb = widget.background;
     if (cb == null) {

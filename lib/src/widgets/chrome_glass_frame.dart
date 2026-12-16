@@ -102,6 +102,13 @@ class _ChromeGlassFrameBoundaryState extends State<ChromeGlassFrameBoundary>
         schedule(const Duration(milliseconds: 350));
       }
     });
+    // 转场/换页静默沿采集整屏合成帧（含玻璃外观）：页内液态实例转场期
+    // 的 shader 以此为背板（见 _captureGlassTransitionSnapshot）。
+    // globalIsTabSwitching 在页签落定沿也要复位触发（从 true→false 的
+    // 下降沿同样会进入静默窗口边界判定，此处统一在 _syncGlassSnapshot
+    // 内按静默沿判别）
+    globalIsTransitioning.addListener(_syncGlassSnapshot);
+    globalIsTabSwitching.addListener(_syncGlassSnapshot);
     // 滚动中低频刷新帧：玻璃滚动中改画缓存帧裁剪（无 backdrop 采样），
     // 帧必须跟手刷新才不会有「透底内容冻结」感——50ms 节流驱动。
     // 换页滑动（PageView）例外：整屏 toImageSync 全场景重渲染×每次换页
@@ -190,6 +197,74 @@ void unregisterChromeFace(RenderBox face) {
 }
 
 Offset? chromeFaceStaticOrigin(RenderBox face) => _chromeFaceOrigins[face];
+
+// ── 转场期液态玻璃快照背板 ─────────────────────────────────────────────
+// 静默窗口（转场/换页）内 ImageFilter.shader 的 backdrop 采样在部分
+// Impeller 设备上失效（整段色块），页内液态实例此前降级为纯 tint 平涂
+// =「转场掉玻璃效果」。BiliPai 的做法（SettingsContainerTransition）：
+// 转场期被覆盖页走量化快照模糊、前景容器纯 clip 展开——转场中不存在
+// 任何「对移动中 backdrop 的实时采样」。本快照即同构物：静默沿同步抓
+// 整屏合成帧（含上一稳态的玻璃外观与模糊背板），实例 shader 加
+// uSnapOn 分支改采该纹理——液态折射照常输出（内容定格在切页前），
+// 合成期零 backdrop 依赖，性能与观感同时保住。
+
+ui.Image? _glassTransitionSnapshot;
+double _glassTransitionSnapshotDpr = 0;
+bool _glassSnapshotLastSilent = false;
+bool _glassSnapshotCapturing = false;
+
+/// 转场静默窗口的整屏合成帧（null = 尚未采集，实例回退 tint 平涂）
+ui.Image? get globalGlassSnapshot => _glassTransitionSnapshot;
+double get globalGlassSnapshotDpr => _glassTransitionSnapshotDpr;
+
+void _syncGlassSnapshot() {
+  final silent =
+      globalIsTransitioning.value || globalIsTabSwitching.value;
+  final wasSilent = _glassSnapshotLastSilent;
+  _glassSnapshotLastSilent = silent;
+  if (!silent || wasSilent) return;
+  _captureGlassTransitionSnapshot();
+}
+
+void _captureGlassTransitionSnapshot() {
+  if (_glassSnapshotCapturing) return;
+  final ctx = _boundaryKey.currentContext;
+  final box = ctx?.findRenderObject();
+  if (ctx == null || box is! RenderRepaintBoundary || !box.attached) return;
+  final dpr = View.of(ctx).devicePixelRatio;
+  // 层树在静默沿仍是上一稳态的绘制结果：idle 相位同步抓（捕获的是
+  // 降级前内容）；帧内相位（程序式导航在 build 中触发）无法安全光栅，
+  // 延到本帧 postFrame——产物为第一降级帧（tint 面），shader 采它
+  // 观感不劣于纯 tint 平涂，仅无折射细节
+  void capture() {
+    if (_glassSnapshotCapturing) return;
+    _glassSnapshotCapturing = true;
+    try {
+      final img = captureRegionSync(box, dpr);
+      if (img == null) return;
+      final old = _glassTransitionSnapshot;
+      _glassTransitionSnapshot = img;
+      _glassTransitionSnapshotDpr = dpr;
+      if (old != null) {
+        // 两帧延迟释放（消费端 paint 可能仍持有引用，口径同 chrome 帧链）
+        SchedulerBinding.instance.addPostFrameCallback((_) {
+          SchedulerBinding.instance.addPostFrameCallback((_) {
+            disposeImageSafe(old);
+          });
+        });
+      }
+    } finally {
+      _glassSnapshotCapturing = false;
+    }
+  }
+  final phase = SchedulerBinding.instance.schedulerPhase;
+  if (phase == SchedulerPhase.idle ||
+      phase == SchedulerPhase.postFrameCallbacks) {
+    capture();
+  } else {
+    SchedulerBinding.instance.addPostFrameCallback((_) => capture());
+  }
+}
 
 /// 已登记 chrome 玻璃面的屏幕并集区域（逻辑坐标，裁到屏幕内）。
 /// 滚动补帧只重渲染该区域——各面在滚动中位置固定，localToGlobal 准确；

@@ -614,9 +614,22 @@ class _XianyuGlassState extends State<XianyuGlass>
     _capturing = true;
     try {
       final dpr = MediaQuery.devicePixelRatioOf(context);
+      // 探针产物恒黑（offscreen 场景里 backdrop 源在边界子树外），只验证
+      // shader 可执行。读回型 toImage（GPU→CPU 整尺寸拷贝，串行 16ms×N
+      // 实例）是切页后 jank 串的主源——换 chrome 同款 captureRegionSync：
+      // SceneBuilder 直产 GPU 常驻纹理，shader 执行校验语义等价，零读回
+      if (SchedulerBinding.instance.schedulerPhase !=
+          SchedulerPhase.idle) {
+        // 层树变更（updateSubtreeNeedsAddToScene + 重建 scene）必须在
+        // 帧外做：构建/布局阶段直接改 layer 会与当前帧竞态
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && (_frozen == null || _frozenIsChromeFrame)) _capture();
+        });
+        return;
+      }
       final ui.Image image;
       try {
-        image = await ro.toImage(pixelRatio: dpr);
+        image = captureRegionSync(ro, dpr) ?? (await ro.toImage(pixelRatio: dpr));
       } catch (_) {
         return;
       }
