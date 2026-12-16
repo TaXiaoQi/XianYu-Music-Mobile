@@ -52,17 +52,19 @@ Future<void> main() async {
 
   container.read(rustInitProvider);
 
-  // ImageFilter.shader 校验要求索引 ≥1 的采样器已绑定：预热 1×1 占位图，
-  // 栏内容纹理未捕获时兜底（运行期才创建会与首帧渲染竞态抛
-  // "missing a sampler uniform"）
-  await ensureIconSamplerPlaceholder();
-
-  // 水滴独立库 shader 注入：本机 Flutter 栈对 packages/ 键的 fromAsset 走
-  // AssetManifest 校验并抛 "Payload does not have valid identifier"（真机
-  // 实测），改用 app 自家已验证可加载的同名 frag 注入绕开
+  // 水滴独立库 shader 注入先于采样器占位启动：AssetManifest 校验 + 程序
+  // 编译走 IO 线程，与下方 await 的占位图预热并行（串行会在 runApp 前
+  // 多垫一次资产加载耗时）。消费方（Dart 侧 await 该 Future）晚于两者
+  // 完成，赋值先后不影响语义
   liquidGlassOverrideProgramFuture = ui.FragmentProgram.fromAsset(
     'assets/shaders/xianyu_liquid.frag',
   );
+
+  // ImageFilter.shader 校验要求索引 ≥1 的采样器已绑定：预热 1×1 占位图，
+  // 栏内容纹理未捕获时兜底（运行期才创建会与首帧渲染竞态抛
+  // "missing a sampler uniform"）。必须在 runApp 前完成（首帧即可能
+  // 触发玻璃 shader）
+  await ensureIconSamplerPlaceholder();
 
   unawaited(LiquidGlassWidgets.initialize().catchError((Object _) {}));
 
@@ -204,10 +206,12 @@ class AppWarmupRunner extends ConsumerStatefulWidget {
   ConsumerState<AppWarmupRunner> createState() => _AppWarmupRunnerState();
 }
 
-class _AppWarmupRunnerState extends ConsumerState<AppWarmupRunner> {
+class _AppWarmupRunnerState extends ConsumerState<AppWarmupRunner>
+    with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
 
     ref.listenManual(rustInitProvider, (prev, next) {
       if (next.hasValue || next.hasError) _runStartupPluginAutoUpdate();
@@ -225,6 +229,23 @@ class _AppWarmupRunnerState extends ConsumerState<AppWarmupRunner> {
             .applyRendererSetting());
       }
     });
+  }
+
+  // 分节打点 250ms 防抖：进后台/失活前强制落账，防抖窗口内被杀进程
+  // 不丢账本（丢账会导致 LWW 误采云端旧值）
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden) {
+      unawaited(flushPendingSectionMarks());
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
   }
 
   void _runStartupPluginAutoUpdate() {

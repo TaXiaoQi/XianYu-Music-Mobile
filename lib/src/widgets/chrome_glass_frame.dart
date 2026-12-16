@@ -1,5 +1,6 @@
 import 'ui_image_safe_dispose.dart';
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart';
@@ -205,6 +206,96 @@ Rect? _chromeUnionRegion(Size screen) {
   return clipped.isEmpty ? null : clipped;
 }
 
+/// 各玻璃面独立矩形（裁到屏内，按 y 排序）。多面分离（顶栏+底栏）时
+/// 并集≈全屏，逐面抓取的净光栅面积远小于全屏并集——区域化兑现。
+List<Rect> _chromeFaceRects(Size screen) {
+  _chromeFaceOrigins.removeWhere((face, _) => !face.attached);
+  final screenRect = Offset.zero & screen;
+  final rects = <Rect>[];
+  for (final face in _chromeFaceOrigins.keys) {
+    final rect = (face.localToGlobal(Offset.zero) & face.size)
+        .intersect(screenRect);
+    if (rect.isEmpty || rect.width < 8 || rect.height < 8) continue;
+    rects.add(rect);
+  }
+  rects.sort((a, b) => a.top.compareTo(b.top));
+  return rects;
+}
+
+/// 多面分离判定：面数 ≥2 且相邻面间纵向间隙显著（>两面高较小值）——
+/// 此时并集≈全屏而逐面净面积小，逐面抓取才划算；面贴连退回并集路径
+bool _facesSeparated(List<Rect> rects) {
+  if (rects.length < 2) return false;
+  for (var i = 1; i < rects.length; i++) {
+    final gap = rects[i].top - rects[i - 1].bottom;
+    final minH = math.min(rects[i].height, rects[i - 1].height);
+    if (gap <= minH) return false;
+  }
+  return true;
+}
+
+/// 逐面抓取并合成到并集尺寸图：各面 scene 光栅化只覆盖本面小区域
+/// （区域化兑现），合成仅 N 次 drawImageRect（GPU 近似零成本）。
+/// 产物契约与并集抓取一致：image 尺寸 = union×dpr，内容锚定 union
+/// 左上角。任一面抓取失败返回 null（调用方回退并集路径）
+ui.Image? _compositeFaceCaptures(
+  RenderRepaintBoundary box,
+  double dpr,
+  List<Rect> rects,
+) {
+  Rect? union;
+  for (final r in rects) {
+    union = union == null ? r : union.expandToInclude(r);
+  }
+  if (union == null || union.isEmpty) return null;
+  final captures = <ui.Image, Rect>{};
+  try {
+    for (final rect in rects) {
+      final img = captureRegionSync(box, dpr, region: rect);
+      if (img == null) return null;
+      captures[img] = rect;
+    }
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder);
+    for (final entry in captures.entries) {
+      final src = Rect.fromLTWH(
+        0,
+        0,
+        entry.key.width.toDouble(),
+        entry.key.height.toDouble(),
+      );
+      final dst = Rect.fromLTWH(
+        (entry.value.left - union.left) * dpr,
+        (entry.value.top - union.top) * dpr,
+        entry.value.width * dpr,
+        entry.value.height * dpr,
+      );
+      canvas.drawImageRect(entry.key, src, dst, Paint());
+    }
+    final picture = recorder.endRecording();
+    try {
+      return picture.toImageSync(
+        (union.width * dpr).round(),
+        (union.height * dpr).round(),
+      );
+    } finally {
+      picture.dispose();
+    }
+  } finally {
+    for (final img in captures.keys) {
+      img.dispose();
+    }
+  }
+}
+
+Rect? _boundingOf(List<Rect> rects) {
+  Rect? u;
+  for (final r in rects) {
+    u = u == null ? r : u.expandToInclude(r);
+  }
+  return u;
+}
+
 /// 无读回抓帧：layer 树直接进 SceneBuilder，scene.toImageSync 产出
 /// GPU 常驻纹理（不发生 GPU→CPU 读回），比 RenderRepaintBoundary
 /// .toImage（读回型）便宜一个数量级——滚动中 50ms 节流刷新才可负担。
@@ -291,13 +382,24 @@ Future<void> _capture() async {
     // 滚动补帧只抓 chrome 玻璃面并集区域：整屏 toImageSync 全场景重渲染
     // 在重页签（首页）上以 20Hz 插进滚动帧 = 滚动分段卡顿（2026-10-08）。
     // 静置/落定帧保持整屏（转场 adopt 裁剪契约不变）
+    // 多面分离时逐面抓小区域再合成（净光栅面积 << 全屏并集）；
+    // 单面/贴连面沿用并集路径；任一面失败回退并集整抓
+    final faceRects = globalIsScrolling.value
+        ? _chromeFaceRects(box.size)
+        : const <Rect>[];
+    final useFaces = _facesSeparated(faceRects);
     final region =
-        globalIsScrolling.value ? _chromeUnionRegion(box.size) : null;
+        globalIsScrolling.value && !useFaces
+        ? _chromeUnionRegion(box.size)
+        : _boundingOf(faceRects);
     // 无读回抓帧优先：GPU 常驻纹理，比读回型便宜一个数量级；层未就绪
     // 等异常回退读回型兜底（仅整屏帧——区域帧的图像范围与读回型不符，
     // 回退会产生 region 错位的缓存帧，直接跳过等下个节流窗口重试）
     final img =
-        captureRegionSync(box, dpr, region: region) ??
+        (useFaces
+            ? _compositeFaceCaptures(box, dpr, faceRects) ??
+                  captureRegionSync(box, dpr, region: region)
+            : captureRegionSync(box, dpr, region: region)) ??
         (region == null ? await box.toImage(pixelRatio: dpr) : null);
     if (img == null) return;
     if (!box.attached) {

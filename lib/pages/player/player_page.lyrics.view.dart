@@ -1097,7 +1097,26 @@ class _LyricsViewState extends ConsumerState<_LyricsView>
                         child: lineChild,
                       );
                     } else {
-                      lineChild = blurSigma <= 0.1
+                      // 过渡窗口（换行后 700ms _blurSteady=false）复用上一
+                      // 稳态烘焙帧：非活跃行内容在过渡期不变，烘焙帧与实
+                      // 时 ImageFiltered 逐像素一致，但省掉 ~13 行并发
+                      // saveLayer+blur 的换行瞬间峰值。无可用快照回退实时
+                      final snap =
+                          _blurSnapshots[snapKey] ??
+                          _findFallbackSnapshot(
+                            idx,
+                            blurSigma,
+                            mainFont,
+                            widthBucket,
+                          );
+                      lineChild = snap != null
+                          ? RawImage(
+                              image: snap.image,
+                              width: snap.width,
+                              height: snap.height,
+                              fit: BoxFit.fill,
+                            )
+                          : blurSigma <= 0.1
                           ? lineChild
                           : ImageFiltered(
                               imageFilter: ImageFilter.blur(
@@ -1439,6 +1458,46 @@ class _LyricsViewState extends ConsumerState<_LyricsView>
   }
 }
 
+/// 卡拉OK样式集缓存：活跃行每帧逐词构建，基础 TextStyle/明暗两态/点亮态
+///（含发光阴影）按 (字号, 字体, 播放色, 未播放色) 复用，消除每帧
+/// N 次 TextStyle.copyWith 分配。颜色随主题/歌词颜色设置变化时键变化
+/// 自然重建；条目上限保护极端组合膨胀。
+final _karaokeStyleCache = <(double, String?, Color, Color), List<TextStyle>>{};
+
+TextStyle _karaokeBaseStyle(double fontSize, String? fontFamily) => TextStyle(
+      fontSize: fontSize,
+      fontWeight: FontWeight.w700,
+      height: 1.35,
+      fontFamily: fontFamily,
+    );
+
+List<TextStyle> _karaokeStyleSetFor(
+  double fontSize,
+  String? fontFamily,
+  Color playedColor,
+  Color unplayedColor,
+) {
+  final key = (fontSize, fontFamily, playedColor, unplayedColor);
+  final cached = _karaokeStyleCache[key];
+  if (cached != null) return cached;
+  if (_karaokeStyleCache.length > 32) _karaokeStyleCache.clear();
+  final base = _karaokeBaseStyle(fontSize, fontFamily);
+  final set = [
+    base.copyWith(
+      color: unplayedColor.withValues(alpha: 0.28),
+    ), // 0: 未播放暗态
+    base.copyWith(color: playedColor), // 1: 已播放纯色
+    base.copyWith(
+      color: playedColor,
+      shadows: [
+        Shadow(color: playedColor.withValues(alpha: 0.35), blurRadius: 10),
+      ],
+    ), // 2: 已播放点亮态（含辉光）
+  ];
+  _karaokeStyleCache[key] = set;
+  return set;
+}
+
 Widget _buildKaraokeWord(
   _LyricWordItem word,
   double position,
@@ -1448,32 +1507,22 @@ Widget _buildKaraokeWord(
   Color unplayedColor,
 ) {
   final duration = math.max(0.001, word.end - word.start);
-  final progress = ((position - word.start) / duration).clamp(0.0, 1.0);
+  final rawProgress = ((position - word.start) / duration).clamp(0.0, 1.0);
+  // 进度量化到 1/64：ShaderMask=saveLayer，量化后渐变边界仅在跨步时
+  // 重绘（词时长 0.3-1s → 步进 5-15ms，肉眼无阶梯），消除每帧无效重绘
+  final progress = (rawProgress * 64).roundToDouble() / 64.0;
 
   final highlightColor = playedColor;
-  final dimColor = unplayedColor.withValues(alpha: 0.28);
-
-  final style = TextStyle(
-    fontSize: fontSize,
-    fontWeight: FontWeight.w700,
-    height: 1.35,
-    fontFamily: fontFamily,
-  );
+  final styles =
+      _karaokeStyleSetFor(fontSize, fontFamily, playedColor, unplayedColor);
+  final dimColor = styles[0].color!;
 
   if (progress <= 0) {
-    return Text(word.text, style: style.copyWith(color: dimColor));
+    return Text(word.text, style: styles[0]);
   }
 
   if (progress >= 1.0) {
-    return Text(
-      word.text,
-      style: style.copyWith(
-        color: highlightColor,
-        shadows: [
-          Shadow(color: playedColor.withValues(alpha: 0.35), blurRadius: 10),
-        ],
-      ),
-    );
+    return Text(word.text, style: styles[2]);
   }
 
   final featherEnd = (progress + 0.1).clamp(0.0, 1.0);
@@ -1489,7 +1538,7 @@ Widget _buildKaraokeWord(
             stops: [progress, featherEnd],
           ).createShader(bounds);
         },
-        child: Text(word.text, style: style.copyWith(color: playedColor)),
+        child: Text(word.text, style: styles[1]),
       ),
     ),
   );
@@ -1537,15 +1586,26 @@ class _MeasuredLine extends StatefulWidget {
 }
 
 class _MeasuredLineState extends State<_MeasuredLine> {
+  Size? _lastReportedSize;
+  int? _lastReportedIndex;
+
   @override
   Widget build(BuildContext context) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final box = context.findRenderObject() as RenderBox?;
       if (box == null || !box.attached || box.hasSize == false) return;
+      // 行高与行号都未变化时跳过上报：拖动/滚动帧的逐行 rebuild 不再
+      // 堆积测量回调（_lineLayouts 存的是绝对位置 = viewportDy + offset，
+      // 纯滚动下不重测也保持正确；宽高/换行变化时 size 必变，会被重新上报）
+      if (widget.index == _lastReportedIndex && box.size == _lastReportedSize) {
+        return;
+      }
       final viewport = RenderAbstractViewport.of(box);
       final dy = box.localToGlobal(Offset.zero, ancestor: viewport).dy;
       widget.onMeasured(widget.index, dy, box.size.height);
+      _lastReportedSize = box.size;
+      _lastReportedIndex = widget.index;
     });
     return widget.child;
   }

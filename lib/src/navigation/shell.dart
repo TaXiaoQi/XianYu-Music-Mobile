@@ -233,12 +233,20 @@ const Set<String> kLandscapeSettingPaths = <String>{
 
 final navBarInsetProvider = Provider<double>((ref) {
   final landscape = ref.watch(isLandscapeProvider);
-  final s = ref.watch(settingsProvider).valueOrNull;
-  if (landscape || s?.navBarPosition == NavBarPosition.side) return 82;
+  // select 出本次实际用到的三字段，任一无关设置 setter 不再触发壳层重算
+  final (position, floating) = ref.watch(
+    settingsProvider.select(
+      (s) => (
+        s.valueOrNull?.navBarPosition,
+        s.valueOrNull?.floatingNavBar ?? false,
+      ),
+    ),
+  );
+  if (landscape || position == NavBarPosition.side) return 82;
   // 顶部导航没有底栏：页面只需给 mini 播放条留白
-  if (s?.navBarPosition == NavBarPosition.top) return 82;
+  if (position == NavBarPosition.top) return 82;
   // 悬浮底栏是覆盖式，页面需多留白避让；固定底栏占位在布局内，只需留 mini 播放条。
-  return (s?.floatingNavBar ?? false) ? 165 : 82;
+  return floating ? 165 : 82;
 });
 
 final navBarHiddenProvider = StateProvider<int>((ref) => 0);
@@ -268,6 +276,28 @@ class ShellTopBarOverride {
 
   final String title;
   final List<ShellTopBarAction> actions;
+
+  /// 值等：重复注册同标题同动作（如横竖屏切换重写）不再触发
+  /// shellTopBarOverrideProvider 的监听方（横屏壳 pane）无谓 rebuild。
+  /// onPressed 闭包按同一函数实例判等（页面方法引用稳定）。
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is ShellTopBarOverride &&
+        other.title == title &&
+        other.actions.length == actions.length &&
+        () {
+          for (var i = 0; i < actions.length; i++) {
+            final a = actions[i];
+            final b = other.actions[i];
+            if (a.icon != b.icon || a.tooltip != b.tooltip) return false;
+          }
+          return true;
+        }();
+  }
+
+  @override
+  int get hashCode => Object.hash(title, actions.length);
 }
 
 final shellTopBarOverrideProvider = StateProvider<ShellTopBarOverride?>(

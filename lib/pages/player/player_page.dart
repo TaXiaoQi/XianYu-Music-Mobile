@@ -321,11 +321,18 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
             if (showFlowingBackground)
               Positioned.fill(
                 child: IgnorePointer(
-                  child: PlayerFlowingBackground(
-                    primary: scheme.primary,
-                    secondary: scheme.secondary,
-                    tertiary: scheme.tertiary,
-                    baseColor: playerBaseColor,
+                  // 暂停时冻结流光（18s 周期环境动效停帧不可感知起点），
+                  // 恢复播放沿原相位续跑；播放页常驻 GPU 负载归零
+                  child: TickerMode(
+                    enabled: ref.watch(
+                      playerProvider.select((s) => s.isPlaying),
+                    ),
+                    child: PlayerFlowingBackground(
+                      primary: scheme.primary,
+                      secondary: scheme.secondary,
+                      tertiary: scheme.tertiary,
+                      baseColor: playerBaseColor,
+                    ),
                   ),
                 ),
               ),

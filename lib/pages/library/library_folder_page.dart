@@ -130,10 +130,15 @@ class _LibraryFolderPageState extends ConsumerState<LibraryFolderPage>
       libraryProvider.select((s) => s.unauthorizedFolders),
     );
     final foldersAsync = ref.watch(scanFoldersProvider);
-    final minDuration =
-        ref.watch(settingsProvider).valueOrNull?.libraryMinDurationSeconds ?? 0;
-    final minFileSizeMb =
-        ref.watch(settingsProvider).valueOrNull?.libraryMinFileSizeMb ?? 0;
+    // select 两字段：任一无关设置 setter 不再重建整页 tiles 树
+    final (minDuration, minFileSizeMb) = ref.watch(
+      settingsProvider.select(
+        (s) => (
+          s.valueOrNull?.libraryMinDurationSeconds ?? 0,
+          s.valueOrNull?.libraryMinFileSizeMb ?? 0.0,
+        ),
+      ),
+    );
 
     final tiles = <Widget>[];
     _buildNodes(context, root, tiles);

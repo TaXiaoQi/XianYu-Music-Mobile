@@ -716,8 +716,16 @@ class RenderLiquidBacking extends RenderBox {
       _blurHandle.layer = null;
       blurLayer = null;
     } else {
-      final layer = _blurHandle.layer = BackdropFilterLayer();
+      // retained 层复用（RenderAnimatedOpacity 同款官方模式）：层实例跨
+      // 帧保活，sigma 未变时不新建——此前每 paint new BackdropFilterLayer
+      // 迫使引擎逐帧重建该子树；复用后仅 filter 引用更新，合成器沿用
+      // 同一层的采样缓存。sigma 变化/上一帧被静默摘除时才重建
+      var layer = _blurHandle.layer;
+      if (layer == null || _cachedBlurSigma != targetSigma) {
+        layer = BackdropFilterLayer();
+      }
       layer.filter = _cachedBlurFilter!;
+      _blurHandle.layer = layer;
       blurLayer = layer;
     }
 
@@ -829,13 +837,13 @@ class RenderLiquidBacking extends RenderBox {
       if (pagePlaceholder != null) {
         _shader.setImageSampler(2, pagePlaceholder);
       }
-      shaderLayer = _shaderHandle.layer = BackdropFilterLayer();
-      shaderLayer.filter = ui.ImageFilter.shader(_shader);
+      shaderLayer = _shaderHandle.layer =
+          (_shaderHandle.layer ?? BackdropFilterLayer())
+            ..filter = ui.ImageFilter.shader(_shader);
     } else {
       _shaderHandle.layer = null;
       shaderLayer = null;
     }
-
     _clipHandle.layer = context.pushClipPath(
       needsCompositing,
       offset,

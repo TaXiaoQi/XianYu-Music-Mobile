@@ -42,7 +42,9 @@ class _ScrollingTextState extends State<ScrollingText>
     super.initState();
     _controller = AnimationController(vsync: this)
       ..addListener(() {
-        setState(() {});
+        // 不再 setState：dx 消费经 AnimatedBuilder 只重建两个 Positioned，
+        // 其余子树（Semantics/手势/ClipRect/Text）保持实例不变零重建。
+        // 这里仅监听「一轮滚完」用于停顿调度。
         if (_controller.status == AnimationStatus.completed && !_pausing) {
           _pausing = true;
           _pauseTimer?.cancel();
@@ -112,10 +114,17 @@ class _ScrollingTextState extends State<ScrollingText>
         if (!_pausing && !_controller.isAnimating) {
           _controller.forward(from: _controller.value >= 1 ? 0 : null);
         }
-        final dx = -_controller.value * total;
         final lineHeight = widget.style.fontSize != null
             ? (widget.style.fontSize! * 1.2).ceilToDouble()
             : 20.0;
+        // 两个 Text 用同一实例：AnimatedBuilder 每帧只重建 Positioned 的
+        // left 值，Text 子树因 widget identical 被 element 直接跳过
+        final marqueeText = Text(
+          widget.text,
+          maxLines: 1,
+          softWrap: false,
+          style: widget.style,
+        );
         return Semantics(
           label: widget.text,
           child: MouseRegion(
@@ -130,30 +139,26 @@ class _ScrollingTextState extends State<ScrollingText>
               child: ClipRect(
                 child: SizedBox(
                   height: lineHeight,
-                  child: Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      Positioned(
-                        left: dx,
-                        top: 0,
-                        child: Text(
-                          widget.text,
-                          maxLines: 1,
-                          softWrap: false,
-                          style: widget.style,
-                        ),
-                      ),
-                      Positioned(
-                        left: dx + _textWidth + _gap,
-                        top: 0,
-                        child: Text(
-                          widget.text,
-                          maxLines: 1,
-                          softWrap: false,
-                          style: widget.style,
-                        ),
-                      ),
-                    ],
+                  child: AnimatedBuilder(
+                    animation: _controller,
+                    builder: (context, _) {
+                      final d = -_controller.value * total;
+                      return Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          Positioned(
+                            left: d,
+                            top: 0,
+                            child: marqueeText,
+                          ),
+                          Positioned(
+                            left: d + _textWidth + _gap,
+                            top: 0,
+                            child: marqueeText,
+                          ),
+                        ],
+                      );
+                    },
                   ),
                 ),
               ),

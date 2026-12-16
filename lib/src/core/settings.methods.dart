@@ -24,13 +24,12 @@ class SettingsStore {
     final next = transform(prev);
     // 分节时间戳账本打点（公共层 canonical 字段 + 平台层分节）：
     // 仅用户侧 setter 走 update，云端合并/整机恢复走 save，不会把云端值
-    // 误标成本地变更
-    unawaited(
-      markSettingsSectionsChanged([
-        ...changedCommonSettingKeys(prev, next),
-        ...changedSyncableSettingKeys(prev, next),
-      ]),
-    );
+    // 误标成本地变更。打点为合并式防抖写（250ms 尾随落账），同步流程
+    // 读账本前先 flushPendingSectionMarks
+    markSettingsSectionsChanged([
+      ...changedCommonSettingKeys(prev, next),
+      ...changedSyncableSettingKeys(prev, next),
+    ]);
     return _commit(next);
   }
 

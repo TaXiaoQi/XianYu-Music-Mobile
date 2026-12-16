@@ -111,7 +111,9 @@ class _TrackTabState extends ConsumerState<_TrackTab>
     // 装有启用的音源插件时不展示「本地」来源后缀（与桌面端对齐：在线歌随时
     // 可播，本地匹配行的来源标记意义不大），插件装卸即时刷新
     final hideLocalTag =
-        ref.watch(pluginManagerProvider).sources.any((p) => p.enabled);
+        ref.watch(pluginManagerProvider.select(
+          (s) => s.sources.any((p) => p.enabled),
+        ));
     return Stack(
       children: [
         ListView.builder(

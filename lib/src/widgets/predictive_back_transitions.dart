@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/application_logger.dart';
+import 'blur_budget.dart';
 // 循环依赖说明：detector 需要感知播放页开合来做跨 navigator 认领互斥
 //（routes.dart 已 import 本文件；本文件仅取其顶层 notifier/key，无初始化环）
 import '../navigation/routes.dart'
@@ -127,6 +128,18 @@ class BackGestureProgressSynth {
 final ValueNotifier<bool> predictiveBackGestureActive = ValueNotifier<bool>(
   false,
 );
+
+// 手势进行中计入玻璃转场活动窗口：手势期路由控制器 status 停在
+// completed，globalIsTransitioning 恒 false——玻璃 retained shader 层
+// 与 chrome 抓帧的门控全部失明，逐帧 backdrop 重采样贯穿手势全程。
+// 复用 markTransitionActivity 的 600ms 滚动窗口（手势每相位刷新一次，
+// commit 结束沿最后一次覆盖收尾动画窗口）
+var _predictiveBackGateWired = false;
+void _wirePredictiveBackTransitionGate() {
+  if (_predictiveBackGateWired) return;
+  _predictiveBackGateWired = true;
+  predictiveBackGestureActive.addListener(markTransitionActivity);
+}
 
 class PredictiveBackGestureDetector extends StatefulWidget {
   const PredictiveBackGestureDetector({super.key, required this.route, required this.builder});
@@ -331,6 +344,7 @@ class _PredictiveBackGestureDetectorState extends State<PredictiveBackGestureDet
   @override
   void initState() {
     super.initState();
+    _wirePredictiveBackTransitionGate();
     _liveDetectors.add(this);
     WidgetsBinding.instance.addObserver(this);
   }

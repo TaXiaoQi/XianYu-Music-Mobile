@@ -27,7 +27,7 @@ enum NavBarPosition { bottom, side, top }
 
 enum SideBarExpandDirection { down, up }
 
-enum PageTransitionStyle { cover, smooth }
+enum PageTransitionStyle { cover, smooth, zoom }
 
 enum PerformanceMode { auto, full, performance }
 
@@ -81,6 +81,19 @@ int uiScaleIndexFor(AppSettings? s, bool landscape) {
   return (landscape && !s.uiScaleUnified)
       ? s.uiScaleIndexLandscape
       : s.uiScaleIndex;
+}
+
+/// 拆字段形态的档位取值：供 select 出的 record 直接消费
+///（app.dart 根 builder / mini 条等零整包 watch 的调用方）
+int uiScaleIndexForFields({
+  required bool loaded,
+  required bool unified,
+  required int index,
+  required int landscapeIndex,
+  required bool landscape,
+}) {
+  if (!loaded) return 1;
+  return (landscape && !unified) ? landscapeIndex : index;
 }
 
 const kSupportedScanFormats = [
@@ -1091,10 +1104,11 @@ class SettingsNotifier extends AsyncNotifier<AppSettings> {
             'navBarPosition',
           )] ??
           NavBarPosition.bottom,
-      pageTransitionStyle:
-          (r.getString('pageTransitionStyle') ?? 'cover') == 'smooth'
-          ? PageTransitionStyle.smooth
-          : PageTransitionStyle.cover,
+      pageTransitionStyle: switch (r.getString('pageTransitionStyle') ?? 'cover') {
+        'smooth' => PageTransitionStyle.smooth,
+        'zoom' => PageTransitionStyle.zoom,
+        _ => PageTransitionStyle.cover,
+      },
       landscapeTransitionEnabled:
           r.getBool('landscapeTransitionEnabled') ?? true,
       sideBarExpandDirection:

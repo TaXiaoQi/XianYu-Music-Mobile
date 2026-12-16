@@ -438,11 +438,12 @@ extension _SettingsCategoryPageSections on _SettingsCategoryPageState {
             context,
             icon: Icons.screen_rotation_alt_outlined,
             title: tr('竖屏切换动画'),
-            subtitle: tr('覆盖：新页盖住旧页；平滑：新旧两页平行平移'),
+            subtitle: tr('覆盖：新页盖住旧页；平滑：新旧两页平行平移；缩放：从点击处展开'),
             trailing: Text(switch (s?.pageTransitionStyle ??
                 PageTransitionStyle.cover) {
               PageTransitionStyle.cover => tr('覆盖'),
               PageTransitionStyle.smooth => tr('平滑'),
+              PageTransitionStyle.zoom => tr('缩放'),
             }),
             onTap: () => _pickPageTransitionStyle(context, ref, s),
           ),
