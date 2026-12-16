@@ -395,11 +395,13 @@ class _SlidingNavBottomState extends State<_SlidingNavBottom>
         // _onMoveStatus / _onPressStatus 双兜底触发（谁后完成谁触发）
         _flight = true;
         _startFlightSpring(_move.isAnimating ? _move.velocity : 0);
-        if (_press.value < 0.999) {
-          _press
-            ..stop()
-            ..forward();
-        }
+        // 点击换页 bloom 对齐 BiliPai LiquidIndicatorMotion
+        // pagerPressProgress：绽放跟随 sin(π·frac(position))——中途绽放
+        // 一次、两端点回归（不全程满按压，用户对照 BiliPai 反馈）。此
+        // 处回撤 tap-down 已起的按压量，飞行中由 build 的 flightBloom
+        // 接管；旧「press 顶满 1 全程飞行」观感即「完全体从静态放大到
+        // 按压大小才移动」
+        _press.reverse();
       }
     }
   }
@@ -617,10 +619,23 @@ class _SlidingNavBottomState extends State<_SlidingNavBottom>
               ? math.max(0.18, (velPx / 2600).clamp(0.0, 1.0))
               : dropletVelocityMf(velPx);
           final pressG = Curves.easeOut.transform(_press.value);
+          // 点击换页飞行 bloom（BiliPai LiquidIndicatorMotion
+          // .pagerPressProgress 同构）：sin(π·frac(position))——源/靶两
+          // 端点 0、相邻页签之间绽放一次峰值 1。配 _startFlightSpring 的
+          // press 回撤，「静态→完全体→移动」的旧分相改为「边移边绽」
+          final flightBloom = (_flight && !_dragging && !_pageDrag)
+              ? math.sin(
+                  math.pi *
+                      (_move.value - _move.value.floorToDouble()),
+                ).clamp(0.0, 1.0)
+              : 0.0;
           // 页面横拖没有 _press 按压量（那是页签自身的按下动画），水滴
           // 只有速度分量、胀大和高光都弱于点击态。补等效按压分量 1.0，
           // 让滑动水滴与点击水滴观感一致（速度分量继续叠加，甩动更胀）
-          final effPress = math.max(pressG, _pageDrag ? 1.0 : 0.0);
+          final effPress = math.max(
+            math.max(pressG, flightBloom),
+            _pageDrag ? 1.0 : 0.0,
+          );
           final mf = math.max(effPress, dragMf);
 
           if (pageDragging && !_springTicker.isActive) _ensureTicker();
@@ -653,7 +668,11 @@ class _SlidingNavBottomState extends State<_SlidingNavBottom>
           final bool scaledIndicator = overlayDroplet;
           // 静息态 = 深色底座胶囊（对齐 Xianyu：静息是深色玻璃底片，
           // 不做折射）；按下/拖动放大时才切液态透镜（通透折射整个背景）
-          final dropletOn = pageDragging || pressG > 0.005 || dragMf > 0.005;
+          final dropletOn =
+              pageDragging ||
+              pressG > 0.005 ||
+              dragMf > 0.005 ||
+              flightBloom > 0.005;
           Widget indicator;
           if (widget.lens && dropletOn) {
             // 折射参数对齐 Xianyu LiquidGlassTuning：refractionHeight 10dp、

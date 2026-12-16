@@ -528,7 +528,7 @@ class _ShellScaffoldState extends ConsumerState<_ShellScaffold>
   /// 页面原始内容捕获键：包住「背景色+页面内容」的 RepaintBoundary（见
   /// body Stack 首子层）。液态水滴按压期间逐帧 toImageSync 产 GPU 纹理，
   /// 喂底栏水滴透镜 shader 采样器 2（Xianyu materialBackdrop 等价物）
-  final GlobalKey _pageCaptureKey = GlobalKey();
+  // （原 _pageCaptureKey 已撤：页面纹理捕获源迁至根层 appRootCaptureKey）
 
   /// 最近一次页面原始内容捕获（null=尚未捕获，shader uPageOn=0 退回
   /// 玻璃面分支）
@@ -557,8 +557,14 @@ class _ShellScaffoldState extends ConsumerState<_ShellScaffold>
       return debugPrint(
           '[PageTexDiag] no-sched: s=${s != null} liquid=${s?.liquid}');
     }
-    // chrome 隐藏（二级页/显隐动画）水滴不渲染快照，无需捕获
-    if (ref.read(navBarHiddenProvider) > 0 || !_isRootPath) return;
+    // chrome 隐藏（显隐动画）底栏水滴不渲染快照；顶栏 pill 不受此门
+    // 限（二级页也存在），不能整门拦截——底栏隐藏时顶栏 pill 液态仍
+    // 需要页面纹理。捕获源已是根层边界（appRootCaptureKey，含二级页
+    // 内容），此前「仅根路径」限制一并撤：顶栏 pill 在二级页才有内容
+    // 内折射（用户实测缺失）
+    if (identical(s, b) && ref.read(navBarHiddenProvider) > 0) {
+      return;
+    }
     // 拖拽换页中 33ms 节流（≈30Hz）：快照逐帧变化逐帧触发 toImageSync
     //（场景重组+区域光栅）是横移掉帧源之一；透镜折射输入在快速横移下
     // 单帧滞后不可感（对齐滚动补帧 50ms 节流口径）。仅拖拽窗口生效，
@@ -581,7 +587,7 @@ class _ShellScaffoldState extends ConsumerState<_ShellScaffold>
       if (cur == null || !cur.liquid) {
         return debugPrint('[PageTexDiag] skip: liquid=false');
       }
-      final ro = _pageCaptureKey.currentContext?.findRenderObject();
+      final ro = appRootCaptureKey.currentContext?.findRenderObject();
       if (ro is! RenderRepaintBoundary ||
           !ro.attached ||
           !ro.hasSize ||
@@ -593,10 +599,8 @@ class _ShellScaffoldState extends ConsumerState<_ShellScaffold>
       }
       // rect 用 localToGlobal（含 FittedBox 样式缩放等祖先变换），与
       // shader 的屏幕物理像素采样坐标系一致（同 tabRow 捕获管线）
-      final topLeft = ro.localToGlobal(Offset.zero);
-      final bottomRight =
-          ro.localToGlobal(Offset(ro.size.width, ro.size.height));
-      final pageRect = Rect.fromPoints(topLeft, bottomRight);
+      final rootOrigin = ro.localToGlobal(Offset.zero);
+      final rootRect = rootOrigin & ro.size;
       try {
         // 用真实视图 dpr：与 LiveLiquidSurface 的 uniform 坐标换算同源
         //（MediaQuery dpr 会被 UI 缩放覆盖，两者必须一致否则 UV 错位）
@@ -614,13 +618,13 @@ class _ShellScaffoldState extends ConsumerState<_ShellScaffold>
         // ——根因另有 captureRegionSync 场景锚定 bug，此处一并加余量），
         // 取 3.5 倍 + 96；区域宽高仍远小于整页捕获
         final margin = cur.radius * 3.5 + 96;
-        final region = cur.rect.inflate(margin).intersect(pageRect);
+        final region = cur.rect.inflate(margin).intersect(rootRect);
         // 区域抓帧不可用（层未就绪等）时整页读回型兜底，rect 与实际
         // 抓取范围一致保证 UV 映射正确
         final regionImg =
             region.isEmpty ? null : captureRegionSync(ro, dpr, region: region);
         final img = regionImg ?? ro.toImageSync(pixelRatio: dpr);
-        final texRect = regionImg != null ? region : pageRect;
+        final texRect = regionImg != null ? region : rootRect;
         final old = _pageTex;
         _pageTex = NavDropletTabTexture(image: img, rect: texRect);
         navDropletPageTexture.value = _pageTex;
@@ -630,7 +634,7 @@ class _ShellScaffoldState extends ConsumerState<_ShellScaffold>
         topTabDropletChannel.pageTexture.value = _pageTex;
         // 采样排查：页面纹理 rect / 水滴 rect / 抓帧方式
         debugPrint('[PageTexDiag] mode=${regionImg != null ? "region" : "full"} '
-            'tex=$texRect drop=${cur.rect} pageRect=$pageRect');
+            'tex=$texRect drop=${cur.rect} rootRect=$rootRect');
         if (old != null) {
           // 两帧延迟释放（库内 DropletContentCapture 同口径）：顶层宿主
           // 次帧 build 才换新纹理，其透镜 tick 在次帧 beginFrame 更早
@@ -1391,15 +1395,15 @@ class _ShellScaffoldState extends ConsumerState<_ShellScaffold>
               child: Stack(
                 children: [
                   Positioned.fill(
-                    // 页面原始内容捕获层（RepaintBoundary）：仅包页面内容，
+                    // 页面内容背景垫层（RepaintBoundary）：仅包页面内容，
                     // 不含背景色/chrome/玻璃效果——不新增中间 Stack 层级
                     //（曾把背景色+内容重组成内层 Stack，FittedBox 样式缩放
                     // 的 loose/unbounded 约束下整棵页面子树布局退化，顶栏
-                    // 底栏页面全部不渲染）。液态水滴按压期间
-                    // _schedulePageCapture 逐帧 toImageSync 产 GPU 纹理喂
-                    // shader 采样器 2（Xianyu materialBackdrop 等价物）
+                    // 底栏页面全部不渲染）。背景垫的必要性：页面内容本身
+                    // 透明，根层背景画在边界外。水滴透镜页面纹理捕获已迁
+                    // 至根层边界 appRootCaptureKey（此边界不含 mini 条/
+                    // chrome/二级页，折射不到）
                     child: RepaintBoundary(
-                      key: _pageCaptureKey,
                       // 捕获边界内垫根层同款背景（appSurfaceBg + 全局壁纸
                       // 层）：页面内容本身透明，背景画在 app 根层（边界外）
                       // ——未配置页面级壁纸的设备上 toImageSync 产物全图
