@@ -55,8 +55,6 @@ final GlobalKey appRootCaptureKey = GlobalKey();
 /// 时为 true。抓帧只发生在可见态，保证缓存里的 chrome 区域就是有效液态帧。
 final ValueNotifier<bool> chromeGlassFrameActive = ValueNotifier<bool>(false);
 
-final GlobalKey _boundaryKey = GlobalKey();
-
 Timer? _debounce;
 
 bool _capturing = false;
@@ -70,8 +68,20 @@ DateTime _retryUntil = DateTime.fromMillisecondsSinceEpoch(0);
 // 50ms 节流（≈3 帧@60Hz）——透底内容滞后与液态波动离散化在模糊下无感
 DateTime _nextRollingCaptureAt = DateTime.fromMillisecondsSinceEpoch(0);
 
-/// builder 层边界：包住背景层 + 路由子树（含 shell chrome 条），
-/// 不含 mini 播放条/播放页/飞行封面（其玻璃不走 chrome 缓存）
+/// 抓帧源 = appRootCaptureKey（根层捕获边界）：chrome 缓存帧与水滴透
+/// 镜页面纹理共用同一边界。此前本模块自带独立 RepaintBoundary 包住
+/// 背景+路由（mini 条在外），70355e94 将 mini 条并入 appRootCaptureKey
+/// 后，mini 条的 shader backdrop 采样隔着子 RepaintBoundary 回读已完结
+/// 子 pass——Impeller 上读黑（真机实测 mini 条整条变黑，底栏同 boundary
+/// 内采样正常互为对照）；本模块独立边界一撤，mini 条与背景/路由同
+/// boundary，采样直通恢复正常，且 mini 条液态输出烘进缓存帧（转场裁剪
+/// 即自身液态画面，比旧帧里页面内容裁剪更正确）。背景重绘隔离由
+/// CustomBackgroundLayer 自带的 RepaintBoundary 承担，路由重绘由页面
+/// 自身结构管理——重绘不传播到 appRootCaptureKey 层，mini 条 shader
+/// 层不因背景动画连坐重挂
+///
+/// 本 widget 现仅承担抓帧接线（转场沿/滚动节流/落定补抓的调度器），
+/// 不再产生任何 layer
 class ChromeGlassFrameBoundary extends StatefulWidget {
   const ChromeGlassFrameBoundary({super.key, required this.child});
 
@@ -159,7 +169,9 @@ class _ChromeGlassFrameBoundaryState extends State<ChromeGlassFrameBoundary>
 
   @override
   Widget build(BuildContext context) {
-    return RepaintBoundary(key: _boundaryKey, child: widget.child);
+    // 纯接线节点，不产生任何 layer（抓帧源 = appRootCaptureKey，
+    // 见类注释）
+    return widget.child;
   }
 }
 
@@ -236,7 +248,7 @@ void _syncGlassSnapshot() {
 
 void _captureGlassTransitionSnapshot() {
   if (_glassSnapshotCapturing) return;
-  final ctx = _boundaryKey.currentContext;
+  final ctx = appRootCaptureKey.currentContext;
   final box = ctx?.findRenderObject();
   if (ctx == null || box is! RenderRepaintBoundary || !box.attached) return;
   final dpr = View.of(ctx).devicePixelRatio;
@@ -453,7 +465,7 @@ Future<void> _capture() async {
     return;
   }
   if (!ui.ImageFilter.isShaderFilterSupported) return;
-  final ctx = _boundaryKey.currentContext;
+  final ctx = appRootCaptureKey.currentContext;
   final box = ctx?.findRenderObject();
   if (ctx == null || box is! RenderRepaintBoundary) return;
   if (box.size.isEmpty || !box.attached) return;

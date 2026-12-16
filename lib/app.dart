@@ -748,9 +748,13 @@ class _XianYuAppState extends ConsumerState<XianYuApp> with WidgetsBindingObserv
                       child: Stack(
                         fit: StackFit.expand,
                         children: [
-                          // chrome 液态玻璃缓存帧边界：包住背景层 + 路由
-                          // 子树（含 shell 悬浮顶栏/底栏），供转场降级窗
-                          // 口复用上一帧液态渲染输出（见 chrome_glass_frame.dart）
+                          // chrome 液态玻璃缓存帧接线节点（纯调度，不产生
+                          // layer）：抓帧源 = 外层 appRootCaptureKey（含
+                          // mini 条液态输出），供转场降级窗口复用上一帧
+                          // 液态渲染输出（见 chrome_glass_frame.dart）。
+                          // 不可再在此自带 RepaintBoundary——mini 条在
+                          // 外层 boundary 内，隔着子 boundary 的 shader
+                          // backdrop 采样在 Impeller 上读黑
                           ChromeGlassFrameBoundary(
                             child: Stack(
                               fit: StackFit.expand,
