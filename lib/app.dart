@@ -788,18 +788,48 @@ class _XianYuAppState extends ConsumerState<XianYuApp> with WidgetsBindingObserv
                     // 内容。显隐门控与 _ShellScaffold 的 hidden 完全一致
                     //（设置等非 root 页面快照会被 postFrame 重写，仅靠清
                     // 快照拦不住残影）；静息等栏内容纹理到货（冷启动首捕
-                    // 窗口期内透镜无图标可合成，只剩灰玻璃泡盖在孔洞上）
-                    DropletOverlayHost(
-                      channel: bottomBarDropletChannel,
-                      hidden: navPadHidden,
-                      hiddenOpacity: glassHiddenOpacityFloor(ref),
-                      requireBarTextureAtRest: true,
+                    // 窗口期内透镜无图标可合成，只剩灰玻璃泡盖在孔洞上）。
+                    // 栏带折射源接 chrome 缓存帧（随帧更新重建）：顶层
+                    // overlay 的实时 backdrop 采样在部分 Impeller 设备上
+                    // 读黑（真机实测静息水滴栏带黑块）——帧里烘的正是无
+                    // 图标栏面，快照替代实时采样（chrome 面同构）
+                    ValueListenableBuilder<ChromeGlassFrame?>(
+                      valueListenable: chromeGlassFrame,
+                      builder: (context, frame, _) => DropletOverlayHost(
+                        channel: bottomBarDropletChannel,
+                        hidden: navPadHidden,
+                        hiddenOpacity: glassHiddenOpacityFloor(ref),
+                        requireBarTextureAtRest: true,
+                        snapshotImage: frame?.image,
+                        snapshotOriginPx: frame == null
+                            ? Offset.zero
+                            : (frame.region?.topLeft ?? Offset.zero) *
+                                frame.dpr,
+                        snapshotExtentPx: frame == null
+                            ? Size.zero
+                            : (frame.region?.size ?? frame.logicalSize) *
+                                frame.dpr,
+                      ),
                     ),
                     // 顶栏水滴顶层宿主（库内通用机制）：底栏同层同构，
                     // 快照存在即渲染、清除即退场——顶栏 pill 按压放大鼓出
                     // pill 缘、覆盖并折射上方内容（此前顶栏只有树内静息
-                    // 水滴）
-                    DropletOverlayHost(channel: topTabDropletChannel),
+                    // 水滴）；栏带折射源同接 chrome 缓存帧
+                    ValueListenableBuilder<ChromeGlassFrame?>(
+                      valueListenable: chromeGlassFrame,
+                      builder: (context, frame, _) => DropletOverlayHost(
+                        channel: topTabDropletChannel,
+                        snapshotImage: frame?.image,
+                        snapshotOriginPx: frame == null
+                            ? Offset.zero
+                            : (frame.region?.topLeft ?? Offset.zero) *
+                                frame.dpr,
+                        snapshotExtentPx: frame == null
+                            ? Size.zero
+                            : (frame.region?.size ?? frame.logicalSize) *
+                                frame.dpr,
+                      ),
+                    ),
                     // 材质档液态三键区垫（含壁纸模式）：必须垫在 mini
                     // 播放条/底栏水滴之上——垫内 XianyuGlass 的 shader
                     // backdrop 层位于 mini（LiveLiquidSurface 实时窗口
