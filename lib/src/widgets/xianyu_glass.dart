@@ -60,8 +60,11 @@ Future<void> ensureIconSamplerPlaceholder() async {
     final img = await picture.toImage(1, 1);
     picture.dispose();
     _iconSamplerPlaceholder = img;
-  } catch (_) {
-    // 占位图创建失败：_paintLive 的 useShader 门回退纯 blur 路径
+  } catch (e) {
+    // 占位图创建失败：_paintLive 的 useShader 门回退纯 blur/tint 路径
+    // （sampling 兜底链见 backing fallbackTex）；失败必须留痕——静默吞掉
+    // 会让「占位图恒非空」的所有下游推理失真（真机排查过一次）
+    debugPrint('[glass] iconSamplerPlaceholder 预热失败: $e');
   } finally {
     _iconPlaceholderPending = false;
   }

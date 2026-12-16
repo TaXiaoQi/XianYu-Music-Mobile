@@ -863,24 +863,29 @@ class RenderLiquidBacking extends RenderBox {
         // 合成快照，见 xianyu_liquid.frag tapRGB 分支）
         ..setFloat(47, snapshotMode ? 1.0 : 0.0);
       // 采样器 1 永久绑定：引擎 ValidateImageFilter 要求索引 ≥1 的采样器
-      // 非 null（索引 0 由引擎绑 backdrop），纹理未捕获时绑 1×1 占位图；
+      // 非 null（索引 0 由引擎绑 backdrop），纹理未捕获时绑占位图；
       // uIconOn 只认真实图标纹理，占位图不会被采样
       final hasIconTex =
           lens != null && lens.iconImage != null && lens.iconSize.width > 0;
-      final iconTex = hasIconTex ? lens.iconImage : iconSamplerPlaceholder;
+      // 兜底纹理链：占位图缺失（预热 toImage 失败被吞）时回退栏内容
+      // 捕获图——useShader/snapshotMode 守卫通过时本链恒非 null。若直接
+      // 用可空的 iconSamplerPlaceholder，槽 2/3 会漏绑，引擎
+      // ValidateImageFilter 每帧抛 "missing a sampler uniform"（真机
+      // 红屏：mini 条/底栏玻璃面整块报错）
+      final fallbackTex = iconSamplerPlaceholder ?? _dropletLens?.iconImage;
+      final iconTex = hasIconTex ? lens.iconImage : fallbackTex;
       if (iconTex != null) {
         _shader.setImageSampler(1, iconTex);
       }
       // 采样器 2（页面原始内容纹理）：栏面壳实例不喂页面纹理（槽 37-41
       // 保持默认 0 = uPageOn 关），仅绑占位图满足引擎校验
-      final pagePlaceholder = iconSamplerPlaceholder;
-      if (pagePlaceholder != null) {
-        _shader.setImageSampler(2, pagePlaceholder);
+      if (fallbackTex != null) {
+        _shader.setImageSampler(2, fallbackTex);
       }
       // 采样器 3（整屏合成快照）：快照模式下的折射背板。所有已声明采样
       // 器在两种模式下都必须非 null（引擎 ValidateImageFilter），快照
-      // 缺失时绑占位图（uSnapOn=0 不会采样）
-      final snapTex = snapshotMode ? snapImage : iconSamplerPlaceholder;
+      // 缺失时绑兜底纹理（uSnapOn=0 不会采样）
+      final snapTex = snapshotMode ? snapImage : fallbackTex;
       if (snapTex != null) {
         _shader.setImageSampler(3, snapTex);
       }
