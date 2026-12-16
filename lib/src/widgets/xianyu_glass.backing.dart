@@ -572,10 +572,18 @@ class RenderLiquidBacking extends RenderBox {
     Rect? region,
     required double frameDpr,
   }) {
-    // src 映射必须用缓存帧自己的抓取 dpr：UI 缩放时本地 MediaQuery dpr
-    // 被乘上缩放系数（3.105），帧却按真实视图 dpr 抓取（3.0）——混用会
-    // 让采样偏移随坐标距离线性放大
+    // src 原点必须用缓存帧自己的抓取 dpr（真实视图 dpr）：globalPos 是
+    // localToGlobal 产物，已含 FittedBox UI 缩放、处于外层逻辑空间——
+    // 帧图正是外层空间 × 真实 dpr 的光栅（缓存帧边界在 FittedBox 外）
     final dpr = frameDpr;
+    // src 尺寸侧口径不同：面的 size 是缩放子树内的设计空间值（边界包住
+    // FittedBox，缩放变换在帧图里），其在帧图中的物理 extent =
+    // size × uiScale × frameDpr = size × 本地 MediaQuery dpr。混用真实
+    // dpr 会让读区只有真实范围的 1/uiScale、拉伸铺满玻璃矩形——烘焙
+    // 内容相对真实控件放大 uiScale 倍、自面左上角位移线性增长（顶栏
+    // 微偏、底栏大偏的内容重影；mini 条在缩放子树外不受影响）。
+    // uiScale=1 时两 dpr 相等，此口径与旧实现等价
+    final sizeDpr = _devicePixelRatio;
     final staticOrigin = chromeFaceStaticOrigin(this);
     if (staticOrigin == null &&
         (globalIsTransitioning.value || globalIsTabSwitching.value)) {
@@ -587,8 +595,8 @@ class RenderLiquidBacking extends RenderBox {
     final src = Rect.fromLTWH(
       globalPos.dx * dpr,
       globalPos.dy * dpr,
-      size.width * dpr,
-      size.height * dpr,
+      size.width * sizeDpr,
+      size.height * sizeDpr,
     );
     final imgRect = Rect.fromLTWH(
       0,
@@ -608,10 +616,10 @@ class RenderLiquidBacking extends RenderBox {
       image,
       clipped,
       Rect.fromLTWH(
-        offset.dx + (clipped.left - src.left) / dpr,
-        offset.dy + (clipped.top - src.top) / dpr,
-        clipped.width / dpr,
-        clipped.height / dpr,
+        offset.dx + (clipped.left - src.left) / sizeDpr,
+        offset.dy + (clipped.top - src.top) / sizeDpr,
+        clipped.width / sizeDpr,
+        clipped.height / sizeDpr,
       ),
       Paint()
         ..filterQuality = FilterQuality.medium
