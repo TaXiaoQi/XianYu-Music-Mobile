@@ -21,10 +21,15 @@ FrostedGlassLevel frostedGlassLevelSetting(WidgetRef ref) => ref.watch(
 ///
 /// 收敛为单 provider：页面壁纸态只读一次（此前每次调用各 watch 两个
 /// 上游，16 个调用点=32 条依赖边），布尔语义与原实现完全一致。
+/// dependencies 必须声明：上游 pageWallpaperActiveProvider 经依赖链挂在
+/// 每页作用域 override 的 pageIdProvider 上（scoped），本 provider 在
+/// 作用域内被读取时未声明 dependencies 会触发 Riverpod「dependencies
+/// were overridden but the provider is not」断言（个人中心/首页红屏）
 final wallpaperGlassActiveProvider = Provider<bool>(
   (ref) =>
       ref.watch(pageWallpaperActiveProvider) ||
       ref.watch(themeWallpaperAnyProvider),
+  dependencies: [pageWallpaperActiveProvider],
 );
 
 bool wallpaperGlassActive(WidgetRef ref) =>
