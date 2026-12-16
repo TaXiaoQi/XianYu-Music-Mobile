@@ -74,3 +74,9 @@ double chromeBottomSinkExtra(double safeBottom) =>
 /// 后底栏与小白条视觉贴住，4px→8px→10px 逐步调）。安卓手势条整条
 /// 让出、间距已足，不抬。
 double floatingNavBarBaseLift() => kIsWeb || !Platform.isIOS ? 0 : 10;
+
+/// 悬浮底栏基础底边距（shell Positioned bottom 首项，2026-11-27 定稿
+/// 8→2「挪下来一点」）。mini 播放条高位停靠档/拖拽下限的让位间距必须
+/// 引用同一常量——此前 mini 侧硬编码 8，底栏边距改成 2 后两处口径漂移，
+/// 停靠档比底栏顶缘凭空高 6px，条「贴不住」底栏（拖到下限仍留缝）。
+const double kFloatingNavBarBottomMargin = 2.0;
