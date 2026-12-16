@@ -446,7 +446,7 @@ class _SlidingNavBottomState extends State<_SlidingNavBottom>
   /// 补捕，静息水滴永久显示垃圾（用户截图：巨大红图标+双胶囊弧+黑缺
   /// 口）。动画期间自续 postFrame 重探，落定帧必然触发捕获（无需额外
   /// build）；上限 40 帧 ≈ 670ms 防永不落定空旋
-  Future<void> _captureTabRowWhenStable() async {
+  void _captureTabRowWhenStable() {
     // 探针期间新按压/拖拽/飞行：变形中的栏面不捕（同 _scheduleTabCapture）
     if (_press.value > 0.001 || _dragging || _pageDrag || _flight) return;
     // 底栏卸载重挂（二级页 push/pop 触发 _FixedChrome AnimatedSize 卸载）
@@ -500,11 +500,13 @@ class _SlidingNavBottomState extends State<_SlidingNavBottom>
     _tabRectRetries = 0;
     try {
       final dpr = MediaQuery.devicePixelRatioOf(context);
-      final img = await ro.toImage(pixelRatio: dpr);
-      if (!mounted) {
-        img.dispose();
-        return;
-      }
+      // 同步抓帧（Scene.toImageSync）：.toImage 读回型在本机静默失败
+      // （占位图预热同源病），失败被 catch 吞掉后 _tabTex 恒 null →
+      // requireBarTextureAtRest 门恒关，冷启动静息水滴永远不出现
+      //（真机 21:54 实测）。captureRegionSync 在本机已被 chrome 缓存帧
+      // 链路长期验证，且免 GPU 读回便宜一个量级
+      final img = captureRegionSync(ro, dpr);
+      if (img == null) return;
       final old = _tabTex;
       setState(() {
         _tabTex = NavDropletTabTexture(image: img, rect: rect);

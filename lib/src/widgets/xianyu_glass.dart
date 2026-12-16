@@ -57,7 +57,10 @@ Future<void> ensureIconSamplerPlaceholder() async {
       Paint()..color = const Color(0x00000000),
     );
     final picture = recorder.endRecording();
-    final img = await picture.toImage(1, 1);
+    // toImageSync（纹理驻留 GPU，立即返回句柄）：toImage 读回型在部分
+    // Impeller 设备上静默失败（本机真机实证），失败即占位图恒 null，
+    // 「占位图恒非空」的全部下游推理（sampler 兜底链等）失真
+    final img = picture.toImageSync(1, 1);
     picture.dispose();
     _iconSamplerPlaceholder = img;
   } catch (e) {
