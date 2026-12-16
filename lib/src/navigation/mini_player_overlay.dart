@@ -420,7 +420,13 @@ class _MiniPlayerOverlayState extends ConsumerState<MiniPlayerOverlay> {
     // ~10pt，顶层水滴（居中图标、上缘贴胶囊顶）会叠到 mini 条上；
     // 且乘样式大小缩放（底栏在缩放子树内整体放大）
     final navH = navBarContentHeight * uiScale;
-    final chromeGap = 8.0 * uiScale;
+    // 让位间距与悬浮底栏底边距同源（kFloatingNavBarBottomMargin，2026-11-27
+    // 8→2 后旧硬编码 8 造成停靠档比底栏顶缘高 6px「贴不住」）；iOS 叠加
+    // 基线抬升（12-03 floatingNavBarBaseLift 抬的是底栏顶缘，mini 条须
+    // 同步让位，否则压住抬升后的底栏）；固定底栏维持 8px 呼吸间距
+    final chromeGap = floating
+        ? (kFloatingNavBarBottomMargin + floatingNavBarBaseLift()) * uiScale
+        : 8.0 * uiScale;
     final defaultTop = isSide
         ? (screenSize.height - lowGap - 58.0)
         : (floating
@@ -476,7 +482,20 @@ class _MiniPlayerOverlayState extends ConsumerState<MiniPlayerOverlay> {
             shellMaxLeft > shellMinLeft ? shellMaxLeft : shellMinLeft)
         .toDouble();
     final minTopClamped = _playerMinTop(padding.top, landscape, uiScale);
-    final actualTop = (_playerTop ?? shared?.dy ?? liftedDefaultTop)
+    // 旧几何记忆位漂移归位：底栏边距/高度历经多次调整（8→2、70 统一、
+    // iOS 80），老版本保存的停靠档附近位置在现几何下会悬空 30-50px 读作
+    // 「贴不住底栏」。距现停靠档 48px 内（含其下方，下方本就被 clamp
+    // 抬回）的记忆视为漂移残留——清存储回落停靠档；贴档 12px 内本就由
+    // panEnd 吸附清空，远处自由拖放位不受影响
+    var storeTop = shared?.dy;
+    if (storeTop != null && !_isPlayerDragging) {
+      final drift = dragMaxTop - storeTop;
+      if (drift < 0 || drift <= 48.0) {
+        MiniBarPositionStore.set(landscape, null);
+        storeTop = null;
+      }
+    }
+    final actualTop = (_playerTop ?? storeTop ?? liftedDefaultTop)
         .clamp(
             minTopClamped, math.max(minTopClamped, dragMaxTop.toDouble()))
         .toDouble();

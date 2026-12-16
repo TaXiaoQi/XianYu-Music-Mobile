@@ -1543,8 +1543,11 @@ class _ShellScaffoldState extends ConsumerState<_ShellScaffold>
               // 边距 8→2（2026-11-27 用户定稿「悬浮底栏留高了一点，挪
               // 下来一点」）；chromeBottomSink 手势条让出逻辑不动；
               // iOS 再抬 4px（2026-12-03 反馈：小白条 30% 折后贴条）
-              bottom:
-                  2 + chromeBottomSink(safeBottom) + floatingNavBarBaseLift(),
+              // 边距常量与 mini 播放条停靠档共用（kFloatingNavBarBottomMargin），
+              // 两处口径不得各自漂移
+              bottom: kFloatingNavBarBottomMargin +
+                  chromeBottomSink(safeBottom) +
+                  floatingNavBarBaseLift(),
               child: AnimatedOpacity(
                 duration: const Duration(milliseconds: 240),
                 curve: Curves.easeOutCubic,
