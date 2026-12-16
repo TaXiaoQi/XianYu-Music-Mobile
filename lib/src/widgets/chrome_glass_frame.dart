@@ -43,6 +43,14 @@ class ChromeGlassFrame {
 final ValueNotifier<ChromeGlassFrame?> chromeGlassFrame =
     ValueNotifier<ChromeGlassFrame?>(null);
 
+/// 根层捕获边界（app.dart 根 Stack：背景+路由子树+chrome+mini 播放条，
+/// 不含水滴顶层宿主/播放页 Navigator——水滴不能把自己烘进折射源）。
+/// 水滴透镜的页面纹理捕获源：此前用 shell 页面子树边界，mini 播放条
+/// （根层 overlay）与顶栏 chrome、二级页内容都在边界外，透镜越界采样
+/// 回退实时 backdrop（本机读黑）→ 按压鼓出带折射不到 mini 条、顶栏
+/// pill 无内容内折射。根层边界一并提供上述全部内容
+final GlobalKey appRootCaptureKey = GlobalKey();
+
 /// shell 写入：液态材质 + 竖屏悬浮 chrome 可见（根页签、未被二级页压住）
 /// 时为 true。抓帧只发生在可见态，保证缓存里的 chrome 区域就是有效液态帧。
 final ValueNotifier<bool> chromeGlassFrameActive = ValueNotifier<bool>(false);

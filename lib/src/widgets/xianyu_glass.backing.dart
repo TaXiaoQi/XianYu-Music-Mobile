@@ -870,17 +870,26 @@ class RenderLiquidBacking extends RenderBox {
         // 槽 47 快照模式开关（转场静默窗口：uImage 改读采样器 3 的整屏
         // 合成快照，见 xianyu_liquid.frag tapRGB 分支）
         ..setFloat(47, snapshotMode ? 1.0 : 0.0);
+      // 释放竞态守卫：透镜纹理（栏内容捕获/快照图）替换后旧图两帧延迟
+      // 释放，极端时序下 paint 仍持已释放引用——debug 下 setImageSampler
+      // 断言「Image has been disposed」（painting.dart 6490，真机点击
+      // 换页 toast）。绑定前逐个校验，disposed 视同缺失走兜底链
+      ui.Image? alive(ui.Image? img) =>
+          img != null && !img.debugDisposed ? img : null;
       // 采样器 1 永久绑定：引擎 ValidateImageFilter 要求索引 ≥1 的采样器
       // 非 null（索引 0 由引擎绑 backdrop），纹理未捕获时绑占位图；
       // uIconOn 只认真实图标纹理，占位图不会被采样
       final hasIconTex =
-          lens != null && lens.iconImage != null && lens.iconSize.width > 0;
-      // 兜底纹理链：占位图缺失（预热 toImage 失败被吞）时回退栏内容
-      // 捕获图——useShader/snapshotMode 守卫通过时本链恒非 null。若直接
+          lens != null &&
+          alive(lens.iconImage) != null &&
+          lens.iconSize.width > 0;
+      // 兜底纹理链：占位图缺失（预热失败）时回退栏内容捕获图——
+      // useShader/snapshotMode 守卫通过时本链恒非 null。若直接
       // 用可空的 iconSamplerPlaceholder，槽 2/3 会漏绑，引擎
       // ValidateImageFilter 每帧抛 "missing a sampler uniform"（真机
       // 红屏：mini 条/底栏玻璃面整块报错）
-      final fallbackTex = iconSamplerPlaceholder ?? _dropletLens?.iconImage;
+      final fallbackTex =
+          alive(iconSamplerPlaceholder) ?? alive(_dropletLens?.iconImage);
       final iconTex = hasIconTex ? lens.iconImage : fallbackTex;
       if (iconTex != null) {
         _shader.setImageSampler(1, iconTex);

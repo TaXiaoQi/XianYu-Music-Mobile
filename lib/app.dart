@@ -737,35 +737,46 @@ class _XianYuAppState extends ConsumerState<XianYuApp> with WidgetsBindingObserv
                   child: Stack(
                   fit: StackFit.expand,
                   children: [
-                    // chrome 液态玻璃缓存帧边界：包住背景层 + 路由子树
-                    // （含 shell 悬浮顶栏/底栏），供转场降级窗口复用
-                    // 上一帧液态渲染输出（见 chrome_glass_frame.dart）
-                    ChromeGlassFrameBoundary(
+                    // 根层捕获边界（appRootCaptureKey）：背景+路由子树+
+                    // chrome+mini 播放条的整体定格源，水滴透镜页面纹理
+                    // 从这里区域抓帧——mini 条/顶栏 chrome/二级页内容都
+                    // 在边界内，按压鼓出带才能折射到贴着的 mini 条、顶栏
+                    // pill 在二级页才有内容内折射。不含水滴宿主自身（防
+                    // 把水滴烘进折射源的反馈循环）
+                    RepaintBoundary(
+                      key: appRootCaptureKey,
                       child: Stack(
                         fit: StackFit.expand,
                         children: [
-                          ColoredBox(
-                            color: appSurfaceBg(context),
-                            child: const CustomBackgroundLayer(),
+                          // chrome 液态玻璃缓存帧边界：包住背景层 + 路由
+                          // 子树（含 shell 悬浮顶栏/底栏），供转场降级窗
+                          // 口复用上一帧液态渲染输出（见 chrome_glass_frame.dart）
+                          ChromeGlassFrameBoundary(
+                            child: Stack(
+                              fit: StackFit.expand,
+                              children: [
+                                ColoredBox(
+                                  color: appSurfaceBg(context),
+                                  child: const CustomBackgroundLayer(),
+                                ),
+                                ScrollOffsetCapture(child: routeChild),
+                              ],
+                            ),
                           ),
-                          ScrollOffsetCapture(child: routeChild),
-                        ],
-                      ),
-                    ),
-                    // 壁纸模式三键区磨砂垫 + 材质档毛玻璃垫：垫在路由与
-                    // mini 播放条之间（播放页 Navigator 在其上，不垫）。
-                    // 毛玻璃垫不并入 navGlassKey 共享回读组（壁纸垫保留
-                    // 既有构成），组捕获在新安卓真机（Impeller）对紧邻
-                    // 堆叠成员会读黑——悬浮底栏整条发灰的根因
-                    if (navPadShow)
-                      Positioned(
-                        left: 0,
-                        right: 0,
-                        bottom: 0,
-                        height: navPadSafeBottom,
-                        child: SystemNavGlassPad(groupKey: navGlassKey),
-                      ),
-                    // 毛玻璃条带垫：壁纸模式不挂（壁纸垫覆盖）；固定底
+                          // 壁纸模式三键区磨砂垫 + 材质档毛玻璃垫：垫在路由与
+                          // mini 播放条之间（播放页 Navigator 在其上，不垫）。
+                          // 毛玻璃垫不并入 navGlassKey 共享回读组（壁纸垫保留
+                          // 既有构成），组捕获在新安卓真机（Impeller）对紧邻
+                          // 堆叠成员会读黑——悬浮底栏整条发灰的根因
+                          if (navPadShow)
+                            Positioned(
+                              left: 0,
+                              right: 0,
+                              bottom: 0,
+                              height: navPadSafeBottom,
+                              child: SystemNavGlassPad(groupKey: navGlassKey),
+                            ),
+                          // 毛玻璃条带垫：壁纸模式不挂（壁纸垫覆盖）；固定底
                     // 栏可见时不挂——其玻璃 backdrop 区域含 SafeArea、
                     // 延伸覆盖三键区，垫再叠一层即双重玻璃色差断阶；悬
                     // 浮胶囊/底栏隐藏时玻璃不进三键区才垫
@@ -780,9 +791,12 @@ class _XianYuAppState extends ConsumerState<XianYuApp> with WidgetsBindingObserv
                         height: navPadSafeBottom,
                         child: SystemNavGlassPad(fill: stripFill),
                       ),
-                    // mini 播放条顶层宿主：位于 Navigator 之上，
-                    // 所有页面（含播放页）转场都从播放条背后滑过
-                    const MiniPlayerOverlay(),
+                          // mini 播放条顶层宿主：位于 Navigator 之上，
+                          // 所有页面（含播放页）转场都从播放条背后滑过
+                          const MiniPlayerOverlay(),
+                        ],
+                      ),
+                    ),
                     // 底栏水滴顶层宿主（库内通用机制）：位于播放条之上——
                     // 水滴独立于底栏树，长按放大鼓出栏缘、覆盖并折射上方
                     // 内容。显隐门控与 _ShellScaffold 的 hidden 完全一致
