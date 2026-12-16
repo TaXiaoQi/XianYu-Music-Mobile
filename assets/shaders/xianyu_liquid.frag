@@ -79,8 +79,13 @@ uniform float uDropletBarBottom;
 uniform vec4 uP10;
 // 槽 47-50：x=uSnapOn（1=转场静默窗口：uImage 改读采样器 3 的整屏合成
 // 快照——转场期 backdrop 实时采样在部分 Impeller 设备上失效，BiliPai
-// 同构的「快照替代实时采样」；0=常规路径）。yzw 保留。
+// 同构的「快照替代实时采样」；0=常规路径）。yz=快照源左上角（屏幕物理
+// 像素，全屏快照为 0；chrome 缓存帧为 chrome 面并集、锚定并集左上角，
+// 顶层水滴透镜采样时须减去）。w 保留。
 uniform vec4 uP11;
+// 槽 51-54：xy=快照源宽高（屏幕物理像素；≤0 时回退 uSize=全屏口径，
+// 与既有全屏快照消费者行为完全一致）。zw 保留。
+uniform vec4 uP12;
 
 // 各槽位语义详注（原 33 散装声明版，解包见 main() 开头）：
 //   槽 2  uScrollOffset   槽位保留（滚动耦合波浪默认关闭）
@@ -145,17 +150,22 @@ float uDropletBarTop;     float uPageOn;
 vec2  uPageOrigin;        vec2  uPageSize;
 vec3  uIconAccent;
 float uSnapOn;
+vec2  uSnapOrigin;
+vec2  uSnapExtent;
 
 vec2 texel() {
   return 1.0 / max(uSize, vec2(1.0));
 }
 
 vec3 tapRGB(vec2 screenPos) {
-  // 快照模式：整屏合成帧与 backdrop 同为全屏物理分辨率（view dpr），
-  // uv 映射与实时路径完全一致——仅数据源从「合成期实时采样」换成
-  // 「静默沿定格纹理」
+  // 快照模式：uv =（屏幕坐标 − 快照源左上角）/ 快照源宽高。全屏快照
+  // （转场静默沿，origin=0、extent=uSize）与实时 backdrop 口径完全
+  // 一致；chrome 缓存帧（顶层水滴透镜）为 chrome 面并集、锚定并集
+  // 左上角，须减原点并按并集宽高归一——仅数据源从「合成期实时采样」
+  // 换成「定格纹理」，其余不变
   if (uSnapOn > 0.5) {
-    return texture(uSnapTex, clamp(screenPos * texel(), 0.0, 1.0)).rgb;
+    vec2 suv = (screenPos - uSnapOrigin) / max(uSnapExtent, vec2(1.0));
+    return texture(uSnapTex, clamp(suv, 0.0, 1.0)).rgb;
   }
   return texture(uImage, clamp(screenPos * texel(), 0.0, 1.0)).rgb;
 }
@@ -293,6 +303,10 @@ void main() {
   // uDropletBarBottom 为独立 float uniform（槽 42），无需解包
   uIconAccent        = uP10.rgb; // 槽 43-45（图标 accent 直线色）
   uSnapOn            = uP11.x;   // 槽 47
+  uSnapOrigin        = uP11.yz;  // 槽 48-49（快照源左上角，物理 px）
+  // 槽 51-52：快照源宽高（物理 px）；未写入（≤0，全屏快照消费者）回退
+  // uSize——与旧「全屏快照 uv = screenPos×texel()」逐位等价
+  uSnapExtent = (uP12.x > 0.5 && uP12.y > 0.5) ? uP12.xy : uSize;
 
   vec2 p = FlutterFragCoord().xy;
 
