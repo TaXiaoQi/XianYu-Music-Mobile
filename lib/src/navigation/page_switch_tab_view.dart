@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'package:flutter/foundation.dart' show ValueListenable;
 
 import 'package:flutter/material.dart';
 
@@ -123,11 +124,13 @@ class _PageSwitchTabViewState extends State<PageSwitchTabView> {
     super.initState();
     _controller = PageController(initialPage: widget.currentIndex);
     _controller.addListener(_onControllerMoved);
+    _syncVisibleNotifier();
   }
 
   @override
   void didUpdateWidget(covariant PageSwitchTabView old) {
     super.didUpdateWidget(old);
+    _syncVisibleNotifier();
     if (widget.currentIndex == old.currentIndex) return;
     if (_controller.hasClients &&
         _controller.page?.round() != widget.currentIndex) {
@@ -157,6 +160,22 @@ class _PageSwitchTabViewState extends State<PageSwitchTabView> {
     super.dispose();
   }
 
+  /// 页签可见性广播：keepAlive 隐藏页的 vsync tickers（跑马灯/入场动画/
+  /// 卡片动效）必须暂停——否则每访问一个页签就多一页常驻逐帧重建，
+  /// 左右滑动帧成本随访问页签数线性累积（与液态玻璃隐藏实例同类问题）。
+  /// 门控点 = 页签落定 index（拖拽中两页均可见，保持运行；落定即静默）
+  late final List<ValueNotifier<bool>> _tabVisible = List.generate(
+    widget.children.length,
+    (i) => ValueNotifier<bool>(i == widget.currentIndex),
+  );
+
+  void _syncVisibleNotifier() {
+    for (var i = 0; i < _tabVisible.length; i++) {
+      final visible = i == widget.currentIndex;
+      if (_tabVisible[i].value != visible) _tabVisible[i].value = visible;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return NotificationListener<ScrollNotification>(
@@ -165,12 +184,17 @@ class _PageSwitchTabViewState extends State<PageSwitchTabView> {
         controller: _controller,
         physics: const _TabPageScrollPhysics(),
         onPageChanged: (page) {
+          _syncVisibleNotifier();
           if (page != widget.currentIndex) {
             widget.onPageSettled?.call(page);
           }
         },
         children: [
-          for (final child in widget.children) TabKeepAlivePage(child: child),
+          for (var i = 0; i < widget.children.length; i++)
+            TabKeepAlivePage(
+              visible: _tabVisible[i],
+              child: widget.children[i],
+            ),
         ],
       ),
     );
@@ -178,9 +202,16 @@ class _PageSwitchTabViewState extends State<PageSwitchTabView> {
 }
 
 class TabKeepAlivePage extends StatefulWidget {
-  const TabKeepAlivePage({super.key, required this.child});
+  const TabKeepAlivePage({
+    super.key,
+    required this.child,
+    this.visible,
+  });
 
   final Widget child;
+
+  /// 本页签是否为当前落定页；null = 无门控（恒可见）
+  final ValueListenable<bool>? visible;
 
   @override
   State<TabKeepAlivePage> createState() => _TabKeepAlivePageState();
@@ -194,7 +225,13 @@ class _TabKeepAlivePageState extends State<TabKeepAlivePage>
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    return widget.child;
+    final visible = widget.visible;
+    if (visible == null) return widget.child;
+    return ValueListenableBuilder<bool>(
+      valueListenable: visible,
+      child: widget.child,
+      builder: (context, on, child) => TickerMode(enabled: on, child: child!),
+    );
   }
 }
 

@@ -389,6 +389,10 @@ class RenderLiquidBacking extends RenderBox {
       LayerHandle<BackdropFilterLayer>();
   final LayerHandle<BackdropFilterLayer> _shaderHandle =
       LayerHandle<BackdropFilterLayer>();
+  // 快照模式专用层（非 backdrop）：shader 转采整屏快照纹理，合成期
+  // 零 backdrop 物化
+  final LayerHandle<ImageFilterLayer> _snapShaderHandle =
+      LayerHandle<ImageFilterLayer>();
   final LayerHandle<ClipPathLayer> _clipHandle = LayerHandle<ClipPathLayer>();
 
   ui.ImageFilter? _cachedBlurFilter;
@@ -719,6 +723,19 @@ class RenderLiquidBacking extends RenderBox {
     // 入口走缓存帧裁剪，不进此路径
     final skipBlur = !_liveUseShader;
 
+    // 转场静默窗口的快照模式：整屏合成帧（chrome_glass_frame 静默沿抓取，
+    // 含上一稳态的玻璃外观与模糊背板）替代 live backdrop——转场期
+    // ImageFilter.shader 的 backdrop 采样在部分 Impeller 设备上失效（整段
+    // 色块），此前降级为纯 tint 平涂 =「转场掉玻璃效果」；快照模式下
+    // shader 改采静态纹理（uSnapOn=1，BiliPai 转场快照模糊同构），液态
+    // 折射照常输出、内容定格在切页前，合成期零 backdrop 依赖
+    final snapImage = skipBlur ? globalGlassSnapshot : null;
+    final snapshotMode = snapImage != null &&
+        !_solidOnly &&
+        globalGlassSnapshotDpr == _viewDpr &&
+        (iconSamplerPlaceholder != null ||
+            _dropletLens?.iconImage != null);
+
     final forceFresh = _freshBackdrop || globalIsDragging.value;
     final targetSigma = _blurSigma;
     _cachedBlurFilter = forceFresh
@@ -788,8 +805,12 @@ class RenderLiquidBacking extends RenderBox {
     final lensBand = (lens?.band ?? 0.0) * _viewDpr * boot;
     final lensRefract = (lens?.refract ?? 0.0) * _viewDpr * boot;
     final lensChroma = lens?.chroma ?? 0.0;
-    final BackdropFilterLayer? shaderLayer;
-    if (useShader) {
+    // 快照模式走非 backdrop 的 ImageFilterLayer：shader 不采样 backdrop
+    // （uSnapTex 全屏快照），合成期不再物化 backdrop 纹理——静默窗口
+    // 的逐实例 backdrop 采样成本同布归零；uImage 绑定 child 层内容但
+    // 快照分支不读它
+    final ContainerLayer? shaderLayer;
+    if (useShader || snapshotMode) {
       _shader
         // 全屏物理尺寸用真实视图 dpr（backdrop 纹理的真实分辨率）
         ..setFloat(0, screen.width * _viewDpr)
@@ -837,7 +858,10 @@ class RenderLiquidBacking extends RenderBox {
         ..setFloat(31, (lens?.iconSize.width ?? 0.0) * _viewDpr)
         ..setFloat(32, (lens?.iconSize.height ?? 0.0) * _viewDpr)
         // 槽 35 tint 动态反色：栏面壳走 uBackgroundColor 栏面 tint，恒关
-        ..setFloat(35, 0.0);
+        ..setFloat(35, 0.0)
+        // 槽 47 快照模式开关（转场静默窗口：uImage 改读采样器 3 的整屏
+        // 合成快照，见 xianyu_liquid.frag tapRGB 分支）
+        ..setFloat(47, snapshotMode ? 1.0 : 0.0);
       // 采样器 1 永久绑定：引擎 ValidateImageFilter 要求索引 ≥1 的采样器
       // 非 null（索引 0 由引擎绑 backdrop），纹理未捕获时绑 1×1 占位图；
       // uIconOn 只认真实图标纹理，占位图不会被采样
@@ -853,11 +877,28 @@ class RenderLiquidBacking extends RenderBox {
       if (pagePlaceholder != null) {
         _shader.setImageSampler(2, pagePlaceholder);
       }
-      shaderLayer = _shaderHandle.layer =
-          (_shaderHandle.layer ?? BackdropFilterLayer())
-            ..filter = ui.ImageFilter.shader(_shader);
+      // 采样器 3（整屏合成快照）：快照模式下的折射背板。所有已声明采样
+      // 器在两种模式下都必须非 null（引擎 ValidateImageFilter），快照
+      // 缺失时绑占位图（uSnapOn=0 不会采样）
+      final snapTex = snapshotMode ? snapImage : iconSamplerPlaceholder;
+      if (snapTex != null) {
+        _shader.setImageSampler(3, snapTex);
+      }
+      if (snapshotMode) {
+        // 快照模式：非 backdrop 的 ImageFilterLayer——shader 只读采样
+        // 器 3（整屏快照），合成期零 backdrop 物化；uImage（child 层）
+        // 不参与采样
+        _snapShaderHandle.layer = (_snapShaderHandle.layer ?? ImageFilterLayer())
+          ..imageFilter = ui.ImageFilter.shader(_shader);
+        shaderLayer = _snapShaderHandle.layer;
+      } else {
+        shaderLayer = _shaderHandle.layer =
+            (_shaderHandle.layer ?? BackdropFilterLayer())
+              ..filter = ui.ImageFilter.shader(_shader);
+      }
     } else {
       _shaderHandle.layer = null;
+      _snapShaderHandle.layer = null;
       shaderLayer = null;
     }
     _clipHandle.layer = context.pushClipPath(
@@ -880,9 +921,10 @@ class RenderLiquidBacking extends RenderBox {
           // 兜底面 tint：未验证实例全强度（shader 关闭，boot 不参与）；
           // 首烘渐显期以 (1-boot) 反向退场，与 shader 内 tint 接力使
           // 总 tint 恒定；已烘焙实例的非渐显态不画（与原行为一致）。
-          // 转场静默窗口 blur 层已摘除，全强度 tint 平涂补位
+          // 转场静默窗口：纯 tint 平涂补位；快照模式下 shader 已输出
+          // 玻璃面（底色混合在 shader 内），平涂归零——液态观感保持
           final flatTint = skipBlur
-              ? 1.0
+              ? (snapshotMode ? 0.0 : 1.0)
               : (_solidOnly ? 1.0 : (useShader ? 1.0 - boot : 0.0));
           if (flatTint > 0.001) {
             context.canvas.drawRect(
@@ -911,8 +953,11 @@ class RenderLiquidBacking extends RenderBox {
   void dispose() {
     _blurHandle.layer?.filter = ui.ImageFilter.blur(sigmaX: 0, sigmaY: 0);
     _shaderHandle.layer?.filter = ui.ImageFilter.blur(sigmaX: 0, sigmaY: 0);
+    _snapShaderHandle.layer?.imageFilter =
+        ui.ImageFilter.blur(sigmaX: 0, sigmaY: 0);
     _blurHandle.layer = null;
     _shaderHandle.layer = null;
+    _snapShaderHandle.layer = null;
     _clipHandle.layer = null;
     _cachedBlurFilter = null;
     super.dispose();
