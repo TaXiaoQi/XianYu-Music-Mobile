@@ -401,8 +401,12 @@ class _MiniPlayerOverlayState extends ConsumerState<MiniPlayerOverlay> {
     // chrome——对缩放后 chrome 的让位高度必须乘同一缩放因子，否则
     // 大/特大档下底栏实际占位大于预留，mini 条压进底栏/顶栏
     //（口径同 app.dart：跟随系统档乘系统字体缩放因子，固定档查表）
-    final settings = ref.watch(settingsProvider).valueOrNull;
-    final uiIndex = uiScaleIndexFor(settings, landscape);
+    // select 缩放档：常驻 overlay 不随无关设置 setter 重建
+    final uiIndex = ref.watch(
+      settingsProvider.select(
+        (s) => uiScaleIndexFor(s.valueOrNull, landscape),
+      ),
+    );
     final uiScale = uiIndex < 0
         ? MediaQuery.textScalerOf(context).scale(100) / 100
         : uiScaleOf(uiIndex);

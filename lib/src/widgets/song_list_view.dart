@@ -197,10 +197,12 @@ class _SongsListViewState extends ConsumerState<SongsListView> {
     }
     final batch = widget.batch;
     final single =
-        (ref.watch(settingsProvider).valueOrNull?.songClickAction ?? 'single') ==
-            'single';
+        (ref.watch(settingsProvider.select(
+              (s) => s.valueOrNull?.songClickAction,
+            )) ??
+            'single') ==
+        'single';
     final m = ListMetrics.ofRef(ref);
-    final favorites = ref.watch(favoritesProvider);
     final themeSlot = widget.themeSlot;
     final rowBackground =
         themeSlot == null ? null : themeTintOrNull(ref, themeSlot);
@@ -276,7 +278,6 @@ class _SongsListViewState extends ConsumerState<SongsListView> {
                 final scheme = Theme.of(rowContext).colorScheme;
                 // 搜索高亮时用富文本省略号；其余走跑马灯（收藏页同款）
                 final hasKw = (highlight ?? '').trim().isNotEmpty;
-                final isFav = favorites.contains(s.path);
                 final row = CoverRow(
                   background: rowBackground,
                   cover: Builder(
@@ -323,22 +324,32 @@ class _SongsListViewState extends ConsumerState<SongsListView> {
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      IconButton(
-                        icon: Icon(
-                          isFav ? Icons.favorite : Icons.favorite_border,
-                          size: 20,
-                          color: isFav
-                              ? scheme.primary
-                              : scheme.onSurfaceVariant,
-                        ),
-                        tooltip: tr('收藏'),
-                        padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints(
-                            minWidth: 28, minHeight: 28),
-                        visualDensity: VisualDensity.compact,
-                        onPressed: () => ref
-                            .read(favoritesProvider.notifier)
-                            .toggle(s.toQueueItem()),
+                      // 行级收藏态：只重建收藏状态翻转的这两行，其余行零重建
+                      Consumer(
+                        builder: (context, rowRef, _) {
+                          final isFav = rowRef.watch(
+                            favoritesProvider.select(
+                              (st) => st.entries.any((e) => e.path == s.path),
+                            ),
+                          );
+                          return IconButton(
+                            icon: Icon(
+                              isFav ? Icons.favorite : Icons.favorite_border,
+                              size: 20,
+                              color: isFav
+                                  ? scheme.primary
+                                  : scheme.onSurfaceVariant,
+                            ),
+                            tooltip: tr('收藏'),
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(
+                                minWidth: 28, minHeight: 28),
+                            visualDensity: VisualDensity.compact,
+                            onPressed: () => rowRef
+                                .read(favoritesProvider.notifier)
+                                .toggle(s.toQueueItem()),
+                          );
+                        },
                       ),
                       if (openActions != null)
                         IconButton(

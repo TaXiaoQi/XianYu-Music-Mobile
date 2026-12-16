@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -1558,32 +1559,59 @@ Future<Map<String, int>> readSettingsSectionTs() async {
   }
 }
 
+/// 分节打点防抖：每次设置变更都会打点（SettingsStore.update），高频变更
+/// （拖滑条/批量恢复）下逐次「读表-改-写表」×2 造成大量 prefs IO 且并发
+/// 调用存在读改写竞态。改为 pending 集合合并 + 250ms 尾随落账；同步流程
+/// 读账本前须先 [flushPendingSectionMarks]。
+final Map<String, int> _pendingCommonSectionMarks = {};
+final Map<String, int> _pendingPlatformSectionMarks = {};
+Timer? _sectionMarkFlushTimer;
+
 /// 记录分节本地变更（同一批 keys 共用同一时间戳）；keys 为空时不动账本。
 /// 公共字段（canonical 键）路由到公共层账本，其余写平台层账本。
-Future<void> markSettingsSectionsChanged(
+/// 实际落账由 [flushPendingSectionMarks] 合并执行（250ms 尾随防抖）。
+void markSettingsSectionsChanged(
   Iterable<String> keys, {
   int? at,
-}) async {
-  final valid = keys
-      .where((k) => k.isNotEmpty)
-      .toList();
-  if (valid.isEmpty) return;
+}) {
   final ts = at ?? DateTime.now().millisecondsSinceEpoch;
-  final commonKeys = valid.where(isCommonSettingKey).toList();
-  final platformKeys = valid.where((k) => !isCommonSettingKey(k)).toList();
-  if (commonKeys.isNotEmpty) {
-    final commonTable = Map<String, int>.from(await readCommonSectionTs());
-    for (final k in commonKeys) {
-      commonTable[k] = ts;
+  var scheduled = false;
+  for (final k in keys) {
+    if (k.isEmpty) continue;
+    if (isCommonSettingKey(k)) {
+      _pendingCommonSectionMarks[k] = ts;
+    } else {
+      _pendingPlatformSectionMarks[k] = ts;
     }
+    scheduled = true;
+  }
+  if (!scheduled) return;
+  _sectionMarkFlushTimer ??= Timer(const Duration(milliseconds: 250), () {
+    unawaited(flushPendingSectionMarks());
+  });
+}
+
+/// 把 pending 打点合并落账（同步流程读账本前调用；返回完成即账本最新）。
+Future<void> flushPendingSectionMarks() async {
+  _sectionMarkFlushTimer?.cancel();
+  _sectionMarkFlushTimer = null;
+  if (_pendingCommonSectionMarks.isEmpty &&
+      _pendingPlatformSectionMarks.isEmpty) {
+    return;
+  }
+  final common = Map<String, int>.from(_pendingCommonSectionMarks);
+  final platform = Map<String, int>.from(_pendingPlatformSectionMarks);
+  _pendingCommonSectionMarks.clear();
+  _pendingPlatformSectionMarks.clear();
+  if (common.isNotEmpty) {
+    final commonTable = Map<String, int>.from(await readCommonSectionTs());
+    commonTable.addAll(common);
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_commonSectionTsKey, jsonEncode(commonTable));
   }
-  if (platformKeys.isEmpty) return;
+  if (platform.isEmpty) return;
   final table = Map<String, int>.from(await readSettingsSectionTs());
-  for (final k in platformKeys) {
-    table[k] = ts;
-  }
+  table.addAll(platform);
   final prefs = await SharedPreferences.getInstance();
   await prefs.setString(_settingsSectionTsKey, jsonEncode(table));
 }

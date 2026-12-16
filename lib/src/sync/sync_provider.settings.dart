@@ -25,6 +25,8 @@ class SettingsSyncService {
   /// 云端较新字段落地本地，本端较新字段与云端缺失字段随合并视图上传。
   Future<void> _syncCommonSettings() async {
     final local = await _ref.read(settingsProvider.future);
+    // 防抖窗口内的打点先落账本再读，避免同步周期漏掉刚变更的分节
+    await flushPendingSectionMarks();
     final localTs = await readCommonSectionTs();
     final (snap, at, _) = await _api.downloadSettingsCrossPlatform();
     final now = DateTime.now().millisecondsSinceEpoch;
@@ -118,6 +120,7 @@ class SettingsSyncService {
       //    传入前先补齐 cloudTs）；
       // 2) 时间戳持平但内容有差异时整体重打点上传（下方流程保留）。
       final cloudAtMs = cloudAt?.millisecondsSinceEpoch ?? 0;
+      await flushPendingSectionMarks();
       final localTs = await readSettingsSectionTs();
       final localMap = settingsToSyncMap(local);
       final m = normalizeCloudSettingsMap(cloud);

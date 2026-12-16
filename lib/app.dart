@@ -458,23 +458,47 @@ class _XianYuAppState extends ConsumerState<XianYuApp> with WidgetsBindingObserv
   @override
   Widget build(BuildContext context) {
     final init = ref.watch(rustInitProvider);
-    final settings = ref.watch(settingsProvider).valueOrNull;
-    final accent = settings?.accentColor ?? 0xFFEC4141;
-    final themeMode = switch (settings?.themeMode ?? ThemeModePreference.system) {
+    // 根 widget 只 select 主题/启动相关的 8 个字段：其余 120+ 设置 setter
+    // （歌词字号、偏移、浮窗开关……）不再触发 MaterialApp 整树 rebuild
+    final (
+      accent: accent,
+      themeModePref: themeModePref,
+      predictiveBack: enablePredictiveBack,
+      cbActive: cbActive,
+      cbTextMode: cbTextModeRaw,
+      cbImagePath: cbImagePath,
+      language: language,
+      loaded: settingsLoaded,
+      appLockEnabled: lockEnabled,
+    ) = ref.watch(
+      settingsProvider.select((s) {
+        final v = s.valueOrNull;
+        final cb = v?.customBackground;
+        return (
+          accent: v?.accentColor ?? 0xFFEC4141,
+          themeModePref: v?.themeMode ?? ThemeModePreference.system,
+          predictiveBack: v?.enablePredictiveBack ?? false,
+          cbActive: cb?.active == true,
+          cbTextMode: cb?.textMode,
+          cbImagePath: cb?.imagePath ?? '',
+          language: v?.language ?? AppLanguage.system,
+          loaded: v != null,
+          appLockEnabled: v?.appLockEnabled ?? false,
+        );
+      }),
+    );
+    final themeMode = switch (themeModePref) {
       ThemeModePreference.light => ThemeMode.light,
       ThemeModePreference.dark => ThemeMode.dark,
       ThemeModePreference.system => ThemeMode.system,
     };
-    final cbActive = settings?.customBackground.active == true;
     final textMode = cbActive
-        ? (settings!.customBackground.textMode)
+        ? (cbTextModeRaw ?? WallpaperTextColor.follow)
         : WallpaperTextColor.follow;
-    _ensureThemes(accent, settings?.enablePredictiveBack ?? false, textMode);
+    _ensureThemes(accent, enablePredictiveBack, textMode);
     final ThemeData theme = _lightTheme!;
     final ThemeData darkTheme = _darkTheme!;
-    final cb = settings?.customBackground;
-    if (cb?.active == true) _precacheWallpaper(cb!.imagePath);
-    final language = settings?.language ?? AppLanguage.system;
+    if (cbActive && cbImagePath.isNotEmpty) _precacheWallpaper(cbImagePath);
     final locale = _localeFor(language);
     I18n.setMode(_i18nModeFor(language));
     // stretch 效果的 shader filter 层会让 Impeller 下的 backdrop 采样失效
@@ -494,9 +518,8 @@ class _XianYuAppState extends ConsumerState<XianYuApp> with WidgetsBindingObserv
       });
     }
     // 应用锁初始检查：设置加载完成后（含冷启动直接带锁进入）。
-    if (!_appLockInitialChecked) {
-      final lockEnabled = settings?.appLockEnabled ?? false;
-      if (settings != null) _appLockInitialChecked = true;
+    if (!_appLockInitialChecked && settingsLoaded) {
+      _appLockInitialChecked = true;
       if (lockEnabled) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           _maybeRequireAppLock();
@@ -539,7 +562,25 @@ class _XianYuAppState extends ConsumerState<XianYuApp> with WidgetsBindingObserv
                 final overlay = _flyingOverlayKey.currentState;
                 if (overlay != null) FlyingCover.instance.attach(overlay);
               });
-              final fontSize = settings?.fontSize ?? AppFontSize.system;
+              // 字号/缩放相关仅 4 字段经 Consumer select：其余设置 setter
+              // 不再经此 builder 重建整个路由子树
+              return Consumer(builder: (context, ref, _) {
+                final (
+                  fontSize: fontSize,
+                  uiScaleUnified: uiScaleUnified,
+                  uiScaleIndex: uiScaleIndex,
+                  uiScaleIndexLandscape: uiScaleIndexLandscape,
+                ) = ref.watch(
+                  settingsProvider.select((s) {
+                    final v = s.valueOrNull;
+                    return (
+                      fontSize: v?.fontSize ?? AppFontSize.system,
+                      uiScaleUnified: v?.uiScaleUnified ?? true,
+                      uiScaleIndex: v?.uiScaleIndex ?? 1,
+                      uiScaleIndexLandscape: v?.uiScaleIndexLandscape ?? 1,
+                    );
+                  }),
+                );
               final textScaler = fontSize.followsSystem
                   ? MediaQuery.textScalerOf(context)
                   : TextScaler.linear(fontSize.scale);
@@ -556,18 +597,23 @@ class _XianYuAppState extends ConsumerState<XianYuApp> with WidgetsBindingObserv
               // 壁纸与迷你条/水滴等系统 chrome 不参与缩放
               // 样式大小档位：统一开关关闭时横屏走独立档；-1 跟随系统
               //（整套 UI 直接乘系统缩放因子，固定档按索引查表）
-              final uiIndex = uiScaleIndexFor(
-                settings,
-                baseMq.orientation == Orientation.landscape,
+              final uiIndex = uiScaleIndexForFields(
+                loaded: settingsLoaded,
+                unified: uiScaleUnified,
+                index: uiScaleIndex,
+                landscapeIndex: uiScaleIndexLandscape,
+                landscape: baseMq.orientation == Orientation.landscape,
               );
               // 「跟随系统」档直接乘系统字体缩放因子；固定档走静态校
               // 正表（kUiScaleValues 已并入系统默认档 0.9 观感校正），
               // 无运行时变量
               final uiScale =
                   uiIndex < 0 ? systemScale : uiScaleOf(uiIndex);
-              Widget routeChild = MediaQuery(
-                data: baseMq.copyWith(textScaler: textScaler),
-                child: child!,
+              Widget routeChild = ZoomOriginRecorder(
+                child: MediaQuery(
+                  data: baseMq.copyWith(textScaler: textScaler),
+                  child: child!,
+                ),
               );
               if (uiScale != 1.0) {
                 routeChild = FittedBox(
@@ -844,6 +890,7 @@ class _XianYuAppState extends ConsumerState<XianYuApp> with WidgetsBindingObserv
                 ),
                 ),
               );
+              });
             },
           );
   }

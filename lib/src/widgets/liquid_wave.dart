@@ -8,6 +8,7 @@ import '../core/application_logger.dart';
 import 'package:liquid_droplet_glass/liquid_droplet_glass.dart'
     show DropletAmbience;
 import 'blur_budget.dart';
+import 'chrome_glass_frame.dart' show captureRegionSync;
 
 final ValueNotifier<double> globalScrollOffset = ValueNotifier<double>(0);
 
@@ -63,6 +64,10 @@ class _LiquidWaveState extends State<LiquidWave> {
   ui.Image? _bg;
   bool _capturing = false;
 
+  /// 滚动抓帧节流：滚动通知逐帧到达，50ms 步进（对齐 chrome 抓帧口径）
+  static const _captureInterval = Duration(milliseconds: 50);
+  DateTime? _lastCaptureAt;
+
   static final _repaintKey = GlobalKey();
 
   @override
@@ -94,18 +99,31 @@ class _LiquidWaveState extends State<LiquidWave> {
 
   void _onGlobalScroll() {
     if (!widget.enabled) return;
-    _capture();
+    final now = DateTime.now();
+    final last = _lastCaptureAt;
+    if (last != null && now.difference(last) < _captureInterval) return;
+    _lastCaptureAt = now;
+    // 帧外光栅（captureRegionSync 直接操作 layer 树）必须在帧回调里做，
+    // 避免与正在构建的帧竞态
+    WidgetsBinding.instance.addPostFrameCallback((_) => _capture());
   }
 
-  Future<void> _capture() async {
+  /// 无读回抓帧：captureRegionSync 走 SceneBuilder 直产 GPU 常驻纹理
+  /// （GPU→CPU 读回型 toImage 每次滚动帧读回整屏，代价高一个数量级）
+  void _capture() {
     if (_capturing || !mounted) return;
     final renderObject = _repaintKey.currentContext?.findRenderObject();
-    if (renderObject is! RenderRepaintBoundary) return;
+    if (renderObject is! RenderRepaintBoundary || !renderObject.attached) {
+      return;
+    }
     _capturing = true;
     try {
       final dpr = MediaQuery.of(context).devicePixelRatio;
-      final image = await renderObject.toImage(pixelRatio: dpr);
-      if (!mounted) return;
+      final image = captureRegionSync(renderObject, dpr);
+      if (image == null || !mounted) {
+        image?.dispose();
+        return;
+      }
       setState(() {
         // 旧图延迟两帧释放：paint 已把它编进上一帧 scene，光栅线程
         // （GPU 背压时可落后 UI 线程 1-2 帧）可能还在用；同步 dispose

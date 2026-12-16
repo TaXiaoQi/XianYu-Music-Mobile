@@ -249,6 +249,10 @@ class _XianyuGlassState extends State<XianyuGlass>
 
   late final AnimationController _ripple;
 
+  /// 静置实时态 ripple 重绘节流：8s 慢波按 15Hz 采样（见 _onRippleTick）
+  DateTime _lastRipplePaint = DateTime.fromMillisecondsSinceEpoch(0);
+  static const _ripplePaintInterval = Duration(milliseconds: 66);
+
   @override
   void initState() {
     super.initState();
@@ -475,6 +479,13 @@ class _XianyuGlassState extends State<XianyuGlass>
     // markNeedsPaint 是纯开销（与 backing._onScrollTick 同口径跳过）；
     // 滚动结束 fade 交叉淡回实时渲染后波动照常恢复（_fade < 1 放行）
     if (_frozenIsChromeFrame && _fade.value > 0.999) return;
+    // 静置实时态降频：ripple 周期 8s 的慢波按 15Hz 采样（120 步/周期，
+    // 慢波在 66ms 步进下肉眼无颗粒），每帧 markNeedsPaint→双层 backdrop
+    // 重采样降为 ~1/4。控制器保持原速运行，相位连续，恢复交互帧率时
+    // uiTime 无跳变
+    final now = DateTime.now();
+    if (now.difference(_lastRipplePaint) < _ripplePaintInterval) return;
+    _lastRipplePaint = now;
     final ro = _backingKey.currentContext?.findRenderObject();
     if (ro is RenderLiquidBacking) {
       ro.uiTime = _ripple.value * 8.0;

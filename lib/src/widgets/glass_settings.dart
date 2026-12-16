@@ -18,9 +18,17 @@ FrostedGlassLevel frostedGlassLevelSetting(WidgetRef ref) => ref.watch(
 /// 判定；shell chrome/根层 overlay 拿不到 pageId，由 [themeWallpaperAnyProvider]
 /// 回落全局口径——主题壁纸模式下顶栏/底栏/mini 条与用户壁纸模式同轨
 /// 走组件色块，不再落实底白（设置二级页上下白条根因）。
+///
+/// 收敛为单 provider：页面壁纸态只读一次（此前每次调用各 watch 两个
+/// 上游，16 个调用点=32 条依赖边），布尔语义与原实现完全一致。
+final wallpaperGlassActiveProvider = Provider<bool>(
+  (ref) =>
+      ref.watch(pageWallpaperActiveProvider) ||
+      ref.watch(themeWallpaperAnyProvider),
+);
+
 bool wallpaperGlassActive(WidgetRef ref) =>
-    ref.watch(pageWallpaperActiveProvider) ||
-    ref.watch(themeWallpaperAnyProvider);
+    ref.watch(wallpaperGlassActiveProvider);
 
 /// 材质是否实际在渲染：毛玻璃或液态玻璃任一开启且未开性能优先。
 /// 离屏缓存（路由快照/chrome 缓存帧/液态预烘焙）与渲显分离（0.01 保底
@@ -449,16 +457,23 @@ Widget pseudoLiquidSurface({
       : Colors.white.withValues(alpha: 0.5);
   final fill = (budget == null || solid || wallpaper) ? bg : surfaceFillWithBudget(bg, budget);
   final scale = frostedScale ?? frostedBlurScaleOf(FrostedGlassLevel.light);
+  // 性能优先档：壁纸毛玻璃导航面此前绕过 lowPerf 口径（唯一漏网），
+  // 顶/底栏仍全 sigma backdrop 采样——性能档契约本就是重特效退色块，
+  // 补齐判定（标准/自动档不进此分支，观感零变化）
+  final lowPerf = ref.watch(settingsProvider.select(
+      (s) => performancePriority(s.valueOrNull ?? const AppSettings())));
   // 转场期间路由内容已由 RouteStaticSnapshot 冻结为快照，
   // 玻璃保持全量模糊即可呈现「最后一帧」的静止观感
-  final sigma = wallpaperNav
-      ? navSurfaceBlurSigma(ref)
-      : wallTransparent
-          ? wallpaperGlassSigma(context)
-          : (budget == null
-              ? 8.0 * scale
-              : surfaceBlurSigma(
-                  base: 8 * scale, budget: budget, type: surfaceType));
+  final sigma = lowPerf
+      ? 0.0
+      : wallpaperNav
+          ? navSurfaceBlurSigma(ref)
+          : wallTransparent
+              ? wallpaperGlassSigma(context)
+              : (budget == null
+                  ? 8.0 * scale
+                  : surfaceBlurSigma(
+                      base: 8 * scale, budget: budget, type: surfaceType));
   final surface = Container(
     decoration: BoxDecoration(
       color: fill,

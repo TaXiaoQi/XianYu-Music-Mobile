@@ -51,17 +51,17 @@ class _PredictiveBackTabContainerState
 
   /// 显示序的分支索引（导航栏管理排序过滤 optIn 未开启页签后的结果）。
   /// PageView/返回手势的页位置都是显示序，goBranch 前经此换算。
-  /// build 期传 watch 到的 settings，排序变化即时重排。
+  /// build 期传 select 到的两字段，排序变化即时重排。
   /// id→分支映射取 navItemsById 单一数据源，新增分支自动跟随
-  List<int> _computeDisplayedBranches(dynamic settings) {
-    final showPlugins = settings?.navShowPlugins ?? false;
-    final order = settings?.navOrderPortrait ?? kDefaultNavOrder;
+  List<int> _computeDisplayedBranchesFrom((bool, List<String>?) fields) {
+    final (showPlugins, order) = fields;
+    final effectiveOrder = order ?? kDefaultNavOrder;
     final byBranch = <int, Widget>{
       for (var i = 0; i < widget.children.length; i++)
         widget.branchIndices[i]: widget.children[i],
     };
     final out = <int>[];
-    for (final id in order) {
+    for (final id in effectiveOrder) {
       final item = navItemsById[id];
       if (item == null || !byBranch.containsKey(item.branchIndex)) continue;
       if (item.optIn && !showPlugins) continue;
@@ -171,8 +171,17 @@ class _PredictiveBackTabContainerState
       );
     }
     // 竖屏：按导航栏管理排序重排 children（带 key 保证 keepalive 状态跟随分支）
-    _dispBranches = _computeDisplayedBranches(
-        ref.watch(settingsProvider).valueOrNull);
+    // select 两字段：任一无关设置 setter 不再触发分支重排
+    _dispBranches = _computeDisplayedBranchesFrom(
+      ref.watch(
+        settingsProvider.select(
+          (s) => (
+            s.valueOrNull?.navShowPlugins ?? false,
+            s.valueOrNull?.navOrderPortrait,
+          ),
+        ),
+      ),
+    );
     final dispChildren = [
       for (final bi in _dispBranches)
         widget.children[widget.branchIndices.indexOf(bi)],

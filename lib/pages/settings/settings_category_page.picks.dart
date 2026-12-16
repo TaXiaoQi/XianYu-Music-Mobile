@@ -42,6 +42,7 @@ extension _SettingsCategoryPagePicks on _SettingsCategoryPageState {
       options:   [
         ModernChoiceOption(label: tr('覆盖'), value: PageTransitionStyle.cover, icon: Icons.layers_outlined),
         ModernChoiceOption(label: tr('平滑'), value: PageTransitionStyle.smooth, icon: Icons.sort_outlined),
+        ModernChoiceOption(label: tr('缩放'), value: PageTransitionStyle.zoom, icon: Icons.open_in_full_outlined),
       ],
       currentValue: cur,
     );

@@ -40,11 +40,25 @@ String _initialOf(String text) {
 
 int _groupRank(String letter) => letter == '#' ? 27 : letter.codeUnitAt(0) - 0x41;
 
+/// 首字母结果缓存：PinyinHelper 查询是分组重算的最重一步（O(n) 次/build），
+/// 曲名首词高度重复，按字段原值缓存后任意触发源的重算只剩 Map 查找。
+/// 上限防泄漏：曲库全量更换时整体清空重来。
+final Map<String, String> _kInitialCache = <String, String>{};
+
+String _initialOfCached(String raw) {
+  final hit = _kInitialCache[raw];
+  if (hit != null) return hit;
+  final letter = _initialOf(raw);
+  if (_kInitialCache.length > 8192) _kInitialCache.clear();
+  _kInitialCache[raw] = letter;
+  return letter;
+}
+
 List<_IndexGroup> _buildGroups(List<Song> songs, String Function(Song) field) {
   final entries = <_IndexGroup>[];
   final idx = <String, int>{};
   for (var i = 0; i < songs.length; i++) {
-    final letter = _initialOf(field(songs[i]));
+    final letter = _initialOfCached(field(songs[i]));
     final j = idx[letter];
     if (j == null) {
       idx[letter] = entries.length;
