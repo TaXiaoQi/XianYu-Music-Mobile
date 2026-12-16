@@ -488,8 +488,12 @@ class _XianyuGlassState extends State<XianyuGlass>
     _lastRipplePaint = now;
     final ro = _backingKey.currentContext?.findRenderObject();
     if (ro is RenderLiquidBacking) {
+      // 相位照常推进（回屏无跳变）；markNeedsPaint 仅对可见实例生效——
+      // keepAlive 页签的 offstage 实例（PageView 缓存页）不被绘制却仍
+      // 逐 tick 请求重绘，访问页签越多隐藏 backdrop 重采样越多，主页
+      // 左右滑动「越滑越卡」的累积源。回屏首帧 paint 即恢复波动驱动
       ro.uiTime = _ripple.value * 8.0;
-      ro.markNeedsPaint();
+      if (ro.recentlyPainted) ro.markNeedsPaint();
     }
   }
 

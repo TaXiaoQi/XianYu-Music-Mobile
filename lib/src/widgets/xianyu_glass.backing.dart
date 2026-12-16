@@ -478,12 +478,28 @@ class RenderLiquidBacking extends RenderBox {
     if (_frozen != null && _frozenIsChromeFrame && _fadeBlend >= 0.999) {
       return;
     }
+    // offstage 实例（keepAlive 页签缓存页）不驱动重绘：滚动信号全局广播，
+    // 隐藏页实例逐帧 markNeedsPaint 是滑动窗口累积型开销（同 ripple tick
+    // 的 recentlyPainted 门控口径）
+    if (!recentlyPainted) return;
     markNeedsPaint();
   }
+
+  /// 最近一次真实 paint 时刻：ripple tick 以此判定实例可见性——keepAlive
+  /// 页签的 offstage 实例（PageView 缓存页）attached 但不被绘制，若仍
+  /// 逐 tick markNeedsPaint，访问页签越多隐藏重采样实例越多的累积型卡顿
+  /// （主页左右滑动越滑越卡根因）。paint 是可见性的地面真值。
+  DateTime _lastPaintAt = DateTime.fromMillisecondsSinceEpoch(0);
+
+  /// 400ms 内未被绘制视为不可见（66ms ripple 步进下 = 连续 6 个 tick 无
+  /// 重绘；可见实例每帧都被 paint，不会误伤）
+  bool get recentlyPainted =>
+      DateTime.now().difference(_lastPaintAt) < const Duration(milliseconds: 400);
 
   @override
   void paint(PaintingContext context, Offset offset) {
     if (size.isEmpty) return;
+    _lastPaintAt = DateTime.now();
     final frozen = _frozen;
     final fade = _fadeBlend;
     // 转场降级窗口（_liveUseShader=false）：shader 采样失效，但 chrome
