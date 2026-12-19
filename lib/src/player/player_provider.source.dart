@@ -365,6 +365,9 @@ extension PlayerNotifierSourceSwitch on PlayerNotifier {
         prefSource != curKey &&
         kOnlineSources.any((s) => s.id == prefSource);
 
+    // 占位歌可能已经写回 current，若所有候选都失败需要回滚到原歌，
+    // 否则 UI 会停在「假已暂停」的占位歌上
+    String? lastCandidatePath;
     while (true) {
       final wasPreferredProbe = preferredProbe;
       preferredProbe = false;
@@ -433,6 +436,7 @@ extension PlayerNotifierSourceSwitch on PlayerNotifier {
         error: null,
       );
       expectPath = newItem.path;
+      lastCandidatePath = newItem.path;
       _syncToSystemMediaSession();
       try {
         state = state.copyWith(resolving: false);
@@ -457,6 +461,17 @@ extension PlayerNotifierSourceSwitch on PlayerNotifier {
     }
     // 兄弟插件与落雪换源均无果：最后用「歌名+歌手」重搜全部可用插件，
     // 兜底「插件 A 挂掉、新装跨平台插件 B」的收藏/歌单场景
+    // 所有候选都失败且 current 已被占位歌替换：先回滚到原歌，
+    // 让后续的全量重搜兜底还有机会命中原歌
+    if (lastCandidatePath != null && state.current?.path == lastCandidatePath) {
+      state = state.copyWith(
+        current: item,
+        isPlaying: false,
+        resolving: false,
+        error: null,
+      );
+      _syncToSystemMediaSession();
+    }
     if (await _reSearchOnlineSource(item)) return true;
     return false;
   }

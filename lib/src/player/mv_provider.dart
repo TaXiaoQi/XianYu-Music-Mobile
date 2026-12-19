@@ -249,6 +249,11 @@ class MvNotifier extends StateNotifier<MvState> {
       if (playing) return;
       if (!state.requested || !state.ready) return;
       final pn = _ref.read(playerProvider.notifier);
+      if (pn.lastPauseOrigin == 'audioInterruption' ||
+          pn.lastPauseOrigin == 'becomingNoisy' ||
+          pn.lastPauseOrigin == 'queueEnded') {
+        return;
+      }
       if (DateTime.now().difference(pn.lastUserPauseAt).inMilliseconds < 1500) {
         return;
       }
