@@ -55,6 +55,18 @@ $asciiBase = if ($env:XIANYU_ASCII_TOOLS) {
 } else {
     Join-Path (Join-Path (Split-Path -Parent $realSource) '.tools') 'ascii-env'
 }
+# Windows 中文用户名下 TEMP 含非 ASCII：MSVC link.exe / cargo-expand 写临时文件会
+# 报拒绝访问（os error 5）或 LNK1104；仅覆盖下方两个子进程的 TEMP/TMP，不污染
+# 当前 shell（ProcessStartInfo 显式注入，其余子进程经其继承）。
+$asciiTmpOverride = $null
+if ("$env:TEMP$env:TMP" -match '[^\x00-\x7F]') {
+    $asciiTmp = Join-Path $asciiBase 'tmp'
+    if ($asciiTmp -match '[^\x00-\x7F]') {
+        $asciiTmp = Join-Path $env:PUBLIC 'XianyuMusic\tmp'
+    }
+    New-Item -ItemType Directory -Force -Path $asciiTmp | Out-Null
+    $asciiTmpOverride = $asciiTmp
+}
 $asciiNdk   = Join-Path $asciiBase 'ndk-copy'
 $asciiRustc = Join-Path $asciiBase 'rust-tc-real\bin\rustc.exe'
 $env:ANDROID_HOME     = "$env:LOCALAPPDATA\Android\Sdk"
@@ -97,6 +109,11 @@ if ($needCodegen) {
         $pInfo.RedirectStandardOutput = $true
         $pInfo.RedirectStandardError = $true
         $pInfo.CreateNoWindow = $true
+        # Windows 中文用户名 TEMP 问题的子进程覆盖（见 asciiTmpOverride 说明）。
+        if ($asciiTmpOverride) {
+            $pInfo.EnvironmentVariables["TEMP"] = $asciiTmpOverride
+            $pInfo.EnvironmentVariables["TMP"]  = $asciiTmpOverride
+        }
         # rquickjs-sys 0.12+ 的 bindgen 需要 libclang：机器装有 LLVM 时自动注入路径
         # （Gradle daemon 不继承新装软件的 PATH 变更，须显式传入）。
         $llvmBin = "C:\Program Files\LLVM\bin"
@@ -167,6 +184,11 @@ if ($needSo) {
         $live = ($env:XIANMU_RUST_LIVE -eq "1")
         $pInfo.RedirectStandardOutput = (-not $live)
         $pInfo.RedirectStandardError = (-not $live)
+        # Windows 中文用户名 TEMP 问题的子进程覆盖（见 asciiTmpOverride 说明）。
+        if ($asciiTmpOverride) {
+            $pInfo.EnvironmentVariables["TEMP"] = $asciiTmpOverride
+            $pInfo.EnvironmentVariables["TMP"]  = $asciiTmpOverride
+        }
         # rquickjs-sys 0.12+ 的 bindgen 需要 libclang：机器装有 LLVM 时自动注入路径
         # （Gradle daemon 不继承新装软件的 PATH 变更，须显式传入）。
         $llvmBin = "C:\Program Files\LLVM\bin"

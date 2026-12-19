@@ -25,7 +25,8 @@ Gradle 的 `preBuild` 前会执行 `scripts/gradle-rust-hook.ps1`，按 Rust 源
 - 编译输出记录于 `build/rust-hook.log`，失败时自动打印尾部
 - 环境变量 `XIANMU_SKIP_RUST=1` 可临时跳过钩子
 - Rust 改动不会热重载，重编后需 `R` 热重启或重新 Run
-- Windows 中文用户名路径会导致 NDK 链接失败；钩子已自动使用 ASCII 工具链拷贝（`D:\XianYu-Music\.tools\ascii-env\`）
+- Windows 中文用户名路径会导致 NDK 链接失败；钩子已自动使用 ASCII 工具链拷贝（`D:\XianYu-Music\.tools\ascii-env\`）。
+- TEMP 含非 ASCII 时（如中文用户名的默认临时目录），钩子会自动把构建期间的 `TEMP`/`TMP` 切到 ASCII 目录，避免 `cargo expand` / `link.exe` 写临时文件报拒绝访问或 LNK1104
 
 ## 步骤 1：打开项目并装插件
 
