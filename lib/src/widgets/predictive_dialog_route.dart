@@ -93,12 +93,7 @@ class PredictiveBackDialogRoute<T> extends PageRoute<T> {
             PredictiveBackEvent? startBackEvent,
             PredictiveBackEvent? currentBackEvent,
           ) {
-            final curved = CurvedAnimation(
-              parent: animation,
-              curve: Curves.easeOutCubic,
-              reverseCurve: Curves.easeInCubic,
-            );
-            return FadeTransition(opacity: curved, child: child);
+            return _CachedCurvedFade(animation: animation, child: child);
           },
     );
   }
@@ -118,6 +113,54 @@ Future<T?> showPredictiveDialog<T>({
       closableByBack: closableByBack,
     ),
   );
+}
+
+class _CachedCurvedFade extends StatefulWidget {
+  const _CachedCurvedFade({required this.animation, required this.child});
+
+  final Animation<double> animation;
+  final Widget child;
+
+  @override
+  State<_CachedCurvedFade> createState() => _CachedCurvedFadeState();
+}
+
+class _CachedCurvedFadeState extends State<_CachedCurvedFade> {
+  late CurvedAnimation _curved;
+
+  @override
+  void initState() {
+    super.initState();
+    _curved = CurvedAnimation(
+      parent: widget.animation,
+      curve: Curves.easeOutCubic,
+      reverseCurve: Curves.easeInCubic,
+    );
+  }
+
+  @override
+  void didUpdateWidget(_CachedCurvedFade old) {
+    super.didUpdateWidget(old);
+    if (old.animation != widget.animation) {
+      _curved.dispose();
+      _curved = CurvedAnimation(
+        parent: widget.animation,
+        curve: Curves.easeOutCubic,
+        reverseCurve: Curves.easeInCubic,
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    _curved.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FadeTransition(opacity: _curved, child: widget.child);
+  }
 }
 
 class DialogKeyboardLift extends StatefulWidget {
