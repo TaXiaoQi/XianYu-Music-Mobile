@@ -879,7 +879,7 @@ class _MiniPlayerBarState extends ConsumerState<MiniPlayerBar>
     final frame = chromeGlassFrame.value;
     final frameRegion = frame?.region;
     if (frame == null ||
-        frame.image.debugDisposed ||
+        !imageAlive(frame.image) ||
         (frameRegion != null && frameRegion.isEmpty)) {
       // 帧失效（换页签清帧/尚未抓到）：旧条带是上一稳态内容，宁缺勿错，
       // 清空走实时/兜底路径，待新帧到达再恢复

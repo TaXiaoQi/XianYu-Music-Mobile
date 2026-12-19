@@ -1,5 +1,14 @@
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart' show kDebugMode;
+
+/// 释放安全的纹理存活判定：[ui.Image.debugDisposed] 仅在 asserts 开启时
+/// 可用，release/profile 下调用会抛
+/// `StateError('Image.debugDisposed is only available when asserts are enabled.')`。
+/// 采样器绑定守卫须走本函数：仅 debug 校验已释放，其余模式直接按非空判活。
+bool imageAlive(ui.Image? image) =>
+    image != null && (!kDebugMode || !image.debugDisposed);
+
 /// 幂等释放 [ui.Image]。
 ///
 /// dart:ui 的 Image.dispose() 在二次调用时抛
