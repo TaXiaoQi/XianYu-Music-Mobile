@@ -385,7 +385,13 @@ class _AppShellState extends ConsumerState<AppShell> {
       final stale = chromeGlassFrame.value;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         chromeGlassFrame.value = null;
-        if (stale != null) disposeImageSafe(stale.image);
+        if (stale != null) {
+          // 两帧延迟释放（与 chrome_glass_frame 刷新、路由抓帧同口径）：
+          // 当前帧已提交的旧帧绘制与 GPU 背压下的光栅线程都可能还持有旧图
+          WidgetsBinding.instance.addPostFrameCallback(
+            (_) => disposeImageSafe(stale.image),
+          );
+        }
       });
       schedule(const Duration(milliseconds: 300));
     }
