@@ -141,6 +141,7 @@ class _CloudBrowserPageState extends ConsumerState<CloudBrowserPage> {
         cursor: more ? _cursor : null,
       );
       if (!mounted || _stack.isEmpty || _stack.last.path != path) return;
+      if (!more) _downloadCheckFuts.clear();
       setState(() {
         _files = more ? [..._files, ...r.files] : r.files;
         _cursor = r.nextCursor;
@@ -212,6 +213,17 @@ class _CloudBrowserPageState extends ConsumerState<CloudBrowserPage> {
       }
     }
     return null;
+  }
+
+  // 每个 path 只发一次下载状态检查，避免 rebuild 时 FutureBuilder 反复
+  // 发起磁盘 IO 导致“已下载 ✓”图标闪烁
+  final Map<String, Future<bool>> _downloadCheckFuts = {};
+
+  Future<bool> _downloadCheckFuture(String path) {
+    return _downloadCheckFuts.putIfAbsent(
+      path,
+      () => ref.read(downloadProvider.notifier).isAlreadyDownloaded(path),
+    );
   }
 
   Future<void> _download(CloudFile f) async {
@@ -453,9 +465,7 @@ class _CloudBrowserPageState extends ConsumerState<CloudBrowserPage> {
                 ),
           trailing: !f.isDir && f.isAudio
               ? FutureBuilder<bool>(
-                  future: ref
-                      .read(downloadProvider.notifier)
-                      .isAlreadyDownloaded(_contextFor(f)!.path),
+                  future: _downloadCheckFuture(_contextFor(f)!.path),
                   initialData: false,
                   builder: (context, snap) => snap.data == true
                       ? Icon(
