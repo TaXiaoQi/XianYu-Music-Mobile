@@ -479,7 +479,12 @@ extension _TrackTabActions on _TrackTabState {
       _searchedHash = hash;
       _loading = q.isNotEmpty;
       _searchError = '';
-      if (q.isEmpty) _results = const [];
+      // 换关键词/换源的新搜索发起时立即清掉上一轮结果，避免旧关键词/旧源
+      // 的结果在新搜索期间被误点播或误显示「已加载全部」
+      if (q.isNotEmpty) {
+        _results = const [];
+        _paths = const [];
+      }
     });
     if (q.isEmpty) return;
 

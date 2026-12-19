@@ -70,6 +70,9 @@ class _AllSongsTabState extends ConsumerState<_AllSongsTab> {
     // 彻底删除不可撤销，不给撤销入口（避免误导）；其余两档给 Snackbar 撤销
     if (outcome.mode == SongRemovalMode.deleteFile) return;
     final messenger = ScaffoldMessenger.maybeOf(context);
+    // Snackbar 可能比页面活得久（切页/横屏面板关闭后仍可点撤销），
+    // 这里提前抓容器，撤销时不再依赖可能已销毁的 WidgetRef
+    final container = ProviderScope.containerOf(context, listen: false);
     messenger?.clearSnackBars();
     messenger?.showSnackBar(
       SnackBar(
@@ -77,7 +80,7 @@ class _AllSongsTabState extends ConsumerState<_AllSongsTab> {
         action: SnackBarAction(
           label: tr('撤销'),
           onPressed: () {
-            ref.read(songRemovalProvider).undo(outcome);
+            container.read(songRemovalProvider).undo(outcome);
           },
         ),
       ),

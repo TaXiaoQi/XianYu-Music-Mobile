@@ -174,6 +174,8 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
 
   @override
   void dispose() {
+    _chromeHideTimer?.cancel();
+    _chromeHideTimer = null;
     final listener = _lyricsKeepAwakeListener;
     if (listener != null) {
       PredictiveCoverReturn.instance.lyricsActive.removeListener(listener);

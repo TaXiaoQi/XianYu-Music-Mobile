@@ -85,10 +85,19 @@ class _CloudQrcodeLoginPageState extends ConsumerState<CloudQrcodeLoginPage> {
       if (account == null || !mounted) return;
       _timer?.cancel();
       setState(() => _saving = true);
-      await CloudCredentialsStore.instance.saveAccount(account);
-      if (!mounted) return;
-      showXianYuToast(context, tr('绑定成功'));
-      context.pop();
+      try {
+        await CloudCredentialsStore.instance.saveAccount(account);
+        if (!mounted) return;
+        showXianYuToast(context, tr('绑定成功'));
+        context.pop();
+      } catch (e) {
+        // 保存凭据失败（本地存储异常等）不能让「正在绑定」遮罩卡死，
+        // 也不能让轮询彻底停摆：复位遮罩并恢复同会话轮询
+        AppLog.warn('cloud', '${_provider.id} 绑定凭据保存失败: $e');
+        if (!mounted) return;
+        setState(() => _saving = false);
+        _timer = Timer.periodic(const Duration(seconds: 2), (_) => _poll());
+      }
     } on CloudException catch (e) {
       _timer?.cancel();
       if (!mounted) return;

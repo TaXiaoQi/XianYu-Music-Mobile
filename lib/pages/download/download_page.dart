@@ -244,7 +244,7 @@ class _DownloadList extends ConsumerWidget {
           for (final t in finished)
             _FinishedTaskTile(
               task: t,
-              onDismiss: () => notifier.clearFinishedTasks(),
+              onDismiss: () => notifier.removeTask(t.songPath),
             ),
           const Divider(height: 24),
         ],

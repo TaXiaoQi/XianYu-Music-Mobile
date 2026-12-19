@@ -354,6 +354,14 @@ class _PredictiveBackGestureDetectorState extends State<PredictiveBackGestureDet
     _liveDetectors.remove(this);
     if (_syntheticOwner == this) _syntheticOwner = null;
     WidgetsBinding.instance.removeObserver(this);
+    // 手势中（start/update）被程序式 pop/redirect 等卸载时，全局手势门控
+    // 若停在 true 会让后续被覆盖页持续走「手势激活」分支，转场编排失效。
+    // dispose 可能发生在 finalizeTree 锁定窗口，先记录再帧末复位
+    if (_phase != PredictiveBackPhase.idle) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        predictiveBackGestureActive.value = false;
+      });
+    }
     super.dispose();
   }
 

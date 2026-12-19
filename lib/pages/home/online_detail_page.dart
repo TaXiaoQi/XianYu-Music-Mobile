@@ -123,6 +123,9 @@ class _OnlineDetailPageState extends ConsumerState<OnlineDetailPage>
   }
 
   Future<void> _init() async {
+    // 任何 await 之后都可能组件已卸载，这里提前抓容器，后续读 provider
+    // 统一走容器，避免 ref 在 dispose 后抛错
+    final container = ProviderScope.containerOf(context, listen: false);
     // 缓存优先（不依赖引擎/网络）：收藏歌单先展示上次结果再后台刷新
     if (widget.args.type == OnlineDetailType.playlist) {
       _cacheKey = SheetCache.keyFor(
@@ -139,8 +142,8 @@ class _OnlineDetailPageState extends ConsumerState<OnlineDetailPage>
         });
       }
     }
-    final engine = await ref.read(pluginEngineProvider.future);
-    final sources = ref.read(pluginManagerProvider).sources;
+    final engine = await container.read(pluginEngineProvider.future);
+    final sources = container.read(pluginManagerProvider).sources;
     var source = sources.where((s) => s.id == widget.args.pluginId).toList();
     // 收藏歌单绑定的插件可能已被删除/换 id；LX host 取数只依赖 lxKey，
     // 回退到任一启用的同源 LX 插件

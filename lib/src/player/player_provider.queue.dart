@@ -202,9 +202,13 @@ extension PlayerNotifierQueue on PlayerNotifier {
   int _randomPrevIndex() {
     if (_shuffleHistory.isNotEmpty) {
       final path = _shuffleHistory.removeLast();
-      if (state.current != null) _shuffleFuture.add(state.current!.path);
       final i = state.queue.indexWhere((q) => q.path == path);
-      if (i >= 0) return i;
+      if (i >= 0) {
+        if (state.current != null) _shuffleFuture.add(state.current!.path);
+        return i;
+      }
+      // 历史项对应的歌曲可能已被移出队列：不把当前歌压回 future，
+      // 否则下一次 next() 会立刻弹回到刚离开的歌
     }
     return _takeRemainingIndex();
   }

@@ -127,6 +127,10 @@ class _PredictiveBackTabContainerState
 
   @override
   void handleUpdateBackGestureProgress(PredictiveBackEvent backEvent) {
+    // 系统会把更新事件广播给所有 observer（只有 start 才有认领权），
+    // 本容器若已闲置（例如下层路由的手势正在被其他 detector 认领），
+    // 这里必须直接返回，否则会误触发壳层页签切换
+    if (!_inTransition) return;
     // ROM 门控时系统 progress 恒 0（见 BackGestureProgressSynth），tab 返回
     // 同样需要触点合成进度，否则手势全程冻结、松手直接跳 commit
     final effective = _synth.progressOf(backEvent);

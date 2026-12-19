@@ -140,6 +140,16 @@ extension _SearchResultPageSources on _SearchResultPageState {
     final sessionSource = ref.read(searchSessionProvider).sourceId;
     final initial = sessionSource.isNotEmpty ? sessionSource : result.first.id;
 
+    // 来源集合可能被插件安装/启停/排序或账号绑定变化，导致旧 PageController
+    // 停在已失效的页上。集合变化时直接重建 controller，用新的选中源对齐，
+    // 避免 PageView 页码与气泡选中态错位
+    final oldIds = _sources.map((s) => s.id).join('|');
+    final newIds = result.map((s) => s.id).join('|');
+    if (oldIds != newIds) {
+      _pageCtrl?.dispose();
+      _pageCtrl = null;
+      _sourceKeys.clear();
+    }
     if (result.length > 1) {
       // PageView 需要知道初始页，否则会话恢复时选中态在第 N 页而视图停在
       // 第 0 页——点第 0 页气泡 animateToPage 同页不触发 onPageChanged，

@@ -3,7 +3,7 @@ part of 'player_provider.dart';
 class XianYuAudioHandler extends as_pkg.BaseAudioHandler with as_pkg.SeekHandler {
   PlayerNotifier? _notifier;
 
-  void bindNotifier(PlayerNotifier notifier) {
+  void bindNotifier(PlayerNotifier? notifier) {
     _notifier = notifier;
   }
 

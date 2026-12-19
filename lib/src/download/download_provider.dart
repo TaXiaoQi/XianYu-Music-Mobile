@@ -186,6 +186,15 @@ class DownloadManager extends StateNotifier<DownloadState> {
 
   final List<DownloadTask> _pending = [];
   int _active = 0;
+  // 下载历史读写串行化：并发完成的下载会各自基于旧 state 写盘，
+  // 后写者会丢掉前者新增的历史条目
+  Future<void> _historyQueue = Future<void>.value();
+
+  Future<void> _runHistorySerialized(Future<void> Function() task) {
+    final result = _historyQueue.then((_) => task());
+    _historyQueue = result.then<void>((_) {}, onError: (Object _) {});
+    return result;
+  }
 
   Future<void> _loadHistory() async {
     try {
@@ -1249,17 +1258,19 @@ class DownloadManager extends StateNotifier<DownloadState> {
     return text.trim();
   }
 
-  Future<void> _recordHistory(DownloadHistoryEntry entry) async {
-    final dataDir = await _ref.read(appDataDirProvider.future);
-    final map = <String, dynamic>{};
-    for (final e in state.history) {
-      if (e.songPath != entry.songPath) map[e.songPath] = e.toJson();
-    }
-    map[entry.songPath] = entry.toJson();
-    await writeDownloadHistory(dataDir: dataDir, content: jsonEncode(map));
-    state = state.copyWith(
-      history: [entry, ...state.history.where((e) => e.songPath != entry.songPath)],
-    );
+  Future<void> _recordHistory(DownloadHistoryEntry entry) {
+    return _runHistorySerialized(() async {
+      final dataDir = await _ref.read(appDataDirProvider.future);
+      final map = <String, dynamic>{};
+      for (final e in state.history) {
+        if (e.songPath != entry.songPath) map[e.songPath] = e.toJson();
+      }
+      map[entry.songPath] = entry.toJson();
+      await writeDownloadHistory(dataDir: dataDir, content: jsonEncode(map));
+      state = state.copyWith(
+        history: [entry, ...state.history.where((e) => e.songPath != entry.songPath)],
+      );
+    });
   }
 
   void _updateTask(
@@ -1287,7 +1298,8 @@ class DownloadManager extends StateNotifier<DownloadState> {
     final activeTasks = state.tasks.where((t) =>
         t.status == DownloadStatus.downloading ||
         t.status == DownloadStatus.waiting ||
-        t.status == DownloadStatus.done).toList();
+        t.status == DownloadStatus.done ||
+        t.status == DownloadStatus.failed).toList();
 
     if (activeTasks.isEmpty) {
       DownloadNotificationService.dismiss();
@@ -1318,38 +1330,42 @@ class DownloadManager extends StateNotifier<DownloadState> {
     );
   }
 
-  Future<void> removeHistory(String songPath) async {
-    final dataDir = await _ref.read(appDataDirProvider.future);
-    final map = <String, dynamic>{};
-    for (final e in state.history) {
-      if (e.songPath != songPath) map[e.songPath] = e.toJson();
-    }
-    await writeDownloadHistory(dataDir: dataDir, content: jsonEncode(map));
-    state = state.copyWith(
-        history: state.history.where((e) => e.songPath != songPath).toList());
+  Future<void> removeHistory(String songPath) {
+    return _runHistorySerialized(() async {
+      final dataDir = await _ref.read(appDataDirProvider.future);
+      final map = <String, dynamic>{};
+      for (final e in state.history) {
+        if (e.songPath != songPath) map[e.songPath] = e.toJson();
+      }
+      await writeDownloadHistory(dataDir: dataDir, content: jsonEncode(map));
+      state = state.copyWith(
+          history: state.history.where((e) => e.songPath != songPath).toList());
+    });
   }
 
-  Future<void> clearHistory({bool deleteFiles = false}) async {
-    if (deleteFiles) {
-      for (final entry in state.history) {
-        try {
-          if (entry.filePath.isNotEmpty) {
-            await _deleteDownloadedFile(entry.filePath);
-            final dot = entry.filePath.lastIndexOf('.');
-            if (dot != -1) {
-              final base = entry.filePath.substring(0, dot);
-              await _deleteDownloadedFile('$base.lrc');
-              await _deleteDownloadedFile('$base.cover');
+  Future<void> clearHistory({bool deleteFiles = false}) {
+    return _runHistorySerialized(() async {
+      if (deleteFiles) {
+        for (final entry in state.history) {
+          try {
+            if (entry.filePath.isNotEmpty) {
+              await _deleteDownloadedFile(entry.filePath);
+              final dot = entry.filePath.lastIndexOf('.');
+              if (dot != -1) {
+                final base = entry.filePath.substring(0, dot);
+                await _deleteDownloadedFile('$base.lrc');
+                await _deleteDownloadedFile('$base.cover');
+              }
             }
+          } catch (e) {
+            AppLog.debug('download', '清理已下载文件失败: $e');
           }
-        } catch (e) {
-          AppLog.debug('download', '清理已下载文件失败: $e');
         }
       }
-    }
-    final dataDir = await _ref.read(appDataDirProvider.future);
-    await writeDownloadHistory(dataDir: dataDir, content: '{}');
-    state = state.copyWith(history: const []);
+      final dataDir = await _ref.read(appDataDirProvider.future);
+      await writeDownloadHistory(dataDir: dataDir, content: '{}');
+      state = state.copyWith(history: const []);
+    });
   }
 
   Future<void> _deleteDownloadedFile(String path) async {
@@ -1371,6 +1387,19 @@ class DownloadManager extends StateNotifier<DownloadState> {
                 t.status == DownloadStatus.waiting ||
                 t.status == DownloadStatus.downloading)
             .toList());
+    _syncNotificationProgress();
+  }
+
+  /// 只移除单条已完成/失败任务，不触碰进行中的下载
+  void removeTask(String songPath) {
+    state = state.copyWith(
+      tasks: state.tasks
+          .where((t) => !(t.songPath == songPath &&
+              t.status != DownloadStatus.waiting &&
+              t.status != DownloadStatus.downloading))
+          .toList(),
+    );
+    _syncNotificationProgress();
   }
 }
 

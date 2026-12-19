@@ -92,6 +92,7 @@ class _QmcDecryptPageState extends ConsumerState<QmcDecryptPage> {
 
     final ekey = _ekeyCtrl.text.trim();
     for (final item in items) {
+      if (!mounted) break;
       setState(() => item.status = _DecryptStatus.running);
       try {
         final json = await frb.decryptQmcFileStandalone(
@@ -115,6 +116,7 @@ class _QmcDecryptPageState extends ConsumerState<QmcDecryptPage> {
       if (mounted) setState(() {});
     }
 
+    if (!mounted) return;
     setState(() => _busy = false);
   }
 

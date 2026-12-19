@@ -369,8 +369,10 @@ class _WallpaperPreviewPageState extends ConsumerState<_WallpaperPreviewPage> {
       if (!silent) {
         await _recordDownload(widget.wallpaper, file.path);
         _downloadsRevision.value++;
-        setState(() => _localPath = file.path);
-        if (_isVideo) await _initPreviewVideo();
+        if (mounted) {
+          setState(() => _localPath = file.path);
+          if (_isVideo) await _initPreviewVideo();
+        }
       }
       return file.path;
     }
@@ -390,8 +392,10 @@ class _WallpaperPreviewPageState extends ConsumerState<_WallpaperPreviewPage> {
       await _recordDownload(widget.wallpaper, file.path);
       await _evictWallpaperCache(dir, keepPath: file.path);
       _downloadsRevision.value++;
-      setState(() => _localPath = file.path);
-      if (_isVideo) await _initPreviewVideo();
+      if (mounted) {
+        setState(() => _localPath = file.path);
+        if (_isVideo) await _initPreviewVideo();
+      }
     }
     return file.path;
   }

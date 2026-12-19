@@ -120,7 +120,8 @@ class _LyricPreviewState extends ConsumerState<_LyricPreview>
   static const double _kLineH = 23.0;
 
   List<_LyricLineItem> _lines = const [];
-  bool _loading = false;
+  // 请求代际：切换歌曲时旧 _load 可能仍在飞行，晚到者不能覆盖新歌的歌词
+  int _loadGen = 0;
 
   final ValueNotifier<double> _progress = ValueNotifier<double>(0);
   double _anchorPos = 0;
@@ -169,7 +170,6 @@ class _LyricPreviewState extends ConsumerState<_LyricPreview>
     super.didUpdateWidget(old);
     if (old.current?.path != widget.current?.path) {
       _lines = const [];
-      _loading = false;
       _anchorPos = ref.read(playerProvider).position;
       _progress.value = _anchorPos;
       _syncPreviewTicker();
@@ -187,13 +187,15 @@ class _LyricPreviewState extends ConsumerState<_LyricPreview>
   Future<void> _load() async {
     final item = widget.current;
     final path = item?.path ?? '';
-    if (path.isEmpty || _loading || _lines.isNotEmpty) return;
+    if (path.isEmpty) return;
+    final token = ++_loadGen;
     final cached = _lyricsCache[path];
     if (cached != null && cached.isNotEmpty) {
-      if (mounted) setState(() => _lines = cached);
+      if (mounted && token == _loadGen) {
+        setState(() => _lines = cached);
+      }
       return;
     }
-    _loading = true;
     try {
       // cloud:// 曲目 isOnline 恒为 false（仅插件/直链源为 true），
       // 必须显式加入，否则网盘曲目永远走本地 DB 分支拿不到内嵌歌词
@@ -202,7 +204,7 @@ class _LyricPreviewState extends ConsumerState<_LyricPreview>
           await ref.read(lyricsRepositoryProvider).fetchLyrics(item),
         );
         if (lines.isNotEmpty) _cacheLyrics(path, lines);
-        if (!mounted) return;
+        if (!mounted || token != _loadGen) return;
         setState(() => _lines = lines);
         // 云盘曲目：内嵌歌词可能晚到（慢 CDN 首探 2 分钟级），插件搜索
         // 结果先显示；预探完成命中内嵌时再覆盖刷新（桌面同款行为）。
@@ -239,13 +241,11 @@ class _LyricPreviewState extends ConsumerState<_LyricPreview>
             : const <_LyricLineItem>[];
         final lines = await compute(_normalizeBoundaries, parsed);
         if (lines.isNotEmpty) _cacheLyrics(path, lines);
-        if (!mounted) return;
+        if (!mounted || token != _loadGen) return;
         setState(() => _lines = lines);
       }
     } catch (_) {
-      if (mounted) setState(() => _lines = const []);
-    } finally {
-      _loading = false;
+      if (mounted && token == _loadGen) setState(() => _lines = const []);
     }
   }
 

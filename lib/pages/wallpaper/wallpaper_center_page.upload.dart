@@ -14,6 +14,9 @@ class _MyUploadsTabState extends ConsumerState<_MyUploadsTab>
   List<Map<String, dynamic>> _mine = [];
   bool _loading = false;
   String? _error;
+  // 请求代际：避免旧 _load 在 _tabRefresh 触发的新 _load 之后返回，
+  // 把「上传前」的旧列表写回 UI（新上传看起来消失，直到下次手动刷新）
+  int _loadGen = 0;
 
   @override
   bool get wantKeepAlive => true;
@@ -37,19 +40,20 @@ class _MyUploadsTabState extends ConsumerState<_MyUploadsTab>
 
   Future<void> _load() async {
     if (_ciyuanxiId == null) return;
+    final token = ++_loadGen;
     setState(() {
       _loading = true;
       _error = null;
     });
     try {
       final list = await ref.read(accountApiProvider).fetchMyWallpapers();
-      if (!mounted) return;
+      if (!mounted || token != _loadGen) return;
       setState(() {
         _mine = list;
         _loading = false;
       });
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted || token != _loadGen) return;
       setState(() {
         _error = e.toString().replaceFirst(RegExp(r'^AuthException: '), '');
         _loading = false;
@@ -177,6 +181,9 @@ class _WallpaperUploadSheetState extends ConsumerState<_WallpaperUploadSheet> {
   String? _videoPath;
   int _videoDuration = 0;
   VideoPlayerController? _upVideo;
+  // 请求代际：连续选择视频/实况照片时，旧 _setupUploadVideo 的 initialize
+  // 可能晚于新请求返回，必须保证晚到者不覆盖最新控制器
+  int _videoToken = 0;
   bool _posterFromStill = false;
   WallpaperMediaType _displayMode = WallpaperMediaType.video;
   bool _uploading = false;
@@ -192,6 +199,7 @@ class _WallpaperUploadSheetState extends ConsumerState<_WallpaperUploadSheet> {
   }
 
   Future<void> _disposeUploadVideo() async {
+    _videoToken++;
     final old = _upVideo;
     if (old == null) return;
     _upVideo = null;
@@ -209,11 +217,12 @@ class _WallpaperUploadSheetState extends ConsumerState<_WallpaperUploadSheet> {
       _error = null;
     });
     await _disposeUploadVideo();
+    final token = ++_videoToken;
     final c = VideoPlayerController.file(File(path));
     try {
       await c.initialize();
     } catch (_) {
-      if (mounted) {
+      if (mounted && token == _videoToken) {
         setState(() {
           _videoPath = null;
           _error = tr('视频无法解析，请换一个文件');
@@ -224,7 +233,7 @@ class _WallpaperUploadSheetState extends ConsumerState<_WallpaperUploadSheet> {
       } catch (e) { AppLog.debug('wallpaper', '释放视频控制器失败: $e'); }
       return;
     }
-    if (!mounted) {
+    if (!mounted || token != _videoToken) {
       try {
         await c.dispose();
       } catch (e) { AppLog.debug('wallpaper', '释放视频控制器失败: $e'); }

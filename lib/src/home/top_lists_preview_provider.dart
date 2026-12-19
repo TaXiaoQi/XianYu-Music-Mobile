@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/application_logger.dart';
 import '../plugin/plugin_catalog.dart';
 import '../plugin/plugin_models.dart';
 import '../plugin/plugin_provider.dart';
@@ -141,6 +142,15 @@ class TopListsPreviewNotifier extends StateNotifier<TopListsPreview> {
           hasSource: true,
           sourceName: chosen.name,
           boards: enriched,
+        );
+      }
+    } catch (e) {
+      AppLog.warn('home', '榜单预览刷新失败: $e');
+      if (mounted) {
+        state = TopListsPreview(
+          loaded: true,
+          checking: false,
+          hasSource: _ref.read(pluginManagerProvider).sources.isNotEmpty,
         );
       }
     } finally {

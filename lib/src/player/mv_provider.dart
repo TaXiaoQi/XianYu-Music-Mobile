@@ -404,12 +404,16 @@ class MvNotifier extends StateNotifier<MvState> {
         state.source != null;
     if (!switching && _audioTakenOver) await _releaseAudio();
     if (!switching) {
+      // 换歌时旧 MV 控制器不再挂在新状态里，必须显式释放，
+      // 否则旧实例会留在原生播放器里继续解码
+      final prevCtrl = state.controller;
       state = MvState(
         requested: true,
         loading: true,
         phase: 'resolve',
         source: null,
       );
+      unawaited(prevCtrl?.dispose());
     }
 
     final src = await _resolve(song, target);
@@ -955,7 +959,8 @@ class MvNotifier extends StateNotifier<MvState> {
             'paused align vpos=${c.value.position} '
                 'target=$t',
           );
-          unawaited(c.seekTo(t));
+          // _hardStop 可能正在释放旧控制器：确保当前仍是活跃控制器再 seek
+          if (state.controller == c) unawaited(c.seekTo(t));
         }
       }
       return;
@@ -1060,6 +1065,7 @@ class MvNotifier extends StateNotifier<MvState> {
   @override
   void dispose() {
     _syncTimer?.cancel();
+    _initProgressTimer?.cancel();
     state.controller?.dispose();
     super.dispose();
   }

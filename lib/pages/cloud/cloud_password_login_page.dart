@@ -221,7 +221,7 @@ class _CloudPasswordLoginPageState extends ConsumerState<CloudPasswordLoginPage>
       await _saveLoginHint();
       if (!mounted) return;
       showXianYuToast(context, tr('绑定成功'));
-      context.pop();
+      _finish();
     } catch (e) {
       AppLog.warn('cloud', '${_provider.id} 验证码校验失败: $e');
       if (!mounted) return;

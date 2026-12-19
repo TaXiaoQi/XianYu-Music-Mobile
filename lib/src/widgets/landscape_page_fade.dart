@@ -60,7 +60,15 @@ class _LandscapePageFadeState extends State<LandscapePageFade>
   void didUpdateWidget(LandscapePageFade old) {
     super.didUpdateWidget(old);
     if (!widget.open || widget.child == null) {
-      if (_shown != null && !_out) _beginOut(null);
+      if (_shown != null) {
+        if (_out) {
+          // 退出动画进行中又来了关闭指令：清掉待换入目标，让正在跑的
+          // reverse 走完后真正停在空页，避免把旧 child 重新淡回来
+          _pending = null;
+        } else {
+          _beginOut(null);
+        }
+      }
       return;
     }
     if (_shown == null) {

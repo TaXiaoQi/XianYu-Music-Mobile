@@ -247,6 +247,14 @@ class FavoritesManager extends StateNotifier<FavoritesState> {
   final FavoritesStore _store = FavoritesStore();
   final FavoritesCollectionStore _collectionStore = FavoritesCollectionStore();
   Future<void> _persistQueue = Future<void>.value();
+  // 歌单收藏写盘也串行化：并发 toggle/reorder 时，后者会覆盖前者的结果
+  Future<void> _collectionQueue = Future<void>.value();
+
+  Future<void> _runCollectionSerialized(Future<void> Function() task) {
+    final result = _collectionQueue.then((_) => task());
+    _collectionQueue = result.then<void>((_) {}, onError: (Object _) {});
+    return result;
+  }
 
   Future<void> _persist(List<FavoriteEntry> entries) {
     final task = _persistQueue.then((_) => _store.saveAll(entries));
@@ -260,7 +268,8 @@ class FavoritesManager extends StateNotifier<FavoritesState> {
     final loaded = await _collectionStore.loadAll();
     final collections = loaded.where((c) => c.kind != 'toplist').toList();
     if (collections.length != loaded.length) {
-      await _collectionStore.saveAll(collections);
+      await _runCollectionSerialized(
+          () => _collectionStore.saveAll(collections));
     }
     state = FavoritesState(
       entries: entries,
@@ -393,48 +402,52 @@ class FavoritesManager extends StateNotifier<FavoritesState> {
     String subtitle = '',
     String? coverUrl,
     required Map<String, dynamic> raw,
-  }) async {
-    final key = '$kind:$pluginId:$title';
-    final current = state.collections;
-    if (current.any((c) => c.key == key)) {
-      final removed = current.firstWhere((c) => c.key == key);
-      final next = current.where((c) => c.key != key).toList();
+  }) {
+    return _runCollectionSerialized(() async {
+      final key = '$kind:$pluginId:$title';
+      final current = state.collections;
+      if (current.any((c) => c.key == key)) {
+        final removed = current.firstWhere((c) => c.key == key);
+        final next = current.where((c) => c.key != key).toList();
+        await _collectionStore.saveAll(next);
+        state = state.copyWith(collections: next);
+        // 取消收藏歌单时同步清理详情页缓存
+        if (kind == 'playlist') {
+          await SheetCache.deleteFor(
+              pluginId: removed.pluginId, title: removed.title, raw: removed.raw);
+        }
+        return;
+      }
+      final item = FavoriteCollection(
+        key: key,
+        kind: kind,
+        pluginId: pluginId,
+        title: title,
+        subtitle: subtitle,
+        coverUrl: coverUrl,
+        raw: raw,
+        addedAt: DateTime.now().millisecondsSinceEpoch,
+      );
+      final next = [item, ...current];
       await _collectionStore.saveAll(next);
       state = state.copyWith(collections: next);
-      // 取消收藏歌单时同步清理详情页缓存
-      if (kind == 'playlist') {
-        await SheetCache.deleteFor(
-            pluginId: removed.pluginId, title: removed.title, raw: removed.raw);
-      }
-      return;
-    }
-    final item = FavoriteCollection(
-      key: key,
-      kind: kind,
-      pluginId: pluginId,
-      title: title,
-      subtitle: subtitle,
-      coverUrl: coverUrl,
-      raw: raw,
-      addedAt: DateTime.now().millisecondsSinceEpoch,
-    );
-    final next = [item, ...current];
-    await _collectionStore.saveAll(next);
-    state = state.copyWith(collections: next);
+    });
   }
 
-  Future<void> reorderCollections(List<String> orderedKeys) async {
-    final current = state.collections;
-    final keySet = orderedKeys.toSet();
-    final byKey = {for (final c in current) c.key: c};
-    final result = <FavoriteCollection>[
-      for (final k in orderedKeys)
-        if (byKey.containsKey(k)) byKey[k]!,
-      for (final c in current)
-        if (!keySet.contains(c.key)) c,
-    ];
-    await _collectionStore.saveAll(result);
-    state = state.copyWith(collections: result);
+  Future<void> reorderCollections(List<String> orderedKeys) {
+    return _runCollectionSerialized(() async {
+      final current = state.collections;
+      final keySet = orderedKeys.toSet();
+      final byKey = {for (final c in current) c.key: c};
+      final result = <FavoriteCollection>[
+        for (final k in orderedKeys)
+          if (byKey.containsKey(k)) byKey[k]!,
+        for (final c in current)
+          if (!keySet.contains(c.key)) c,
+      ];
+      await _collectionStore.saveAll(result);
+      state = state.copyWith(collections: result);
+    });
   }
 
   /// 按条目播放：点击时在【当前】收藏列表里按 path 实时解析索引。
