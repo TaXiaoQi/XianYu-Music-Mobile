@@ -191,6 +191,11 @@ class _BranchFadeInState extends State<BranchFadeIn>
     vsync: this,
     duration: const Duration(milliseconds: 220),
   )..value = 1.0;
+  // CurvedAnimation 只建一次，避免 build 每次都往 controller 挂新监听器
+  late final CurvedAnimation _curved = CurvedAnimation(
+    parent: _ctrl,
+    curve: Curves.easeOutCubic,
+  );
 
   @override
   void didUpdateWidget(covariant BranchFadeIn old) {
@@ -202,6 +207,7 @@ class _BranchFadeInState extends State<BranchFadeIn>
 
   @override
   void dispose() {
+    _curved.dispose();
     _ctrl.dispose();
     super.dispose();
   }
@@ -209,7 +215,7 @@ class _BranchFadeInState extends State<BranchFadeIn>
   @override
   Widget build(BuildContext context) {
     return FadeTransition(
-      opacity: CurvedAnimation(parent: _ctrl, curve: Curves.easeOutCubic),
+      opacity: _curved,
       child: widget.child,
     );
   }
