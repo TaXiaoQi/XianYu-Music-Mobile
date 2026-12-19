@@ -53,8 +53,15 @@ class _RecognizePageState extends ConsumerState<RecognizePage>
       AnimationController(vsync: this, duration: const Duration(milliseconds: 1200))
         ..repeat(reverse: true);
 
+  // CurvedAnimation 只建一次：_MicView 在 active 切换时可能反复重建，
+  // 每次 build 都新建会向 pulse 控制器累积监听器
+  CurvedAnimation? _pulseCurved;
+  CurvedAnimation get _pulseAnim =>
+      _pulseCurved ??= CurvedAnimation(parent: _pulse, curve: Curves.easeInOut);
+
   @override
   void dispose() {
+    _pulseCurved?.dispose();
     _pulseC?.dispose();
     _service.dispose();
     super.dispose();
@@ -475,7 +482,7 @@ class _RecognizePageState extends ConsumerState<RecognizePage>
                   _MicView(
                     phase: _phase,
                     active: _active,
-                    pulse: _pulse,
+                    pulse: _pulseAnim,
                     statusText: _statusText,
                     error: !success ? _error : null,
                     onTap: _active ? _cancel : _start,
@@ -519,7 +526,7 @@ class _MicView extends ConsumerWidget {
 
   final _Phase phase;
   final bool active;
-  final AnimationController pulse;
+  final Animation<double> pulse;
   final String statusText;
   final String? error;
   final VoidCallback onTap;
@@ -556,8 +563,7 @@ class _MicView extends ConsumerWidget {
                   ),
                   if (active && !recognizing)
                     ScaleTransition(
-                      scale: Tween(begin: 0.94, end: 1.06).animate(CurvedAnimation(
-                          parent: pulse, curve: Curves.easeInOut)),
+                      scale: Tween(begin: 0.94, end: 1.06).animate(pulse),
                       child: Container(
                         width: 98,
                         height: 98,
