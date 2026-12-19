@@ -377,7 +377,7 @@ class PluginUpdateService {
           'name': source.name,
           'version': source.version,
           'format': source.format.value,
-          if (subUrl != null) 'subscriptionUrl': subUrl,
+          'subscriptionUrl': ?subUrl,
           if (source.sourceUrl.startsWith('http')) 'srcUrl': source.sourceUrl,
         }
       ]);

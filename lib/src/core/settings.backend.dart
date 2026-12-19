@@ -244,26 +244,31 @@ class KvPrefsReader implements SettingsPrefsReader {
     }
   }
 
+  @override
   bool? getBool(String key) {
     final v = _raw(key);
     return v is bool ? v : (v is num ? v != 0 : null);
   }
 
+  @override
   int? getInt(String key) {
     final v = _raw(key);
     return v is int ? v : (v is num ? v.toInt() : null);
   }
 
+  @override
   double? getDouble(String key) {
     final v = _raw(key);
     return v is double ? v : (v is num ? v.toDouble() : null);
   }
 
+  @override
   String? getString(String key) {
     final v = _raw(key);
     return v is String ? v : null;
   }
 
+  @override
   List<String>? getStringList(String key) {
     final v = _raw(key);
     if (v is List) return v.map((e) => e.toString()).toList();

@@ -737,24 +737,22 @@ class _XianYuAppState extends ConsumerState<XianYuApp> with WidgetsBindingObserv
                   child: Stack(
                   fit: StackFit.expand,
                   children: [
-                    // 根层捕获边界（appRootCaptureKey）：背景+路由子树+
-                    // chrome+mini 播放条的整体定格源，水滴透镜页面纹理
-                    // 从这里区域抓帧——mini 条/顶栏 chrome/二级页内容都
-                    // 在边界内，按压鼓出带才能折射到贴着的 mini 条、顶栏
-                    // pill 在二级页才有内容内折射。不含水滴宿主自身（防
-                    // 把水滴烘进折射源的反馈循环）
+                    // 根层水滴捕获边界（appRootCaptureKey）：背景+路由子树
+                    // +三键区垫+mini 播放条，水滴透镜页面纹理从这里区域
+                    // 抓帧——mini 条在边界内，按压鼓出带才能折射到贴着的
+                    // 它。mini 条采样读黑由其玻璃的 chrome 帧预模糊裁剪
+                    // 条快照根治（LiveLiquidSurface uSnapOn 路径，shader
+                    // 快照分支不采样 backdrop，抓帧重挂无从毒害；四轮真
+                    // 机实证的「实时采样被抓帧扫到即黑」只存在于实时路径）
                     RepaintBoundary(
                       key: appRootCaptureKey,
                       child: Stack(
                         fit: StackFit.expand,
                         children: [
-                          // chrome 液态玻璃缓存帧接线节点（纯调度，不产生
-                          // layer）：抓帧源 = 外层 appRootCaptureKey（含
-                          // mini 条液态输出），供转场降级窗口复用上一帧
-                          // 液态渲染输出（见 chrome_glass_frame.dart）。
-                          // 不可再在此自带 RepaintBoundary——mini 条在
-                          // 外层 boundary 内，隔着子 boundary 的 shader
-                          // backdrop 采样在 Impeller 上读黑
+                          // chrome 液态玻璃缓存帧边界（自带独立 Repaint
+                          // Boundary）：包住背景层 + 路由子树（含 shell 悬浮
+                          // 顶栏/底栏），供转场降级窗口复用上一帧液态渲染
+                          // 输出（见 chrome_glass_frame.dart）
                           ChromeGlassFrameBoundary(
                             child: Stack(
                               fit: StackFit.expand,
@@ -781,22 +779,25 @@ class _XianYuAppState extends ConsumerState<XianYuApp> with WidgetsBindingObserv
                               child: SystemNavGlassPad(groupKey: navGlassKey),
                             ),
                           // 毛玻璃条带垫：壁纸模式不挂（壁纸垫覆盖）；固定底
-                    // 栏可见时不挂——其玻璃 backdrop 区域含 SafeArea、
-                    // 延伸覆盖三键区，垫再叠一层即双重玻璃色差断阶；悬
-                    // 浮胶囊/底栏隐藏时玻璃不进三键区才垫
-                    if (frostStripShow &&
-                        !stripLiquid &&
-                        !navPadWallpaper &&
-                        (navPadFloating || navPadHidden))
-                      Positioned(
-                        left: 0,
-                        right: 0,
-                        bottom: 0,
-                        height: navPadSafeBottom,
-                        child: SystemNavGlassPad(fill: stripFill),
-                      ),
-                          // mini 播放条顶层宿主：位于 Navigator 之上，
-                          // 所有页面（含播放页）转场都从播放条背后滑过
+                          // 栏可见时不挂——其玻璃 backdrop 区域含 SafeArea、
+                          // 延伸覆盖三键区，垫再叠一层即双重玻璃色差断阶；悬
+                          // 浮胶囊/底栏隐藏时玻璃不进三键区才垫
+                          if (frostStripShow &&
+                              !stripLiquid &&
+                              !navPadWallpaper &&
+                              (navPadFloating || navPadHidden))
+                            Positioned(
+                              left: 0,
+                              right: 0,
+                              bottom: 0,
+                              height: navPadSafeBottom,
+                              child: SystemNavGlassPad(fill: stripFill),
+                            ),
+                          // mini 播放条顶层宿主：位于 Navigator 之上，所有
+                          // 页面（含播放页）转场都从播放条背后滑过。在根层
+                          // 捕获边界内（水滴折射含其本体）；其玻璃 backdrop
+                          // 走 chrome 帧预模糊裁剪条快照（LiveLiquidSurface
+                          // uSnapOn 路径，见上文），抓帧重挂无毒害
                           const MiniPlayerOverlay(),
                         ],
                       ),

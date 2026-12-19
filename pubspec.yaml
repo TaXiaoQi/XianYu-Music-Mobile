@@ -78,6 +78,8 @@ dependencies:
   url_launcher: ^6.3.0
   # 同步歌曲 song_hash / 上报签名等 MD5 计算
   crypto: ^3.0.0
+  # Flutter SDK 传递依赖：插件更新检查使用 @visibleForTesting
+  meta: ^1.9.0
   # 网盘目录选择对比：ListEquality 深比较
   collection: ^1.19.0
   # 插件同步：用户变量（API key / Cookie）AES-256-CBC 加密（对齐桌面端）

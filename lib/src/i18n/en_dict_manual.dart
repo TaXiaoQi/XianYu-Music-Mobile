@@ -1410,6 +1410,17 @@ const Map<String, String> enDictManual = {
   '最多上传 {count} 张图片': 'Up to {count} images',
   '可上传截图辅助说明（最多 {count} 张）':
       'Attach screenshots to help explain (up to {count})',
+  '最多上传 {n} 个附件': 'Up to {n} attachments',
+  '可上传截图 / GIF / 视频（最多 {n} 个）':
+      'Attach screenshots / GIFs / videos (up to {n})',
+  '图片': 'Photos',
+  'GIF 动图': 'GIF animation',
+  '视频（MP4）': 'Video (MP4)',
+  '请选择 GIF 动图': 'Please choose a GIF image',
+  'GIF 超过 8MB，请换一张': 'GIF exceeds 8MB; please choose another',
+  '仅支持 MP4 视频': 'Only MP4 videos are supported',
+  '视频超过 16MB，请压缩后再试':
+      'Video exceeds 16MB; please compress it first',
   '{h}小时': '{h} h',
   '{h}小时{m}分': '{h} h {m} min',
   '{m}分钟': '{m} min',

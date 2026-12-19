@@ -253,8 +253,8 @@ class XianYuAudioHandler extends as_pkg.BaseAudioHandler with as_pkg.SeekHandler
       extras: (notifLyric == null && artCacheFile == null)
           ? null
           : <String, dynamic>{
-              if (notifLyric != null) 'NOTIF_LYRICS_LINE': notifLyric,
-              if (artCacheFile != null) 'artCacheFile': artCacheFile,
+              'NOTIF_LYRICS_LINE': ?notifLyric,
+              'artCacheFile': ?artCacheFile,
             },
     );
   }

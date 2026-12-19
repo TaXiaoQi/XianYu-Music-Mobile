@@ -172,8 +172,9 @@ class _TrackTabState extends ConsumerState<_TrackTab>
                             final from = _coverSourceRect(rowContext, coverCtx);
                             _play(i);
                             if (from == null) return;
-                            if (!await FlyingCover.instance.waitTargetReady())
+                            if (!await FlyingCover.instance.waitTargetReady()) {
                               return;
+                            }
                             await FlyingCover.instance.launch(
                               fromRect: from,
                               songPath: s.path,
@@ -195,9 +196,13 @@ class _TrackTabState extends ConsumerState<_TrackTab>
               // 网盘条目：无封面无专辑，subtitle 展示解析歌手（缺省为盘名）。
               // 头部元数据预探命中时补内嵌封面与时长（无则维持原样）。
               // 播放时同样送出封面飞行动画（无图时飞行占位封面）。
+              // select 收敛到本行 path：任一头部预探写 map 只重建命中行，
+              // 不再全列表可见行连坐 rebuild
               final cloudMeta = ref.watch(
-                cloudHeadMetaProvider,
-              )[cloudItem.path];
+                cloudHeadMetaProvider.select(
+                  (m) => m[cloudItem.path],
+                ),
+              );
               return _stagger.wrap(
                 i,
                 _rowShell(
@@ -294,8 +299,9 @@ class _TrackTabState extends ConsumerState<_TrackTab>
                               );
                               _play(i);
                               if (from == null) return;
-                              if (!await FlyingCover.instance.waitTargetReady())
+                              if (!await FlyingCover.instance.waitTargetReady()) {
                                 return;
+                              }
                               await FlyingCover.instance.launch(
                                 fromRect: from,
                                 songPath: cloudItem.path,
@@ -406,8 +412,9 @@ class _TrackTabState extends ConsumerState<_TrackTab>
                             final from = _coverSourceRect(rowContext, coverCtx);
                             _play(i);
                             if (from == null) return;
-                            if (!await FlyingCover.instance.waitTargetReady())
+                            if (!await FlyingCover.instance.waitTargetReady()) {
                               return;
+                            }
                             await FlyingCover.instance.launch(
                               fromRect: from,
                               networkUrl: r.img,

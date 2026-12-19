@@ -909,11 +909,14 @@ class RenderLiquidBacking extends RenderBox {
       if (snapshotMode) {
         // 快照模式：非 backdrop 的 ImageFilterLayer——shader 只读采样
         // 器 3（整屏快照），合成期零 backdrop 物化；uImage（child 层）
-        // 不参与采样
+        // 不参与采样。同时清掉 live 的 BackdropFilterLayer（retained
+        // 残留会在合成期持续物化 backdrop）
+        _shaderHandle.layer = null;
         _snapShaderHandle.layer = (_snapShaderHandle.layer ?? ImageFilterLayer())
           ..imageFilter = ui.ImageFilter.shader(_shader);
         shaderLayer = _snapShaderHandle.layer;
       } else {
+        _snapShaderHandle.layer = null;
         shaderLayer = _shaderHandle.layer =
             (_shaderHandle.layer ?? BackdropFilterLayer())
               ..filter = ui.ImageFilter.shader(_shader);

@@ -409,6 +409,7 @@ class _MarqueeState extends State<_Marquee>
       textDirection: TextDirection.ltr,
     )..layout();
     _textWidth = tp.width;
+    tp.dispose();
   }
 
   @override
@@ -718,7 +719,8 @@ class _TraditionalCover extends ConsumerWidget {
                 networkUrl: cur.coverUrl,
                 // 云盘曲目：预探命中的内嵌封面优先（响应式，探测完成即刷新）
                 thumbPath: cur.path.startsWith('cloud://')
-                    ? (ref.watch(cloudHeadMetaProvider)[cur.path]?.coverPath ??
+                    ? (ref.watch(cloudHeadMetaProvider
+                                .select((m) => m[cur.path]?.coverPath)) ??
                         cur.coverPath)
                     : cur.coverPath,
                 width: size,
@@ -1138,8 +1140,8 @@ class _BigCover extends StatelessWidget {
                       networkUrl: cur.coverUrl,
                       // 云盘曲目：预探命中的内嵌封面优先（响应式，探测完成即刷新）
                       thumbPath: cur.path.startsWith('cloud://')
-                          ? (ref.watch(
-                                  cloudHeadMetaProvider)[cur.path]?.coverPath ??
+                          ? (ref.watch(cloudHeadMetaProvider
+                                      .select((m) => m[cur.path]?.coverPath)) ??
                               cur.coverPath)
                           : cur.coverPath,
                       width: coverSize,

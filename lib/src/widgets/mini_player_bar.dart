@@ -1,20 +1,24 @@
 import 'dart:async';
 import 'dart:math' as math;
-import 'dart:ui' show ImageFilter;
+import 'dart:ui' as ui show Image, ImageFilter, PictureRecorder;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/settings.dart';
+import '../core/application_logger.dart';
 import '../player/player_provider.dart';
 import '../theme/theme_icon.dart';
 import '../theme/theme_store.dart' show themeLibraryProvider;
 import '../theme/theme_tint.dart';
 import 'xianyu_glass.dart';
 import 'blur_budget.dart';
+import 'chrome_glass_frame.dart';
+import 'ui_image_safe_dispose.dart';
 import '../navigation/routes.dart'
     show appRouter, openPlayer, playerOpenNotifier;
 import 'cover_hero.dart';
@@ -133,7 +137,7 @@ Widget playbarGlassSurface(
     child: ClipRRect(
       borderRadius: BorderRadius.circular(radius),
       child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
+        filter: ui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
         // 不并入 navGlassKey 共享回读组：新安卓真机（Impeller）组捕获
         // 对紧邻堆叠的成员行为异常（悬浮底栏整条读黑）；独立回读
         // 换取正确性
@@ -232,6 +236,26 @@ class _MiniPlayerBarState extends ConsumerState<MiniPlayerBar>
   String? _lastSpinPath;
 
   final GlobalKey _coverKey = GlobalKey();
+
+  /// 玻璃面测量键：供 chrome 帧裁剪条定位本面屏幕矩形（mini 条在 UI 缩放
+  /// 子树外，localToGlobal 即外层逻辑屏幕坐标，与帧区域同口径）
+  final GlobalKey _glassMeasureKey = GlobalKey();
+
+  // ── chrome 帧快照背板（嵌套 backdrop 读黑免疫）────────────────────
+  // 本面是 blur+shader 双 BackdropFilter 嵌套结构，shader 对嵌套 backdrop
+  // 的实时采样在本机 Impeller 上静息读黑（四轮真机实证）；chrome 缓存帧
+  // 裁剪条（预模糊）走 shader uSnapOn 快照分支——合成期零 backdrop 依赖，
+  // 与顶层水滴透镜同一免疫路径。帧更新沿低频跟随（滚动 50ms 节流/落定
+  // 补抓），帧置空保旧条（冻结好过回退实时采样读黑）
+  ui.Image? _snapTex;
+  Rect _snapRect = Rect.zero;
+  double _snapDpr = 0;
+  int _dbgSnaps = 0;
+  // 上次快照对应的本面屏幕矩形/模糊档位：位置、尺寸、材质档位变化时
+  // 触发重裁（否则裁剪条仍按旧位置/旧 sigma 采样，条移动后错位）
+  Rect _snapGlobal = Rect.zero;
+  double _snapSigma = -1;
+  bool _snapCheckScheduled = false;
 
   Rect _coverRect = Rect.zero;
   Rect Function()? _targetProvider;
@@ -348,10 +372,27 @@ class _MiniPlayerBarState extends ConsumerState<MiniPlayerBar>
       duration: const Duration(seconds: 8),
     );
     if (ref.read(playerProvider).isPlaying) _spin.repeat();
+    // chrome 帧快照背板接线：首查（帧可能先于挂载就绪）+ 更新沿跟随
+    chromeGlassFrame.addListener(_onChromeFrameChanged);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _updateSnapBackdrop();
+    });
   }
 
   @override
   void dispose() {
+    chromeGlassFrame.removeListener(_onChromeFrameChanged);
+    final old = _snapTex;
+    _snapTex = null;
+    if (old != null) {
+      // 两帧延迟释放（口径同更新路径与 chrome 帧链：paint/raster 可能仍
+      // 持旧引用）
+      SchedulerBinding.instance.addPostFrameCallback((_) {
+        SchedulerBinding.instance.addPostFrameCallback((_) {
+          disposeImageSafe(old);
+        });
+      });
+    }
     _spin.dispose();
     _router?.routerDelegate.removeListener(_onRouteChanged);
     final p = _targetProvider;
@@ -491,11 +532,15 @@ class _MiniPlayerBarState extends ConsumerState<MiniPlayerBar>
     } else {
       _defaultPanEnd(d);
     }
+    // 拖拽期间 chrome 抓帧被门控拦截，松手后补抓一帧让滚动条带覆盖
+    // mini 条新位置（裁剪条随位置重裁，帧区域须同步跟上）
+    schedule();
   }
 
   void _handlePanCancel() {
     releaseGlobalDragging();
     widget.onPanCancel?.call();
+    schedule();
   }
 
   @override
@@ -528,6 +573,7 @@ class _MiniPlayerBarState extends ConsumerState<MiniPlayerBar>
         (ref.watch(settingsProvider.select((s) => s.valueOrNull?.liquidGlass)) ??
             true) &&
             !lowPerf;
+    if (liquid) _scheduleSnapCheck();
     final budget = watchBlurBudget(ref, BlurSurfaceType.bottomBar);
 
     // 横屏播放条档位（竖屏恒标准）：watch 触发换档重建，几何回调经 _barH 读取
@@ -759,9 +805,174 @@ class _MiniPlayerBarState extends ConsumerState<MiniPlayerBar>
     return bar;
   }
 
+  void _onChromeFrameChanged() {
+    if (!mounted) return;
+    _updateSnapBackdrop();
+  }
+
+  LiquidGlassQuality _readQuality() =>
+      ref.read(settingsProvider).valueOrNull?.liquidGlassQuality ??
+      LiquidGlassQuality.medium;
+
+  void _scheduleSnapCheck() {
+    if (_snapCheckScheduled) return;
+    _snapCheckScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _snapCheckScheduled = false;
+      if (!mounted) return;
+      _syncSnapGeometry();
+    });
+  }
+
+  /// 位置/尺寸/旋转/材质档位变化后按当前几何重裁快照条带，并安排 chrome
+  /// 补抓——滚动补帧区域由 mini 条当前位置决定，帧本身也须跟上
+  void _syncSnapGeometry() {
+    final ro = _glassMeasureKey.currentContext?.findRenderObject();
+    if (ro is! RenderBox || !ro.attached || !ro.hasSize || ro.size.isEmpty) {
+      return;
+    }
+    final global = ro.localToGlobal(Offset.zero) & ro.size;
+    if (global.isEmpty) return;
+    final sigma = xianyuBackdropBlurOf(_readQuality());
+    if (global == _snapGlobal && sigma == _snapSigma) return;
+    _updateSnapBackdrop();
+    // 隐式位移动画/拖动中几何逐帧变化：继续在每帧后复核直到稳定
+    _scheduleSnapCheck();
+    schedule();
+  }
+
+  void _dropSnapBackdrop() {
+    final old = _snapTex;
+    final hadSnap = old != null || !_snapRect.isEmpty;
+    _snapTex = null;
+    _snapRect = Rect.zero;
+    _snapDpr = 0;
+    if (hadSnap && mounted) setState(() {});
+    if (old != null) {
+      // 两帧延迟释放（口径同更新路径与 chrome 帧链：paint/raster 可能
+      // 仍持旧引用）
+      SchedulerBinding.instance.addPostFrameCallback((_) {
+        SchedulerBinding.instance.addPostFrameCallback((_) {
+          disposeImageSafe(old);
+        });
+      });
+    }
+  }
+
+  /// chrome 帧常驻 backdrop 裁剪条生产：从最新缓存帧裁出本面屏幕区域
+  /// （外扩模糊采样余量）预模糊成小图。调用沿 = 帧更新沿（帧侧 50ms 滚动
+  /// 节流/落定补抓/冷启动首抓）+ 本面位置/尺寸/档位变化沿。mini 条在 UI
+  /// 缩放子树外，屏幕矩形与帧区域同口径（外层逻辑坐标）
+  void _updateSnapBackdrop() {
+    final ro = _glassMeasureKey.currentContext?.findRenderObject();
+    if (ro is! RenderBox || !ro.attached || !ro.hasSize || ro.size.isEmpty) {
+      return;
+    }
+    final global = ro.localToGlobal(Offset.zero) & ro.size;
+    if (global.isEmpty) return;
+    // 本面 blur sigma 与 LiquidGlassSurface 同源（液态材质档位）；非 build
+    // 路径用 read，避免在监听/帧回调中 watch 依赖
+    final sigma = xianyuBackdropBlurOf(_readQuality());
+    final geomSame = global == _snapGlobal && sigma == _snapSigma;
+    _snapGlobal = global;
+    _snapSigma = sigma;
+    final frame = chromeGlassFrame.value;
+    final frameRegion = frame?.region;
+    if (frame == null ||
+        frame.image.debugDisposed ||
+        (frameRegion != null && frameRegion.isEmpty)) {
+      // 帧失效（换页签清帧/尚未抓到）：旧条带是上一稳态内容，宁缺勿错，
+      // 清空走实时/兜底路径，待新帧到达再恢复
+      _dropSnapBackdrop();
+      return;
+    }
+    final frameBounds = frameRegion != null
+        ? frameRegion.intersect(Offset.zero & frame.logicalSize)
+        : Offset.zero & frame.logicalSize;
+    if (frameBounds.isEmpty) {
+      _dropSnapBackdrop();
+      return;
+    }
+    final frameOrigin = frameRegion?.topLeft ?? Offset.zero;
+    // 外扩余量：blur 在裁剪边缘向外读透明产生暗边——外扩带把伪影推出
+    // 玻璃矩形（shader 折射向内采样，玻璃矩形内读不到外扩带）
+    final pad = sigma * 2 + 12.0;
+    // 与帧有效范围求交（整屏帧边界 = logicalSize；区域帧 = frameRegion），
+    // 防止贴边 mini 条外扩带越出源图产生透明/暗边
+    final clipped = global.inflate(pad).intersect(frameBounds);
+    if (clipped.isEmpty || clipped.width < 4 || clipped.height < 4) {
+      _dropSnapBackdrop();
+      return;
+    }
+    final dpr = frame.dpr;
+    final w = (clipped.width * dpr).round();
+    final h = (clipped.height * dpr).round();
+    if (w <= 0 || h <= 0) return;
+    try {
+      final recorder = ui.PictureRecorder();
+      final canvas = Canvas(recorder);
+      canvas.drawImageRect(
+        frame.image,
+        Rect.fromLTWH(
+          (clipped.left - frameOrigin.dx) * dpr,
+          (clipped.top - frameOrigin.dy) * dpr,
+          clipped.width * dpr,
+          clipped.height * dpr,
+        ),
+        Rect.fromLTWH(0, 0, w.toDouble(), h.toDouble()),
+        Paint()
+          ..filterQuality = FilterQuality.medium
+          // 裁剪条为物理分辨率画布（无变换），sigma 须乘 dpr 才与 live
+          // 路径 BackdropFilterLayer 的逻辑 sigma 观感一致
+          ..imageFilter = ui.ImageFilter.blur(
+            sigmaX: sigma * dpr,
+            sigmaY: sigma * dpr,
+          ),
+      );
+      // Picture 用完即弃（toImageSync 产物已驻留 GPU，光栅不依赖录制
+      // 记录）：不 dispose 会在滚动 50ms 高频生产下堆积原生资源
+      final picture = recorder.endRecording();
+      final ui.Image img;
+      try {
+        img = picture.toImageSync(w, h);
+      } finally {
+        picture.dispose();
+      }
+      assert(() {
+        _dbgSnaps++;
+        if (_dbgSnaps <= 3 || _dbgSnaps % 30 == 0) {
+          AppLog.debug('glass-diag',
+              '[mini-bar-snap] strip#$_dbgSnaps clipped=$clipped dpr=$dpr '
+              'frame=${frame.image.width}x${frame.image.height} '
+              'frameRegion=${frame.region} global=$global sigma=$sigma');
+        }
+        return true;
+      }());
+      final old = _snapTex;
+      setState(() {
+        _snapTex = img;
+        _snapRect = clipped;
+        _snapDpr = dpr;
+      });
+      if (old != null) {
+        // 两帧延迟释放（口径同 chrome 帧链：paint 可能仍持旧引用）
+        SchedulerBinding.instance.addPostFrameCallback((_) {
+          SchedulerBinding.instance.addPostFrameCallback((_) {
+            disposeImageSafe(old);
+          });
+        });
+      }
+    } catch (_) {
+      // 同几何下生产失败保留旧条，无条时 surface 回退实时路径；
+      // 位置/档位已变时旧条已错位，必须清掉等下一帧
+      if (!geomSame) _dropSnapBackdrop();
+    }
+  }
+
   Widget _liquidSurface(BuildContext context, Widget content) {
     final quality = liquidGlassQualitySetting(ref);
     return SizedBox(
+      key: _glassMeasureKey,
       height: _barH,
       child: Stack(
         fit: StackFit.expand,
@@ -790,6 +1001,18 @@ class _MiniPlayerBarState extends ConsumerState<MiniPlayerBar>
               refract: xianyuRefractOf(quality),
               chroma: xianyuChromaOf(quality),
               blurSigma: xianyuBackdropBlurOf(quality),
+              // chrome 帧快照背板：本面嵌套 backdrop 实时采样本机静息读黑
+              // （见 _updateSnapBackdrop 注），走 shader uSnapOn 免疫路径；
+              // null（帧未就绪）时 shader 回退实时采样
+              snapshotImage: _snapTex,
+              snapshotOriginPx: Offset(
+                _snapRect.left * _snapDpr,
+                _snapRect.top * _snapDpr,
+              ),
+              snapshotExtentPx: Size(
+                _snapRect.width * _snapDpr,
+                _snapRect.height * _snapDpr,
+              ),
               backgroundColor: themeTint(
                 ref,
                 'mini.bar',
@@ -865,7 +1088,7 @@ class _MiniPlayerBarState extends ConsumerState<MiniPlayerBar>
       child: ClipRRect(
         borderRadius: BorderRadius.circular(999),
         child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
+          filter: ui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
           // 与顶栏/底栏共享一次 backdrop 回读（同 sigma、区域不重叠）
           backdropGroupKey: navGlassKey,
           child: surface,

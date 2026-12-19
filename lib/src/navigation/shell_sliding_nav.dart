@@ -223,8 +223,9 @@ class _SlidingNavBottomState extends State<_SlidingNavBottom>
       _pageDragVel = 0;
       _dragVel = 0;
     }
-    if ((disp - _pageDragPos).abs() > 0.0005)
+    if ((disp - _pageDragPos).abs() > 0.0005) {
       _pageDragDir = (disp - _pageDragPos).sign;
+    }
     _lastPageUs = now;
     // 横滑中途接管：点击换页的放大飞行态作废，改由横滑路径统一
     // 管理（液态保持由 pageDragging 驱动，松手回落见 f<0 分支）
