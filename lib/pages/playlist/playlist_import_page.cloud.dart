@@ -268,7 +268,6 @@ class _CloudImportTabState extends ConsumerState<_CloudImportTab> {
       final songs = <ImportedSong>[];
       final seen = <String>{};
       var page = 1;
-      var maxPageSize = 0;
       final total = sheet.trackCount ?? 0;
       while (page <= 50) {
         final result = await catalog.getMusicSheetInfoWithEnd(
@@ -292,10 +291,9 @@ class _CloudImportTabState extends ConsumerState<_CloudImportTab> {
               )
               .toList(),
         );
+        // 只按明确的结束信号收尾，避免把“单页略短”误判为翻页已尽
         if (result.isEnd == true) break;
         if (total > 0 && songs.length >= total) break;
-        if (results.length > maxPageSize) maxPageSize = results.length;
-        if (results.length < maxPageSize) break;
         page++;
       }
 

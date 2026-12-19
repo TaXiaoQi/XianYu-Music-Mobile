@@ -82,8 +82,26 @@ class _ScanPageState extends ConsumerState<ScanPage>
         enableAudio: false,
         imageFormatGroup: ImageFormatGroup.yuv420,
       );
+      if (!mounted) {
+        // 页面在权限/相机枚举期间被销毁：刚创建的 controller 必须在这里
+        // 释放，否则相机资源会一直被占住直到进程退出
+        try {
+          await controller.dispose();
+        } catch (e) {
+          AppLog.debug('scan', '释放相机失败: $e');
+        }
+        return;
+      }
       _controller = controller;
       await controller.initialize();
+      if (!mounted) {
+        try {
+          await controller.dispose();
+        } catch (e) {
+          AppLog.debug('scan', '释放相机失败: $e');
+        }
+        return;
+      }
       await controller.startImageStream(_onImageStream);
       if (mounted) setState(() {});
     } catch (_) {

@@ -47,20 +47,20 @@ class _SongTrashPageState extends ConsumerState<SongTrashPage> {
           hidden: false,
         );
         await ref.read(libraryProvider.notifier).scanAllFolders();
+        if (!mounted) return;
       }
     } catch (e) {
       if (mounted) showXianYuToast(context, tr('恢复后重扫失败：{e}', {'e': '$e'}));
     }
+    if (!mounted) return;
     ref.invalidate(trashEntriesProvider);
-    if (mounted) {
-      setState(() => _busy = false);
-      showXianYuToast(
-        context,
-        ok == entries.length
-            ? tr('已恢复 {n} 首', {'n': ok})
-            : tr('已恢复 {n} 首，其余文件已不存在', {'n': ok}),
-      );
-    }
+    setState(() => _busy = false);
+    showXianYuToast(
+      context,
+      ok == entries.length
+          ? tr('已恢复 {n} 首', {'n': ok})
+          : tr('已恢复 {n} 首，其余文件已不存在', {'n': ok}),
+    );
   }
 
   Future<void> _purge(List<TrashEntry> entries) async {

@@ -75,6 +75,8 @@ class _LyricsViewState extends ConsumerState<_LyricsView>
   List<_LyricLineItem> _lines = [];
   bool _loading = false;
   String? _loadedPath;
+  // 请求代际：换歌时旧 _fetchLyrics 可能还在飞行，晚到者不能覆盖新歌歌词
+  int _fetchGen = 0;
   final ScrollController _scrollCtrl = ScrollController();
 
   bool _userInteracted = false;
@@ -591,9 +593,10 @@ class _LyricsViewState extends ConsumerState<_LyricsView>
     if (item == null) return;
     if (_loadedPath == item.path && _lines.isNotEmpty) return;
 
+    final token = ++_fetchGen;
     final cached = _lyricsCache[item.path];
     if (cached != null && cached.isNotEmpty) {
-      if (mounted) {
+      if (mounted && token == _fetchGen) {
         setState(() {
           _loading = false;
           _loadedPath = item.path;
@@ -608,10 +611,12 @@ class _LyricsViewState extends ConsumerState<_LyricsView>
       return;
     }
 
-    setState(() {
-      _loading = true;
-      _loadedPath = item.path;
-    });
+    if (mounted && token == _fetchGen) {
+      setState(() {
+        _loading = true;
+        _loadedPath = item.path;
+      });
+    }
 
     try {
       String jsonStr = '';
@@ -623,7 +628,7 @@ class _LyricsViewState extends ConsumerState<_LyricsView>
             .read(lyricsRepositoryProvider)
             .fetchLyrics(item);
         final viewLines = _lyricLinesToViewItems(repoLines);
-        if (viewLines.isNotEmpty && mounted) {
+        if (viewLines.isNotEmpty && mounted && token == _fetchGen) {
           _cacheLyrics(item.path, viewLines);
           setState(() {
             _lines = viewLines;
@@ -651,7 +656,7 @@ class _LyricsViewState extends ConsumerState<_LyricsView>
         final parsed = await compute(_parseLyricsJson, jsonStr);
         final lines = await compute(_normalizeBoundaries, parsed);
 
-        if (lines.isNotEmpty && mounted) {
+        if (lines.isNotEmpty && mounted && token == _fetchGen) {
           _cacheLyrics(item.path, lines);
           setState(() {
             _lines = lines;
@@ -666,7 +671,7 @@ class _LyricsViewState extends ConsumerState<_LyricsView>
         }
       }
 
-      if (mounted) {
+      if (mounted && token == _fetchGen) {
         setState(() {
           _lines = [];
           _loading = false;
@@ -674,7 +679,7 @@ class _LyricsViewState extends ConsumerState<_LyricsView>
         _reportRomaji();
       }
     } catch (_) {
-      if (mounted) {
+      if (mounted && token == _fetchGen) {
         setState(() {
           _lines = [];
           _loading = false;

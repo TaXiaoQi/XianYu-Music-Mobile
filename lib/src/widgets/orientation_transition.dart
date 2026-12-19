@@ -78,7 +78,15 @@ class _OrientationTransitionOverlayState
   @override
   void dispose() {
     _opacity.removeListener(_syncFade);
-    orientationContentFade.value = 1.0;
+    // dispose 可能发生在 finalizeTree 锁定窗口（整树旋转重建等），
+    // 同步写全局 ValueNotifier 会通知 shell 里的 builder 在锁定树里
+    // setState 抛异常，与 shell_sliding_nav 的 clearSnapshotDeferred 同口径：
+    // 帧末再复位
+    if (orientationContentFade.value != 1.0) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        orientationContentFade.value = 1.0;
+      });
+    }
     _sub?.close();
     _c.dispose();
     super.dispose();

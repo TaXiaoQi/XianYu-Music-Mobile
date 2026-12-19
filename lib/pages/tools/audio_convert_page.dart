@@ -163,13 +163,19 @@ class _AudioConvertPageState extends ConsumerState<AudioConvertPage> {
         );
         sw.stop();
         item.secs = sw.elapsedMilliseconds / 1000;
-        final r = (jsonDecode(raw) as List).cast<Map<String, dynamic>>().first;
-        if (r['success'] == true) {
-          item.output = r['outputPath'] as String?;
-          item.status = _Status.done;
-        } else {
+        final list = jsonDecode(raw) as List;
+        if (list.isEmpty) {
           item.status = _Status.failed;
-          item.error = (r['error'] as String?) ?? tr('未知错误');
+          item.error = tr('转换器未返回结果');
+        } else {
+          final r = list.cast<Map<String, dynamic>>().first;
+          if (r['success'] == true) {
+            item.output = r['outputPath'] as String?;
+            item.status = _Status.done;
+          } else {
+            item.status = _Status.failed;
+            item.error = (r['error'] as String?) ?? tr('未知错误');
+          }
         }
       } catch (e) {
         sw.stop();

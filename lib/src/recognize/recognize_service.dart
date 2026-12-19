@@ -38,6 +38,7 @@ class RecognizeService {
   bool _cancelled = false;
   Timer? _timer;
   StreamSubscription? _sub;
+  Completer<void>? _recordWaiter;
 
   Future<List<RecognizeMatch>> recordAndRecognize({
     void Function(double progress)? onProgress,
@@ -56,6 +57,7 @@ class RecognizeService {
 
     final chunks = <int>[];
     final completer = Completer<void>();
+    _recordWaiter = completer;
     final startedAt = DateTime.now();
 
     _sub = stream.listen((data) {
@@ -79,6 +81,7 @@ class RecognizeService {
     } finally {
       _timer?.cancel();
       _timer = null;
+      _recordWaiter = null;
     }
     await _sub?.cancel();
     _sub = null;
@@ -102,6 +105,9 @@ class RecognizeService {
 
   Future<void> cancel() async {
     _cancelled = true;
+    // 直接解锁录音等待，避免页面上「正在聆听」卡满 12 秒才报取消
+    _recordWaiter?.complete();
+    _recordWaiter = null;
     _timer?.cancel();
     _timer = null;
     await _sub?.cancel();
@@ -119,6 +125,8 @@ class RecognizeService {
   }
 
   void dispose() {
+    _recordWaiter?.complete();
+    _recordWaiter = null;
     _timer?.cancel();
     _sub?.cancel();
     _recorder.dispose();

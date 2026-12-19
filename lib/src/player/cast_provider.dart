@@ -268,8 +268,12 @@ class CastNotifier extends StateNotifier<CastState> {
   Future<void> castSeek(double secs) async {
     final dev = state.deviceJson;
     if (dev == null) return;
-    await dlnaCastSeek(deviceJson: dev, secs: secs < 0 ? 0 : secs);
-    await _pollOnce();
+    try {
+      await dlnaCastSeek(deviceJson: dev, secs: secs < 0 ? 0 : secs);
+      await _pollOnce();
+    } catch (e) {
+      AppLog.warn('cast', '投屏跳转失败: $e');
+    }
   }
 
   Future<void> _pushVolumeIfChanged() async {

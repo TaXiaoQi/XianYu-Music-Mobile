@@ -174,6 +174,9 @@ Future<WalkOutcome> _walkAudioDirs({
 }) async {
   final kw = keyword?.trim().toLowerCase() ?? '';
   final seen = <String>{};
+  // 目录去重：同一目录可能以不同父目录/别名/镜像路径出现，避免重复扫描
+  // 或（极端情况下）父子路径环导致 BFS 无法收敛
+  final seenDirs = <String>{...roots};
   final out = <CloudFile>[];
   final queue = <String>[...roots];
   var active = 0;
@@ -217,7 +220,7 @@ Future<WalkOutcome> _walkAudioDirs({
               (f.path != null && f.path!.isNotEmpty && f.path != cur)
                   ? f.path!
                   : f.id;
-          queue.add(next);
+          if (seenDirs.add(next)) queue.add(next);
         } else if (f.isAudio &&
             (kw.isEmpty || f.name.toLowerCase().contains(kw)) &&
             seen.add(f.id)) {

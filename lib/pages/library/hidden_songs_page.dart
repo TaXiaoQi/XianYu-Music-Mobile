@@ -34,6 +34,7 @@ class _HiddenSongsPageState extends ConsumerState<HiddenSongsPage> {
         paths: songs.map((s) => s.path).toList(),
         hidden: false,
       );
+      if (!mounted) return;
       ref.invalidate(hiddenSongsProvider);
       await ref.read(libraryProvider.notifier).load();
       if (mounted) {

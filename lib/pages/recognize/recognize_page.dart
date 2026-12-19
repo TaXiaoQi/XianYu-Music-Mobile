@@ -407,12 +407,12 @@ class _RecognizePageState extends ConsumerState<RecognizePage>
       );
 
   void _toggleFavorite(RecognizeMatch m) {
-    ref.read(favoritesProvider.notifier).toggle(_toQueueItem(m));
+    final item = _toQueueItem(m);
+    final wasFav = ref.read(favoritesProvider).contains(item.path);
+    ref.read(favoritesProvider.notifier).toggle(item);
     showXianYuToast(
       context,
-      ref.read(favoritesProvider).contains(_toQueueItem(m).path)
-          ? tr('已收藏')
-          : tr('已取消收藏'),
+      wasFav ? tr('已取消收藏') : tr('已收藏'),
       duration: const Duration(seconds: 1),
     );
   }

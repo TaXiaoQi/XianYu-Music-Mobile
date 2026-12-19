@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -220,15 +221,17 @@ class _AudioTrimPageState extends ConsumerState<AudioTrimPage> {
   // ===== 起止点 =====
 
   void _onStartSlider(double v) {
+    if (_duration <= 0) return;
     setState(() {
-      _start = v.clamp(0.0, _end - 0.1);
+      _start = v.clamp(0.0, math.max(_end - 0.1, 0.0));
       _controllerStart.text = _fmtSecs(_start);
     });
   }
 
   void _onEndSlider(double v) {
+    if (_duration <= 0) return;
     setState(() {
-      _end = v.clamp(_start + 0.1, _duration);
+      _end = v.clamp(math.min(_start + 0.1, _duration), _duration);
       _controllerEnd.text = _fmtSecs(_end);
     });
   }

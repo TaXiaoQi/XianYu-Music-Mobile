@@ -197,6 +197,7 @@ class PlayerNotifier extends StateNotifier<PlaybackState>
   set state(PlaybackState next) => super.state = next;
 
   bool _rebuildingPlayer = false;
+  bool _disposed = false;
   String? _activeProbeKey;
   final Random _rand = Random();
   StreamSubscription<Duration?>? _posSub;
@@ -505,10 +506,12 @@ class PlayerNotifier extends StateNotifier<PlaybackState>
 
   Future<void> _init() async {
     AudioSession.instance.then((session) async {
+      if (_disposed) return;
       await _configureAudioSession(
         _ref.read(settingsProvider).valueOrNull?.simultaneousPlaybackEnabled ??
             false,
       );
+      if (_disposed) return;
       _interruptionSub = session.interruptionEventStream.listen((event) async {
         if (!event.begin) {
           if (_interruptedByInterruption) {
@@ -735,7 +738,9 @@ class PlayerNotifier extends StateNotifier<PlaybackState>
     await _playAt(idx, startAtSecs: pos, continueStatsSession: true);
     if (!playing && state.isPlaying) {
       try {
-        await _pauseForInterruption();
+        // 这只是「下载完成后保进度切本地源」，不是音频被打断；
+        // 走 pauseFromSystem 避免误报“音频输出被其他应用占用”
+        await pauseFromSystem(origin: 'downloadSwitch');
       } catch (e) {
         AppLog.warn('player', '切本地源后暂停失败: $e');
       }
@@ -2006,6 +2011,7 @@ class PlayerNotifier extends StateNotifier<PlaybackState>
 
   @override
   void dispose() {
+    _disposed = true;
     _ref.read(sleepTimerProvider.notifier).onFire = null;
     _listenTimer?.cancel();
     _stallTimer?.cancel();
@@ -2025,6 +2031,8 @@ class PlayerNotifier extends StateNotifier<PlaybackState>
     } catch (e) {
       AppLog.warn('player', '独占播放停止失败: $e');
     }
+    if (identical(activePlayerNotifier, this)) activePlayerNotifier = null;
+    audioHandler?.bindNotifier(null);
     _player.dispose();
     super.dispose();
   }

@@ -320,7 +320,10 @@ class _MostPlayedRow extends ConsumerWidget {
           borderRadius: BorderRadius.circular(13),
           child: InkWell(
             onTap: () async {
-              // 封面飞向 mini 条；飞行不可用（mini 条未挂载）时不阻塞播放
+              // 封面飞向 mini 条；飞行不可用（mini 条未挂载）时不阻塞播放。
+              // 飞行 await 后页面可能已被卸载，这里提前抓容器，
+              // 播放动作不再依赖可能失效的 WidgetRef
+              final container = ProviderScope.containerOf(context, listen: false);
               await launchFlyCover(
                 context,
                 coverContext: coverCtx,
@@ -330,9 +333,9 @@ class _MostPlayedRow extends ConsumerWidget {
                 radius: 10,
               );
               if (song != null) {
-                ref.read(libraryProvider.notifier).playList([song], 0);
+                container.read(libraryProvider.notifier).playList([song], 0);
               } else if (item != null) {
-                ref.read(playerProvider.notifier).playQueue([
+                container.read(playerProvider.notifier).playQueue([
                   item,
                 ], startIndex: 0);
               }

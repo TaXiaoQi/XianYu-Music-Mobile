@@ -327,8 +327,9 @@ extension _CatalogTabSearch on _CatalogTabState {
     setState(() {
       _searchedHash = hash;
       _loading = q.isNotEmpty;
-      if (q.isEmpty) _items = const [];
-      if (_searchedKind != widget.kind) _items = const [];
+      // 新搜索发起时先清上一轮结果，避免旧关键词/旧源的内容在新搜索期间
+      // 被误点播或误显示「已加载全部」
+      if (q.isNotEmpty || _searchedKind != widget.kind) _items = const [];
       _page = 1;
       _hasMore = false;
       _loadingMore = false;

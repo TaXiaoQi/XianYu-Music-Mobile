@@ -35,9 +35,15 @@ class CloudScanCacheStore {
   static final CloudScanCacheStore instance = CloudScanCacheStore._();
 
   Map<String, CachedScan>? _cache;
+  Future<Map<String, CachedScan>>? _loading;
 
-  Future<Map<String, CachedScan>> _ensureLoaded() async {
-    if (_cache != null) return _cache!;
+  Future<Map<String, CachedScan>> _ensureLoaded() {
+    final cached = _cache;
+    if (cached != null) return Future.value(cached);
+    return _loading ??= _doLoad();
+  }
+
+  Future<Map<String, CachedScan>> _doLoad() async {
     final map = <String, CachedScan>{};
     try {
       final stored = await SecureStore.read(_kScanCacheKey);
@@ -62,6 +68,7 @@ class CloudScanCacheStore {
       AppLog.warn('cloud', '网盘扫描缓存读取失败: $e');
     }
     _cache = map;
+    _loading = null;
     return map;
   }
 

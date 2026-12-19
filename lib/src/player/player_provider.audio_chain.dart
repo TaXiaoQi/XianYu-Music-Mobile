@@ -74,8 +74,14 @@ extension PlayerNotifierAudioChain on PlayerNotifier {
       }
       return;
     }
-    // 关：管线/独占在播才需要回退；ExoPlayer 在播无需动作
+    // 关：管线/独占在播才需要回退；ExoPlayer 在播无需动作。
+    // 在线/远端曲目不走本地文件回退（lx://、cloud:// 等交给下一首生效），
+    // 否则 _setLocalSource 会拿非本地路径报错，把当前播放静默打断
     if (!state.usbExclusive && !state.dspActive) return;
+    if (item.isOnline || PlayerNotifier._isRemotePath(item.path)) {
+      AppLog.info('play', '[dsp] 音效引擎已关闭，当前在线曲目下一首生效');
+      return;
+    }
     await _stopExclusive();
     try {
       await _updateRgGain(target);

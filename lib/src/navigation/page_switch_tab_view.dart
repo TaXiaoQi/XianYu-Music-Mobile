@@ -124,12 +124,16 @@ class _PageSwitchTabViewState extends State<PageSwitchTabView> {
     super.initState();
     _controller = PageController(initialPage: widget.currentIndex);
     _controller.addListener(_onControllerMoved);
+    _tabVisible = _buildTabVisible();
     _syncVisibleNotifier();
   }
 
   @override
   void didUpdateWidget(covariant PageSwitchTabView old) {
     super.didUpdateWidget(old);
+    if (_tabVisible.length != widget.children.length) {
+      _tabVisible = _buildTabVisible();
+    }
     _syncVisibleNotifier();
     if (widget.currentIndex == old.currentIndex) return;
     if (_controller.hasClients &&
@@ -152,22 +156,32 @@ class _PageSwitchTabViewState extends State<PageSwitchTabView> {
   @override
   void dispose() {
     if (_pageDrag) {
-      tabSwipeReleasePage.value = widget.currentIndex;
-      tabSwipePageFraction.value = -1;
+      // dispose 可能在 finalizeTree 锁定窗口（旋转/预测返回整树卸载），
+      // 同步写全局 ValueNotifier 会在锁定树里通知底栏 setState 抛异常，
+      // 与 shell_sliding_nav 的 clearSnapshotDeferred 同口径：推迟到帧末
+      final releasedPage = widget.currentIndex;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        tabSwipeReleasePage.value = releasedPage;
+        tabSwipePageFraction.value = -1;
+      });
     }
     _controller.removeListener(_onControllerMoved);
     _controller.dispose();
     super.dispose();
   }
 
-  /// 页签可见性广播：keepAlive 隐藏页的 vsync tickers（跑马灯/入场动画/
-  /// 卡片动效）必须暂停——否则每访问一个页签就多一页常驻逐帧重建，
-  /// 左右滑动帧成本随访问页签数线性累积（与液态玻璃隐藏实例同类问题）。
-  /// 门控点 = 页签落定 index（拖拽中两页均可见，保持运行；落定即静默）
-  late final List<ValueNotifier<bool>> _tabVisible = List.generate(
-    widget.children.length,
-    (i) => ValueNotifier<bool>(i == widget.currentIndex),
-  );
+  // 页签可见性广播：keepAlive 隐藏页的 vsync tickers（跑马灯/入场动画/
+  // 卡片动效）必须暂停——否则每访问一个页签就多一页常驻逐帧重建，
+  // 左右滑动帧成本随访问页签数线性累积（与液态玻璃隐藏实例同类问题）。
+  // 门控点 = 页签落定 index（拖拽中两页均可见，保持运行；落定即静默）
+  // 注意：children 长度是动态的（如插件页签开关过滤），didUpdateWidget
+  // 里长度变化时必须重建，否则索引越界或残留旧可见态。
+  late List<ValueNotifier<bool>> _tabVisible;
+
+  List<ValueNotifier<bool>> _buildTabVisible() => List.generate(
+        widget.children.length,
+        (i) => ValueNotifier<bool>(i == widget.currentIndex),
+      );
 
   void _syncVisibleNotifier() {
     for (var i = 0; i < _tabVisible.length; i++) {
