@@ -127,6 +127,62 @@ class _ZoomOriginRecorderState extends State<ZoomOriginRecorder> {
 /// 容器边界移动而不是反复测量页面」）。pop 沿同一几何路径收回控件原位；
 /// 预测返回手势期控制器直改 value，几何逐帧跟手（单一时钟）。
 /// 下层页面由 [_ZoomRecede] 缩退让位。
+/// 通用 CurvedAnimation 缓存：buildTransitions 在手势期会高频重建，
+/// 每次 build 都新建 CurvedAnimation 会向路由动画挂累积监听器。
+/// 这类动画只与 parent/curve 相关，因此在 State 里按动画实例缓存。
+class _CurvedCache extends StatefulWidget {
+  const _CurvedCache({
+    required this.parent,
+    required this.curve,
+    required this.reverseCurve,
+    required this.builder,
+  });
+
+  final Animation<double> parent;
+  final Curve curve;
+  final Curve? reverseCurve;
+  final Widget Function(BuildContext context, CurvedAnimation curved) builder;
+
+  @override
+  State<_CurvedCache> createState() => _CurvedCacheState();
+}
+
+class _CurvedCacheState extends State<_CurvedCache> {
+  late CurvedAnimation _curved;
+
+  CurvedAnimation _buildCurved() => CurvedAnimation(
+        parent: widget.parent,
+        curve: widget.curve,
+        reverseCurve: widget.reverseCurve,
+      );
+
+  @override
+  void initState() {
+    super.initState();
+    _curved = _buildCurved();
+  }
+
+  @override
+  void didUpdateWidget(covariant _CurvedCache old) {
+    super.didUpdateWidget(old);
+    if (old.parent != widget.parent ||
+        old.curve != widget.curve ||
+        old.reverseCurve != widget.reverseCurve) {
+      _curved.dispose();
+      _curved = _buildCurved();
+    }
+  }
+
+  @override
+  void dispose() {
+    _curved.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(context, _curved);
+}
+
 class _ZoomExpandForwards extends StatelessWidget {
   const _ZoomExpandForwards({
     required this.animation,
@@ -176,14 +232,13 @@ class _ZoomExpandForwards extends StatelessWidget {
     // 源卡片圆角：设置行卡片 ~16dp，钳到短边一半
     final sourceRadius =
         math.min(source.shortestSide / 2, 20.0).clamp(4.0, 24.0);
-    final curved = CurvedAnimation(
+    return _CurvedCache(
       parent: animation,
       curve: Curves.easeInOutCubicEmphasized,
       reverseCurve: Curves.easeInOutCubicEmphasized.flipped,
-    );
-    return AnimatedBuilder(
-      animation: Listenable.merge([animation, secondaryAnimation]),
-      builder: (context, child) {
+      builder: (context, curved) => AnimatedBuilder(
+        animation: Listenable.merge([animation, secondaryAnimation]),
+        builder: (context, child) {
         final open = curved.value.clamp(0.0, 1.0);
         // 返回方向（pop/手势收回）：alpha 窗口与底色节奏换返回档
         final returning = animation.status == AnimationStatus.reverse ||
@@ -245,8 +300,9 @@ class _ZoomExpandForwards extends StatelessWidget {
             ],
           ),
         );
-      },
-      child: child,
+        },
+        child: child,
+      ),
     );
   }
 }
@@ -264,23 +320,23 @@ class _ZoomRecede extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final curved = CurvedAnimation(
+    return _CurvedCache(
       parent: secondaryAnimation,
       curve: Curves.easeInOutCubicEmphasized,
       reverseCurve: Curves.easeInOutCubicEmphasized.flipped,
-    );
-    return AnimatedBuilder(
-      animation: curved,
-      builder: (context, child) {
-        final t = curved.value.clamp(0.0, 1.0);
-        final scale = 1.0 - 0.10 * t;
-        return Opacity(
-          // 下限 0.45：转场完成即由上层 opaque 路由接管，半程内保持可辨
-          opacity: 1.0 - 0.55 * t,
-          child: Transform.scale(scale: scale, child: child),
-        );
-      },
-      child: child,
+      builder: (context, curved) => AnimatedBuilder(
+        animation: curved,
+        builder: (context, child) {
+          final t = curved.value.clamp(0.0, 1.0);
+          final scale = 1.0 - 0.10 * t;
+          return Opacity(
+            // 下限 0.45：转场完成即由上层 opaque 路由接管，半程内保持可辨
+            opacity: 1.0 - 0.55 * t,
+            child: Transform.scale(scale: scale, child: child),
+          );
+        },
+        child: child,
+      ),
     );
   }
 }
@@ -551,14 +607,15 @@ class _CoverRoute<T> extends PageRoute<T> with _CoverGestureCommit<T> {
             MediaQuery.orientationOf(context) == Orientation.portrait;
         final page = isPortrait
             ? RouteStaticSnapshot(animation: animation, child: child)
-            : FadeTransition(
-                opacity: CurvedAnimation(
-                  parent: animation,
-                  curve: const Interval(0, 0.45, curve: Curves.easeOutCubic),
-                  reverseCurve:
-                      const Interval(0, 0.45, curve: Curves.easeOutCubic),
+            : _CurvedCache(
+                parent: animation,
+                curve: const Interval(0, 0.45, curve: Curves.easeOutCubic),
+                reverseCurve:
+                    const Interval(0, 0.45, curve: Curves.easeOutCubic),
+                builder: (context, curved) => FadeTransition(
+                  opacity: curved,
+                  child: child,
                 ),
-                child: child,
               );
         final content = RoutePageBackdrop(
           completion: animation,
@@ -584,33 +641,33 @@ class _CoverRoute<T> extends PageRoute<T> with _CoverGestureCommit<T> {
             child: content,
           );
         }
-        final curved = CurvedAnimation(
-          parent: animation,
-          curve: isPortrait ? Curves.linear : Curves.easeOut,
-          reverseCurve: isPortrait ? Curves.linear : Curves.easeOut.flipped,
-        );
         final begin = isPortrait ? const Offset(1, 0) : const Offset(0.25, 0);
         final iosGestureSlide =
             isPortrait && _edgeBackAlwaysOn && phase != PredictiveBackPhase.idle;
-        return SlideTransition(
-          position: Tween<Offset>(begin: begin, end: Offset.zero)
-              .animate(curved),
-          child: iosGestureSlide
-              // iOS 手势期左缘动态阴影：强化两页叠放的层次（原生观感）
-              ? DecoratedBox(
-                  decoration: BoxDecoration(
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.18),
-                        blurRadius: 12,
-                        spreadRadius: -2,
-                        offset: const Offset(-5, 0),
-                      ),
-                    ],
-                  ),
-                  child: content,
-                )
-              : content,
+        return _CurvedCache(
+          parent: animation,
+          curve: isPortrait ? Curves.linear : Curves.easeOut,
+          reverseCurve: isPortrait ? Curves.linear : Curves.easeOut.flipped,
+          builder: (context, curved) => SlideTransition(
+            position: Tween<Offset>(begin: begin, end: Offset.zero)
+                .animate(curved),
+            child: iosGestureSlide
+                // iOS 手势期左缘动态阴影：强化两页叠放的层次（原生观感）
+                ? DecoratedBox(
+                    decoration: BoxDecoration(
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.18),
+                          blurRadius: 12,
+                          spreadRadius: -2,
+                          offset: const Offset(-5, 0),
+                        ),
+                      ],
+                    ),
+                    child: content,
+                  )
+                : content,
+          ),
         );
         },
       ),
@@ -821,15 +878,16 @@ class _CoverBackRoute extends PageRoute<void> with _CoverGestureCommit<void> {
               MediaQuery.orientationOf(context) == Orientation.portrait;
           final page = isPortrait
               ? RouteStaticSnapshot(animation: animation, child: child)
-              : FadeTransition(
-                  opacity: CurvedAnimation(
-                    parent: animation,
-                    curve:
-                        const Interval(0, 0.45, curve: Curves.easeOutCubic),
-                    reverseCurve:
-                        const Interval(0, 0.45, curve: Curves.easeOutCubic),
+              : _CurvedCache(
+                  parent: animation,
+                  curve:
+                      const Interval(0, 0.45, curve: Curves.easeOutCubic),
+                  reverseCurve:
+                      const Interval(0, 0.45, curve: Curves.easeOutCubic),
+                  builder: (context, curved) => FadeTransition(
+                    opacity: curved,
+                    child: child,
                   ),
-                  child: child,
                 );
           final content = RoutePageBackdrop(
             completion: animation,
@@ -852,36 +910,36 @@ class _CoverBackRoute extends PageRoute<void> with _CoverGestureCommit<void> {
               child: content,
             );
           } else {
-            final curved = CurvedAnimation(
-              parent: animation,
-              curve: isPortrait ? Curves.linear : Curves.easeOut,
-              reverseCurve:
-                  isPortrait ? Curves.linear : Curves.easeOut.flipped,
-            );
             final begin =
                 isPortrait ? const Offset(1, 0) : const Offset(0.25, 0);
             final iosGestureSlide = isPortrait &&
                 _edgeBackAlwaysOn &&
                 phase != PredictiveBackPhase.idle;
-            transition = SlideTransition(
-              position: Tween<Offset>(begin: begin, end: Offset.zero)
-                  .animate(curved),
-              child: iosGestureSlide
-                  // iOS 手势期左缘动态阴影：同 _CoverRoute
-                  ? DecoratedBox(
-                      decoration: BoxDecoration(
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.18),
-                            blurRadius: 12,
-                            spreadRadius: -2,
-                            offset: const Offset(-5, 0),
-                          ),
-                        ],
-                      ),
-                      child: content,
-                    )
-                  : content,
+            transition = _CurvedCache(
+              parent: animation,
+              curve: isPortrait ? Curves.linear : Curves.easeOut,
+              reverseCurve:
+                  isPortrait ? Curves.linear : Curves.easeOut.flipped,
+              builder: (context, curved) => SlideTransition(
+                position: Tween<Offset>(begin: begin, end: Offset.zero)
+                    .animate(curved),
+                child: iosGestureSlide
+                    // iOS 手势期左缘动态阴影：同 _CoverRoute
+                    ? DecoratedBox(
+                        decoration: BoxDecoration(
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.18),
+                              blurRadius: 12,
+                              spreadRadius: -2,
+                              offset: const Offset(-5, 0),
+                            ),
+                          ],
+                        ),
+                        child: content,
+                      )
+                    : content,
+              ),
             );
           }
           if (phase != PredictiveBackPhase.idle) {
