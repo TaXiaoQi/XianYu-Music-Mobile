@@ -874,8 +874,7 @@ class RenderLiquidBacking extends RenderBox {
       // 释放，极端时序下 paint 仍持已释放引用——debug 下 setImageSampler
       // 断言「Image has been disposed」（painting.dart 6490，真机点击
       // 换页 toast）。绑定前逐个校验，disposed 视同缺失走兜底链
-      ui.Image? alive(ui.Image? img) =>
-          img != null && !img.debugDisposed ? img : null;
+      ui.Image? alive(ui.Image? img) => imageAlive(img) ? img : null;
       // 采样器 1 永久绑定：引擎 ValidateImageFilter 要求索引 ≥1 的采样器
       // 非 null（索引 0 由引擎绑 backdrop），纹理未捕获时绑占位图；
       // uIconOn 只认真实图标纹理，占位图不会被采样
