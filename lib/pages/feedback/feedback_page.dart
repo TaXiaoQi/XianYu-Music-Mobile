@@ -855,7 +855,7 @@ class _FeedbackPageState extends ConsumerState<FeedbackPage>
                 child: PressableScale(
                   pressScale: 0.88,
                   child: GestureDetector(
-                    onTap: _submitting
+                    onTap: (_submitting || _pickingAttachment)
                         ? null
                         : () => setState(() => images.removeAt(i)),
                     child: Container(
