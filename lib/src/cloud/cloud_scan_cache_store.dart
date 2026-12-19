@@ -36,6 +36,15 @@ class CloudScanCacheStore {
 
   Map<String, CachedScan>? _cache;
   Future<Map<String, CachedScan>>? _loading;
+  // 落盘串行化：并发 save/invalidate 会各自基于旧 map 写盘，
+  // 后写者会覆盖前者的条目（这正是当初要修的「重启后缓存丢失」）
+  Future<void> _writeQueue = Future<void>.value();
+
+  Future<void> _runWriteSerialized(Future<void> Function() task) {
+    final result = _writeQueue.then((_) => task());
+    _writeQueue = result.then<void>((_) {}, onError: (Object _) {});
+    return result;
+  }
 
   Future<Map<String, CachedScan>> _ensureLoaded() {
     final cached = _cache;
@@ -72,32 +81,34 @@ class CloudScanCacheStore {
     return map;
   }
 
-  Future<void> _persist() async {
-    final map = _cache;
-    if (map == null) return;
-    try {
-      final json = jsonEncode({
-        for (final e in map.entries)
-          e.key: {
-            'savedAt': e.value.savedAt.millisecondsSinceEpoch,
-            'files': e.value.files.map((f) => f.toJson()).toList(),
-          },
-      });
-      await SecureStore.write(_kScanCacheKey, json);
-    } catch (e) {
-      // 超出存储限额：丢弃 savedAt 最旧的条目后重试一次
-      final keys = map.keys.toList();
-      if (keys.length > 1) {
-        var oldestKey = keys.first;
-        for (final k in keys) {
-          if (map[k]!.savedAt.isBefore(map[oldestKey]!.savedAt)) {
-            oldestKey = k;
+  Future<void> _persist() {
+    return _runWriteSerialized(() async {
+      final map = _cache;
+      if (map == null) return;
+      try {
+        final json = jsonEncode({
+          for (final e in map.entries)
+            e.key: {
+              'savedAt': e.value.savedAt.millisecondsSinceEpoch,
+              'files': e.value.files.map((f) => f.toJson()).toList(),
+            },
+        });
+        await SecureStore.write(_kScanCacheKey, json);
+      } catch (e) {
+        // 超出存储限额：丢弃 savedAt 最旧的条目后重试一次
+        final keys = map.keys.toList();
+        if (keys.length > 1) {
+          var oldestKey = keys.first;
+          for (final k in keys) {
+            if (map[k]!.savedAt.isBefore(map[oldestKey]!.savedAt)) {
+              oldestKey = k;
+            }
           }
+          map.remove(oldestKey);
+          await _persist();
         }
-        map.remove(oldestKey);
-        await _persist();
       }
-    }
+    });
   }
 
   /// 读取未过期的缓存；过期/缺失返回 null（并顺手清掉过期条目）。

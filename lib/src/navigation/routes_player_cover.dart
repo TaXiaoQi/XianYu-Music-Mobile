@@ -169,52 +169,56 @@ class _PlayerCoverRoute extends PageRoute<void> with _CoverGestureCommit<void> {
       child: PredictiveBackGestureDetector(
         route: this,
         builder: (context, phase, startBackEvent, currentBackEvent) {
-        final curved = CurvedAnimation(
+        return _CurvedCache(
           parent: animation,
           curve: Curves.easeOutCubic,
           reverseCurve: Curves.easeInCubic,
-        );
-        final fade = CurvedAnimation(
-          parent: animation,
-          curve: const Interval(0, 0.45, curve: Curves.easeOut),
-          reverseCurve: const Interval(0, 0.45, curve: Curves.easeIn),
-        );
-        final exit = SlideTransition(
-          position: Tween<Offset>(
-            begin: const Offset(0, 1),
-            end: Offset.zero,
-          ).animate(curved),
-          child: AnimatedBuilder(
-            animation: curved,
-            builder: (context, child) {
-              // 整页滑动期间顶部圆角随进度长出再收平（中段峰值 24），
-              // 与下滑退出拖动卡片的圆角观感一致；静止时归零不留圆角
-              final t = curved.value;
-              final radius = 96.0 * t * (1 - t);
-              return ClipRRect(
-                borderRadius: BorderRadius.vertical(
-                  top: Radius.circular(radius),
+          builder: (context, curved) => _CurvedCache(
+            parent: animation,
+            curve: const Interval(0, 0.45, curve: Curves.easeOut),
+            reverseCurve: const Interval(0, 0.45, curve: Curves.easeIn),
+            builder: (context, fade) {
+              final exit = SlideTransition(
+                position: Tween<Offset>(
+                  begin: const Offset(0, 1),
+                  end: Offset.zero,
+                ).animate(curved),
+                child: AnimatedBuilder(
+                  animation: curved,
+                  builder: (context, child) {
+                    // 整页滑动期间顶部圆角随进度长出再收平（中段峰值 24），
+                    // 与下滑退出拖动卡片的圆角观感一致；静止时归零不留圆角
+                    final t = curved.value;
+                    final radius = 96.0 * t * (1 - t);
+                    return ClipRRect(
+                      borderRadius: BorderRadius.vertical(
+                        top: Radius.circular(radius),
+                      ),
+                      clipBehavior:
+                          radius > 0.5 ? Clip.antiAlias : Clip.none,
+                      child: child,
+                    );
+                  },
+                  child: FadeTransition(
+                    opacity: fade,
+                    child: RouteStaticSnapshot(
+                        animation: animation, child: child),
+                  ),
                 ),
-                clipBehavior: radius > 0.5 ? Clip.antiAlias : Clip.none,
-                child: child,
+              );
+              if (phase == PredictiveBackPhase.idle ||
+                  // 歌词页关闭：封面源在屏幕外，手势回拨同样跳过
+                  PredictiveCoverReturn.instance.lyricsActive.value) {
+                return exit;
+              }
+              return Stack(
+                children: [
+                  exit,
+                  PredictiveCoverReturnView(animation: animation),
+                ],
               );
             },
-            child: FadeTransition(
-              opacity: fade,
-              child: RouteStaticSnapshot(animation: animation, child: child),
-            ),
           ),
-        );
-        if (phase == PredictiveBackPhase.idle ||
-            // 歌词页关闭：封面源在屏幕外，手势回拨同样跳过
-            PredictiveCoverReturn.instance.lyricsActive.value) {
-          return exit;
-        }
-        return Stack(
-          children: [
-            exit,
-            PredictiveCoverReturnView(animation: animation),
-          ],
         );
         },
       ),
