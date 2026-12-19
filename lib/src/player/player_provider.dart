@@ -1491,7 +1491,7 @@ class PlayerNotifier extends StateNotifier<PlaybackState>
       // multiply a temporary fade factor into _effectiveVolume().
       for (var step = 20; step >= 0; step--) {
         _sleepFade = step / 20;
-        await _player.setVolume(_effectiveVolume());
+        await _applySleepFadeVolume();
         if (step != 0) {
           await Future<void>.delayed(const Duration(milliseconds: 60));
         }
@@ -1500,12 +1500,29 @@ class PlayerNotifier extends StateNotifier<PlaybackState>
     } finally {
       _sleepFade = 1.0;
       try {
-        await _player.setVolume(_effectiveVolume());
+        await _applySleepFadeVolume();
       } catch (e) {
         AppLog.warn('player', '音量恢复失败: $e');
       }
       _sleepFadeBusy = false;
     }
+  }
+
+  /// 睡眠定时渐弱要作用到「当前真正在出声」的输出上：
+  /// 管线/独占在播时 `_player.setVolume` 不会生效，需要显式下发到管线
+  Future<void> _applySleepFadeVolume() async {
+    final vol = _effectiveVolume();
+    if (state.usbExclusive || state.dspActive) {
+      try {
+        await setUsbExclusiveVolume(
+          volume: _ref.read(volumeProvider) * _mvSongGain * _sleepFade,
+        );
+        return;
+      } catch (e) {
+        AppLog.warn('player', '睡眠定时音量下发失败: $e');
+      }
+    }
+    await _player.setVolume(vol);
   }
 
   /// 暂停来源标签：release（AOT）下 StackTrace.current 的前几行是崩溃横幅
