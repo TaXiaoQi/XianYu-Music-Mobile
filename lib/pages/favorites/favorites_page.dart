@@ -374,6 +374,9 @@ class _SongsTabState extends ConsumerState<_SongsTab> {
         final toolPad = (widget.showControls && !inBatch) ? 54.0 : 0.0;
 
         void onReorder(int oldIndex, int newIndex) {
+          // 拖拽落点按最新 entries 计算：背景重扫/同步可能在拖拽期间换血，
+          // 用 build 期快照会算出错序或漏项
+          final entries = ref.read(favoritesProvider).entries;
           if (newIndex < 0 ||
               newIndex >= entries.length ||
               newIndex == oldIndex) {

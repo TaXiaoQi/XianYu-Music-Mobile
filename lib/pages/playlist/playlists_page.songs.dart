@@ -501,12 +501,20 @@ class _PlaylistSongsState extends ConsumerState<_PlaylistSongs> {
         final visSongs = indices.map((i) => songs[i]).toList();
 
         void onReorder(int oldIndex, int newIndex) {
+          // 拖拽落点按最新歌单计算：背景重扫/同步可能在拖拽期间换血，
+          // 用 build 期快照会算出错序或漏项
+          final playlists = ref.read(playlistManagerProvider).playlists;
+          final currentPlaylist = playlists.firstWhere(
+            (p) => p.id == widget.playlist.id,
+            orElse: () => widget.playlist,
+          );
+          final currentSongs = currentPlaylist.songs;
           if (newIndex < 0 ||
-              newIndex >= songs.length ||
+              newIndex >= currentSongs.length ||
               newIndex == oldIndex) {
             return;
           }
-          final paths = songs.map((s) => s.path).toList();
+          final paths = currentSongs.map((s) => s.path).toList();
           final moved = paths.removeAt(oldIndex);
           paths.insert(newIndex.clamp(0, paths.length), moved);
           widget.manager.reorderSongs(widget.playlist.id, paths);
