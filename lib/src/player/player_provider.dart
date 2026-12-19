@@ -1513,6 +1513,9 @@ class PlayerNotifier extends StateNotifier<PlaybackState>
   /// 诊断形同虚设。改为显式传递来源，日志里直接可读。
   String _pauseOrigin = 'unknown';
 
+  /// 最近一次暂停的来源标签，供 MV 等外部逻辑判断是否为系统打断
+  String get lastPauseOrigin => _pauseOrigin;
+
   Future<void> pauseFromSystem({String origin = 'unknown'}) async {
     if (!state.isPlaying) return;
     _pauseOrigin = origin;
