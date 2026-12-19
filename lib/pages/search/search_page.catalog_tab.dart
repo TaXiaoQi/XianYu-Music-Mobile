@@ -600,7 +600,7 @@ extension _CatalogTabSearch on _CatalogTabState {
     final landscape = useLandscape(ref);
     if (item.localArtist != null) {
       final a = item.localArtist!;
-      final loader = () =>
+      Future<List<Song>> loader() =>
           ref.read(libraryProvider.notifier).songsByArtist(a.name);
       // 横屏：下钻内嵌右容器二级面板；竖屏走原路由
       if (landscape) {
@@ -616,7 +616,7 @@ extension _CatalogTabSearch on _CatalogTabState {
     }
     if (item.localAlbum != null) {
       final a = item.localAlbum!;
-      final loader = () =>
+      Future<List<Song>> loader() =>
           ref.read(libraryProvider.notifier).songsByAlbum(a.key);
       if (landscape) {
         ref.read(landscapeDetailProvider.notifier).state =

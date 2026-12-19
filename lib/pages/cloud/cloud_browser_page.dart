@@ -404,7 +404,7 @@ class _CloudBrowserPageState extends ConsumerState<CloudBrowserPage> {
         // 音频条目消费头部元数据预探结果：内嵌封面 + 时长
         final ctx = f.isAudio ? _contextFor(f) : null;
         final meta = ctx != null
-            ? ref.watch(cloudHeadMetaProvider)[ctx.path]
+            ? ref.watch(cloudHeadMetaProvider.select((m) => m[ctx.path]))
             : null;
         return ListTile(
           leading: f.isAudio && (meta?.coverPath?.isNotEmpty == true)

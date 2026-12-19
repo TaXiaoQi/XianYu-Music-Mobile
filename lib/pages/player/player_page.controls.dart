@@ -1652,6 +1652,7 @@ class _PlayModePainter extends CustomPainter {
         canvas,
         Offset((size.width - tp.width) / 2, (size.height - tp.height) / 2),
       );
+      tp.dispose();
     }
   }
 

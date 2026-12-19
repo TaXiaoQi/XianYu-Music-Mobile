@@ -59,6 +59,8 @@ import '../widgets/page_search_bar.dart';
 import '../widgets/press_scale.dart';
 import '../widgets/xianyu_glass.dart';
 import '../widgets/chrome_glass_frame.dart';
+import 'mini_player_overlay.dart'
+    show miniBarMeasureKey, miniBarVisibleForCapture;
 import '../widgets/custom_background.dart'
     show CustomBackgroundLayer, PageWallpaperScope;
 import '../../pages/library/library_page.dart';
@@ -376,13 +378,15 @@ class _AppShellState extends ConsumerState<AppShell> {
         oldWidget.navigationShell.currentIndex) {
       // 旧页签的缓存帧立即失效：补抓完成前 chrome 面拿到的帧为 null，
       // 转场裁剪/adopt 落到毛玻璃兜底——宁缺勿错，绝不裁出上个页签的透底
+      // didUpdateWidget 处于 build 期，同步写 ValueNotifier 会把监听该帧的
+      // ValueListenableBuilder 在 build 中标脏（真机 fatal：setState() or
+      // markNeedsBuild() called during build）。失效延到本帧收尾执行：当前
+      // 帧照常画完，下一帧起 chrome 面拿 null 走毛玻璃兜底
       final stale = chromeGlassFrame.value;
-      chromeGlassFrame.value = null;
-      if (stale != null) {
-        WidgetsBinding.instance.addPostFrameCallback(
-          (_) => disposeImageSafe(stale.image),
-        );
-      }
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        chromeGlassFrame.value = null;
+        if (stale != null) disposeImageSafe(stale.image);
+      });
       schedule(const Duration(milliseconds: 300));
     }
   }
@@ -618,7 +622,25 @@ class _ShellScaffoldState extends ConsumerState<_ShellScaffold>
         // ——根因另有 captureRegionSync 场景锚定 bug，此处一并加余量），
         // 取 3.5 倍 + 96；区域宽高仍远小于整页捕获
         final margin = cur.radius * 3.5 + 96;
-        final region = cur.rect.inflate(margin).intersect(rootRect);
+        var region = cur.rect.inflate(margin).intersect(rootRect);
+        // 并集覆盖 mini 播放条带：mini 条在根层捕获边界内（其玻璃
+        // backdrop 走 chrome 帧裁剪条快照，免疫抓帧重挂读黑），透镜鼓出
+        // 带折射须含贴着栏缘的它本体；外扩 24 保住边带折射的采样余量
+        final miniMeasure = miniBarVisibleForCapture
+            ? miniBarMeasureKey.currentContext?.findRenderObject()
+            : null;
+        if (miniMeasure is RenderBox &&
+            miniMeasure.attached &&
+            miniMeasure.hasSize &&
+            !miniMeasure.size.isEmpty) {
+          final miniRect =
+              miniMeasure.localToGlobal(Offset.zero) & miniMeasure.size;
+          if (!miniRect.isEmpty) {
+            region = region
+                .expandToInclude(miniRect.inflate(24))
+                .intersect(rootRect);
+          }
+        }
         // 区域抓帧不可用（层未就绪等）时整页读回型兜底，rect 与实际
         // 抓取范围一致保证 UV 映射正确
         final regionImg =

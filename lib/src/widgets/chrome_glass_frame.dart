@@ -55,6 +55,44 @@ final GlobalKey appRootCaptureKey = GlobalKey();
 /// 时为 true。抓帧只发生在可见态，保证缓存里的 chrome 区域就是有效液态帧。
 final ValueNotifier<bool> chromeGlassFrameActive = ValueNotifier<bool>(false);
 
+/// 滚动补帧额外覆盖区域登记（如 mini 播放条带）：返回逻辑屏幕坐标矩形
+/// （已含 blur 采样余量外扩）。滚动补帧只抓 chrome 玻璃面并集，mini 条
+/// 不在 _chromeFaceOrigins——停靠在底栏旁时靠外扩余量沾边还能刷到，
+/// 自由位（屏幕中部）时与并集不相交，裁剪条全程冻结（透底内容冻结感）。
+/// 宿主（MiniPlayerOverlay）挂载时登记、卸载时按回调身份移除；多实例或
+/// 新旧重建乱序时旧实例 dispose 不会误清新实例登记。返回逻辑屏幕坐标
+/// 矩形（已含 blur 采样余量外扩）；返回 null = 当前无额外区域
+final List<Rect? Function()> _rollingExtraProviders = [];
+
+void addChromeFrameRollingExtraRegion(Rect? Function() provider) {
+  if (!_rollingExtraProviders.contains(provider)) {
+    _rollingExtraProviders.add(provider);
+  }
+}
+
+void removeChromeFrameRollingExtraRegion(Rect? Function() provider) {
+  _rollingExtraProviders.remove(provider);
+}
+
+Rect? _rollingExtraRegion(Size screen) {
+  if (_rollingExtraProviders.isEmpty) return null;
+  final screenRect = Offset.zero & screen;
+  Rect? out;
+  // 拷贝后遍历：回调内若触发宿主重建导致登记表变化也不影响本次
+  for (final provider in List.of(_rollingExtraProviders)) {
+    final extra = provider();
+    if (extra == null || extra.isEmpty) continue;
+    final clipped = extra.intersect(screenRect);
+    if (clipped.isEmpty) continue;
+    out = out == null ? clipped : out.expandToInclude(clipped);
+  }
+  return out;
+}
+
+/// chrome 抓帧边界键（ChromeGlassFrameBoundary 自持，独立于水滴抓帧源
+/// appRootCaptureKey）：mini 条不入本边界（见类注释）
+final GlobalKey _boundaryKey = GlobalKey();
+
 Timer? _debounce;
 
 bool _capturing = false;
@@ -68,20 +106,16 @@ DateTime _retryUntil = DateTime.fromMillisecondsSinceEpoch(0);
 // 50ms 节流（≈3 帧@60Hz）——透底内容滞后与液态波动离散化在模糊下无感
 DateTime _nextRollingCaptureAt = DateTime.fromMillisecondsSinceEpoch(0);
 
-/// 抓帧源 = appRootCaptureKey（根层捕获边界）：chrome 缓存帧与水滴透
-/// 镜页面纹理共用同一边界。此前本模块自带独立 RepaintBoundary 包住
-/// 背景+路由（mini 条在外），70355e94 将 mini 条并入 appRootCaptureKey
-/// 后，mini 条的 shader backdrop 采样隔着子 RepaintBoundary 回读已完结
-/// 子 pass——Impeller 上读黑（真机实测 mini 条整条变黑，底栏同 boundary
-/// 内采样正常互为对照）；本模块独立边界一撤，mini 条与背景/路由同
-/// boundary，采样直通恢复正常，且 mini 条液态输出烘进缓存帧（转场裁剪
-/// 即自身液态画面，比旧帧里页面内容裁剪更正确）。背景重绘隔离由
-/// CustomBackgroundLayer 自带的 RepaintBoundary 承担，路由重绘由页面
-/// 自身结构管理——重绘不传播到 appRootCaptureKey 层，mini 条 shader
-/// 层不因背景动画连坐重挂
+/// chrome 抓帧边界（独立 RepaintBoundary，包背景+路由子树，不含 mini
+/// 播放条/水滴宿主）。抓帧源不得与 mini 条同界：captureRegionSync 的
+/// updateSubtreeNeedsAddToScene 会强制边界内全部 shader backdrop 层重挂，
+/// mini 条是该设备上采样最敏感的实例（历史病历：均匀发灰/投影读暗），
+/// 重挂即整条读黑且静帧不恢复（70355e94/66eb6bf9 两轮真机实证）。水滴
+/// 透镜折射 mini 条改走独立小区域捕获 + Dart 侧合成（见 shell.dart
+/// _schedulePageCapture），本边界维持旧口径
 ///
-/// 本 widget 现仅承担抓帧接线（转场沿/滚动节流/落定补抓的调度器），
-/// 不再产生任何 layer
+/// 本 widget 承担抓帧接线（转场沿/滚动节流/落定补抓的调度器）+ 抓帧
+/// 边界两层职责
 class ChromeGlassFrameBoundary extends StatefulWidget {
   const ChromeGlassFrameBoundary({super.key, required this.child});
 
@@ -169,9 +203,7 @@ class _ChromeGlassFrameBoundaryState extends State<ChromeGlassFrameBoundary>
 
   @override
   Widget build(BuildContext context) {
-    // 纯接线节点，不产生任何 layer（抓帧源 = appRootCaptureKey，
-    // 见类注释）
-    return widget.child;
+    return RepaintBoundary(key: _boundaryKey, child: widget.child);
   }
 }
 
@@ -248,7 +280,7 @@ void _syncGlassSnapshot() {
 
 void _captureGlassTransitionSnapshot() {
   if (_glassSnapshotCapturing) return;
-  final ctx = appRootCaptureKey.currentContext;
+  final ctx = _boundaryKey.currentContext;
   final box = ctx?.findRenderObject();
   if (ctx == null || box is! RenderRepaintBoundary || !box.attached) return;
   final dpr = View.of(ctx).devicePixelRatio;
@@ -296,6 +328,11 @@ Rect? _chromeUnionRegion(Size screen) {
     final rect = face.localToGlobal(Offset.zero) & face.size;
     union = union == null ? rect : union.expandToInclude(rect);
   }
+  // mini 条带等依赖缓存帧的区域并入：保证其裁剪条滚动中同步刷新
+  final extra = _rollingExtraRegion(screen);
+  if (extra != null) {
+    union = union == null ? extra : union.expandToInclude(extra);
+  }
   if (union == null || union.isEmpty) return null;
   final clipped = union.intersect(Offset.zero & screen);
   return clipped.isEmpty ? null : clipped;
@@ -312,6 +349,13 @@ List<Rect> _chromeFaceRects(Size screen) {
         .intersect(screenRect);
     if (rect.isEmpty || rect.width < 8 || rect.height < 8) continue;
     rects.add(rect);
+  }
+  // mini 条带等额外区域作为独立面参与逐面抓取（内容 = 边界内页面内容，
+  // 正是其 backdrop 所需）；面数增加只影响 _facesSeparated 的路径选择，
+  // 两条路径的产物都含本区域
+  final extra = _rollingExtraRegion(screen);
+  if (extra != null && extra.width >= 8 && extra.height >= 8) {
+    rects.add(extra);
   }
   rects.sort((a, b) => a.top.compareTo(b.top));
   return rects;
@@ -465,7 +509,7 @@ Future<void> _capture() async {
     return;
   }
   if (!ui.ImageFilter.isShaderFilterSupported) return;
-  final ctx = appRootCaptureKey.currentContext;
+  final ctx = _boundaryKey.currentContext;
   final box = ctx?.findRenderObject();
   if (ctx == null || box is! RenderRepaintBoundary) return;
   if (box.size.isEmpty || !box.attached) return;

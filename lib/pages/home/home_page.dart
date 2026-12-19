@@ -135,21 +135,25 @@ class _HomePageState extends ConsumerState<HomePage> {
     return Scaffold(
       body: Stack(
         children: [
-          ListView(
-            padding: EdgeInsets.fromLTRB(
-              18,
-              topInset,
-              18,
-              ref.watch(navBarInsetProvider) + 24,
+          // 滚动重绘隔离与竖屏同口径：RepaintBoundary 包列表，滚动中
+          // 液态玻璃 backdrop 抓帧/邻层不连坐重绘
+          RepaintBoundary(
+            child: ListView(
+              padding: EdgeInsets.fromLTRB(
+                18,
+                topInset,
+                18,
+                ref.watch(navBarInsetProvider) + 24,
+              ),
+              children: [
+                SizedBox(height: 10),
+                // 横屏不放封面轮播：横屏视口矮，240 高卡片占屏过半（有意省略）
+                ..._discoverBlocks(context, ref),
+                _SectionHeader(title: tr('听过最多')),
+                SizedBox(height: 14),
+                _MostPlayedList(),
+              ],
             ),
-            children: [
-              SizedBox(height: 10),
-              // 横屏不放封面轮播：横屏视口矮，240 高卡片占屏过半（有意省略）
-              ..._discoverBlocks(context, ref),
-              _SectionHeader(title: tr('听过最多')),
-              SizedBox(height: 14),
-              _MostPlayedList(),
-            ],
           ),
         ],
       ),

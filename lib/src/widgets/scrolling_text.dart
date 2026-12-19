@@ -76,6 +76,7 @@ class _ScrollingTextState extends State<ScrollingText>
       textDirection: TextDirection.ltr,
     )..layout();
     _textWidth = tp.width;
+    tp.dispose();
   }
 
   @override

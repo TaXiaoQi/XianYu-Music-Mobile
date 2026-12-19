@@ -8,10 +8,27 @@ import 'package:go_router/go_router.dart';
 import '../core/settings.dart';
 import '../core/system_ui.dart';
 import '../widgets/blur_budget.dart';
+import '../widgets/chrome_glass_frame.dart'
+    show
+        addChromeFrameRollingExtraRegion,
+        removeChromeFrameRollingExtraRegion,
+        schedule;
 import '../widgets/mini_player_bar.dart';
 import '../widgets/predictive_cover_return.dart';
 import 'routes.dart';
 import 'shell.dart';
+
+/// mini 播放条测量键：供 shell 侧 localToGlobal 量取屏幕矩形（水滴页面
+/// 纹理抓帧区域并集覆盖 mini 条带）与滚动补帧额外覆盖区（见
+/// _miniRollingRegion）。挂在 MiniPlayerBar 上，不产生任何 layer——
+/// mini 条玻璃 backdrop 走 chrome 帧预模糊裁剪条快照（包侧
+/// LiquidGlassSurface uSnapOn 路径），在根层捕获边界内被安全采样
+final GlobalKey miniBarMeasureKey = GlobalKey();
+
+/// mini 条当前是否实际可见、应纳入抓帧区域并集：隐藏/淡出/恢复窗口
+/// （opacity 0.01 至整树停绘前 320ms）内不纳入，避免取景区域被放大。
+/// 由 MiniPlayerOverlay.build 同步（普通字段：抓帧回调读取时取当前值）。
+bool miniBarVisibleForCapture = false;
 
 /// mini 播放条顶层宿主：
 /// 挂载在 MaterialApp.builder 中 Navigator 之上的兄弟层级，
@@ -71,6 +88,9 @@ class _MiniPlayerOverlayState extends ConsumerState<MiniPlayerOverlay> {
   /// 预测返回手势进行中：mini 条提前现身接应飞回的封面（飞回落点即条
   /// 位置），手势取消则收回；pop commit 后 playerOpen 翻 false 自然接管
   bool _returnPeek = false;
+
+  /// 滚动补帧额外区域登记回调（存字段：dispose 时按同一引用移除）
+  Rect? Function()? _rollingRegionProvider;
 
   void _onReturnChanged() {
     if (!mounted) return;
@@ -138,6 +158,10 @@ class _MiniPlayerOverlayState extends ConsumerState<MiniPlayerOverlay> {
     });
     appRouter.routerDelegate.addListener(_syncLow);
     playerOpenNotifier.addListener(_onPlayerOpenChanged);
+    // 滚动补帧额外覆盖区接线：mini 条带并入滚动抓帧 region，自由位
+    // （远离顶/底栏）时裁剪条也能跟随滚动刷新（按回调身份登记/移除）
+    _rollingRegionProvider = _miniRollingRegion;
+    addChromeFrameRollingExtraRegion(_rollingRegionProvider!);
     PredictiveCoverReturn.instance.returning.addListener(_onReturnChanged);
     PredictiveCoverReturn.instance.registerTarget(_returnTargetProvider);
   }
@@ -146,11 +170,30 @@ class _MiniPlayerOverlayState extends ConsumerState<MiniPlayerOverlay> {
   void dispose() {
     appRouter.routerDelegate.removeListener(_syncLow);
     playerOpenNotifier.removeListener(_onPlayerOpenChanged);
+    final regionProvider = _rollingRegionProvider;
+    if (regionProvider != null) {
+      removeChromeFrameRollingExtraRegion(regionProvider);
+      _rollingRegionProvider = null;
+    }
+    miniBarVisibleForCapture = false;
     PredictiveCoverReturn.instance.returning.removeListener(_onReturnChanged);
     PredictiveCoverReturn.instance.unregisterTarget(_returnTargetProvider);
     _barFadeTimer?.cancel();
     _barGoneTimer?.cancel();
     super.dispose();
+  }
+
+  /// 滚动补帧额外覆盖区：mini 条带（外扩 32 保住裁剪条 blur 采样余量，
+  /// 液态档位最大 sigma 2.75 → pad≈17.5，32 足够）。隐藏/淡出/恢复窗口
+  /// 与整树停绘后不纳入；条子树卸载时测量键失联同样返回 null
+  Rect? _miniRollingRegion() {
+    if (!miniBarVisibleForCapture) return null;
+    final ro = miniBarMeasureKey.currentContext?.findRenderObject();
+    if (ro is! RenderBox || !ro.attached || !ro.hasSize || ro.size.isEmpty) {
+      return null;
+    }
+    final rect = (ro.localToGlobal(Offset.zero) & ro.size).inflate(32);
+    return rect.isEmpty ? null : rect;
   }
 
   /// hidden 变化时调度子树卸载/挂回：淡出动画（240ms）结束后整树停绘；
@@ -318,6 +361,7 @@ class _MiniPlayerOverlayState extends ConsumerState<MiniPlayerOverlay> {
       _isPlayerDragging = false;
     });
     setGlobalDragging(false);
+    schedule();
 
     final l = _playerLeft;
     final t = _playerTop;
@@ -342,10 +386,12 @@ class _MiniPlayerOverlayState extends ConsumerState<MiniPlayerOverlay> {
       _isPlayerDragging = false;
     });
     setGlobalDragging(false);
+    schedule();
   }
 
   @override
   Widget build(BuildContext context) {
+    miniBarVisibleForCapture = false;
     final screenSize = MediaQuery.of(context).size;
     final padding = MediaQuery.of(context).padding;
     final safeBottom = padding.bottom;
@@ -517,6 +563,8 @@ class _MiniPlayerOverlayState extends ConsumerState<MiniPlayerOverlay> {
         : const Duration(milliseconds: 240);
     // 重挂载恢复帧沿用隐藏目标（见 _barRecovering），显隐动画从隐藏值起步
     final effHidden = hidden || _barRecovering;
+    miniBarVisibleForCapture =
+        !effHidden && !_barFading && !_barRecovering && !_barGone;
 
     return AnimatedPositioned(
       duration: (_isPlayerDragging || adoptedExternal)
@@ -542,6 +590,7 @@ class _MiniPlayerOverlayState extends ConsumerState<MiniPlayerOverlay> {
           child: IgnorePointer(
             ignoring: effHidden,
             child: MiniPlayerBar(
+              key: miniBarMeasureKey,
               degraded: hidden || _barFading,
               onPanStart: _onPlayerPanStart,
               onPanUpdate: (d) => _onPlayerPanUpdate(

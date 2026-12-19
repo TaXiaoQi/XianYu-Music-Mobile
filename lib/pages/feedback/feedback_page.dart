@@ -2,6 +2,7 @@ import 'package:xianyu_music_mobile/src/widgets/predictive_dialog_route.dart';
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show compute;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -22,6 +23,69 @@ import '../../src/widgets/glass_appbar.dart';
 import '../../src/widgets/press_scale.dart';
 import '../../src/i18n/i18n.dart';
 
+/// 反馈附件：只保留原始字节与 mime，data URL 在提交时到后台 isolate
+/// 按需编码（避免大附件 base64 字符串长期驻留 State/内存）。
+class _FeedbackAttachment {
+  const _FeedbackAttachment({required this.mime, required this.bytes});
+
+  final String mime;
+  final Uint8List bytes;
+}
+
+/// 在后台 isolate 编码 data URL 列表（单次调用，避免逐附件反复启停 isolate）
+List<String> _encodeFeedbackAttachments(List<_FeedbackAttachment> items) => [
+      for (final a in items) 'data:${a.mime};base64,${base64Encode(a.bytes)}',
+    ];
+
+/// 在后台 isolate 完成图片解码/缩放/重编码；无法解析返回 null
+Uint8List? _compressFeedbackImage(Uint8List bytes) {
+  try {
+    final decoded = img.decodeImage(bytes);
+    if (decoded == null) return null;
+    final longest =
+        decoded.width > decoded.height ? decoded.width : decoded.height;
+    var out = decoded;
+    if (longest > 1600) {
+      final scale = 1600 / longest;
+      out = img.copyResize(
+        decoded,
+        width: (decoded.width * scale).round(),
+        height: (decoded.height * scale).round(),
+      );
+    }
+    return img.encodeJpg(out, quality: 85);
+  } catch (_) {
+    return null;
+  }
+}
+
+/// 与服务端 `wallpaper::is_mp4` 同口径：`ftyp` 盒 + 品牌白名单
+bool _isMp4Bytes(Uint8List b) {
+  if (b.length < 16 ||
+      b[4] != 0x66 ||
+      b[5] != 0x74 ||
+      b[6] != 0x79 ||
+      b[7] != 0x70) {
+    return false;
+  }
+  final brand = String.fromCharCodes(b, 8, 12);
+  return brand == 'isom' ||
+      brand == 'mp42' ||
+      brand == 'avc1' ||
+      brand == 'mp41' ||
+      brand == 'dash';
+}
+
+/// GIF87a/GIF89a 文件头（对齐服务端 `image::guess_format` 的 GIF 识别）
+bool _isGifBytes(Uint8List b) =>
+    b.length >= 6 &&
+    b[0] == 0x47 &&
+    b[1] == 0x49 &&
+    b[2] == 0x46 &&
+    b[3] == 0x38 &&
+    (b[4] == 0x37 || b[4] == 0x39) &&
+    b[5] == 0x61;
+
 class FeedbackPage extends ConsumerStatefulWidget {
   const FeedbackPage({super.key, this.embedded = false, this.initialTab = 0});
 
@@ -40,10 +104,10 @@ class _FeedbackPageState extends ConsumerState<FeedbackPage>
   final _betaCtrl = TextEditingController();
 
   String _feedbackType = 'problem';
-  final List<String> _images = [];
-  final List<String> _betaImages = [];
+  final List<_FeedbackAttachment> _images = [];
+  final List<_FeedbackAttachment> _betaImages = [];
   bool _submitting = false;
-  bool _compressing = false;
+  bool _pickingAttachment = false;
   bool _attachAllLogs = true;
 
   // 内测资格检测（与启动检测同源，避免重复申请）
@@ -54,6 +118,9 @@ class _FeedbackPageState extends ConsumerState<FeedbackPage>
   bool _loadingFeedback = false;
 
   static const _maxImages = 6;
+  // GIF 原样上传（服务端不再重编码），视频仅 MP4 且与服务端 16MB 上限同口径
+  static const _maxGifBytes = 8 * 1024 * 1024;
+  static const _maxVideoBytes = 16 * 1024 * 1024;
 
   @override
   void initState() {
@@ -93,58 +160,133 @@ class _FeedbackPageState extends ConsumerState<FeedbackPage>
     super.dispose();
   }
 
-  Future<void> _pickImages(List<String> target) async {
+  Future<void> _addAttachment(List<_FeedbackAttachment> target) async {
+    if (_pickingAttachment || _submitting) return;
     final remaining = _maxImages - target.length;
     if (remaining <= 0) {
-      _toast(tr('最多上传 {n} 张图片', {'n': _maxImages}));
+      _toast(tr('最多上传 {n} 个附件', {'n': _maxImages}));
       return;
     }
+    setState(() => _pickingAttachment = true);
+    try {
+      final choice = await showModalBottomSheet<String>(
+        context: context,
+        builder: (ctx) => SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading: const Icon(Icons.photo_outlined),
+                title: Text(tr('图片'), style: const TextStyle(fontSize: 15)),
+                onTap: () => Navigator.pop(ctx, 'image'),
+              ),
+              ListTile(
+                leading: const Icon(Icons.gif_outlined),
+                title: Text(tr('GIF 动图'), style: const TextStyle(fontSize: 15)),
+                onTap: () => Navigator.pop(ctx, 'gif'),
+              ),
+              ListTile(
+                leading: const Icon(Icons.videocam_outlined),
+                title: Text(tr('视频（MP4）'), style: const TextStyle(fontSize: 15)),
+                onTap: () => Navigator.pop(ctx, 'video'),
+              ),
+            ],
+          ),
+        ),
+      );
+      if (!mounted || choice == null) return;
+      switch (choice) {
+        case 'gif':
+          await _pickGif(target);
+        case 'video':
+          await _pickVideo(target);
+        default:
+          await _pickImages(target);
+      }
+    } catch (_) {
+      if (mounted) _toast(tr('图片处理失败'));
+    } finally {
+      if (mounted) setState(() => _pickingAttachment = false);
+    }
+  }
+
+  Future<void> _pickImages(List<_FeedbackAttachment> target) async {
     final files = await ImagePicker().pickMultiImage(
       maxWidth: 1600,
       maxHeight: 1600,
       imageQuality: 90,
     );
     if (files.isEmpty || !mounted) return;
-    setState(() => _compressing = true);
-    try {
-      for (final file in files) {
-        if (target.length >= _maxImages) break;
-        final bytes = await file.readAsBytes();
-        if (bytes.length > 8 * 1024 * 1024) {
-          _toast(tr('图片超过 8MB，已跳过'));
-          continue;
-        }
-        final dataUrl = await _compressImage(bytes);
-        if (!mounted) return;
-        setState(() => target.add(dataUrl));
-      }
-    } catch (e) {
+    for (final file in files) {
       if (!mounted) return;
-      _toast(tr('图片处理失败'));
-    } finally {
-      if (mounted) setState(() => _compressing = false);
+      if (target.length >= _maxImages) break;
+      final bytes = await file.readAsBytes();
+      if (!mounted) return;
+      if (bytes.length > 8 * 1024 * 1024) {
+        _toast(tr('图片超过 8MB，已跳过'));
+        continue;
+      }
+      final jpeg = await compute(_compressFeedbackImage, bytes);
+      if (!mounted) return;
+      if (jpeg == null) {
+        _toast(tr('图片处理失败'));
+        continue;
+      }
+      if (target.length >= _maxImages) break;
+      setState(() => target.add(
+            _FeedbackAttachment(mime: 'image/jpeg', bytes: jpeg),
+          ));
     }
   }
 
-  Future<String> _compressImage(Uint8List bytes) async {
-    final decoded = img.decodeImage(bytes);
-    if (decoded == null) throw FormatException(tr('无法解析图片'));
-    final longest = decoded.width > decoded.height ? decoded.width : decoded.height;
-    var out = decoded;
-    if (longest > 1600) {
-      final scale = 1600 / longest;
-      out = img.copyResize(
-        decoded,
-        width: (decoded.width * scale).round(),
-        height: (decoded.height * scale).round(),
-      );
+  /// GIF 不压缩直接上传：选图时不可带 maxWidth/imageQuality，否则会被重编码杀掉动画
+  Future<void> _pickGif(List<_FeedbackAttachment> target) async {
+    final file = await ImagePicker().pickImage(source: ImageSource.gallery);
+    if (file == null || !mounted) return;
+    final bytes = await file.readAsBytes();
+    if (!mounted) return;
+    if (!_isGifBytes(bytes)) {
+      _toast(tr('请选择 GIF 动图'));
+      return;
     }
-    final jpg = img.encodeJpg(out, quality: 85);
-    return 'data:image/jpeg;base64,${base64Encode(jpg)}';
+    if (bytes.length > _maxGifBytes) {
+      _toast(tr('GIF 超过 8MB，请换一张'));
+      return;
+    }
+    if (target.length >= _maxImages) {
+      _toast(tr('最多上传 {n} 个附件', {'n': _maxImages}));
+      return;
+    }
+    setState(() => target.add(
+          _FeedbackAttachment(mime: 'image/gif', bytes: bytes),
+        ));
+  }
+
+  /// 视频原样上传：仅 MP4（服务端按 ftyp magic 校验），客户端按字节预检
+  Future<void> _pickVideo(List<_FeedbackAttachment> target) async {
+    final file = await ImagePicker().pickVideo(source: ImageSource.gallery);
+    if (file == null || !mounted) return;
+    final bytes = await file.readAsBytes();
+    if (!mounted) return;
+    if (!_isMp4Bytes(bytes)) {
+      _toast(tr('仅支持 MP4 视频'));
+      return;
+    }
+    if (bytes.length > _maxVideoBytes) {
+      _toast(tr('视频超过 16MB，请压缩后再试'));
+      return;
+    }
+    if (target.length >= _maxImages) {
+      _toast(tr('最多上传 {n} 个附件', {'n': _maxImages}));
+      return;
+    }
+    setState(() => target.add(
+          _FeedbackAttachment(mime: 'video/mp4', bytes: bytes),
+        ));
   }
 
   Future<void> _submit() async {
-    if (_submitting) return;
+    if (_submitting || _pickingAttachment) return;
     final content = _contentCtrl.text.trim();
     if (content.isEmpty) {
       _toast(tr('请填写反馈内容'));
@@ -160,14 +302,19 @@ class _FeedbackPageState extends ConsumerState<FeedbackPage>
     final allLogs = isProblem && _attachAllLogs
         ? ApplicationLogManager.instance.formatExport(onlyErrors: false)
         : null;
+    final attachments = [..._images];
     setState(() => _submitting = true);
     try {
+      final urls = attachments.isEmpty
+          ? const <String>[]
+          : await compute(_encodeFeedbackAttachments, attachments);
+      if (!mounted) return;
       await api.submitFeedback(
         title: title,
         content: content,
         feedbackType: _feedbackType,
         allLogs: allLogs,
-        images: [..._images],
+        images: urls,
       );
       if (!mounted) return;
       FocusScope.of(context).unfocus();
@@ -175,7 +322,7 @@ class _FeedbackPageState extends ConsumerState<FeedbackPage>
       if (!mounted) return;
       setState(() {
         _contentCtrl.clear();
-        _images.clear();
+        _images.removeWhere(attachments.contains);
       });
     } catch (e) {
       if (!mounted) return;
@@ -186,7 +333,7 @@ class _FeedbackPageState extends ConsumerState<FeedbackPage>
   }
 
   Future<void> _submitBeta() async {
-    if (_submitting) return;
+    if (_submitting || _pickingAttachment) return;
     final reason = _betaCtrl.text.trim();
     if (reason.isEmpty) {
       _toast(tr('请填写内测申请理由'));
@@ -197,13 +344,18 @@ class _FeedbackPageState extends ConsumerState<FeedbackPage>
       return;
     }
     final api = ref.read(accountApiProvider);
+    final attachments = [..._betaImages];
     setState(() => _submitting = true);
     try {
+      final urls = attachments.isEmpty
+          ? const <String>[]
+          : await compute(_encodeFeedbackAttachments, attachments);
+      if (!mounted) return;
       await api.submitFeedback(
         title: tr('内测申请'),
         content: reason,
         feedbackType: 'beta',
-        images: [..._betaImages],
+        images: urls,
       );
       if (!mounted) return;
       FocusScope.of(context).unfocus();
@@ -211,7 +363,7 @@ class _FeedbackPageState extends ConsumerState<FeedbackPage>
       if (!mounted) return;
       setState(() {
         _betaCtrl.clear();
-        _betaImages.clear();
+        _betaImages.removeWhere(attachments.contains);
       });
     } catch (e) {
       if (!mounted) return;
@@ -282,6 +434,7 @@ class _FeedbackPageState extends ConsumerState<FeedbackPage>
   }
 
   void _toast(String msg) {
+    if (!mounted) return;
     showXianYuToast(context, msg, duration: const Duration(seconds: 2));
   }
 
@@ -425,7 +578,7 @@ class _FeedbackPageState extends ConsumerState<FeedbackPage>
           if (_feedbackType != 'beta') ...[
             const SizedBox(height: 8),
             Text(
-              tr('可上传截图辅助说明（最多 {n} 张）', {'n': _maxImages}),
+              tr('可上传截图 / GIF / 视频（最多 {n} 个）', {'n': _maxImages}),
               style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
             ),
             const SizedBox(height: 8),
@@ -439,7 +592,8 @@ class _FeedbackPageState extends ConsumerState<FeedbackPage>
           PressableScale(
             pressScale: 0.92,
             child: FilledButton(
-              onPressed: _submitting || _compressing ? null : _submit,
+              onPressed:
+                  _submitting || _pickingAttachment ? null : _submit,
               style: FilledButton.styleFrom(
                 padding: const EdgeInsets.symmetric(vertical: 14),
                 shape: RoundedRectangleBorder(
@@ -541,7 +695,7 @@ class _FeedbackPageState extends ConsumerState<FeedbackPage>
             ),
             const SizedBox(height: 8),
             Text(
-              tr('可上传截图辅助说明（最多 {n} 张）', {'n': _maxImages}),
+              tr('可上传截图 / GIF / 视频（最多 {n} 个）', {'n': _maxImages}),
               style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
             ),
             const SizedBox(height: 8),
@@ -550,7 +704,9 @@ class _FeedbackPageState extends ConsumerState<FeedbackPage>
             PressableScale(
               pressScale: 0.92,
               child: FilledButton(
-                onPressed: _submitting || _compressing ? null : _submitBeta,
+                onPressed: _submitting || _pickingAttachment
+                    ? null
+                    : _submitBeta,
                 style: FilledButton.styleFrom(
                   padding: const EdgeInsets.symmetric(vertical: 14),
                   shape: RoundedRectangleBorder(
@@ -680,7 +836,7 @@ class _FeedbackPageState extends ConsumerState<FeedbackPage>
     );
   }
 
-  Widget _buildImageGrid(List<String> images) {
+  Widget _buildImageGrid(List<_FeedbackAttachment> images) {
     final scheme = Theme.of(context).colorScheme;
     return Wrap(
       spacing: 8,
@@ -691,20 +847,7 @@ class _FeedbackPageState extends ConsumerState<FeedbackPage>
             children: [
               ClipRRect(
                 borderRadius: BorderRadius.circular(10),
-                child: Image.memory(
-                  base64Decode(
-                      images[i].split(',').last),
-                  width: 80,
-                  height: 80,
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, _, _) => Container(
-                    width: 80,
-                    height: 80,
-                    color: appCardFill(context, ref),
-                    child: Icon(Icons.broken_image,
-                        color: scheme.outline),
-                  ),
-                ),
+                child: _attachmentThumb(images[i], scheme),
               ),
               Positioned(
                 top: 2,
@@ -712,7 +855,9 @@ class _FeedbackPageState extends ConsumerState<FeedbackPage>
                 child: PressableScale(
                   pressScale: 0.88,
                   child: GestureDetector(
-                    onTap: () => setState(() => images.removeAt(i)),
+                    onTap: _submitting
+                        ? null
+                        : () => setState(() => images.removeAt(i)),
                     child: Container(
                       width: 20,
                       height: 20,
@@ -732,7 +877,9 @@ class _FeedbackPageState extends ConsumerState<FeedbackPage>
           PressableScale(
             pressScale: 0.92,
             child: GestureDetector(
-              onTap: _compressing ? null : () => _pickImages(images),
+              onTap: (_pickingAttachment || _submitting)
+                  ? null
+                  : () => _addAttachment(images),
               child: Container(
                 width: 80,
                 height: 80,
@@ -741,7 +888,7 @@ class _FeedbackPageState extends ConsumerState<FeedbackPage>
                   borderRadius: BorderRadius.circular(10),
                   border: Border.all(color: scheme.outlineVariant),
                 ),
-                child: _compressing
+                child: _pickingAttachment
                     ? const Center(
                         child: SizedBox(
                           width: 20,
@@ -755,6 +902,34 @@ class _FeedbackPageState extends ConsumerState<FeedbackPage>
             ),
           ),
       ],
+    );
+  }
+
+  /// 附件缩略图：视频无静帧可解，用图标占位；图片（含 GIF 动画）直接解码展示
+  Widget _attachmentThumb(_FeedbackAttachment attachment, ColorScheme scheme) {
+    if (attachment.mime.startsWith('video/')) {
+      return Container(
+        width: 80,
+        height: 80,
+        color: appCardFill(context, ref),
+        child: Icon(Icons.videocam_outlined, color: scheme.onSurfaceVariant),
+      );
+    }
+    return Image.memory(
+      attachment.bytes,
+      key: ValueKey(attachment),
+      width: 80,
+      height: 80,
+      fit: BoxFit.cover,
+      cacheWidth: 240,
+      cacheHeight: 240,
+      gaplessPlayback: true,
+      errorBuilder: (_, _, _) => Container(
+        width: 80,
+        height: 80,
+        color: appCardFill(context, ref),
+        child: Icon(Icons.broken_image, color: scheme.outline),
+      ),
     );
   }
 
@@ -875,6 +1050,9 @@ class _FeedbackCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = Theme.of(context).colorScheme;
+    // 完成回执附件按扩展名分流：.mp4 无缩略图渲染能力，列表条内跳过展示
+    final resolveImgs =
+        item.resolveImages.where((u) => !u.toLowerCase().endsWith('.mp4')).toList();
     return PressableScale(
       child: Material(
         color: appCardFill(context, ref),
@@ -914,18 +1092,18 @@ class _FeedbackCard extends ConsumerWidget {
                 style: TextStyle(
                     fontSize: 13, color: scheme.onSurfaceVariant),
               ),
-              if (item.resolveImages.isNotEmpty) ...[
+              if (resolveImgs.isNotEmpty) ...[
                 const SizedBox(height: 8),
                 SizedBox(
                   height: 56,
                   child: ListView.separated(
                     scrollDirection: Axis.horizontal,
-                    itemCount: item.resolveImages.length,
+                    itemCount: resolveImgs.length,
                     separatorBuilder: (_, _) => const SizedBox(width: 6),
                     itemBuilder: (_, i) => ClipRRect(
                       borderRadius: BorderRadius.circular(8),
                       child: Image.network(
-                        item.resolveImages[i],
+                        resolveImgs[i],
                         width: 56,
                         height: 56,
                         fit: BoxFit.cover,
@@ -965,6 +1143,9 @@ class _FeedbackDetailDialog extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = Theme.of(context).colorScheme;
+    // 详情弹窗附件分流：.mp4 跳过（无内嵌播放能力），.gif 由 Image.network 自动播放动画
+    final resolveImgs =
+        item.resolveImages.where((u) => !u.toLowerCase().endsWith('.mp4')).toList();
     return AlertDialog(
       title: Text(item.title.isEmpty ? tr('反馈详情') : item.title),
       content: SingleChildScrollView(
@@ -1005,7 +1186,7 @@ class _FeedbackDetailDialog extends ConsumerWidget {
               Text(item.resolveNote,
                   style: const TextStyle(fontSize: 13, height: 1.5)),
             ],
-            if (item.resolveImages.isNotEmpty) ...[
+            if (resolveImgs.isNotEmpty) ...[
               const SizedBox(height: 14),
               Text(tr('处理图片'),
                   style: TextStyle(
@@ -1015,7 +1196,7 @@ class _FeedbackDetailDialog extends ConsumerWidget {
                 spacing: 8,
                 runSpacing: 8,
                 children: [
-                  for (final url in item.resolveImages)
+                  for (final url in resolveImgs)
                     PressableScale(
                       pressScale: 0.92,
                       child: GestureDetector(

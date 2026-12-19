@@ -635,8 +635,11 @@ class _LeaderboardRow extends ConsumerWidget {
   static String _formatDuration(int seconds) {
     final h = seconds ~/ 3600;
     final m = (seconds % 3600) ~/ 60;
-    if (h > 0)
-      return m > 0 ? tr('{h}小时{m}分', {'h': h, 'm': m}) : tr('{h}小时', {'h': h});
+    if (h > 0) {
+      return m > 0
+          ? tr('{h}小时{m}分', {'h': h, 'm': m})
+          : tr('{h}小时', {'h': h});
+    }
     return tr('{m}分钟', {'m': m});
   }
 }

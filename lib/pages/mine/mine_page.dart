@@ -982,8 +982,9 @@ class _FavoriteCollectionsSection extends ConsumerWidget {
     final manager = ref.read(favoritesProvider.notifier);
 
     void onReorder(int oldIndex, int newIndex) {
-      if (newIndex < 0 || newIndex >= items.length || newIndex == oldIndex)
+      if (newIndex < 0 || newIndex >= items.length || newIndex == oldIndex) {
         return;
+      }
       final moved = items[oldIndex];
       final next = List.of(items)..removeAt(oldIndex);
       next.insert(newIndex.clamp(0, next.length), moved);

@@ -101,8 +101,9 @@ String? extractKugouMvHash(Map<String, dynamic> song) {
     hash = (mvValue['hash'] ?? mvValue['mvHash'] ?? '').toString();
   }
   hash = hash.trim();
-  if (!RegExp(r'^[a-f\d]{32}$', caseSensitive: false).hasMatch(hash))
+  if (!RegExp(r'^[a-f\d]{32}$', caseSensitive: false).hasMatch(hash)) {
     return null;
+  }
   return hash.toLowerCase();
 }
 
