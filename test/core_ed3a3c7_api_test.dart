@@ -49,7 +49,8 @@ BigInt? _rebindPick({
 }
 
 void main() {
-  final dllPath = Platform.environment['XIANYU_DLL'] ??
+  final dllPath =
+      Platform.environment['XIANYU_DLL'] ??
       p.join('rust', 'target', 'debug', 'xianyu_core.dll');
   final hasDll = File(dllPath).existsSync();
 
@@ -62,9 +63,11 @@ void main() {
 
   group('推荐 DSL 解析（Core parse_recommend_dsl）', () {
     test('归一化 queries / 过滤 weight<=0 / 缺省字段', () {
-      final out = _parseRecommendDsl(json: '''
+      final out = _parseRecommendDsl(
+        json: '''
 {"strategies":[{"id":"a","type":"fresh","weight":0.5,"queries":[" 晴天 ",""],"reason":"r"},
-{"id":"b","type":"hot","weight":0,"queries":["x"],"reason":""}]}''');
+{"id":"b","type":"hot","weight":0,"queries":["x"],"reason":""}]}''',
+      );
       if (hasDll) {
         expect(out, isNotNull);
         final r = out!;
@@ -92,11 +95,11 @@ void main() {
             'weight': 1.5,
             'queries': [' 周杰伦 ', ''],
             'reason': 'r',
-          }
+          },
         ],
         'exclusions': {
           'songs': [
-            {'title': 'x', 'artist': 'y'}
+            {'title': 'x', 'artist': 'y'},
           ],
         },
         'profile': {
@@ -263,23 +266,31 @@ void main() {
   });
 
   group('MF 脚本字段提取（Core mf_script）', () {
-    const script = "module.exports = {\n"
+    const script =
+        "module.exports = {\n"
         "  platform: 'kw',\n"
         "  version: '1.2.3',\n"
         "  srcUrl: 'https://a.com/x.js',\n"
         "};";
     test('对象属性形态提取 version / srcUrl', () {
-      if (!hasDll) return; // fallback 正则路径由既有 plugin_updates 流程覆盖
+      if (!hasDll) {
+        markTestSkipped('需要 Rust 动态库: $dllPath');
+        return;
+      } // fallback 正则路径由既有 plugin_updates 流程覆盖
       expect(rust.extractMusicfreeVersion(script: script), '1.2.3');
-      expect(
-          rust.extractMusicfreeSrcUrl(script: script), 'https://a.com/x.js');
+      expect(rust.extractMusicfreeSrcUrl(script: script), 'https://a.com/x.js');
       expect(rust.extractMusicfreeVersion(script: 'console.log(1)'), isNull);
     });
 
     test('赋值形态回退', () {
-      if (!hasDll) return;
+      if (!hasDll) {
+        markTestSkipped('需要 Rust 动态库: $dllPath');
+        return;
+      }
       expect(
-          rust.extractMusicfreeVersion(script: "version = '1.2.9';"), '1.2.9');
+        rust.extractMusicfreeVersion(script: "version = '1.2.9';"),
+        '1.2.9',
+      );
     });
   });
 
