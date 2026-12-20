@@ -45,25 +45,32 @@ class AutoSyncService {
 
   Future<void> _tick() async {
     if (_syncing) return;
-    // 听歌统计纯快照拉取：挂在既有 60s 心跳上（不受自动同步开关/间隔约束），
-    // 本机不播放时也能追平多端聚合值，与排行榜保持一致；播放中 50s 内有过
-    // 成功 delta 回执（自带最新快照）则由门控跳过，不重复请求
-    if (_ref.read(authProvider).isLoggedIn) {
-      await pullListenServerSnapshot(_ref, skipIfFresh: true);
-    }
-    final config = await getConfig();
-    if (!config.enabled) return;
-    final auth = _ref.read(authProvider);
-    if (!auth.isLoggedIn) return;
-    final now = DateTime.now().millisecondsSinceEpoch;
-    if (_nextSyncAt > 0 && now < _nextSyncAt) return;
-    if (_nextSyncAt == 0) {
-      // 启动/登录后的首个 tick 立即执行一轮先拉后推：其他设备在登录期间
-      // 推上云的变更（尤其网盘绑定）启动即拉取应用，不等一个完整周期
+    // 占用即声明：避免下方 await 期间被 `_flushDirty` 抢占造成并发同步
+    _syncing = true;
+    try {
+      // 听歌统计纯快照拉取：挂在既有 60s 心跳上（不受自动同步开关/间隔约束），
+      // 本机不播放时也能追平多端聚合值，与排行榜保持一致；播放中 50s 内有过
+      // 成功 delta 回执（自带最新快照）则由门控跳过，不重复请求
+      if (_ref.read(authProvider).isLoggedIn) {
+        await pullListenServerSnapshot(_ref, skipIfFresh: true);
+      }
+      final config = await getConfig();
+      if (!config.enabled) return;
+      final auth = _ref.read(authProvider);
+      if (!auth.isLoggedIn) return;
+      final now = DateTime.now().millisecondsSinceEpoch;
+      if (_nextSyncAt > 0 && now < _nextSyncAt) return;
+      if (_nextSyncAt == 0) {
+        // 启动/登录后的首个 tick 立即执行一轮先拉后推：其他设备在登录期间
+        // 推上云的变更（尤其网盘绑定）启动即拉取应用，不等一个完整周期
+        await _attemptSync(config);
+        return;
+      }
       await _attemptSync(config);
-      return;
+    } finally {
+      _syncing = false;
+      _ref.read(bgSyncSourceProvider.notifier).state = null;
     }
-    await _attemptSync(config);
   }
 
   int _intervalMs(AutoSyncConfig config) {
@@ -90,31 +97,33 @@ class AutoSyncService {
       _debounceTimer = Timer(const Duration(seconds: 15), _flushDirty);
       return;
     }
-    final config = await getConfig();
-    if (!config.enabled) {
-      _dirty.clear();
-      return;
-    }
-    final auth = _ref.read(authProvider);
-    if (!auth.isLoggedIn) return;
-    final domains = Set<String>.from(_dirty);
-    _dirty.clear();
     _syncing = true;
-    _ref.read(bgSyncSourceProvider.notifier).state = '自动同步';
     try {
-      final load = await _api.getServerLoad();
-      if (load != null && load.busy) {
-        // 服务器繁忙：还回待同步域，交给定时轮询兜底
-        _dirty.addAll(domains);
+      final config = await getConfig();
+      if (!config.enabled) {
+        _dirty.clear();
         return;
       }
-      await _syncDomains(domains);
-      _delayedCount = 0;
-      _nextSyncAt =
-          DateTime.now().millisecondsSinceEpoch + _intervalMs(config);
-    } catch (_) {
-      // 失败还回待同步域，定时轮询兜底重试
-      _dirty.addAll(domains);
+      final auth = _ref.read(authProvider);
+      if (!auth.isLoggedIn) return;
+      final domains = Set<String>.from(_dirty);
+      _dirty.clear();
+      _ref.read(bgSyncSourceProvider.notifier).state = '自动同步';
+      try {
+        final load = await _api.getServerLoad();
+        if (load != null && load.busy) {
+          // 服务器繁忙：还回待同步域，交给定时轮询兜底
+          _dirty.addAll(domains);
+          return;
+        }
+        await _syncDomains(domains);
+        _delayedCount = 0;
+        _nextSyncAt =
+            DateTime.now().millisecondsSinceEpoch + _intervalMs(config);
+      } catch (_) {
+        // 失败还回待同步域，定时轮询兜底重试
+        _dirty.addAll(domains);
+      }
     } finally {
       _syncing = false;
       _ref.read(bgSyncSourceProvider.notifier).state = null;
@@ -154,7 +163,6 @@ class AutoSyncService {
       _nextSyncAt = now + delay * 1000;
       return;
     }
-    _syncing = true;
     _ref.read(bgSyncSourceProvider.notifier).state = '自动同步';
     try {
       await _syncAll();
@@ -162,9 +170,6 @@ class AutoSyncService {
       _nextSyncAt = now + _intervalMs(config);
     } catch (_) {
       _nextSyncAt = now + _intervalMs(config);
-    } finally {
-      _syncing = false;
-      _ref.read(bgSyncSourceProvider.notifier).state = null;
     }
   }
 

@@ -70,7 +70,11 @@ class _OnlineCoverState extends State<OnlineCover> {
 
     final hit = CoverProxy.cached(url);
     if (hit != null) {
-      _bytes = hit;
+      // 缓存命中可能发生在重试定时器里，必须 setState 触发重建，
+      // 否则封面会一直停在占位图
+      if (_bytes != hit) {
+        setState(() => _bytes = hit);
+      }
       return;
     }
     if (CoverProxy.hasFailed(url)) {

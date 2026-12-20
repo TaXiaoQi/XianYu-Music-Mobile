@@ -55,7 +55,6 @@ class _ScrollingTextState extends State<ScrollingText>
           });
         }
       });
-    _measure();
   }
 
   @override
@@ -69,11 +68,25 @@ class _ScrollingTextState extends State<ScrollingText>
     }
   }
 
+  TextScaler? _lastScaler;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final scaler = MediaQuery.textScalerOf(context);
+    if (scaler != _lastScaler) {
+      _lastScaler = scaler;
+      _measure();
+    }
+  }
+
   void _measure() {
+    final scaler = _lastScaler ?? MediaQuery.textScalerOf(context);
     final tp = TextPainter(
       text: TextSpan(text: widget.text, style: widget.style),
       maxLines: 1,
       textDirection: TextDirection.ltr,
+      textScaler: scaler,
     )..layout();
     _textWidth = tp.width;
     tp.dispose();

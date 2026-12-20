@@ -130,6 +130,10 @@ class DesktopLinkNotifier extends StateNotifier<DesktopLinkState> {
   /// 主动断开/忘记后不再自动重连，直到下一次显式 connect。
   bool _suppressReconnect = false;
 
+  /// 连接代际：并发 connect/teardown 时，旧 await 里的后续赋值失效，
+  /// 避免后到的旧连接把新 socket/decoder 覆盖掉
+  int _connectGen = 0;
+
   Future<void> _bootstrap() async {
     final prefs = await SharedPreferences.getInstance();
     final host = prefs.getString(_prefsHostKey) ?? '';
@@ -153,6 +157,7 @@ class DesktopLinkNotifier extends StateNotifier<DesktopLinkState> {
     if (state.phase == DesktopLinkPhase.connected && host == state.host && port == state.port) {
       return;
     }
+    final gen = ++_connectGen;
     _teardown(keepTarget: true);
     _suppressReconnect = false;
     state = state.copyWith(
@@ -165,6 +170,7 @@ class DesktopLinkNotifier extends StateNotifier<DesktopLinkState> {
     final token = pairingCode == null || pairingCode.isEmpty
         ? await SecureStore.read(_prefsTokenKey, legacyPrefsKey: _prefsTokenKey)
         : null;
+    if (gen != _connectGen) return;
 
     try {
       final socket = await Socket.connect(
@@ -172,7 +178,9 @@ class DesktopLinkNotifier extends StateNotifier<DesktopLinkState> {
         port,
         timeout: _connectTimeout,
       );
-      if (_suppressReconnect || state.phase == DesktopLinkPhase.idle) {
+      if (gen != _connectGen ||
+          _suppressReconnect ||
+          state.phase == DesktopLinkPhase.idle) {
         socket.destroy();
         return;
       }
@@ -190,6 +198,10 @@ class DesktopLinkNotifier extends StateNotifier<DesktopLinkState> {
         hasSavedTarget: true,
       );
       await _saveTarget(host, port);
+      if (gen != _connectGen) {
+        _teardown(keepTarget: true);
+        return;
+      }
 
       final hello = LinkMessage.hello(
         ver: kLinkProtocolVersion,

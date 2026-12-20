@@ -343,14 +343,16 @@ class _SourceCard extends ConsumerWidget {
   }
 
   Future<void> _sync(BuildContext context, WidgetRef ref) async {
+    // WebDAV 同步耗时较长：await 后 WidgetRef 可能已失效（页面被销毁），
+    // 这里提前抓 notifier，回调里不再依赖 ref
+    final remote = ref.read(remoteLibraryProvider.notifier);
+    final library = ref.read(libraryProvider.notifier);
     try {
-      final message = await ref
-          .read(remoteLibraryProvider.notifier)
-          .sync(source.id);
-      ref.read(libraryProvider.notifier).load();
+      final message = await remote.sync(source.id);
+      library.load();
       if (context.mounted) showXianYuToast(context, message);
     } catch (e) {
-      ref.read(remoteLibraryProvider.notifier).refresh();
+      remote.refresh();
       if (context.mounted) showXianYuToast(context, tr('同步失败：{e}', {'e': e}));
     }
   }

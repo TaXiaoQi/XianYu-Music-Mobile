@@ -194,41 +194,45 @@ class _StorageSettingsGroupState extends ConsumerState<_StorageSettingsGroup> {
       text: (s?.streamCacheSizeMB ?? 500).toString(),
     );
     var chosen = 0;
-    await showPredictiveDialog<void>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title:   Text(tr('播放缓存上限')),
-        content: TextField(
-          controller: controller,
-          keyboardType: TextInputType.number,
-          autofocus: true,
-          decoration:   InputDecoration(
-            hintText: tr('输入 1 - 10240 MB'),
-            suffixText: ' MB',
+    try {
+      await showPredictiveDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title:   Text(tr('播放缓存上限')),
+          content: TextField(
+            controller: controller,
+            keyboardType: TextInputType.number,
+            autofocus: true,
+            decoration:   InputDecoration(
+              hintText: tr('输入 1 - 10240 MB'),
+              suffixText: ' MB',
+            ),
           ),
+          actions: [
+            PressableScale(
+              pressScale: 0.92,
+              child: TextButton(
+                onPressed: () => Navigator.of(ctx).pop(),
+                child:   Text(tr('取消')),
+              ),
+            ),
+            PressableScale(
+              pressScale: 0.92,
+              child: TextButton(
+                onPressed: () {
+                  final v = int.tryParse(controller.text.trim());
+                  chosen = (v ?? 500).clamp(_kMinMB, _kMaxMB);
+                  Navigator.of(ctx).pop();
+                },
+                child:   Text(tr('确定')),
+              ),
+            ),
+          ],
         ),
-        actions: [
-          PressableScale(
-            pressScale: 0.92,
-            child: TextButton(
-              onPressed: () => Navigator.of(ctx).pop(),
-              child:   Text(tr('取消')),
-            ),
-          ),
-          PressableScale(
-            pressScale: 0.92,
-            child: TextButton(
-              onPressed: () {
-                final v = int.tryParse(controller.text.trim());
-                chosen = (v ?? 500).clamp(_kMinMB, _kMaxMB);
-                Navigator.of(ctx).pop();
-              },
-              child:   Text(tr('确定')),
-            ),
-          ),
-        ],
-      ),
-    );
+      );
+    } finally {
+      controller.dispose();
+    }
     if (chosen <= 0) return;
     await notifier.setStreamCacheSizeMB(chosen);
     await frb.setStreamCacheMaxSizeBytes(
@@ -600,36 +604,39 @@ class _AppBackupGroupState extends ConsumerState<_AppBackupGroup> {
 
   Future<String?> _askBackupPassword() async {
     final controller = TextEditingController();
-    final result = await showPredictiveDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(tr('加密备份')),
-        content: TextField(
-          controller: controller,
-          obscureText: true,
-          autofocus: true,
-          decoration: InputDecoration(hintText: tr('输入导出时设置的密码')),
+    try {
+      return await showPredictiveDialog<String>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text(tr('加密备份')),
+          content: TextField(
+            controller: controller,
+            obscureText: true,
+            autofocus: true,
+            decoration: InputDecoration(hintText: tr('输入导出时设置的密码')),
+          ),
+          actions: [
+            PressableScale(
+              pressScale: 0.92,
+              child: TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: Text(tr('取消')),
+              ),
+            ),
+            PressableScale(
+              pressScale: 0.92,
+              child: TextButton(
+                onPressed: () => Navigator.pop(
+                    ctx, controller.text.isEmpty ? null : controller.text),
+                child: Text(tr('确认')),
+              ),
+            ),
+          ],
         ),
-        actions: [
-          PressableScale(
-            pressScale: 0.92,
-            child: TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: Text(tr('取消')),
-            ),
-          ),
-          PressableScale(
-            pressScale: 0.92,
-            child: TextButton(
-              onPressed: () => Navigator.pop(
-                  ctx, controller.text.isEmpty ? null : controller.text),
-              child: Text(tr('确认')),
-            ),
-          ),
-        ],
-      ),
-    );
-    return result;
+      );
+    } finally {
+      controller.dispose();
+    }
   }
 
   Future<void> _importBackup() async {

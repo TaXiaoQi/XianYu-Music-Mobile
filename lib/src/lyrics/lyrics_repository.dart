@@ -881,6 +881,9 @@ List<LyricLine> _normalizeBoundaries(List<LyricLine> lines) {
         romaji: line.romaji,
         words: words,
         secondary: line.secondary,
+        isBg: line.isBg,
+        isDuet: line.isDuet,
+        isDuetPartner: line.isDuetPartner,
       ),
     );
   }
