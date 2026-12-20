@@ -39,7 +39,7 @@ class _DailyRecommendPageState extends ConsumerState<DailyRecommendPage>
     final async = ref.watch(dailyRecommendProvider);
     final portraitFloating =
         !widget.embedded &&
-        MediaQuery.of(context).orientation != Orientation.landscape &&
+        MediaQuery.orientationOf(context) != Orientation.landscape &&
         (ref.watch(
               settingsProvider.select(
                 (s) => s.valueOrNull?.floatingSearchBar ?? false,
@@ -332,7 +332,7 @@ class _RecommendListState extends ConsumerState<_RecommendList> {
     final quality =
         ref.read(settingsProvider).valueOrNull?.onlineDefaultQuality ?? '320k';
     final bottomPad =
-        (hasSong ? 92.0 : 24.0) + MediaQuery.of(context).padding.bottom;
+        (hasSong ? 92.0 : 24.0) + MediaQuery.paddingOf(context).bottom;
     // 行顶坐标前缀和（带 reason 的行加高一行），供悬浮定位按钮估算
     final rowTops = <double>[6];
     for (final it in state.items) {

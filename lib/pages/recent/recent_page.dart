@@ -212,13 +212,13 @@ class _RecentPageState extends ConsumerState<RecentPage> with HidesShellChrome {
     final hasHeader = inMusicPane && recent.entries.isNotEmpty;
     final portraitFloating =
         !inMusicPane &&
-        MediaQuery.of(context).orientation != Orientation.landscape &&
+        MediaQuery.orientationOf(context) != Orientation.landscape &&
         floating;
     // 横屏固定态：shell 固定带盖住顶部（带内全局 chrome），页面沿用悬浮
     // 玻璃 header 整体下移到带下，不另画贴顶顶栏
     final landscapeFixed =
         !inMusicPane &&
-        MediaQuery.of(context).orientation == Orientation.landscape &&
+        MediaQuery.orientationOf(context) == Orientation.landscape &&
         !floating;
     final floatHeader = portraitFloating || landscapeFixed;
     final floatHeaderTop = portraitFloating
@@ -451,7 +451,7 @@ class _RecentListState extends ConsumerState<_RecentList> {
     final m = ListMetrics.ofRef(ref);
     final rowExtent = m.songCover + 2 * m.vPad;
     final bottomPad =
-        (hasSong ? 92.0 : 24.0) + MediaQuery.of(context).padding.bottom;
+        (hasSong ? 92.0 : 24.0) + MediaQuery.paddingOf(context).bottom;
 
     final topExtent = widget.contentTop ?? 0;
     final sortPad = widget.showSortBar ? 54.0 : 0.0;

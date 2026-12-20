@@ -3,6 +3,7 @@ import 'dart:collection';
 
 import '../core/app_http.dart' show appRequest;
 import '../core/application_logger.dart';
+import '../core/bounded_cache.dart';
 import 'media_url.dart';
 import '../core/network_policy.dart';
 
@@ -184,7 +185,7 @@ class SongQualityProbe {
   bool get probing => _disposed ? false : _active > 0 || _queue.isNotEmpty;
 
   /// 直链存活预检缓存（url → 可播）；进程内复用，容量超限整体清空
-  static final Map<String, bool> _urlHealth = <String, bool>{};
+  static final BoundedCache<String, bool> _urlHealth = BoundedCache(500);
 
   /// 直链存活预检：Range GET 验证状态码与内容类型。
   /// 插件返回失效直链（404/HTML 错误页，如 haitangw 下线接口）时立即判
@@ -195,7 +196,6 @@ class SongQualityProbe {
   ) async {
     final cached = _urlHealth[url];
     if (cached != null) return cached;
-    if (_urlHealth.length > 500) _urlHealth.clear();
     try {
       final h = <String, String>{};
       headers?.forEach((k, v) {

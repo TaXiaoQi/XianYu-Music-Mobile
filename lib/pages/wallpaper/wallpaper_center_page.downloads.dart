@@ -12,6 +12,7 @@ class _MyDownloadsTab extends ConsumerStatefulWidget {
 class _MyDownloadsTabState extends ConsumerState<_MyDownloadsTab>
     with AutomaticKeepAliveClientMixin {
   List<Map<String, dynamic>> _downloads = [];
+  final Map<String, bool> _localExists = {};
 
   @override
   bool get wantKeepAlive => true;
@@ -36,10 +37,36 @@ class _MyDownloadsTabState extends ConsumerState<_MyDownloadsTab>
       final list = raw == null
           ? <Map<String, dynamic>>[]
           : jsonMapList(jsonDecode(raw));
-      if (mounted) setState(() => _downloads = list);
+      if (mounted) {
+        setState(() => _downloads = list);
+        await _refreshLocalExists(list);
+      }
     } catch (e) {
       AppLog.warn('wallpaper', '读取下载列表失败: $e');
     }
+  }
+
+  Future<void> _refreshLocalExists(List<Map<String, dynamic>> list) async {
+    final paths = <String>{
+      for (final w in list)
+        if (((w['localPath'] as String?) ?? '').isNotEmpty)
+          w['localPath'] as String,
+    };
+    final results = <String, bool>{};
+    for (final path in paths) {
+      try {
+        results[path] = await File(path).exists();
+      } catch (e) {
+        AppLog.debug('wallpaper', '检查已下载壁纸失败: $e');
+        results[path] = false;
+      }
+    }
+    if (!mounted) return;
+    setState(() {
+      _localExists
+        ..clear()
+        ..addAll(results);
+    });
   }
 
   /// 删除下载记录：同时删掉数据目录里的副本。
@@ -105,7 +132,7 @@ class _MyDownloadsTabState extends ConsumerState<_MyDownloadsTab>
         final thumb = (w['thumbnailUrl'] as String?) ?? '';
         final title = (w['title'] as String?) ?? '';
         final path = (w['localPath'] as String?) ?? '';
-        final exists = File(path).existsSync();
+        final exists = path.isNotEmpty && (_localExists[path] ?? true);
         return PressableScale(
           child: ListTile(
             leading: ClipRRect(

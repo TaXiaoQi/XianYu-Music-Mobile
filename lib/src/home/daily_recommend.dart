@@ -14,6 +14,7 @@ import '../cloud/cloud_scoped_query.dart';
 import '../cloud/cloud_types.dart';
 import '../core/application_logger.dart';
 import '../core/app_http.dart';
+import '../core/bounded_cache.dart';
 import '../core/settings.dart';
 import '../library/library_provider.dart';
 import '../player/player_provider.dart';
@@ -721,7 +722,8 @@ Future<List<PluginSearchResult>> _searchPlugin(
 
 const Duration _aliveProbeTtl = Duration(minutes: 15);
 const Duration _aliveProbeTimeout = Duration(seconds: 4);
-final Map<String, ({bool alive, DateTime at})> _aliveProbes = {};
+final BoundedCache<String, ({bool alive, DateTime at})> _aliveProbes =
+    BoundedCache(128);
 
 Future<bool> _probePluginAlive(
   PluginEngine engine,

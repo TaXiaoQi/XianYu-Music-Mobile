@@ -17,7 +17,6 @@ extension PlayerNotifierQuality on PlayerNotifier {
       return;
     }
     if (!_prewarmKeys.add(key)) return;
-    if (_prewarmKeys.length > 16) _prewarmKeys.remove(_prewarmKeys.first);
     try {
       final songJson = jsonDecode(json) as Map<String, dynamic>;
       final probe = onlineQualityProbeRegistry.ensure(
@@ -409,7 +408,6 @@ extension PlayerNotifierQuality on PlayerNotifier {
             final info = jsonDecode(raw);
             final size = info is Map<String, dynamic> ? info['size'] : null;
             if (size is num && size > 0) {
-              if (_qualitySizeByUrl.length > 200) _qualitySizeByUrl.clear();
               _qualitySizeByUrl[entry.url] = size.toInt();
               out[q] = QualitySizeInfo(url: entry.url, bytes: size.toInt());
               continue;

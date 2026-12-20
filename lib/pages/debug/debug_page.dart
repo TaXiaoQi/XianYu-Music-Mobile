@@ -88,7 +88,7 @@ class DebugPage extends ConsumerWidget {
               16,
               GlassTopBar.height(context),
               16,
-              92 + MediaQuery.of(context).padding.bottom,
+              92 + MediaQuery.paddingOf(context).bottom,
             ),
             children: [
               _sectionHeader(context, tr('开发者模式')),

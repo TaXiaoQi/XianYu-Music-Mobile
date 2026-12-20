@@ -397,8 +397,8 @@ class _MiniPlayerOverlayState extends ConsumerState<MiniPlayerOverlay> {
   @override
   Widget build(BuildContext context) {
     miniBarVisibleForCapture = false;
-    final screenSize = MediaQuery.of(context).size;
-    final padding = MediaQuery.of(context).padding;
+    final screenSize = MediaQuery.sizeOf(context);
+    final padding = MediaQuery.paddingOf(context);
     final safeBottom = padding.bottom;
 
     final landscape = screenSize.width >= screenSize.height * 1.05;

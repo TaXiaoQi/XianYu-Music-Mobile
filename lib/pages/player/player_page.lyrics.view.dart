@@ -250,9 +250,9 @@ class _LyricsViewState extends ConsumerState<_LyricsView>
         (kDebugMode && boundary.debugNeedsPaint)) {
       return;
     }
-    final dpr = MediaQuery.of(
+    final dpr = MediaQuery.devicePixelRatioOf(
       context,
-    ).devicePixelRatio.clamp(1.0, 2.0).toDouble();
+    ).clamp(1.0, 2.0).toDouble();
     final ui.Image raw;
     try {
       raw = await boundary.toImage(pixelRatio: dpr);
@@ -855,7 +855,7 @@ class _LyricsViewState extends ConsumerState<_LyricsView>
         ? settings!.lyricFontName
         : null;
 
-    final mqSize = MediaQuery.of(context).size;
+    final mqSize = MediaQuery.sizeOf(context);
     final isLandscape = mqSize.width >= mqSize.height * 1.05;
     _fontScale = isLandscape ? 1.18 : 1.0;
 

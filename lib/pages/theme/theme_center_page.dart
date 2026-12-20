@@ -152,7 +152,7 @@ class _ThemeCenterPageState extends ConsumerState<ThemeCenterPage>
     final library = ref.watch(themeLibraryProvider);
     // 悬浮顶栏切换:与壁纸中心同口径,跟随「悬浮搜索条」设置(竖屏生效)
     final portraitFloating =
-        MediaQuery.of(context).orientation != Orientation.landscape &&
+        MediaQuery.orientationOf(context) != Orientation.landscape &&
         (ref.watch(
               settingsProvider.select(
                 (s) => s.valueOrNull?.floatingSearchBar ?? false,

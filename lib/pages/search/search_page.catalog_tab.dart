@@ -96,7 +96,7 @@ class _CatalogTabState extends ConsumerState<_CatalogTab>
     // 专辑/歌单方形封面卡片，与榜单页同款
     return _buildCatalogGrid(
       scheme,
-      bottomInset: 92.0 + MediaQuery.of(context).padding.bottom,
+      bottomInset: 92.0 + MediaQuery.paddingOf(context).bottom,
       showMore: _isLxPlaylist && _loadingMore,
     );
   }
@@ -121,7 +121,7 @@ class _CatalogTabState extends ConsumerState<_CatalogTab>
         builder: (context, cons) {
           // 竖屏固定 3 列；横屏列数动态（与榜单页嵌入模式同款 92 上限）
           final landscape =
-              MediaQuery.of(context).orientation == Orientation.landscape;
+              MediaQuery.orientationOf(context) == Orientation.landscape;
           final cols = landscape ? (cons.maxWidth / 92).ceil().clamp(1, 8) : 3;
           return GridView.builder(
             // 水平 14 的页边距与榜单页一致，保证 3 列下卡片宽度和间距相同

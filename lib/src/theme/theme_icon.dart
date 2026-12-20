@@ -7,11 +7,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/application_logger.dart';
+import '../core/bounded_cache.dart';
 import 'theme_store.dart';
 
 /// 图标槽加载失败的诊断日志：URL 404/防盗链/网络异常/文件缺失都会走到
 /// 这里，每个失败 URL 只记一次（errorBuilder 可能被多帧反复调用）。
-final Set<String> _loggedFailingUrls = {};
+final BoundedSet<String> _loggedFailingUrls = BoundedSet(128);
 
 void _logIconError(String? slotId, String url) {
   if (_loggedFailingUrls.add(url)) {
@@ -21,7 +22,12 @@ void _logIconError(String? slotId, String url) {
 
 /// data URL 的解码缓存：同一 URL（同一主题包）只解码一次，避免
 /// Image.memory 每帧重复解码巨型 base64（编辑器导出的本地包图标即此形态）。
-final Map<String, Uint8List?> _dataUrlCache = {};
+final BoundedCache<String, Uint8List?> _dataUrlCache =
+    BoundedCache<String, Uint8List?>(
+      128,
+      maxBytes: 8 * 1024 * 1024,
+      sizeOf: (bytes) => bytes?.length ?? 0,
+    );
 
 Uint8List? _decodeDataUrl(String url) {
   if (_dataUrlCache.containsKey(url)) return _dataUrlCache[url];

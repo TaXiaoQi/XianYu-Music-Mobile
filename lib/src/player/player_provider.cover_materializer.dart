@@ -8,16 +8,18 @@ class CoverMaterializer {
 
   final CoverProxy _coverProxy;
   // ===== 通知栏单曲同步（XianYuAudioHandler 侧）=====
-  final Map<String, String> artFileCache = {};
-  final Set<String> artMaterializing = {};
+  final BoundedCache<String, String> artFileCache = BoundedCache(128);
+  final BoundedSet<String> artMaterializing = BoundedSet(128);
 
   // ===== 系统媒体会话同步（PlayerNotifier 侧）=====
-  final Map<String, String> notifCoverCache = {};
-  final Map<String, Future<String>> notifCoverPending = {};
+  final BoundedCache<String, String> notifCoverCache = BoundedCache(128);
+  final BoundedCache<String, Future<String>> notifCoverPending = BoundedCache(
+    128,
+  );
   // 本地歌通知封面高清化：path → 内嵌原图缓存文件（Rust get_song_cover 产物）。
-  final Map<String, String> hdCoverCache = {};
-  final Set<String> hdCoverPending = {};
-  final Set<String> preloadedCovers = {};
+  final BoundedCache<String, String> hdCoverCache = BoundedCache(128);
+  final BoundedSet<String> hdCoverPending = BoundedSet(128);
+  final BoundedSet<String> preloadedCovers = BoundedSet(64);
 
   Uri? artUriFor(QueueItem item) {
     final url = item.coverUrl;
@@ -123,6 +125,12 @@ class CoverMaterializer {
       bytes ??= await _coverProxy.fetch(url);
       if (bytes == null || bytes.isEmpty) return null;
       final dir = await getTemporaryDirectory();
+      await pruneTempFiles(
+        dir,
+        prefix: 'media_art_',
+        maxFiles: 64,
+        maxAge: const Duration(days: 7),
+      );
       final key = md5.convert(utf8.encode(url)).toString();
       final file = File('${dir.path}/media_art_$key.jpg');
       await file.writeAsBytes(bytes, flush: true);

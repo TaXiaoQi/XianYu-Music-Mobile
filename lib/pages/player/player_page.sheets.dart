@@ -138,7 +138,7 @@ class _QualitySheetState extends ConsumerState<_QualitySheet>
   Widget build(BuildContext context) {
     return ConstrainedBox(
       constraints: BoxConstraints(
-        maxHeight: MediaQuery.of(context).size.height * 0.7,
+        maxHeight: MediaQuery.sizeOf(context).height * 0.7,
       ),
       child: SingleChildScrollView(
         padding: const EdgeInsets.symmetric(vertical: 16),
@@ -264,7 +264,7 @@ class _MvQualitySheetState extends ConsumerState<_MvQualitySheet> {
     final source = mv.source;
     final qualities = source?.availableVideoQualities ?? const <MvQuality>[];
     final cur = (source?.videoQuality ?? '').toUpperCase();
-    final size = MediaQuery.of(context).size;
+    final size = MediaQuery.sizeOf(context);
     final landscape = size.width > size.height;
     return ConstrainedBox(
       constraints: BoxConstraints(
@@ -451,7 +451,7 @@ class _MvDownloadSheetState extends ConsumerState<_MvDownloadSheet> {
     final qualities = mv.source?.availableVideoQualities ?? const <MvQuality>[];
     return ConstrainedBox(
       constraints: BoxConstraints(
-        maxHeight: MediaQuery.of(context).size.height * 0.7,
+        maxHeight: MediaQuery.sizeOf(context).height * 0.7,
       ),
       child: SingleChildScrollView(
         padding: const EdgeInsets.symmetric(vertical: 16),
@@ -560,7 +560,7 @@ class _DownloadQualitySheetState extends ConsumerState<_DownloadQualitySheet>
         settings?.downloadQualityFallbackBehavior ?? 'lower';
     return ConstrainedBox(
       constraints: BoxConstraints(
-        maxHeight: MediaQuery.of(context).size.height * 0.7,
+        maxHeight: MediaQuery.sizeOf(context).height * 0.7,
       ),
       child: SingleChildScrollView(
         padding: const EdgeInsets.symmetric(vertical: 16),
@@ -860,7 +860,7 @@ class _QueueSheetState extends ConsumerState<_QueueSheet> {
     return SafeArea(
       child: Container(
         constraints: BoxConstraints(
-          maxHeight: MediaQuery.of(context).size.height * 0.7,
+          maxHeight: MediaQuery.sizeOf(context).height * 0.7,
         ),
         child: content,
       ),

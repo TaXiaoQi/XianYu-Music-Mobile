@@ -101,7 +101,7 @@ class _NavManagePageState extends ConsumerState<NavManagePage> {
               16,
               GlassTopBar.height(context),
               16,
-              24 + MediaQuery.of(context).padding.bottom,
+              24 + MediaQuery.paddingOf(context).bottom,
             ),
             children: [
               _sectionHeader(context, tr('竖屏导航')),

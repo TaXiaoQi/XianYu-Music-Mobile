@@ -214,15 +214,21 @@ class _XianYuAppState extends ConsumerState<XianYuApp>
   void _precacheWallpaper(String path) {
     if (path.isEmpty || _precachedBgPath == path) return;
     _precachedBgPath = path;
-    if (!File(path).existsSync()) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      try {
+        if (!await File(path).exists()) return;
+      } catch (e) {
+        AppLog.debug('ui', '检查壁纸文件失败: $e');
+        return;
+      }
       if (!mounted) return;
       precacheImage(
         FileImage(File(path)),
         context,
         onError: (_, _) {},
       ).catchError((Object e) {
-        AppLog.debug('async', '忽略异步异常: $e');
+        AppLog.debug('ui', '壁纸预缓存失败: $e');
       });
     });
   }

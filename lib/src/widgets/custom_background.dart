@@ -273,11 +273,7 @@ class _CustomBackgroundLayerState extends ConsumerState<CustomBackgroundLayer>
   }
 
   void _syncAspect(CustomBackground? cb) {
-    if (cb == null ||
-        cb.mediaType != WallpaperMediaType.image ||
-        cb.imagePath.isEmpty) {
-      return;
-    }
+    if (cb == null || cb.imagePath.isEmpty) return;
     WallpaperMediaAspect.probe(cb.imagePath, () {
       if (mounted) setState(() {});
     });
@@ -418,14 +414,7 @@ class _CustomBackgroundLayerState extends ConsumerState<CustomBackgroundLayer>
   /// 避免每帧同步 stat，也避免反复用坏路径构造 ImageProvider。
   bool _wallpaperMissing(String path) {
     if (path.isEmpty) return true;
-    if (WallpaperMediaAspect.knownMissing(path)) return true;
-    if (File(path).existsSync()) return false;
-    WallpaperMediaAspect.markMissing(path);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      unawaited(ref.read(settingsProvider.notifier).dropMissingWallpaper(path));
-    });
-    return true;
+    return WallpaperMediaAspect.knownMissing(path);
   }
 
   Widget _render(CustomBackground cb) {

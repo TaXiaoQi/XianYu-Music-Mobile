@@ -444,15 +444,30 @@ class LibraryNotifier extends StateNotifier<LibraryState> {
         .toList();
     bool registered(String path) =>
         folders.any((r) => path == r || path.startsWith('$r/'));
-    final missing = all
-        .where((s) => !registered(s) && !File(s).existsSync())
-        .toList();
+    Future<bool> exists(String path) async {
+      try {
+        return await File(path).exists();
+      } catch (e) {
+        AppLog.debug('library', '检查曲库文件失败: $e');
+        return false;
+      }
+    }
+
+    final missing = <String>[];
+    for (final s in all) {
+      if (registered(s)) continue;
+      if (!await exists(s)) missing.add(s);
+    }
     if (missing.isEmpty) return;
     for (final root in missing.map(p.dirname).toSet()) {
       // 该目录下仍有文件健在 → 不整目录删除
-      final hasSurvivor = all.any(
-        (s) => s.startsWith('$root/') && File(s).existsSync(),
-      );
+      var hasSurvivor = false;
+      for (final s in all) {
+        if (s.startsWith('$root/') && await exists(s)) {
+          hasSurvivor = true;
+          break;
+        }
+      }
       if (hasSurvivor) continue;
       await removeLibraryFolder(dbPath: dbPath, path: root);
       AppLog.info('library', '已清理失效曲库目录: $root');

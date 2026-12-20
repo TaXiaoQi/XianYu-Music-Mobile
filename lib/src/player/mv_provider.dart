@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:video_player/video_player.dart';
 
 import '../core/application_logger.dart';
+import '../core/bounded_cache.dart';
 import '../core/settings.dart';
 import '../plugin/plugin_models.dart';
 import '../plugin/plugin_provider.dart';
@@ -43,7 +44,7 @@ const _kMvIdKeys = [
   'hash',
 ];
 
-final Map<String, bool> _mvProbeResult = {};
+final BoundedCache<String, bool> _mvProbeResult = BoundedCache(256);
 
 /// 供 Core fixture 锁测试复用：对合并后 song map 按移动语义判定
 /// （Core 单点 src/music/mv_id.rs，键序表 _kMvIdKeys 锁于

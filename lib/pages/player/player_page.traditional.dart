@@ -291,12 +291,13 @@ class _TraditionalPlayerLayoutState
               settingsProvider.select((s) => s.valueOrNull?.immersiveCover),
             ) ??
             false);
-    final media = MediaQuery.of(context);
+    final mediaSize = MediaQuery.sizeOf(context);
+    final mediaPaddingTop = MediaQuery.paddingOf(context).top;
     // 封面占屏幕上部约六成；标题落在渐变过渡带内，与截图观感一致
-    final coverHeight = media.size.height * 0.62;
+    final coverHeight = mediaSize.height * 0.62;
     final captionGap = math.max(
       16.0,
-      media.size.height * 0.55 - media.padding.top - 60,
+      mediaSize.height * 0.55 - mediaPaddingTop - 60,
     );
     final shell = _PlayerShell(
       current: current,

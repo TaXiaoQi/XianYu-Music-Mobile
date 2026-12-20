@@ -400,7 +400,7 @@ class _TopListsPageState extends ConsumerState<TopListsPage>
               14,
               contentTop ?? 8,
               14,
-              MediaQuery.of(context).padding.bottom + 24,
+              MediaQuery.paddingOf(context).bottom + 24,
             ),
             gridDelegate: isEmbedded
                 ? const SliverGridDelegateWithMaxCrossAxisExtent(

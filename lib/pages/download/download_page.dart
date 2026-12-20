@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../src/download/download_provider.dart';
 import '../../src/core/app_colors.dart';
+import '../../src/core/application_logger.dart';
 import '../../src/core/settings.dart';
 import '../../src/navigation/shell.dart';
 import '../../src/player/player_provider.dart';
@@ -30,7 +31,7 @@ class DownloadPage extends ConsumerWidget {
     final scheme = Theme.of(context).colorScheme;
     final portraitFloating =
         !embedded &&
-        MediaQuery.of(context).orientation != Orientation.landscape &&
+        MediaQuery.orientationOf(context) != Orientation.landscape &&
         (ref.watch(
               settingsProvider.select(
                 (s) => s.valueOrNull?.floatingSearchBar ?? false,
@@ -235,7 +236,7 @@ class _DownloadList extends ConsumerWidget {
     return ListView(
       padding: EdgeInsets.only(
         top: contentTop ?? 0,
-        bottom: (hasSong ? 92.0 : 24.0) + MediaQuery.of(context).padding.bottom,
+        bottom: (hasSong ? 92.0 : 24.0) + MediaQuery.paddingOf(context).bottom,
       ),
       children: [
         if (active.isNotEmpty) ...[
@@ -267,9 +268,14 @@ class _DownloadList extends ConsumerWidget {
   }
 }
 
-void _dlPlay(BuildContext context, WidgetRef ref, DownloadHistoryEntry e) {
-  final file = File(e.filePath);
-  if (!file.existsSync()) {
+Future<void> _dlPlay(
+  BuildContext context,
+  WidgetRef ref,
+  DownloadHistoryEntry e,
+) async {
+  final exists = await File(e.filePath).exists();
+  if (!context.mounted) return;
+  if (!exists) {
     showXianYuToast(context, tr('文件不存在：{name}', {'name': e.fileName}));
     return;
   }
@@ -382,7 +388,7 @@ class _FinishedTaskTile extends StatelessWidget {
   }
 }
 
-class _HistoryTile extends ConsumerWidget {
+class _HistoryTile extends ConsumerStatefulWidget {
   const _HistoryTile({
     required this.entry,
     required this.onPlay,
@@ -394,10 +400,48 @@ class _HistoryTile extends ConsumerWidget {
   final VoidCallback onRemove;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_HistoryTile> createState() => _HistoryTileState();
+}
+
+class _HistoryTileState extends ConsumerState<_HistoryTile> {
+  bool _exists = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _checkExists();
+  }
+
+  @override
+  void didUpdateWidget(covariant _HistoryTile oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.entry.filePath != widget.entry.filePath) {
+      _checkExists();
+    }
+  }
+
+  Future<void> _checkExists() async {
+    final path = widget.entry.filePath;
+    var exists = false;
+    try {
+      exists = await File(path).exists();
+    } catch (e) {
+      AppLog.debug('ui', '检查下载文件失败: $e');
+    }
+    if (!mounted || widget.entry.filePath != path || exists == _exists) {
+      return;
+    }
+    setState(() => _exists = exists);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final entry = widget.entry;
+    final onPlay = widget.onPlay;
+    final onRemove = widget.onRemove;
     final scheme = Theme.of(context).colorScheme;
     final m = ListMetrics.ofRef(ref);
-    final exists = File(entry.filePath).existsSync();
+    final exists = _exists;
     BuildContext? coverCtx;
     final play = exists
         ? () async {

@@ -152,7 +152,7 @@ class _SettingsCategoryPageState extends ConsumerState<SettingsCategoryPage> {
               16,
               GlassTopBar.height(context),
               16,
-              24 + MediaQuery.of(context).padding.bottom,
+              24 + MediaQuery.paddingOf(context).bottom,
             ),
             children: _buildItems(
               context,

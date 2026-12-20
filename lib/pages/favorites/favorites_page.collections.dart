@@ -64,7 +64,7 @@ class _CollectionsTab extends ConsumerWidget {
     return ListView.builder(
       padding: EdgeInsets.only(
         top: topInset,
-        bottom: (hasSong ? 92.0 : 24.0) + MediaQuery.of(context).padding.bottom,
+        bottom: (hasSong ? 92.0 : 24.0) + MediaQuery.paddingOf(context).bottom,
       ),
       itemCount: items.length,
       itemBuilder: (context, i) {

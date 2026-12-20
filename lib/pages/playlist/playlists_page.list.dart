@@ -43,7 +43,7 @@ class _PlaylistList extends ConsumerWidget {
         16,
         contentTop ?? 8,
         16,
-        (hasSong ? 92.0 : 150.0) + MediaQuery.of(context).padding.bottom,
+        (hasSong ? 92.0 : 150.0) + MediaQuery.paddingOf(context).bottom,
       ),
       itemCount: playlists.length,
       separatorBuilder: (_, _) => const SizedBox(height: 8),

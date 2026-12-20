@@ -989,7 +989,7 @@ class _BlurredCoverBackground extends ConsumerWidget {
     if (item == null) {
       return Container(color: Color.lerp(scheme.surface, Colors.black, 0.6));
     }
-    final size = MediaQuery.of(context).size;
+    final size = MediaQuery.sizeOf(context);
     const downscale = 8.0;
     final smallW = size.width / downscale;
     final smallH = size.height / downscale;
@@ -1120,7 +1120,7 @@ class _BigCover extends StatelessWidget {
     return _AnimatedPlayerCover(
       current: current,
       builder: (context, cur) {
-        final coverSize = size ?? MediaQuery.of(context).size.width * 0.68;
+        final coverSize = size ?? MediaQuery.sizeOf(context).width * 0.68;
         return Container(
           width: coverSize,
           height: coverSize,

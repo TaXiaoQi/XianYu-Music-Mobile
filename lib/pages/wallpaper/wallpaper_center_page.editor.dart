@@ -48,6 +48,7 @@ class WallpaperCustomApplyPage extends StatelessWidget {
 
 class _CustomWallpaperEditorState extends ConsumerState<CustomWallpaperEditor> {
   late CustomBackground _draft;
+  bool _draftImageExists = false;
   bool _landscape = false;
   double? _gestureBaseScale;
   double? _gestureBaseTx;
@@ -70,6 +71,7 @@ class _CustomWallpaperEditorState extends ConsumerState<CustomWallpaperEditor> {
         blur: 0,
         maskAlpha: 18,
       );
+      _draftImageExists = true;
       // 传入的可能是任意外部路径（深链/分享/其他页面临时文件）：先入库
       // 再落盘设置，避免原文件被清掉后壁纸失效
       unawaited(_adoptInitialAssets());
@@ -77,6 +79,25 @@ class _CustomWallpaperEditorState extends ConsumerState<CustomWallpaperEditor> {
       _draft =
           ref.read(settingsProvider).valueOrNull?.customBackground ??
           CustomBackground.none;
+      unawaited(_checkDraftImageExists());
+    }
+  }
+
+  Future<void> _checkDraftImageExists() async {
+    final path = _draft.imagePath;
+    if (path.isEmpty) {
+      _draftImageExists = false;
+      return;
+    }
+    var exists = false;
+    try {
+      exists = await File(path).exists();
+    } catch (e) {
+      AppLog.debug('wallpaper', '检查壁纸草稿文件失败: $e');
+    }
+    if (!mounted || _draft.imagePath != path) return;
+    if (exists != _draftImageExists) {
+      setState(() => _draftImageExists = exists);
     }
   }
 
@@ -96,10 +117,10 @@ class _CustomWallpaperEditorState extends ConsumerState<CustomWallpaperEditor> {
       if (!mounted) return;
       if (adoptedVideo != null) video = adoptedVideo;
     }
-    setState(
-      () =>
-          _draft = _draft.copyWith(imagePath: adopted, motionVideoPath: video),
-    );
+    setState(() {
+      _draft = _draft.copyWith(imagePath: adopted, motionVideoPath: video);
+      _draftImageExists = true;
+    });
   }
 
   Future<void> _pickImage() async {
@@ -126,24 +147,29 @@ class _CustomWallpaperEditorState extends ConsumerState<CustomWallpaperEditor> {
         );
         if (!mounted) return;
         if (still != null) {
-          _cleanupOldBackgroundFiles(dir, keep: extracted, alsoKeep: still);
-          setState(
-            () => _draft = _draft.copyWith(
+          await _cleanupOldBackgroundFiles(
+            dir,
+            keep: extracted,
+            alsoKeep: still,
+          );
+          setState(() {
+            _draft = _draft.copyWith(
               imagePath: still,
               motionVideoPath: extracted,
               mediaType: WallpaperMediaType.video,
-            ),
-          );
+            );
+            _draftImageExists = true;
+          });
         } else {
-          // 静帧入库失败：退回纯视频模式（与旧行为一致）
-          _cleanupOldBackgroundFiles(dir, keep: extracted);
-          setState(
-            () => _draft = _draft.copyWith(
+          await _cleanupOldBackgroundFiles(dir, keep: extracted);
+          setState(() {
+            _draft = _draft.copyWith(
               imagePath: extracted,
               motionVideoPath: '',
               mediaType: WallpaperMediaType.video,
-            ),
-          );
+            );
+            _draftImageExists = true;
+          });
         }
         return;
       }
@@ -154,15 +180,16 @@ class _CustomWallpaperEditorState extends ConsumerState<CustomWallpaperEditor> {
       );
       AppLog.warn('wallpaper', 'pickImage ready=$ready');
       if (ready != null) {
-        _cleanupOldBackgroundFiles(dir, keep: ready);
+        await _cleanupOldBackgroundFiles(dir, keep: ready);
         if (!mounted) return;
-        setState(
-          () => _draft = _draft.copyWith(
+        setState(() {
+          _draft = _draft.copyWith(
             imagePath: ready,
             motionVideoPath: '',
             mediaType: WallpaperMediaType.image,
-          ),
-        );
+          );
+          _draftImageExists = true;
+        });
         return;
       }
       if (!mounted) return;
@@ -191,30 +218,31 @@ class _CustomWallpaperEditorState extends ConsumerState<CustomWallpaperEditor> {
         await picked.saveTo(fallback);
         target = fallback;
       }
-      _cleanupOldBackgroundFiles(dir, keep: target);
+      await _cleanupOldBackgroundFiles(dir, keep: target);
       if (!mounted) return;
-      setState(
-        () => _draft = _draft.copyWith(
+      setState(() {
+        _draft = _draft.copyWith(
           imagePath: target!,
           motionVideoPath: '',
           mediaType: WallpaperMediaType.video,
-        ),
-      );
+        );
+        _draftImageExists = true;
+      });
     } catch (e) {
       if (mounted) showXianYuToast(context, tr('请先选择视频'));
     }
   }
 
-  void _cleanupOldBackgroundFiles(
+  Future<void> _cleanupOldBackgroundFiles(
     Directory dir, {
     required String keep,
     String? alsoKeep,
-  }) {
+  }) async {
     try {
       final applied = ref.read(settingsProvider).valueOrNull?.customBackground;
       final appliedPath = applied?.imagePath ?? '';
       final appliedMotion = applied?.motionVideoPath ?? '';
-      for (final e in dir.listSync()) {
+      await for (final e in dir.list(followLinks: false)) {
         if (e is! File) continue;
         final path = e.path;
         if (path == keep ||
@@ -227,7 +255,7 @@ class _CustomWallpaperEditorState extends ConsumerState<CustomWallpaperEditor> {
         if (name.startsWith('wallpaper_') ||
             name.startsWith('asset_') ||
             name.startsWith('external')) {
-          e.deleteSync();
+          await e.delete();
         }
       }
     } catch (e) {
@@ -253,7 +281,12 @@ class _CustomWallpaperEditorState extends ConsumerState<CustomWallpaperEditor> {
     await ref
         .read(settingsProvider.notifier)
         .setCustomBackground(CustomBackground.none);
-    if (mounted) setState(() => _draft = CustomBackground.none);
+    if (mounted) {
+      setState(() {
+        _draft = CustomBackground.none;
+        _draftImageExists = false;
+      });
+    }
     showXianYuToastByOverlay(overlay, tr('已恢复默认背景'));
   }
 
@@ -313,8 +346,7 @@ class _CustomWallpaperEditorState extends ConsumerState<CustomWallpaperEditor> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final hasImage =
-        _draft.imagePath.isNotEmpty && File(_draft.imagePath).existsSync();
+    final hasImage = _draftImageExists && _draft.imagePath.isNotEmpty;
 
     return SafeArea(
       top: false,

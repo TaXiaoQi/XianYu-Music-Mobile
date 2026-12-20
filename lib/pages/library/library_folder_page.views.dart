@@ -6,7 +6,7 @@ extension _LibraryFolderPageViews on _LibraryFolderPageState {
     return (ref.watch(playerProvider.select((s) => s.current != null))
             ? 92.0
             : 16.0) +
-        MediaQuery.of(context).padding.bottom;
+        MediaQuery.paddingOf(context).bottom;
   }
 
   Widget _buildPortrait(

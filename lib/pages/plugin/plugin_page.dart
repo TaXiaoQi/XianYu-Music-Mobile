@@ -320,14 +320,14 @@ class _PluginPageState extends ConsumerState<PluginPage> with HidesShellChrome {
         true;
     final portraitFloating =
         !widget.embedded &&
-        MediaQuery.of(context).orientation != Orientation.landscape &&
+        MediaQuery.orientationOf(context) != Orientation.landscape &&
         floatingSearch;
     final contentTop = portraitFloating
         ? GlassTopBar.height(context) + 6
         : null;
     final branchMode = widget.embedded && widget.asShellBranch;
     final landscape =
-        MediaQuery.of(context).orientation == Orientation.landscape;
+        MediaQuery.orientationOf(context) == Orientation.landscape;
     // 分支模式竖屏：壳顶栏（GlassTopBar+搜索条）避让，与首页/我的同款；
     // 横屏：壳顶栏隐藏（守卫仅 0/1），页面自带无返回 FlatTopBar 避让
     // 横屏面板：宿主顶栏改覆盖式（悬浮/固定同构），列表全屏铺、自带

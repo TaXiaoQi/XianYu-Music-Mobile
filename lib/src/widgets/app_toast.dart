@@ -138,11 +138,12 @@ class _XianYuProgressToast extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final media = MediaQuery.of(context);
+    final mediaSize = MediaQuery.sizeOf(context);
+    final mediaViewPadding = MediaQuery.viewPaddingOf(context);
     return Positioned(
-      width: media.size.width,
+      width: mediaSize.width,
       left: 0,
-      bottom: media.viewPadding.bottom + 28,
+      bottom: mediaViewPadding.bottom + 28,
       // 不可取消的进度提示整体穿透点击；带取消按钮时仅卡片本身可交互
       //（Align 命中测试不覆盖空白区域），卡片外的界面仍可正常点按
       child: IgnorePointer(
@@ -150,7 +151,7 @@ class _XianYuProgressToast extends StatelessWidget {
         child: Align(
           alignment: Alignment.bottomCenter,
           child: Container(
-            constraints: BoxConstraints(maxWidth: media.size.width * 0.85),
+            constraints: BoxConstraints(maxWidth: mediaSize.width * 0.85),
             padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
             decoration: BoxDecoration(
               color: const Color(0xE6323232),
@@ -309,11 +310,12 @@ class _XianYuToastState extends State<_XianYuToast>
 
   @override
   Widget build(BuildContext context) {
-    final media = MediaQuery.of(context);
+    final mediaSize = MediaQuery.sizeOf(context);
+    final mediaViewPadding = MediaQuery.viewPaddingOf(context);
     return Positioned(
-      width: media.size.width,
+      width: mediaSize.width,
       left: 0,
-      bottom: media.viewPadding.bottom + 28,
+      bottom: mediaViewPadding.bottom + 28,
       child: IgnorePointer(
         child: Align(
           alignment: Alignment.bottomCenter,
@@ -322,7 +324,7 @@ class _XianYuToastState extends State<_XianYuToast>
             child: ConstrainedBox(
               constraints: BoxConstraints(
                 minWidth: 64,
-                maxWidth: media.size.width * 0.85,
+                maxWidth: mediaSize.width * 0.85,
               ),
               child: Container(
                 padding: const EdgeInsets.symmetric(

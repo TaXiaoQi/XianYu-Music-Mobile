@@ -18,7 +18,7 @@ class CloudGroupSongsPage extends ConsumerWidget {
         (ref.watch(playerProvider.select((s) => s.current != null))
             ? 92.0
             : 16.0) +
-        MediaQuery.of(context).padding.bottom;
+        MediaQuery.paddingOf(context).bottom;
     final list = ListView.builder(
       padding: EdgeInsets.only(bottom: bottomPad),
       itemCount: items.length,

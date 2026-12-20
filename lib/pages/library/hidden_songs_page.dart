@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../src/core/app_colors.dart';
+import '../../src/core/application_logger.dart';
 import '../../src/core/db_path.dart';
 import '../../src/i18n/i18n.dart';
 import '../../src/library/library_provider.dart';
@@ -98,37 +99,86 @@ class _HiddenSongsPageState extends ConsumerState<HiddenSongsPage> {
             separatorBuilder: (_, _) => const SizedBox(height: 6),
             itemBuilder: (context, i) {
               final s = songs[i];
-              final exists = File(s.path).existsSync();
-              return ListTile(
-                leading: Icon(
-                  exists ? Icons.audiotrack : Icons.error_outline,
-                  color: exists ? scheme.primary : scheme.error,
-                ),
-                title: Text(
-                  s.title.isEmpty
-                      ? s.path.split(RegExp(r'[\\/]')).last
-                      : s.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                subtitle: Text(
-                  '${s.artist.isEmpty ? tr('未知歌手') : s.artist}'
-                  '${exists ? '' : ' · ${tr('文件已不存在')}'}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ),
-                trailing: TextButton(
-                  onPressed: _busy ? null : () => _restore([s]),
-                  child: Text(tr('恢复')),
-                ),
+              return _HiddenSongTile(
+                song: s,
+                busy: _busy,
+                onRestore: () => _restore([s]),
               );
             },
           );
         },
+      ),
+    );
+  }
+}
+
+class _HiddenSongTile extends StatefulWidget {
+  const _HiddenSongTile({
+    required this.song,
+    required this.busy,
+    required this.onRestore,
+  });
+
+  final Song song;
+  final bool busy;
+  final VoidCallback onRestore;
+
+  @override
+  State<_HiddenSongTile> createState() => _HiddenSongTileState();
+}
+
+class _HiddenSongTileState extends State<_HiddenSongTile> {
+  bool _exists = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _checkExists();
+  }
+
+  @override
+  void didUpdateWidget(covariant _HiddenSongTile oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.song.path != widget.song.path) _checkExists();
+  }
+
+  Future<void> _checkExists() async {
+    final path = widget.song.path;
+    var exists = false;
+    try {
+      exists = await File(path).exists();
+    } catch (e) {
+      AppLog.debug('ui', '检查隐藏歌曲文件失败: $e');
+    }
+    if (!mounted || widget.song.path != path || exists == _exists) return;
+    setState(() => _exists = exists);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final s = widget.song;
+    final exists = _exists;
+    return ListTile(
+      leading: Icon(
+        exists ? Icons.audiotrack : Icons.error_outline,
+        color: exists ? scheme.primary : scheme.error,
+      ),
+      title: Text(
+        s.title.isEmpty ? s.path.split(RegExp(r'[\\/]')).last : s.title,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+      subtitle: Text(
+        '${s.artist.isEmpty ? tr('未知歌手') : s.artist}'
+        '${exists ? '' : ' · ${tr('文件已不存在')}'}',
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant),
+      ),
+      trailing: TextButton(
+        onPressed: widget.busy ? null : widget.onRestore,
+        child: Text(tr('恢复')),
       ),
     );
   }

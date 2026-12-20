@@ -16,6 +16,7 @@ import '../../src/cloud/cloud_registry.dart';
 import '../../src/cloud/cloud_types.dart';
 import '../../src/core/app_colors.dart';
 import '../../src/core/application_logger.dart';
+import '../../src/core/bounded_cache.dart';
 import '../../src/core/platform_caps.dart';
 import '../../src/core/settings.dart';
 import '../../src/library/ios_folder_channel.dart';

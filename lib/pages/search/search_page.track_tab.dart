@@ -104,7 +104,7 @@ class _TrackTabState extends ConsumerState<_TrackTab>
       return _emptyHint(tr('没有找到相关歌曲'), scheme, source: widget.source.name);
     }
 
-    final bottomInset = 92.0 + MediaQuery.of(context).padding.bottom;
+    final bottomInset = 92.0 + MediaQuery.paddingOf(context).bottom;
     final topInset = _ContentTopInsetScope.of(context);
     final rowExtent = m.songCover + 2 * m.vPad;
     // 装有启用的音源插件时不展示「本地」来源后缀（与桌面端对齐：在线歌随时

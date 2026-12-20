@@ -190,7 +190,7 @@ class _AllSongsTabState extends ConsumerState<_AllSongsTab> {
             (ref.watch(playerProvider.select((s) => s.current != null))
                 ? 92.0
                 : 16.0) +
-            MediaQuery.of(context).padding.bottom +
+            MediaQuery.paddingOf(context).bottom +
             (inBatch ? 140 : 0);
 
         final topPad = widget.topInset + (widget.inPane ? 8 : 54);
@@ -430,7 +430,7 @@ class _ArtistsTab extends ConsumerWidget {
             (ref.watch(playerProvider.select((s) => s.current != null))
                 ? 92.0
                 : 16.0) +
-            MediaQuery.of(context).padding.bottom,
+            MediaQuery.paddingOf(context).bottom,
       ),
       itemExtent: m.artistCover + 2 * m.vPad,
       addAutomaticKeepAlives: false,
@@ -520,7 +520,7 @@ class _AlbumsTab extends ConsumerWidget {
             (ref.watch(playerProvider.select((s) => s.current != null))
                 ? 92.0
                 : 16.0) +
-            MediaQuery.of(context).padding.bottom,
+            MediaQuery.paddingOf(context).bottom,
       ),
       itemExtent: m.songCover + 2 * m.vPad,
       addAutomaticKeepAlives: false,

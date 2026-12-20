@@ -233,8 +233,8 @@ class _PredictiveCoverReturnViewState extends State<PredictiveCoverReturnView> {
         PredictiveCoverReturn.instance.targetRect ??
         Rect.fromLTWH(
           20,
-          MediaQuery.of(context).size.height -
-              MediaQuery.of(context).padding.bottom -
+          MediaQuery.sizeOf(context).height -
+              MediaQuery.paddingOf(context).bottom -
               64,
           46,
           46,

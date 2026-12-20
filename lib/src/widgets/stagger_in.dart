@@ -135,7 +135,7 @@ class _StaggerInState extends State<StaggerIn>
   @override
   Widget build(BuildContext context) {
     // 系统关闭动画（无障碍「移除动画」）时直接呈现最终状态
-    if (MediaQuery.of(context).disableAnimations || _ctrl.isCompleted) {
+    if (MediaQuery.disableAnimationsOf(context) || _ctrl.isCompleted) {
       return widget.child;
     }
     return AnimatedBuilder(

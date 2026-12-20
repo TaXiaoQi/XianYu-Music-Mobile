@@ -178,7 +178,7 @@ class _CommentSheetState extends ConsumerState<CommentSheet> {
     return SafeArea(
       child: Container(
         constraints: BoxConstraints(
-          maxHeight: MediaQuery.of(context).size.height * 0.8,
+          maxHeight: MediaQuery.sizeOf(context).height * 0.8,
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,

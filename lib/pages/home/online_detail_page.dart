@@ -677,7 +677,7 @@ class _OnlineDetailPageState extends ConsumerState<OnlineDetailPage>
             controller: _songScroll,
             padding: EdgeInsets.only(
               top: 6,
-              bottom: MediaQuery.of(context).padding.bottom + 100,
+              bottom: MediaQuery.paddingOf(context).bottom + 100,
             ),
             itemCount: _songs.length + 1,
             separatorBuilder: (_, _) => const SizedBox.shrink(),
@@ -818,7 +818,7 @@ class _OnlineDetailPageState extends ConsumerState<OnlineDetailPage>
           paths: [for (final r in _songs) _queueItemOf(r).path],
           rowTopOf: (i) => 6 + i * (m.songCover + 2 * m.vPad),
           itemExtent: m.songCover + 2 * m.vPad,
-          bottom: MediaQuery.of(context).padding.bottom + 100 + 8,
+          bottom: MediaQuery.paddingOf(context).bottom + 100 + 8,
           right: 12,
         ),
       ],
@@ -854,7 +854,7 @@ class _OnlineDetailPageState extends ConsumerState<OnlineDetailPage>
     return ListView.separated(
       padding: EdgeInsets.only(
         top: 6,
-        bottom: MediaQuery.of(context).padding.bottom + 24,
+        bottom: MediaQuery.paddingOf(context).bottom + 24,
       ),
       itemCount: _albums.length,
       separatorBuilder: (_, _) => const SizedBox.shrink(),

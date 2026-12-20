@@ -38,10 +38,11 @@ class EffectsPage extends ConsumerWidget {
       playerProvider.select((s) => s.current != null),
     );
 
-    final mq = MediaQuery.of(context);
-    final isLandscape = mq.size.width >= mq.size.height * 1.05;
-    final cutLeft = isLandscape ? mq.padding.left : 0.0;
-    final cutRight = isLandscape ? mq.padding.right : 0.0;
+    final mediaSize = MediaQuery.sizeOf(context);
+    final mediaPadding = MediaQuery.paddingOf(context);
+    final isLandscape = mediaSize.width >= mediaSize.height * 1.05;
+    final cutLeft = isLandscape ? mediaPadding.left : 0.0;
+    final cutRight = isLandscape ? mediaPadding.right : 0.0;
 
     return Scaffold(
       // 播放 Navigator 内嵌的覆盖页：壁纸开启时底色由 RoutePageBackdrop

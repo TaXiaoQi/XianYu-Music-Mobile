@@ -103,7 +103,7 @@ class _WallpaperCenterPageState extends ConsumerState<WallpaperCenterPage>
       _lastLoggedIn = loggedIn;
     }
     final portraitFloating =
-        MediaQuery.of(context).orientation != Orientation.landscape &&
+        MediaQuery.orientationOf(context) != Orientation.landscape &&
         (ref.watch(
               settingsProvider.select(
                 (s) => s.valueOrNull?.floatingSearchBar ?? false,

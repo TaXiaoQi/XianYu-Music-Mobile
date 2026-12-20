@@ -271,8 +271,8 @@ class _MiniPlayerBarState extends ConsumerState<MiniPlayerBar>
   GoRouter? _router;
 
   bool get _isLandscape =>
-      MediaQuery.of(context).size.width >=
-      MediaQuery.of(context).size.height * 1.05;
+      MediaQuery.sizeOf(context).width >=
+      MediaQuery.sizeOf(context).height * 1.05;
 
   /// 位置固定（外观设置「mini播放条」分组）：开启后不可拖拽、固定在该
   /// 方向记忆的拖放位置（无记忆则默认位）。仅宿主 mini 条生效；播放页
@@ -294,7 +294,7 @@ class _MiniPlayerBarState extends ConsumerState<MiniPlayerBar>
   }
 
   double get _barWidth {
-    final w = MediaQuery.of(context).size.width;
+    final w = MediaQuery.sizeOf(context).width;
     if (!_isLandscape) return w - 36.0;
     // 档位宽度倍率比高度略陡：换档横向长度变化更可感
     final v = ref.read(settingsProvider).valueOrNull?.landscapeBarSize ?? 1;
@@ -304,15 +304,15 @@ class _MiniPlayerBarState extends ConsumerState<MiniPlayerBar>
   }
 
   double get _defaultLeft {
-    final w = MediaQuery.of(context).size.width;
+    final w = MediaQuery.sizeOf(context).width;
     if (!_isLandscape) return 18.0;
     final barW = _barWidth;
     return ((w - barW) / 2.0).clamp(6.0, math.max(6.0, w - barW - 6.0));
   }
 
   double get _defaultTop {
-    final size = MediaQuery.of(context).size;
-    final padding = MediaQuery.of(context).padding;
+    final size = MediaQuery.sizeOf(context);
+    final padding = MediaQuery.paddingOf(context);
     final batchLift = ref.read(batchBarLiftProvider);
     return size.height - padding.bottom - _barH - 12.0 - batchLift;
   }
@@ -349,8 +349,8 @@ class _MiniPlayerBarState extends ConsumerState<MiniPlayerBar>
   }
 
   Offset _clampToPageGeometry(Offset p) {
-    final size = MediaQuery.of(context).size;
-    final padding = MediaQuery.of(context).padding;
+    final size = MediaQuery.sizeOf(context);
+    final padding = MediaQuery.paddingOf(context);
     final barW = _barWidth;
     final barH = _barH;
     const minLeft = 6.0;
@@ -485,8 +485,8 @@ class _MiniPlayerBarState extends ConsumerState<MiniPlayerBar>
   }
 
   void _defaultPanUpdate(DragUpdateDetails d) {
-    final size = MediaQuery.of(context).size;
-    final padding = MediaQuery.of(context).padding;
+    final size = MediaQuery.sizeOf(context);
+    final padding = MediaQuery.paddingOf(context);
     final barW = _barWidth;
     final barH = _barH;
     const minLeft = 6.0;

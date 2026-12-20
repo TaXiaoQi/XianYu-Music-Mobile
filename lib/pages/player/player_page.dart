@@ -519,7 +519,7 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
                         networkUrl: current?.coverUrl,
                         child: _BigCover(
                           current: current,
-                          size: MediaQuery.of(context).size.width * 0.64,
+                          size: MediaQuery.sizeOf(context).width * 0.64,
                         ),
                       ),
                     ),
