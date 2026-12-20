@@ -78,14 +78,14 @@ class _CloudFolderPickerPageState extends ConsumerState<CloudFolderPickerPage> {
   @override
   void initState() {
     super.initState();
-    _provider = cloudProviderById(widget.providerId)!;
+    _provider = cloudProviderById(ref, widget.providerId)!;
     _init();
   }
 
   Future<void> _init() async {
-    final accounts = await CloudCredentialsStore.instance.accountsFor(
-      _provider.id,
-    );
+    final accounts = await ref
+        .read(cloudCredentialsStoreProvider)
+        .accountsFor(_provider.id);
     if (!mounted) return;
     final valid = accounts.any((a) => a.accountId == widget.accountId)
         ? widget.accountId
@@ -95,14 +95,12 @@ class _CloudFolderPickerPageState extends ConsumerState<CloudFolderPickerPage> {
       return;
     }
     _accountId = valid;
-    final saved = await CloudFolderSelectionStore.instance.pathsFor(
-      _provider.id,
-      valid,
-    );
-    final names = await CloudFolderNameCache.instance.namesFor(
-      _provider.id,
-      valid,
-    );
+    final saved = await ref
+        .read(cloudFolderSelectionStoreProvider)
+        .pathsFor(_provider.id, valid);
+    final names = await ref
+        .read(cloudFolderNameCacheProvider)
+        .namesFor(_provider.id, valid);
     if (!mounted) return;
     setState(() {
       _selected.addAll(saved);
@@ -115,12 +113,13 @@ class _CloudFolderPickerPageState extends ConsumerState<CloudFolderPickerPage> {
   }
 
   Future<Map<String, String>> _cred() async {
-    final cred = await CloudCredentialsStore.instance.credFor(
-      _provider.id,
-      _accountId,
-    );
+    final cred = await ref
+        .read(cloudCredentialsStoreProvider)
+        .credFor(_provider.id, _accountId);
     if (cred != null) return cred;
-    final sole = await CloudCredentialsStore.instance.soleCredFor(_provider.id);
+    final sole = await ref
+        .read(cloudCredentialsStoreProvider)
+        .soleCredFor(_provider.id);
     return sole ?? const {};
   }
 
@@ -181,11 +180,9 @@ class _CloudFolderPickerPageState extends ConsumerState<CloudFolderPickerPage> {
       });
       if (heal.isNotEmpty) {
         unawaited(
-          CloudFolderNameCache.instance.remember(
-            _provider.id,
-            _accountId,
-            heal,
-          ),
+          ref
+              .read(cloudFolderNameCacheProvider)
+              .remember(_provider.id, _accountId, heal),
         );
       }
     } catch (e) {
@@ -216,7 +213,9 @@ class _CloudFolderPickerPageState extends ConsumerState<CloudFolderPickerPage> {
     if (entries.isEmpty) return;
     _names = {..._names, ...entries};
     unawaited(
-      CloudFolderNameCache.instance.remember(_provider.id, _accountId, entries),
+      ref
+          .read(cloudFolderNameCacheProvider)
+          .remember(_provider.id, _accountId, entries),
     );
   }
 
@@ -250,11 +249,9 @@ class _CloudFolderPickerPageState extends ConsumerState<CloudFolderPickerPage> {
       return;
     }
     setState(() => _saving = true);
-    await CloudFolderSelectionStore.instance.setPaths(
-      _provider.id,
-      _accountId,
-      _selected.toList(),
-    );
+    await ref
+        .read(cloudFolderSelectionStoreProvider)
+        .setPaths(_provider.id, _accountId, _selected.toList());
     if (!mounted) return;
     showXianYuToast(context, tr('已保存 {n} 个文件夹', {'n': '${_selected.length}'}));
     // 嵌入面板模式切回网盘面板（宿主重建本页刷新已选数）；独立页出栈。

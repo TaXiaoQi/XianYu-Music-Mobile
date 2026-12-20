@@ -305,6 +305,7 @@ Future<List<CloudFile>> cloudKeywordSearchAudio({
   required String accountId,
   required List<String> selectedRoots,
   required String keyword,
+  required CloudScanCacheStore scanCacheStore,
 }) async {
   final kw = keyword.trim();
   if (kw.isEmpty) return const [];
@@ -313,10 +314,7 @@ Future<List<CloudFile>> cloudKeywordSearchAudio({
     '[scopedSearch] ${provider.id} kw=$kw selectedRoots=$selectedRoots',
   );
   // cache-first：索引命中 ≥1 条直接返回
-  final cached = await CloudScanCacheStore.instance.loadFresh(
-    provider.id,
-    accountId,
-  );
+  final cached = await scanCacheStore.loadFresh(provider.id, accountId);
   if (cached != null) {
     final hits = filterCachedAudio(cached.files, kw);
     if (hits.isNotEmpty) return hits;
@@ -339,7 +337,7 @@ Future<List<CloudFile>> cloudKeywordSearchAudio({
         cached == null &&
         walked != null &&
         walked.isNotEmpty) {
-      await CloudScanCacheStore.instance.save(provider.id, accountId, walked);
+      await scanCacheStore.save(provider.id, accountId, walked);
     }
     if (scoped.files.isNotEmpty) return scoped.files;
     AppLog.debug('cloud', '[scopedSearch] ${provider.id} 范围内无命中，扩大到全盘遍历');
@@ -361,6 +359,6 @@ Future<List<CloudFile>> cloudKeywordSearchAudio({
     cred: cred,
     selectedRoots: const [],
   );
-  await CloudScanCacheStore.instance.save(provider.id, accountId, full);
+  await scanCacheStore.save(provider.id, accountId, full);
   return filterCachedAudio(full, kw);
 }

@@ -87,9 +87,11 @@ extension _SearchResultPageSources on _SearchResultPageState {
     try {
       final cloudPrefs = await PluginPreferences.getCloudSources();
       final cloudEntries = <_CloudSourceEntry>[];
-      for (final p in cloudProviders) {
+      for (final p in ref.read(cloudProvidersProvider)) {
         if (cloudPrefs[p.id]?.enabled == false) continue;
-        final accounts = await CloudCredentialsStore.instance.accountsFor(p.id);
+        final accounts = await ref
+            .read(cloudCredentialsStoreProvider)
+            .accountsFor(p.id);
         if (accounts.isEmpty) continue;
         cloudEntries.add(
           _CloudSourceEntry(

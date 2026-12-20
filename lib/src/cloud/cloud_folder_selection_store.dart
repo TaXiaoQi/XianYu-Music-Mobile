@@ -10,10 +10,10 @@
 import 'dart:convert';
 
 import 'package:collection/collection.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/application_logger.dart';
 import '../core/secure_store.dart';
-import 'cloud_credentials_store.dart';
 import 'cloud_scan_cache_store.dart';
 
 const String _kFolderSelKey = 'xianyu.cloud.folder_sel.v1';
@@ -28,9 +28,7 @@ String cloudFolderSelKey(String providerId, String accountId) =>
 /// 变更时钟，仅随勾选变更的载荷顺带上传）；本地浏览命中仍会回填，
 /// 兜住旧版设备发来的无名称同步串。
 class CloudFolderNameCache {
-  CloudFolderNameCache._();
-
-  static final CloudFolderNameCache instance = CloudFolderNameCache._();
+  CloudFolderNameCache();
 
   static const String _kNamesKey = 'xianyu.cloud.folder_names.v1';
 
@@ -155,14 +153,16 @@ class CloudFolderNameCache {
 }
 
 class CloudFolderSelectionStore {
-  CloudFolderSelectionStore._();
+  CloudFolderSelectionStore({CloudScanCacheStore? scanCacheStore})
+    : _scanCacheStore = scanCacheStore ?? CloudScanCacheStore();
 
-  static final CloudFolderSelectionStore instance =
-      CloudFolderSelectionStore._();
+  final CloudScanCacheStore _scanCacheStore;
 
-  /// 目录选择落盘后的变更通知（sync 层注册做云端自动上传；未注册时为
-  /// no-op）。勾选/取消勾选/同步合并都会触发，回调内自行处理防抖。
-  static void Function()? onPersisted;
+  /// 由凭据 store 注入，用于推进同步时钟。
+  Future<void> Function()? noteLocalChange;
+
+  /// 目录选择落盘后的变更通知，sync 层注入，用于触发自动上传。
+  void Function()? onPersisted;
 
   Map<String, List<String>>? _cache;
 
@@ -287,12 +287,21 @@ class CloudFolderSelectionStore {
     }
     await _persist();
     // 扫描范围变了：该账号的网盘页全量扫描缓存作废，下次进入重扫
-    await CloudScanCacheStore.instance.invalidate(
-      providerId,
-      accountId: accountId,
-    );
+    await _scanCacheStore.invalidate(providerId, accountId: accountId);
     // 用户勾选变更并入共享同步时钟（凭据与目录选择同载荷上传）
-    await CloudCredentialsStore.instance.noteLocalChange();
+    await noteLocalChange?.call();
     onPersisted?.call();
   }
 }
+
+final cloudFolderNameCacheProvider = Provider<CloudFolderNameCache>(
+  (ref) => CloudFolderNameCache(),
+);
+
+final cloudFolderSelectionStoreProvider = Provider<CloudFolderSelectionStore>((
+  ref,
+) {
+  return CloudFolderSelectionStore(
+    scanCacheStore: ref.watch(cloudScanCacheStoreProvider),
+  );
+});

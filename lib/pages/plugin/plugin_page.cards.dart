@@ -250,7 +250,8 @@ class _CloudCard extends ConsumerWidget {
     const iconColor = Color(0xFFEC4141);
     final iconBg = const Color(0x1AEC4141);
 
-    final providerName = cloudProviders
+    final providerName = ref
+        .read(cloudProvidersProvider)
         .where((p) => p.id == providerId)
         .map((p) => p.displayName)
         .firstOrNull;

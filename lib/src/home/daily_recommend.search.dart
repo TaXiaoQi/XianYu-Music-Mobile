@@ -81,6 +81,7 @@ Future<void> _collectCloudCandidates(
   DailyRecommendAlgorithm algorithm,
   Set<String> exclusionSet,
   List<_Collected> collected,
+  Ref ref,
 ) async {
   final keywords = algorithm.topArtistNames
       .map((k) => k.trim())
@@ -89,16 +90,17 @@ Future<void> _collectCloudCandidates(
   if (keywords.isEmpty) return;
 
   final tasks = <_CloudSearchTask>[];
-  for (final p in cloudProviders) {
+  for (final p in ref.read(cloudProvidersProvider)) {
     try {
-      final accounts = await CloudCredentialsStore.instance.accountsFor(p.id);
+      final accounts = await ref
+          .read(cloudCredentialsStoreProvider)
+          .accountsFor(p.id);
       if (accounts.isEmpty) continue;
       final acc = accounts.first; // 同盘多账号取首个
       // 已选文件夹范围：非空则只遍历这些文件夹；没选目录默认全部目录
-      final roots = await CloudFolderSelectionStore.instance.pathsFor(
-        p.id,
-        acc.accountId,
-      );
+      final roots = await ref
+          .read(cloudFolderSelectionStoreProvider)
+          .pathsFor(p.id, acc.accountId);
       for (final kw in keywords) {
         tasks.add(
           _CloudSearchTask(
@@ -123,7 +125,7 @@ Future<void> _collectCloudCandidates(
     while (cursor < tasks.length && cloudCount < _maxCloudCandidates) {
       final task = tasks[cursor++];
       try {
-        final provider = cloudProviderById(task.providerId);
+        final provider = cloudProviderByIdRef(ref, task.providerId);
         if (provider == null) continue;
         // 已选范围只遍历选定文件夹；没选目录默认全部目录（盘侧搜索
         // 失败自动回退根目录全盘遍历）
@@ -133,6 +135,7 @@ Future<void> _collectCloudCandidates(
           accountId: task.accountId,
           selectedRoots: task.roots,
           keyword: task.keyword,
+          scanCacheStore: ref.read(cloudScanCacheStoreProvider),
         );
         final total = hits.length;
         for (

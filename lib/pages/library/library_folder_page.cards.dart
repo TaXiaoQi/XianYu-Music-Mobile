@@ -40,14 +40,15 @@ class _CloudDrivesCardState extends ConsumerState<_CloudDrivesCard> {
   Future<void> _reload() async {
     final bound = <MapEntry<CloudProvider, CloudAccount>>[];
     final counts = <String, int>{};
-    for (final p in cloudProviders) {
-      final accounts = await CloudCredentialsStore.instance.accountsFor(p.id);
+    for (final p in ref.read(cloudProvidersProvider)) {
+      final accounts = await ref
+          .read(cloudCredentialsStoreProvider)
+          .accountsFor(p.id);
       for (final a in accounts) {
         bound.add(MapEntry(p, a));
-        final selected = await CloudFolderSelectionStore.instance.pathsFor(
-          p.id,
-          a.accountId,
-        );
+        final selected = await ref
+            .read(cloudFolderSelectionStoreProvider)
+            .pathsFor(p.id, a.accountId);
         counts['${p.id}|${a.accountId}'] = selected.length;
       }
     }
@@ -201,14 +202,12 @@ class _CloudSelectedFoldersPaneState
   Future<void> _load() async {
     final p = widget.drive.key;
     final a = widget.drive.value;
-    final paths = await CloudFolderSelectionStore.instance.pathsFor(
-      p.id,
-      a.accountId,
-    );
-    final names = await CloudFolderNameCache.instance.namesFor(
-      p.id,
-      a.accountId,
-    );
+    final paths = await ref
+        .read(cloudFolderSelectionStoreProvider)
+        .pathsFor(p.id, a.accountId);
+    final names = await ref
+        .read(cloudFolderNameCacheProvider)
+        .namesFor(p.id, a.accountId);
     if (!mounted) return;
     setState(() {
       _paths = paths;
@@ -228,11 +227,9 @@ class _CloudSelectedFoldersPaneState
   Future<void> _remove(String path) async {
     final p = widget.drive.key;
     final a = widget.drive.value;
-    await CloudFolderSelectionStore.instance.setPaths(
-      p.id,
-      a.accountId,
-      _paths.where((e) => e != path).toList(),
-    );
+    await ref
+        .read(cloudFolderSelectionStoreProvider)
+        .setPaths(p.id, a.accountId, _paths.where((e) => e != path).toList());
     widget.onChanged();
   }
 

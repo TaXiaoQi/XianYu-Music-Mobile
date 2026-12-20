@@ -21,7 +21,7 @@ import '../cloud_types.dart';
 import 'dart:developer' as developer;
 
 class AliyunProvider extends CloudProvider {
-  AliyunProvider();
+  AliyunProvider({super.credentialsStore});
 
   static const _clientId = '25dzX3vbYqktVxyX';
 
@@ -224,14 +224,21 @@ window.addEventListener('message', function (e) {
   // ── 业务（rust 桥转发）─────────────────────────────────
 
   @override
-  Future<bool> validate(Map<String, String> cred) => rustValidate(id, cred);
+  Future<bool> validate(Map<String, String> cred) =>
+      rustValidate(id, cred, credentialsStore: credentialsStore);
 
   @override
   Future<CloudListResult> listDir(
     Map<String, String> cred,
     String path, {
     String? cursor,
-  }) => rustListDir(id, cred, path, cursor: cursor);
+  }) => rustListDir(
+    id,
+    cred,
+    path,
+    cursor: cursor,
+    credentialsStore: credentialsStore,
+  );
 
   @override
   bool get supportsSearch => true;
@@ -241,21 +248,27 @@ window.addEventListener('message', function (e) {
     Map<String, String> cred,
     String keyword, {
     String? cursor,
-  }) => rustSearchFiles(id, cred, keyword, cursor: cursor);
+  }) => rustSearchFiles(
+    id,
+    cred,
+    keyword,
+    cursor: cursor,
+    credentialsStore: credentialsStore,
+  );
 
   @override
   Future<CloudShareParse> parseShareLink(String url, String? pwd) =>
-      rustParseShare(id, url, pwd);
+      rustParseShare(id, url, pwd, credentialsStore: credentialsStore);
 
   @override
   Future<List<CloudFile>> transferShareFiles(
     Map<String, String> cred,
     CloudShareParse share,
-  ) => rustTransferShare(id, cred, share);
+  ) => rustTransferShare(id, cred, share, credentialsStore: credentialsStore);
 
   @override
   Future<CloudDirectLink> getDirectLink(
     Map<String, String> cred,
     CloudFile file,
-  ) => rustDirectLink(id, cred, file);
+  ) => rustDirectLink(id, cred, file, credentialsStore: credentialsStore);
 }

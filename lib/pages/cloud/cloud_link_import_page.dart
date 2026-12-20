@@ -69,7 +69,7 @@ class _CloudLinkImportPageState extends ConsumerState<CloudLinkImportPage> {
       showXianYuToast(context, tr('未识别的分享链接'));
       return;
     }
-    final provider = cloudProviderById(info.providerId);
+    final provider = cloudProviderById(ref, info.providerId);
     if (provider == null) {
       showXianYuToast(context, tr('该网盘暂未支持'));
       return;
@@ -104,9 +104,9 @@ class _CloudLinkImportPageState extends ConsumerState<CloudLinkImportPage> {
     final provider = _provider;
     final share = _share;
     if (provider == null || share == null || _transferring) return;
-    final accounts = await CloudCredentialsStore.instance.accountsFor(
-      provider.id,
-    );
+    final accounts = await ref
+        .read(cloudCredentialsStoreProvider)
+        .accountsFor(provider.id);
 
     if (share.directPlayable) {
       // 免转存直链：已绑账号用其凭据，未绑定也允许（免登录通道）。

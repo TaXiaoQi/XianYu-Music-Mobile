@@ -1,10 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:xianyu_music_mobile/src/cloud/cloud_credentials_store.dart';
 import 'package:xianyu_music_mobile/src/cloud/cloud_registry.dart';
 
 void main() {
+  final providers = createCloudProviders(CloudCredentialsStore());
   group('CloudProvider WebView 域名策略', () {
     test('夸克/UC 登录与票据兑换域名放行，越界与明文拒绝', () {
-      final quark = cloudProviderById('quark')!;
+      final quark = cloudProviderByIdIn(providers, 'quark')!;
       expect(
         quark.isAllowedWebviewUrl(
           Uri.parse('https://uop.quark.cn/cas/custom/login?display=pc'),
@@ -32,7 +34,7 @@ void main() {
         isFalse,
       );
 
-      final uc = cloudProviderById('uc')!;
+      final uc = cloudProviderByIdIn(providers, 'uc')!;
       expect(
         uc.isAllowedWebviewUrl(
           Uri.parse('https://open.uc.cn/cas/custom/login'),
@@ -47,7 +49,7 @@ void main() {
     });
 
     test('迅雷、微云、阿里云盘按 provider 声明放行且补同集团认证域', () {
-      final thunder = cloudProviderById('thunder')!;
+      final thunder = cloudProviderByIdIn(providers, 'thunder')!;
       expect(
         thunder.isAllowedWebviewUrl(Uri.parse('https://pan.xunlei.com/login/')),
         isTrue,
@@ -61,7 +63,7 @@ void main() {
         isFalse,
       );
 
-      final weiyun = cloudProviderById('weiyun')!;
+      final weiyun = cloudProviderByIdIn(providers, 'weiyun')!;
       expect(
         weiyun.isAllowedWebviewUrl(Uri.parse('https://www.weiyun.com/')),
         isTrue,
@@ -75,7 +77,7 @@ void main() {
         isFalse,
       );
 
-      final aliyun = cloudProviderById('aliyun')!;
+      final aliyun = cloudProviderByIdIn(providers, 'aliyun')!;
       expect(
         aliyun.isAllowedWebviewUrl(
           Uri.parse('https://auth.aliyundrive.com/v2/oauth/authorize'),
@@ -95,7 +97,7 @@ void main() {
     });
 
     test('JS 通道仅接受官方字段登录页来源，日志 URL 去掉 query', () {
-      final quark = cloudProviderById('quark')!;
+      final quark = cloudProviderByIdIn(providers, 'quark')!;
       expect(
         quark.isWebviewChannelOriginAllowed(
           Uri.parse(
@@ -117,7 +119,7 @@ void main() {
         isFalse,
       );
 
-      final thunder = cloudProviderById('thunder')!;
+      final thunder = cloudProviderByIdIn(providers, 'thunder')!;
       expect(
         thunder.isWebviewChannelOriginAllowed(
           Uri.parse('https://pan.xunlei.com/login/?next=1'),

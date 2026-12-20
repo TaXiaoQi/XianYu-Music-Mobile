@@ -71,7 +71,7 @@ class _CloudPasswordLoginPageState
   @override
   void initState() {
     super.initState();
-    _provider = cloudProviderById(widget.providerId)!;
+    _provider = cloudProviderById(ref, widget.providerId)!;
     _supportsCookie = (_provider.captureRule?.cookieNames.isNotEmpty ?? false);
     _supportsFields = _provider.loginFields.isNotEmpty;
     if (_supportsCookie && _supportsFields) _mode = _LoginMode.cookie;
@@ -182,7 +182,7 @@ class _CloudPasswordLoginPageState
     setState(() => _submitting = true);
     try {
       final account = await _provider.loginWithFields(fields);
-      await CloudCredentialsStore.instance.saveAccount(account);
+      await ref.read(cloudCredentialsStoreProvider).saveAccount(account);
       await _saveLoginHint();
       if (!mounted) return;
       showXianYuToast(context, tr('绑定成功'));
@@ -218,7 +218,7 @@ class _CloudPasswordLoginPageState
     setState(() => _submitting = true);
     try {
       final account = await _provider.submitSmsCode(username, code);
-      await CloudCredentialsStore.instance.saveAccount(account);
+      await ref.read(cloudCredentialsStoreProvider).saveAccount(account);
       await _saveLoginHint();
       if (!mounted) return;
       showXianYuToast(context, tr('绑定成功'));
@@ -257,7 +257,7 @@ class _CloudPasswordLoginPageState
       final account = await _provider.completeLogin(
         CloudCaptureResult(cookies: cookies),
       );
-      await CloudCredentialsStore.instance.saveAccount(account);
+      await ref.read(cloudCredentialsStoreProvider).saveAccount(account);
       if (!mounted) return;
       showXianYuToast(context, tr('绑定成功'));
       _finish();

@@ -75,10 +75,12 @@ class PageSearchBar extends ConsumerWidget {
                 // 识别结果可经插件在线匹配，也可在网盘曲库内命中
                 if (onRecognize != null)
                   ListenableBuilder(
-                    listenable: CloudCredentialsStore.instance,
+                    listenable: ref.read(cloudCredentialsStoreProvider),
                     builder: (context, _) {
                       if (!(hasPlugin ||
-                          CloudCredentialsStore.instance.hasAnyBound)) {
+                          ref
+                              .read(cloudCredentialsStoreProvider)
+                              .hasAnyBound)) {
                         return const SizedBox.shrink();
                       }
                       return Row(

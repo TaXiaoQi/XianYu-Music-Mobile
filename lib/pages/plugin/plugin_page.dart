@@ -129,7 +129,7 @@ class _PluginPageState extends ConsumerState<PluginPage> with HidesShellChrome {
       });
     }
     _loadAutoUpdatePref();
-    CloudCredentialsStore.instance.addListener(_cloudListenerReg);
+    ref.read(cloudCredentialsStoreProvider).addListener(_cloudListenerReg);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         _ensureVarsLoaded();
@@ -178,7 +178,7 @@ class _PluginPageState extends ConsumerState<PluginPage> with HidesShellChrome {
       overrideController.state = null;
     }
     _searchCtrl.dispose();
-    CloudCredentialsStore.instance.removeListener(_cloudListenerReg);
+    ref.read(cloudCredentialsStoreProvider).removeListener(_cloudListenerReg);
     super.dispose();
   }
 
@@ -188,11 +188,11 @@ class _PluginPageState extends ConsumerState<PluginPage> with HidesShellChrome {
 
   Future<void> _loadCloudState() async {
     final counts = <String, int>{};
-    for (final p in cloudProviders) {
+    for (final p in ref.read(cloudProvidersProvider)) {
       try {
-        counts[p.id] = (await CloudCredentialsStore.instance.accountsFor(
-          p.id,
-        )).length;
+        counts[p.id] =
+            (await ref.read(cloudCredentialsStoreProvider).accountsFor(p.id))
+                .length;
       } catch (_) {
         counts[p.id] = 0; // 单盘查询失败不影响其余
       }
@@ -224,7 +224,7 @@ class _PluginPageState extends ConsumerState<PluginPage> with HidesShellChrome {
     final rows = [for (final s in filteredPlugins) _PageRow.plugin(s)];
     if (_query.trim().isNotEmpty) return rows;
     final cloudRows = <_PageRow>[
-      for (final p in cloudProviders)
+      for (final p in ref.read(cloudProvidersProvider))
         if ((_cloudAccountCounts[p.id] ?? 0) > 0) _PageRow.cloud(p.id),
     ];
     cloudRows.sort((a, b) {
@@ -251,7 +251,8 @@ class _PluginPageState extends ConsumerState<PluginPage> with HidesShellChrome {
 
   /// 删除网盘音源：确认后解绑该盘全部账号
   Future<void> _confirmRemoveCloudSource(String providerId) async {
-    final name = cloudProviders
+    final name = ref
+        .read(cloudProvidersProvider)
         .where((p) => p.id == providerId)
         .map((p) => p.displayName)
         .firstOrNull;
@@ -279,14 +280,13 @@ class _PluginPageState extends ConsumerState<PluginPage> with HidesShellChrome {
     );
     if (ok != true || !mounted) return;
     try {
-      final accounts = await CloudCredentialsStore.instance.accountsFor(
-        providerId,
-      );
+      final accounts = await ref
+          .read(cloudCredentialsStoreProvider)
+          .accountsFor(providerId);
       for (final account in accounts) {
-        await CloudCredentialsStore.instance.removeAccount(
-          providerId,
-          account.accountId,
-        );
+        await ref
+            .read(cloudCredentialsStoreProvider)
+            .removeAccount(providerId, account.accountId);
       }
       if (!mounted) return;
       showXianYuToast(

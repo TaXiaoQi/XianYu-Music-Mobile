@@ -158,16 +158,14 @@ extension DownloadManagerPart2 on DownloadManager {
         cek: cek,
       );
       if (fallback == null) {
-        ApplicationLogManager.instance.error(
-          '下载',
-          'MediaStore 回退也失败：目录 $dir 不可用',
-        );
+        _ref
+            .read(applicationLogsProvider.notifier)
+            .error('下载', 'MediaStore 回退也失败：目录 $dir 不可用');
         throw StateError(tr('下载目录不可用，请重新选择'));
       }
-      ApplicationLogManager.instance.warn(
-        '下载',
-        '已回退写入：$fallback（目标目录 ${p.basename(dir)}）',
-      );
+      _ref
+          .read(applicationLogsProvider.notifier)
+          .warn('下载', '已回退写入：$fallback（目标目录 ${p.basename(dir)}）');
       _updateTask(task.songPath, progressPercent: 95);
       return (fallback, usedQuality);
     }
@@ -190,10 +188,9 @@ extension DownloadManagerPart2 on DownloadManager {
           msg.contains('写入文件失败') ||
           msg.contains('创建下载目录失败');
       if (!directWriteFailure) rethrow;
-      ApplicationLogManager.instance.warn(
-        '下载',
-        '直写 $destPath 失败，回退 MediaStore 兼容模式：$msg',
-      );
+      _ref
+          .read(applicationLogsProvider.notifier)
+          .warn('下载', '直写 $destPath 失败，回退 MediaStore 兼容模式：$msg');
       final fallback = await _mediaStoreFallback(
         url: url,
         dir: dir,
@@ -206,13 +203,14 @@ extension DownloadManagerPart2 on DownloadManager {
         cek: cek,
       );
       if (fallback == null) {
-        ApplicationLogManager.instance.error('下载', 'MediaStore 回退也失败：$msg');
+        _ref
+            .read(applicationLogsProvider.notifier)
+            .error('下载', 'MediaStore 回退也失败：$msg');
         rethrow;
       }
-      ApplicationLogManager.instance.warn(
-        '下载',
-        '已回退写入：$fallback（目标目录 ${p.basename(dir)}）',
-      );
+      _ref
+          .read(applicationLogsProvider.notifier)
+          .warn('下载', '已回退写入：$fallback（目标目录 ${p.basename(dir)}）');
       finalPath = fallback;
     }
 
@@ -260,10 +258,9 @@ extension DownloadManagerPart2 on DownloadManager {
     } catch (e) {
       final msg = e.toString();
       if (!msg.contains('创建下载目录失败')) rethrow;
-      ApplicationLogManager.instance.warn(
-        '下载',
-        '解析直写路径失败，回退 MediaStore 兼容模式：$msg',
-      );
+      _ref
+          .read(applicationLogsProvider.notifier)
+          .warn('下载', '解析直写路径失败，回退 MediaStore 兼容模式：$msg');
       final cache = await getTemporaryDirectory();
       final destPath = await resolveDownloadFullPath(
         directory: cache.path,

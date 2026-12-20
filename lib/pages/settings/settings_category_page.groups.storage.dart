@@ -383,7 +383,7 @@ class _LogGroupState extends ConsumerState<_LogGroup> {
     if (_busy) return;
     setState(() => _busy = true);
     try {
-      final manager = ApplicationLogManager.instance;
+      final manager = ref.read(applicationLogsProvider.notifier);
       final logs = ref.read(applicationLogsProvider);
       if (logs.isEmpty) {
         if (mounted) _toast(tr('暂无日志'));
@@ -445,7 +445,7 @@ class _LogGroupState extends ConsumerState<_LogGroup> {
       ),
     );
     if (confirmed != true) return;
-    ApplicationLogManager.instance.clear();
+    ref.read(applicationLogsProvider.notifier).clear();
     if (mounted) _toast(tr('日志已清理'));
   }
 

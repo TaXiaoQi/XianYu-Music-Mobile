@@ -42,7 +42,7 @@ class _CloudQrcodeLoginPageState extends ConsumerState<CloudQrcodeLoginPage> {
   @override
   void initState() {
     super.initState();
-    _provider = cloudProviderById(widget.providerId)!;
+    _provider = cloudProviderById(ref, widget.providerId)!;
     _create();
   }
 
@@ -86,7 +86,7 @@ class _CloudQrcodeLoginPageState extends ConsumerState<CloudQrcodeLoginPage> {
       _timer?.cancel();
       setState(() => _saving = true);
       try {
-        await CloudCredentialsStore.instance.saveAccount(account);
+        await ref.read(cloudCredentialsStoreProvider).saveAccount(account);
         if (!mounted) return;
         showXianYuToast(context, tr('绑定成功'));
         context.pop();

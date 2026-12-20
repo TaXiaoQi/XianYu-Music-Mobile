@@ -115,7 +115,7 @@ extension _SettingsPageStatePart3 on _SettingsPageState {
     // 由网盘面板内入口写入）
     if (path.startsWith('/cloud-login/')) {
       final providerId = path.split('/')[2];
-      final p = cloudProviderById(providerId);
+      final p = cloudProviderById(ref, providerId);
       // 自绘账密 + WebView 页内提交范式（迅雷）用专用登录页。
       if (p?.loginKind == CloudLoginKind.webviewFields) {
         return CloudWebviewFieldsLoginPage(

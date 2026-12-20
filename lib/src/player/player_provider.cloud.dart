@@ -128,17 +128,18 @@ extension PlayerNotifierCloud on PlayerNotifier {
   }) async {
     final ctx = CloudPlayContext.tryParse(item.cloudInfoJson);
     if (ctx == null) throw StateError(tr('网盘歌曲信息缺失，请重新添加'));
-    final provider = cloudProviderById(ctx.provider);
+    final provider = cloudProviderByIdRef(_ref, ctx.provider);
     if (provider == null) throw StateError(tr('该网盘暂未支持'));
 
     // 凭据：先按绑定的 accountId 精确取，再退该盘单账号便捷读取
     var cred = ctx.accountId == '_' || ctx.accountId.isEmpty
         ? null
-        : await CloudCredentialsStore.instance.credFor(
-            provider.id,
-            ctx.accountId,
-          );
-    cred ??= await CloudCredentialsStore.instance.soleCredFor(provider.id);
+        : await _ref
+              .read(cloudCredentialsStoreProvider)
+              .credFor(provider.id, ctx.accountId);
+    cred ??= await _ref
+        .read(cloudCredentialsStoreProvider)
+        .soleCredFor(provider.id);
 
     final fromShare = ctx.share != null && ctx.share!.directPlayable;
     if (cred == null && !fromShare) {

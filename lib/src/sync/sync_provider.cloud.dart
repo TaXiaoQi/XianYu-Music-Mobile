@@ -31,7 +31,7 @@ class CloudCredsSyncService {
         );
         return;
       }
-      final store = CloudCredentialsStore.instance;
+      final store = _ref.read(cloudCredentialsStoreProvider);
       await store.ensureLoaded();
       if (!store.needsUpload) {
         _lens.item = _lens.item.copyWith(
@@ -78,10 +78,9 @@ class CloudCredsSyncService {
         );
         return;
       }
-      final r = await CloudCredentialsStore.instance.importFromSync(
-        sealed,
-        _ciyuanxiId,
-      );
+      final r = await _ref
+          .read(cloudCredentialsStoreProvider)
+          .importFromSync(sealed, _ciyuanxiId);
       _lens.item = _lens.item.copyWith(
         syncing: false,
         lastSummary: r.applied

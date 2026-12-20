@@ -4,10 +4,14 @@
 // 实现「列目录 / 分享解析 / 转存 / 取直链」骨架；直链请求一律带
 // UA/Referer 伪装矩阵，多 route 降级 + 限速域名黑名单。
 
+import 'cloud_credentials_store.dart';
 import 'cloud_types.dart';
 
 abstract class CloudProvider {
-  const CloudProvider();
+  CloudProvider({CloudCredentialsStore? credentialsStore})
+    : credentialsStore = credentialsStore ?? CloudCredentialsStore();
+
+  final CloudCredentialsStore credentialsStore;
 
   /// 注册 id（cloud:// 与 cloud_registry 一致）。
   String get id;

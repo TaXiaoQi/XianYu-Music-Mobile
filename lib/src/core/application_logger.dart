@@ -71,9 +71,7 @@ class AppLogEntry {
 const int kMaxAppLogEntries = 300;
 
 class ApplicationLogManager extends StateNotifier<List<AppLogEntry>> {
-  ApplicationLogManager._() : super(const []);
-
-  static final ApplicationLogManager instance = ApplicationLogManager._();
+  ApplicationLogManager() : super(const []);
 
   Timer? _persistDebounce;
   int _seq = 0;
@@ -285,24 +283,26 @@ class ApplicationLogManager extends StateNotifier<List<AppLogEntry>> {
   }
 }
 
+final ApplicationLogManager _appLogManager = ApplicationLogManager();
+
 class AppLog {
-  static ApplicationLogManager get manager => ApplicationLogManager.instance;
+  static ApplicationLogManager get manager => _appLogManager;
 
   static void debug(String category, String m) =>
-      ApplicationLogManager.instance.debug(category, m);
+      AppLog.manager.debug(category, m);
   static void info(String category, String m) =>
-      ApplicationLogManager.instance.info(category, m);
+      AppLog.manager.info(category, m);
   static void warn(String category, String m) =>
-      ApplicationLogManager.instance.warn(category, m);
+      AppLog.manager.warn(category, m);
   static void error(String category, String m) =>
-      ApplicationLogManager.instance.error(category, m);
+      AppLog.manager.error(category, m);
   static void fatal(String category, String m) =>
-      ApplicationLogManager.instance.fatal(category, m);
+      AppLog.manager.fatal(category, m);
 }
 
 final applicationLogsProvider =
     StateNotifierProvider<ApplicationLogManager, List<AppLogEntry>>(
-      (ref) => ApplicationLogManager.instance,
+      (ref) => AppLog.manager,
     );
 
 /// 转场窗口帧耗时监测：push/pop 开始时开启一段采样窗口，逐帧收集

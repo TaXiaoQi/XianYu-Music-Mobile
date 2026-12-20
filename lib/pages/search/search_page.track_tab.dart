@@ -512,15 +512,16 @@ extension _TrackTabActions on _TrackTabState {
         // 网盘来源：取该盘首个账号凭据做文件名搜索，逐个预构造可播放条目。
         // 有已选文件夹的账号只遍历选定范围，避免全盘搜索
         final pid = src.cloudProviderId!;
-        final provider = cloudProviderById(pid);
+        final provider = cloudProviderById(ref, pid);
         if (provider == null) throw StateError(tr('该网盘暂未支持'));
-        final accounts = await CloudCredentialsStore.instance.accountsFor(pid);
+        final accounts = await ref
+            .read(cloudCredentialsStoreProvider)
+            .accountsFor(pid);
         if (accounts.isEmpty) throw StateError(tr('网盘账号未绑定或已失效'));
         final acc = accounts.first;
-        final roots = await CloudFolderSelectionStore.instance.pathsFor(
-          pid,
-          acc.accountId,
-        );
+        final roots = await ref
+            .read(cloudFolderSelectionStoreProvider)
+            .pathsFor(pid, acc.accountId);
         // 没选目录默认全部目录：盘侧搜索失败自动回退根目录全盘遍历
         final files = await cloudKeywordSearchAudio(
           provider: provider,
@@ -528,6 +529,7 @@ extension _TrackTabActions on _TrackTabState {
           accountId: acc.accountId,
           selectedRoots: roots,
           keyword: q,
+          scanCacheStore: ref.read(cloudScanCacheStoreProvider),
         );
         for (final f in files) {
           final ctx = CloudPlayContext(

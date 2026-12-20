@@ -99,21 +99,20 @@ class CloudDiskCache extends Notifier<Map<String, CloudDiskSourceState>> {
       ),
     };
     try {
-      final provider = cloudProviderById(providerId);
+      final provider = cloudProviderByIdRef(ref, providerId);
       if (provider == null) throw StateError(tr('该网盘暂未支持'));
-      final accounts = await CloudCredentialsStore.instance.accountsFor(
-        providerId,
-      );
+      final accounts = await ref
+          .read(cloudCredentialsStoreProvider)
+          .accountsFor(providerId);
       if (accounts.isEmpty) throw StateError(tr('网盘账号未绑定或已失效'));
       // 多账号按绑定顺序逐个尝试：旧账号失效/无文件则换下一个；
       // 先查 24h 落盘缓存（重启免重扫，对应移动端「扫完重启就空」反馈）。
       Object? lastError;
       for (final acc in accounts) {
         if (!force) {
-          final cached = await CloudScanCacheStore.instance.loadFresh(
-            providerId,
-            acc.accountId,
-          );
+          final cached = await ref
+              .read(cloudScanCacheStoreProvider)
+              .loadFresh(providerId, acc.accountId);
           if (cached != null) {
             state = {
               ...state,
@@ -131,20 +130,17 @@ class CloudDiskCache extends Notifier<Map<String, CloudDiskSourceState>> {
         }
         try {
           // 已选文件夹 → 只遍历选定范围；未选 → 全盘遍历
-          final roots = await CloudFolderSelectionStore.instance.pathsFor(
-            providerId,
-            acc.accountId,
-          );
+          final roots = await ref
+              .read(cloudFolderSelectionStoreProvider)
+              .pathsFor(providerId, acc.accountId);
           final files = await cloudListAllAudio(
             provider: provider,
             cred: acc.cred,
             selectedRoots: roots,
           );
-          await CloudScanCacheStore.instance.save(
-            providerId,
-            acc.accountId,
-            files,
-          );
+          await ref
+              .read(cloudScanCacheStoreProvider)
+              .save(providerId, acc.accountId, files);
           state = {
             ...state,
             providerId: CloudDiskSourceState(

@@ -49,9 +49,15 @@ const String _kFolderNamesSyncKey = '__fnames__';
 final RegExp _legacyIdRe = RegExp(r'^[0-9a-f]{12}$');
 
 class CloudCredentialsStore extends ChangeNotifier {
-  CloudCredentialsStore._();
+  CloudCredentialsStore({
+    CloudFolderSelectionStore? folderSelectionStore,
+    CloudFolderNameCache? folderNameCache,
+  }) : _folderSelectionStore =
+           folderSelectionStore ?? CloudFolderSelectionStore(),
+       _folderNameCache = folderNameCache ?? CloudFolderNameCache();
 
-  static final CloudCredentialsStore instance = CloudCredentialsStore._();
+  final CloudFolderSelectionStore _folderSelectionStore;
+  final CloudFolderNameCache _folderNameCache;
 
   /// 内存缓存；首读后有效。改动即回写落盘。
   Map<String, List<CloudAccount>>? _cache;
@@ -70,7 +76,7 @@ class CloudCredentialsStore extends ChangeNotifier {
 
   /// 凭据落盘后的变更通知（sync 层注册做云端自动上传；未注册时为 no-op）。
   /// 绑定/解绑/凭据轮换都会触发，回调内自行处理登录态与防抖。
-  static void Function()? onPersisted;
+  void Function()? onPersisted;
 
   Future<Key> _aesKey() async {
     final cached = _key;
@@ -340,11 +346,11 @@ class CloudCredentialsStore extends ChangeNotifier {
       for (final e in map.entries)
         e.key: e.value.map((a) => a.toJson()).toList(),
     };
-    final folderSel = await CloudFolderSelectionStore.instance.allPaths();
+    final folderSel = await _folderSelectionStore.allPaths();
     if (folderSel.isNotEmpty) {
       payload[_kFolderSelSyncKey] = folderSel;
     }
-    final folderNames = await CloudFolderNameCache.instance.allNames();
+    final folderNames = await _folderNameCache.allNames();
     if (folderNames.isNotEmpty) {
       payload[_kFolderNamesSyncKey] = folderNames;
     }
@@ -410,11 +416,8 @@ class CloudCredentialsStore extends ChangeNotifier {
       // v2：整体替换，无变化不落盘
       final accountsChanged =
           _accountsJson(_cache ?? const {}) != _accountsJson(incomingAccounts);
-      final foldersChanged = await CloudFolderSelectionStore.instance
-          .replaceAllPaths(sel);
-      final namesChanged = await CloudFolderNameCache.instance.replaceAllNames(
-        names,
-      );
+      final foldersChanged = await _folderSelectionStore.replaceAllPaths(sel);
+      final namesChanged = await _folderNameCache.replaceAllNames(names);
       if (accountsChanged || foldersChanged || namesChanged) {
         _cache = incomingAccounts;
         _hasAnyBound = incomingAccounts.isNotEmpty;
@@ -436,10 +439,10 @@ class CloudCredentialsStore extends ChangeNotifier {
     // 旧格式：并集合并（旧行为）；有变化留给上传推 v2，无变化视为已对齐
     var changed = false;
     if (sel.isNotEmpty) {
-      changed = await CloudFolderSelectionStore.instance.mergePaths(sel);
+      changed = await _folderSelectionStore.mergePaths(sel);
     }
     if (names.isNotEmpty) {
-      final namesMerged = await CloudFolderNameCache.instance.mergeNames(names);
+      final namesMerged = await _folderNameCache.mergeNames(names);
       changed = namesMerged || changed;
     }
     final merged = _cache!;
@@ -559,3 +562,13 @@ class CloudLoginHintStore {
 final cloudLoginHintStoreProvider = Provider<CloudLoginHintStore>(
   (ref) => CloudLoginHintStore._(),
 );
+
+final cloudCredentialsStoreProvider = Provider<CloudCredentialsStore>((ref) {
+  final folderSelectionStore = ref.watch(cloudFolderSelectionStoreProvider);
+  final store = CloudCredentialsStore(
+    folderSelectionStore: folderSelectionStore,
+    folderNameCache: ref.watch(cloudFolderNameCacheProvider),
+  );
+  folderSelectionStore.noteLocalChange = store.noteLocalChange;
+  return store;
+});

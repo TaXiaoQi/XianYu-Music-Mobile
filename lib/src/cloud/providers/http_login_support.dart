@@ -9,15 +9,14 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pointycastle/export.dart';
 
 import '../../rust/api.dart' as rust;
 import '../cloud_types.dart';
 
 class HttpLoginGate {
-  HttpLoginGate._();
-
-  static final HttpLoginGate instance = HttpLoginGate._();
+  HttpLoginGate();
 
   /// 同盘两次登录尝试最小间隔。
   static const _minInterval = Duration(seconds: 30);
@@ -190,3 +189,5 @@ String aesEcbPkcs7B64(String plain, String key) {
         .join(),
   );
 }
+
+final httpLoginGateProvider = Provider<HttpLoginGate>((ref) => HttpLoginGate());
