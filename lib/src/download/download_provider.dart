@@ -98,6 +98,7 @@ class DownloadTask {
       onlineSongJson: onlineSongJson,
       onlineInfoJson: onlineInfoJson,
       cloudInfoJson: cloudInfoJson,
+      durationMs: durationMs,
       status: status ?? this.status,
       error: error ?? this.error,
       filePath: filePath ?? this.filePath,

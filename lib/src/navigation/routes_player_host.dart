@@ -67,7 +67,7 @@ class _PlayerNavigatorHostState extends ConsumerState<PlayerNavigatorHost>
   @override
   void initState() {
     super.initState();
-    PredictiveBackOffFallback.instance.ensureRegistered();
+    ref.read(predictiveBackOffFallbackProvider).ensureRegistered();
     _pageOpen = playerOpenNotifier.value; // 通知早于挂载时的兜底对齐
     playerOpenNotifier.addListener(_onPlayerOpenChanged);
     HardwareKeyboard.instance.addHandler(_onKey);
@@ -153,18 +153,20 @@ class _PlayerIdleRoute extends Route<void> {
 /// 这里无条件兜底认领（observer 逆序遍历中 detector 先被问，认领时
 /// 轮不到这里），commit 时按经典返回处理（播放页优先，其余走 go_router
 /// 栈：pop 二级页 / 切回主 tab / 再按一次退出）。
+/// 通过 [predictiveBackOffFallbackProvider] 按容器注入，避免静态单例。
+final predictiveBackOffFallbackProvider = Provider<PredictiveBackOffFallback>(
+  (ref) => PredictiveBackOffFallback(),
+);
+
 class PredictiveBackOffFallback with WidgetsBindingObserver {
-  PredictiveBackOffFallback._();
+  PredictiveBackOffFallback();
 
-  static final PredictiveBackOffFallback instance =
-      PredictiveBackOffFallback._();
-
-  static bool _registered = false;
+  bool _registered = false;
 
   void ensureRegistered() {
     if (_registered) return;
     _registered = true;
-    WidgetsBinding.instance.addObserver(instance);
+    WidgetsBinding.instance.addObserver(this);
   }
 
   @override
