@@ -721,8 +721,20 @@ class MainActivity : AudioServiceActivity() {
             val destDir = File(cacheDir, "opened")
             if (!destDir.exists()) destDir.mkdirs()
             // 文件名若被文件管理器追加了随机后缀（.tmp 等），仅保留可识别的主体；否则用原名。
-            val name = if (rawName.endsWith(".tmp")) "song" else rawName
-            val dest = File(destDir, name)
+            val raw = if (rawName.endsWith(".tmp")) "song" else rawName
+            // ContentProvider 的 DISPLAY_NAME 不可信：去掉路径分隔符/空字符并拒绝 . / ..
+            val safe = raw
+                .replace('/', '_')
+                .replace('\\', '_')
+                .replace("\u0000", "_")
+                .trim()
+                .ifEmpty { "song" }
+            val name = if (safe == "." || safe == "..") "song" else safe
+            val destDirCanonical = destDir.canonicalFile
+            val dest = File(destDir, name).canonicalFile
+            if (dest.parentFile?.canonicalPath != destDirCanonical.canonicalPath) {
+                return null
+            }
             val input = contentResolver.openInputStream(uri) ?: return null
             input.use { ins -> dest.outputStream().use { out -> ins.copyTo(out) } }
             dest.absolutePath

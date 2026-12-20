@@ -64,7 +64,9 @@ final class ShareViewController: UIViewController {
             name = fileUrl.lastPathComponent
             source = fileUrl
         } else if let data = item as? Data {
-            name = "shared_\(Int(Date().timeIntervalSince1970 * 1000)).audio"
+            // .audio 不在主应用 audioExtensions 白名单内，会导致收件箱文件
+            // 永远不会被 drainShareInbox 消费；用通用音频扩展名 m4a。
+            name = "shared_\(Int(Date().timeIntervalSince1970 * 1000)).m4a"
             let dest = inboxDir.appendingPathComponent(name)
             try? data.write(to: dest, options: .atomic)
             return

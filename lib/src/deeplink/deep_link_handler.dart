@@ -1,12 +1,20 @@
-// ignore_for_file: use_build_context_synchronously
-
+import 'dart:collection';
 import 'dart:io';
 import 'dart:convert';
 
 import '../rust/api.dart';
 
 import 'package:flutter/services.dart';
-import 'package:flutter/material.dart' show Icons, ListTile, showModalBottomSheet, SafeArea;
+import 'package:flutter/material.dart'
+    show
+        AlertDialog,
+        FilledButton,
+        Icons,
+        ListTile,
+        SafeArea,
+        TextButton,
+        showDialog,
+        showModalBottomSheet;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -35,6 +43,8 @@ class XianYuDeepLink {
   static bool _initialized = false;
 
   static bool _busy = false;
+
+  static final Queue<String> _pendingShareLinks = Queue<String>();
 
   static void init(ProviderContainer container, GoRouter router) {
     if (_initialized) return;
@@ -87,22 +97,29 @@ class XianYuDeepLink {
       }
       return;
     }
-    if (_busy) {
-      AppLog.info('deeplink', '忽略重复的分享深链: $raw');
-      return;
+    // 串行处理分享深链，避免并发到达时静默丢弃；队列保留最新 8 条防止外部高频拉起占满内存
+    _pendingShareLinks.add(raw);
+    while (_pendingShareLinks.length > 8) {
+      _pendingShareLinks.removeFirst();
     }
+    if (_busy) return;
     _busy = true;
     try {
-      await _run(container, router, raw);
-    } catch (e, st) {
-      AppLog.warn('deeplink', '分享深链解析异常: $e\n$st');
+      while (_pendingShareLinks.isNotEmpty) {
+        final next = _pendingShareLinks.removeFirst();
+        try {
+          await _run(container, router, next);
+        } catch (e, st) {
+          AppLog.warn('deeplink', '分享深链解析异常: $e\n$st');
+        }
+      }
     } finally {
       _busy = false;
     }
   }
 
-  /// Spotlight / Handoff 接续播放：按路径查曲库，队列命中跳转，否则单曲播放；
-  /// 曲库无此歌（文件被移动/删除后索引残留）时退化为直接播放该路径。
+  /// Spotlight / Handoff 接续播放：仅允许播放曲库中确实存在的曲目，
+  /// 不再对外部传入的任意本地路径做兜底播放。
   static Future<void> _playLibrarySong(
     ProviderContainer container,
     GoRouter router,
@@ -112,37 +129,48 @@ class XianYuDeepLink {
     final ready = await _ensureReady(container);
     if (!ready) return;
 
+    final songs = container.read(libraryProvider).songs;
     Song? song;
-    for (final s in container.read(libraryProvider).songs) {
+    for (final s in songs) {
       if (s.path == path) {
         song = s;
         break;
       }
     }
+    if (song == null) {
+      // 兼容 /var 与 /private/var 等路径前缀/符号链接差异，仍只认曲库内文件
+      try {
+        final target = await File(path).resolveSymbolicLinks();
+        for (final s in songs) {
+          try {
+            if (await File(s.path).resolveSymbolicLinks() == target) {
+              song = s;
+              break;
+            }
+          } catch (e) {
+            AppLog.debug('app', 'deep_link_handler 忽略异常: $e');
+          }
+        }
+      } catch (e) {
+        AppLog.debug('app', 'deep_link_handler 忽略异常: $e');
+      }
+    }
+    if (song == null) {
+      AppLog.warn('deeplink', '接续播放路径不在曲库中，已拒绝: $path');
+      return;
+    }
 
+    final songPath = song.path;
     final notifier = container.read(playerProvider.notifier);
     try {
-      if (song != null) {
-        final idx = container
-            .read(playerProvider)
-            .queue
-            .indexWhere((q) => q.path == path);
-        if (idx >= 0) {
-          await notifier.playQueueItem(idx);
-        } else {
-          await notifier.playQueue([song.toQueueItem()], startIndex: 0);
-        }
+      final idx = container
+          .read(playerProvider)
+          .queue
+          .indexWhere((q) => q.path == songPath || q.path == path);
+      if (idx >= 0) {
+        await notifier.playQueueItem(idx);
       } else {
-        var title = path.replaceAll('\\', '/').split('/').last;
-        final dot = title.lastIndexOf('.');
-        if (dot > 0) title = title.substring(0, dot);
-        await notifier.playQueue(
-          [
-            QueueItem(path: path, title: title, artist: '', album: ''),
-          ],
-          startIndex: 0,
-          shareLinkPlayback: true,
-        );
+        await notifier.playQueue([song.toQueueItem()], startIndex: 0);
       }
     } catch (e, st) {
       AppLog.warn('deeplink', 'Spotlight/Handoff 播放失败: $e\n$st');
@@ -170,7 +198,7 @@ class XianYuDeepLink {
         if (openUri.queryParameters['target'] == 'file') {
           final file = openUri.queryParameters['file'] ?? '';
           final name = openUri.queryParameters['name'] ?? '';
-          if (file.isNotEmpty) {
+          if (file.isNotEmpty && await _isAllowedOpenedPath(file)) {
             await _playOpenedFile(container, router, file, name);
           }
           return;
@@ -178,7 +206,14 @@ class XianYuDeepLink {
         if (openUri.queryParameters['target'] == 'plugin') {
           final file = openUri.queryParameters['file'] ?? '';
           final name = openUri.queryParameters['name'] ?? '';
-          if (file.isNotEmpty) {
+          if (file.isNotEmpty &&
+              await _isAllowedOpenedPath(file) &&
+              await _confirmOpenedImport(
+                tr('导入插件确认'),
+                tr('即将导入插件脚本「{name}」，是否继续？', {
+                  'name': name.isEmpty ? p.basename(file) : name,
+                }),
+              )) {
             await _importOpenedPlugin(container, router, file, name);
           }
           return;
@@ -186,14 +221,22 @@ class XianYuDeepLink {
         if (openUri.queryParameters['target'] == 'theme') {
           final file = openUri.queryParameters['file'] ?? '';
           final name = openUri.queryParameters['name'] ?? '';
-          if (file.isNotEmpty) {
+          if (file.isNotEmpty &&
+              await _isAllowedOpenedPath(file) &&
+              await _confirmOpenedImport(
+                tr('导入主题确认'),
+                tr('即将导入并应用主题包「{name}」，是否继续？', {
+                  'name': name.isEmpty ? p.basename(file) : name,
+                }),
+              )) {
             await _importOpenedTheme(container, router, file, name);
           }
           return;
         }
         final target = openUri.queryParameters['target'] ?? '';
         if (target == 'recognize' &&
-            router.routerDelegate.currentConfiguration.uri.toString() != '/recognize') {
+            router.routerDelegate.currentConfiguration.uri.toString() !=
+                '/recognize') {
           router.push('/recognize');
           return;
         }
@@ -207,15 +250,15 @@ class XianYuDeepLink {
         return;
       }
 
-      final p = _parseSong(raw);
-      final name = p['name'] ?? '';
+      final songParams = _parseSong(raw);
+      final name = songParams['name'] ?? '';
       if (name.isEmpty) return;
       AppLog.info('deeplink', '收到分享深链: $raw');
 
-      final artist = p['artist'] ?? '';
-      final source = p['source'] ?? '';
-      final durationSec = int.tryParse(p['duration'] ?? '') ?? 0;
-      final cover = p['cover'] ?? '';
+      final artist = songParams['artist'] ?? '';
+      final source = songParams['source'] ?? '';
+      final durationSec = int.tryParse(songParams['duration'] ?? '') ?? 0;
+      final cover = songParams['cover'] ?? '';
 
       final ready = await _ensureReady(container);
       if (!ready) {
@@ -226,7 +269,7 @@ class XianYuDeepLink {
       final isLocalShare = source == 'local' || source.isEmpty;
 
       final ctx = await _waitNavigatorContext();
-      if (ctx == null) {
+      if (ctx == null || !ctx.mounted) {
         AppLog.warn('deeplink', '等待导航上下文超时，跳过分享预览窗');
         return;
       }
@@ -247,18 +290,38 @@ class XianYuDeepLink {
         if (action == ShareLinkPreviewAction.cancel) return;
 
         if (action == ShareLinkPreviewAction.playNext) {
-          await _playNext(container, overlay, name, artist, source, durationSec,
-              localSong);
+          await _playNext(
+            container,
+            overlay,
+            name,
+            artist,
+            source,
+            durationSec,
+            localSong,
+          );
           return;
         }
-        await _playBySearch(container, router, name, artist, source, durationSec,
-            localSong);
+        await _playBySearch(
+          container,
+          router,
+          name,
+          artist,
+          source,
+          durationSec,
+          localSong,
+        );
         return;
       }
 
       if (isLocalShare) {
         final online = await _searchOnlineShare(
-            container, name, artist, source, durationSec);
+          container,
+          name,
+          artist,
+          source,
+          durationSec,
+        );
+        if (!ctx.mounted) return;
         if (online != null) {
           final action = await showShareLinkPreviewDialog(
             context: ctx,
@@ -271,9 +334,7 @@ class XianYuDeepLink {
           if (action == ShareLinkPreviewAction.cancel) return;
 
           if (action == ShareLinkPreviewAction.playNext) {
-            await container
-                .read(playerProvider.notifier)
-                .playNextShare(online);
+            await container.read(playerProvider.notifier).playNextShare(online);
             showXianYuToastByOverlay(overlay, tr('已添加至下一首播放'));
             return;
           }
@@ -290,13 +351,16 @@ class XianYuDeepLink {
           mode: ShareLinkDialogMode.import,
         );
         if (action == ShareLinkPreviewAction.cancel) return;
-        if (action == ShareLinkPreviewAction.import) router.push('/plugin-manage');
+        if (action == ShareLinkPreviewAction.import) {
+          router.push('/plugin-manage');
+        }
         return;
       }
 
       final ability = _resolveShareAbility(container, source);
 
       if (ability.specified) {
+        if (!ctx.mounted) return;
         final action = await showShareLinkPreviewDialog(
           context: ctx,
           name: name,
@@ -306,16 +370,31 @@ class XianYuDeepLink {
         );
         if (action == ShareLinkPreviewAction.cancel) return;
         if (action == ShareLinkPreviewAction.playNext) {
-          await _playNext(container, overlay, name, artist, source, durationSec,
-              localSong);
+          await _playNext(
+            container,
+            overlay,
+            name,
+            artist,
+            source,
+            durationSec,
+            localSong,
+          );
           return;
         }
-        await _playBySearch(container, router, name, artist, source, durationSec,
-            localSong);
+        await _playBySearch(
+          container,
+          router,
+          name,
+          artist,
+          source,
+          durationSec,
+          localSong,
+        );
         return;
       }
 
       if (ability.any) {
+        if (!ctx.mounted) return;
         final action = await showShareLinkPreviewDialog(
           context: ctx,
           name: name,
@@ -326,11 +405,18 @@ class XianYuDeepLink {
           onlineActionLabel: tr('无指定音源，前往在线播放'),
         );
         if (action == ShareLinkPreviewAction.cancel) return;
-        await _playFallback(container, router, name, artist, source,
-            durationSec);
+        await _playFallback(
+          container,
+          router,
+          name,
+          artist,
+          source,
+          durationSec,
+        );
         return;
       }
 
+      if (!ctx.mounted) return;
       final action = await showShareLinkPreviewDialog(
         context: ctx,
         name: name,
@@ -340,11 +426,63 @@ class XianYuDeepLink {
         mode: ShareLinkDialogMode.import,
       );
       if (action == ShareLinkPreviewAction.cancel) return;
-      if (action == ShareLinkPreviewAction.import) router.push('/plugin-manage');
+      if (action == ShareLinkPreviewAction.import) {
+        router.push('/plugin-manage');
+      }
     } catch (e, st) {
       AppLog.warn('deeplink', '分享深链解析异常: $e\n$st');
       AppLog.error('deeplink', '深链处理异常: $e');
     }
+  }
+
+  /// 仅允许处理原生侧物化到应用临时/缓存目录的受控文件，
+  /// 防止外部深链携带任意绝对路径读取应用私有文件。
+  static Future<bool> _isAllowedOpenedPath(String filePath) async {
+    try {
+      final roots = <String>[];
+      final temp = await getTemporaryDirectory();
+      roots.add(await Directory(temp.path).resolveSymbolicLinks());
+      // iOS 原生 SceneDelegate 把「用其他应用打开」/分享收件箱物化到
+      // NSTemporaryDirectory()，而 path_provider 在 iOS 的
+      // getTemporaryDirectory() 返回 NSCachesDirectory，需同时放行 tmp。
+      if (Platform.isIOS) {
+        roots.add(await Directory.systemTemp.resolveSymbolicLinks());
+      }
+      final file = File(filePath);
+      if (!await file.exists()) return false;
+      final target = await file.resolveSymbolicLinks();
+      if (!roots.any((root) => p.isWithin(root, target))) {
+        AppLog.warn('deeplink', '拒绝临时目录外的文件路径: $filePath');
+        return false;
+      }
+      return true;
+    } catch (e) {
+      AppLog.warn('deeplink', '校验待打开文件失败: $filePath ($e)');
+      return false;
+    }
+  }
+
+  static Future<bool> _confirmOpenedImport(String title, String message) async {
+    final ctx = await _waitNavigatorContext();
+    if (ctx == null || !ctx.mounted) return false;
+    final ok = await showDialog<bool>(
+      context: ctx,
+      builder: (dialogCtx) => AlertDialog(
+        title: Text(title),
+        content: Text(message),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogCtx, false),
+            child: Text(tr('取消')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogCtx, true),
+            child: Text(tr('继续导入')),
+          ),
+        ],
+      ),
+    );
+    return ok == true;
   }
 
   static Map<String, String> _parseSong(String raw) {
@@ -417,10 +555,9 @@ class XianYuDeepLink {
         AppLog.info('deeplink', '本地匹配命中分享曲: ${localSong.path}');
         final playerNotifier = container.read(playerProvider.notifier);
         try {
-          await playerNotifier.playQueue(
-            [localSong.toQueueItem()],
-            startIndex: 0,
-          );
+          await playerNotifier.playQueue([
+            localSong.toQueueItem(),
+          ], startIndex: 0);
         } catch (e) {
           AppLog.warn('deeplink', '本地播放分享曲失败: $e');
         }
@@ -432,7 +569,11 @@ class XianYuDeepLink {
       final matchedPlugin = _matchPlugin(container, source);
       if (matchedPlugin != null) {
         final item = await _searchViaPlugin(
-            container, matchedPlugin, name, artist);
+          container,
+          matchedPlugin,
+          name,
+          artist,
+        );
         if (item != null) {
           final playerNotifier = container.read(playerProvider.notifier);
           try {
@@ -464,8 +605,11 @@ class XianYuDeepLink {
       final results = container.read(onlineSearchProvider).results;
       if (results.isEmpty) return;
 
-      final index =
-          _bestMatch([for (final t in results) (t.title, t.artist)], name, artist);
+      final index = _bestMatch(
+        [for (final t in results) (t.title, t.artist)],
+        name,
+        artist,
+      );
       final track = results[index];
       final playerNotifier = container.read(playerProvider.notifier);
       try {
@@ -504,8 +648,12 @@ class XianYuDeepLink {
 
       final matchedPlugin = _matchPlugin(container, source);
       if (matchedPlugin != null) {
-        final item =
-            await _searchViaPlugin(container, matchedPlugin, name, artist);
+        final item = await _searchViaPlugin(
+          container,
+          matchedPlugin,
+          name,
+          artist,
+        );
         if (item != null) {
           await playerNotifier.playNextShare(item);
           showXianYuToastByOverlay(overlay, tr('已添加至下一首播放'));
@@ -529,8 +677,11 @@ class XianYuDeepLink {
         showXianYuToastByOverlay(overlay, tr('未找到分享的歌曲'));
         return;
       }
-      final index =
-          _bestMatch([for (final t in results) (t.title, t.artist)], name, artist);
+      final index = _bestMatch(
+        [for (final t in results) (t.title, t.artist)],
+        name,
+        artist,
+      );
       final track = results[index];
       await playerNotifier.playNextShare(track.toQueueItem());
       showXianYuToastByOverlay(overlay, tr('已添加至下一首播放'));
@@ -554,7 +705,12 @@ class XianYuDeepLink {
   ) async {
     AppLog.info('deeplink', '系统打开插件脚本: $filePath');
     try {
-      final bytes = await File(filePath).readAsBytes();
+      final probe = File(filePath);
+      if (await probe.length() > 8 * 1024 * 1024) {
+        AppLog.warn('deeplink', '插件脚本文件过大，已拒绝导入');
+        return;
+      }
+      final bytes = await probe.readAsBytes();
       final script = utf8.decode(bytes, allowMalformed: true);
       final fileName = rawName.trim().isNotEmpty
           ? rawName.trim()
@@ -567,10 +723,11 @@ class XianYuDeepLink {
       if (overlay != null) {
         final shownName = source.name.trim();
         showXianYuToastByOverlay(
-            overlay,
-            shownName.isEmpty
-                ? tr('插件已导入')
-                : tr('插件已导入：{name}', {'name': shownName}));
+          overlay,
+          shownName.isEmpty
+              ? tr('插件已导入')
+              : tr('插件已导入：{name}', {'name': shownName}),
+        );
       }
       // /plugin 已是 shell 第三分支页签，管理 cover 是独立路由，push 不会
       // 与页签 pageKey 撞车；导入完成后恒进管理页展示结果
@@ -579,11 +736,7 @@ class XianYuDeepLink {
       AppLog.warn('deeplink', '导入系统打开的插件脚本失败: $e\n$st');
       final overlay = appNavigatorKey.currentState?.overlay;
       if (overlay != null) {
-        final where = st
-            .toString()
-            .split('\n')
-            .take(2)
-            .join('  ');
+        final where = st.toString().split('\n').take(2).join('  ');
         showXianYuToastByOverlay(overlay, '${tr('插件导入失败')}: $e\n$where');
       }
     }
@@ -601,7 +754,12 @@ class XianYuDeepLink {
     AppLog.info('deeplink', '系统打开主题包文件: $filePath');
     String content;
     try {
-      content = await File(filePath).readAsString();
+      final probe = File(filePath);
+      if (await probe.length() > 5 * 1024 * 1024) {
+        AppLog.warn('deeplink', '主题包文件过大，已拒绝导入');
+        return;
+      }
+      content = await probe.readAsString();
     } catch (e, st) {
       AppLog.warn('deeplink', '读取系统打开的主题包失败: $e\n$st');
       final overlay = appNavigatorKey.currentState?.overlay;
@@ -611,8 +769,9 @@ class XianYuDeepLink {
       return;
     }
     try {
-      final pkg =
-          await container.read(themeLibraryProvider.notifier).importJson(content);
+      final pkg = await container
+          .read(themeLibraryProvider.notifier)
+          .importJson(content);
       await _waitNavigatorContext();
       final overlay = appNavigatorKey.currentState?.overlay;
       if (pkg == null) {
@@ -625,9 +784,12 @@ class XianYuDeepLink {
       await container.read(themeLibraryProvider.notifier).activate(pkg.id);
       if (overlay != null) {
         showXianYuToastByOverlay(
-            overlay, tr('已导入并应用《{name}》', {'name': pkg.name}));
+          overlay,
+          tr('已导入并应用《{name}》', {'name': pkg.name}),
+        );
       }
-      if (router.routerDelegate.currentConfiguration.uri.toString() != '/theme') {
+      if (router.routerDelegate.currentConfiguration.uri.toString() !=
+          '/theme') {
         router.push('/theme');
       }
     } catch (e, st) {
@@ -664,15 +826,14 @@ class XianYuDeepLink {
       if (imported != null) playPath = imported;
     }
 
-    final item = QueueItem(
-      path: playPath,
-      title: title,
-      artist: '',
-      album: '',
-    );
+    final item = QueueItem(path: playPath, title: title, artist: '', album: '');
     final playerNotifier = container.read(playerProvider.notifier);
     try {
-      await playerNotifier.playQueue([item], startIndex: 0, shareLinkPlayback: true);
+      await playerNotifier.playQueue(
+        [item],
+        startIndex: 0,
+        shareLinkPlayback: true,
+      );
       _openPlayerOnce(router);
     } catch (e, st) {
       AppLog.warn('deeplink', '播放系统打开的本地音乐失败: $e\n$st');
@@ -696,7 +857,10 @@ class XianYuDeepLink {
                 title,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
             ListTile(
@@ -740,10 +904,13 @@ class XianYuDeepLink {
           container.read(scanFoldersProvider).valueOrNull ?? const [];
       final already = folders.any((f) => f.path == destDir.path);
       if (!already) {
-        await container.read(scanFoldersProvider.notifier).addFolder(destDir.path);
+        await container
+            .read(scanFoldersProvider.notifier)
+            .addFolder(destDir.path);
       }
-      final count =
-          await container.read(libraryProvider.notifier).scanAllFolders();
+      final count = await container
+          .read(libraryProvider.notifier)
+          .scanAllFolders();
       AppLog.info('deeplink', '深链导入曲库完成: $dest, 扫描入库 $count 首');
       final overlay = appNavigatorKey.currentState?.overlay;
       if (overlay != null) {
@@ -776,7 +943,10 @@ class XianYuDeepLink {
     final results = container.read(onlineSearchProvider).results;
     if (results.isNotEmpty) {
       return results[_bestMatch(
-              [for (final t in results) (t.title, t.artist)], name, artist)]
+            [for (final t in results) (t.title, t.artist)],
+            name,
+            artist,
+          )]
           .toQueueItem();
     }
 
@@ -870,7 +1040,12 @@ class XianYuDeepLink {
     int durationSec,
   ) async {
     final online = await _searchOnlineShare(
-        container, name, artist, source, durationSec);
+      container,
+      name,
+      artist,
+      source,
+      durationSec,
+    );
     if (online == null) return;
     await _playOnlineOnce(container, router, online);
   }
@@ -939,7 +1114,9 @@ class XianYuDeepLink {
     // Core 优先（music/match_norm::simple_norm，7202283）；桥异常回退 Dart 原实现
     try {
       return simpleNorm(text: s);
-    } catch (_) {}
+    } catch (e) {
+      AppLog.debug('app', 'deep_link_handler 忽略异常: $e');
+    }
     return s.trim().toLowerCase();
   }
 }
