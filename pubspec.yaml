@@ -66,6 +66,8 @@ dependencies:
 
   # 在线封面加载与磁盘缓存
   cached_network_image: ^3.4.1
+  # 远程图片下载缓存：自定义 FileService，统一走 appRequest 做 SSRF 校验
+  flutter_cache_manager: ^3.4.0
 
   # 轻量本地存储（设置项）
   shared_preferences: ^2.3.0
@@ -182,6 +184,7 @@ dependency_overrides:
 dev_dependencies:
   flutter_test:
     sdk: flutter
+  path_provider_platform_interface: ^2.1.0
 
   # The "flutter_lints" package below contains a set of recommended lints to
   # encourage good coding practices. The lint set provided by the package is
