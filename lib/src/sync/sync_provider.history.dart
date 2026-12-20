@@ -60,10 +60,25 @@ class HistorySyncService {
         return;
       }
       final dbPath = await _ref.read(dbPathProvider.future);
+      // 恢复历史前先看本地时间：本地已有记录且不早于云端时间则跳过，
+      // 避免 statsAddToHistory 把旧记录的 playedAt 重置为当前时刻
+      final existingJson = await rust.statsGetRecentHistory(
+        dbPath: dbPath,
+        limit: BigInt.from(5000),
+      );
+      final existing = <String, int>{};
+      for (final e in (jsonDecode(existingJson) as List).cast<Map>()) {
+        final p = e['songPath'] as String? ?? '';
+        if (p.isNotEmpty) existing[p] = (e['playedAt'] as num?)?.toInt() ?? 0;
+      }
       var added = 0;
       for (final item in history) {
         final path = (item['songPath'] as String?)?.trim() ?? '';
         if (path.isEmpty) continue;
+        if ((existing[path] ?? 0) >=
+            ((item['playedAt'] as num?)?.toInt() ?? 0)) {
+          continue;
+        }
         await rust.statsAddToHistory(dbPath: dbPath, songPath: path);
         added++;
       }
