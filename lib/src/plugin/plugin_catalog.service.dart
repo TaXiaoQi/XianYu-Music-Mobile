@@ -311,7 +311,7 @@ extension PluginCatalogServiceMethods on PluginCatalogService {
       if (tags['data'] is List &&
           (tags['data'] as List).isNotEmpty &&
           (tags['data'] as List).first is Map)
-        ...((((tags['data'] as List).first as Map)['data'] ?? const [])
+        ...((((tags['data'] as List).first as Map)['data'] ?? const <dynamic>[])
             as List),
     ];
     for (final candidate in candidates) {
@@ -403,9 +403,7 @@ extension PluginCatalogServiceMethods on PluginCatalogService {
   ) {
     final data = result?['data'];
     if (data is! List) return const [];
-    return data
-        .whereType<Map>()
-        .map((e) => e.cast<String, dynamic>())
+    return jsonMapList(data)
         .map((m) {
           // 条目缺 source 时回退请求的平台键
           final src = (m['source'] ?? '').toString();
@@ -640,10 +638,7 @@ extension PluginCatalogServiceMethods on PluginCatalogService {
   List<Map<String, dynamic>>? _importedTracksOf(Map<String, dynamic> item) {
     final raw = item['_importedTracks'];
     if (raw is List && raw.isNotEmpty) {
-      return raw
-          .whereType<Map>()
-          .map((e) => e.cast<String, dynamic>())
-          .toList();
+      return jsonMapList(raw);
     }
     return null;
   }
@@ -908,10 +903,7 @@ extension PluginCatalogServiceMethods on PluginCatalogService {
     if (raw is! Map) return null;
     final list = raw['list'];
     if (list is! List || list.isEmpty) return null;
-    final tracks = list
-        .whereType<Map>()
-        .map((e) => e.cast<String, dynamic>())
-        .toList();
+    final tracks = jsonMapList(list);
     final title = (raw['title'] ?? '').toString().trim();
     final total = _toInt(raw['total']) ?? 0;
     return MfSheetItem(

@@ -105,18 +105,12 @@ _DetectedBackup _detectBackup(Map<String, dynamic> data) {
   List<Map<String, dynamic>>? lxBackupLists;
   if ((lxBackupType == 'allData_v2' || lxBackupType == 'allData') &&
       data['playList'] is List) {
-    lxBackupLists = (data['playList'] as List)
-        .whereType<Map>()
-        .map((e) => e.cast<String, dynamic>())
-        .toList();
+    lxBackupLists = jsonMapList(data['playList']);
   } else if ((lxBackupType == 'playList_v3' ||
           lxBackupType == 'playList_v2' ||
           lxBackupType == 'playList') &&
       data['data'] is List) {
-    lxBackupLists = (data['data'] as List)
-        .whereType<Map>()
-        .map((e) => e.cast<String, dynamic>())
-        .toList();
+    lxBackupLists = jsonMapList(data['data']);
   }
   if (lxBackupLists != null) {
     final sheets = <Map<String, dynamic>>[];
@@ -125,10 +119,7 @@ _DetectedBackup _detectBackup(Map<String, dynamic> data) {
       if (songs is! List || songs.isEmpty) continue;
       sheets.add({
         'name': list['name'] ?? tr('未命名歌单'),
-        'musicList': songs
-            .whereType<Map>()
-            .map((e) => _flattenLxMeta(e.cast<String, dynamic>()))
-            .toList(),
+        'musicList': jsonMapList(songs).map(_flattenLxMeta).toList(),
       });
     }
     return _DetectedBackup(
@@ -150,10 +141,7 @@ _DetectedBackup _detectBackup(Map<String, dynamic> data) {
     if (loveList is List && loveList.isNotEmpty) {
       sheets.add({
         'name': tr('我的收藏'),
-        'musicList': loveList
-            .whereType<Map>()
-            .map((e) => _flattenLxMeta(e.cast<String, dynamic>()))
-            .toList(),
+        'musicList': jsonMapList(loveList).map(_flattenLxMeta).toList(),
       });
     }
     if (userList is List) {
@@ -163,20 +151,14 @@ _DetectedBackup _detectBackup(Map<String, dynamic> data) {
         if (songs is! List || songs.isEmpty) continue;
         sheets.add({
           'name': list['name'] ?? tr('未命名歌单'),
-          'musicList': songs
-              .whereType<Map>()
-              .map((e) => _flattenLxMeta(e.cast<String, dynamic>()))
-              .toList(),
+          'musicList': jsonMapList(songs).map(_flattenLxMeta).toList(),
         });
       }
     }
     if (defaultList is List && defaultList.isNotEmpty) {
       sheets.add({
         'name': tr('试听列表'),
-        'musicList': defaultList
-            .whereType<Map>()
-            .map((e) => _flattenLxMeta(e.cast<String, dynamic>()))
-            .toList(),
+        'musicList': jsonMapList(defaultList).map(_flattenLxMeta).toList(),
       });
     }
     return _DetectedBackup(
@@ -199,16 +181,10 @@ _DetectedBackup _detectBackup(Map<String, dynamic> data) {
 
   final nestedSheets =
       data['data'] is Map && (data['data'] as Map)['musicSheets'] is List
-      ? ((data['data'] as Map)['musicSheets'] as List)
-            .whereType<Map>()
-            .map((e) => e.cast<String, dynamic>())
-            .toList()
+      ? jsonMapList((data['data'] as Map)['musicSheets'])
       : null;
   final topLevelSheets = data['musicSheets'] is List
-      ? (data['musicSheets'] as List)
-            .whereType<Map>()
-            .map((e) => e.cast<String, dynamic>())
-            .toList()
+      ? jsonMapList(data['musicSheets'])
       : null;
   final identifiedSheets =
       nestedSheets ?? topLevelSheets ?? <Map<String, dynamic>>[];
@@ -277,7 +253,7 @@ List<Map<String, dynamic>> _extractSheets(Map<String, dynamic> data) {
       : null;
   final top = data['musicSheets'] is List ? data['musicSheets'] as List : null;
   final sheets = nested ?? top ?? <dynamic>[];
-  return sheets.whereType<Map>().map((e) => e.cast<String, dynamic>()).toList();
+  return jsonMapList(sheets);
 }
 
 PreparedPluginBackupImport preparePluginBackupImport(
@@ -312,12 +288,7 @@ PreparedPluginBackupImport preparePluginBackupImport(
     final playlistName = (rawName?.toString() ?? '').trim().isNotEmpty
         ? rawName.toString().trim()
         : tr('未命名歌单 {n}', {'n': sheetIndex + 1});
-    final rawSongs = sheet['musicList'] is List
-        ? (sheet['musicList'] as List)
-              .whereType<Map>()
-              .map((e) => e.cast<String, dynamic>())
-              .toList()
-        : <Map<String, dynamic>>[];
+    final rawSongs = jsonMapList(sheet['musicList']);
     final songs = <ImportedSong>[];
     totalSongCount += rawSongs.length;
 

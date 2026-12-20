@@ -631,12 +631,7 @@ class _WallpaperPreviewPageState extends ConsumerState<_WallpaperPreviewPage> {
       final raw = prefs.getString('xianyu_downloaded_wallpapers_v1');
       final list = raw == null
           ? <Map<String, dynamic>>[]
-          : (jsonDecode(raw) as List)
-                .whereType<Map>()
-                .map(
-                  (m) => Map<String, dynamic>.from(m.cast<String, dynamic>()),
-                )
-                .toList();
+          : jsonMapList(jsonDecode(raw));
       list.removeWhere((m) => m['id'] == wallpaper['id']);
       list.insert(0, {
         ...wallpaper,

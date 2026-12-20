@@ -271,7 +271,7 @@ class MvNotifier extends StateNotifier<MvState> {
         'mv',
         'non-user pause while mv active, auto resume #$_guardCount',
       );
-      Future.delayed(const Duration(milliseconds: 450), () async {
+      Future<void>.delayed(const Duration(milliseconds: 450), () async {
         if (!mounted || !state.requested || !state.ready) return;
         final s = _ref.read(playerProvider);
         if (s.isPlaying || s.current == null) return;
@@ -569,7 +569,9 @@ class MvNotifier extends StateNotifier<MvState> {
       } catch (_) {
         return;
       }
-      if (i < steps) await Future.delayed(const Duration(milliseconds: 30));
+      if (i < steps) {
+        await Future<void>.delayed(const Duration(milliseconds: 30));
+      }
     }
   }
 
@@ -590,7 +592,9 @@ class MvNotifier extends StateNotifier<MvState> {
         } catch (_) {
           break;
         }
-        if (i < steps) await Future.delayed(const Duration(milliseconds: 30));
+        if (i < steps) {
+          await Future<void>.delayed(const Duration(milliseconds: 30));
+        }
       }
       try {
         await target.setVolume(0);

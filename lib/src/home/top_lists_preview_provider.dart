@@ -57,7 +57,7 @@ class TopListsPreviewNotifier extends StateNotifier<TopListsPreview> {
       var sources = _ref.read(pluginManagerProvider).sources;
       if (sources.isEmpty) {
         for (var i = 0; i < 40; i++) {
-          await Future.delayed(const Duration(milliseconds: 200));
+          await Future<void>.delayed(const Duration(milliseconds: 200));
           final s = _ref.read(pluginManagerProvider).sources;
           if (s.isNotEmpty) {
             sources = s;

@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/application_logger.dart';
+import '../core/json_safe.dart';
 import '../core/settings.dart';
 import '../favorites/favorites_provider.dart';
 import '../plugin/plugin_backup_import.dart';
@@ -153,10 +154,7 @@ class AppBackupService {
         dbPath: dbPath,
         limit: BigInt.from(200),
       );
-      final rows = (jsonDecode(list) as List)
-          .whereType<Map>()
-          .map((e) => e.cast<String, dynamic>())
-          .toList();
+      final rows = jsonMapList(jsonDecode(list));
       final paths = rows
           .map((e) => e['songPath'] as String? ?? '')
           .where((p) => p.isNotEmpty)
@@ -466,7 +464,7 @@ class AppBackupService {
   }
 
   Future<void> _importRecent(dynamic raw) async {
-    final list = raw is List ? raw.whereType<Map>().toList() : const <Map>[];
+    final list = jsonMapList(raw);
     if (list.isEmpty) return;
     try {
       final dbPath = await _ref.read(dbPathProvider.future);
@@ -476,7 +474,7 @@ class AppBackupService {
       );
       final merged = <String, int>{};
       final existing = <String, int>{};
-      for (final e in (jsonDecode(existingJson) as List).cast<Map>()) {
+      for (final e in jsonMapList(jsonDecode(existingJson))) {
         final p = e['songPath'] as String? ?? '';
         if (p.isNotEmpty) {
           existing[p] = (e['playedAt'] as num?)?.toInt() ?? 0;

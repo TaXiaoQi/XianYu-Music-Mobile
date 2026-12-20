@@ -47,11 +47,8 @@ extension AccountApiStats on AccountApi {
     final data = await _auth.requestActionList('list_wallpapers', {
       'platform': 'mobile',
     }, fetchTimeoutMs: 15000);
-    final list = data is List ? data : const [];
-    return list
-        .whereType<Map>()
-        .map((m) => normalizeWallpaper(m.cast<String, dynamic>()))
-        .toList();
+    final list = data is List ? data : const <dynamic>[];
+    return jsonMapList(list).map(normalizeWallpaper).toList();
   }
 
   Future<List<Map<String, dynamic>>> fetchMyWallpapers() async {
@@ -63,11 +60,8 @@ extension AccountApiStats on AccountApi {
       'ciyuanxi_id': ciyuanxiId,
       'platform': 'mobile',
     }, fetchTimeoutMs: 15000);
-    final list = data is List ? data : const [];
-    return list
-        .whereType<Map>()
-        .map((m) => normalizeWallpaper(m.cast<String, dynamic>()))
-        .toList();
+    final list = data is List ? data : const <dynamic>[];
+    return jsonMapList(list).map(normalizeWallpaper).toList();
   }
 
   Future<void> uploadWallpaper({

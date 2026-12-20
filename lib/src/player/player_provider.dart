@@ -27,6 +27,7 @@ import '../core/app_http.dart';
 import '../core/diagnostics.dart';
 import '../core/db_path.dart';
 import '../core/ios_audio_session.dart';
+import '../core/json_safe.dart';
 import '../core/platform_caps.dart';
 import '../core/settings.dart';
 import '../library/library_provider.dart';

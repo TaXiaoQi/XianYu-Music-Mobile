@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:path_provider/path_provider.dart';
 
 import '../core/application_logger.dart';
+import '../core/json_safe.dart';
 import 'plugin_models.dart';
 
 /// 在线歌单详情缓存：仅服务收藏歌单的「缓存优先、后台刷新」与离线兜底。
@@ -51,10 +52,7 @@ class SheetCache {
       if (decoded is! Map) return null;
       final list = decoded['songs'];
       if (list is! List || list.isEmpty) return null;
-      return list
-          .whereType<Map>()
-          .map((e) => PluginSearchResult.fromJson(e.cast<String, dynamic>()))
-          .toList();
+      return jsonMapList(list).map(PluginSearchResult.fromJson).toList();
     } catch (e) {
       AppLog.warn('plugin', '[sheetCache] load $key failed: $e');
       return null;

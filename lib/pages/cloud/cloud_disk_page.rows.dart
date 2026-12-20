@@ -152,7 +152,7 @@ class _CloudSourceList extends ConsumerWidget {
                 return;
               }
               Navigator.of(context).push(
-                MaterialPageRoute(
+                MaterialPageRoute<void>(
                   builder: (_) =>
                       CloudGroupSongsPage(title: name, items: groupItems),
                 ),

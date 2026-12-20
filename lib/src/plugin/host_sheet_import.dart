@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import '../core/application_logger.dart';
+import '../core/json_safe.dart';
 import '../rust/api.dart' as frb;
 import 'fallback_modules/registry.dart';
 import 'fallback_modules/types.dart';
@@ -54,12 +55,11 @@ Future<HostSheetImportResult?> _importViaRust(
     if (obj == null) return null;
     final songs = obj['songs'];
     if (songs is! List || songs.isEmpty) return null;
-    final info = obj['info'] is Map ? obj['info'] as Map : const {};
+    final info = jsonMap(obj['info']) ?? const <String, dynamic>{};
     return HostSheetImportResult(
-      tracks: songs
-          .whereType<Map>()
-          .map((e) => _rustSongToItem(e.cast<String, dynamic>(), platform))
-          .toList(),
+      tracks: jsonMapList(
+        songs,
+      ).map((e) => _rustSongToItem(e, platform)).toList(),
       name: info['name']?.toString() ?? '',
       cover: info['img']?.toString() ?? '',
       author: info['author']?.toString() ?? '',

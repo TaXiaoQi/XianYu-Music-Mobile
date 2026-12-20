@@ -172,7 +172,7 @@ extension WatchLinkControllerSync on WatchLinkController {
         .toList(growable: false);
     if (todo.isEmpty) return;
     if (_precachedPaths.length > 64) _precachedPaths.clear();
-    Future.delayed(const Duration(seconds: 3), () async {
+    Future<void>.delayed(const Duration(seconds: 3), () async {
       for (final next in todo) {
         if ((!_connected && !_cloudWatchOnline) || !_snapshotAllowed()) return;
         if (_precachedPaths.contains(next.path)) continue;
@@ -209,7 +209,7 @@ extension WatchLinkControllerSync on WatchLinkController {
           cloud: cloud,
           low: true,
         );
-        await Future.delayed(const Duration(milliseconds: 800));
+        await Future<void>.delayed(const Duration(milliseconds: 800));
       }
     });
   }

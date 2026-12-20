@@ -316,8 +316,9 @@ Future<MvSource?> resolveBilibiliVideoSource(
     final data = _strMap(view?['data']);
     if (data != null) {
       cid = (data['cid'] ?? '').toString();
-      if (cid.isEmpty && data['pages'] is List && data['pages'].isNotEmpty) {
-        final p0 = (data['pages'] as List).first;
+      final pages = data['pages'];
+      if (cid.isEmpty && pages is List && pages.isNotEmpty) {
+        final p0 = pages.first;
         final page = _strMap(p0);
         if (page != null) cid = (page['cid'] ?? '').toString();
       }

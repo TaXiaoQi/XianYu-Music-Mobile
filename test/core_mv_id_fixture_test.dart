@@ -50,8 +50,12 @@ void main() {
           // musicfree/anime 合并下回填 rawData 的 mv/mvVid/mvId/vid 四键，
           // 其他键不动——此向量属已知分叉，断言命中键确在 rawData 内。
           final raw = song['rawData'];
-          expect(raw, isA<Map>(), reason: '$song');
-          expect((raw as Map).keys, contains(wantKey), reason: '$song');
+          expect(raw, isA<Map<String, dynamic>>(), reason: '$song');
+          expect(
+            (raw as Map<String, dynamic>).keys,
+            contains(wantKey),
+            reason: '$song',
+          );
           continue;
         }
         expect(hit?.key, wantKey, reason: 'key $song');

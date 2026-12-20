@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/application_logger.dart';
+import '../core/json_safe.dart';
 import '../core/library_platform.dart' show hostPlatformId;
 import '../core/settings.dart';
 import '../device/device_info.dart' show fetchDeviceInfo;

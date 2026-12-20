@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/application_logger.dart';
+import '../core/json_safe.dart';
 
 class PluginSubscription {
   final String id;
@@ -47,10 +48,8 @@ class PluginSubscriptionsNotifier
       final prefs = await SharedPreferences.getInstance();
       final raw = prefs.getString(_key);
       if (raw == null || raw.isEmpty) return;
-      final list = jsonDecode(raw) as List;
-      state = list
-          .whereType<Map>()
-          .map((e) => PluginSubscription.fromJson(e.cast<String, dynamic>()))
+      state = jsonMapList(jsonDecode(raw))
+          .map(PluginSubscription.fromJson)
           .where((s) => s.url.isNotEmpty)
           .toList();
     } catch (e) {

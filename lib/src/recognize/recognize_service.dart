@@ -37,7 +37,7 @@ class RecognizeService {
   final AudioRecorder _recorder = AudioRecorder();
   bool _cancelled = false;
   Timer? _timer;
-  StreamSubscription? _sub;
+  StreamSubscription<List<int>>? _sub;
   Completer<void>? _recordWaiter;
 
   Future<List<RecognizeMatch>> recordAndRecognize({

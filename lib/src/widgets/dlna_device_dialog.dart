@@ -90,7 +90,7 @@ class _DlnaDeviceDialogState extends ConsumerState<_DlnaDeviceDialog> {
     } catch (e) {
       showXianYuToastByOverlay(
         overlay,
-        tr('连接「{name}」失败', {'name': dev['friendly_name'] ?? ''}),
+        tr('连接「{name}」失败', {'name': dev['friendly_name']?.toString() ?? ''}),
       );
     } finally {
       if (mounted) setState(() => _connectingUdn = null);

@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../src/core/db_path.dart';
 import '../../src/core/app_colors.dart';
+import '../../src/core/json_safe.dart';
 import '../../src/widgets/app_toast.dart';
 import '../../src/widgets/glass_appbar.dart';
 import '../../src/library/library_provider.dart';
@@ -78,10 +79,7 @@ class _BatchRenamePageState extends ConsumerState<BatchRenamePage> {
         'remove_source_prefix': _removeSourcePrefix,
       });
       final json = await previewRename(rootPath: folder, configJson: config);
-      final list = (jsonDecode(json) as List)
-          .whereType<Map>()
-          .map((m) => Map<String, dynamic>.from(m.cast<String, dynamic>()))
-          .toList();
+      final list = jsonMapList(jsonDecode(json));
       if (!mounted) return;
       setState(() {
         _previews = list;

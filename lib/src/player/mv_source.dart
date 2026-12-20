@@ -90,14 +90,7 @@ class MvSource {
 
     final rawQualities = j['availableVideoQualities'];
     final qualities = rawQualities is List
-        ? rawQualities
-              .whereType<Map>()
-              .map(
-                (e) => MvQuality.fromJson(
-                  e.map((k, v) => MapEntry(k.toString(), v)),
-                ),
-              )
-              .toList()
+        ? jsonMapList(rawQualities).map(MvQuality.fromJson).toList()
         : <MvQuality>[];
 
     final rawBackups = j['backupUrls'];

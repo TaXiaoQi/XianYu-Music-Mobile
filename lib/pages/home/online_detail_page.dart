@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../src/core/json_safe.dart';
 import '../../src/favorites/favorites_provider.dart';
 import '../../src/core/app_colors.dart';
 import '../../src/core/application_logger.dart';
@@ -317,9 +318,7 @@ class _OnlineDetailPageState extends ConsumerState<OnlineDetailPage>
                 );
             final list = jsonDecode(json);
             if (list is List) {
-              results = list
-                  .whereType<Map>()
-                  .map((e) => e.cast<String, dynamic>())
+              results = jsonMapList(list)
                   .where(
                     (m) => (m['songmid'] ?? m['song_id'] ?? '')
                         .toString()

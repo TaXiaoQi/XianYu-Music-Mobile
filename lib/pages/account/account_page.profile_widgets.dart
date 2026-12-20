@@ -79,7 +79,7 @@ class _ProfileHeaderCard extends ConsumerWidget {
   });
 
   final AuthUser user;
-  final Function(BuildContext, String, String) onCopy;
+  final void Function(BuildContext, String, String) onCopy;
   final bool avatarUploading;
   final VoidCallback? onAvatarTap;
   final VoidCallback? onNicknameTap;
