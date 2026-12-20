@@ -4,14 +4,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/settings.dart';
-import '../theme/page_wallpaper.dart' show pageWallpaperActiveProvider, themeWallpaperAnyProvider;
+import '../theme/page_wallpaper.dart'
+    show pageWallpaperActiveProvider, themeWallpaperAnyProvider;
 import '../theme/theme_tint.dart';
 import 'blur_budget.dart';
 import 'squircle.dart';
 
 FrostedGlassLevel frostedGlassLevelSetting(WidgetRef ref) => ref.watch(
-    settingsProvider.select((s) => s.valueOrNull?.frostedGlassLevel ??
-        FrostedGlassLevel.medium));
+  settingsProvider.select(
+    (s) => s.valueOrNull?.frostedGlassLevel ?? FrostedGlassLevel.medium,
+  ),
+);
 
 /// 壁纸模式玻璃观感开关：全局用户壁纸或主题包页面壁纸任一生效。
 /// 页面作用域内（RoutePageBackdrop/PageWallpaperScope 之下）按页精确
@@ -40,14 +43,19 @@ bool wallpaperGlassActive(WidgetRef ref) =>
 /// 绘制等玻璃管线配套技术）只在该状态下启用；实底与纯壁纸色块直接
 /// 渲染，无 backdrop 采样，无需任何保底
 bool glassMaterialActive(WidgetRef ref) {
-  if (ref.watch(settingsProvider.select(
-      (s) => performancePriority(s.valueOrNull ?? const AppSettings())))) {
+  if (ref.watch(
+    settingsProvider.select(
+      (s) => performancePriority(s.valueOrNull ?? const AppSettings()),
+    ),
+  )) {
     return false;
   }
-  return ref.watch(settingsProvider.select(
-          (s) => s.valueOrNull?.frostedGlass ?? false)) ||
-      ref.watch(settingsProvider.select(
-          (s) => s.valueOrNull?.liquidGlass ?? false));
+  return ref.watch(
+        settingsProvider.select((s) => s.valueOrNull?.frostedGlass ?? false),
+      ) ||
+      ref.watch(
+        settingsProvider.select((s) => s.valueOrNull?.liquidGlass ?? false),
+      );
 }
 
 /// 材质隐藏期间的最低透明度保底档：液态 shader 整层停绘后重显首帧
@@ -56,24 +64,26 @@ bool glassMaterialActive(WidgetRef ref) {
 /// Opacity saveLayer 内首帧重采样闪白（pop 方向闪白的修复）
 double glassHiddenOpacityFloor(WidgetRef ref) {
   if (!glassMaterialActive(ref)) return 0.0;
-  return ref.watch(settingsProvider.select(
-          (s) => s.valueOrNull?.liquidGlass ?? false))
+  return ref.watch(
+        settingsProvider.select((s) => s.valueOrNull?.liquidGlass ?? false),
+      )
       ? 0.01
       : 0.0;
 }
 
 Color wallpaperBlockFill(BuildContext context, WidgetRef ref) {
-  final cb =
-      ref.watch(settingsProvider.select((s) => s.valueOrNull?.customBackground));
+  final cb = ref.watch(
+    settingsProvider.select((s) => s.valueOrNull?.customBackground),
+  );
   final alpha = ((cb?.widgetAlpha ?? 30).clamp(0, 90)) / 100.0;
   if (alpha <= 0) return const Color(0x00000000);
   // 深色主题恒深色块（壁纸模式深色适配）：暗色字体（dark）是为浅色壁纸
   // 配浅色 UI 而设，深色主题下仍翻白块会整片发白与主题脱节；仅浅色
   // 主题按文字模式选底色（亮字体配深块，暗字体/默认配白块）
-  final darkish = Theme.of(context).brightness == Brightness.light &&
+  final darkish =
+      Theme.of(context).brightness == Brightness.light &&
       cb?.textMode != WallpaperTextColor.light;
-  final base =
-      darkish ? const Color(0xFFFFFFFF) : const Color(0xFF202020);
+  final base = darkish ? const Color(0xFFFFFFFF) : const Color(0xFF202020);
   return base.withValues(alpha: alpha);
 }
 
@@ -96,12 +106,12 @@ List<BoxShadow> navFloatShadows(BuildContext context, WidgetRef ref) {
 double wallpaperGlassSigma(BuildContext context) => 0.0;
 
 double frostedBlurScaleOf(FrostedGlassLevel l) => switch (l) {
-      // 档位整体上移一档（0.18 观感偏淡砍除）：原中 0.28→轻、原重
-      // 0.4→中（新默认档）；新重档 0.6 为初版中档值，仅手动重档启用
-      FrostedGlassLevel.strongest => 0.6,
-      FrostedGlassLevel.medium => 0.4,
-      FrostedGlassLevel.light => 0.28,
-    };
+  // 档位整体上移一档（0.18 观感偏淡砍除）：原中 0.28→轻、原重
+  // 0.4→中（新默认档）；新重档 0.6 为初版中档值，仅手动重档启用
+  FrostedGlassLevel.strongest => 0.6,
+  FrostedGlassLevel.medium => 0.4,
+  FrostedGlassLevel.light => 0.28,
+};
 
 /// 壁纸模式下导航类表面的基础 sigma，实际值随毛玻璃档位缩放
 const double kNavSurfaceBlurSigma = 26.0;
@@ -177,19 +187,19 @@ class SystemNavGlassPad extends ConsumerWidget {
 /// Fill 在 shell 库内，由调用方传入）+ 导航面档位 sigma；液态档（毛玻璃
 /// 关）=液态底栏同款 tint，垫体由调用方换用 XianyuGlass 呈现折射
 (Color fill, bool liquid) systemNavStripGlassStyle(
-    BuildContext context, WidgetRef ref, Color frostedFill) {
+  BuildContext context,
+  WidgetRef ref,
+  Color frostedFill,
+) {
   final frostedOn = ref.watch(
-      settingsProvider.select((s) => s.valueOrNull?.frostedGlass ?? false));
+    settingsProvider.select((s) => s.valueOrNull?.frostedGlass ?? false),
+  );
   if (frostedOn) return (frostedFill, false);
   return (
     themeTint(
       ref,
       'nav.bar',
-      xianyuSurfaceTint(
-        context,
-        ref,
-        liquidGlassQualitySetting(ref),
-      ),
+      xianyuSurfaceTint(context, ref, liquidGlassQualitySetting(ref)),
     ),
     true,
   );
@@ -209,8 +219,9 @@ Widget frostedCardSurface({
 }) {
   final isDark = Theme.of(context).brightness == Brightness.dark;
   final wallpaper = wallpaperGlassActive(ref);
-  final frostedOn = ref.watch(settingsProvider.select(
-      (s) => s.valueOrNull?.frostedGlass ?? false));
+  final frostedOn = ref.watch(
+    settingsProvider.select((s) => s.valueOrNull?.frostedGlass ?? false),
+  );
   final wallpaperTransparent = wallpaper && !frostedOn;
   // 毛玻璃关恢复实底兜底(回归修复):非壁纸时白0.34+弱blur 读作透底;
   // 壁纸模式不 solid,恒走组件色块滑条(避免毛玻璃关时短路组件底色)
@@ -223,11 +234,10 @@ Widget frostedCardSurface({
       // 壁纸模式恒走组件色块（含毛玻璃开）：此前毛玻璃开时用非壁纸的
       // frostedFill（白 0.06/0.34），浅色壁纸被 blur 后叠白 tint 整卡
       // 发白，且与 mini 条/底栏/顶栏（恒色块）口径不一致
-      : (wallpaper
-          ? wallpaperGlassFill(context, ref)
-          : frostedFill);
-  final fill =
-      themeSlot == null ? baseFill : themeTint(ref, themeSlot, baseFill);
+      : (wallpaper ? wallpaperGlassFill(context, ref) : frostedFill);
+  final fill = themeSlot == null
+      ? baseFill
+      : themeTint(ref, themeSlot, baseFill);
   final border = solid
       ? BorderSide.none
       : BorderSide(
@@ -240,10 +250,7 @@ Widget frostedCardSurface({
   final surface = Container(
     decoration: ShapeDecoration(
       color: fill,
-      shape: SquircleBorder(
-        radius: radius,
-        side: border,
-      ),
+      shape: SquircleBorder(radius: radius, side: border),
     ),
     child: child,
   );
@@ -280,8 +287,8 @@ Widget frostedCardSurface({
 
 Color contrastSearchColor(BuildContext context) =>
     Theme.of(context).brightness == Brightness.dark
-        ? const Color(0xE62A2A2E)
-        : const Color(0xF0FFFFFF);
+    ? const Color(0xE62A2A2E)
+    : const Color(0xF0FFFFFF);
 
 Color searchBoxFill(BuildContext context, WidgetRef ref) {
   final Color base;
@@ -297,20 +304,22 @@ Color searchBoxFill(BuildContext context, WidgetRef ref) {
 }
 
 LiquidGlassQuality liquidGlassQualitySetting(WidgetRef ref) => ref.watch(
-    settingsProvider.select((s) => s.valueOrNull?.liquidGlassQuality ??
-        LiquidGlassQuality.medium));
+  settingsProvider.select(
+    (s) => s.valueOrNull?.liquidGlassQuality ?? LiquidGlassQuality.medium,
+  ),
+);
 
 double xianyuRefractOf(LiquidGlassQuality q) => switch (q) {
-      LiquidGlassQuality.low => 24.0,
-      LiquidGlassQuality.medium => 24.0,
-      LiquidGlassQuality.high => 24.0,
-    };
+  LiquidGlassQuality.low => 24.0,
+  LiquidGlassQuality.medium => 24.0,
+  LiquidGlassQuality.high => 24.0,
+};
 
 double xianyuChromaOf(LiquidGlassQuality q) => switch (q) {
-      LiquidGlassQuality.low => 0.0,
-      LiquidGlassQuality.medium => 0.0,
-      LiquidGlassQuality.high => 0.0,
-    };
+  LiquidGlassQuality.low => 0.0,
+  LiquidGlassQuality.medium => 0.0,
+  LiquidGlassQuality.high => 0.0,
+};
 
 Color xianyuGlassTint(bool isDark, LiquidGlassQuality quality) {
   // 深色玻璃底=白 ~9%（iOS 取证：tab bar fill 29 vs 背景 10 ≈ 白 8%，
@@ -325,69 +334,71 @@ Color xianyuGlassTint(bool isDark, LiquidGlassQuality quality) {
       : Color.fromARGB((a * 255).round(), 0xFF, 0xFF, 0xFF);
 }
 
-Color xianyuSurfaceTint(BuildContext context, WidgetRef ref,
-        LiquidGlassQuality quality) =>
-    wallpaperGlassActive(ref)
-        // 壁纸模式组件色块：跟随设置的组件色块强度（widgetAlpha）与文字
-        // 模式底色，与其他壁纸组件口径一致；此前误用导航面固定强度，
-        // 导致组件色块设置在液态组件上无效（恒为满强度）
-        ? wallpaperGlassFill(context, ref)
-        : xianyuGlassTint(
-            Theme.of(context).brightness == Brightness.dark, quality);
+Color xianyuSurfaceTint(
+  BuildContext context,
+  WidgetRef ref,
+  LiquidGlassQuality quality,
+) => wallpaperGlassActive(ref)
+    // 壁纸模式组件色块：跟随设置的组件色块强度（widgetAlpha）与文字
+    // 模式底色，与其他壁纸组件口径一致；此前误用导航面固定强度，
+    // 导致组件色块设置在液态组件上无效（恒为满强度）
+    ? wallpaperGlassFill(context, ref)
+    : xianyuGlassTint(Theme.of(context).brightness == Brightness.dark, quality);
 
 double xianyuSpecularOf(LiquidGlassQuality q) => switch (q) {
-      LiquidGlassQuality.low => 0.20,
-      LiquidGlassQuality.medium => 0.29,
-      LiquidGlassQuality.high => 0.38,
-    };
+  LiquidGlassQuality.low => 0.20,
+  LiquidGlassQuality.medium => 0.29,
+  LiquidGlassQuality.high => 0.38,
+};
 
 double xianyuBackdropBlurOf(LiquidGlassQuality q) => switch (q) {
-      // 液态独立低模糊，不对齐毛玻璃导航面基准：对齐后最低档 4.48 观感
-      // 仍糊成一团（真机实测），液态观感由「轻模糊 + 边缘折射」构成，
-      // 模糊只负责柔化透底（Xianyu 中档 backdropBlurRadius 仅 4px 的
-      // 等效量级），加重会埋掉折射细节
-      LiquidGlassQuality.low => 1.5,
-      LiquidGlassQuality.medium => 2.1,
-      LiquidGlassQuality.high => 2.75,
-    };
+  // 液态独立低模糊，不对齐毛玻璃导航面基准：对齐后最低档 4.48 观感
+  // 仍糊成一团（真机实测），液态观感由「轻模糊 + 边缘折射」构成，
+  // 模糊只负责柔化透底（Xianyu 中档 backdropBlurRadius 仅 4px 的
+  // 等效量级），加重会埋掉折射细节
+  LiquidGlassQuality.low => 1.5,
+  LiquidGlassQuality.medium => 2.1,
+  LiquidGlassQuality.high => 2.75,
+};
 
 double xianyuEdgeOf(LiquidGlassQuality q) => switch (q) {
-      LiquidGlassQuality.low => 24.0,
-      LiquidGlassQuality.medium => 24.0,
-      LiquidGlassQuality.high => 24.0,
-    };
+  LiquidGlassQuality.low => 24.0,
+  LiquidGlassQuality.medium => 24.0,
+  LiquidGlassQuality.high => 24.0,
+};
 
 double xianyuSaturationOf(LiquidGlassQuality q) => switch (q) {
-      LiquidGlassQuality.low => 1.5,
-      LiquidGlassQuality.medium => 1.5,
-      LiquidGlassQuality.high => 1.5,
-    };
+  LiquidGlassQuality.low => 1.5,
+  LiquidGlassQuality.medium => 1.5,
+  LiquidGlassQuality.high => 1.5,
+};
 
 double xianyuIndicatorLensBoostOf(LiquidGlassQuality q) => switch (q) {
-      LiquidGlassQuality.low => 1.35,
-      LiquidGlassQuality.medium => 1.18,
-      LiquidGlassQuality.high => 1.0,
-    };
+  LiquidGlassQuality.low => 1.35,
+  LiquidGlassQuality.medium => 1.18,
+  LiquidGlassQuality.high => 1.0,
+};
 
 double xianyuIndicatorEdgeBoostOf(LiquidGlassQuality q) => switch (q) {
-      LiquidGlassQuality.low => 1.40,
-      LiquidGlassQuality.medium => 1.20,
-      LiquidGlassQuality.high => 1.0,
-    };
+  LiquidGlassQuality.low => 1.40,
+  LiquidGlassQuality.medium => 1.20,
+  LiquidGlassQuality.high => 1.0,
+};
 
 double xianyuIndicatorChromaOf(LiquidGlassQuality q) => switch (q) {
-      LiquidGlassQuality.low => 0.0,
-      LiquidGlassQuality.medium => 0.25,
-      LiquidGlassQuality.high => 0.5,
-    };
+  LiquidGlassQuality.low => 0.0,
+  LiquidGlassQuality.medium => 0.25,
+  LiquidGlassQuality.high => 0.5,
+};
 
 bool glassShouldUseSolid(WidgetRef ref, {required bool lowPerf}) {
   if (lowPerf) return true;
   // 壁纸模式下转场还原首帧的采样黑闪由 XianyuGlass 的预烘焙图续展
   // （_startTransitionResume）兜住，不再用实底热身切换材质（暗色下
   // 实底本身读作「黑一下再出玻璃」）
-  return !(ref.watch(settingsProvider.select(
-          (s) => s.valueOrNull?.frostedGlass)) ??
+  return !(ref.watch(
+        settingsProvider.select((s) => s.valueOrNull?.frostedGlass),
+      ) ??
       false);
 }
 
@@ -422,7 +433,9 @@ ImageFilter _composeCheapBlur(double sigma, int downscale) {
     outer: ImageFilter.matrix(Matrix4.diagonal3Values(d, d, 1).storage),
     inner: ImageFilter.compose(
       outer: ImageFilter.blur(sigmaX: sigma / d, sigmaY: sigma / d),
-      inner: ImageFilter.matrix(Matrix4.diagonal3Values(1 / d, 1 / d, 1).storage),
+      inner: ImageFilter.matrix(
+        Matrix4.diagonal3Values(1 / d, 1 / d, 1).storage,
+      ),
     ),
   );
 }
@@ -438,10 +451,12 @@ Widget pseudoLiquidSurface({
 }) {
   final isDark = Theme.of(context).brightness == Brightness.dark;
   final wallpaper = wallpaperGlassActive(ref);
-  final frostedOn = ref.watch(settingsProvider.select(
-      (s) => s.valueOrNull?.frostedGlass ?? false));
+  final frostedOn = ref.watch(
+    settingsProvider.select((s) => s.valueOrNull?.frostedGlass ?? false),
+  );
   final wallTransparent = wallpaper && !frostedOn;
-  final navSurface = surfaceType == BlurSurfaceType.header ||
+  final navSurface =
+      surfaceType == BlurSurfaceType.header ||
       surfaceType == BlurSurfaceType.bottomBar;
   final wallpaperNav = wallpaper && navSurface;
   // 毛玻璃关恢复实底兜底(回归修复):白0.34+弱blur 在浅色页面上读作透底;
@@ -453,32 +468,40 @@ Widget pseudoLiquidSurface({
       // 壁纸模式恒走组件色块（含毛玻璃开），同 frostedCardSurface：
       // 浅色壁纸 blur 后叠非壁纸白 tint 会整片发白
       : (wallpaper
-          ? wallpaperGlassFill(context, ref)
-          : (isDark
-              ? Colors.white.withValues(alpha: 0.06)
-              : Colors.white.withValues(alpha: 0.34)));
+            ? wallpaperGlassFill(context, ref)
+            : (isDark
+                  ? Colors.white.withValues(alpha: 0.06)
+                  : Colors.white.withValues(alpha: 0.34)));
   final borderColor = isDark
       ? Colors.white.withValues(alpha: 0.18)
       : Colors.white.withValues(alpha: 0.5);
-  final fill = (budget == null || solid || wallpaper) ? bg : surfaceFillWithBudget(bg, budget);
+  final fill = (budget == null || solid || wallpaper)
+      ? bg
+      : surfaceFillWithBudget(bg, budget);
   final scale = frostedScale ?? frostedBlurScaleOf(FrostedGlassLevel.light);
   // 性能优先档：壁纸毛玻璃导航面此前绕过 lowPerf 口径（唯一漏网），
   // 顶/底栏仍全 sigma backdrop 采样——性能档契约本就是重特效退色块，
   // 补齐判定（标准/自动档不进此分支，观感零变化）
-  final lowPerf = ref.watch(settingsProvider.select(
-      (s) => performancePriority(s.valueOrNull ?? const AppSettings())));
+  final lowPerf = ref.watch(
+    settingsProvider.select(
+      (s) => performancePriority(s.valueOrNull ?? const AppSettings()),
+    ),
+  );
   // 转场期间路由内容已由 RouteStaticSnapshot 冻结为快照，
   // 玻璃保持全量模糊即可呈现「最后一帧」的静止观感
   final sigma = lowPerf
       ? 0.0
       : wallpaperNav
-          ? navSurfaceBlurSigma(ref)
-          : wallTransparent
-              ? wallpaperGlassSigma(context)
-              : (budget == null
-                  ? 8.0 * scale
-                  : surfaceBlurSigma(
-                      base: 8 * scale, budget: budget, type: surfaceType));
+      ? navSurfaceBlurSigma(ref)
+      : wallTransparent
+      ? wallpaperGlassSigma(context)
+      : (budget == null
+            ? 8.0 * scale
+            : surfaceBlurSigma(
+                base: 8 * scale,
+                budget: budget,
+                type: surfaceType,
+              ));
   final surface = Container(
     decoration: BoxDecoration(
       color: fill,
@@ -503,4 +526,3 @@ Widget pseudoLiquidSurface({
     ),
   );
 }
-

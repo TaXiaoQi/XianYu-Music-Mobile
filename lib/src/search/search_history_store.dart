@@ -49,8 +49,7 @@ class SearchHistoryNotifier extends StateNotifier<List<String>> {
 
   Future<void> remove(String query) {
     _queue = _queue.then((_) async {
-      state = await _store.saveAll(
-          state.where((e) => e != query).toList());
+      state = await _store.saveAll(state.where((e) => e != query).toList());
     });
     return _queue;
   }
@@ -65,5 +64,5 @@ class SearchHistoryNotifier extends StateNotifier<List<String>> {
 
 final searchHistoryProvider =
     StateNotifierProvider<SearchHistoryNotifier, List<String>>(
-  (ref) => SearchHistoryNotifier(),
-);
+      (ref) => SearchHistoryNotifier(),
+    );

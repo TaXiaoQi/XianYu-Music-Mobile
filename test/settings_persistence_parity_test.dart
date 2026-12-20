@@ -31,28 +31,29 @@ void main() {
       expect(f.existsSync(), isTrue, reason: '找不到待审计文件 $path');
       final src = f.readAsStringSync();
       loaded.addAll(
-        RegExp(r"\.get(?:String|Bool|Int|Double|StringList)\(\s*'(\w+)'")
-            .allMatches(src)
-            .map((m) => m.group(1)!),
+        RegExp(
+          r"\.get(?:String|Bool|Int|Double|StringList)\(\s*'(\w+)'",
+        ).allMatches(src).map((m) => m.group(1)!),
       );
     }
     for (final path in _saveFiles) {
       final src = File(path).readAsStringSync();
       saved.addAll(
-        RegExp(r"prefs\.set(?:String|Bool|Int|Double|StringList)\(\s*'(\w+)'")
-            .allMatches(src)
-            .map((m) => m.group(1)!),
+        RegExp(
+          r"prefs\.set(?:String|Bool|Int|Double|StringList)\(\s*'(\w+)'",
+        ).allMatches(src).map((m) => m.group(1)!),
       );
     }
     final kvSrc = File(_kvMirrorFile).readAsStringSync();
     kvMirrored.addAll(
-      RegExp(r"'(\w+)':\s*jsonEncode\(")
-          .allMatches(kvSrc)
-          .map((m) => m.group(1)!),
+      RegExp(
+        r"'(\w+)':\s*jsonEncode\(",
+      ).allMatches(kvSrc).map((m) => m.group(1)!),
     );
 
-    final missingSaves =
-        loaded.difference(saved).difference(_readOnlyAllowlist);
+    final missingSaves = loaded
+        .difference(saved)
+        .difference(_readOnlyAllowlist);
     final deadSaves = saved.difference(loaded).difference(_readOnlyAllowlist);
     final kvMissing = saved.difference(kvMirrored);
     final kvExtra = kvMirrored.difference(saved);
@@ -60,25 +61,29 @@ void main() {
     expect(
       missingSaves,
       isEmpty,
-      reason: '以下设置键在加载侧存在但 persist() 未落盘（重启即回默认）：'
+      reason:
+          '以下设置键在加载侧存在但 persist() 未落盘（重启即回默认）：'
           '${missingSaves.toList()..sort()}',
     );
     expect(
       deadSaves,
       isEmpty,
-      reason: '以下键在 persist() 落盘但加载侧从不读取（僵尸键）：'
+      reason:
+          '以下键在 persist() 落盘但加载侧从不读取（僵尸键）：'
           '${deadSaves.toList()..sort()}',
     );
     expect(
       kvMissing,
       isEmpty,
-      reason: 'persist() 有此键但统一后端 kv 镜像缺失（重跑 '
+      reason:
+          'persist() 有此键但统一后端 kv 镜像缺失（重跑 '
           'tool/gen_settings_kv.py）：${kvMissing.toList()..sort()}',
     );
     expect(
       kvExtra,
       isEmpty,
-      reason: '统一后端 kv 镜像存在 persist() 没有的键（重跑 '
+      reason:
+          '统一后端 kv 镜像存在 persist() 没有的键（重跑 '
           'tool/gen_settings_kv.py）：${kvExtra.toList()..sort()}',
     );
   });

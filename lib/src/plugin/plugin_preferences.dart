@@ -17,24 +17,27 @@ class PluginPreferences {
   static const _cloudSourcesKey = 'plugin_cloud_sources';
 
   static Future<bool> getAutoUpdateOnStartup() async =>
-      (await SharedPreferences.getInstance())
-          .getBool(_autoUpdateKey) ??
-      false;
+      (await SharedPreferences.getInstance()).getBool(_autoUpdateKey) ?? false;
 
   static Future<void> setAutoUpdateOnStartup(bool value) async =>
       (await SharedPreferences.getInstance()).setBool(_autoUpdateKey, value);
 
   static Future<bool> getSkipUpdateCheck(String pluginId) async =>
-      (await SharedPreferences.getInstance())
-          .getBool('$_skipUpdatePrefix$pluginId') ??
+      (await SharedPreferences.getInstance()).getBool(
+        '$_skipUpdatePrefix$pluginId',
+      ) ??
       false;
 
   static Future<void> setSkipUpdateCheck(String pluginId, bool value) async =>
-      (await SharedPreferences.getInstance()).setBool('$_skipUpdatePrefix$pluginId', value);
+      (await SharedPreferences.getInstance()).setBool(
+        '$_skipUpdatePrefix$pluginId',
+        value,
+      );
 
   static Future<Map<String, CloudSourcePref>> getCloudSources() async {
-    final raw =
-        (await SharedPreferences.getInstance()).getString(_cloudSourcesKey);
+    final raw = (await SharedPreferences.getInstance()).getString(
+      _cloudSourcesKey,
+    );
     if (raw == null || raw.isEmpty) return const {};
     try {
       final decoded = jsonDecode(raw);
@@ -72,7 +75,9 @@ class PluginPreferences {
       for (final e in next.entries)
         e.key: {'enabled': e.value.enabled, 'sortIndex': e.value.sortIndex},
     });
-    await (await SharedPreferences.getInstance())
-        .setString(_cloudSourcesKey, encoded);
+    await (await SharedPreferences.getInstance()).setString(
+      _cloudSourcesKey,
+      encoded,
+    );
   }
 }

@@ -36,11 +36,10 @@ class _DownloadMovePageState extends ConsumerState<DownloadMovePage> {
   bool _busy = false;
   bool _keepOriginal = false;
 
-  List<DownloadHistoryEntry> _available(List<DownloadHistoryEntry> history) =>
-      [
-        for (final e in history)
-          if (File(e.filePath).existsSync()) e,
-      ];
+  List<DownloadHistoryEntry> _available(List<DownloadHistoryEntry> history) => [
+    for (final e in history)
+      if (File(e.filePath).existsSync()) e,
+  ];
 
   @override
   Widget build(BuildContext context) {
@@ -62,17 +61,19 @@ class _DownloadMovePageState extends ConsumerState<DownloadMovePage> {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.folder_copy_outlined,
-                              size: 48,
-                              color:
-                                  scheme.onSurface.withValues(alpha: 0.25)),
+                          Icon(
+                            Icons.folder_copy_outlined,
+                            size: 48,
+                            color: scheme.onSurface.withValues(alpha: 0.25),
+                          ),
                           const SizedBox(height: 12),
                           Text(
                             tr('暂无可移动的歌曲\n先在搜索结果或播放页下载音乐'),
                             textAlign: TextAlign.center,
                             style: TextStyle(
-                                fontSize: 14,
-                                color: scheme.onSurfaceVariant),
+                              fontSize: 14,
+                              color: scheme.onSurfaceVariant,
+                            ),
                           ),
                         ],
                       ),
@@ -99,15 +100,14 @@ class _DownloadMovePageState extends ConsumerState<DownloadMovePage> {
                         onPressed: _busy
                             ? null
                             : () => setState(() {
-                                  if (allSelected) {
-                                    _selected.clear();
-                                  } else {
-                                    _selected
-                                      ..clear()
-                                      ..addAll(
-                                          entries.map((e) => e.songPath));
-                                  }
-                                }),
+                                if (allSelected) {
+                                  _selected.clear();
+                                } else {
+                                  _selected
+                                    ..clear()
+                                    ..addAll(entries.map((e) => e.songPath));
+                                }
+                              }),
                         child: Text(allSelected ? tr('全不选') : tr('全选')),
                       ),
                     ),
@@ -128,14 +128,19 @@ class _DownloadMovePageState extends ConsumerState<DownloadMovePage> {
   }
 
   Widget _entryTile(
-      BuildContext context, DownloadHistoryEntry e, ColorScheme scheme) {
+    BuildContext context,
+    DownloadHistoryEntry e,
+    ColorScheme scheme,
+  ) {
     final selected = _selected.contains(e.songPath);
     final tile = InkWell(
       onTap: _busy
           ? null
           : () => setState(() {
-                selected ? _selected.remove(e.songPath) : _selected.add(e.songPath);
-              }),
+              selected
+                  ? _selected.remove(e.songPath)
+                  : _selected.add(e.songPath);
+            }),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
         child: Row(
@@ -145,10 +150,10 @@ class _DownloadMovePageState extends ConsumerState<DownloadMovePage> {
               onChanged: _busy
                   ? null
                   : (v) => setState(() {
-                        v == true
-                            ? _selected.add(e.songPath)
-                            : _selected.remove(e.songPath);
-                      }),
+                      v == true
+                          ? _selected.add(e.songPath)
+                          : _selected.remove(e.songPath);
+                    }),
             ),
             CoverImage(
               songPath: e.filePath,
@@ -162,18 +167,24 @@ class _DownloadMovePageState extends ConsumerState<DownloadMovePage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(e.title ?? e.fileName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                          fontSize: 15, fontWeight: FontWeight.w600)),
+                  Text(
+                    e.title ?? e.fileName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                   const SizedBox(height: 2),
                   Text(
                     '${e.artist ?? ''}${e.artist?.isNotEmpty == true ? ' · ' : ''}${e.quality}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                        fontSize: 12, color: scheme.onSurfaceVariant),
+                      fontSize: 12,
+                      color: scheme.onSurfaceVariant,
+                    ),
                   ),
                 ],
               ),
@@ -192,7 +203,8 @@ class _DownloadMovePageState extends ConsumerState<DownloadMovePage> {
       decoration: BoxDecoration(
         color: scheme.surfaceContainerHighest.withValues(alpha: 0.96),
         border: Border(
-            top: BorderSide(color: scheme.outlineVariant, width: 0.5)),
+          top: BorderSide(color: scheme.outlineVariant, width: 0.5),
+        ),
       ),
       child: SafeArea(
         top: false,
@@ -204,7 +216,9 @@ class _DownloadMovePageState extends ConsumerState<DownloadMovePage> {
                 child: Text(
                   n == 0 ? tr('选择要移动的歌曲') : tr('已选 {n} 首', {'n': n}),
                   style: TextStyle(
-                      fontSize: 13, color: scheme.onSurfaceVariant),
+                    fontSize: 13,
+                    color: scheme.onSurfaceVariant,
+                  ),
                 ),
               ),
               PressableScale(
@@ -215,8 +229,7 @@ class _DownloadMovePageState extends ConsumerState<DownloadMovePage> {
                       ? const SizedBox(
                           width: 16,
                           height: 16,
-                          child:
-                              CircularProgressIndicator(strokeWidth: 2),
+                          child: CircularProgressIndicator(strokeWidth: 2),
                         )
                       : const Icon(Icons.drive_file_move, size: 18),
                   label: Text(tr('移动到文件夹')),
@@ -231,9 +244,9 @@ class _DownloadMovePageState extends ConsumerState<DownloadMovePage> {
 
   Future<void> _moveSelected() async {
     final state = ref.read(downloadProvider);
-    final entries = _available(state.history)
-        .where((e) => _selected.contains(e.songPath))
-        .toList();
+    final entries = _available(
+      state.history,
+    ).where((e) => _selected.contains(e.songPath)).toList();
     if (entries.isEmpty) return;
 
     bool keep = _keepOriginal;
@@ -273,8 +286,9 @@ class _DownloadMovePageState extends ConsumerState<DownloadMovePage> {
                   child: Text(
                     tr('移动后原文件删除，歌曲将从曲库移除'),
                     style: TextStyle(
-                        fontSize: 12,
-                        color: Theme.of(context).colorScheme.error),
+                      fontSize: 12,
+                      color: Theme.of(context).colorScheme.error,
+                    ),
                   ),
                 ),
             ],
@@ -303,7 +317,10 @@ class _DownloadMovePageState extends ConsumerState<DownloadMovePage> {
     setState(() => _busy = true);
 
     try {
-      AppLog.debug('move', '批量移动开始: ${entries.length} 个文件 keepOriginal=$_keepOriginal');
+      AppLog.debug(
+        'move',
+        '批量移动开始: ${entries.length} 个文件 keepOriginal=$_keepOriginal',
+      );
       final uri = await OhosFolderChannel.pickFolder();
       if (uri == null) {
         AppLog.debug('move', 'pickFolder 取消或失败');
@@ -317,9 +334,11 @@ class _DownloadMovePageState extends ConsumerState<DownloadMovePage> {
         paths: [for (final e in entries) e.filePath],
       );
       if (!mounted) return;
-      AppLog.debug('move',
-          'exportFiles: exported=${result.exported} skipped=${result.skipped.length} '
-          'failed=${result.failed.length}${result.failed.isEmpty ? '' : ' 列表=${result.failed.take(5)}'}');
+      AppLog.debug(
+        'move',
+        'exportFiles: exported=${result.exported} skipped=${result.skipped.length} '
+            'failed=${result.failed.length}${result.failed.isEmpty ? '' : ' 列表=${result.failed.take(5)}'}',
+      );
 
       final exportedCount = result.exported;
       String msg;
@@ -329,7 +348,9 @@ class _DownloadMovePageState extends ConsumerState<DownloadMovePage> {
       }
 
       if (!keep) {
-        final okPaths = result.succeededOf([for (final e in entries) e.filePath]);
+        final okPaths = result.succeededOf([
+          for (final e in entries) e.filePath,
+        ]);
         final notifier = ref.read(downloadProvider.notifier);
         var moved = 0;
         final delFailed = <String>[];
@@ -345,7 +366,10 @@ class _DownloadMovePageState extends ConsumerState<DownloadMovePage> {
           }
         }
         if (delFailed.isNotEmpty) {
-          AppLog.warn('move', '删除原件失败 ${delFailed.length} 个: ${delFailed.take(5)}');
+          AppLog.warn(
+            'move',
+            '删除原件失败 ${delFailed.length} 个: ${delFailed.take(5)}',
+          );
         }
         AppLog.debug('move', '移动完成: 导出 ${result.exported}，删除原件 $moved');
         // 曲库条目由扫描 diff 自动清除（文件已消失）

@@ -123,15 +123,15 @@ class DownloadHistoryEntry {
   });
 
   Map<String, dynamic> toJson() => {
-        'songPath': songPath,
-        'filePath': filePath,
-        'fileName': fileName,
-        'quality': quality,
-        'downloadedAt': downloadedAt,
-        if (title != null) 'title': title,
-        if (artist != null) 'artist': artist,
-        if (durationMs > 0) 'durationMs': durationMs,
-      };
+    'songPath': songPath,
+    'filePath': filePath,
+    'fileName': fileName,
+    'quality': quality,
+    'downloadedAt': downloadedAt,
+    if (title != null) 'title': title,
+    if (artist != null) 'artist': artist,
+    if (durationMs > 0) 'durationMs': durationMs,
+  };
 
   factory DownloadHistoryEntry.fromJson(Map<String, dynamic> j) =>
       DownloadHistoryEntry(
@@ -146,11 +146,11 @@ class DownloadHistoryEntry {
       );
 
   QueueItem toQueueItem() => QueueItem(
-        path: filePath,
-        title: title ?? fileName,
-        artist: artist ?? '',
-        album: '',
-      );
+    path: filePath,
+    title: title ?? fileName,
+    artist: artist ?? '',
+    album: '',
+  );
 }
 
 class DownloadState {
@@ -201,11 +201,14 @@ class DownloadManager extends StateNotifier<DownloadState> {
       final dataDir = await _ref.read(appDataDirProvider.future);
       final json = await readDownloadHistory(dataDir: dataDir);
       final map = jsonDecode(json) as Map<String, dynamic>;
-      final history = map.values
-          .whereType<Map>()
-          .map((e) => DownloadHistoryEntry.fromJson(e.cast<String, dynamic>()))
-          .toList()
-        ..sort((a, b) => b.downloadedAt.compareTo(a.downloadedAt));
+      final history =
+          map.values
+              .whereType<Map>()
+              .map(
+                (e) => DownloadHistoryEntry.fromJson(e.cast<String, dynamic>()),
+              )
+              .toList()
+            ..sort((a, b) => b.downloadedAt.compareTo(a.downloadedAt));
       state = state.copyWith(history: history, loading: false);
     } catch (_) {
       state = state.copyWith(loading: false);
@@ -271,8 +274,7 @@ class DownloadManager extends StateNotifier<DownloadState> {
         return destPath;
       } catch (e) {
         lastError = e;
-        ApplicationLogManager.instance
-            .warn('下载', 'MV 直链下载失败，尝试备用链：$e');
+        ApplicationLogManager.instance.warn('下载', 'MV 直链下载失败，尝试备用链：$e');
       }
     }
     throw lastError ?? StateError(tr('MV 下载失败'));
@@ -288,8 +290,7 @@ class DownloadManager extends StateNotifier<DownloadState> {
       final status = await Permission.manageExternalStorage.status;
       if (!context.mounted) return false;
       if (!status.isGranted) {
-        showXianYuToast(
-            context, tr('未授予所有文件访问权限，将尝试兼容模式写入'));
+        showXianYuToast(context, tr('未授予所有文件访问权限，将尝试兼容模式写入'));
       }
     }
     return true;
@@ -298,18 +299,18 @@ class DownloadManager extends StateNotifier<DownloadState> {
   Future<void> download(QueueItem item, {String? quality}) async {
     if (!item.isOnline) return;
     if (!hasCustomDownloadDir) return;
-    if (state.tasks.any((t) =>
-        t.songPath == item.path &&
-        (t.status == DownloadStatus.waiting ||
-            t.status == DownloadStatus.downloading))) {
+    if (state.tasks.any(
+      (t) =>
+          t.songPath == item.path &&
+          (t.status == DownloadStatus.waiting ||
+              t.status == DownloadStatus.downloading),
+    )) {
       return;
     }
 
     final settings = _ref.read(settingsProvider).valueOrNull;
-    final q = quality ??
-        settings?.downloadQuality ??
-        item.onlineQuality ??
-        '320k';
+    final q =
+        quality ?? settings?.downloadQuality ?? item.onlineQuality ?? '320k';
 
     final task = DownloadTask(
       songPath: item.path,
@@ -326,7 +327,8 @@ class DownloadManager extends StateNotifier<DownloadState> {
       startedAt: DateTime.now().millisecondsSinceEpoch,
     );
     state = state.copyWith(
-        tasks: [task, ...state.tasks.where((t) => t.songPath != item.path)]);
+      tasks: [task, ...state.tasks.where((t) => t.songPath != item.path)],
+    );
     _pending.add(task);
     _drain();
   }
@@ -337,10 +339,12 @@ class DownloadManager extends StateNotifier<DownloadState> {
   Future<void> downloadCloud(QueueItem item) async {
     if (!item.path.startsWith('cloud://')) return;
     if (!hasCustomDownloadDir) return;
-    if (state.tasks.any((t) =>
-        t.songPath == item.path &&
-        (t.status == DownloadStatus.waiting ||
-            t.status == DownloadStatus.downloading))) {
+    if (state.tasks.any(
+      (t) =>
+          t.songPath == item.path &&
+          (t.status == DownloadStatus.waiting ||
+              t.status == DownloadStatus.downloading),
+    )) {
       return;
     }
     final ctx = CloudPlayContext.tryParse(item.cloudInfoJson);
@@ -361,7 +365,8 @@ class DownloadManager extends StateNotifier<DownloadState> {
       startedAt: DateTime.now().millisecondsSinceEpoch,
     );
     state = state.copyWith(
-        tasks: [task, ...state.tasks.where((t) => t.songPath != item.path)]);
+      tasks: [task, ...state.tasks.where((t) => t.songPath != item.path)],
+    );
     _pending.add(task);
     _drain();
   }
@@ -376,14 +381,18 @@ class DownloadManager extends StateNotifier<DownloadState> {
     final provider = cloudProviderById(ctx.provider);
     if (provider == null) throw StateError(tr('该网盘暂未支持'));
 
-    final cached =
-        await DirectLinkCache.instance.get(item.path, provider.directLinkTtl);
+    final cached = await DirectLinkCache.instance.get(
+      item.path,
+      provider.directLinkTtl,
+    );
     if (cached != null) return cached;
 
     var cred = ctx.accountId == '_' || ctx.accountId.isEmpty
         ? null
-        : await CloudCredentialsStore.instance
-            .credFor(provider.id, ctx.accountId);
+        : await CloudCredentialsStore.instance.credFor(
+            provider.id,
+            ctx.accountId,
+          );
     cred ??= await CloudCredentialsStore.instance.soleCredFor(provider.id);
     final fromShare = ctx.share != null && ctx.share!.directPlayable;
     if (cred == null && !fromShare) {
@@ -391,7 +400,10 @@ class DownloadManager extends StateNotifier<DownloadState> {
     }
     final link = fromShare
         ? await provider.getShareDirectLink(cred, ctx.share!, ctx.file)
-        : await provider.getDirectLink(cred ?? const <String, String>{}, ctx.file);
+        : await provider.getDirectLink(
+            cred ?? const <String, String>{},
+            ctx.file,
+          );
     DirectLinkCache.instance.put(item.path, link);
     return link;
   }
@@ -399,7 +411,9 @@ class DownloadManager extends StateNotifier<DownloadState> {
   /// 网盘歌曲实际下载：直链 + headers 复用 rust 流式下载与 MediaStore 回退；
   /// 无在线音源元数据，跳过歌词/封面/元数据收尾（网盘文件自带内嵌标签）。
   Future<(String, String)> _performCloudDownload(
-      DownloadTask task, AppSettings? settings) async {
+    DownloadTask task,
+    AppSettings? settings,
+  ) async {
     final item = QueueItem(
       path: task.songPath,
       title: task.title,
@@ -444,12 +458,16 @@ class DownloadManager extends StateNotifier<DownloadState> {
         headersJson: headersJson,
       );
       if (fallback == null) {
-        ApplicationLogManager.instance
-            .error('下载', 'MediaStore 回退也失败：目录 $dir 不可用');
+        ApplicationLogManager.instance.error(
+          '下载',
+          'MediaStore 回退也失败：目录 $dir 不可用',
+        );
         throw StateError(tr('下载目录不可用，请重新选择'));
       }
-      ApplicationLogManager.instance
-          .warn('下载', '已回退写入：$fallback（目标目录 ${p.basename(dir)}）');
+      ApplicationLogManager.instance.warn(
+        '下载',
+        '已回退写入：$fallback（目标目录 ${p.basename(dir)}）',
+      );
       _updateTask(task.songPath, progressPercent: 95);
       return (fallback, 'source');
     }
@@ -465,12 +483,15 @@ class DownloadManager extends StateNotifier<DownloadState> {
       );
     } catch (e) {
       final msg = e.toString();
-      final directWriteFailure = msg.contains('创建目标文件失败') ||
+      final directWriteFailure =
+          msg.contains('创建目标文件失败') ||
           msg.contains('写入文件失败') ||
           msg.contains('创建下载目录失败');
       if (!directWriteFailure) rethrow;
       ApplicationLogManager.instance.warn(
-          '下载', '直写 $destPath 失败，回退 MediaStore 兼容模式：$msg');
+        '下载',
+        '直写 $destPath 失败，回退 MediaStore 兼容模式：$msg',
+      );
       final fallback = await _mediaStoreFallback(
         url: link.url,
         dir: dir,
@@ -481,12 +502,13 @@ class DownloadManager extends StateNotifier<DownloadState> {
         headersJson: headersJson,
       );
       if (fallback == null) {
-        ApplicationLogManager.instance
-            .error('下载', 'MediaStore 回退也失败：$msg');
+        ApplicationLogManager.instance.error('下载', 'MediaStore 回退也失败：$msg');
         rethrow;
       }
-      ApplicationLogManager.instance
-          .warn('下载', '已回退写入：$fallback（目标目录 ${p.basename(dir)}）');
+      ApplicationLogManager.instance.warn(
+        '下载',
+        '已回退写入：$fallback（目标目录 ${p.basename(dir)}）',
+      );
       finalPath = fallback;
     }
 
@@ -494,8 +516,13 @@ class DownloadManager extends StateNotifier<DownloadState> {
     // 已有标签（含封面/歌词）的原文件保持原样
     if (finalPath == destPath) {
       _updateTask(task.songPath, progressPercent: 85);
-      await _finalizeExtras(item, finalPath, const {}, settings,
-          onlyIfMissing: true);
+      await _finalizeExtras(
+        item,
+        finalPath,
+        const {},
+        settings,
+        onlyIfMissing: true,
+      );
     }
 
     _updateTask(task.songPath, progressPercent: 95);
@@ -504,10 +531,11 @@ class DownloadManager extends StateNotifier<DownloadState> {
   }
 
   Future<bool> isAlreadyDownloaded(String songPath) async {
-    final matched = state.history
-        .where((h) => h.songPath == songPath && h.filePath.isNotEmpty)
-        .toList()
-      ..sort((a, b) => b.downloadedAt.compareTo(a.downloadedAt));
+    final matched =
+        state.history
+            .where((h) => h.songPath == songPath && h.filePath.isNotEmpty)
+            .toList()
+          ..sort((a, b) => b.downloadedAt.compareTo(a.downloadedAt));
     for (final h in matched) {
       try {
         if (await File(h.filePath).exists()) return true;
@@ -523,10 +551,11 @@ class DownloadManager extends StateNotifier<DownloadState> {
   /// 未下载的歌零磁盘 IO（先内存匹配再验文件）。
   Future<String?> localFileFor(String songPath) async {
     if (songPath.isEmpty) return null;
-    final matched = state.history
-        .where((h) => h.songPath == songPath && h.filePath.isNotEmpty)
-        .toList()
-      ..sort((a, b) => b.downloadedAt.compareTo(a.downloadedAt));
+    final matched =
+        state.history
+            .where((h) => h.songPath == songPath && h.filePath.isNotEmpty)
+            .toList()
+          ..sort((a, b) => b.downloadedAt.compareTo(a.downloadedAt));
     for (final h in matched) {
       try {
         final f = File(h.filePath);
@@ -552,16 +581,20 @@ class DownloadManager extends StateNotifier<DownloadState> {
     final normTitle = _normForMatch(title);
     if (normTitle.isEmpty) return null;
     final normArtist = _normForMatch(artist ?? '');
-    final candidates = state.history
-        .where((h) =>
-            h.filePath.isNotEmpty &&
-            h.songPath != excludeSongPath &&
-            _normForMatch(h.title ?? h.fileName) == normTitle)
-        .toList()
-      ..sort((a, b) => b.downloadedAt.compareTo(a.downloadedAt));
+    final candidates =
+        state.history
+            .where(
+              (h) =>
+                  h.filePath.isNotEmpty &&
+                  h.songPath != excludeSongPath &&
+                  _normForMatch(h.title ?? h.fileName) == normTitle,
+            )
+            .toList()
+          ..sort((a, b) => b.downloadedAt.compareTo(a.downloadedAt));
     for (final h in candidates) {
       final hArtist = _normForMatch(h.artist ?? '');
-      final artistOk = normArtist.isEmpty ||
+      final artistOk =
+          normArtist.isEmpty ||
           hArtist.isEmpty ||
           hArtist == normArtist ||
           hArtist.contains(normArtist) ||
@@ -599,7 +632,11 @@ class DownloadManager extends StateNotifier<DownloadState> {
 
   Future<void> _execute(DownloadTask task) async {
     try {
-      _updateTask(task.songPath, status: DownloadStatus.downloading, progressPercent: 15);
+      _updateTask(
+        task.songPath,
+        status: DownloadStatus.downloading,
+        progressPercent: 15,
+      );
       final settings = _ref.read(settingsProvider).valueOrNull;
       final (filePath, usedQuality) = task.songPath.startsWith('cloud://')
           ? await _performCloudDownload(task, settings)
@@ -615,14 +652,20 @@ class DownloadManager extends StateNotifier<DownloadState> {
         durationMs: task.durationMs,
       );
       await _recordHistory(entry);
-      _updateTask(task.songPath, status: DownloadStatus.done, filePath: filePath, progressPercent: 100);
+      _updateTask(
+        task.songPath,
+        status: DownloadStatus.done,
+        filePath: filePath,
+        progressPercent: 100,
+      );
     } catch (e) {
       _updateTask(
-          task.songPath,
-          status: DownloadStatus.failed,
-          error: e is PluginEngineException
-              ? e.message
-              : tr('下载失败：{e}', {'e': e.toString()}));
+        task.songPath,
+        status: DownloadStatus.failed,
+        error: e is PluginEngineException
+            ? e.message
+            : tr('下载失败：{e}', {'e': e.toString()}),
+      );
     } finally {
       _active--;
       _drain();
@@ -630,7 +673,9 @@ class DownloadManager extends StateNotifier<DownloadState> {
   }
 
   Future<(String, String)> _performDownload(
-      DownloadTask task, AppSettings? settings) async {
+    DownloadTask task,
+    AppSettings? settings,
+  ) async {
     final item = QueueItem(
       path: task.songPath,
       title: task.title,
@@ -657,17 +702,20 @@ class DownloadManager extends StateNotifier<DownloadState> {
     // 单候选 20s + 整曲 90s 硬上限，与播放链路 8s 超时同一套防御。
     final resolveDeadline = DateTime.now().add(const Duration(seconds: 90));
     for (final q in _qualityCandidates(
-        task.quality, settings?.downloadQualityFallbackBehavior ?? 'lower')) {
+      task.quality,
+      settings?.downloadQualityFallbackBehavior ?? 'lower',
+    )) {
       if (DateTime.now().isAfter(resolveDeadline)) {
         AppLog.warn('download', '直链解析超预算（90s）提前终止: ${task.title}');
         break;
       }
       ResolvedMediaUrl? tried;
       try {
-        tried = await (parsed.containsKey('pluginId')
-                ? _resolvePluginUrl(parsed, q)
-                : _resolveLxUrl(songJson, q))
-            .timeout(const Duration(seconds: 20));
+        tried =
+            await (parsed.containsKey('pluginId')
+                    ? _resolvePluginUrl(parsed, q)
+                    : _resolveLxUrl(songJson, q))
+                .timeout(const Duration(seconds: 20));
       } on TimeoutException {
         AppLog.warn('download', '直链解析单候选超时（20s）跳过 $q: ${task.title}');
         continue;
@@ -728,12 +776,16 @@ class DownloadManager extends StateNotifier<DownloadState> {
         cek: cek,
       );
       if (fallback == null) {
-        ApplicationLogManager.instance
-            .error('下载', 'MediaStore 回退也失败：目录 $dir 不可用');
+        ApplicationLogManager.instance.error(
+          '下载',
+          'MediaStore 回退也失败：目录 $dir 不可用',
+        );
         throw StateError(tr('下载目录不可用，请重新选择'));
       }
-      ApplicationLogManager.instance
-          .warn('下载', '已回退写入：$fallback（目标目录 ${p.basename(dir)}）');
+      ApplicationLogManager.instance.warn(
+        '下载',
+        '已回退写入：$fallback（目标目录 ${p.basename(dir)}）',
+      );
       _updateTask(task.songPath, progressPercent: 95);
       return (fallback, usedQuality);
     }
@@ -751,12 +803,15 @@ class DownloadManager extends StateNotifier<DownloadState> {
       );
     } catch (e) {
       final msg = e.toString();
-      final directWriteFailure = msg.contains('创建目标文件失败') ||
+      final directWriteFailure =
+          msg.contains('创建目标文件失败') ||
           msg.contains('写入文件失败') ||
           msg.contains('创建下载目录失败');
       if (!directWriteFailure) rethrow;
       ApplicationLogManager.instance.warn(
-          '下载', '直写 $destPath 失败，回退 MediaStore 兼容模式：$msg');
+        '下载',
+        '直写 $destPath 失败，回退 MediaStore 兼容模式：$msg',
+      );
       final fallback = await _mediaStoreFallback(
         url: url,
         dir: dir,
@@ -769,12 +824,13 @@ class DownloadManager extends StateNotifier<DownloadState> {
         cek: cek,
       );
       if (fallback == null) {
-        ApplicationLogManager.instance
-            .error('下载', 'MediaStore 回退也失败：$msg');
+        ApplicationLogManager.instance.error('下载', 'MediaStore 回退也失败：$msg');
         rethrow;
       }
-      ApplicationLogManager.instance
-          .warn('下载', '已回退写入：$fallback（目标目录 ${p.basename(dir)}）');
+      ApplicationLogManager.instance.warn(
+        '下载',
+        '已回退写入：$fallback（目标目录 ${p.basename(dir)}）',
+      );
       finalPath = fallback;
     }
 
@@ -822,8 +878,10 @@ class DownloadManager extends StateNotifier<DownloadState> {
     } catch (e) {
       final msg = e.toString();
       if (!msg.contains('创建下载目录失败')) rethrow;
-      ApplicationLogManager.instance
-          .warn('下载', '解析直写路径失败，回退 MediaStore 兼容模式：$msg');
+      ApplicationLogManager.instance.warn(
+        '下载',
+        '解析直写路径失败，回退 MediaStore 兼容模式：$msg',
+      );
       final cache = await getTemporaryDirectory();
       final destPath = await resolveDownloadFullPath(
         directory: cache.path,
@@ -857,8 +915,10 @@ class DownloadManager extends StateNotifier<DownloadState> {
     try {
       final cache = await getTemporaryDirectory();
       final ext = p.extension(destPath);
-      final tempPath = p.join(cache.path,
-          'dl_fallback_${DateTime.now().microsecondsSinceEpoch}$ext');
+      final tempPath = p.join(
+        cache.path,
+        'dl_fallback_${DateTime.now().microsecondsSinceEpoch}$ext',
+      );
       await downloadOnlineSong(
         url: url,
         destPath: tempPath,
@@ -870,8 +930,13 @@ class DownloadManager extends StateNotifier<DownloadState> {
       final saveLyricsFile = settings?.downloadLyrics ?? true;
       // 收尾项由 _finalizeExtras 内部按开关统一判断；
       // 网盘任务仅缺标题才补写（防覆盖原文件标签）
-      await _finalizeExtras(item, tempPath, parsed, settings,
-          onlyIfMissing: item.path.startsWith('cloud://'));
+      await _finalizeExtras(
+        item,
+        tempPath,
+        parsed,
+        settings,
+        onlyIfMissing: item.path.startsWith('cloud://'),
+      );
 
       final relativePath = _mediaRelativePath(dir);
       final finalPath = await MediaStoreWriter.writeFromPath(
@@ -888,8 +953,7 @@ class DownloadManager extends StateNotifier<DownloadState> {
       if (saveLyricsFile && await tempLyrics.exists()) {
         await MediaStoreWriter.writeFromPath(
           relativePath: 'Download/弦予',
-          displayName:
-              '${p.basenameWithoutExtension(destPath)}.$fmt',
+          displayName: '${p.basenameWithoutExtension(destPath)}.$fmt',
           mime: 'application/octet-stream',
           srcPath: tempLyrics.path,
         );
@@ -909,7 +973,9 @@ class DownloadManager extends StateNotifier<DownloadState> {
 
   static String _mediaRelativePath(String dir) {
     final norm = dir.replaceAll('\\', '/');
-    final m = RegExp(r'/storage/[^/]+/(Music|Download)(/.*)?$').firstMatch(norm);
+    final m = RegExp(
+      r'/storage/[^/]+/(Music|Download)(/.*)?$',
+    ).firstMatch(norm);
     if (m != null) {
       final sub = (m.group(2) ?? '').replaceAll(RegExp(r'^/+|/+$'), '');
       return sub.isEmpty ? '${m.group(1)}/弦予' : '${m.group(1)}/$sub';
@@ -944,9 +1010,12 @@ class DownloadManager extends StateNotifier<DownloadState> {
   }
 
   Future<void> _finalizeExtras(
-      QueueItem item, String filePath, Map<String, dynamic> parsed,
-      AppSettings? settings,
-      {bool onlyIfMissing = false}) async {
+    QueueItem item,
+    String filePath,
+    Map<String, dynamic> parsed,
+    AppSettings? settings, {
+    bool onlyIfMissing = false,
+  }) async {
     try {
       final embedMetadata = settings?.embedDownloadMetadata ?? true;
       final embedLyrics = settings?.embedDownloadLyrics ?? false;
@@ -967,13 +1036,18 @@ class DownloadManager extends StateNotifier<DownloadState> {
         if (parsed.containsKey('pluginId')) {
           lyricsText = await _fetchPluginLyric(parsed, wordByWord: wordByWord);
           // 插件不支持 lyric action 时回退原生歌词抓取（与播放链路兜底同源）
-          lyricsText ??= await _fetchNativeLyricsForDownload(item,
-              wordByWord: wordByWord);
+          lyricsText ??= await _fetchNativeLyricsForDownload(
+            item,
+            wordByWord: wordByWord,
+          );
         } else {
           final source = item.source ?? parsed['source'] ?? '';
           if (source.isNotEmpty) {
-            lyricsText = await _fetchLxLyric(source, item.onlineInfoJson ?? '',
-                wordByWord: wordByWord);
+            lyricsText = await _fetchLxLyric(
+              source,
+              item.onlineInfoJson ?? '',
+              wordByWord: wordByWord,
+            );
           }
         }
         lyricsText ??= '';
@@ -982,7 +1056,10 @@ class DownloadManager extends StateNotifier<DownloadState> {
       final dot = filePath.lastIndexOf('.');
       final base = dot == -1 ? filePath : filePath.substring(0, dot);
       final lyricsFormat = settings?.downloadLyricsFormat ?? 'lrc';
-      final convertedLyrics = _convertLyricsFormat(lyricsText ?? '', lyricsFormat);
+      final convertedLyrics = _convertLyricsFormat(
+        lyricsText ?? '',
+        lyricsFormat,
+      );
       // 封面仅在内存中用于嵌入，不单独写 .cover 文件。
       // 嵌入用高清升级 URL（与通知封面同一套规则），原 URL 留作回退。
       String? coverUrl;
@@ -995,10 +1072,9 @@ class DownloadManager extends StateNotifier<DownloadState> {
       }
       final request = jsonEncode({
         // 独立歌词文件仅在该开关开启时落盘，否则传 null（对齐桌面端口径）
-        'lyricsText':
-            (saveLyricsFile && convertedLyrics.isNotEmpty)
-                ? convertedLyrics
-                : null,
+        'lyricsText': (saveLyricsFile && convertedLyrics.isNotEmpty)
+            ? convertedLyrics
+            : null,
         'lyricsPath': saveLyricsFile ? '$base.$lyricsFormat' : null,
         'coverUrl': coverUrl,
         'coverFallbackUrl': coverFallbackUrl,
@@ -1027,13 +1103,14 @@ class DownloadManager extends StateNotifier<DownloadState> {
         } else if (onlyIfMissing) {
           // 网盘防覆盖模式：meta=false 即文件已有内嵌标题，属预期结果
           AppLog.info(
-              'download',
-              metaDone
-                  ? '网盘文件缺内嵌标题，已补写'
-                  : '网盘文件已有内嵌标签，保持原样');
+            'download',
+            metaDone ? '网盘文件缺内嵌标题，已补写' : '网盘文件已有内嵌标签，保持原样',
+          );
         } else if (embedMetadata) {
-          AppLog.info('download',
-              '收尾完成 lyrics=${res['lyrics_saved']} meta=$metaDone');
+          AppLog.info(
+            'download',
+            '收尾完成 lyrics=${res['lyrics_saved']} meta=$metaDone',
+          );
         }
       } catch (_) {
         // 结果解析失败不影响收尾本身
@@ -1044,13 +1121,26 @@ class DownloadManager extends StateNotifier<DownloadState> {
   }
 
   static const List<String> _qualityLadder = [
-    'mgg', '128k', '192k', '320k', 'flac', 'flac24bit',
-    'hires', 'vinyl', 'dolby', 'dts', 'atmos', 'atmos_plus', 'atmos_pro',
+    'mgg',
+    '128k',
+    '192k',
+    '320k',
+    'flac',
+    'flac24bit',
+    'hires',
+    'vinyl',
+    'dolby',
+    'dts',
+    'atmos',
+    'atmos_plus',
+    'atmos_pro',
     'master',
   ];
 
   static List<String> _qualityCandidates(
-      String preferred, String fallbackBehavior) {
+    String preferred,
+    String fallbackBehavior,
+  ) {
     final desc = _qualityLadder.reversed.toList();
     final i = desc.indexOf(preferred);
     if (i < 0) return [preferred, ...desc];
@@ -1061,7 +1151,10 @@ class DownloadManager extends StateNotifier<DownloadState> {
     return desc.sublist(i);
   }
 
-  Future<ResolvedMediaUrl?> _resolveLxUrl(String songJson, String quality) async {
+  Future<ResolvedMediaUrl?> _resolveLxUrl(
+    String songJson,
+    String quality,
+  ) async {
     final info = (jsonDecode(songJson) as Map).cast<String, dynamic>();
     // qs 源走原生取流（带 CENC cek），不依赖 lx 源脚本
     if (info['source'] == 'qs') {
@@ -1074,7 +1167,9 @@ class DownloadManager extends StateNotifier<DownloadState> {
   }
 
   Future<ResolvedMediaUrl?> _resolvePluginUrl(
-      Map<String, dynamic> songJson, String quality) async {
+    Map<String, dynamic> songJson,
+    String quality,
+  ) async {
     final pluginId = songJson['pluginId'] as String?;
     final sourceKey = songJson['source'] as String? ?? '';
     final musicInfo = songJson['musicInfo'] as Map<String, dynamic>? ?? {};
@@ -1089,16 +1184,14 @@ class DownloadManager extends StateNotifier<DownloadState> {
       // 启用」终止整曲下载——播放链路 resolveLxUrl 本就按平台键在全部
       // 启用 lx 插件间轮转，下载回退同款：任一插件解析出直链即用。
       // 此前 10 首批量下载只成 1 首，即快照失效歌全在此处抛错跳过
-      AppLog.warn(
-          'download', '入库插件快照失效 pluginId=$pluginId，回退全插件解析');
+      AppLog.warn('download', '入库插件快照失效 pluginId=$pluginId，回退全插件解析');
       final mapped = lxSourceKeyForPlatform(sourceKey);
       final base = <String, dynamic>{...musicInfo};
       final cands = <String>{
         if (mapped.isNotEmpty) mapped,
         lxSourceKeyForPlatform(musicInfo['source']?.toString() ?? ''),
         lxSourceKeyForPlatform(musicInfo['platform']?.toString() ?? ''),
-      }.toList()
-        ..remove('');
+      }.toList()..remove('');
       if (cands.isEmpty) cands.add(sourceKey);
       for (final cand in cands) {
         base['source'] = cand;
@@ -1109,10 +1202,9 @@ class DownloadManager extends StateNotifier<DownloadState> {
           final url = resolved?['url'] as String?;
           if (url == null || url.isEmpty) continue;
           final type = resolved?['type'];
-          final reported =
-              type is String && type.isNotEmpty
-                  ? PluginEngine.normalizeQualityKey(type)
-                  : null;
+          final reported = type is String && type.isNotEmpty
+              ? PluginEngine.normalizeQualityKey(type)
+              : null;
           return ResolvedMediaUrl(
             url: url,
             quality: reported,
@@ -1152,33 +1244,40 @@ class DownloadManager extends StateNotifier<DownloadState> {
           musicInfo['platform']?.toString() ?? '',
         ])
           lxSourceKeyForPlatform(v),
-      }.toList()
-        ..remove('');
+      }.toList()..remove('');
       if (platformCandidates.isEmpty) {
         platformCandidates = source.first.sources.toList();
       }
     }
 
     for (final cand in platformCandidates) {
-      final result =
-          await engine.getMusicUrl(source.first, cand, musicInfo, quality);
+      final result = await engine.getMusicUrl(
+        source.first,
+        cand,
+        musicInfo,
+        quality,
+      );
       final url = result?['url'] as String? ?? '';
       if (url.isEmpty || !RegExp(r'^https?://').hasMatch(url)) continue;
       final type = result?['type'];
-      final reported =
-          type is String && type.isNotEmpty
-              ? PluginEngine.normalizeQualityKey(type)
-              : null;
+      final reported = type is String && type.isNotEmpty
+          ? PluginEngine.normalizeQualityKey(type)
+          : null;
       return ResolvedMediaUrl(url: url, quality: reported);
     }
     return null;
   }
 
-  Future<String?> _fetchLxLyric(String source, String songInfoJson,
-      {required bool wordByWord}) async {
+  Future<String?> _fetchLxLyric(
+    String source,
+    String songInfoJson, {
+    required bool wordByWord,
+  }) async {
     if (songInfoJson.isEmpty) return null;
     // lx_lyric 链路固定原生实现；服务端签名配置可关闭该链路
-    if (fallbackMethodDisabled(kFallbackModuleLxLyric, 'fetchLyric')) return null;
+    if (fallbackMethodDisabled(kFallbackModuleLxLyric, 'fetchLyric')) {
+      return null;
+    }
     final raw = await fetchLyricFromSource(
       source: source,
       songInfoJson: songInfoJson,
@@ -1187,13 +1286,16 @@ class DownloadManager extends StateNotifier<DownloadState> {
     final obj = jsonDecode(raw) as Map<String, dynamic>;
     final text = wordByWord
         ? (obj['lxlyric'] ?? obj['yrc'] ?? obj['qrc'] ?? obj['lyric'])
-            as String? ?? ''
+                  as String? ??
+              ''
         : (obj['lyric'] as String?) ?? '';
     return text.isEmpty ? null : text;
   }
 
-  Future<String?> _fetchPluginLyric(Map<String, dynamic> songJson,
-      {required bool wordByWord}) async {
+  Future<String?> _fetchPluginLyric(
+    Map<String, dynamic> songJson, {
+    required bool wordByWord,
+  }) async {
     final pluginId = songJson['pluginId'] as String?;
     final sourceKey = songJson['source'] as String? ?? '';
     final musicInfo = songJson['musicInfo'] as Map<String, dynamic>? ?? {};
@@ -1208,12 +1310,13 @@ class DownloadManager extends StateNotifier<DownloadState> {
     if (lyric == null) return null;
     final text = wordByWord
         ? (lyric['lxlyric'] ??
-                lyric['yrc'] ??
-                lyric['qrc'] ??
-                lyric['eslrc'] ??
-                lyric['lyric'] ??
-                lyric['rawLrc']) as String? ??
-            ''
+                      lyric['yrc'] ??
+                      lyric['qrc'] ??
+                      lyric['eslrc'] ??
+                      lyric['lyric'] ??
+                      lyric['rawLrc'])
+                  as String? ??
+              ''
         : ((lyric['lyric'] ?? lyric['rawLrc']) as String?) ?? '';
     if (text.isEmpty || pluginLyricLooksEncrypted(text)) return null;
     return text;
@@ -1221,25 +1324,29 @@ class DownloadManager extends StateNotifier<DownloadState> {
 
   /// 插件歌词为空时的原生歌词兜底（与播放链路 fetchNativeLyricResult 同源），
   /// 返回 null 表示无可用歌词。
-  Future<String?> _fetchNativeLyricsForDownload(QueueItem item,
-      {required bool wordByWord}) async {
+  Future<String?> _fetchNativeLyricsForDownload(
+    QueueItem item, {
+    required bool wordByWord,
+  }) async {
     try {
       final repo = _ref.read(lyricsRepositoryProvider);
       final native = await repo.fetchNativeLyricResult(item);
       if (native == null) return null;
       final text = wordByWord
           ? (native['lxlyric'] ??
-                  native['yrc'] ??
-                  native['qrc'] ??
-                  native['eslrc'] ??
-                  native['lyric'] ??
-                  native['rawLrc']) ??
-              ''
+                    native['yrc'] ??
+                    native['qrc'] ??
+                    native['eslrc'] ??
+                    native['lyric'] ??
+                    native['rawLrc']) ??
+                ''
           : (native['lyric'] ?? native['rawLrc']) ?? '';
       if (text.isEmpty) return null;
       if (!pluginLyricLooksEncrypted(text)) return text;
       final decrypted = await repo.decryptEncryptedLyric(text);
-      return (decrypted != null && decrypted.trim().isNotEmpty) ? decrypted : null;
+      return (decrypted != null && decrypted.trim().isNotEmpty)
+          ? decrypted
+          : null;
     } catch (e) {
       AppLog.warn('download', '原生歌词兜底失败: $e');
       return null;
@@ -1268,7 +1375,10 @@ class DownloadManager extends StateNotifier<DownloadState> {
       map[entry.songPath] = entry.toJson();
       await writeDownloadHistory(dataDir: dataDir, content: jsonEncode(map));
       state = state.copyWith(
-        history: [entry, ...state.history.where((e) => e.songPath != entry.songPath)],
+        history: [
+          entry,
+          ...state.history.where((e) => e.songPath != entry.songPath),
+        ],
       );
     });
   }
@@ -1295,11 +1405,15 @@ class DownloadManager extends StateNotifier<DownloadState> {
   }
 
   void _syncNotificationProgress() {
-    final activeTasks = state.tasks.where((t) =>
-        t.status == DownloadStatus.downloading ||
-        t.status == DownloadStatus.waiting ||
-        t.status == DownloadStatus.done ||
-        t.status == DownloadStatus.failed).toList();
+    final activeTasks = state.tasks
+        .where(
+          (t) =>
+              t.status == DownloadStatus.downloading ||
+              t.status == DownloadStatus.waiting ||
+              t.status == DownloadStatus.done ||
+              t.status == DownloadStatus.failed,
+        )
+        .toList();
 
     if (activeTasks.isEmpty) {
       DownloadNotificationService.dismiss();
@@ -1307,10 +1421,14 @@ class DownloadManager extends StateNotifier<DownloadState> {
     }
 
     final totalCount = activeTasks.length;
-    final doneCount = activeTasks.where((t) => t.status == DownloadStatus.done).length;
+    final doneCount = activeTasks
+        .where((t) => t.status == DownloadStatus.done)
+        .length;
 
     DownloadTask currentTask;
-    final downloadingList = activeTasks.where((t) => t.status == DownloadStatus.downloading).toList();
+    final downloadingList = activeTasks
+        .where((t) => t.status == DownloadStatus.downloading)
+        .toList();
     if (downloadingList.isNotEmpty) {
       currentTask = downloadingList.first;
     } else {
@@ -1324,7 +1442,11 @@ class DownloadManager extends StateNotifier<DownloadState> {
       currentArtist: currentTask.artist,
       doneCount: doneCount,
       totalCount: totalCount,
-      progressPercent: isAllDone ? 100 : (currentTask.status == DownloadStatus.done ? 100 : currentTask.progressPercent),
+      progressPercent: isAllDone
+          ? 100
+          : (currentTask.status == DownloadStatus.done
+                ? 100
+                : currentTask.progressPercent),
       isFinished: isAllDone,
       isFailed: currentTask.status == DownloadStatus.failed,
     );
@@ -1339,7 +1461,8 @@ class DownloadManager extends StateNotifier<DownloadState> {
       }
       await writeDownloadHistory(dataDir: dataDir, content: jsonEncode(map));
       state = state.copyWith(
-          history: state.history.where((e) => e.songPath != songPath).toList());
+        history: state.history.where((e) => e.songPath != songPath).toList(),
+      );
     });
   }
 
@@ -1382,11 +1505,14 @@ class DownloadManager extends StateNotifier<DownloadState> {
 
   void clearFinishedTasks() {
     state = state.copyWith(
-        tasks: state.tasks
-            .where((t) =>
+      tasks: state.tasks
+          .where(
+            (t) =>
                 t.status == DownloadStatus.waiting ||
-                t.status == DownloadStatus.downloading)
-            .toList());
+                t.status == DownloadStatus.downloading,
+          )
+          .toList(),
+    );
     _syncNotificationProgress();
   }
 
@@ -1394,9 +1520,12 @@ class DownloadManager extends StateNotifier<DownloadState> {
   void removeTask(String songPath) {
     state = state.copyWith(
       tasks: state.tasks
-          .where((t) => !(t.songPath == songPath &&
-              t.status != DownloadStatus.waiting &&
-              t.status != DownloadStatus.downloading))
+          .where(
+            (t) =>
+                !(t.songPath == songPath &&
+                    t.status != DownloadStatus.waiting &&
+                    t.status != DownloadStatus.downloading),
+          )
           .toList(),
     );
     _syncNotificationProgress();
@@ -1408,7 +1537,8 @@ String fileNameFromPath(String filePath) {
   return parts.last.isNotEmpty ? parts.last : filePath;
 }
 
-final downloadProvider =
-    StateNotifierProvider<DownloadManager, DownloadState>((ref) {
+final downloadProvider = StateNotifierProvider<DownloadManager, DownloadState>((
+  ref,
+) {
   return DownloadManager(ref);
 });

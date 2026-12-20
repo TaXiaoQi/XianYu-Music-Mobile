@@ -31,16 +31,19 @@ class _SliderTileState extends State<_SliderTile> {
   @override
   Widget build(BuildContext context) {
     final v = (_draft ?? widget.value).clamp(widget.min, widget.max);
-    final text = widget.displayBuilder?.call(v) ??
+    final text =
+        widget.displayBuilder?.call(v) ??
         widget.display ??
         v.round().toString();
     return Row(
       children: [
         SizedBox(
           width: 72,
-          child: Text(widget.label,
-              style: const TextStyle(fontSize: 13),
-              overflow: TextOverflow.ellipsis),
+          child: Text(
+            widget.label,
+            style: const TextStyle(fontSize: 13),
+            overflow: TextOverflow.ellipsis,
+          ),
         ),
         Expanded(
           child: Slider(
@@ -112,8 +115,10 @@ class _EqBandState extends State<_EqBand> {
               ),
             ),
           ),
-          Text(widget.freqLabel,
-              style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant)),
+          Text(
+            widget.freqLabel,
+            style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant),
+          ),
         ],
       ),
     );

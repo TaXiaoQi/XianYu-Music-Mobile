@@ -14,8 +14,11 @@ import '../widgets/sheet_dialog.dart';
 import 'playlist_store.dart';
 
 Future<String?> resolvePlaylistSongDeleteScope(
-    BuildContext context, WidgetRef ref, ImportedPlaylist playlist,
-    {required int songCount}) async {
+  BuildContext context,
+  WidgetRef ref,
+  ImportedPlaylist playlist, {
+  required int songCount,
+}) async {
   final api = ref.read(accountApiProvider);
   final loggedIn = (api.ciyuanxiId ?? '').isNotEmpty;
   final cloudId = playlist.cloudId ?? '';
@@ -39,7 +42,9 @@ Future<String?> resolvePlaylistSongDeleteScope(
                     tr('歌单已同步到云端'),
                     textAlign: TextAlign.center,
                     style: const TextStyle(
-                        fontSize: 17, fontWeight: FontWeight.w700),
+                      fontSize: 17,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                   const SizedBox(height: 2),
                   Text(
@@ -48,34 +53,51 @@ Future<String?> resolvePlaylistSongDeleteScope(
                         : tr('请选择删除范围'),
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                        fontSize: 12.5, color: scheme.onSurfaceVariant),
+                      fontSize: 12.5,
+                      color: scheme.onSurfaceVariant,
+                    ),
                   ),
                 ],
               ),
             ),
             const Divider(height: 1),
             ListTile(
-              leading: Icon(Icons.devices_other_outlined,
-                  color: scheme.onSurfaceVariant, size: 22),
+              leading: Icon(
+                Icons.devices_other_outlined,
+                color: scheme.onSurfaceVariant,
+                size: 22,
+              ),
               title: Text(tr('删除本地（云端保留）')),
-              subtitle: Text(tr('仅删除本机，云端与其他设备保留'),
-                  style: const TextStyle(fontSize: 12)),
+              subtitle: Text(
+                tr('仅删除本机，云端与其他设备保留'),
+                style: const TextStyle(fontSize: 12),
+              ),
               onTap: () => Navigator.pop(ctx, 'local'),
             ),
             ListTile(
-              leading: Icon(Icons.delete_forever_outlined,
-                  color: scheme.error, size: 22),
+              leading: Icon(
+                Icons.delete_forever_outlined,
+                color: scheme.error,
+                size: 22,
+              ),
               title: Text(tr('删除全部')),
-              subtitle: Text(tr('本机、云端、其他设备一起删除'),
-                  style: const TextStyle(fontSize: 12)),
+              subtitle: Text(
+                tr('本机、云端、其他设备一起删除'),
+                style: const TextStyle(fontSize: 12),
+              ),
               onTap: () => Navigator.pop(ctx, 'all'),
             ),
             ListTile(
-              leading: Icon(Icons.cloud_off_outlined,
-                  color: scheme.error, size: 22),
+              leading: Icon(
+                Icons.cloud_off_outlined,
+                color: scheme.error,
+                size: 22,
+              ),
               title: Text(tr('仅保留本地')),
-              subtitle: Text(tr('云端与其他设备删除，本机保留'),
-                  style: const TextStyle(fontSize: 12)),
+              subtitle: Text(
+                tr('云端与其他设备删除，本机保留'),
+                style: const TextStyle(fontSize: 12),
+              ),
               onTap: () => Navigator.pop(ctx, 'cloud'),
             ),
           ],
@@ -83,8 +105,10 @@ Future<String?> resolvePlaylistSongDeleteScope(
       ),
     ),
   );
-  AppLog.info('playlist',
-      '[del-scope] 弹窗结果=${scope ?? '<dismissed>'} cloudId=$cloudId n=$songCount');
+  AppLog.info(
+    'playlist',
+    '[del-scope] 弹窗结果=${scope ?? '<dismissed>'} cloudId=$cloudId n=$songCount',
+  );
   return scope;
 }
 
@@ -101,8 +125,10 @@ Future<void> applyPlaylistSongDeleteScope(
     await onLocalRemove();
     return;
   }
-  AppLog.info('playlist',
-      '[del-scope] 执行 scope=$scope cloudId=$cloudId songs=${songs.length}');
+  AppLog.info(
+    'playlist',
+    '[del-scope] 执行 scope=$scope cloudId=$cloudId songs=${songs.length}',
+  );
   try {
     switch (scope) {
       case 'local':
@@ -113,11 +139,15 @@ Future<void> applyPlaylistSongDeleteScope(
         await onLocalRemove();
       case 'all':
         await PlaylistSongSyncState.addPendingDeletedSongs(
-            cloudId, songs.map((s) => s.path));
+          cloudId,
+          songs.map((s) => s.path),
+        );
         await onLocalRemove();
       default:
         await PlaylistSongSyncState.addLocalOnlySongs(
-            cloudId, songs.map((s) => s.path));
+          cloudId,
+          songs.map((s) => s.path),
+        );
         // 本地列表不变、无 UI 反馈：立即标脏触发上传，把墓碑尽快上报云端，
         // 否则要等下一次同步才生效，用户感知为"点了没反应"
         SyncTrigger.markDirty(const {SyncTrigger.playlists});
@@ -133,13 +163,14 @@ Future<void> applyPlaylistSongDeleteScope(
 }
 
 Map<String, dynamic> songToSyncPayload(ImportedSong s) => {
-      ...s.toJson(),
-      'name': s.title,
-      'duration': s.duration * 1000,
-      'syncType': s.path.startsWith('lx://') ||
-              s.path.startsWith('plugin://') ||
-              s.path.startsWith('http://') ||
-              s.path.startsWith('https://')
-          ? 'online'
-          : 'local',
-    };
+  ...s.toJson(),
+  'name': s.title,
+  'duration': s.duration * 1000,
+  'syncType':
+      s.path.startsWith('lx://') ||
+          s.path.startsWith('plugin://') ||
+          s.path.startsWith('http://') ||
+          s.path.startsWith('https://')
+      ? 'online'
+      : 'local',
+};

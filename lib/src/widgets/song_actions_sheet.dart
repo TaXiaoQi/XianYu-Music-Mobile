@@ -33,73 +33,106 @@ Future<void> showSongActionsSheet(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
-              child: Text(
-                item.title,
-                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
+            child: Text(
+              item.title,
+              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-              child: Text(
-                item.artist.isEmpty ? tr('未知歌手') : item.artist,
-                style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+            child: Text(
+              item.artist.isEmpty ? tr('未知歌手') : item.artist,
+              style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
             ),
-            PressableScale(child: ListTile(
-              leading: Icon(isFav ? Icons.favorite : Icons.favorite_border,
-                  color: scheme.primary, size: 22),
+          ),
+          PressableScale(
+            child: ListTile(
+              leading: Icon(
+                isFav ? Icons.favorite : Icons.favorite_border,
+                color: scheme.primary,
+                size: 22,
+              ),
               title: Text(isFav ? tr('取消收藏') : tr('收藏')),
               onTap: () {
                 Navigator.pop(ctx);
                 favorites.toggle(item);
               },
-            )),
-            PressableScale(child: ListTile(
-              leading: Icon(Icons.playlist_play, color: scheme.primary, size: 22),
-              title:   Text(tr('下一首播放')),
+            ),
+          ),
+          PressableScale(
+            child: ListTile(
+              leading: Icon(
+                Icons.playlist_play,
+                color: scheme.primary,
+                size: 22,
+              ),
+              title: Text(tr('下一首播放')),
               onTap: () {
                 Navigator.pop(ctx);
                 ref.read(playerProvider.notifier).playNextShare(item);
                 showXianYuToast(ctx, tr('已添加至下一首播放'));
               },
-            )),
-            PressableScale(child: ListTile(
-              leading: Icon(Icons.playlist_add, color: scheme.primary, size: 22),
-              title:   Text(tr('添加到歌单')),
+            ),
+          ),
+          PressableScale(
+            child: ListTile(
+              leading: Icon(
+                Icons.playlist_add,
+                color: scheme.primary,
+                size: 22,
+              ),
+              title: Text(tr('添加到歌单')),
               onTap: () {
                 Navigator.pop(ctx);
-                showAddToPlaylistSheet(
-                    ctx, ref, [importedSongFromQueueItem(item)]);
+                showAddToPlaylistSheet(ctx, ref, [
+                  importedSongFromQueueItem(item),
+                ]);
               },
-            )),
-            PressableScale(child: ListTile(
-              leading: Icon(Icons.share_outlined, color: scheme.primary, size: 22),
-              title:   Text(tr('分享')),
+            ),
+          ),
+          PressableScale(
+            child: ListTile(
+              leading: Icon(
+                Icons.share_outlined,
+                color: scheme.primary,
+                size: 22,
+              ),
+              title: Text(tr('分享')),
               onTap: () {
                 Navigator.pop(ctx);
                 showSongShareSheet(context, ref: ref, song: item);
               },
-            )),
-            PressableScale(child: ListTile(
-              leading: Icon(Icons.info_outline,
-                  color: scheme.onSurfaceVariant, size: 22),
-              title:   Text(tr('歌曲信息')),
+            ),
+          ),
+          PressableScale(
+            child: ListTile(
+              leading: Icon(
+                Icons.info_outline,
+                color: scheme.onSurfaceVariant,
+                size: 22,
+              ),
+              title: Text(tr('歌曲信息')),
               onTap: () {
                 Navigator.pop(ctx);
                 showSongInfoDialog(ctx, ref, item);
               },
-            )),
-            if (item.isOnline)
-              PressableScale(child: ListTile(
-                leading:
-                    Icon(Icons.download_outlined, color: scheme.primary, size: 22),
-                title:   Text(tr('下载')),
+            ),
+          ),
+          if (item.isOnline)
+            PressableScale(
+              child: ListTile(
+                leading: Icon(
+                  Icons.download_outlined,
+                  color: scheme.primary,
+                  size: 22,
+                ),
+                title: Text(tr('下载')),
                 onTap: () async {
                   final dn = ref.read(downloadProvider.notifier);
                   if (!await dn.requireDownloadDir(ctx)) {
@@ -107,8 +140,11 @@ Future<void> showSongActionsSheet(
                   }
                   if (!ctx.mounted) return;
                   final behavior =
-                      ref.read(settingsProvider).valueOrNull?.downloadBehavior ??
-                          'default';
+                      ref
+                          .read(settingsProvider)
+                          .valueOrNull
+                          ?.downloadBehavior ??
+                      'default';
                   if (behavior == 'ask') {
                     Navigator.pop(ctx);
                     final quality = await _pickDownloadQuality(context, ref);
@@ -118,8 +154,7 @@ Future<void> showSongActionsSheet(
                         .download(item, quality: quality);
                     showXianYuToast(
                       context,
-                      tr('开始下载：{title}，请留意通知查看下载进度',
-                          {'title': item.title}),
+                      tr('开始下载：{title}，请留意通知查看下载进度', {'title': item.title}),
                     );
                     return;
                   }
@@ -127,17 +162,21 @@ Future<void> showSongActionsSheet(
                   dn.download(item);
                   showXianYuToast(
                     context,
-                    tr('开始下载：{title}，请留意通知查看下载进度',
-                        {'title': item.title}),
+                    tr('开始下载：{title}，请留意通知查看下载进度', {'title': item.title}),
                   );
                 },
-              )),
-            // cloud 歌曲的 isOnline 恒为 false，与上方在线下载项条件互斥
-            if (!item.isOnline && item.path.startsWith('cloud://'))
-              PressableScale(child: ListTile(
-                leading:
-                    Icon(Icons.download_outlined, color: scheme.primary, size: 22),
-                title:   Text(tr('下载')),
+              ),
+            ),
+          // cloud 歌曲的 isOnline 恒为 false，与上方在线下载项条件互斥
+          if (!item.isOnline && item.path.startsWith('cloud://'))
+            PressableScale(
+              child: ListTile(
+                leading: Icon(
+                  Icons.download_outlined,
+                  color: scheme.primary,
+                  size: 22,
+                ),
+                title: Text(tr('下载')),
                 onTap: () async {
                   final dn = ref.read(downloadProvider.notifier);
                   if (!await dn.requireDownloadDir(ctx)) {
@@ -150,8 +189,7 @@ Future<void> showSongActionsSheet(
                     if (context.mounted) {
                       showXianYuToast(
                         context,
-                        tr('开始下载：{title}，请留意通知查看下载进度',
-                            {'title': item.title}),
+                        tr('开始下载：{title}，请留意通知查看下载进度', {'title': item.title}),
                       );
                     }
                   } catch (e) {
@@ -160,27 +198,39 @@ Future<void> showSongActionsSheet(
                     }
                   }
                 },
-              )),
-            if (onRemove != null)
-              PressableScale(child: ListTile(
-                leading: Icon(Icons.delete_outline_rounded,
-                    color: scheme.error, size: 22),
+              ),
+            ),
+          if (onRemove != null)
+            PressableScale(
+              child: ListTile(
+                leading: Icon(
+                  Icons.delete_outline_rounded,
+                  color: scheme.error,
+                  size: 22,
+                ),
                 title: Text(tr('移除'), style: TextStyle(color: scheme.error)),
                 onTap: () {
                   Navigator.pop(ctx);
                   onRemove();
                 },
-              )),
-            if (onPlay != null)
-              PressableScale(child: ListTile(
-                leading: Icon(Icons.play_arrow, color: scheme.primary, size: 22),
-                title:   Text(tr('播放')),
+              ),
+            ),
+          if (onPlay != null)
+            PressableScale(
+              child: ListTile(
+                leading: Icon(
+                  Icons.play_arrow,
+                  color: scheme.primary,
+                  size: 22,
+                ),
+                title: Text(tr('播放')),
                 onTap: () {
                   Navigator.pop(ctx);
                   onPlay();
                 },
-              )),
-            const SizedBox(height: 8),
+              ),
+            ),
+          const SizedBox(height: 8),
         ],
       ),
     ),
@@ -218,16 +268,20 @@ Future<String?> _pickDownloadQuality(BuildContext ctx, WidgetRef ref) async {
           mainAxisSize: MainAxisSize.min,
           children: [
             for (final (label, value, subtitle) in options)
-              PressableScale(child: ListTile(
-                title: Text(label),
-                subtitle: Text(subtitle),
-                trailing: value == current
-                    ? Icon(Icons.check,
-                        color: Theme.of(dialogContext).colorScheme.primary)
-                    : null,
-                selected: value == current,
-                onTap: () => Navigator.pop(dialogContext, value),
-              )),
+              PressableScale(
+                child: ListTile(
+                  title: Text(label),
+                  subtitle: Text(subtitle),
+                  trailing: value == current
+                      ? Icon(
+                          Icons.check,
+                          color: Theme.of(dialogContext).colorScheme.primary,
+                        )
+                      : null,
+                  selected: value == current,
+                  onTap: () => Navigator.pop(dialogContext, value),
+                ),
+              ),
           ],
         ),
       ),

@@ -83,7 +83,10 @@ class _SkinPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     canvas.save();
     canvas.translate(size.width / 2, size.height / 2);
-    canvas.scale((size.width / 24) * _visualScale, (size.height / 24) * _visualScale);
+    canvas.scale(
+      (size.width / 24) * _visualScale,
+      (size.height / 24) * _visualScale,
+    );
     canvas.translate(-12, -12);
     canvas.drawPath(
       _buildPath(),

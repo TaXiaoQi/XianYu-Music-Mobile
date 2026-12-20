@@ -10,17 +10,23 @@ import '../widgets/press_scale.dart';
 import '../widgets/sheet_dialog.dart';
 
 Future<bool> shouldAskFavoriteDeleteScope(
-    WidgetRef ref, List<String> paths) async {
+  WidgetRef ref,
+  List<String> paths,
+) async {
   final api = ref.read(accountApiProvider);
   final loggedIn = (api.ciyuanxiId ?? '').isNotEmpty;
   if (!loggedIn || paths.isEmpty) return false;
   final prefs = await SharedPreferences.getInstance();
-  final synced = prefs.getStringList('synced_favorites_paths') ?? const <String>[];
+  final synced =
+      prefs.getStringList('synced_favorites_paths') ?? const <String>[];
   return paths.any(synced.contains);
 }
 
 Future<String?> resolveFavoriteDeleteScope(
-    BuildContext context, WidgetRef ref, List<String> paths) async {
+  BuildContext context,
+  WidgetRef ref,
+  List<String> paths,
+) async {
   if (!await shouldAskFavoriteDeleteScope(ref, paths)) return null;
   if (!context.mounted) return null;
 
@@ -41,14 +47,18 @@ Future<String?> resolveFavoriteDeleteScope(
                     tr('收藏已同步到云端'),
                     textAlign: TextAlign.center,
                     style: const TextStyle(
-                        fontSize: 17, fontWeight: FontWeight.w700),
+                      fontSize: 17,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                   const SizedBox(height: 2),
                   Text(
                     tr('请选择删除范围'),
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                        fontSize: 12.5, color: scheme.onSurfaceVariant),
+                      fontSize: 12.5,
+                      color: scheme.onSurfaceVariant,
+                    ),
                   ),
                 ],
               ),
@@ -56,32 +66,47 @@ Future<String?> resolveFavoriteDeleteScope(
             const Divider(height: 1),
             PressableScale(
               child: ListTile(
-              leading: Icon(Icons.devices_other_outlined,
-                  color: scheme.onSurfaceVariant, size: 22),
-              title: Text(tr('删除本地（云端保留）')),
-              subtitle: Text(tr('仅删除本机，云端与其他设备保留'),
-                  style: const TextStyle(fontSize: 12)),
-              onTap: () => Navigator.pop(ctx, 'local'),
+                leading: Icon(
+                  Icons.devices_other_outlined,
+                  color: scheme.onSurfaceVariant,
+                  size: 22,
+                ),
+                title: Text(tr('删除本地（云端保留）')),
+                subtitle: Text(
+                  tr('仅删除本机，云端与其他设备保留'),
+                  style: const TextStyle(fontSize: 12),
+                ),
+                onTap: () => Navigator.pop(ctx, 'local'),
               ),
             ),
             PressableScale(
               child: ListTile(
-              leading: Icon(Icons.delete_forever_outlined,
-                  color: scheme.error, size: 22),
-              title: Text(tr('删除全部')),
-              subtitle: Text(tr('本机、云端、其他设备一起删除'),
-                  style: const TextStyle(fontSize: 12)),
-              onTap: () => Navigator.pop(ctx, 'all'),
+                leading: Icon(
+                  Icons.delete_forever_outlined,
+                  color: scheme.error,
+                  size: 22,
+                ),
+                title: Text(tr('删除全部')),
+                subtitle: Text(
+                  tr('本机、云端、其他设备一起删除'),
+                  style: const TextStyle(fontSize: 12),
+                ),
+                onTap: () => Navigator.pop(ctx, 'all'),
               ),
             ),
             PressableScale(
               child: ListTile(
-              leading: Icon(Icons.cloud_off_outlined,
-                  color: scheme.error, size: 22),
-              title: Text(tr('仅保留本地')),
-              subtitle: Text(tr('云端与其他设备删除，本机保留'),
-                  style: const TextStyle(fontSize: 12)),
-              onTap: () => Navigator.pop(ctx, 'cloud'),
+                leading: Icon(
+                  Icons.cloud_off_outlined,
+                  color: scheme.error,
+                  size: 22,
+                ),
+                title: Text(tr('仅保留本地')),
+                subtitle: Text(
+                  tr('云端与其他设备删除，本机保留'),
+                  style: const TextStyle(fontSize: 12),
+                ),
+                onTap: () => Navigator.pop(ctx, 'cloud'),
               ),
             ),
           ],
@@ -112,7 +137,10 @@ Future<void> applyFavoriteDeleteScope(
 }
 
 Future<bool> _deleteCloud(
-    BuildContext context, WidgetRef ref, List<String> paths) async {
+  BuildContext context,
+  WidgetRef ref,
+  List<String> paths,
+) async {
   try {
     await ref
         .read(accountApiProvider)

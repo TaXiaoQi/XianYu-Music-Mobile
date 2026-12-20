@@ -8,8 +8,7 @@ OverlayEntry? _currentToast;
 
 /// 提示宿主 overlay（app.dart builder 栈顶）：toast 一律插这里，
 /// 高于一切路由——弹窗/屏障/浮层打开时提示仍可见
-final GlobalKey<OverlayState> appToastOverlayKey =
-    GlobalKey<OverlayState>();
+final GlobalKey<OverlayState> appToastOverlayKey = GlobalKey<OverlayState>();
 
 OverlayState? _hostOverlay() => appToastOverlayKey.currentState;
 
@@ -19,8 +18,10 @@ void showXianYuToast(
   Duration duration = const Duration(milliseconds: 1800),
 }) {
   _showToast(
-      _hostOverlay() ?? Overlay.of(context, rootOverlay: true), message,
-      duration: duration);
+    _hostOverlay() ?? Overlay.of(context, rootOverlay: true),
+    message,
+    duration: duration,
+  );
 }
 
 void showXianYuToastByOverlay(
@@ -194,13 +195,15 @@ class _XianYuProgressToast extends StatelessWidget {
                           if (value == null) {
                             return const LinearProgressIndicator(
                               minHeight: 3,
-                              borderRadius:
-                                  BorderRadius.all(Radius.circular(1.5)),
+                              borderRadius: BorderRadius.all(
+                                Radius.circular(1.5),
+                              ),
                             );
                           }
                           return ClipRRect(
-                            borderRadius:
-                                const BorderRadius.all(Radius.circular(1.5)),
+                            borderRadius: const BorderRadius.all(
+                              Radius.circular(1.5),
+                            ),
                             child: LinearProgressIndicator(
                               value: value,
                               minHeight: 3,
@@ -226,7 +229,9 @@ class _XianYuProgressToast extends StatelessWidget {
                           onPressed: handle._requestCancel,
                           style: TextButton.styleFrom(
                             padding: const EdgeInsets.symmetric(
-                                horizontal: 14, vertical: 0),
+                              horizontal: 14,
+                              vertical: 0,
+                            ),
                             minimumSize: Size.zero,
                             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                           ),

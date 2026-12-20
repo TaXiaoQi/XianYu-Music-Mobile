@@ -214,9 +214,6 @@ class _BranchFadeInState extends State<BranchFadeIn>
 
   @override
   Widget build(BuildContext context) {
-    return FadeTransition(
-      opacity: _curved,
-      child: widget.child,
-    );
+    return FadeTransition(opacity: _curved, child: widget.child);
   }
 }

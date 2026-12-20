@@ -46,8 +46,7 @@ Future<List<AudioOutputDevice>> listOutputDevices() async {
       final list = jsonDecode(raw) as List;
       return list
           .whereType<Map>()
-          .map((e) =>
-              AudioOutputDevice.fromJson(Map<String, dynamic>.from(e)))
+          .map((e) => AudioOutputDevice.fromJson(Map<String, dynamic>.from(e)))
           .toList();
     } catch (_) {
       return const [];

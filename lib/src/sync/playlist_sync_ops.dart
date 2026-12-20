@@ -19,16 +19,20 @@ bool _isOnlineSyncPath(String path) =>
 
 /// 构建 song_hash 计算入参（分类逻辑；hash 本体在 Core，纯函数便于测试）。
 Map<String, dynamic> buildSyncSongHashEntry(ImportedSong song) => {
-      'path': _isOnlineSyncPath(song.path) && song.path.isNotEmpty ? song.path : null,
-      'name': song.title,
-      'artist': song.artist,
-    };
+  'path': _isOnlineSyncPath(song.path) && song.path.isNotEmpty
+      ? song.path
+      : null,
+  'name': song.title,
+  'artist': song.artist,
+};
 
 /// 批量计算 v2 协议 song_hash，返回与 [songs] 等长的数组。
 Future<List<String>> playlistSyncSongHashes(List<ImportedSong> songs) async {
   if (songs.isEmpty) return const [];
   final entries = songs.map(buildSyncSongHashEntry).toList();
-  final result = await rust.playlistSongHashes(entriesJson: jsonEncode(entries));
+  final result = await rust.playlistSongHashes(
+    entriesJson: jsonEncode(entries),
+  );
   return (jsonDecode(result) as List).cast<String>();
 }
 
@@ -71,6 +75,7 @@ class SyncOpsTarget {
 class SyncOpsOutcome {
   final int createdPlaylists;
   final int mergedPlaylists;
+
   /// 可见云歌曲总数（与 v1 downloadedSongs 口径一致，非净新增）
   final int addedSongs;
   final int removedSongs;
@@ -88,6 +93,7 @@ class _MetaPatch {
   final String? sourcePluginId;
   final String? sourceUrl;
   final Map<String, dynamic>? sourceRaw;
+
   /// 改名 LWW 命中时才写入：null 表示不改名
   final String? name;
   final int? renamedAt;
@@ -121,7 +127,9 @@ _MetaPatch _applyRenameLww(
   String? cloudName,
   int? cloudRenamedAt,
 ) {
-  if (cloudRenamedAt == null || cloudRenamedAt < existing.renamedAt) return meta;
+  if (cloudRenamedAt == null || cloudRenamedAt < existing.renamedAt) {
+    return meta;
+  }
   return _MetaPatch(
     cloudId: meta.cloudId,
     sourcePluginId: meta.sourcePluginId,
@@ -245,7 +253,9 @@ ImportedPlaylist _buildNewPlaylist(
 /// Core 不可用（快照未提供 / FRB 失败 / 返回异常）时回退 Dart 本地实现。
 /// 原地更新 [target].playlists，返回计数。
 Future<SyncOpsOutcome> applySyncOps(
-    List<Map<String, dynamic>> ops, SyncOpsTarget target) async {
+  List<Map<String, dynamic>> ops,
+  SyncOpsTarget target,
+) async {
   final viaCore = await _applySyncOpsViaCore(ops, target);
   if (viaCore != null) return viaCore;
   return _applySyncOpsDart(ops, target);
@@ -264,7 +274,9 @@ Future<SyncOpsOutcome> applySyncOps(
 ///   Core payload_to_song 完成，结果经 ImportedSong.fromJson 重建，未识别字段
 ///   原样丢弃（与 Dart resolveSong 展开载荷一致）。
 Future<SyncOpsOutcome?> _applySyncOpsViaCore(
-    List<Map<String, dynamic>> ops, SyncOpsTarget target) async {
+  List<Map<String, dynamic>> ops,
+  SyncOpsTarget target,
+) async {
   final library = target.librarySnapshot;
   final cloudKeep = target.cloudKeep;
   final pendingDeleted = target.pendingDeleted;
@@ -276,15 +288,10 @@ Future<SyncOpsOutcome?> _applySyncOpsViaCore(
     final state = {
       'playlists': [
         for (final p in originals)
-          {
-            ...p.toJson(),
-            'songPaths': p.songs.map((s) => s.path).toList(),
-          },
+          {...p.toJson(), 'songPaths': p.songs.map((s) => s.path).toList()},
       ],
       'library': library,
-      'cloudKeep': {
-        for (final e in cloudKeep.entries) e.key: e.value.toList(),
-      },
+      'cloudKeep': {for (final e in cloudKeep.entries) e.key: e.value.toList()},
       'pendingDeleted': {
         for (final e in pendingDeleted.entries) e.key: e.value.toList(),
       },
@@ -297,8 +304,9 @@ Future<SyncOpsOutcome?> _applySyncOpsViaCore(
     final result = jsonDecode(resultJson) as Map;
     final newState = result['newState'];
     if (newState is! Map) return null;
-    final playlistsJson =
-        ((newState['playlists'] as List?) ?? const []).whereType<Map>().toList();
+    final playlistsJson = ((newState['playlists'] as List?) ?? const [])
+        .whereType<Map>()
+        .toList();
     // Core 不重排既有歌单：前 originals.length 项一一对应原工作集，
     // 其后为 create_playlist 新建歌单（id 可能缺省/冲突，按 Dart 规则补齐）
     final rebuilt = <ImportedPlaylist>[];
@@ -347,12 +355,14 @@ ImportedPlaylist _playlistFromCoreJson(
     id: id,
     name: (j['name'] as String?) ?? existing?.name ?? '',
     songs: songs,
-    importedAt: (j['importedAt'] as num?)?.toInt() ??
+    importedAt:
+        (j['importedAt'] as num?)?.toInt() ??
         existing?.importedAt ??
         DateTime.now().millisecondsSinceEpoch,
     cloudId: (j['cloudId'] as String?) ?? existing?.cloudId,
     isCloud: j['isCloud'] == true || (existing?.isCloud ?? false),
-    sourcePluginId: (j['sourcePluginId'] as String?) ?? existing?.sourcePluginId,
+    sourcePluginId:
+        (j['sourcePluginId'] as String?) ?? existing?.sourcePluginId,
     sourceUrl: (j['sourceUrl'] as String?) ?? existing?.sourceUrl,
     sourceRaw: j['sourceRaw'] is Map
         ? (j['sourceRaw'] as Map).cast<String, dynamic>()
@@ -362,7 +372,9 @@ ImportedPlaylist _playlistFromCoreJson(
 }
 
 SyncOpsOutcome _applySyncOpsDart(
-    List<Map<String, dynamic>> ops, SyncOpsTarget target) {
+  List<Map<String, dynamic>> ops,
+  SyncOpsTarget target,
+) {
   var created = 0;
   var merged = 0;
   var added = 0;
@@ -374,17 +386,25 @@ SyncOpsOutcome _applySyncOpsDart(
         final cloudPl = _asMap(op['playlist']);
         if (cloudPl.isEmpty) break;
         final cloudId = _nonEmptyStr(cloudPl['cloudId']) ?? '';
-        final existing =
-            _findExisting(target, cloudId, _nonEmptyStr(cloudPl['id']));
+        final existing = _findExisting(
+          target,
+          cloudId,
+          _nonEmptyStr(cloudPl['id']),
+        );
         final cloudSongs = ((cloudPl['songs'] as List?) ?? const [])
             .whereType<Map>()
             .map(_asMap)
             .toList();
-        final deletedPaths = ((cloudPl['deletedSongPaths'] as List?) ?? const [])
-            .whereType<String>()
-            .toSet();
-        final visible =
-            _visibleLocalSongs(cloudSongs, cloudId, deletedPaths, target);
+        final deletedPaths =
+            ((cloudPl['deletedSongPaths'] as List?) ?? const [])
+                .whereType<String>()
+                .toSet();
+        final visible = _visibleLocalSongs(
+          cloudSongs,
+          cloudId,
+          deletedPaths,
+          target,
+        );
         if (existing != null) {
           // 跨设备重复建单防护：已匹配到本地歌单 → 走合并语义
           final meta = _applyRenameLww(
@@ -410,7 +430,9 @@ SyncOpsOutcome _applySyncOpsDart(
           merged++;
           added += visible.songs.length;
         } else {
-          target.playlists.add(_buildNewPlaylist(cloudPl, visible.songs, target));
+          target.playlists.add(
+            _buildNewPlaylist(cloudPl, visible.songs, target),
+          );
           created++;
           added += visible.songs.length;
         }
@@ -422,11 +444,13 @@ SyncOpsOutcome _applySyncOpsDart(
         if (existing == null) break;
         merged++;
         // id 兜底命中的歌单回写 cloudId（对齐 v1 按 id 合并时的行为）
-        final meta =
-            _hasCloudId(existing) ? const _MetaPatch() : _MetaPatch(cloudId: cloudId);
+        final meta = _hasCloudId(existing)
+            ? const _MetaPatch()
+            : _MetaPatch(cloudId: cloudId);
         final effCloudId = _hasCloudId(existing) ? existing.cloudId! : cloudId;
         final visible = <ImportedSong>[];
-        for (final raw in ((op['songs'] as List?) ?? const []).whereType<Map>()) {
+        for (final raw
+            in ((op['songs'] as List?) ?? const []).whereType<Map>()) {
           final payload = _asMap(raw);
           final p = payload['path'] as String?;
           if (p != null &&
@@ -443,11 +467,13 @@ SyncOpsOutcome _applySyncOpsDart(
         final cloudId = _nonEmptyStr(op['cloudId']) ?? '';
         final existing = _findExisting(target, cloudId, _nonEmptyStr(op['id']));
         if (existing == null) break;
-        final tombstones =
-            ((op['paths'] as List?) ?? const []).whereType<String>().toSet();
+        final tombstones = ((op['paths'] as List?) ?? const [])
+            .whereType<String>()
+            .toSet();
         if (tombstones.isEmpty) break;
-        final afterFilter =
-            existing.songs.where((s) => !tombstones.contains(s.path)).length;
+        final afterFilter = existing.songs
+            .where((s) => !tombstones.contains(s.path))
+            .length;
         removed += existing.songs.length - afterFilter;
         _mergeIntoExisting(
           existing,
@@ -474,13 +500,7 @@ SyncOpsOutcome _applySyncOpsDart(
           _nonEmptyStr(op['name']),
           (op['renamedAt'] as num?)?.toInt(),
         );
-        _mergeIntoExisting(
-          existing,
-          const [],
-          const {},
-          meta,
-          target,
-        );
+        _mergeIntoExisting(existing, const [], const {}, meta, target);
         break;
     }
   }

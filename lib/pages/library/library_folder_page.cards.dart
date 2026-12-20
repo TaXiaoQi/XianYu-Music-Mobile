@@ -114,8 +114,9 @@ class _FilterCard extends ConsumerWidget {
   final VoidCallback onPickSize;
 
   /// 1.0 → "1"，1.5 → "1.5"，避免界面上出现多余的 ".0"。
-  static String _formatMb(double value) =>
-      value == value.roundToDouble() ? value.toInt().toString() : value.toStringAsFixed(1);
+  static String _formatMb(double value) => value == value.roundToDouble()
+      ? value.toInt().toString()
+      : value.toStringAsFixed(1);
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

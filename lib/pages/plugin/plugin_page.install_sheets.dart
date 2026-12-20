@@ -1,10 +1,7 @@
 part of 'plugin_page.dart';
 
 class _UrlInstallSheet extends StatefulWidget {
-  const _UrlInstallSheet({
-    required this.onInstallUrl,
-    this.onCancel,
-  });
+  const _UrlInstallSheet({required this.onInstallUrl, this.onCancel});
   final Future<String?> Function(String url) onInstallUrl;
 
   /// 安装进行中用户返回/点取消时触发：终止后台导入并收起进度小黑条
@@ -58,66 +55,68 @@ class _UrlInstallSheetState extends State<_UrlInstallSheet> {
         if (didPop && _loading) widget.onCancel?.call();
       },
       child: SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-              Text(tr('在线链接安装'),
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
-            const SizedBox(height: 4),
-            Text(
-              tr('支持 LX（落雪）与 MusicFree 格式，链接可为单个插件或插件集（JSON）'),
-              style: TextStyle(fontSize: 12, color: scheme.outline),
-            ),
-            const SizedBox(height: 16),
-            TextField(
-              controller: _urlCtrl,
-              autofocus: true,
-              decoration:   InputDecoration(
-                labelText: tr('插件 URL'),
-                border: OutlineInputBorder(),
-                isDense: true,
-              ),
-              keyboardType: TextInputType.url,
-              onSubmitted: (_) => _installFromUrl(),
-            ),
-            if (_error != null) ...[
-              const SizedBox(height: 8),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
               Text(
-                _error!,
-                style: TextStyle(fontSize: 12, color: scheme.error),
+                tr('在线链接安装'),
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
               ),
-            ],
-            const SizedBox(height: 12),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                TextButton(
-                  onPressed: () {
-                    if (_loading) widget.onCancel?.call();
-                    Navigator.pop(context);
-                  },
-                  child:   Text(tr('取消')),
+              const SizedBox(height: 4),
+              Text(
+                tr('支持 LX（落雪）与 MusicFree 格式，链接可为单个插件或插件集（JSON）'),
+                style: TextStyle(fontSize: 12, color: scheme.outline),
+              ),
+              const SizedBox(height: 16),
+              TextField(
+                controller: _urlCtrl,
+                autofocus: true,
+                decoration: InputDecoration(
+                  labelText: tr('插件 URL'),
+                  border: OutlineInputBorder(),
+                  isDense: true,
                 ),
-                const SizedBox(width: 8),
-                FilledButton.icon(
-                  onPressed: _loading ? null : _installFromUrl,
-                  icon: _loading
-                      ? const SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.download, size: 18),
-                  label:   Text(tr('安装')),
+                keyboardType: TextInputType.url,
+                onSubmitted: (_) => _installFromUrl(),
+              ),
+              if (_error != null) ...[
+                const SizedBox(height: 8),
+                Text(
+                  _error!,
+                  style: TextStyle(fontSize: 12, color: scheme.error),
                 ),
               ],
-            ),
-          ],
+              const SizedBox(height: 12),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  TextButton(
+                    onPressed: () {
+                      if (_loading) widget.onCancel?.call();
+                      Navigator.pop(context);
+                    },
+                    child: Text(tr('取消')),
+                  ),
+                  const SizedBox(width: 8),
+                  FilledButton.icon(
+                    onPressed: _loading ? null : _installFromUrl,
+                    icon: _loading
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.download, size: 18),
+                    label: Text(tr('安装')),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
-      ),
       ),
     );
   }
@@ -166,13 +165,21 @@ class _InstallOption extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(title,
-                        style: const TextStyle(
-                            fontSize: 14.5, fontWeight: FontWeight.w600)),
+                    Text(
+                      title,
+                      style: const TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
                     const SizedBox(height: 2),
-                    Text(subtitle,
-                        style: TextStyle(
-                            fontSize: 12, color: scheme.onSurfaceVariant)),
+                    Text(
+                      subtitle,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
                   ],
                 ),
               ),

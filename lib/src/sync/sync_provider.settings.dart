@@ -34,8 +34,7 @@ class SettingsSyncService {
     Map<String, dynamic> cloudPayload = const {};
     Map<String, int> cloudTs = {};
     if (snap != null && snap.isNotEmpty) {
-      cloudPayload = Map<String, dynamic>.from(snap)
-        ..remove('__sectionTs__');
+      cloudPayload = Map<String, dynamic>.from(snap)..remove('__sectionTs__');
       final table = sanitizeSectionTs(snap['__sectionTs__']);
       cloudTs = {
         for (final k in kCommonSettingKeys)
@@ -83,8 +82,8 @@ class SettingsSyncService {
         _fail(tr('本地设置尚未加载完成'));
         return;
       }
-      final (cloud, cloudAt, cloudSectionTs) =
-          await _api.downloadSettingsCrossPlatform();
+      final (cloud, cloudAt, cloudSectionTs) = await _api
+          .downloadSettingsCrossPlatform();
       if (cloud == null || cloud.isEmpty) {
         // 云端无数据：全量上传并携带分节时间戳账本
         final ts = await buildFullSettingsSectionTs(local);
@@ -131,9 +130,7 @@ class SettingsSyncService {
       final localWon = <String>[];
       var mergedTs = <String, int>{};
       final r = mergeSettingsSectionLww(
-        localTs: {
-          for (final key in localMap.keys) key: localTs[key] ?? 0,
-        },
+        localTs: {for (final key in localMap.keys) key: localTs[key] ?? 0},
         cloudTs: cloudTsForCore,
         localPayload: localMap,
         cloudPayload: m,
@@ -175,10 +172,10 @@ class SettingsSyncService {
         lastSummary: uploaded && cloudWon.isNotEmpty
             ? tr('设置已双向合并同步')
             : uploaded
-                ? tr('已上传偏好设置')
-                : cloudWon.isNotEmpty
-                    ? tr('设置已从云端更新')
-                    : tr('本地与云端设置一致，无需同步'),
+            ? tr('已上传偏好设置')
+            : cloudWon.isNotEmpty
+            ? tr('设置已从云端更新')
+            : tr('本地与云端设置一致，无需同步'),
         lastTime: DateTime.now(),
         errors: [],
       );
@@ -197,8 +194,8 @@ class SettingsSyncService {
       AppLog.warn('sync', '公共设置同步失败: $e');
     }
     try {
-      final (cloud, cloudAt, cloudSectionTs) =
-          await _api.downloadSettingsCrossPlatform();
+      final (cloud, cloudAt, cloudSectionTs) = await _api
+          .downloadSettingsCrossPlatform();
       if (cloud == null || cloud.isEmpty) {
         _lens.item = _lens.item.copyWith(
           syncing: false,
@@ -234,10 +231,7 @@ class SettingsSyncService {
   }
 
   void _fail(String err) {
-    _lens.item = _lens.item.copyWith(
-      syncing: false,
-      errors: [err],
-    );
+    _lens.item = _lens.item.copyWith(syncing: false, errors: [err]);
   }
 
   Future<void> sync(BuildContext context) async {
@@ -254,8 +248,8 @@ class SettingsSyncService {
         _fail(tr('本地设置尚未加载完成'));
         return;
       }
-      final (cloud, cloudTime, cloudSectionTs) =
-          await _api.downloadSettingsCrossPlatform();
+      final (cloud, cloudTime, cloudSectionTs) = await _api
+          .downloadSettingsCrossPlatform();
       final upload = uploadConfig();
 
       if (cloud == null || cloud.isEmpty) {
@@ -368,7 +362,9 @@ class SettingsSyncService {
 /// 对比本地与云端（平台层）设置，返回不一致项的中文名列表（用于冲突弹窗
 /// 展示具体冲突）。与 [areSettingsEqual] 同规则：云端缺失的字段不算冲突。
 List<String> diffSyncedSettingsLabels(
-    AppSettings local, Map<String, dynamic> cloud) {
+  AppSettings local,
+  Map<String, dynamic> cloud,
+) {
   const labels = {
     'volume': '音量',
     'playMode': '播放模式',
@@ -445,8 +441,8 @@ SettingsSectionLwwResult mergeSettingsSectionLww({
     );
     if (rJson != null) {
       final r = jsonDecode(rJson) as Map<String, dynamic>;
-      final mergedMap =
-          ((r['merged'] as Map?) ?? const {}).cast<String, dynamic>();
+      final mergedMap = ((r['merged'] as Map?) ?? const {})
+          .cast<String, dynamic>();
       final cloudWon = <String, dynamic>{};
       for (final key in (r['cloudWonKeys'] as List? ?? const [])) {
         final k = key.toString();
@@ -458,9 +454,9 @@ SettingsSectionLwwResult mergeSettingsSectionLww({
             .map((e) => e.toString())
             .toList(),
         mergedTs: {
-          for (final e in (((r['mergedTs'] as Map?) ?? const {})
-                  .cast<String, dynamic>())
-              .entries)
+          for (final e
+              in (((r['mergedTs'] as Map?) ?? const {}).cast<String, dynamic>())
+                  .entries)
             e.key: (e.value as num).toInt(),
         },
       );

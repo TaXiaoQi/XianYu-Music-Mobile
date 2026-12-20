@@ -29,7 +29,7 @@ class _PitchRateSection extends ConsumerWidget {
           ),
           SwitchListTile(
             secondary: const Icon(Icons.music_note),
-            title:   Text(tr('变速时保持音调')),
+            title: Text(tr('变速时保持音调')),
             value: settings.preservesPitch,
             onChanged: (v) => notifier.setPreservesPitch(v),
           ),
@@ -73,8 +73,12 @@ class _ReverbSection extends ConsumerWidget {
                       final kind = reverbPresets.contains(p)
                           ? 'convolution'
                           : 'algorithmic';
-                      notifier.setReverb(kind, p.label, p.dry.toDouble(),
-                          p.wet.toDouble());
+                      notifier.setReverb(
+                        kind,
+                        p.label,
+                        p.dry.toDouble(),
+                        p.wet.toDouble(),
+                      );
                     }
                   },
                 ),
@@ -89,8 +93,11 @@ class _ReverbSection extends ConsumerWidget {
               max: 100,
               displayBuilder: (v) => '${v.round()}%',
               onChanged: (v) => notifier.setReverb(
-                  settings.reverbKind, settings.reverbPreset, v / 100,
-                  settings.reverbWet),
+                settings.reverbKind,
+                settings.reverbPreset,
+                v / 100,
+                settings.reverbWet,
+              ),
             ),
             _SliderTile(
               label: tr('湿声'),
@@ -99,8 +106,11 @@ class _ReverbSection extends ConsumerWidget {
               max: 100,
               displayBuilder: (v) => '${v.round()}%',
               onChanged: (v) => notifier.setReverb(
-                  settings.reverbKind, settings.reverbPreset, settings.reverbDry,
-                  v / 100),
+                settings.reverbKind,
+                settings.reverbPreset,
+                settings.reverbDry,
+                v / 100,
+              ),
             ),
           ],
         ],
@@ -125,7 +135,7 @@ class _SpatialSection extends ConsumerWidget {
             spacing: 8,
             runSpacing: 8,
             children: [
-              for (final m in   [
+              for (final m in [
                 ('none', tr('关闭')),
                 ('surround3d', tr('3D 环绕')),
                 ('d8', tr('8D 环绕')),
@@ -135,8 +145,8 @@ class _SpatialSection extends ConsumerWidget {
                 ChoiceChip(
                   label: Text(m.$2),
                   selected: mode == m.$1,
-                  onSelected: (_) => notifier.setSpatial(
-                      mode == m.$1 ? 'none' : m.$1),
+                  onSelected: (_) =>
+                      notifier.setSpatial(mode == m.$1 ? 'none' : m.$1),
                 ),
             ],
           ),
@@ -146,7 +156,9 @@ class _SpatialSection extends ConsumerWidget {
               value: settings.spatialSpeed,
               min: 2,
               max: 20,
-              display: tr('{v}s/圈', {'v': settings.spatialSpeed.toStringAsFixed(1)}),
+              display: tr('{v}s/圈', {
+                'v': settings.spatialSpeed.toStringAsFixed(1),
+              }),
               onChanged: (v) => notifier.setSpatial(mode, speed: v),
             ),
             _SliderTile(

@@ -15,7 +15,10 @@ class HistorySyncService {
     _lens.item = _lens.item.copyWith(syncing: true, errors: []);
     try {
       final dbPath = await _ref.read(dbPathProvider.future);
-      final json = await rust.statsGetRecentHistory(dbPath: dbPath, limit: BigInt.from(200));
+      final json = await rust.statsGetRecentHistory(
+        dbPath: dbPath,
+        limit: BigInt.from(200),
+      );
       final list = (jsonDecode(json) as List)
           .map((e) => e as Map<String, dynamic>)
           .toList();
@@ -28,10 +31,12 @@ class HistorySyncService {
         return;
       }
       final payload = list
-          .map((e) => {
-                'songPath': e['songPath'] ?? '',
-                'playedAt': (e['playedAt'] as num?)?.toInt() ?? 0,
-              })
+          .map(
+            (e) => {
+              'songPath': e['songPath'] ?? '',
+              'playedAt': (e['playedAt'] as num?)?.toInt() ?? 0,
+            },
+          )
           .where((e) => (e['songPath'] as String).isNotEmpty)
           .toList();
       final count = await _api.uploadHistory(payload);
@@ -96,9 +101,6 @@ class HistorySyncService {
   }
 
   void _fail(String err) {
-    _lens.item = _lens.item.copyWith(
-      syncing: false,
-      errors: [err],
-    );
+    _lens.item = _lens.item.copyWith(syncing: false, errors: [err]);
   }
 }

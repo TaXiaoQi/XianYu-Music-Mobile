@@ -75,8 +75,9 @@ class _ThemeCenterPageState extends ConsumerState<ThemeCenterPage>
         content = utf8.decode(bytes);
       }
 
-      final pkg =
-          await ref.read(themeLibraryProvider.notifier).importJson(content);
+      final pkg = await ref
+          .read(themeLibraryProvider.notifier)
+          .importJson(content);
       if (!mounted) return;
       showXianYuToast(
         context,
@@ -98,8 +99,7 @@ class _ThemeCenterPageState extends ConsumerState<ThemeCenterPage>
       context,
       pkg.wallpaperId == null
           ? tr('已应用《{name}》', {'name': pkg.name})
-          : tr('已应用《{name}》·该主题推荐了一张壁纸，可在壁纸中心应用',
-              {'name': pkg.name}),
+          : tr('已应用《{name}》·该主题推荐了一张壁纸，可在壁纸中心应用', {'name': pkg.name}),
     );
   }
 
@@ -110,25 +110,27 @@ class _ThemeCenterPageState extends ConsumerState<ThemeCenterPage>
 
   Future<void> _remove(ThemePackage pkg) async {
     await ref.read(themeLibraryProvider.notifier).remove(pkg.id);
-    if (mounted) showXianYuToast(context, tr('已删除《{name}》', {'name': pkg.name}));
+    if (mounted) {
+      showXianYuToast(context, tr('已删除《{name}》', {'name': pkg.name}));
+    }
   }
 
   PreferredSizeWidget get _tabBar => TabBar(
-        controller: _tab,
-        // 固定不滚动,tab 等宽平均分布(与壁纸中心同口径)
-        isScrollable: false,
-        // 嵌入面板时 TabBar 装进圆角玻璃胶囊，M3 默认底部分隔线会与
-        // 胶囊下缘叠成两根线，关掉
-        dividerColor: Colors.transparent,
-        tabs: [
-          Tab(text: tr('本地')),
-          if (_lastLoggedIn == true) ...[
-            Tab(text: tr('广场')),
-            Tab(text: tr('我的上传')),
-            Tab(text: tr('我的下载')),
-          ],
-        ],
-      );
+    controller: _tab,
+    // 固定不滚动,tab 等宽平均分布(与壁纸中心同口径)
+    isScrollable: false,
+    // 嵌入面板时 TabBar 装进圆角玻璃胶囊，M3 默认底部分隔线会与
+    // 胶囊下缘叠成两根线，关掉
+    dividerColor: Colors.transparent,
+    tabs: [
+      Tab(text: tr('本地')),
+      if (_lastLoggedIn == true) ...[
+        Tab(text: tr('广场')),
+        Tab(text: tr('我的上传')),
+        Tab(text: tr('我的下载')),
+      ],
+    ],
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -151,10 +153,12 @@ class _ThemeCenterPageState extends ConsumerState<ThemeCenterPage>
     // 悬浮顶栏切换:与壁纸中心同口径,跟随「悬浮搜索条」设置(竖屏生效)
     final portraitFloating =
         MediaQuery.of(context).orientation != Orientation.landscape &&
-            (ref.watch(settingsProvider.select(
-                  (s) => s.valueOrNull?.floatingSearchBar ?? false,
-                )) ==
-                true);
+        (ref.watch(
+              settingsProvider.select(
+                (s) => s.valueOrNull?.floatingSearchBar ?? false,
+              ),
+            ) ==
+            true);
     // 横屏面板宿主顶栏覆盖式（悬浮/固定同构）：顶距自垫栏高（宿主标题
     // 带 + 自带 TabBar 行玻璃带），页签内容从带下穿过被实时模糊
     final panelBand = landscapePanelBand(context, ref);
@@ -185,10 +189,16 @@ class _ThemeCenterPageState extends ConsumerState<ThemeCenterPage>
             leading: _importButton(),
           ),
           if (_lastLoggedIn == true) ...[
-            _remoteList(ref.watch(themeSquareProvider), scheme,
-                topInset: topInset),
-            _remoteList(ref.watch(myThemesProvider), scheme,
-                topInset: topInset),
+            _remoteList(
+              ref.watch(themeSquareProvider),
+              scheme,
+              topInset: topInset,
+            ),
+            _remoteList(
+              ref.watch(myThemesProvider),
+              scheme,
+              topInset: topInset,
+            ),
             // 我的下载:仅列出从广场下载过的子集(本地来源记录)。
             _libraryList(
               scheme,
@@ -266,18 +276,18 @@ class _ThemeCenterPageState extends ConsumerState<ThemeCenterPage>
 
   /// 导入入口:原顶栏右上角按钮移到内容区中间(壁纸中心风格)
   Widget _importButton() => Padding(
-        padding: const EdgeInsets.only(top: 8, bottom: 12),
-        child: Center(
-          child: PressableScale(
-            pressScale: 0.92,
-            child: OutlinedButton.icon(
-              onPressed: _busy ? null : _import,
-              icon: const Icon(Icons.file_open_outlined, size: 18),
-              label: Text(tr('导入主题包')),
-            ),
-          ),
+    padding: const EdgeInsets.only(top: 8, bottom: 12),
+    child: Center(
+      child: PressableScale(
+        pressScale: 0.92,
+        child: OutlinedButton.icon(
+          onPressed: _busy ? null : _import,
+          icon: const Icon(Icons.file_open_outlined, size: 18),
+          label: Text(tr('导入主题包')),
         ),
-      );
+      ),
+    ),
+  );
 
   /// 本地包列表（「本地」与「我的下载」共用，卡片与操作行为保持一致）。
   /// [leading] 为本地 tab 的导入入口:有包时插在列表最前,
@@ -293,20 +303,22 @@ class _ThemeCenterPageState extends ConsumerState<ThemeCenterPage>
     // 空状态:提示块+导入按钮整体在剩余高度垂直居中,
     // 不再叠加 96 固定偏移;有内容时维持原列表
     if (pkgs.isEmpty) {
-      return LayoutBuilder(builder: (context, box) {
-        return ListView(
-          padding: EdgeInsets.fromLTRB(16, 12 + topInset, 16, 32),
-          children: [
-            SizedBox(
-              height: math.max(0, box.maxHeight - (12 + topInset) - 32),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [empty, ?leading],
+      return LayoutBuilder(
+        builder: (context, box) {
+          return ListView(
+            padding: EdgeInsets.fromLTRB(16, 12 + topInset, 16, 32),
+            children: [
+              SizedBox(
+                height: math.max(0, box.maxHeight - (12 + topInset) - 32),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [empty, ?leading],
+                ),
               ),
-            ),
-          ],
-        );
-      });
+            ],
+          );
+        },
+      );
     }
     return ListView(
       padding: EdgeInsets.fromLTRB(16, 12 + topInset, 16, 32),
@@ -321,8 +333,11 @@ class _ThemeCenterPageState extends ConsumerState<ThemeCenterPage>
   /// 远端列表三态渲染：加载中 / 失败 / 列表。
   ///
   /// 失败时不退化成空列表——那会让用户以为「没有主题」，与真实的加载失败混淆。
-  Widget _remoteList(AsyncValue<List<RemoteTheme>> async, ColorScheme scheme,
-      {double topInset = 0}) {
+  Widget _remoteList(
+    AsyncValue<List<RemoteTheme>> async,
+    ColorScheme scheme, {
+    double topInset = 0,
+  }) {
     return async.when(
       loading: () => Padding(
         padding: EdgeInsets.only(top: topInset),
@@ -367,22 +382,21 @@ class _ThemeCenterPageState extends ConsumerState<ThemeCenterPage>
     required IconData icon,
     required String title,
     required String detail,
-  }) =>
-      Column(
-        children: [
-          Icon(icon, size: 44, color: scheme.outline),
-          const SizedBox(height: 14),
-          Text(title, style: TextStyle(color: scheme.onSurfaceVariant)),
-          if (detail.isNotEmpty) ...[
-            const SizedBox(height: 6),
-            Text(
-              detail,
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 12, color: scheme.outline),
-            ),
-          ],
-        ],
-      );
+  }) => Column(
+    children: [
+      Icon(icon, size: 44, color: scheme.outline),
+      const SizedBox(height: 14),
+      Text(title, style: TextStyle(color: scheme.onSurfaceVariant)),
+      if (detail.isNotEmpty) ...[
+        const SizedBox(height: 6),
+        Text(
+          detail,
+          textAlign: TextAlign.center,
+          style: TextStyle(fontSize: 12, color: scheme.outline),
+        ),
+      ],
+    ],
+  );
 
   /// 应用远端主题。
   ///
@@ -403,7 +417,11 @@ class _ThemeCenterPageState extends ConsumerState<ThemeCenterPage>
     }
   }
 
-  Widget _packageCard(ColorScheme scheme, ThemePackage pkg, {required bool isActive}) {
+  Widget _packageCard(
+    ColorScheme scheme,
+    ThemePackage pkg, {
+    required bool isActive,
+  }) {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(12),
@@ -426,15 +444,14 @@ class _ThemeCenterPageState extends ConsumerState<ThemeCenterPage>
                 Row(
                   children: [
                     Flexible(
-                      child: Text(pkg.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontWeight: FontWeight.w600)),
+                      child: Text(
+                        pkg.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
                     ),
-                    if (isActive) ...[
-                      const SizedBox(width: 8),
-                      _badge(scheme),
-                    ],
+                    if (isActive) ...[const SizedBox(width: 8), _badge(scheme)],
                   ],
                 ),
                 const SizedBox(height: 4),
@@ -442,7 +459,10 @@ class _ThemeCenterPageState extends ConsumerState<ThemeCenterPage>
                   pkg.author.isEmpty ? tr('未知作者') : pkg.author,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: scheme.onSurfaceVariant,
+                  ),
                 ),
                 const SizedBox(height: 4),
                 Text(
@@ -457,20 +477,26 @@ class _ThemeCenterPageState extends ConsumerState<ThemeCenterPage>
                       PressableScale(
                         pressScale: 0.92,
                         child: TextButton(
-                            onPressed: _deactivate, child: Text(tr('取消应用'))),
+                          onPressed: _deactivate,
+                          child: Text(tr('取消应用')),
+                        ),
                       )
                     else
                       PressableScale(
                         pressScale: 0.92,
                         child: FilledButton(
-                            onPressed: () => _activate(pkg),
-                            child: Text(tr('应用'))),
+                          onPressed: () => _activate(pkg),
+                          child: Text(tr('应用')),
+                        ),
                       ),
                     PressableScale(
                       pressScale: 0.92,
                       child: TextButton(
                         onPressed: () => _remove(pkg),
-                        child: Text(tr('删除'), style: TextStyle(color: scheme.error)),
+                        child: Text(
+                          tr('删除'),
+                          style: TextStyle(color: scheme.error),
+                        ),
                       ),
                     ),
                   ],
@@ -500,30 +526,26 @@ class _ThemeCenterPageState extends ConsumerState<ThemeCenterPage>
     // 包 id 派生，改写会漂移 id），统一走三态出图兜底。
     return ClipRRect(
       borderRadius: BorderRadius.circular(12),
-      child: themePreviewImage(
-        pkg.preview,
-        size: size,
-        fallback: fallback,
-      ),
+      child: themePreviewImage(pkg.preview, size: size, fallback: fallback),
     );
   }
 
   Widget _badge(ColorScheme scheme) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-        decoration: BoxDecoration(
-          color: scheme.primary,
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Text(tr('已应用'),
-            style: TextStyle(fontSize: 10, color: scheme.onPrimary)),
-      );
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+    decoration: BoxDecoration(
+      color: scheme.primary,
+      borderRadius: BorderRadius.circular(8),
+    ),
+    child: Text(
+      tr('已应用'),
+      style: TextStyle(fontSize: 10, color: scheme.onPrimary),
+    ),
+  );
 
-  String _slotSummary(ThemePackage pkg) => tr(
-        '图标 {icons} · 贴纸 {stickers} · 色块 {surfaces}',
-        {
-          'icons': pkg.icons.length,
-          'stickers': pkg.stickers.length,
-          'surfaces': pkg.surfaces.length,
-        },
-      );
+  String _slotSummary(ThemePackage pkg) =>
+      tr('图标 {icons} · 贴纸 {stickers} · 色块 {surfaces}', {
+        'icons': pkg.icons.length,
+        'stickers': pkg.stickers.length,
+        'surfaces': pkg.surfaces.length,
+      });
 }

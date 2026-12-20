@@ -263,10 +263,16 @@ class _SideNavRailState extends ConsumerState<_SideNavRail>
         );
 
         final items = navItemsFor(
-          ref.watch(settingsProvider.select(
-              (s) => s.valueOrNull?.navShowPlugins ?? false)),
-          ref.watch(settingsProvider.select(
-              (s) => s.valueOrNull?.navOrderPortrait ?? kDefaultNavOrder)),
+          ref.watch(
+            settingsProvider.select(
+              (s) => s.valueOrNull?.navShowPlugins ?? false,
+            ),
+          ),
+          ref.watch(
+            settingsProvider.select(
+              (s) => s.valueOrNull?.navOrderPortrait ?? kDefaultNavOrder,
+            ),
+          ),
         );
         final navItems = [
           for (var i = 0; i < items.length; i++)

@@ -39,11 +39,11 @@ class _LandscapePageFadeState extends State<LandscapePageFade>
   @override
   void initState() {
     super.initState();
-    _c = AnimationController(vsync: this, duration: LandscapePageFade._duration);
-    final curve = CurvedAnimation(
-      parent: _c,
-      curve: LandscapePageFade._ease,
+    _c = AnimationController(
+      vsync: this,
+      duration: LandscapePageFade._duration,
     );
+    final curve = CurvedAnimation(parent: _c, curve: LandscapePageFade._ease);
     _fade = curve;
     _slide = Tween<Offset>(
       begin: const Offset(0, 8),
@@ -120,10 +120,7 @@ class _LandscapePageFadeState extends State<LandscapePageFade>
             opacity: t,
             child: Transform.translate(
               offset: Offset(0, -6 * (1 - t)),
-              child: Transform.scale(
-                scale: 0.996 + 0.004 * t,
-                child: child,
-              ),
+              child: Transform.scale(scale: 0.996 + 0.004 * t, child: child),
             ),
           );
         }

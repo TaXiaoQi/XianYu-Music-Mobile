@@ -13,7 +13,10 @@ import 'playlist_provider.dart';
 import 'playlist_store.dart';
 
 Future<void> confirmRemovePlaylist(
-    BuildContext context, WidgetRef ref, ImportedPlaylist playlist) async {
+  BuildContext context,
+  WidgetRef ref,
+  ImportedPlaylist playlist,
+) async {
   // 三选一的前提是本地知道云端条目 id：无 cloudId 时即使 isCloud=true 也删不了
   // 云端（弹了"删除全部/仅保留本地"也无从生效），回落普通删除避免误导。
   final cloudId = playlist.cloudId ?? '';
@@ -22,26 +25,25 @@ Future<void> confirmRemovePlaylist(
     final ok = await showPredictiveDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-            title: Text(tr('删除歌单')),
-            content:
-                Text(tr('确定要删除「{name}」吗？', {'name': playlist.name})),
-            actions: [
-              PressableScale(
-                pressScale: 0.92,
-                child: TextButton(
-                onPressed: () => Navigator.pop(ctx),
-                child: Text(tr('取消')),
-                ),
-              ),
-              PressableScale(
-                pressScale: 0.92,
-                child: FilledButton(
-                onPressed: () => Navigator.pop(ctx, true),
-                child: Text(tr('删除')),
-                ),
-              ),
-            ],
+        title: Text(tr('删除歌单')),
+        content: Text(tr('确定要删除「{name}」吗？', {'name': playlist.name})),
+        actions: [
+          PressableScale(
+            pressScale: 0.92,
+            child: TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text(tr('取消')),
+            ),
           ),
+          PressableScale(
+            pressScale: 0.92,
+            child: FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(tr('删除')),
+            ),
+          ),
+        ],
+      ),
     );
     if (ok == true) {
       await ref.read(playlistManagerProvider.notifier).remove(playlist.id);
@@ -66,14 +68,18 @@ Future<void> confirmRemovePlaylist(
                     tr('该歌单已同步到云端'),
                     textAlign: TextAlign.center,
                     style: const TextStyle(
-                        fontSize: 17, fontWeight: FontWeight.w700),
+                      fontSize: 17,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                   const SizedBox(height: 2),
                   Text(
                     tr('请选择删除范围'),
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                        fontSize: 12.5, color: scheme.onSurfaceVariant),
+                      fontSize: 12.5,
+                      color: scheme.onSurfaceVariant,
+                    ),
                   ),
                 ],
               ),
@@ -81,32 +87,47 @@ Future<void> confirmRemovePlaylist(
             const Divider(height: 1),
             PressableScale(
               child: ListTile(
-              leading: Icon(Icons.devices_other_outlined,
-                  color: scheme.onSurfaceVariant, size: 22),
-              title: Text(tr('删除本地（云端保留）')),
-              subtitle: Text(tr('仅删除本机，云端与其他设备保留'),
-                  style: const TextStyle(fontSize: 12)),
-              onTap: () => Navigator.pop(ctx, 'local'),
+                leading: Icon(
+                  Icons.devices_other_outlined,
+                  color: scheme.onSurfaceVariant,
+                  size: 22,
+                ),
+                title: Text(tr('删除本地（云端保留）')),
+                subtitle: Text(
+                  tr('仅删除本机，云端与其他设备保留'),
+                  style: const TextStyle(fontSize: 12),
+                ),
+                onTap: () => Navigator.pop(ctx, 'local'),
               ),
             ),
             PressableScale(
               child: ListTile(
-              leading: Icon(Icons.delete_forever_outlined,
-                  color: scheme.error, size: 22),
-              title: Text(tr('删除全部')),
-              subtitle: Text(tr('本机、云端、其他设备一起删除'),
-                  style: const TextStyle(fontSize: 12)),
-              onTap: () => Navigator.pop(ctx, 'all'),
+                leading: Icon(
+                  Icons.delete_forever_outlined,
+                  color: scheme.error,
+                  size: 22,
+                ),
+                title: Text(tr('删除全部')),
+                subtitle: Text(
+                  tr('本机、云端、其他设备一起删除'),
+                  style: const TextStyle(fontSize: 12),
+                ),
+                onTap: () => Navigator.pop(ctx, 'all'),
               ),
             ),
             PressableScale(
               child: ListTile(
-              leading: Icon(Icons.cloud_off_outlined,
-                  color: scheme.error, size: 22),
-              title: Text(tr('仅保留本地')),
-              subtitle: Text(tr('云端与其他设备删除，本机保留'),
-                  style: const TextStyle(fontSize: 12)),
-              onTap: () => Navigator.pop(ctx, 'cloud'),
+                leading: Icon(
+                  Icons.cloud_off_outlined,
+                  color: scheme.error,
+                  size: 22,
+                ),
+                title: Text(tr('仅保留本地')),
+                subtitle: Text(
+                  tr('云端与其他设备删除，本机保留'),
+                  style: const TextStyle(fontSize: 12),
+                ),
+                onTap: () => Navigator.pop(ctx, 'cloud'),
               ),
             ),
           ],
@@ -148,7 +169,10 @@ Future<void> confirmRemovePlaylist(
 /// 云端歌单删除。返回是否成功；Dart 侧硬超时兜底——底层超时失效导致请求
 /// 挂死时，20s 后放行失败路径，不再阻塞调用方收尾。
 Future<bool> _deleteCloud(
-    BuildContext context, WidgetRef ref, String cloudId) async {
+  BuildContext context,
+  WidgetRef ref,
+  String cloudId,
+) async {
   try {
     await ref
         .read(accountApiProvider)

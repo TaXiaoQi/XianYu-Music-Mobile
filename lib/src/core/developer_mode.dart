@@ -28,5 +28,5 @@ class DeveloperModeNotifier extends StateNotifier<bool> {
 
 final developerModeProvider =
     StateNotifierProvider<DeveloperModeNotifier, bool>(
-  (ref) => DeveloperModeNotifier(),
-);
+      (ref) => DeveloperModeNotifier(),
+    );

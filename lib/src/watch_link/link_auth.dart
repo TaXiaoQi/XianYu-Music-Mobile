@@ -64,10 +64,7 @@ String randomNonceHex() {
 }
 
 /// 计算 HMAC-SHA256(key=密钥原始字节, msg=nonceHex) 的 hex 证明。
-String authProofHex({
-  required String nonceHex,
-  required String secretBase64,
-}) {
+String authProofHex({required String nonceHex, required String secretBase64}) {
   final key = base64Decode(secretBase64);
   final msg = utf8.encode(nonceHex);
   return Hmac(sha256, key).convert(msg).toString();

@@ -584,11 +584,12 @@ extension SettingsNotifierMethods on SettingsNotifier {
   /// 横竖屏统一开关：关闭拆分时横屏档从当前统一档起步（inheritFrom），
   /// 避免横屏突然跳到陌生的默认值；重新开启统一后横屏份保留备用
   Future<void> setUiScaleUnified(bool v, {int? inheritFrom}) =>
-      _settingsStore.update((s) => s.copyWith(
-            uiScaleUnified: v,
-            uiScaleIndexLandscape:
-                !v && inheritFrom != null ? inheritFrom : null,
-          ));
+      _settingsStore.update(
+        (s) => s.copyWith(
+          uiScaleUnified: v,
+          uiScaleIndexLandscape: !v && inheritFrom != null ? inheritFrom : null,
+        ),
+      );
 
   Future<void> setUiScaleIndexLandscape(int v) =>
       _settingsStore.update((s) => s.copyWith(uiScaleIndexLandscape: v));

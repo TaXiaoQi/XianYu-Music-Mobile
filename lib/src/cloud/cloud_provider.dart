@@ -153,19 +153,20 @@ abstract class CloudProvider {
   Future<List<CloudFile>> transferShareFiles(
     Map<String, String> cred,
     CloudShareParse share,
-  ) =>
-      throw UnsupportedError('该盘不支持分享转存');
+  ) => throw UnsupportedError('该盘不支持分享转存');
 
   /// 我的网盘文件直链。
-  Future<CloudDirectLink> getDirectLink(Map<String, String> cred, CloudFile file);
+  Future<CloudDirectLink> getDirectLink(
+    Map<String, String> cred,
+    CloudFile file,
+  );
 
   /// 分享文件免转存直链（directPlayable=true 的盘实现）。
   Future<CloudDirectLink> getShareDirectLink(
     Map<String, String>? cred,
     CloudShareParse share,
     CloudFile file,
-  ) =>
-      throw UnsupportedError('该盘分享不支持免转存直链');
+  ) => throw UnsupportedError('该盘分享不支持免转存直链');
 
   /// 是否支持文件名搜索（支持时搜索来源栏展示该盘）。
   bool get supportsSearch => false;
@@ -175,6 +176,5 @@ abstract class CloudProvider {
     Map<String, String> cred,
     String keyword, {
     String? cursor,
-  }) =>
-      throw UnsupportedError('该盘不支持文件搜索');
+  }) => throw UnsupportedError('该盘不支持文件搜索');
 }

@@ -34,7 +34,9 @@ class PluginStore {
   Future<void> saveSources(List<PluginSource> sources) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(
-        _sourcesKey, jsonEncode(sources.map((e) => e.toJson()).toList()));
+      _sourcesKey,
+      jsonEncode(sources.map((e) => e.toJson()).toList()),
+    );
   }
 
   /// 插件 id 别名表（旧 id → 现行 id）：插件更新即换 sha256 id（脚本内容

@@ -2,17 +2,23 @@ part of 'player_provider.dart';
 
 extension PlayerNotifierSourceSwitch on PlayerNotifier {
   Future<ResolvedMediaUrl?> _tryLxResolve(
-      String songInfoJson, List<String> candidates) async {
+    String songInfoJson,
+    List<String> candidates,
+  ) async {
     try {
-      return await _tryLxResolveInner(songInfoJson, candidates)
-          .timeout(const Duration(seconds: 45));
+      return await _tryLxResolveInner(
+        songInfoJson,
+        candidates,
+      ).timeout(const Duration(seconds: 45));
     } catch (_) {
       return null;
     }
   }
 
   Future<ResolvedMediaUrl?> _tryLxResolveInner(
-      String songInfoJson, List<String> candidates) async {
+    String songInfoJson,
+    List<String> candidates,
+  ) async {
     final engine = await _ref.read(pluginEngineProvider.future);
     final songInfo = jsonDecode(songInfoJson) as Map<String, dynamic>;
     // qs 源走原生取流（带 CENC cek），不依赖 lx 源脚本
@@ -42,11 +48,13 @@ extension PlayerNotifierSourceSwitch on PlayerNotifier {
     final infoJson = item.onlineInfoJson;
     if (infoJson == null) return null;
     final s = _ref.read(settingsProvider).valueOrNull;
-    final preferred = _sessionQualityOverride ??
-        s?.onlineDefaultQuality ??
-        '320k';
+    final preferred =
+        _sessionQualityOverride ?? s?.onlineDefaultQuality ?? '320k';
     final fb = s?.onlineQualityFallbackBehavior ?? 'lower';
-    return _tryLxResolve(infoJson, PlayerNotifier._qualityCandidates(preferred, fb));
+    return _tryLxResolve(
+      infoJson,
+      PlayerNotifier._qualityCandidates(preferred, fb),
+    );
   }
 
   /// 在线歌曲起播失败后（日推/歌单导入/收藏等快照类歌曲均适用），
@@ -68,8 +76,8 @@ extension PlayerNotifierSourceSwitch on PlayerNotifier {
       try {
         failedPluginId =
             ((jsonDecode(failedJson) as Map<String, dynamic>)['pluginId']
-                    as String?) ??
-                '';
+                as String?) ??
+            '';
       } catch (_) {
         // 解析失败按默认值处理
       }
@@ -89,12 +97,12 @@ extension PlayerNotifierSourceSwitch on PlayerNotifier {
 
       // 用户设置了首选音源：声明了该平台子源的插件排到队首（稳定排序，
       // 同级保持原顺序），重搜时优先命中用户偏好的平台
-      final prefSource = _ref
-          .read(settingsProvider)
-          .valueOrNull
-          ?.preferredOnlineSource ?? '';
+      final prefSource =
+          _ref.read(settingsProvider).valueOrNull?.preferredOnlineSource ?? '';
       if (prefSource.isNotEmpty) {
-        final indexed = [for (var i = 0; i < playable.length; i++) (i, playable[i])];
+        final indexed = [
+          for (var i = 0; i < playable.length; i++) (i, playable[i]),
+        ];
         indexed.sort((a, b) {
           final ar = a.$2.sources.contains(prefSource) ? 0 : 1;
           final br = b.$2.sources.contains(prefSource) ? 0 : 1;
@@ -109,8 +117,9 @@ extension PlayerNotifierSourceSwitch on PlayerNotifier {
       // 上次该源重搜命中的插件置顶优先：跨平台兜底成功后，
       // 同源后续歌曲直达命中插件，免去逐首全量重搜
       final sourceKey = _onlineSourceKey(item);
-      final learnedId =
-          sourceKey == null ? null : _reSearchPluginForSource[sourceKey];
+      final learnedId = sourceKey == null
+          ? null
+          : _reSearchPluginForSource[sourceKey];
       if (learnedId != null) {
         final li = playable.indexWhere((s) => s.id == learnedId);
         if (li > 0) {
@@ -126,7 +135,9 @@ extension PlayerNotifierSourceSwitch on PlayerNotifier {
           ? item.title.trim()
           : '${item.title.trim()} ${item.artist.trim()}';
       final normTitle = PlayerNotifier._normSongText(item.title);
-      final normArtist = PlayerNotifier._normSongText(PlayerNotifier._firstArtistOf(item.artist));
+      final normArtist = PlayerNotifier._normSongText(
+        PlayerNotifier._firstArtistOf(item.artist),
+      );
 
       Future<List<PluginSearchResult>> searchOne(PluginSource plugin) async {
         try {
@@ -136,7 +147,9 @@ extension PlayerNotifierSourceSwitch on PlayerNotifier {
                 .timeout(const Duration(seconds: 8));
           }
           for (final key
-              in (plugin.sources.isEmpty ? const ['default'] : plugin.sources)) {
+              in (plugin.sources.isEmpty
+                  ? const ['default']
+                  : plugin.sources)) {
             try {
               final r = await engine
                   .searchInPlugin(plugin, key, keyword, limit: 10)
@@ -152,14 +165,17 @@ extension PlayerNotifierSourceSwitch on PlayerNotifier {
         return const [];
       }
 
-      final searchResults = await Future.wait(
-          [for (final p in playable) searchOne(p)]);
+      final searchResults = await Future.wait([
+        for (final p in playable) searchOne(p),
+      ]);
 
       final candidates = <(PluginSource, PluginSearchResult)>[];
       for (var i = 0; i < playable.length; i++) {
         for (final r in searchResults[i]) {
           if (PlayerNotifier._normSongText(r.name) != normTitle) continue;
-          final ra = PlayerNotifier._normSongText(PlayerNotifier._firstArtistOf(r.singer));
+          final ra = PlayerNotifier._normSongText(
+            PlayerNotifier._firstArtistOf(r.singer),
+          );
           if (ra.isEmpty ||
               normArtist.isEmpty ||
               !(ra.contains(normArtist) || normArtist.contains(ra))) {
@@ -172,7 +188,8 @@ extension PlayerNotifierSourceSwitch on PlayerNotifier {
       }
 
       final settings = _ref.read(settingsProvider).valueOrNull;
-      final preferred = _sessionQualityOverride ??
+      final preferred =
+          _sessionQualityOverride ??
           settings?.onlineDefaultQuality ??
           item.onlineQuality ??
           '320k';
@@ -219,9 +236,13 @@ extension PlayerNotifierSourceSwitch on PlayerNotifier {
         ResolvedMediaUrl? url;
         try {
           if (isMf) {
-            url = await pluginGetMediaUrl(engine, plugin, song,
-                    preferred: preferred, fallback: fb)
-                .timeout(const Duration(seconds: 10));
+            url = await pluginGetMediaUrl(
+              engine,
+              plugin,
+              song,
+              preferred: preferred,
+              fallback: fb,
+            ).timeout(const Duration(seconds: 10));
           } else {
             url = await _tryLxResolve(jsonEncode(song), qualityChain);
           }
@@ -246,8 +267,13 @@ extension PlayerNotifierSourceSwitch on PlayerNotifier {
         _syncToSystemMediaSession();
         try {
           state = state.copyWith(resolving: false);
-          await _startOnlineUrl(url.url,
-              headers: url.headers, item: newItem, ekey: url.ekey, cek: url.cek);
+          await _startOnlineUrl(
+            url.url,
+            headers: url.headers,
+            item: newItem,
+            ekey: url.ekey,
+            cek: url.cek,
+          );
         } catch (_) {
           continue;
         }
@@ -264,12 +290,12 @@ extension PlayerNotifierSourceSwitch on PlayerNotifier {
         if (sk != null) {
           _reSearchPluginForSource[sk] = plugin.id;
           if (_reSearchPluginForSource.length > 32) {
-            _reSearchPluginForSource
-                .remove(_reSearchPluginForSource.keys.first);
+            _reSearchPluginForSource.remove(
+              _reSearchPluginForSource.keys.first,
+            );
           }
         }
-        _showPlaybackToast(
-            tr('已切换到 {source} 音源', {'source': plugin.name}));
+        _showPlaybackToast(tr('已切换到 {source} 音源', {'source': plugin.name}));
         return true;
       }
       return false;
@@ -283,13 +309,13 @@ extension PlayerNotifierSourceSwitch on PlayerNotifier {
     final now = DateTime.now();
     if (_lastAutoSwitchAt != null &&
         _lastAutoSwitchPath == item.path &&
-        now.difference(_lastAutoSwitchAt!) < const Duration(milliseconds: 800)) {
+        now.difference(_lastAutoSwitchAt!) <
+            const Duration(milliseconds: 800)) {
       return false;
     }
     _lastAutoSwitchAt = now;
     _lastAutoSwitchPath = item.path;
-    if ((settings?.onlineFailureBehavior ?? 'stop') != 'autoswitch' &&
-        !force) {
+    if ((settings?.onlineFailureBehavior ?? 'stop') != 'autoswitch' && !force) {
       return false;
     }
 
@@ -325,7 +351,8 @@ extension PlayerNotifierSourceSwitch on PlayerNotifier {
           : '';
       if (label.isEmpty) {
         try {
-          final sj = jsonDecode(item.onlineSongJson ?? '') as Map<String, dynamic>?;
+          final sj =
+              jsonDecode(item.onlineSongJson ?? '') as Map<String, dynamic>?;
           final sm = sj?['musicInfo'];
           if (sm is Map<String, dynamic>) {
             label = (sm['platform'] ?? sm['source'])?.toString() ?? '';
@@ -336,8 +363,7 @@ extension PlayerNotifierSourceSwitch on PlayerNotifier {
               final engine = await _ref.read(pluginEngineProvider.future);
               label = await _platformLabelFromPluginMeta(engine, pid);
               if (label.isNotEmpty) {
-                AppLog.info('autoswitch',
-                    'musicInfo 无平台标签，回退插件元数据: $label');
+                AppLog.info('autoswitch', 'musicInfo 无平台标签，回退插件元数据: $label');
               }
             }
           }
@@ -361,7 +387,8 @@ extension PlayerNotifierSourceSwitch on PlayerNotifier {
     // 用户设置了首选换源音源：先定向只搜该平台（把其余平台全部传入
     // 失败清单，rust 侧按平台串行搜索时即只命中首选平台），无果再回
     // 落默认优先级 kw > tx > wy > kg > mg
-    var preferredProbe = prefSource.isNotEmpty &&
+    var preferredProbe =
+        prefSource.isNotEmpty &&
         prefSource != curKey &&
         kOnlineSources.any((s) => s.id == prefSource);
 
@@ -440,8 +467,13 @@ extension PlayerNotifierSourceSwitch on PlayerNotifier {
       _syncToSystemMediaSession();
       try {
         state = state.copyWith(resolving: false);
-        await _startOnlineUrl(url.url,
-            headers: url.headers, item: newItem, ekey: url.ekey, cek: url.cek);
+        await _startOnlineUrl(
+          url.url,
+          headers: url.headers,
+          item: newItem,
+          ekey: url.ekey,
+          cek: url.cek,
+        );
       } catch (_) {
         _failedSources.add(srcId);
         continue;
@@ -456,7 +488,8 @@ extension PlayerNotifierSourceSwitch on PlayerNotifier {
       _syncToSystemMediaSession();
       AppLog.info('autoswitch', '落雪换源命中: $srcId');
       _showPlaybackToast(
-          tr('已自动切换到 {source} 音源', {'source': sourceLabels[srcId] ?? srcId}));
+        tr('已自动切换到 {source} 音源', {'source': sourceLabels[srcId] ?? srcId}),
+      );
       return true;
     }
     // 兄弟插件与落雪换源均无果：最后用「歌名+歌手」重搜全部可用插件，
@@ -493,14 +526,13 @@ extension PlayerNotifierSourceSwitch on PlayerNotifier {
       final engine = await _ref.read(pluginEngineProvider.future);
       final preferred =
           _ref.read(settingsProvider).valueOrNull?.onlineDefaultQuality ??
-              '320k';
+          '320k';
 
       var labelOverride = _songPlatformLabel(format, sourceKey, musicInfo);
       if (labelOverride.trim().isEmpty) {
         labelOverride = await _platformLabelFromPluginMeta(engine, pluginId);
         if (labelOverride.isNotEmpty) {
-          AppLog.info('autoswitch',
-              'musicInfo 无平台标签，回退插件元数据: $labelOverride');
+          AppLog.info('autoswitch', 'musicInfo 无平台标签，回退插件元数据: $labelOverride');
         }
       }
       final override = labelOverride.trim().isEmpty ? null : labelOverride;
@@ -519,8 +551,14 @@ extension PlayerNotifierSourceSwitch on PlayerNotifier {
       if (hit == null) {
         final sources = await engine.store.loadSources();
         final healed = await _crossFormatHeal(
-            pluginId, format, sourceKey, musicInfo, sources, engine,
-            platformLabelOverride: override);
+          pluginId,
+          format,
+          sourceKey,
+          musicInfo,
+          sources,
+          engine,
+          platformLabelOverride: override,
+        );
         if (healed != null) {
           final (plugin, newJson) = healed;
           final newFormat = newJson['format'] as String? ?? format;
@@ -537,7 +575,11 @@ extension PlayerNotifierSourceSwitch on PlayerNotifier {
             );
           } else {
             final r = await engine.getMusicUrl(
-                plugin, newSourceKey, newMusicInfo, preferred);
+              plugin,
+              newSourceKey,
+              newMusicInfo,
+              preferred,
+            );
             final url = r?['url'] as String?;
             hit = (r != null && PlayerNotifier._isPlayableUrl(url))
                 ? ResolvedMediaUrl(
@@ -562,8 +604,7 @@ extension PlayerNotifierSourceSwitch on PlayerNotifier {
           pluginId: healedJson['pluginId'] as String? ?? pluginId,
           newOnlineSongJson: jsonEncode(healedJson),
           newSource: healedJson['source'] as String? ?? sourceKey,
-          newOnlineInfoJson:
-              jsonEncode(healedJson['musicInfo'] ?? musicInfo),
+          newOnlineInfoJson: jsonEncode(healedJson['musicInfo'] ?? musicInfo),
         );
       }
 
@@ -575,8 +616,13 @@ extension PlayerNotifierSourceSwitch on PlayerNotifier {
       );
       _skipDepth = 0;
       try {
-        await _startOnlineUrl(hit.url,
-            headers: hit.headers, item: item, ekey: hit.ekey, cek: hit.cek);
+        await _startOnlineUrl(
+          hit.url,
+          headers: hit.headers,
+          item: item,
+          ekey: hit.ekey,
+          cek: hit.cek,
+        );
       } catch (_) {
         // 换源直链播放失败：标记提供者，下一轮换源跳过它避免死循环
         _markPluginUrlFailed(_lastSiblingHitPluginId);
@@ -597,8 +643,10 @@ extension PlayerNotifierSourceSwitch on PlayerNotifier {
   }
 
   Future<ResolvedMediaUrl?> _resolvePluginUrl(
-      Map<String, dynamic> songJson, String quality,
-      {String itemPath = ''}) async {
+    Map<String, dynamic> songJson,
+    String quality, {
+    String itemPath = '',
+  }) async {
     try {
       final pluginId = songJson['pluginId'] as String?;
       var sourceKey = songJson['source'] as String? ?? '';
@@ -630,21 +678,35 @@ extension PlayerNotifierSourceSwitch on PlayerNotifier {
       }
       final override = labelOverride.trim().isEmpty ? null : labelOverride;
       if (source.isEmpty) {
-        final healed = _findHealedPlugin(sources, format, sourceKey, musicInfo,
-            platformLabelOverride: override);
+        final healed = _findHealedPlugin(
+          sources,
+          format,
+          sourceKey,
+          musicInfo,
+          platformLabelOverride: override,
+        );
         if (healed == null) {
           final healedCross = await _crossFormatHeal(
-              pluginId, format, sourceKey, musicInfo, sources, engine,
-              platformLabelOverride: override);
+            pluginId,
+            format,
+            sourceKey,
+            musicInfo,
+            sources,
+            engine,
+            platformLabelOverride: override,
+          );
           if (healedCross == null) {
-            AppLog.warn('player',
-                '[resolvePluginUrl] 插件不在列表且无法修复 pluginId=$pluginId format=$format source=$sourceKey');
+            AppLog.warn(
+              'player',
+              '[resolvePluginUrl] 插件不在列表且无法修复 pluginId=$pluginId format=$format source=$sourceKey',
+            );
             return null;
           }
           source = [healedCross.$1];
           final newFormat = healedCross.$2['format'] as String? ?? format;
           final newSource = healedCross.$2['source'] as String? ?? sourceKey;
-          final newMusicInfo = healedCross.$2['musicInfo'] as Map<String, dynamic>? ?? musicInfo;
+          final newMusicInfo =
+              healedCross.$2['musicInfo'] as Map<String, dynamic>? ?? musicInfo;
           format = newFormat;
           sourceKey = newSource;
           musicInfo = newMusicInfo;
@@ -677,8 +739,7 @@ extension PlayerNotifierSourceSwitch on PlayerNotifier {
               musicInfo['platform']?.toString() ?? '',
             ])
               lxSourceKeyForPlatform(v),
-          }.toList()
-            ..remove('');
+          }.toList()..remove('');
           if (platformCandidates.isEmpty && source.isNotEmpty) {
             platformCandidates = source.first.sources.toList();
           }
@@ -706,8 +767,10 @@ extension PlayerNotifierSourceSwitch on PlayerNotifier {
                 .getMusicUrl(source.first, cand, musicInfo, quality)
                 .timeout(const Duration(seconds: 8));
           } catch (e) {
-            AppLog.debug('player',
-                '[resolvePluginUrl] 平台 $cand q=$quality 取链失败: $e');
+            AppLog.debug(
+              'player',
+              '[resolvePluginUrl] 平台 $cand q=$quality 取链失败: $e',
+            );
             continue;
           }
           final url = result?['url'] as String?;
@@ -731,8 +794,10 @@ extension PlayerNotifierSourceSwitch on PlayerNotifier {
     } catch (e) {
       // 静默吞掉会让「插件被禁用/加载失败/插件被删」在日志里完全不可见，
       // 只剩上层重搜换源兜底在空转——至少留一条指向真实原因的记录
-      AppLog.warn('player',
-          '[resolvePluginUrl] ${songJson['pluginId']} q=$quality 解析失败: $e');
+      AppLog.warn(
+        'player',
+        '[resolvePluginUrl] ${songJson['pluginId']} q=$quality 解析失败: $e',
+      );
       return null;
     }
   }
@@ -809,11 +874,12 @@ extension PlayerNotifierSourceSwitch on PlayerNotifier {
         format: pluginFormat,
         excludeId: failedId,
       ).take(3).toList();
-      final fresh =
-          candidates.where((p) => !_isPluginUrlFailed(p.id)).toList();
+      final fresh = candidates.where((p) => !_isPluginUrlFailed(p.id)).toList();
       final usable = fresh.isNotEmpty ? fresh : candidates;
-      AppLog.info('autoswitch',
-          '兄弟插件换源 label=$platformLabel failedId=$failedId candidates=${candidates.length} 可用=${usable.length}');
+      AppLog.info(
+        'autoswitch',
+        '兄弟插件换源 label=$platformLabel failedId=$failedId candidates=${candidates.length} 可用=${usable.length}',
+      );
       for (final plugin in usable) {
         final ResolvedMediaUrl? hit;
         if (plugin.format.usesMfSandbox) {
@@ -898,14 +964,20 @@ extension PlayerNotifierSourceSwitch on PlayerNotifier {
     }
     if (platformLabel.trim().isEmpty) return null;
 
-    final title = (musicInfo['name'] ?? musicInfo['title'] ?? '').toString().trim();
-    final artist = (musicInfo['singer'] ?? musicInfo['artist'] ?? '').toString().trim();
+    final title = (musicInfo['name'] ?? musicInfo['title'] ?? '')
+        .toString()
+        .trim();
+    final artist = (musicInfo['singer'] ?? musicInfo['artist'] ?? '')
+        .toString()
+        .trim();
     if (title.isEmpty) return null;
 
     final cacheKey = '$pluginId|$title|$artist';
     final cached = _crossFormatHealCache[cacheKey];
     if (cached != null) {
-      final cachedSource = sources.where((s) => s.id == cached['pluginId']).toList();
+      final cachedSource = sources
+          .where((s) => s.id == cached['pluginId'])
+          .toList();
       if (cachedSource.isNotEmpty) return (cachedSource.first, cached);
       _crossFormatHealCache.remove(cacheKey);
     }
@@ -928,7 +1000,12 @@ extension PlayerNotifierSourceSwitch on PlayerNotifier {
         match = _pickBestSearchMatch(results, title, artist);
       } else {
         final lxKey = _lxSourceKeyForPlatform(platformLabel, cross);
-        final results = await engine.searchInPlugin(cross, lxKey, keyword, limit: 10);
+        final results = await engine.searchInPlugin(
+          cross,
+          lxKey,
+          keyword,
+          limit: 10,
+        );
         match = _pickBestSearchMatch(results, title, artist);
       }
       if (match == null) return null;
@@ -1004,6 +1081,8 @@ extension PlayerNotifierSourceSwitch on PlayerNotifier {
     for (final s in plugin.sources) {
       if (s == lxKey) return s;
     }
-    return lxKey.isNotEmpty ? lxKey : (plugin.sources.isNotEmpty ? plugin.sources.first : 'default');
+    return lxKey.isNotEmpty
+        ? lxKey
+        : (plugin.sources.isNotEmpty ? plugin.sources.first : 'default');
   }
 }

@@ -26,13 +26,34 @@ String? _inferFormatFromSongFields(List<Map<String, dynamic>> sheets) {
     for (final song in musicList) {
       if (sampleCount >= maxSamples) break;
       sampleCount++;
-      final s = song is Map ? song.cast<String, dynamic>() : <String, dynamic>{};
-      if (s['artist'] is String && (s['artist'] as String).trim().isNotEmpty) bakaScore += 2;
-      if (s['title'] is String && (s['title'] as String).trim().isNotEmpty && !s.containsKey('name')) bakaScore += 1;
-      if (s['album'] is String && (s['album'] as String).trim().isNotEmpty && !s.containsKey('albumName')) bakaScore += 1;
-      if (s['singer'] is String && (s['singer'] as String).trim().isNotEmpty) mfScore += 2;
-      if (s['name'] is String && (s['name'] as String).trim().isNotEmpty && !s.containsKey('title')) mfScore += 1;
-      if (s['albumName'] is String && (s['albumName'] as String).trim().isNotEmpty) mfScore += 1;
+      final s = song is Map
+          ? song.cast<String, dynamic>()
+          : <String, dynamic>{};
+      if (s['artist'] is String && (s['artist'] as String).trim().isNotEmpty) {
+        bakaScore += 2;
+      }
+      if (s['title'] is String &&
+          (s['title'] as String).trim().isNotEmpty &&
+          !s.containsKey('name')) {
+        bakaScore += 1;
+      }
+      if (s['album'] is String &&
+          (s['album'] as String).trim().isNotEmpty &&
+          !s.containsKey('albumName')) {
+        bakaScore += 1;
+      }
+      if (s['singer'] is String && (s['singer'] as String).trim().isNotEmpty) {
+        mfScore += 2;
+      }
+      if (s['name'] is String &&
+          (s['name'] as String).trim().isNotEmpty &&
+          !s.containsKey('title')) {
+        mfScore += 1;
+      }
+      if (s['albumName'] is String &&
+          (s['albumName'] as String).trim().isNotEmpty) {
+        mfScore += 1;
+      }
       if (s.containsKey('musicId') && !s.containsKey('id')) mfScore += 2;
     }
     if (sampleCount >= maxSamples) break;
@@ -56,10 +77,7 @@ List<String> _getBackupIdentityFields(Map<String, dynamic> data) {
     data['data'] is Map ? (data['data'] as Map)['creator'] : null,
     data['schema'],
   ];
-  return fields
-      .whereType<String>()
-      .map((f) => f.trim().toLowerCase())
-      .toList();
+  return fields.whereType<String>().map((f) => f.trim().toLowerCase()).toList();
 }
 
 bool _hasToskysunSignature(Map<String, dynamic> data) {
@@ -71,13 +89,17 @@ bool _hasMusicFreeAuthorSignature(Map<String, dynamic> data) {
 }
 
 _DetectedBackup _detectBackup(Map<String, dynamic> data) {
-  final version = data['version'] is num ? (data['version'] as num).toInt() : null;
+  final version = data['version'] is num
+      ? (data['version'] as num).toInt()
+      : null;
 
   final lxData = data['type'] == 'myList' && data['data'] is Map
       ? (data['data'] as Map).cast<String, dynamic>()
-      : data['type'] == 'allData_v3' && data['data'] is Map && (data['data'] as Map)['lists'] is Map
-          ? ((data['data'] as Map)['lists'] as Map).cast<String, dynamic>()
-          : data;
+      : data['type'] == 'allData_v3' &&
+            data['data'] is Map &&
+            (data['data'] as Map)['lists'] is Map
+      ? ((data['data'] as Map)['lists'] as Map).cast<String, dynamic>()
+      : data;
 
   final lxBackupType = data['type'];
   List<Map<String, dynamic>>? lxBackupLists;
@@ -109,11 +131,15 @@ _DetectedBackup _detectBackup(Map<String, dynamic> data) {
             .toList(),
       });
     }
-    return _DetectedBackup(format: 'lxmusic', sheets: sheets, restoreStringifiedIds: false);
+    return _DetectedBackup(
+      format: 'lxmusic',
+      sheets: sheets,
+      restoreStringifiedIds: false,
+    );
   }
 
   if (lxBackupType == 'setting_v2' || lxBackupType == 'setting') {
-    throw   FormatException(tr('未找到可导入的歌单'));
+    throw FormatException(tr('未找到可导入的歌单'));
   }
 
   final defaultList = lxData['defaultList'];
@@ -153,7 +179,11 @@ _DetectedBackup _detectBackup(Map<String, dynamic> data) {
             .toList(),
       });
     }
-    return _DetectedBackup(format: 'lxmusic', sheets: sheets, restoreStringifiedIds: false);
+    return _DetectedBackup(
+      format: 'lxmusic',
+      sheets: sheets,
+      restoreStringifiedIds: false,
+    );
   }
 
   final schema = data['schema'];
@@ -167,19 +197,21 @@ _DetectedBackup _detectBackup(Map<String, dynamic> data) {
     );
   }
 
-  final nestedSheets = data['data'] is Map && (data['data'] as Map)['musicSheets'] is List
+  final nestedSheets =
+      data['data'] is Map && (data['data'] as Map)['musicSheets'] is List
       ? ((data['data'] as Map)['musicSheets'] as List)
-          .whereType<Map>()
-          .map((e) => e.cast<String, dynamic>())
-          .toList()
+            .whereType<Map>()
+            .map((e) => e.cast<String, dynamic>())
+            .toList()
       : null;
   final topLevelSheets = data['musicSheets'] is List
       ? (data['musicSheets'] as List)
-          .whereType<Map>()
-          .map((e) => e.cast<String, dynamic>())
-          .toList()
+            .whereType<Map>()
+            .map((e) => e.cast<String, dynamic>())
+            .toList()
       : null;
-  final identifiedSheets = nestedSheets ?? topLevelSheets ?? <Map<String, dynamic>>[];
+  final identifiedSheets =
+      nestedSheets ?? topLevelSheets ?? <Map<String, dynamic>>[];
 
   if (_hasToskysunSignature(data)) {
     return _DetectedBackup(
@@ -203,7 +235,11 @@ _DetectedBackup _detectBackup(Map<String, dynamic> data) {
     final inferred = _inferFormatFromSongFields(nestedSheets);
     if (inferred == 'musicfree') {
       return _DetectedBackup(
-          format: 'musicfree', sheets: nestedSheets, version: version, restoreStringifiedIds: false);
+        format: 'musicfree',
+        sheets: nestedSheets,
+        version: version,
+        restoreStringifiedIds: false,
+      );
     }
     return _DetectedBackup(
       format: 'bakamusic',
@@ -224,22 +260,24 @@ _DetectedBackup _detectBackup(Map<String, dynamic> data) {
       );
     }
     return _DetectedBackup(
-        format: 'musicfree', sheets: topLevelSheets, version: version, restoreStringifiedIds: false);
+      format: 'musicfree',
+      sheets: topLevelSheets,
+      version: version,
+      restoreStringifiedIds: false,
+    );
   }
 
-  throw   FormatException(tr('无法识别备份格式，请选择 BakaMusic、MusicFree 或洛雪音乐导出的备份文件'));
+  throw FormatException(tr('无法识别备份格式，请选择 BakaMusic、MusicFree 或洛雪音乐导出的备份文件'));
 }
 
 List<Map<String, dynamic>> _extractSheets(Map<String, dynamic> data) {
-  final nested = data['data'] is Map && (data['data'] as Map)['musicSheets'] is List
+  final nested =
+      data['data'] is Map && (data['data'] as Map)['musicSheets'] is List
       ? (data['data'] as Map)['musicSheets'] as List
       : null;
   final top = data['musicSheets'] is List ? data['musicSheets'] as List : null;
   final sheets = nested ?? top ?? <dynamic>[];
-  return sheets
-      .whereType<Map>()
-      .map((e) => e.cast<String, dynamic>())
-      .toList();
+  return sheets.whereType<Map>().map((e) => e.cast<String, dynamic>()).toList();
 }
 
 PreparedPluginBackupImport preparePluginBackupImport(
@@ -250,13 +288,13 @@ PreparedPluginBackupImport preparePluginBackupImport(
   try {
     final decoded = jsonDecode(jsonContent);
     if (decoded is! Map) {
-      throw   FormatException(tr('备份文件不是有效的 JSON 对象'));
+      throw FormatException(tr('备份文件不是有效的 JSON 对象'));
     }
     data = decoded.cast<String, dynamic>();
   } on FormatException {
     rethrow;
   } catch (_) {
-    throw   FormatException(tr('文件不是有效的 JSON 格式'));
+    throw FormatException(tr('文件不是有效的 JSON 格式'));
   }
 
   final detected = _detectBackup(data);
@@ -276,9 +314,9 @@ PreparedPluginBackupImport preparePluginBackupImport(
         : tr('未命名歌单 {n}', {'n': sheetIndex + 1});
     final rawSongs = sheet['musicList'] is List
         ? (sheet['musicList'] as List)
-            .whereType<Map>()
-            .map((e) => e.cast<String, dynamic>())
-            .toList()
+              .whereType<Map>()
+              .map((e) => e.cast<String, dynamic>())
+              .toList()
         : <Map<String, dynamic>>[];
     final songs = <ImportedSong>[];
     totalSongCount += rawSongs.length;
@@ -287,17 +325,21 @@ PreparedPluginBackupImport preparePluginBackupImport(
       final title = _extractTitle(rawSong);
       final artist = _extractArtist(rawSong);
       final id = _extractSongId(rawSong);
-      final platform = _describePlatform(rawSong['platform'] ?? rawSong['source']);
+      final platform = _describePlatform(
+        rawSong['platform'] ?? rawSong['source'],
+      );
 
       if (title.isEmpty) {
-        failures.add(PluginBackupFailedSong(
-          playlist: playlistName,
-          title: tr('未命名歌曲'),
-          artist: artist,
-          platform: platform.displayName,
-          reason: tr('歌曲缺少标题'),
-          reasonCode: 'invalid-song',
-        ));
+        failures.add(
+          PluginBackupFailedSong(
+            playlist: playlistName,
+            title: tr('未命名歌曲'),
+            artist: artist,
+            platform: platform.displayName,
+            reason: tr('歌曲缺少标题'),
+            reasonCode: 'invalid-song',
+          ),
+        );
         continue;
       }
 
@@ -322,41 +364,62 @@ PreparedPluginBackupImport preparePluginBackupImport(
       }
 
       if (id.isEmpty || platform.normalized.isEmpty) {
-        failures.add(PluginBackupFailedSong(
-          playlist: playlistName,
-          title: title,
-          artist: artist,
-          platform: platform.displayName,
-          reason: platform.normalized.isNotEmpty ? tr('歌曲缺少平台歌曲 ID') : tr('歌曲缺少来源平台'),
-          reasonCode: 'invalid-song',
-        ));
+        failures.add(
+          PluginBackupFailedSong(
+            playlist: playlistName,
+            title: title,
+            artist: artist,
+            platform: platform.displayName,
+            reason: platform.normalized.isNotEmpty
+                ? tr('歌曲缺少平台歌曲 ID')
+                : tr('歌曲缺少来源平台'),
+            reasonCode: 'invalid-song',
+          ),
+        );
         continue;
       }
 
-      final plugin = _findMatchingPlugin(platform, installedPlugins, detected.format);
+      final plugin = _findMatchingPlugin(
+        platform,
+        installedPlugins,
+        detected.format,
+      );
       if (plugin == null) {
-        failures.add(PluginBackupFailedSong(
-          playlist: playlistName,
-          title: title,
-          artist: artist,
-          platform: platform.displayName,
-          reason: tr('缺少可处理“{platform}”的插件', {'platform': platform.displayName}),
-          reasonCode: 'missing-plugin',
-        ));
+        failures.add(
+          PluginBackupFailedSong(
+            playlist: playlistName,
+            title: title,
+            artist: artist,
+            platform: platform.displayName,
+            reason: tr('缺少可处理“{platform}”的插件', {
+              'platform': platform.displayName,
+            }),
+            reasonCode: 'missing-plugin',
+          ),
+        );
         final missing = missingPluginMap[platform.canonical];
         if (missing != null) {
           missingPluginMap[platform.canonical] = MissingBackupPlugin(
-              platform: platform.displayName, songCount: missing.songCount + 1);
+            platform: platform.displayName,
+            songCount: missing.songCount + 1,
+          );
         } else {
-          missingPluginMap[platform.canonical] =
-              MissingBackupPlugin(platform: platform.displayName, songCount: 1);
+          missingPluginMap[platform.canonical] = MissingBackupPlugin(
+            platform: platform.displayName,
+            songCount: 1,
+          );
         }
         continue;
       }
 
       final song = plugin.format == PluginFormat.lx && platform.lxSource != null
           ? _createLxSong(rawSong, plugin, platform)
-          : _createMusicFreeSong(rawSong, plugin, platform, detected.restoreStringifiedIds);
+          : _createMusicFreeSong(
+              rawSong,
+              plugin,
+              platform,
+              detected.restoreStringifiedIds,
+            );
       if (detected.restoreStringifiedIds &&
           _pickRawSongId(rawSong) is String &&
           int.tryParse(_pickRawSongId(rawSong).toString()) != null) {
@@ -382,11 +445,13 @@ PreparedPluginBackupImport preparePluginBackupImport(
     }
 
     if (songs.isNotEmpty) {
-      playlists.add(PluginBackupPlaylist(
-        name: playlistName,
-        songs: songs,
-        originalSongCount: rawSongs.length,
-      ));
+      playlists.add(
+        PluginBackupPlaylist(
+          name: playlistName,
+          songs: songs,
+          originalSongCount: rawSongs.length,
+        ),
+      );
     }
   }
 
@@ -404,4 +469,3 @@ PreparedPluginBackupImport preparePluginBackupImport(
     migratedTrackIdCount: migratedTrackIdCount,
   );
 }
-

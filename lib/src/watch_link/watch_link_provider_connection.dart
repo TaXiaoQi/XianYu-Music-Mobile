@@ -53,9 +53,10 @@ extension WatchLinkControllerConnection on WatchLinkController {
     final existing = s?.watchLinkCloudKey ?? '';
     if (existing.isNotEmpty) return existing;
     final rnd = Random.secure();
-    final key = List.generate(32, (_) => rnd.nextInt(256))
-        .map((b) => b.toRadixString(16).padLeft(2, '0'))
-        .join();
+    final key = List.generate(
+      32,
+      (_) => rnd.nextInt(256),
+    ).map((b) => b.toRadixString(16).padLeft(2, '0')).join();
     await _container.read(settingsProvider.notifier).setWatchLinkCloudKey(key);
     return key;
   }
@@ -165,9 +166,6 @@ extension WatchLinkControllerConnection on WatchLinkController {
 
   Future<String> wearPing() async {
     final r = await _channel.wearWake();
-    return r.message.isEmpty
-        ? (r.ok ? tr('已拉起腕上端') : tr('唤醒失败'))
-        : r.message;
+    return r.message.isEmpty ? (r.ok ? tr('已拉起腕上端') : tr('唤醒失败')) : r.message;
   }
-
 }

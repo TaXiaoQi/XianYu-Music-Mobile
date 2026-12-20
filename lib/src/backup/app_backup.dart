@@ -499,10 +499,7 @@ class AppBackupService {
           .map((e) => e.key)
           .toList();
       if (toTouch.isNotEmpty) {
-        await statsRemoveFromRecentHistory(
-          dbPath: dbPath,
-          songPaths: toTouch,
-        );
+        await statsRemoveFromRecentHistory(dbPath: dbPath, songPaths: toTouch);
         for (final songPath in toTouch) {
           await statsAddToHistory(dbPath: dbPath, songPath: songPath);
         }

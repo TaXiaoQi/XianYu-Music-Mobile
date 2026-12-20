@@ -78,17 +78,21 @@ extension WatchLinkControllerPlayback on WatchLinkController {
     try {
       final r = await _channel.wearWake();
       if (r.ok) {
-        AppLog.info('watch_link',
-            '起播自动唤起: ok=true code=${r.code} ${r.message}');
+        AppLog.info(
+          'watch_link',
+          '起播自动唤起: ok=true code=${r.code} ${r.message}',
+        );
       } else {
-        AppLog.warn('watch_link',
-            '起播自动唤起失败: code=${r.code} ${r.message}');
+        AppLog.warn('watch_link', '起播自动唤起失败: code=${r.code} ${r.message}');
       }
       if (r.ok && r.code == 201) {
         final ctx = appNavigatorKey.currentContext;
         if (ctx != null && ctx.mounted) {
-          showXianYuToast(ctx, tr('已拉起腕上端'),
-              duration: const Duration(seconds: 2));
+          showXianYuToast(
+            ctx,
+            tr('已拉起腕上端'),
+            duration: const Duration(seconds: 2),
+          );
         }
       }
     } finally {
@@ -97,23 +101,27 @@ extension WatchLinkControllerPlayback on WatchLinkController {
   }
 
   void _pushNowPlayingBlock(PlaybackState st, QueueItem item) {
-    _send(LinkMessage.nowPlaying(
-      id: item.path,
-      title: item.title,
-      artist: item.artist,
-      album: item.album,
-      cover: _coverOf(item),
-      duration: st.duration,
-      daily: item.fromDailyRecommend,
-    ));
+    _send(
+      LinkMessage.nowPlaying(
+        id: item.path,
+        title: item.title,
+        artist: item.artist,
+        album: item.album,
+        cover: _coverOf(item),
+        duration: st.duration,
+        daily: item.fromDailyRecommend,
+      ),
+    );
     _maybePushCoverData(item);
-    _send(LinkMessage.state(
-      isPlaying: st.isPlaying,
-      playMode: _lastMode,
-      liked: _lastLiked,
-      volume: _volumeOf(),
-      mvPhase: _mvPhaseText(),
-    ));
+    _send(
+      LinkMessage.state(
+        isPlaying: st.isPlaying,
+        playMode: _lastMode,
+        liked: _lastLiked,
+        volume: _volumeOf(),
+        mvPhase: _mvPhaseText(),
+      ),
+    );
     _lastPosPush = DateTime.now();
     _send(LinkMessage.position(pos: st.position, duration: st.duration));
     _maybePushLyric();
@@ -200,5 +208,4 @@ extension WatchLinkControllerPlayback on WatchLinkController {
         _sessionDenied = true;
     }
   }
-
 }

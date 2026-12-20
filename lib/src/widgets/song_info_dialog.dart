@@ -18,15 +18,15 @@ import 'app_toast.dart';
 import 'press_scale.dart';
 import '../i18n/i18n.dart';
 
-Future<void> showSongInfoDialog(BuildContext context, WidgetRef ref,
-    QueueItem item) async {
+Future<void> showSongInfoDialog(
+  BuildContext context,
+  WidgetRef ref,
+  QueueItem item,
+) async {
   await showPredictiveDialog<void>(
     context: context,
-    builder: (ctx) => _SongInfoDialog(
-      item: item,
-      editable: !item.isOnline,
-      ref: ref,
-    ),
+    builder: (ctx) =>
+        _SongInfoDialog(item: item, editable: !item.isOnline, ref: ref),
   );
 }
 
@@ -53,12 +53,9 @@ class _SongInfoDialogState extends ConsumerState<_SongInfoDialog> {
   String? _error;
   Map<String, dynamic>? _detail;
 
-  late final _titleCtrl =
-      TextEditingController(text: widget.item.title);
-  late final _artistCtrl =
-      TextEditingController(text: widget.item.artist);
-  late final _albumCtrl =
-      TextEditingController(text: widget.item.album);
+  late final _titleCtrl = TextEditingController(text: widget.item.title);
+  late final _artistCtrl = TextEditingController(text: widget.item.artist);
+  late final _albumCtrl = TextEditingController(text: widget.item.album);
   final _trackCtrl = TextEditingController();
   final _discCtrl = TextEditingController();
   final _yearCtrl = TextEditingController();
@@ -146,7 +143,8 @@ class _SongInfoDialogState extends ConsumerState<_SongInfoDialog> {
       await saveSongLyrics(
         path: widget.item.path,
         lyrics: _lyricsCtrl.text,
-        source: _lyricsCtrl.text.trim().isEmpty &&
+        source:
+            _lyricsCtrl.text.trim().isEmpty &&
                 _lyricsSource == LyricsStorageSource.empty
             ? LyricsStorageSource.embedded.name
             : _lyricsSource.name,
@@ -191,7 +189,10 @@ class _SongInfoDialogState extends ConsumerState<_SongInfoDialog> {
         if (_yearCtrl.text.trim().isNotEmpty) 'year': _yearCtrl.text.trim(),
       };
       await saveSongInfo(
-          dbPath: dbPath, path: widget.item.path, payloadJson: jsonEncode(payload));
+        dbPath: dbPath,
+        path: widget.item.path,
+        payloadJson: jsonEncode(payload),
+      );
       widget.ref.read(libraryProvider.notifier).load();
       if (!mounted) return;
       setState(() {
@@ -222,8 +223,8 @@ class _SongInfoDialogState extends ConsumerState<_SongInfoDialog> {
         child: _mode == _InfoMode.view
             ? _buildView(scheme)
             : _mode == _InfoMode.edit
-                ? _buildTagEditor(scheme)
-                : _buildLyricsEditor(scheme),
+            ? _buildTagEditor(scheme)
+            : _buildLyricsEditor(scheme),
       ),
       actions: _buildActions(scheme),
     );
@@ -234,52 +235,70 @@ class _SongInfoDialogState extends ConsumerState<_SongInfoDialog> {
       case _InfoMode.view:
         return [
           if (widget.editable)
-            PressableScale(child: TextButton(
-              onPressed: () =>
-                  setState(() { _mode = _InfoMode.edit; _error = null; }),
-              child:   Text(tr('编辑信息')),
-            )),
+            PressableScale(
+              child: TextButton(
+                onPressed: () => setState(() {
+                  _mode = _InfoMode.edit;
+                  _error = null;
+                }),
+                child: Text(tr('编辑信息')),
+              ),
+            ),
           if (widget.editable)
-            PressableScale(child: TextButton(
-              onPressed: _enterLyricsMode,
-              child:   Text(tr('编辑歌词')),
-            )),
-          PressableScale(child: TextButton(
-            onPressed: () => Navigator.pop(context),
-            child:   Text(tr('关闭')),
-          )),
+            PressableScale(
+              child: TextButton(
+                onPressed: _enterLyricsMode,
+                child: Text(tr('编辑歌词')),
+              ),
+            ),
+          PressableScale(
+            child: TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text(tr('关闭')),
+            ),
+          ),
         ];
       case _InfoMode.edit:
         return [
-          PressableScale(child: TextButton(
-            onPressed: _saving ? null : () => Navigator.pop(context),
-            child:   Text(tr('取消')),
-          )),
-          PressableScale(child: FilledButton(
-            onPressed: _saving ? null : _saveTags,
-            child: _saving
-                ? const SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(strokeWidth: 2))
-                :   Text(tr('保存')),
-          )),
+          PressableScale(
+            child: TextButton(
+              onPressed: _saving ? null : () => Navigator.pop(context),
+              child: Text(tr('取消')),
+            ),
+          ),
+          PressableScale(
+            child: FilledButton(
+              onPressed: _saving ? null : _saveTags,
+              child: _saving
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : Text(tr('保存')),
+            ),
+          ),
         ];
       case _InfoMode.lyrics:
         return [
-          PressableScale(child: TextButton(
-            onPressed: _saving ? null : () => Navigator.pop(context),
-            child:   Text(tr('取消')),
-          )),
-          PressableScale(child: FilledButton(
-            onPressed: _saving ? null : _saveLyrics,
-            child: _saving
-                ? const SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(strokeWidth: 2))
-                :   Text(tr('保存')),
-          )),
+          PressableScale(
+            child: TextButton(
+              onPressed: _saving ? null : () => Navigator.pop(context),
+              child: Text(tr('取消')),
+            ),
+          ),
+          PressableScale(
+            child: FilledButton(
+              onPressed: _saving ? null : _saveLyrics,
+              child: _saving
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : Text(tr('保存')),
+            ),
+          ),
         ];
     }
   }
@@ -343,11 +362,15 @@ class _SongInfoDialogState extends ConsumerState<_SongInfoDialog> {
       if (genre != null && genre.isNotEmpty) {
         rows.add(_row(tr('流派'), genre, scheme));
       }
-      if (year != null && year.isNotEmpty) rows.add(_row(tr('年份'), year, scheme));
+      if (year != null && year.isNotEmpty) {
+        rows.add(_row(tr('年份'), year, scheme));
+      }
       if (track != null && track.isNotEmpty) {
         rows.add(_row(tr('音轨'), track, scheme));
       }
-      if (disc != null && disc.isNotEmpty) rows.add(_row(tr('碟号'), disc, scheme));
+      if (disc != null && disc.isNotEmpty) {
+        rows.add(_row(tr('碟号'), disc, scheme));
+      }
     }
 
     if (detail != null) {
@@ -380,11 +403,15 @@ class _SongInfoDialogState extends ConsumerState<_SongInfoDialog> {
     rows.add(_row(tr('路径'), pathText, scheme, selectable: true));
 
     if (_error != null) {
-      rows.add(Padding(
-        padding: const EdgeInsets.only(top: 8),
-        child: Text(_error!,
-            style: TextStyle(color: scheme.error, fontSize: 12)),
-      ));
+      rows.add(
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Text(
+            _error!,
+            style: TextStyle(color: scheme.error, fontSize: 12),
+          ),
+        ),
+      );
     }
 
     return SingleChildScrollView(
@@ -419,8 +446,10 @@ class _SongInfoDialogState extends ConsumerState<_SongInfoDialog> {
           if (_error != null)
             Padding(
               padding: const EdgeInsets.only(top: 10),
-              child: Text(_error!,
-                  style: TextStyle(color: scheme.error, fontSize: 12)),
+              child: Text(
+                _error!,
+                style: TextStyle(color: scheme.error, fontSize: 12),
+              ),
             ),
           Padding(
             padding: const EdgeInsets.only(top: 8),
@@ -440,8 +469,11 @@ class _SongInfoDialogState extends ConsumerState<_SongInfoDialog> {
       children: [
         Row(
           children: [
-            Icon(Icons.lyrics_outlined,
-                size: 14, color: scheme.onSurfaceVariant),
+            Icon(
+              Icons.lyrics_outlined,
+              size: 14,
+              color: scheme.onSurfaceVariant,
+            ),
             const SizedBox(width: 4),
             Text(
               _lyricsLoaded ? _sourceLabel() : tr('读取歌词中…'),
@@ -469,14 +501,20 @@ class _SongInfoDialogState extends ConsumerState<_SongInfoDialog> {
         if (_error != null)
           Padding(
             padding: const EdgeInsets.only(top: 10),
-            child: Text(_error!,
-                style: TextStyle(color: scheme.error, fontSize: 12)),
+            child: Text(
+              _error!,
+              style: TextStyle(color: scheme.error, fontSize: 12),
+            ),
           ),
       ],
     );
   }
 
-  Widget _field(String label, TextEditingController ctrl, {bool number = false}) {
+  Widget _field(
+    String label,
+    TextEditingController ctrl, {
+    bool number = false,
+  }) {
     return TextField(
       controller: ctrl,
       enabled: !_saving,
@@ -491,8 +529,12 @@ class _SongInfoDialogState extends ConsumerState<_SongInfoDialog> {
   }
 }
 
-Widget _row(String label, String value, ColorScheme scheme,
-    {bool selectable = false}) {
+Widget _row(
+  String label,
+  String value,
+  ColorScheme scheme, {
+  bool selectable = false,
+}) {
   return Padding(
     padding: const EdgeInsets.symmetric(vertical: 4),
     child: Row(
@@ -500,20 +542,15 @@ Widget _row(String label, String value, ColorScheme scheme,
       children: [
         SizedBox(
           width: 48,
-          child: Text(label,
-              style: TextStyle(
-                  fontSize: 12.5, color: scheme.onSurfaceVariant)),
+          child: Text(
+            label,
+            style: TextStyle(fontSize: 12.5, color: scheme.onSurfaceVariant),
+          ),
         ),
         Expanded(
           child: selectable
-              ? SelectableText(
-                  value,
-                  style: const TextStyle(fontSize: 12.5),
-                )
-              : Text(
-                  value,
-                  style: const TextStyle(fontSize: 12.5),
-                ),
+              ? SelectableText(value, style: const TextStyle(fontSize: 12.5))
+              : Text(value, style: const TextStyle(fontSize: 12.5)),
         ),
       ],
     ),
@@ -525,17 +562,18 @@ Widget _techHeader(ColorScheme scheme) {
     padding: const EdgeInsets.only(top: 6, bottom: 2),
     child: Row(
       children: [
-        Icon(Icons.memory_outlined,
-            size: 14, color: scheme.onSurfaceVariant),
+        Icon(Icons.memory_outlined, size: 14, color: scheme.onSurfaceVariant),
         const SizedBox(width: 5),
-        const Expanded(
-            child: Divider(height: 1)),
+        const Expanded(child: Divider(height: 1)),
         const SizedBox(width: 8),
-        Text(tr('技术信息'),
-            style: TextStyle(
-                fontSize: 11.5,
-                fontWeight: FontWeight.w600,
-                color: scheme.onSurfaceVariant)),
+        Text(
+          tr('技术信息'),
+          style: TextStyle(
+            fontSize: 11.5,
+            fontWeight: FontWeight.w600,
+            color: scheme.onSurfaceVariant,
+          ),
+        ),
       ],
     ),
   );

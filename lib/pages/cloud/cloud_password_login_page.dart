@@ -11,8 +11,7 @@ import '../../src/cloud/cloud_types.dart';
 import '../../src/cloud/providers/webview_login_support.dart';
 import '../../src/core/application_logger.dart';
 import '../../src/i18n/i18n.dart';
-import '../../src/navigation/shell.dart'
-    show landscapeSettingsCategoryProvider;
+import '../../src/navigation/shell.dart' show landscapeSettingsCategoryProvider;
 import '../../src/widgets/app_toast.dart';
 import '../../src/widgets/press_scale.dart';
 import 'cloud_login_form_kit.dart';
@@ -42,7 +41,8 @@ class CloudPasswordLoginPage extends ConsumerStatefulWidget {
       _CloudPasswordLoginPageState();
 }
 
-class _CloudPasswordLoginPageState extends ConsumerState<CloudPasswordLoginPage> {
+class _CloudPasswordLoginPageState
+    extends ConsumerState<CloudPasswordLoginPage> {
   late final CloudProvider _provider;
   late final bool _supportsCookie;
   late final bool _supportsFields;
@@ -97,8 +97,8 @@ class _CloudPasswordLoginPageState extends ConsumerState<CloudPasswordLoginPage>
   }
 
   Map<String, String> get _fields => {
-        for (final e in _ctrls.entries) e.key: e.value.text.trim(),
-      };
+    for (final e in _ctrls.entries) e.key: e.value.text.trim(),
+  };
 
   /// 回填上次登录的账号/密码：账号默认回填；密码仅在勾选过「记住密码」
   /// 时回填并同步勾选状态（会话失效重登免重复输入）。
@@ -156,10 +156,7 @@ class _CloudPasswordLoginPageState extends ConsumerState<CloudPasswordLoginPage>
     } catch (e) {
       AppLog.warn('cloud', '${_provider.id} 发送验证码失败: $e');
       if (!mounted) return;
-      showXianYuToast(
-        context,
-        e is CloudException ? e.message : tr('验证码发送失败'),
-      );
+      showXianYuToast(context, e is CloudException ? e.message : tr('验证码发送失败'));
     } finally {
       if (mounted) setState(() => _sendingSms = false);
     }
@@ -253,8 +250,9 @@ class _CloudPasswordLoginPageState extends ConsumerState<CloudPasswordLoginPage>
     }
     setState(() => _submitting = true);
     try {
-      final account =
-          await _provider.completeLogin(CloudCaptureResult(cookies: cookies));
+      final account = await _provider.completeLogin(
+        CloudCaptureResult(cookies: cookies),
+      );
       await CloudCredentialsStore.instance.saveAccount(account);
       if (!mounted) return;
       showXianYuToast(context, tr('绑定成功'));
@@ -278,8 +276,7 @@ class _CloudPasswordLoginPageState extends ConsumerState<CloudPasswordLoginPage>
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         CloudLoginHintText(
-          text: tr('登录{name}后即可播放网盘内的音乐',
-              {'name': _provider.displayName}),
+          text: tr('登录{name}后即可播放网盘内的音乐', {'name': _provider.displayName}),
         ),
         if (_supportsCookie && _supportsFields) ...[
           const SizedBox(height: 16),
@@ -289,10 +286,7 @@ class _CloudPasswordLoginPageState extends ConsumerState<CloudPasswordLoginPage>
                 value: _LoginMode.cookie,
                 label: Text(tr('Cookie 登录')),
               ),
-              ButtonSegment(
-                value: _LoginMode.fields,
-                label: Text(tr('账号密码')),
-              ),
+              ButtonSegment(value: _LoginMode.fields, label: Text(tr('账号密码'))),
             ],
             selected: {_mode!},
             onSelectionChanged: (s) => setState(() => _mode = s.first),
@@ -300,10 +294,7 @@ class _CloudPasswordLoginPageState extends ConsumerState<CloudPasswordLoginPage>
         ],
         // 嵌入卡片内 16、全屏 24（保持两处既有间距口径）
         SizedBox(height: widget.embedded ? 16 : 24),
-        if (showCookie)
-          _buildCookieForm(scheme)
-        else
-          _buildFieldsForm(scheme),
+        if (showCookie) _buildCookieForm(scheme) else _buildFieldsForm(scheme),
         // 嵌入面板无顶栏 actions 位：网页登录兜底入口放表单尾部。
         if (widget.embedded && _provider.webviewLoginUrl.isNotEmpty)
           CloudLoginWebFallbackButton(providerId: _provider.id),
@@ -344,8 +335,11 @@ class _CloudPasswordLoginPageState extends ConsumerState<CloudPasswordLoginPage>
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          tr('电脑浏览器登录 {name} 网页版后，按 F12 → 应用 → Cookie，'
-              '复制整串粘贴到下方', {'name': _provider.displayName}),
+          tr(
+            '电脑浏览器登录 {name} 网页版后，按 F12 → 应用 → Cookie，'
+            '复制整串粘贴到下方',
+            {'name': _provider.displayName},
+          ),
           style: TextStyle(
             fontSize: 13,
             color: scheme.onSurfaceVariant.withValues(alpha: 0.8),
@@ -404,8 +398,7 @@ class _CloudPasswordLoginPageState extends ConsumerState<CloudPasswordLoginPage>
             Padding(
               padding: const EdgeInsets.only(bottom: 26),
               child: TextButton(
-                onPressed: () =>
-                    setState(() => _expandedFields.add(f.key)),
+                onPressed: () => setState(() => _expandedFields.add(f.key)),
                 child: Text(tr(f.switchLabel!)),
               ),
             )
@@ -418,10 +411,10 @@ class _CloudPasswordLoginPageState extends ConsumerState<CloudPasswordLoginPage>
               keyboard: f.isPhone
                   ? TextInputType.phone
                   : (f.obscure
-                      ? TextInputType.visiblePassword
-                      : (f.isSmsCode
-                          ? TextInputType.number
-                          : TextInputType.text)),
+                        ? TextInputType.visiblePassword
+                        : (f.isSmsCode
+                              ? TextInputType.number
+                              : TextInputType.text)),
               suffixIcon: _suffixFor(f),
             ),
             if (f.collapseLabel != null)
@@ -473,9 +466,7 @@ class _CloudPasswordLoginPageState extends ConsumerState<CloudPasswordLoginPage>
       return TextButton(
         onPressed: (_sendingSms || _smsCooldown > 0) ? null : _sendSms,
         child: Text(
-          _smsCooldown > 0
-              ? tr('{s} 秒', {'s': '$_smsCooldown'})
-              : tr('发送验证码'),
+          _smsCooldown > 0 ? tr('{s} 秒', {'s': '$_smsCooldown'}) : tr('发送验证码'),
         ),
       );
     }

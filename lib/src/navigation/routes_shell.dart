@@ -119,8 +119,7 @@ class _SmoothFadeForwards extends StatelessWidget {
     end: const Offset(-0.25, 0),
   ).chain(CurveTween(curve: Curves.easeInOutCubicEmphasized));
 
-  static final Animatable<Offset> _secondaryBackwardTranslation =
-      Tween<Offset>(
+  static final Animatable<Offset> _secondaryBackwardTranslation = Tween<Offset>(
     begin: const Offset(-0.25, 0),
     end: Offset.zero,
   ).chain(CurveTween(curve: Curves.easeInOutCubicEmphasized));
@@ -138,12 +137,10 @@ class _SmoothFadeForwards extends StatelessWidget {
     end: 0,
   ).chain(CurveTween(curve: const Interval(0.55, 1, curve: Curves.easeIn)));
 
-  static final Animatable<double> _fadeIn = Tween<double>(
-    begin: 0,
-    end: 1,
-  ).chain(
-    CurveTween(curve: const Interval(0, 0.75, curve: Curves.easeOutCubic)),
-  );
+  static final Animatable<double> _fadeIn = Tween<double>(begin: 0, end: 1)
+      .chain(
+        CurveTween(curve: const Interval(0, 0.75, curve: Curves.easeOutCubic)),
+      );
 
   @override
   Widget build(BuildContext context) {

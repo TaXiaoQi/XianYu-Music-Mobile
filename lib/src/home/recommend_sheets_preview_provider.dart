@@ -24,7 +24,8 @@ class RecommendSheetsPreview {
 
 class RecommendSheetsPreviewNotifier
     extends StateNotifier<RecommendSheetsPreview> {
-  RecommendSheetsPreviewNotifier(this._ref) : super(const RecommendSheetsPreview()) {
+  RecommendSheetsPreviewNotifier(this._ref)
+    : super(const RecommendSheetsPreview()) {
     _ref.listen<PluginListState>(pluginManagerProvider, (_, next) async {
       // 插件清单变化（安装/启停/排序）时刷新预览；缓存优先后台重取
       final sig = next.sources.map((s) => s.id).join(',');
@@ -62,11 +63,15 @@ class RecommendSheetsPreviewNotifier
     try {
       final engine = await _ref.read(pluginEngineProvider.future);
       final catalog = PluginCatalogService(
-          engine, _ref.read(pluginManagerProvider).sources);
+        engine,
+        _ref.read(pluginManagerProvider).sources,
+      );
       // 候选含 MF 插件与 LX 音源（LX 经 lx_recommend_sheets 兜底模块支持推荐歌单）
       final candidates = <PluginSource>[];
-      for (final s in sortPluginSources(
-          [...catalog.musicFreeSources, ...catalog.lxToplistSources])) {
+      for (final s in sortPluginSources([
+        ...catalog.musicFreeSources,
+        ...catalog.lxToplistSources,
+      ])) {
         if (await catalog.supportsRecommendSheets(s)) candidates.add(s);
       }
       if (candidates.isEmpty) {
@@ -120,24 +125,23 @@ class RecommendSheetsPreviewNotifier
       final sheets = (j['sheets'] as List? ?? const [])
           .whereType<Map>()
           .map((e) => e.cast<String, dynamic>())
-          .map((m) => MfSheetItem(
-                id: (m['id'] ?? '').toString(),
-                title: (m['title'] ?? '').toString(),
-                artist: (m['artist'] ?? '').toString(),
-                coverUrl: (m['coverUrl'] as String?),
-                playCount: (m['playCount'] as num?)?.toInt(),
-                trackCount: (m['trackCount'] as num?)?.toInt(),
-                platform: (m['platform'] ?? '').toString(),
-                pluginId: (m['pluginId'] ?? '').toString(),
-                raw: (m['raw'] as Map?)?.cast<String, dynamic>() ?? const {},
-              ))
+          .map(
+            (m) => MfSheetItem(
+              id: (m['id'] ?? '').toString(),
+              title: (m['title'] ?? '').toString(),
+              artist: (m['artist'] ?? '').toString(),
+              coverUrl: (m['coverUrl'] as String?),
+              playCount: (m['playCount'] as num?)?.toInt(),
+              trackCount: (m['trackCount'] as num?)?.toInt(),
+              platform: (m['platform'] ?? '').toString(),
+              pluginId: (m['pluginId'] ?? '').toString(),
+              raw: (m['raw'] as Map?)?.cast<String, dynamic>() ?? const {},
+            ),
+          )
           .where((s) => s.title.isNotEmpty && s.pluginId.isNotEmpty)
           .toList();
       if (sheets.isEmpty) return null;
-      return (
-        sourceName: (j['sourceName'] ?? '').toString(),
-        sheets: sheets,
-      );
+      return (sourceName: (j['sourceName'] ?? '').toString(), sheets: sheets);
     } catch (e) {
       AppLog.warn('home', '读取推荐歌单缓存失败: $e');
       return null;
@@ -183,5 +187,7 @@ class RecommendSheetsPreviewNotifier
 }
 
 final recommendSheetsPreviewProvider =
-    StateNotifierProvider<RecommendSheetsPreviewNotifier, RecommendSheetsPreview>(
-        (ref) => RecommendSheetsPreviewNotifier(ref));
+    StateNotifierProvider<
+      RecommendSheetsPreviewNotifier,
+      RecommendSheetsPreview
+    >((ref) => RecommendSheetsPreviewNotifier(ref));

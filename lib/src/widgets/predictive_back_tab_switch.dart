@@ -109,12 +109,14 @@ class _PredictiveBackTabContainerState
     // 仅在最左页禁用返回手势（显示序语义，首页不一定排第一）
     if (_dispPosOf(widget.currentIndex) == 0) return false;
     if (GoRouter.of(context).canPop()) return false;
-    return ref.read(settingsProvider).valueOrNull?.enablePredictiveBack ?? false;
+    return ref.read(settingsProvider).valueOrNull?.enablePredictiveBack ??
+        false;
   }
 
   @override
   bool handleStartBackGesture(PredictiveBackEvent backEvent) {
-    if (_phase == PredictiveBackPhase.start || _phase == PredictiveBackPhase.update) {
+    if (_phase == PredictiveBackPhase.start ||
+        _phase == PredictiveBackPhase.update) {
       return true;
     }
     if (!_shouldClaim(backEvent)) return false;
@@ -147,18 +149,22 @@ class _PredictiveBackTabContainerState
       _dispBranches[0],
       initialLocation: _dispBranches[0] == widget.currentIndex,
     );
-    _ctrl.animateTo(0.0, duration: _commitDuration, curve: Curves.easeOutCubic).whenComplete(() {
-      if (mounted) setState(() => _phase = PredictiveBackPhase.idle);
-    });
+    _ctrl
+        .animateTo(0.0, duration: _commitDuration, curve: Curves.easeOutCubic)
+        .whenComplete(() {
+          if (mounted) setState(() => _phase = PredictiveBackPhase.idle);
+        });
   }
 
   @override
   void handleCancelBackGesture() {
     if (!_inTransition) return;
     setState(() => _phase = PredictiveBackPhase.cancel);
-    _ctrl.animateTo(1.0, duration: _cancelDuration, curve: Curves.easeOutCubic).whenComplete(() {
-      if (mounted) setState(() => _phase = PredictiveBackPhase.idle);
-    });
+    _ctrl
+        .animateTo(1.0, duration: _cancelDuration, curve: Curves.easeOutCubic)
+        .whenComplete(() {
+          if (mounted) setState(() => _phase = PredictiveBackPhase.idle);
+        });
   }
 
   @override
@@ -167,9 +173,13 @@ class _PredictiveBackTabContainerState
       // 横屏 Stack 按 branchIndices 直取页，顺序无关，rail 已按显示序
       return LandscapeTabSwitcher(
         currentIndex: widget.currentIndex,
-        enabled: ref.watch(settingsProvider.select(
-            (s) => s.valueOrNull?.landscapeTransitionEnabled ?? true)),
-        suppress: ref.watch(landscapePaneOpenProvider) ||
+        enabled: ref.watch(
+          settingsProvider.select(
+            (s) => s.valueOrNull?.landscapeTransitionEnabled ?? true,
+          ),
+        ),
+        suppress:
+            ref.watch(landscapePaneOpenProvider) ||
             ref.watch(landscapeLibraryProvider) != null,
         children: widget.children,
       );
@@ -206,9 +216,7 @@ class _PredictiveBackTabContainerState
     }
     final exit = dispPos < dispChildren.length
         ? dispChildren[dispPos]
-        : (dispChildren.isEmpty
-            ? const SizedBox.shrink()
-            : dispChildren.last);
+        : (dispChildren.isEmpty ? const SizedBox.shrink() : dispChildren.last);
     final home = dispChildren.isEmpty ? null : dispChildren[0];
     return Stack(
       children: [

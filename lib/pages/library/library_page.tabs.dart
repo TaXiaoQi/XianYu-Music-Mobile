@@ -132,10 +132,7 @@ class _AllSongsTabState extends ConsumerState<_AllSongsTab> {
                 onTap: () {
                   Navigator.pop(ctx);
                   Navigator.of(context).push(
-                    coverPageRoute<void>(
-                      context,
-                      (_) => const SongTrashPage(),
-                    ),
+                    coverPageRoute<void>(context, (_) => const SongTrashPage()),
                   );
                 },
               ),

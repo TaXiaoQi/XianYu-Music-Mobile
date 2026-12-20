@@ -32,8 +32,11 @@ void main() {
   final fixture = loadFixture();
   final vectors = (fixture['vectors'] as List).cast<Map<String, dynamic>>();
 
-  List<LinkMessage> feedFrames(FrameDecoder decoder, List<Uint8List> frames,
-      String feedMode) {
+  List<LinkMessage> feedFrames(
+    FrameDecoder decoder,
+    List<Uint8List> frames,
+    String feedMode,
+  ) {
     final out = <LinkMessage>[];
     if (feedMode == 'bytes') {
       for (final f in frames) {
@@ -81,14 +84,19 @@ void main() {
         if (expected == null) {
           expect(out, isEmpty, reason: '${v['name']} 应无解码输出');
         } else {
-          expect(out.length, (expected as List).length,
-              reason: '${v['name']} 输出条数');
+          expect(
+            out.length,
+            (expected as List).length,
+            reason: '${v['name']} 输出条数',
+          );
           for (var i = 0; i < out.length; i++) {
             final want = expected[i] as Map<String, dynamic>;
-            expect(out[i].type, want['type'],
-                reason: '${v['name']} #$i type');
-            expect(out[i].payload, want['payload'],
-                reason: '${v['name']} #$i payload');
+            expect(out[i].type, want['type'], reason: '${v['name']} #$i type');
+            expect(
+              out[i].payload,
+              want['payload'],
+              reason: '${v['name']} #$i payload',
+            );
           }
         }
         // 每条向量同时用逐字节喂入复跑一遍，保证缓冲逻辑一致。

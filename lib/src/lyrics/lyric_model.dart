@@ -14,11 +14,11 @@ class LyricWord {
   });
 
   Map<String, dynamic> toJson() => {
-        'text': text,
-        'start': start,
-        'end': end,
-        if (romaji != null) 'romaji': romaji,
-      };
+    'text': text,
+    'start': start,
+    'end': end,
+    if (romaji != null) 'romaji': romaji,
+  };
 }
 
 class LyricLine {
@@ -82,25 +82,24 @@ class LyricLine {
   }
 
   Map<String, dynamic> toJson() => {
-        'startMs': timeMs,
-        'endMs': endTimeMs,
-        'text': text,
-        if (translation != null) 'translation': translation,
-        if (romaji != null) 'romaji': romaji,
-        if (words.isNotEmpty) 'words': words.map((w) => w.toJson()).toList(),
-        if (secondary.isNotEmpty) 'secondary': secondary,
-        if (speaker != null) 'speaker': speaker,
-        'isBg': isBg,
-        'isDuet': isDuet,
-        'isDuetPartner': isDuetPartner,
-      };
+    'startMs': timeMs,
+    'endMs': endTimeMs,
+    'text': text,
+    if (translation != null) 'translation': translation,
+    if (romaji != null) 'romaji': romaji,
+    if (words.isNotEmpty) 'words': words.map((w) => w.toJson()).toList(),
+    if (secondary.isNotEmpty) 'secondary': secondary,
+    if (speaker != null) 'speaker': speaker,
+    'isBg': isBg,
+    'isDuet': isDuet,
+    'isDuetPartner': isDuetPartner,
+  };
 }
 
 class TimingNavigator {
   final List<LyricLine> _lines;
 
-  TimingNavigator(List<LyricLine> lines)
-      : _lines = List.unmodifiable(lines);
+  TimingNavigator(List<LyricLine> lines) : _lines = List.unmodifiable(lines);
 
   int findIndex(int positionMs) {
     if (_lines.isEmpty) return -1;
@@ -119,7 +118,8 @@ class TimingNavigator {
     if (line.endTimeMs > 0 && positionMs >= line.endTimeMs) {
       for (var i = idx + 1; i < _lines.length; i++) {
         final l = _lines[i];
-        if (l.timeMs <= positionMs && (l.endTimeMs <= 0 || positionMs < l.endTimeMs)) {
+        if (l.timeMs <= positionMs &&
+            (l.endTimeMs <= 0 || positionMs < l.endTimeMs)) {
           return i;
         }
         if (l.timeMs > positionMs) break;
@@ -136,7 +136,5 @@ class TimingNavigator {
 }
 
 String serializeLyricsForOverlay(List<LyricLine> lines) {
-  return jsonEncode({
-    'lines': lines.map((l) => l.toJson()).toList(),
-  });
+  return jsonEncode({'lines': lines.map((l) => l.toJson()).toList()});
 }

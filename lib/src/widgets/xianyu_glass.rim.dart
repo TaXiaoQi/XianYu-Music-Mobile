@@ -2,11 +2,7 @@ part of 'xianyu_glass.dart';
 
 /// 玻璃侧连续曲率路径：贴合 shader 圆角 SDF 填充边缘（0.92 缩放），
 /// 实现在 squircle.dart（玻璃与内容卡片共用）。
-Path squircleGlassPath(
-  Rect rect,
-  double radius, {
-  double radiusScale = 0.92,
-}) =>
+Path squircleGlassPath(Rect rect, double radius, {double radiusScale = 0.92}) =>
     appSquirclePath(rect, radius, radiusScale: radiusScale);
 
 /// iOS 26 原生液态玻璃观感的统一精修壳（所有液态面唯一出口）。
@@ -108,8 +104,7 @@ class _LiquidGlassRimPainter extends CustomPainter {
       // 深色高光=细线更亮（iOS 取证 ~1px 宽亮线）：窄笔触小模糊提 alpha；
       // 浅色白线本就不显形，保持宽笔触柔光
       ..strokeWidth = isDark ? 1.0 : 1.2
-      ..maskFilter = MaskFilter.blur(
-          BlurStyle.normal, isDark ? 0.5 : 1.4);
+      ..maskFilter = MaskFilter.blur(BlurStyle.normal, isDark ? 0.5 : 1.4);
     const white = Colors.white;
     const black = Colors.black;
     paint.shader = isDark

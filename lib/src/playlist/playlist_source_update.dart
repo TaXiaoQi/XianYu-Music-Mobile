@@ -44,8 +44,7 @@ Future<void> updatePlaylistFromSource(
 
   final sourceKeys = sourceSongs.map((s) => s.path).toSet();
   final localKeys = playlist.songs.map((s) => s.path).toSet();
-  final addCount =
-      sourceSongs.where((s) => !localKeys.contains(s.path)).length;
+  final addCount = sourceSongs.where((s) => !localKeys.contains(s.path)).length;
   final removeCount = playlist.songs
       .where((s) => !s.addedInApp && !sourceKeys.contains(s.path))
       .length;
@@ -65,7 +64,9 @@ Future<void> updatePlaylistFromSource(
   }
 
   try {
-    await ref.read(playlistManagerProvider.notifier).applySourceSync(
+    await ref
+        .read(playlistManagerProvider.notifier)
+        .applySourceSync(
           playlist.id,
           sourceSongs: sourceSongs,
           fullSync: fullSync,
@@ -104,8 +105,11 @@ Future<List<ImportedSong>> _fetchSourceSongs(
     var maxPageSize = 0;
     final total = (raw['trackCount'] as num?)?.toInt() ?? 0;
     while (page <= 50) {
-      final result =
-          await catalog.getMusicSheetInfoWithEnd(source, raw, page: page);
+      final result = await catalog.getMusicSheetInfoWithEnd(
+        source,
+        raw,
+        page: page,
+      );
       if (result.songs.isEmpty) break;
       final fresh = result.songs.where((r) {
         final key = '${r.songmid}|${r.name}|${r.singer}';
@@ -127,8 +131,11 @@ Future<List<ImportedSong>> _fetchSourceSongs(
     }
   }
   return results
-      .map((r) =>
-          importedSongFromQueueItem(PluginCatalogService.toQueueItem(source, r)))
+      .map(
+        (r) => importedSongFromQueueItem(
+          PluginCatalogService.toQueueItem(source, r),
+        ),
+      )
       .toList();
 }
 
@@ -154,36 +161,46 @@ Future<String?> _showSyncModeSheet(
                     tr('检测到源端歌单更新'),
                     textAlign: TextAlign.center,
                     style: const TextStyle(
-                        fontSize: 17, fontWeight: FontWeight.w700),
+                      fontSize: 17,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    tr('新增 {n} 首，源端已移除 {m} 首',
-                        {'n': addCount, 'm': removeCount}),
+                    tr('新增 {n} 首，源端已移除 {m} 首', {
+                      'n': addCount,
+                      'm': removeCount,
+                    }),
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                        fontSize: 12.5, color: scheme.onSurfaceVariant),
+                      fontSize: 12.5,
+                      color: scheme.onSurfaceVariant,
+                    ),
                   ),
                 ],
               ),
             ),
             const Divider(height: 1),
             ListTile(
-              leading: Icon(Icons.add_circle_outline,
-                  color: scheme.onSurfaceVariant, size: 22),
+              leading: Icon(
+                Icons.add_circle_outline,
+                color: scheme.onSurfaceVariant,
+                size: 22,
+              ),
               title: Text(tr('仅添加新歌曲')),
-              subtitle: Text(tr('保留本机现有歌曲不变'),
-                  style: const TextStyle(fontSize: 12)),
+              subtitle: Text(
+                tr('保留本机现有歌曲不变'),
+                style: const TextStyle(fontSize: 12),
+              ),
               onTap: () => Navigator.pop(ctx, 'add'),
             ),
             ListTile(
-              leading:
-                  Icon(Icons.sync, color: scheme.error, size: 22),
+              leading: Icon(Icons.sync, color: scheme.error, size: 22),
               title: Text(tr('完全同步')),
               subtitle: Text(
-                  tr('删除本机 {m} 首源端已移除的歌曲，并添加新歌曲',
-                      {'m': removeCount}),
-                  style: const TextStyle(fontSize: 12)),
+                tr('删除本机 {m} 首源端已移除的歌曲，并添加新歌曲', {'m': removeCount}),
+                style: const TextStyle(fontSize: 12),
+              ),
               onTap: () => Navigator.pop(ctx, 'full'),
             ),
           ],

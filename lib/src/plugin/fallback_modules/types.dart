@@ -49,8 +49,10 @@ const _knownSourceKeys = {'wy', 'kg', 'kw', 'tx'};
 /// 单模块配置：version 用于服务端版本追踪，客户端行为只看开关与参数
 class FallbackModuleConfig {
   final int version;
+
   /// 服务端要求关闭的链路方法（命中后该链路返回空，不再走原生实现）
   final Set<String> disabledMethods;
+
   /// 平台来源白名单与顺序（仅榜单/推荐歌单模块生效；null = 不调整）
   final List<String>? sources;
 
@@ -65,6 +67,7 @@ class FallbackModuleConfig {
 class FallbackRemoteConfig {
   final int version;
   final Map<String, FallbackModuleConfig> modules;
+
   /// 配置有效期（unix 秒，可选）；过期等同验签失败（清缓存回默认），
   /// 防止服务端长期停摆/密钥轮换后旧配置被无限期沿用。
   final int? expiresAt;
@@ -117,8 +120,10 @@ FallbackRemoteConfig? parseFallbackConfigJson(String raw) {
           ? (m['params'] as Map)['sources']
           : null;
       if (rawSources is List) {
-        final valid =
-            rawSources.map((s) => s.toString()).where(_knownSourceKeys.contains).toList();
+        final valid = rawSources
+            .map((s) => s.toString())
+            .where(_knownSourceKeys.contains)
+            .toList();
         // 至少保留一个有效来源才采纳，避免空列表把整条链路打空
         if (valid.isNotEmpty) sources = valid;
       }

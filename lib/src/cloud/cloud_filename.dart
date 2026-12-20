@@ -46,8 +46,10 @@ final RegExp _kLeadingIndex = RegExp(r'^\d{1,3}\s*[.\-–—－、_]\s*');
 
 /// 歌手段的合作标注括号（feat/ft/featuring/with，不区分大小写）——展示与
 /// 搜索匹配用主歌手名即可，完整标注仍在原文件名可查（声影同款）。
-final RegExp _kFeatGroup =
-    RegExp(r'\s*[（(][^）)]*(?:feat|ft|featuring|with)[^）)]*[）)]', caseSensitive: false);
+final RegExp _kFeatGroup = RegExp(
+  r'\s*[（(][^）)]*(?:feat|ft|featuring|with)[^）)]*[）)]',
+  caseSensitive: false,
+);
 
 /// 去扩展名与音质/来源标签（括号包裹形式整体剔除）。
 String cleanCloudFileName(String raw) {

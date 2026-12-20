@@ -10,13 +10,13 @@ PluginSource _p({
   bool enabled = true,
   List<String> sources = const [],
 }) => PluginSource(
-      id: 'pid',
-      name: name,
-      format: format,
-      importedAt: 1,
-      enabled: enabled,
-      sources: sources,
-    );
+  id: 'pid',
+  name: name,
+  format: format,
+  importedAt: 1,
+  enabled: enabled,
+  sources: sources,
+);
 
 void main() {
   test('无任何插件 → 全平台不可用', () {
@@ -26,44 +26,44 @@ void main() {
   });
 
   test('启用的 lx 插件声明对应音源 → 命中；未声明平台不命中', () {
-    final plugins = [_p(sources: ['tx'])];
+    final plugins = [
+      _p(sources: ['tx']),
+    ];
     expect(hasEnabledLxPluginFor(plugins, 'tx'), isTrue);
     expect(hasEnabledLxPluginFor(plugins, 'wy'), isFalse);
   });
 
   test('插件已停用 → 不可用', () {
-    final plugins = [_p(sources: ['kg'], enabled: false)];
+    final plugins = [
+      _p(sources: ['kg'], enabled: false),
+    ];
     expect(hasEnabledLxPluginFor(plugins, 'kg'), isFalse);
   });
 
   test('musicfree 插件不算 lx 音源声明（汽水除外）', () {
     final plugins = [
-      _p(
-        name: '网易云插件',
-        format: PluginFormat.musicfree,
-        sources: ['wy'],
-      ),
+      _p(name: '网易云插件', format: PluginFormat.musicfree, sources: ['wy']),
     ];
     expect(hasEnabledLxPluginFor(plugins, 'wy'), isFalse);
     // 名字含「汽水」的 anime 插件命中汽水兜底开关
     final qishuiPlugins = [
-      _p(
-        name: '汽水音乐-xm',
-        format: PluginFormat.anime,
-        sources: [],
-      ),
+      _p(name: '汽水音乐-xm', format: PluginFormat.anime, sources: []),
     ];
     expect(hasEnabledLxPluginFor(qishuiPlugins, 'qishui'), isTrue);
     expect(hasEnabledLxPluginFor(qishuiPlugins, 'wy'), isFalse);
   });
 
   test('qishui：lx 插件声明 qs 音源 → 命中', () {
-    final plugins = [_p(name: '某汽水源', sources: ['qs'])];
+    final plugins = [
+      _p(name: '某汽水源', sources: ['qs']),
+    ];
     expect(hasEnabledLxPluginFor(plugins, 'qishui'), isTrue);
   });
 
   test('qishui：仅普通 lx 插件（无 qs/汽水特征）→ 不命中', () {
-    final plugins = [_p(name: 'QQ音乐', sources: ['tx'])];
+    final plugins = [
+      _p(name: 'QQ音乐', sources: ['tx']),
+    ];
     expect(hasEnabledLxPluginFor(plugins, 'qishui'), isFalse);
   });
 

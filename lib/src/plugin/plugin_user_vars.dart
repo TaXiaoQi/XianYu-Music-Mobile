@@ -37,8 +37,11 @@ class PluginUserVar {
       list = raw;
     } else if (raw is Map) {
       list = raw.entries
-          .map((e) =>
-              e.value is Map ? {'name': e.key, ...e.value} : {'name': e.key, 'defaultValue': e.value})
+          .map(
+            (e) => e.value is Map
+                ? {'name': e.key, ...e.value}
+                : {'name': e.key, 'defaultValue': e.value},
+          )
           .toList();
     } else {
       return const [];
@@ -55,39 +58,44 @@ class PluginUserVar {
       final type = rawType == 'password'
           ? 'password'
           : rawType == 'select'
-              ? 'select'
-              : 'text';
+          ? 'select'
+          : 'text';
 
       final rawOptions = v['options'] is List
           ? v['options'] as List
           : v['enums'] is List
-              ? v['enums'] as List
-              : const [];
+          ? v['enums'] as List
+          : const [];
       final options = <String>[];
       for (final opt in rawOptions) {
         String? value;
         if (opt is String) {
           value = opt.trim();
         } else if (opt is Map) {
-          value = _toStr(opt['value'] ?? opt['key'] ?? opt['label'] ?? opt['name']).trim();
+          value = _toStr(
+            opt['value'] ?? opt['key'] ?? opt['label'] ?? opt['name'],
+          ).trim();
         }
         if (value != null && value.isNotEmpty) options.add(value);
       }
 
       final defaultValue = v['defaultValue'] ?? v['default'] ?? v['value'];
-      final titleFromName =
-          v['name'] is String && v['name'] != name ? v['name'] as String : null;
+      final titleFromName = v['name'] is String && v['name'] != name
+          ? v['name'] as String
+          : null;
 
-      result.add(PluginUserVar(
-        name: name,
-        title: _firstStr([v['title'], v['label']]) ?? titleFromName,
-        type: type,
-        defaultValue: defaultValue?.toString(),
-        options: options,
-        description: _firstStr([v['description'], v['desc'], v['remark']]),
-        placeholder: _firstStr([v['placeholder'], v['hint']]),
-        required: v['required'] == true,
-      ));
+      result.add(
+        PluginUserVar(
+          name: name,
+          title: _firstStr([v['title'], v['label']]) ?? titleFromName,
+          type: type,
+          defaultValue: defaultValue?.toString(),
+          options: options,
+          description: _firstStr([v['description'], v['desc'], v['remark']]),
+          placeholder: _firstStr([v['placeholder'], v['hint']]),
+          required: v['required'] == true,
+        ),
+      );
     }
     return result;
   }
@@ -127,7 +135,8 @@ class PluginUserVarStore {
   }
 }
 
-class PluginUserVarValuesNotifier extends StateNotifier<Map<String, Map<String, String>>> {
+class PluginUserVarValuesNotifier
+    extends StateNotifier<Map<String, Map<String, String>>> {
   PluginUserVarValuesNotifier() : super({});
 
   final store = PluginUserVarStore();
@@ -149,10 +158,15 @@ class PluginUserVarValuesNotifier extends StateNotifier<Map<String, Map<String, 
 }
 
 final pluginUserVarValuesProvider =
-    StateNotifierProvider<PluginUserVarValuesNotifier, Map<String, Map<String, String>>>(
-        (ref) => PluginUserVarValuesNotifier());
+    StateNotifierProvider<
+      PluginUserVarValuesNotifier,
+      Map<String, Map<String, String>>
+    >((ref) => PluginUserVarValuesNotifier());
 
-Future<List<PluginUserVar>> getPluginUserVars(PluginEngine engine, PluginSource source) async {
+Future<List<PluginUserVar>> getPluginUserVars(
+  PluginEngine engine,
+  PluginSource source,
+) async {
   if (!source.format.usesMfSandbox) return const [];
   final metadata = await engine.ensureLoaded(source);
   if (metadata == null) return const [];

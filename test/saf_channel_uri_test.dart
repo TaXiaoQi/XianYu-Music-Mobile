@@ -24,20 +24,16 @@ void main() {
 
   test('treeRootDocId：非法编码不抛，返回原文兜底', () {
     expect(SafChannel.treeRootDocId(goodUri), 'primary:Music');
-    expect(
-      () => SafChannel.treeRootDocId(badUri),
-      returnsNormally,
-    );
+    expect(() => SafChannel.treeRootDocId(badUri), returnsNormally);
     expect(SafChannel.treeRootDocId(badUri), isNotEmpty);
   });
 
   test('friendlyFolderName：非法编码不抛，保留可读性', () {
     expect(SafChannel.friendlyFolderName(goodUri), '内部存储/Music');
+    expect(() => SafChannel.friendlyFolderName(badUri), returnsNormally);
     expect(
-      () => SafChannel.friendlyFolderName(badUri),
-      returnsNormally,
+      SafChannel.friendlyFolderName('/storage/emulated/0/Music'),
+      '/storage/emulated/0/Music',
     );
-    expect(SafChannel.friendlyFolderName('/storage/emulated/0/Music'),
-        '/storage/emulated/0/Music');
   });
 }

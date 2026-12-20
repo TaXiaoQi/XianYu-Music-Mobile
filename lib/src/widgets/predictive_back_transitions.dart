@@ -8,8 +8,7 @@ import '../core/application_logger.dart';
 import 'blur_budget.dart';
 // 循环依赖说明：detector 需要感知播放页开合来做跨 navigator 认领互斥
 //（routes.dart 已 import 本文件；本文件仅取其顶层 notifier/key，无初始化环）
-import '../navigation/routes.dart'
-    show playerNavigatorKey, playerOpenNotifier;
+import '../navigation/routes.dart' show playerNavigatorKey, playerOpenNotifier;
 
 const bool kFrameworkPredictiveCompare = false;
 
@@ -26,8 +25,7 @@ abstract final class PredictiveBackSyntheticDispatch {
 
   static void commit() => _PredictiveBackGestureDetectorState.syntheticCommit();
 
-  static void cancel() =>
-      _PredictiveBackGestureDetectorState.syntheticCancel();
+  static void cancel() => _PredictiveBackGestureDetectorState.syntheticCancel();
 }
 
 /// 预测返回手势的可用屏宽（逻辑像素）：合成进度按首触点到当前触点的
@@ -102,7 +100,9 @@ class BackGestureProgressSynth {
       sysStreak = p > 0.02 ? sysStreak + 1 : 0;
       if (sysStreak >= 3) synth = false;
     }
-    final displaced = firstTouch != null && touch != null &&
+    final displaced =
+        firstTouch != null &&
+        touch != null &&
         (touch - firstTouch!).distance > 24;
     if (!synth && p <= 0.001 && zeroStreak >= 2 && displaced) {
       synth = true;
@@ -111,7 +111,8 @@ class BackGestureProgressSynth {
     }
     double effective = p;
     if (synth) {
-      final s = (_signedDelta(backEvent) - _signedAtEngage) /
+      final s =
+          (_signedDelta(backEvent) - _signedAtEngage) /
           predictiveBackScreenWidth();
       if (s > p) effective = clampDouble(s, 0.0, 1.0);
     }
@@ -142,16 +143,22 @@ void _wirePredictiveBackTransitionGate() {
 }
 
 class PredictiveBackGestureDetector extends StatefulWidget {
-  const PredictiveBackGestureDetector({super.key, required this.route, required this.builder});
+  const PredictiveBackGestureDetector({
+    super.key,
+    required this.route,
+    required this.builder,
+  });
 
   final PredictiveBackGestureDetectorWidgetBuilder builder;
   final PageRoute<dynamic> route;
 
   @override
-  State<PredictiveBackGestureDetector> createState() => _PredictiveBackGestureDetectorState();
+  State<PredictiveBackGestureDetector> createState() =>
+      _PredictiveBackGestureDetectorState();
 }
 
-class _PredictiveBackGestureDetectorState extends State<PredictiveBackGestureDetector>
+class _PredictiveBackGestureDetectorState
+    extends State<PredictiveBackGestureDetector>
     with WidgetsBindingObserver {
   bool get _isEnabled {
     return widget.route.isCurrent && widget.route.popGestureEnabled;
@@ -196,13 +203,17 @@ class _PredictiveBackGestureDetectorState extends State<PredictiveBackGestureDet
     for (final state in _liveDetectors.reversed.toList()) {
       if (state.handleStartBackGesture(event)) {
         _syntheticOwner = state;
-        AppLog.info('backgesture',
-            'synthetic start owned=${state._routeName} total=${_liveDetectors.length}');
+        AppLog.info(
+          'backgesture',
+          'synthetic start owned=${state._routeName} total=${_liveDetectors.length}',
+        );
         return true;
       }
     }
-    AppLog.info('backgesture',
-        'synthetic start NO OWNER total=${_liveDetectors.length}');
+    AppLog.info(
+      'backgesture',
+      'synthetic start NO OWNER total=${_liveDetectors.length}',
+    );
     return false;
   }
 
@@ -246,12 +257,17 @@ class _PredictiveBackGestureDetectorState extends State<PredictiveBackGestureDet
     final bool gestureInProgress = !backEvent.isButtonEvent && _isEnabled;
     if (!gestureInProgress) {
       if (!backEvent.isButtonEvent && widget.route.isCurrent) {
-        AppLog.info('backgesture',
-            'decline $_routeName popGestureEnabled=${widget.route.popGestureEnabled}');
+        AppLog.info(
+          'backgesture',
+          'decline $_routeName popGestureEnabled=${widget.route.popGestureEnabled}',
+        );
       }
       return false;
     }
-    AppLog.info('backgesture', 'claim $_routeName progress=${backEvent.progress.toStringAsFixed(3)}');
+    AppLog.info(
+      'backgesture',
+      'claim $_routeName progress=${backEvent.progress.toStringAsFixed(3)}',
+    );
     _owned = true;
     _synth.reset();
     phase = PredictiveBackPhase.start;
@@ -278,9 +294,11 @@ class _PredictiveBackGestureDetectorState extends State<PredictiveBackGestureDet
   void handleCancelBackGesture() {
     if (!_owned) return;
     _owned = false;
-    AppLog.debug('backgesture',
-        'cancel $_routeName updates=${_synth.updateCount} '
-        'last=${_synth.lastProgress.toStringAsFixed(3)} synth=${_synth.synth}');
+    AppLog.debug(
+      'backgesture',
+      'cancel $_routeName updates=${_synth.updateCount} '
+          'last=${_synth.lastProgress.toStringAsFixed(3)} synth=${_synth.synth}',
+    );
     // 相位不直接归 idle：cancel 后控制器回弹期间维持手势分支渲染，页面
     // 沿当前动画平滑复位（缩放/位移随控制器一起回去）；回弹收尾再归
     // idle 切回基线分支，否则缩放/贴边状态会在 cancel 瞬间跳回原位
@@ -295,9 +313,11 @@ class _PredictiveBackGestureDetectorState extends State<PredictiveBackGestureDet
   void handleCommitBackGesture() {
     if (!_owned) return;
     _owned = false;
-    AppLog.debug('backgesture',
-        'commit $_routeName updates=${_synth.updateCount} '
-        'last=${_synth.lastProgress.toStringAsFixed(3)} synth=${_synth.synth}');
+    AppLog.debug(
+      'backgesture',
+      'commit $_routeName updates=${_synth.updateCount} '
+          'last=${_synth.lastProgress.toStringAsFixed(3)} synth=${_synth.synth}',
+    );
     // commit 后路由随即 pop，收尾动画期间保持 commit 相位：缩小卡片沿
     // commit 映射飞出并淡出，而不是在提交瞬间切回 idle 基线动画
     phase = PredictiveBackPhase.commit;
@@ -331,8 +351,7 @@ class _PredictiveBackGestureDetectorState extends State<PredictiveBackGestureDet
     // 则直接归零（此时控制器=1，与基线分支视觉一致，切换无跳变）
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      if (anim.status == AnimationStatus.completed &&
-          anim.value >= 1.0) {
+      if (anim.status == AnimationStatus.completed && anim.value >= 1.0) {
         anim.removeStatusListener(listener);
         if (!_owned && _phase != PredictiveBackPhase.idle) {
           phase = PredictiveBackPhase.idle;
@@ -370,12 +389,7 @@ class _PredictiveBackGestureDetectorState extends State<PredictiveBackGestureDet
     // 相位在 cancel/commit 后仍保持（见 _listenSettle），builder 据此在
     // 收尾动画期间维持手势分支渲染，因此这里直接透传当前相位而非按
     // _owned 门控归 idle
-    return widget.builder(
-      context,
-      _phase,
-      _startBackEvent,
-      _currentBackEvent,
-    );
+    return widget.builder(context, _phase, _startBackEvent, _currentBackEvent);
   }
 }
 
@@ -396,17 +410,7 @@ class TransitionBackdrop extends ConsumerWidget {
   }
 }
 
-enum PredictiveBackPhase {
-  idle,
-
-  start,
-
-  update,
-
-  commit,
-
-  cancel,
-}
+enum PredictiveBackPhase { idle, start, update, commit, cancel }
 
 typedef PredictiveBackGestureDetectorWidgetBuilder =
     Widget Function(
@@ -451,13 +455,17 @@ class _PredictiveBackSharedElementPageTransitionState
   static const Curve _kCurve = Curves.easeOutCubic;
   static const Interval _kCommitInterval = Interval(
     0.0,
-    _kCommitMilliseconds / FadeForwardsPageTransitionsBuilder.kTransitionMilliseconds,
+    _kCommitMilliseconds /
+        FadeForwardsPageTransitionsBuilder.kTransitionMilliseconds,
     curve: _kCurve,
   );
 
   static const double _kDeviceBorderRadius = 32.0;
 
-  final Tween<double> _borderRadiusTween = Tween<double>(begin: 0.0, end: _kDeviceBorderRadius);
+  final Tween<double> _borderRadiusTween = Tween<double>(
+    begin: 0.0,
+    end: _kDeviceBorderRadius,
+  );
 
   final Tween<double> _opacityTween = Tween<double>(begin: 1.0, end: 0.0);
 
@@ -486,7 +494,9 @@ class _PredictiveBackSharedElementPageTransitionState
 
     final double rawYShift = currentTouchY - startTouchY;
     final double easedYShift =
-        Curves.easeOut.transform(clampDouble(rawYShift.abs() / screenHeight, 0.0, 1.0)) *
+        Curves.easeOut.transform(
+          clampDouble(rawYShift.abs() / screenHeight, 0.0, 1.0),
+        ) *
         rawYShift.sign *
         yShiftMax;
 
@@ -520,8 +530,14 @@ class _PredictiveBackSharedElementPageTransitionState
       ),
       _ => Tween<Offset>(
         begin: switch (widget.currentBackEvent?.swipeEdge) {
-          SwipeEdge.left => Offset(xShift, _getYShiftPosition(screenSize.height)),
-          SwipeEdge.right => Offset(-xShift, _getYShiftPosition(screenSize.height)),
+          SwipeEdge.left => Offset(
+            xShift,
+            _getYShiftPosition(screenSize.height),
+          ),
+          SwipeEdge.right => Offset(
+            -xShift,
+            _getYShiftPosition(screenSize.height),
+          ),
           null => Offset(xShift, _getYShiftPosition(screenSize.height)),
         },
         end: Offset.zero,
@@ -532,7 +548,10 @@ class _PredictiveBackSharedElementPageTransitionState
   void _updateCurvedAnimations() {
     _curvedAnimation?.dispose();
     _curvedAnimationReversed?.dispose();
-    _curvedAnimation = CurvedAnimation(parent: widget.animation, curve: _kCommitInterval);
+    _curvedAnimation = CurvedAnimation(
+      parent: widget.animation,
+      curve: _kCommitInterval,
+    );
     _curvedAnimationReversed = CurvedAnimation(
       parent: ReverseAnimation(widget.animation),
       curve: _kCommitInterval,
@@ -546,9 +565,11 @@ class _PredictiveBackSharedElementPageTransitionState
     if (widget.animation != oldWidget.animation) {
       _updateCurvedAnimations();
     }
-    if ((widget.phase != oldWidget.phase && widget.phase == PredictiveBackPhase.commit) ||
+    if ((widget.phase != oldWidget.phase &&
+            widget.phase == PredictiveBackPhase.commit) ||
         (widget.currentBackEvent != null &&
-            widget.currentBackEvent?.swipeEdge != oldWidget.currentBackEvent?.swipeEdge)) {
+            widget.currentBackEvent?.swipeEdge !=
+                oldWidget.currentBackEvent?.swipeEdge)) {
       _updateAnimations(MediaQuery.sizeOf(context));
     }
   }
@@ -604,7 +625,6 @@ class _PredictiveBackSharedElementPageTransitionState
     if (sys != null && sys.topLeft.x > 0 && sys.topRight.x > 0) {
       return sys;
     }
-    return BorderRadius.circular(
-        _borderRadiusTween.evaluate(_bounceAnimation));
+    return BorderRadius.circular(_borderRadiusTween.evaluate(_bounceAnimation));
   }
 }

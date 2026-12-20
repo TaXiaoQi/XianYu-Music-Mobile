@@ -13,13 +13,7 @@ String? detectCommentPlatform({
     return null;
   }
 
-  const lxCodes = {
-    'wy': 'wy',
-    'tx': 'tx',
-    'kg': 'kg',
-    'kw': 'kw',
-    'mg': 'mg',
-  };
+  const lxCodes = {'wy': 'wy', 'tx': 'tx', 'kg': 'kg', 'kw': 'kw', 'mg': 'mg'};
   final sourceKey = musicInfo?['source'];
   if (sourceKey is String && lxCodes.containsKey(sourceKey)) {
     return lxCodes[sourceKey];
@@ -29,6 +23,7 @@ String? detectCommentPlatform({
   void append(Object? v) {
     if (v is String && v.isNotEmpty) haystack = '$haystack|$v';
   }
+
   append(musicInfo?['platform']);
   final raw = musicInfo?['rawData'];
   if (raw is Map) {
@@ -101,7 +96,9 @@ const _uaChrome =
 // ==================== 网易云 ====================
 
 CommentItem _mapWy(Object? raw) {
-  final m = raw is Map ? raw.cast<String, dynamic>() : const <String, dynamic>{};
+  final m = raw is Map
+      ? raw.cast<String, dynamic>()
+      : const <String, dynamic>{};
   String? id;
   final cid = m['commentId'];
   if (cid != null) id = cid.toString();
@@ -125,14 +122,15 @@ CommentItem _mapWy(Object? raw) {
     createAt: (m['time'] as num?)?.toInt(),
     location: location,
     replies: [
-      for (final r in (m['beReplied'] as List?) ?? const [])
-        _mapWyReply(r),
+      for (final r in (m['beReplied'] as List?) ?? const []) _mapWyReply(r),
     ],
   );
 }
 
 CommentItem _mapWyReply(Object? raw) {
-  final m = raw is Map ? raw.cast<String, dynamic>() : const <String, dynamic>{};
+  final m = raw is Map
+      ? raw.cast<String, dynamic>()
+      : const <String, dynamic>{};
   final u = m['user'];
   final user = u is Map
       ? (u.cast<String, dynamic>()['nickname'] as String?) ?? ''
@@ -185,7 +183,9 @@ Future<CommentPage?> _fetchWy(Map<String, dynamic> musicInfo, int page) async {
 // ==================== QQ 音乐 ====================
 
 CommentItem _mapTx(Object? raw) {
-  final m = raw is Map ? raw.cast<String, dynamic>() : const <String, dynamic>{};
+  final m = raw is Map
+      ? raw.cast<String, dynamic>()
+      : const <String, dynamic>{};
   String? id;
   final cid = m['CmId'];
   if (cid != null) id = cid.toString();
@@ -200,14 +200,15 @@ CommentItem _mapTx(Object? raw) {
     like: (m['PraiseNum'] as num?)?.toInt() ?? 0,
     createAt: createAt,
     replies: [
-      for (final r in (m['SubComments'] as List?) ?? const [])
-        _mapTxReply(r),
+      for (final r in (m['SubComments'] as List?) ?? const []) _mapTxReply(r),
     ],
   );
 }
 
 CommentItem _mapTxReply(Object? raw) {
-  final m = raw is Map ? raw.cast<String, dynamic>() : const <String, dynamic>{};
+  final m = raw is Map
+      ? raw.cast<String, dynamic>()
+      : const <String, dynamic>{};
   int? createAt;
   final pt = m['PubTime'];
   if (pt is int) createAt = int.parse('${pt}000');
@@ -233,16 +234,24 @@ Future<String?> _resolveTxSongId(Map<String, dynamic> musicInfo) async {
     'req': {
       'module': 'music.trackInfo.UniformRuleCtrl',
       'method': 'CgiGetTrackInfo',
-      'param': {'types': [1], 'ids': [0], 'mids': [songmid], 'ctx': 0},
+      'param': {
+        'types': [1],
+        'ids': [0],
+        'mids': [songmid],
+        'ctx': 0,
+      },
     },
   });
-  final data = await _httpJson('POST', 'https://u.y.qq.com/cgi-bin/musicu.fcg',
-      headers: {
-        'Referer': 'https://y.qq.com',
-        'User-Agent': _uaChrome,
-        'Content-Type': 'application/json; charset=utf-8',
-      },
-      body: body);
+  final data = await _httpJson(
+    'POST',
+    'https://u.y.qq.com/cgi-bin/musicu.fcg',
+    headers: {
+      'Referer': 'https://y.qq.com',
+      'User-Agent': _uaChrome,
+      'Content-Type': 'application/json; charset=utf-8',
+    },
+    body: body,
+  );
   final req = data is Map ? data['req'] : null;
   final reqMap = req is Map ? req.cast<String, dynamic>() : null;
   final dd = reqMap?['data'];
@@ -283,15 +292,18 @@ Future<CommentPage?> _fetchTx(Map<String, dynamic> musicInfo, int page) async {
       },
     },
   });
-  final data = await _httpJson('POST', 'https://u.y.qq.com/cgi-bin/musicu.fcg',
-      headers: {
-        'accept': 'application/json',
-        'user-agent': _uaChrome,
-        'referer': 'https://y.qq.com/',
-        'origin': 'https://y.qq.com',
-        'content-type': 'application/json; charset=utf-8',
-      },
-      body: body);
+  final data = await _httpJson(
+    'POST',
+    'https://u.y.qq.com/cgi-bin/musicu.fcg',
+    headers: {
+      'accept': 'application/json',
+      'user-agent': _uaChrome,
+      'referer': 'https://y.qq.com/',
+      'origin': 'https://y.qq.com',
+      'content-type': 'application/json; charset=utf-8',
+    },
+    body: body,
+  );
   final req0 = data is Map ? data['req'] : null;
   final req = req0 is Map ? req0.cast<String, dynamic>() : null;
   if (req == null || req['code'] != 0) return empty;
@@ -326,10 +338,11 @@ Future<String?> _resolveKgMixsongId(String hash) async {
     'dfid': '-',
     'clienttime': DateTime.now().millisecondsSinceEpoch,
     'key': _kgSaltAndroid,
-    'fields': 'album_info,author_name,audio_info,ori_audio_name,base,'
+    'fields':
+        'album_info,author_name,audio_info,ori_audio_name,base,'
         'songname,classification',
     'data': [
-      {'hash': hash}
+      {'hash': hash},
     ],
   });
   final data = await _httpJson(
@@ -385,7 +398,8 @@ Future<CommentPage?> _fetchKg(Map<String, dynamic> musicInfo, int page) async {
         '?$params&signature=$signature',
     headers: {
       'accept': 'application/json',
-      'user-agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 '
+      'user-agent':
+          'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 '
           '(KHTML, like Gecko) Chrome/107.0.0.0 Safari/537.36 '
           'Edg/107.0.1418.24',
     },
@@ -401,15 +415,17 @@ Future<CommentPage?> _fetchKg(Map<String, dynamic> musicInfo, int page) async {
     int? createAt;
     final addtime = raw['addtime'];
     if (addtime is num) createAt = addtime.toInt() * 1000;
-    items.add(CommentItem(
-      id: raw['id']?.toString() ?? '',
-      nickName: (raw['user_name'] as String?) ?? '',
-      avatar: raw['user_pic'] as String?,
-      comment: (raw['content'] as String?) ?? '',
-      like: like ?? 0,
-      createAt: createAt,
-      location: raw['location'] as String?,
-    ));
+    items.add(
+      CommentItem(
+        id: raw['id']?.toString() ?? '',
+        nickName: (raw['user_name'] as String?) ?? '',
+        avatar: raw['user_pic'] as String?,
+        comment: (raw['content'] as String?) ?? '',
+        like: like ?? 0,
+        createAt: createAt,
+        location: raw['location'] as String?,
+      ),
+    );
   }
   return CommentPage(items: items, isEnd: items.length < _pageSize);
 }
@@ -417,7 +433,9 @@ Future<CommentPage?> _fetchKg(Map<String, dynamic> musicInfo, int page) async {
 // ==================== 酷我 ====================
 
 CommentItem _mapKw(Object? raw) {
-  final m = raw is Map ? raw.cast<String, dynamic>() : const <String, dynamic>{};
+  final m = raw is Map
+      ? raw.cast<String, dynamic>()
+      : const <String, dynamic>{};
   int? createAt;
   final t = m['time'];
   if (t is num) createAt = t.toInt() * 1000;
@@ -429,8 +447,7 @@ CommentItem _mapKw(Object? raw) {
     like: (m['like_num'] as num?)?.toInt(),
     createAt: createAt,
     replies: [
-      for (final c in (m['child_comments'] as List?) ?? const [])
-        _mapKw(c),
+      for (final c in (m['child_comments'] as List?) ?? const []) _mapKw(c),
     ],
   );
 }
@@ -449,7 +466,8 @@ Future<CommentPage?> _fetchKw(Map<String, dynamic> musicInfo, int page) async {
   );
   final m = data is Map ? data.cast<String, dynamic>() : null;
   if (m == null || m['code'] != '200') return empty;
-  final total = num.tryParse((m['comments_counts'] ?? '').toString())?.toInt() ?? 0;
+  final total =
+      num.tryParse((m['comments_counts'] ?? '').toString())?.toInt() ?? 0;
   final comments = (m['comments'] as List?) ?? const [];
   return CommentPage(
     items: comments.map(_mapKw).toList(),
@@ -460,7 +478,9 @@ Future<CommentPage?> _fetchKw(Map<String, dynamic> musicInfo, int page) async {
 // ==================== 咪咕 ====================
 
 CommentItem _mapMg(Object? raw) {
-  final m = raw is Map ? raw.cast<String, dynamic>() : const <String, dynamic>{};
+  final m = raw is Map
+      ? raw.cast<String, dynamic>()
+      : const <String, dynamic>{};
   String? avatar;
   final au = m['author'];
   if (au is Map) {
@@ -482,8 +502,7 @@ CommentItem _mapMg(Object? raw) {
     like: (m['praiseCount'] as num?)?.toInt(),
     createAt: createAt,
     replies: [
-      for (final r in (m['replyCommentList'] as List?) ?? const [])
-        _mapMg(r),
+      for (final r in (m['replyCommentList'] as List?) ?? const []) _mapMg(r),
     ],
   );
 }
@@ -575,14 +594,16 @@ Future<CommentPage?> _fetchQishui(
     if (rawTime is! num) rawTime = 0;
     final t = rawTime.toInt();
     final createAt = t > 0 && t < 1000000000000 ? t * 1000 : t;
-    items.add(CommentItem(
-      id: c['id']?.toString() ?? '',
-      nickName: (user?['nickname'] as String?) ?? '',
-      avatar: av is String ? av : null,
-      comment: (c['content'] as String?) ?? '',
-      like: (c['count_digged'] as num?)?.toInt(),
-      createAt: createAt > 0 ? createAt : null,
-    ));
+    items.add(
+      CommentItem(
+        id: c['id']?.toString() ?? '',
+        nickName: (user?['nickname'] as String?) ?? '',
+        avatar: av is String ? av : null,
+        comment: (c['content'] as String?) ?? '',
+        like: (c['count_digged'] as num?)?.toInt(),
+        createAt: createAt > 0 ? createAt : null,
+      ),
+    );
   }
   return CommentPage(
     items: items,

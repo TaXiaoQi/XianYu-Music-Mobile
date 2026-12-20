@@ -8,9 +8,11 @@ import '../i18n/i18n.dart';
 String extractBackupJsonBytes(List<int> rawBytes, String fileName) {
   final bytes = Uint8List.fromList(rawBytes);
   final lowerExt = _extensionOf(fileName);
-  final isZip = lowerExt == 'zip' ||
+  final isZip =
+      lowerExt == 'zip' ||
       (bytes.length >= 4 && bytes[0] == 0x50 && bytes[1] == 0x4b);
-  final isGzip = lowerExt == 'lxmc' ||
+  final isGzip =
+      lowerExt == 'lxmc' ||
       (bytes.length >= 2 && bytes[0] == 0x1f && bytes[1] == 0x8b);
 
   if (isZip) return _extractJsonFromZip(bytes);
@@ -73,7 +75,10 @@ class _ZipEntry {
 int _findEocd(Uint8List d) {
   const minEocdSize = 22;
   const maxCommentSize = 65535;
-  final searchStart = (d.length - minEocdSize - maxCommentSize).clamp(0, d.length);
+  final searchStart = (d.length - minEocdSize - maxCommentSize).clamp(
+    0,
+    d.length,
+  );
   for (var i = d.length - minEocdSize; i >= searchStart; i--) {
     if (_u32(d, i) == _eocdSignature) return i;
   }
@@ -85,7 +90,7 @@ Map<String, List<int>> _parseZip(Uint8List data) {
 
   final eocdOffset = _findEocd(data);
   if (eocdOffset == -1) {
-    throw   FormatException(tr('ZIP 中未找到 End of Central Directory Record'));
+    throw FormatException(tr('ZIP 中未找到 End of Central Directory Record'));
   }
 
   var totalEntries = _u16(data, eocdOffset + 10);
@@ -148,12 +153,14 @@ Map<String, List<int>> _parseZip(Uint8List data) {
 
     if (name.endsWith('/')) continue;
 
-    entries.add(_ZipEntry(
-      name: name,
-      compressionMethod: compressionMethod,
-      compressedSize: compressedSize,
-      localHeaderOffset: localHeaderOffset,
-    ));
+    entries.add(
+      _ZipEntry(
+        name: name,
+        compressionMethod: compressionMethod,
+        compressedSize: compressedSize,
+        localHeaderOffset: localHeaderOffset,
+      ),
+    );
   }
 
   for (final entry in entries) {
@@ -162,9 +169,12 @@ Map<String, List<int>> _parseZip(Uint8List data) {
     }
     final filenameLength = _u16(data, entry.localHeaderOffset + 26);
     final extraFieldLength = _u16(data, entry.localHeaderOffset + 28);
-    final dataOffset = entry.localHeaderOffset + 30 + filenameLength + extraFieldLength;
-    final compressedData =
-        data.sublist(dataOffset, dataOffset + entry.compressedSize);
+    final dataOffset =
+        entry.localHeaderOffset + 30 + filenameLength + extraFieldLength;
+    final compressedData = data.sublist(
+      dataOffset,
+      dataOffset + entry.compressedSize,
+    );
 
     List<int> fileData;
     if (entry.compressionMethod == 0) {
@@ -173,7 +183,8 @@ Map<String, List<int>> _parseZip(Uint8List data) {
       fileData = ZLibCodec(raw: true).decode(compressedData);
     } else {
       throw FormatException(
-          'ZIP 不支持的压缩方法 ${entry.compressionMethod} (${entry.name})');
+        'ZIP 不支持的压缩方法 ${entry.compressionMethod} (${entry.name})',
+      );
     }
     result[entry.name] = fileData;
   }
@@ -213,6 +224,8 @@ String _extractJsonFromZip(Uint8List data) {
     return utf8.decode(entries[files.first]!);
   }
 
-  final fileList = files.isNotEmpty ? files.map((f) => '"$f"').join(', ') : tr('(空)');
+  final fileList = files.isNotEmpty
+      ? files.map((f) => '"$f"').join(', ')
+      : tr('(空)');
   throw FormatException('ZIP 中未找到可识别的备份文件。包含: $fileList');
 }

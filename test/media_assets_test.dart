@@ -8,7 +8,10 @@ import 'package:xianyu_music_mobile/src/core/media_assets.dart';
 void main() {
   group('MediaAssets.safeSegment', () {
     test('斜杠、空白、Windows 非法字符统一压成下划线', () {
-      expect(MediaAssets.safeSegment('a/b\\c:d*e?f"g<h>i|j'), 'a_b_c_d_e_f_g_h_i_j');
+      expect(
+        MediaAssets.safeSegment('a/b\\c:d*e?f"g<h>i|j'),
+        'a_b_c_d_e_f_g_h_i_j',
+      );
       expect(MediaAssets.safeSegment('我的 主题'), '我的_主题');
     });
 
@@ -49,7 +52,8 @@ void main() {
     });
 
     test('Windows 反斜杠路径同样能识别库内', () {
-      final win = 'C:\\Users\\u\\AppData\\Roaming\\XianYuWallpapers\\wallpaper_1.jpg';
+      final win =
+          'C:\\Users\\u\\AppData\\Roaming\\XianYuWallpapers\\wallpaper_1.jpg';
       expect(MediaAssets.isInDir(win, 'XianYuWallpapers'), isTrue);
       expect(MediaAssets.isManaged(win), isTrue);
     });

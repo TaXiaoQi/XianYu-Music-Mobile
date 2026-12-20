@@ -16,21 +16,23 @@ class _PlaylistList extends ConsumerWidget {
     final playlists = filter.isEmpty
         ? state.playlists
         : state.playlists
-            .where((p) => p.name.toLowerCase().contains(filter))
-            .toList();
+              .where((p) => p.name.toLowerCase().contains(filter))
+              .toList();
     if (playlists.isEmpty) {
       final scheme = Theme.of(context).colorScheme;
       return Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.search_off,
-                size: 40, color: scheme.onSurface.withValues(alpha: 0.25)),
+            Icon(
+              Icons.search_off,
+              size: 40,
+              color: scheme.onSurface.withValues(alpha: 0.25),
+            ),
             const SizedBox(height: 12),
             Text(
               filter.isNotEmpty ? tr('没有找到相关歌单') : tr('还没有歌单'),
-              style:
-                  TextStyle(fontSize: 14, color: scheme.onSurfaceVariant),
+              style: TextStyle(fontSize: 14, color: scheme.onSurfaceVariant),
             ),
           ],
         ),
@@ -105,26 +107,37 @@ class _PlaylistCard extends ConsumerWidget {
                     Text(
                       playlist.name,
                       style: const TextStyle(
-                          fontSize: 15, fontWeight: FontWeight.w600),
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                      ),
                       overflow: TextOverflow.ellipsis,
                     ),
                     const SizedBox(height: 3),
                     Text(
                       tr('{n} 首歌曲', {'n': playlist.songs.length}),
                       style: TextStyle(
-                          fontSize: 12, color: scheme.onSurfaceVariant),
+                        fontSize: 12,
+                        color: scheme.onSurfaceVariant,
+                      ),
                     ),
                   ],
                 ),
               ),
               IconButton(
-                icon: Icon(Icons.edit_outlined, size: 20, color: scheme.outline),
+                icon: Icon(
+                  Icons.edit_outlined,
+                  size: 20,
+                  color: scheme.outline,
+                ),
                 tooltip: tr('重命名'),
                 onPressed: () => _rename(context, manager),
               ),
               IconButton(
-                icon: Icon(Icons.delete_outline,
-                    size: 20, color: scheme.outline),
+                icon: Icon(
+                  Icons.delete_outline,
+                  size: 20,
+                  color: scheme.outline,
+                ),
                 tooltip: tr('删除歌单'),
                 onPressed: () => confirmRemovePlaylist(context, ref, playlist),
               ),
@@ -145,38 +158,48 @@ class _PlaylistCard extends ConsumerWidget {
   }
 
   void _sheetActions(
-      BuildContext context, PlaylistManager manager, WidgetRef ref) {
+    BuildContext context,
+    PlaylistManager manager,
+    WidgetRef ref,
+  ) {
     final scheme = Theme.of(context).colorScheme;
     showSheetDialog<void>(
-        context,
-        (ctx) => SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                ListTile(
-                  leading: Icon(Icons.edit_outlined, color: scheme.primary, size: 22),
-                  title:   Text(tr('重命名歌单')),
-                  onTap: () {
-                    Navigator.pop(ctx);
-                    _rename(context, manager);
-                  },
+      context,
+      (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading: Icon(
+                  Icons.edit_outlined,
+                  color: scheme.primary,
+                  size: 22,
                 ),
-                ListTile(
-                  leading: Icon(Icons.delete_outline,
-                      color: scheme.error, size: 22),
-                  title:   Text(tr('删除歌单')),
-                  onTap: () {
-                    Navigator.pop(ctx);
-                    confirmRemovePlaylist(context, ref, playlist);
-                  },
+                title: Text(tr('重命名歌单')),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _rename(context, manager);
+                },
+              ),
+              ListTile(
+                leading: Icon(
+                  Icons.delete_outline,
+                  color: scheme.error,
+                  size: 22,
                 ),
-              ],
-            ),
+                title: Text(tr('删除歌单')),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  confirmRemovePlaylist(context, ref, playlist);
+                },
+              ),
+            ],
           ),
         ),
-      );
+      ),
+    );
   }
 
   Future<void> _rename(BuildContext context, PlaylistManager manager) async {

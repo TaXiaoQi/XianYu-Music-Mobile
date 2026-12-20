@@ -95,8 +95,10 @@ class _PlayerNavigatorHostState extends ConsumerState<PlayerNavigatorHost>
 
   @override
   Widget build(BuildContext context) {
-    final predictiveBack = ref.watch(settingsProvider
-            .select((s) => s.valueOrNull?.enablePredictiveBack)) ??
+    final predictiveBack =
+        ref.watch(
+          settingsProvider.select((s) => s.valueOrNull?.enablePredictiveBack),
+        ) ??
         true;
     return Navigator(
       key: playerNavigatorKey,
@@ -135,8 +137,9 @@ class _PlayerIdlePage extends Page<void> {
 class _PlayerIdleRoute extends Route<void> {
   _PlayerIdleRoute({super.settings});
 
-  final OverlayEntry _entry =
-      OverlayEntry(builder: (_) => const SizedBox.shrink());
+  final OverlayEntry _entry = OverlayEntry(
+    builder: (_) => const SizedBox.shrink(),
+  );
 
   @override
   List<OverlayEntry> get overlayEntries => <OverlayEntry>[_entry];

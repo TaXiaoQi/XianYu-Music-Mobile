@@ -37,18 +37,18 @@ class UcProvider extends QuarkUcBase {
 
   @override
   CloudCaptureRule? get captureRule => const CloudCaptureRule(
-        // 2026-10 凭据更名同夸克（同一 drive-web 体系）：kps/sign →
-        // __kps 系，sign Cookie 已不存在；drive-pc 风控依赖完整 Cookie
-        // 链——全收非空 Cookie 原样回传。httpOnly，走原生通道。
-        cookieNames: [],
-        // 覆盖完整登录链（同夸克）：主站、裸域、登录域 passport。
-        cookieDomains: ['uc.cn', 'drive.uc.cn', 'pc.uc.cn', 'passport.uc.cn'],
-        nativeCookies: true,
-        // __puus（长期鉴权锚）由落地页 init 请求在登录完成后数秒才签发
-        // （2026-10-16 实测：URL 命中即捕获拿到 17 键死凭据，jar 里 2s
-        // 后才出现 __puus）——postLoginUrl 触发稳定性轮询等齐再收尾。
-        postLoginUrl: 'https://drive.uc.cn/',
-      );
+    // 2026-10 凭据更名同夸克（同一 drive-web 体系）：kps/sign →
+    // __kps 系，sign Cookie 已不存在；drive-pc 风控依赖完整 Cookie
+    // 链——全收非空 Cookie 原样回传。httpOnly，走原生通道。
+    cookieNames: [],
+    // 覆盖完整登录链（同夸克）：主站、裸域、登录域 passport。
+    cookieDomains: ['uc.cn', 'drive.uc.cn', 'pc.uc.cn', 'passport.uc.cn'],
+    nativeCookies: true,
+    // __puus（长期鉴权锚）由落地页 init 请求在登录完成后数秒才签发
+    // （2026-10-16 实测：URL 命中即捕获拿到 17 键死凭据，jar 里 2s
+    // 后才出现 __puus）——postLoginUrl 触发稳定性轮询等齐再收尾。
+    postLoginUrl: 'https://drive.uc.cn/',
+  );
 
   // ── CAS 账密逆向通道（webviewFields）────────────────────
 

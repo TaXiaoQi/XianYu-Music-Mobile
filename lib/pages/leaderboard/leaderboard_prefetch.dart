@@ -7,8 +7,9 @@ import '../../src/auth/server_models.dart';
 ///
 /// 个人中心统计卡点击前先静默预热，页面打开即命中缓存，转场那几百毫秒里
 /// 就不会只剩一屏空骨架（这也是"点进去先闪一下"的成因）。
-final leaderboardCacheProvider =
-    Provider<Map<String, List<LeaderboardEntry>>>((ref) => {});
+final leaderboardCacheProvider = Provider<Map<String, List<LeaderboardEntry>>>(
+  (ref) => {},
+);
 
 /// 榜单默认周期（页面第一个 tab）。预取与页面必须用同一个 key 才能命中。
 const String kLeaderboardDefaultPeriod = 'daily';

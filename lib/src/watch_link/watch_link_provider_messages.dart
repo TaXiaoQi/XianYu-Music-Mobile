@@ -21,17 +21,22 @@ extension WatchLinkControllerMessages on WatchLinkController {
         _resetAuth(fromCloud: fromCloud);
         if (fromCloud) {
           _cloudWatchName = (msg.payload['name'] as String?) ?? '';
-          _send(LinkMessage.hello(
-            ver: kLinkProtocolVersion,
-            role: 'phone',
-            name: '弦予音乐',
-          ), cloud: true);
+          _send(
+            LinkMessage.hello(
+              ver: kLinkProtocolVersion,
+              role: 'phone',
+              name: '弦予音乐',
+            ),
+            cloud: true,
+          );
         } else {
-          _send(LinkMessage.hello(
-            ver: kLinkProtocolVersion,
-            role: 'phone',
-            name: '弦予音乐',
-          ));
+          _send(
+            LinkMessage.hello(
+              ver: kLinkProtocolVersion,
+              role: 'phone',
+              name: '弦予音乐',
+            ),
+          );
         }
         _startAuth(fromCloud: fromCloud);
       case LinkMsgType.authChallenge:
@@ -39,9 +44,10 @@ extension WatchLinkControllerMessages on WatchLinkController {
       case LinkMsgType.authProof:
         _onAuthProof(msg, fromCloud: fromCloud);
       case LinkMsgType.ping:
-        _send(LinkMessage(LinkMsgType.pong, {
-          't': msg.payload['t'],
-        }), cloud: fromCloud);
+        _send(
+          LinkMessage(LinkMsgType.pong, {'t': msg.payload['t']}),
+          cloud: fromCloud,
+        );
       case LinkMsgType.bye:
         break;
       case LinkMsgType.cmd:
@@ -79,8 +85,10 @@ extension WatchLinkControllerMessages on WatchLinkController {
   Future<void> _startAuth({required bool fromCloud}) async {
     final auth = fromCloud ? _cloudAuth : _btAuth;
     auth.startTimeout(() {
-      AppLog.warn('watch',
-          '链路鉴权未在超时内完成[${fromCloud ? "cloud" : "bt"}]（腕端版本过低或链路异常）');
+      AppLog.warn(
+        'watch',
+        '链路鉴权未在超时内完成[${fromCloud ? "cloud" : "bt"}]（腕端版本过低或链路异常）',
+      );
     }, kLinkAuthTimeout);
     if (_pairSecret == null) {
       try {
@@ -132,9 +140,12 @@ extension WatchLinkControllerMessages on WatchLinkController {
       _send(LinkMessage.authProof(proof: '', request: true), cloud: fromCloud);
       return;
     }
-    _send(LinkMessage.authProof(
-      proof: authProofHex(nonceHex: nonce, secretBase64: secret),
-    ), cloud: fromCloud);
+    _send(
+      LinkMessage.authProof(
+        proof: authProofHex(nonceHex: nonce, secretBase64: secret),
+      ),
+      cloud: fromCloud,
+    );
     // 反向质询：验证手表确实持有同一密钥
     final myNonce = randomNonceHex();
     auth.myNonce = myNonce;
@@ -268,9 +279,11 @@ extension WatchLinkControllerMessages on WatchLinkController {
           content: content,
         ),
       );
-      _send(LinkMessage.backupAck(
-        result: result == 'saved' ? 'saved' : 'cancelled',
-      ));
+      _send(
+        LinkMessage.backupAck(
+          result: result == 'saved' ? 'saved' : 'cancelled',
+        ),
+      );
     } finally {
       _backupDialogActive = false;
     }
@@ -312,5 +325,4 @@ extension WatchLinkControllerMessages on WatchLinkController {
       _logDialogActive = false;
     }
   }
-
 }

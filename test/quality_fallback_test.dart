@@ -17,10 +17,16 @@ void main() {
       const msg =
           '不支持的音质: 192k，支持的音质: 128k, 320k, flac, flac24bit, hires, atmos, atmos_plus, master';
       final got = await parseSupportedQualities(msg);
-      expect(
-        got,
-        ['128k', '320k', 'flac', 'flac24bit', 'hires', 'atmos', 'atmos_plus', 'master'],
-      );
+      expect(got, [
+        '128k',
+        '320k',
+        'flac',
+        'flac24bit',
+        'hires',
+        'atmos',
+        'atmos_plus',
+        'master',
+      ]);
     });
 
     test('忽略清单里不属于梯形档位的噪声词', () async {
@@ -60,7 +66,10 @@ void main() {
     });
 
     test('偏好不在梯形内时取最高可用档', () async {
-      expect(await pickSupportedQuality('unknown', 'lower', supported), 'master');
+      expect(
+        await pickSupportedQuality('unknown', 'lower', supported),
+        'master',
+      );
     });
 
     test('空清单返回 null', () async {

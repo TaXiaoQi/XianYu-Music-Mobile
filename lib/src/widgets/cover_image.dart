@@ -53,12 +53,12 @@ class CoverImage extends ConsumerStatefulWidget {
     String? networkUrl,
     required String dbPath,
     required String cacheRoot,
-  }) =>
-      _CoverImageState._prewarm(
-          songPath: songPath,
-          networkUrl: networkUrl,
-          dbPath: dbPath,
-          cacheRoot: cacheRoot);
+  }) => _CoverImageState._prewarm(
+    songPath: songPath,
+    networkUrl: networkUrl,
+    dbPath: dbPath,
+    cacheRoot: cacheRoot,
+  );
 
   /// 大封面统一解码宽度（物理屏宽，封顶 1600）。
   ///
@@ -143,8 +143,9 @@ class _CoverImageState extends ConsumerState<CoverImage> {
       _setPath(direct);
       return;
     }
-    final cacheKey =
-        widget.highQuality ? '${widget.songPath}\u0000full' : widget.songPath;
+    final cacheKey = widget.highQuality
+        ? '${widget.songPath}\u0000full'
+        : widget.songPath;
     if (widget.highQuality) unawaited(_ensureThumbPath());
     final cached = _cache[cacheKey];
     if (cached != null) {
@@ -158,7 +159,8 @@ class _CoverImageState extends ConsumerState<CoverImage> {
         required String dbPath,
         required String cacheRoot,
         required String path,
-      }) fetch = widget.highQuality ? getSongCover : getSongCoverThumbnail;
+      })
+      fetch = widget.highQuality ? getSongCover : getSongCoverThumbnail;
       var p = await fetch(
         dbPath: dbPath,
         cacheRoot: cacheRoot,
@@ -166,7 +168,9 @@ class _CoverImageState extends ConsumerState<CoverImage> {
       );
       if (p.isEmpty && SafChannel.isSafPath(widget.songPath)) {
         final healed = await SafChannel.extractCoverToCache(
-            widget.songPath, cacheRoot);
+          widget.songPath,
+          cacheRoot,
+        );
         if (healed.isNotEmpty) {
           p = await fetch(
             dbPath: dbPath,
@@ -203,7 +207,10 @@ class _CoverImageState extends ConsumerState<CoverImage> {
       final dbPath = await ref.read(dbPathProvider.future);
       final cacheRoot = await ref.read(coverCacheRootProvider.future);
       final p = await getSongCoverThumbnail(
-          dbPath: dbPath, cacheRoot: cacheRoot, path: widget.songPath);
+        dbPath: dbPath,
+        cacheRoot: cacheRoot,
+        path: widget.songPath,
+      );
       if (p.isEmpty) return;
       _cache[widget.songPath] = p;
       if (mounted && File(p).existsSync()) setState(() => _thumbPath = p);
@@ -237,11 +244,7 @@ class _CoverImageState extends ConsumerState<CoverImage> {
     final finiteH = widget.height.isFinite ? widget.height : null;
     final box = (finiteW == null && finiteH == null)
         ? Align(alignment: Alignment.center, child: content)
-        : SizedBox(
-            width: finiteW,
-            height: finiteH,
-            child: content,
-          );
+        : SizedBox(width: finiteW, height: finiteH, child: content);
     if (widget.radius <= 0) return box;
     return ClipSquircle(radius: widget.radius, child: box);
   }
@@ -289,7 +292,9 @@ class _CoverImageState extends ConsumerState<CoverImage> {
       fit: BoxFit.cover,
       cacheWidth: _cacheWidth,
       gaplessPlayback: true,
-      frameBuilder: CoverFadeIn.frameBuilder(placeholder: _thumbOrPlaceholder()),
+      frameBuilder: CoverFadeIn.frameBuilder(
+        placeholder: _thumbOrPlaceholder(),
+      ),
       errorBuilder: (_, _, _) => _placeholder(),
     );
   }
@@ -307,15 +312,7 @@ class _CoverImageState extends ConsumerState<CoverImage> {
     return _loadedCacheWidth ??= _computeCacheWidth();
   }
 
-  static const List<int> _sizeSlots = <int>[
-    32,
-    48,
-    64,
-    96,
-    128,
-    192,
-    256,
-  ];
+  static const List<int> _sizeSlots = <int>[32, 48, 64, 96, 128, 192, 256];
 
   int? _computeCacheWidth() {
     final w = widget.width;
@@ -359,7 +356,10 @@ class _CoverImageState extends ConsumerState<CoverImage> {
     if (hadFull) return;
     try {
       final p = await getSongCover(
-          dbPath: dbPath, cacheRoot: cacheRoot, path: songPath);
+        dbPath: dbPath,
+        cacheRoot: cacheRoot,
+        path: songPath,
+      );
       if (p.isNotEmpty) {
         _cache[fullKey] = p;
         // 文件就绪后立即按大图宽度解码进 ImageCache：
@@ -422,11 +422,17 @@ class _CoverImageState extends ConsumerState<CoverImage> {
   }
 
   static Future<void> _prewarmThumbPath(
-      String songPath, String dbPath, String cacheRoot) async {
+    String songPath,
+    String dbPath,
+    String cacheRoot,
+  ) async {
     if (_cache[songPath] != null) return;
     try {
       final p = await getSongCoverThumbnail(
-          dbPath: dbPath, cacheRoot: cacheRoot, path: songPath);
+        dbPath: dbPath,
+        cacheRoot: cacheRoot,
+        path: songPath,
+      );
       if (p.isNotEmpty) _cache[songPath] = p;
     } catch (e) {
       AppLog.debug('ui', '预取缩略图失败: $e');
@@ -436,7 +442,8 @@ class _CoverImageState extends ConsumerState<CoverImage> {
   Widget _placeholder() {
     if (widget.placeholder != null) return widget.placeholder!;
     final scheme = Theme.of(context).colorScheme;
-    final colors = widget.gradient ??
+    final colors =
+        widget.gradient ??
         [scheme.primary, Color.lerp(scheme.primary, Colors.black, 0.35)!];
     return DecoratedBox(
       decoration: BoxDecoration(

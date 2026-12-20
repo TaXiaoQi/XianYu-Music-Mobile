@@ -40,39 +40,38 @@ class PlayerCoverShuttle extends StatelessWidget {
         animation: animation,
         builder: (context, _) {
           final t = animation.value;
-          final radius =
-              lerpDouble(fromRadius, toRadius, t) ?? toRadius;
+          final radius = lerpDouble(fromRadius, toRadius, t) ?? toRadius;
           final sh = shadow;
           return Container(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(radius + 1),
-            border: Border.all(
-              color: borderColor.withValues(alpha: borderColor.a * t),
-              width: 1.0,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(radius + 1),
+              border: Border.all(
+                color: borderColor.withValues(alpha: borderColor.a * t),
+                width: 1.0,
+              ),
+              boxShadow: sh == null
+                  ? null
+                  : [
+                      BoxShadow(
+                        color: sh.color.withValues(alpha: sh.color.a * t),
+                        blurRadius: sh.blurRadius,
+                        spreadRadius: sh.spreadRadius,
+                        offset: sh.offset,
+                      ),
+                    ],
             ),
-            boxShadow: sh == null
-                ? null
-                : [
-                    BoxShadow(
-                      color: sh.color.withValues(alpha: sh.color.a * t),
-                      blurRadius: sh.blurRadius,
-                      spreadRadius: sh.spreadRadius,
-                      offset: sh.offset,
-                    ),
-                  ],
-          ),
-          child: ClipSquircle(
-            radius: radius,
-            child: CoverImage(
-              songPath: songPath,
-              networkUrl: networkUrl,
-              width: double.infinity,
-              height: double.infinity,
+            child: ClipSquircle(
               radius: radius,
-              gradient: gradient,
-              highQuality: highQuality,
+              child: CoverImage(
+                songPath: songPath,
+                networkUrl: networkUrl,
+                width: double.infinity,
+                height: double.infinity,
+                radius: radius,
+                gradient: gradient,
+                highQuality: highQuality,
+              ),
             ),
-          ),
           );
         },
       ),

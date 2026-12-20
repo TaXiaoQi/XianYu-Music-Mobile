@@ -27,7 +27,9 @@ class _FixedChrome extends StatelessWidget {
 /// 固定底栏表面填充（_FixedNavBar 与系统导航栏三键涂色共用同一份色值）。
 /// 返回 (fill, solid)：solid=true 时 fill 全不透明，无需磨砂。
 (Color fill, bool solid) fixedNavBarSurfaceFill(
-    BuildContext context, WidgetRef ref) {
+  BuildContext context,
+  WidgetRef ref,
+) {
   final isDark = Theme.of(context).brightness == Brightness.dark;
   final lowPerf = ref.watch(
     settingsProvider.select(
@@ -80,10 +82,16 @@ class _FixedNavBar extends ConsumerWidget {
         child: _SlidingNavBottom(
           index: index,
           items: navItemsFor(
-            ref.watch(settingsProvider.select(
-                (s) => s.valueOrNull?.navShowPlugins ?? false)),
-            ref.watch(settingsProvider.select(
-                (s) => s.valueOrNull?.navOrderPortrait ?? kDefaultNavOrder)),
+            ref.watch(
+              settingsProvider.select(
+                (s) => s.valueOrNull?.navShowPlugins ?? false,
+              ),
+            ),
+            ref.watch(
+              settingsProvider.select(
+                (s) => s.valueOrNull?.navOrderPortrait ?? kDefaultNavOrder,
+              ),
+            ),
           ),
           onSelect: (i) {
             triggerHaptic(haptic);
@@ -278,10 +286,16 @@ class _LiquidNavBarState extends ConsumerState<_LiquidNavBar> {
     final tabs = _SlidingNavBottom(
       index: index,
       items: navItemsFor(
-        ref.watch(settingsProvider.select(
-            (s) => s.valueOrNull?.navShowPlugins ?? false)),
-        ref.watch(settingsProvider.select(
-            (s) => s.valueOrNull?.navOrderPortrait ?? kDefaultNavOrder)),
+        ref.watch(
+          settingsProvider.select(
+            (s) => s.valueOrNull?.navShowPlugins ?? false,
+          ),
+        ),
+        ref.watch(
+          settingsProvider.select(
+            (s) => s.valueOrNull?.navOrderPortrait ?? kDefaultNavOrder,
+          ),
+        ),
       ),
       lens: realLiquid,
       lensBoost: xianyuIndicatorLensBoostOf(dropletQuality),
@@ -289,13 +303,13 @@ class _LiquidNavBarState extends ConsumerState<_LiquidNavBar> {
       dropletChroma: xianyuIndicatorChromaOf(dropletQuality),
       glassBuilder: liquid
           ? (Widget content) => _liquidGlass(
-                context,
-                ref,
-                content,
-                quality: dropletQuality,
-                budget: budget,
-                backgroundColor: liquidBgTint,
-              )
+              context,
+              ref,
+              content,
+              quality: dropletQuality,
+              budget: budget,
+              backgroundColor: liquidBgTint,
+            )
           : null,
       onSelect: (i) {
         triggerHaptic(haptic);
@@ -367,8 +381,7 @@ class _LiquidNavBarState extends ConsumerState<_LiquidNavBar> {
   }) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final prefSolid = glassShouldUseSolid(ref, lowPerf: lowPerf);
-    final effBudget =
-        budget ?? watchBlurBudget(ref, BlurSurfaceType.bottomBar);
+    final effBudget = budget ?? watchBlurBudget(ref, BlurSurfaceType.bottomBar);
     final wallpaper = wallpaperGlassActive(ref);
     // 液态降级:用户开了液态但引擎不支持 shader,胶囊走磨砂玻璃观感
     // (半透+标准 blur),禁实底兜底——否则实底挡住页面,水滴折射不可见。

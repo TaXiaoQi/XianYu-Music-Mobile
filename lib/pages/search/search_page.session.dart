@@ -10,7 +10,8 @@ class SearchSession {
 
 final searchSessionProvider =
     NotifierProvider<SearchSessionNotifier, SearchSession>(
-        SearchSessionNotifier.new);
+      SearchSessionNotifier.new,
+    );
 
 class SearchSessionNotifier extends Notifier<SearchSession> {
   @override
@@ -56,4 +57,3 @@ void submitLandscapeSearch(WidgetRef ref, String raw) {
   ref.read(searchSessionProvider.notifier).startSearch(q, sourceId);
   ref.read(landscapeSearchResultsProvider.notifier).state = true;
 }
-

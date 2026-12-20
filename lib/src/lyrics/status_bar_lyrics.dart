@@ -57,7 +57,8 @@ class StatusBarLyricsController {
 
   // ---- 设置变化 ----
 
-  bool _btEnabled(AppSettings s) => s.statusBarLyricsEnabled || s.bluetoothLyricsEnabled;
+  bool _btEnabled(AppSettings s) =>
+      s.statusBarLyricsEnabled || s.bluetoothLyricsEnabled;
 
   void _onSettingsChanged(AppSettings s) {
     final enabled = _btEnabled(s);
@@ -109,7 +110,9 @@ class StatusBarLyricsController {
   Future<void> _fetchLyrics(QueueItem? item) async {
     final token = ++_fetchToken;
     if (item == null) return;
-    final lines = await _container.read(lyricsRepositoryProvider).fetchLyrics(item);
+    final lines = await _container
+        .read(lyricsRepositoryProvider)
+        .fetchLyrics(item);
     if (token != _fetchToken) return;
     _lyrics = lines;
     final state = _container.read(playerProvider);
@@ -188,7 +191,9 @@ class StatusBarLyricsController {
   }
 }
 
-final statusBarLyricsControllerProvider = Provider<StatusBarLyricsController>((ref) {
+final statusBarLyricsControllerProvider = Provider<StatusBarLyricsController>((
+  ref,
+) {
   final controller = StatusBarLyricsController(ref.container);
   ref.onDispose(controller.dispose);
   return controller;

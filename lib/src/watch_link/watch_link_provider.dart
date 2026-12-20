@@ -35,13 +35,13 @@ import 'link_auth.dart';
 import 'protocol.dart';
 import 'watch_link_channel.dart';
 
-
 part 'watch_link_provider_connection.dart';
 part 'watch_link_provider_dialogs.dart';
 part 'watch_link_provider_messages.dart';
 part 'watch_link_provider_playback.dart';
 part 'watch_link_provider_sync.dart';
 part 'watch_link_provider_transport.dart';
+
 const String kWatchCloudRelayUrl = 'wss://api.xianyumusic.cn/watch-relay';
 
 class WatchLinkController {
@@ -126,41 +126,49 @@ class WatchLinkController {
     _subs.add(_cloud.onRaw.listen(_onCloudRaw));
     _subs.add(_cloud.onEvent.listen(_onCloudEvent));
 
-    _providerSubs.add(_container.listen<AsyncValue<AppSettings>>(
-      settingsProvider,
-      (prev, next) {
+    _providerSubs.add(
+      _container.listen<AsyncValue<AppSettings>>(settingsProvider, (
+        prev,
+        next,
+      ) {
         final s = next.valueOrNull;
         if (s != null) _applyLinkSettings(s);
-      },
-      fireImmediately: true,
-    ));
+      }, fireImmediately: true),
+    );
 
-    _providerSubs.add(_container.listen<PlaybackState>(
-      playerProvider,
-      (_, st) => _onPlayback(st),
-    ));
+    _providerSubs.add(
+      _container.listen<PlaybackState>(
+        playerProvider,
+        (_, st) => _onPlayback(st),
+      ),
+    );
 
-    _providerSubs.add(_container.listen<FavoritesState>(
-      favoritesProvider,
-      (_, _) => _pushState(),
-    ));
+    _providerSubs.add(
+      _container.listen<FavoritesState>(
+        favoritesProvider,
+        (_, _) => _pushState(),
+      ),
+    );
 
-    _providerSubs.add(_container.listen<AsyncValue<AppSettings>>(
-      settingsProvider,
-      (prev, next) {
+    _providerSubs.add(
+      _container.listen<AsyncValue<AppSettings>>(settingsProvider, (
+        prev,
+        next,
+      ) {
         if (next.hasValue && _connected) _pushState();
-      },
-    ));
+      }),
+    );
 
-    _providerSubs.add(_container.listen<SoundEffectState>(
-      soundEffectProvider,
-      (_, _) => _pushEffectsDebounced(),
-    ));
+    _providerSubs.add(
+      _container.listen<SoundEffectState>(
+        soundEffectProvider,
+        (_, _) => _pushEffectsDebounced(),
+      ),
+    );
 
-    _providerSubs.add(_container.listen<MvState>(
-      mvProvider,
-      (_, _) => _pushMvPhaseDebounced(),
-    ));
+    _providerSubs.add(
+      _container.listen<MvState>(mvProvider, (_, _) => _pushMvPhaseDebounced()),
+    );
   }
 
   void dispose() {
@@ -189,7 +197,6 @@ class WatchLinkController {
   bool _txDraining = false;
 
   int _txGen = 0;
-
 }
 
 final watchLinkControllerProvider = Provider<WatchLinkController>((ref) {
@@ -235,8 +242,6 @@ Future<String?> showTransferConfirmDialog(
   return showPredictiveDialog<String>(
     context: context,
     barrierDismissible: true,
-    builder: (_) => _TransferConfirmDialog(
-      watchName: watchName ?? tr('测试手表'),
-    ),
+    builder: (_) => _TransferConfirmDialog(watchName: watchName ?? tr('测试手表')),
   );
 }

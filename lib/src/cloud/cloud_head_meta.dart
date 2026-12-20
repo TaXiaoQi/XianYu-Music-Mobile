@@ -125,8 +125,10 @@ class CloudHeadMetaNotifier extends Notifier<Map<String, CloudHeadMetaEntry>> {
     final tail = cloudPath.length > 36
         ? cloudPath.substring(cloudPath.length - 36)
         : cloudPath;
-    AppLog.debug('cloud',
-        '[head-meta] 播放期兜底 host=$host path尾=$tail state命中=${state.containsKey(cloudPath)} 在途=${_scheduled.contains(cloudPath)}');
+    AppLog.debug(
+      'cloud',
+      '[head-meta] 播放期兜底 host=$host path尾=$tail state命中=${state.containsKey(cloudPath)} 在途=${_scheduled.contains(cloudPath)}',
+    );
     if (_scheduled.contains(cloudPath)) {
       // 列表期同曲探测在途：慢 CDN 首探可达 2 分钟级，等到完成直接用
       // 结果（完成会更新 state），不重复发起第二份头部下载
@@ -257,8 +259,10 @@ class CloudHeadMetaNotifier extends Notifier<Map<String, CloudHeadMetaEntry>> {
         AppLog.debug('cloud', '${msg.substring(0, 120)} <分段 ${msg.length} 字符>');
         for (var i = 120; i < msg.length; i += 1400) {
           final end = (i + 1400).clamp(0, msg.length);
-          AppLog.debug('cloud',
-              '预探诊断[$prov][${(i - 120) ~/ 1400 + 1}/${(msg.length - 121) ~/ 1400 + 1}]: ${msg.substring(i, end)}');
+          AppLog.debug(
+            'cloud',
+            '预探诊断[$prov][${(i - 120) ~/ 1400 + 1}/${(msg.length - 121) ~/ 1400 + 1}]: ${msg.substring(i, end)}',
+          );
         }
       }
     }
@@ -286,13 +290,14 @@ class CloudHeadMetaNotifier extends Notifier<Map<String, CloudHeadMetaEntry>> {
         jsonDecode(json) as Map<String, dynamic>,
       );
       state = {...state, cloudPath: entry};
-      AppLog.debug('cloud',
-          '[head-meta] 探测成功 host=${Uri.tryParse(url)?.host} cover=${entry.coverPath != null} dur=${entry.durationSecs}');
+      AppLog.debug(
+        'cloud',
+        '[head-meta] 探测成功 host=${Uri.tryParse(url)?.host} cover=${entry.coverPath != null} dur=${entry.durationSecs}',
+      );
       return entry;
     } catch (e) {
       _failed.add(cloudPath);
-      AppLog.debug('cloud',
-          '头部元数据探测失败 host=${Uri.tryParse(url)?.host}: $e');
+      AppLog.debug('cloud', '头部元数据探测失败 host=${Uri.tryParse(url)?.host}: $e');
       return null;
     }
   }

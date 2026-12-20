@@ -107,7 +107,11 @@ Future<MvAutoSyncResult?> analyzeMvLocalForSong({
         return null;
       }
       songFile = await _downloadToCache(
-          cacheDir, realUrl, songHeaders, downloaded);
+        cacheDir,
+        realUrl,
+        songHeaders,
+        downloaded,
+      );
     }
     if (songFile == null) {
       AppLog.warn('mv', '[autoSync.local] 歌曲音频下载失败，跳过分析');
@@ -123,21 +127,27 @@ Future<MvAutoSyncResult?> analyzeMvLocalForSong({
     ).timeout(const Duration(minutes: 5));
     final json = jsonDecode(raw);
     if (json is! Map || json['ok'] != true) {
-      AppLog.warn('mv',
-          '[autoSync.local] 分析失败: ${json is Map ? json['reason'] : raw}');
+      AppLog.warn(
+        'mv',
+        '[autoSync.local] 分析失败: ${json is Map ? json['reason'] : raw}',
+      );
       return null;
     }
     final offsetMs = (json['offsetMs'] as num?)?.toInt() ?? 0;
     final confidence = (json['confidence'] as num?)?.toDouble() ?? 0.0;
     if (json['trustworthy'] != true) {
-      AppLog.info('mv',
-          '[autoSync.local] 置信度不足(${confidence.toStringAsFixed(3)})，保持环形映射');
+      AppLog.info(
+        'mv',
+        '[autoSync.local] 置信度不足(${confidence.toStringAsFixed(3)})，保持环形映射',
+      );
       return null;
     }
     mvSyncOffsetCache[identity] = offsetMs;
-    AppLog.info('mv',
-        '[autoSync.local] ok offset=${offsetMs}ms conf=${confidence.toStringAsFixed(3)} '
-        'anchor=${songPosSec.toStringAsFixed(1)}s mv=${mvSrc.videoQuality}');
+    AppLog.info(
+      'mv',
+      '[autoSync.local] ok offset=${offsetMs}ms conf=${confidence.toStringAsFixed(3)} '
+          'anchor=${songPosSec.toStringAsFixed(1)}s mv=${mvSrc.videoQuality}',
+    );
     return MvAutoSyncResult(offsetMs, confidence);
   } catch (e) {
     AppLog.warn('mv', '[autoSync.local] 异常: $e');
@@ -148,8 +158,10 @@ Future<MvAutoSyncResult?> analyzeMvLocalForSong({
     }
     for (final p in downloaded) {
       unawaited(
-        removeCachedBackgroundVideo(cacheDir: cacheDir, path: p)
-            .catchError((_) {}),
+        removeCachedBackgroundVideo(
+          cacheDir: cacheDir,
+          path: p,
+        ).catchError((_) {}),
       );
     }
   }

@@ -233,7 +233,12 @@ class ThemePackage {
 
   /// FNV-1a 64 位。用它而不是 Object.hash：后者对字符串带进程随机种子，
   /// 跨次启动不稳定，不能拿来当持久化 id。
-  static String _deriveId(String name, String author, String preview, Object? version) {
+  static String _deriveId(
+    String name,
+    String author,
+    String preview,
+    Object? version,
+  ) {
     const offset = 0xcbf29ce484222325;
     const prime = 0x100000001b3;
     var hash = offset;

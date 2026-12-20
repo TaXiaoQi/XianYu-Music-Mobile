@@ -22,18 +22,19 @@ import '../../src/widgets/predictive_dialog_route.dart';
 import '../../src/widgets/press_scale.dart';
 
 /// 登录输入框默认态边框：16 圆角无边框（填充底色裸露）。
-OutlineInputBorder cloudLoginBorder() =>
-    OutlineInputBorder(
-      borderRadius: BorderRadius.circular(16),
-      borderSide: BorderSide.none,
-    );
+OutlineInputBorder cloudLoginBorder() => OutlineInputBorder(
+  borderRadius: BorderRadius.circular(16),
+  borderSide: BorderSide.none,
+);
 
 /// 登录输入框聚焦态边框：16 圆角主题色描边。
 OutlineInputBorder cloudLoginFocusedBorder(BuildContext context) =>
     OutlineInputBorder(
       borderRadius: BorderRadius.circular(16),
-      borderSide:
-          BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.5),
+      borderSide: BorderSide(
+        color: Theme.of(context).colorScheme.primary,
+        width: 1.5,
+      ),
     );
 
 /// 弦予号登录同款输入框：填充底色、无默认边框、聚焦主题色描边。
@@ -180,7 +181,9 @@ class CloudLoginSubmitButton extends StatelessWidget {
         onPressed: submitting ? null : onPressed,
         style: FilledButton.styleFrom(
           padding: const EdgeInsets.symmetric(vertical: 16),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
         ),
         child: submitting
             ? const SizedBox(
@@ -190,8 +193,10 @@ class CloudLoginSubmitButton extends StatelessWidget {
               )
             : Text(
                 label,
-                style:
-                    const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
       ),
     );
@@ -279,8 +284,7 @@ Widget cloudLoginScaffold({
   required Widget body,
   List<Widget>? actions,
 }) {
-  final landscape =
-      MediaQuery.of(context).orientation == Orientation.landscape;
+  final landscape = MediaQuery.of(context).orientation == Orientation.landscape;
   return Scaffold(
     backgroundColor: appScaffoldBackground(context, ref),
     resizeToAvoidBottomInset: true,
@@ -367,10 +371,7 @@ Future<String?> showCloudSmsCodeDialog(
     } catch (e) {
       AppLog.warn('cloud', '发送验证码失败: $e');
       if (!context.mounted) return;
-      showXianYuToast(
-        context,
-        e is CloudException ? e.message : tr('验证码发送失败'),
-      );
+      showXianYuToast(context, e is CloudException ? e.message : tr('验证码发送失败'));
     } finally {
       safeSet(() => sending = false);
     }
@@ -403,9 +404,7 @@ Future<String?> showCloudSmsCodeDialog(
               ),
               const SizedBox(height: 12),
             ] else
-              Text(hint ??
-                  tr('检测到新设备登录，验证码将发送至 {username}',
-                      {'username': ''})),
+              Text(hint ?? tr('检测到新设备登录，验证码将发送至 {username}', {'username': ''})),
             TextField(
               controller: controller,
               autofocus: webviewHost == null,
@@ -435,8 +434,8 @@ Future<String?> showCloudSmsCodeDialog(
                     sending
                         ? tr('发送中…')
                         : (cooldown > 0
-                            ? tr('{s} 秒', {'s': '$cooldown'})
-                            : tr('发送验证码')),
+                              ? tr('{s} 秒', {'s': '$cooldown'})
+                              : tr('发送验证码')),
                   ),
                 );
               },

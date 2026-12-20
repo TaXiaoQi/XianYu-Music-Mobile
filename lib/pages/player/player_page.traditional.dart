@@ -354,9 +354,7 @@ class _TraditionalPlayerLayoutState
                           ),
                         );
                       }
-                      return _KeepAliveWrap(
-                        child: _buildLyricsPage(current),
-                      );
+                      return _KeepAliveWrap(child: _buildLyricsPage(current));
                     },
                   ),
                 ),

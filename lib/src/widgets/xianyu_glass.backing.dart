@@ -110,15 +110,15 @@ class _LiquidBacking extends SingleChildRenderObjectWidget {
       ..depthEffect = depthEffect
       ..dropletLens = dropletLens
       ..frozen = frozen
-    ..bootBlend = bootBlend
-    ..freshBackdrop = freshBackdrop
-    ..solidOnly = solidOnly
-    ..useChromeFrame = useChromeFrame
-    ..frozenIsChromeFrame = frozenIsChromeFrame
-    ..frozenChromeRegion = frozenChromeRegion
-    ..devicePixelRatio = MediaQuery.devicePixelRatioOf(context)
-    ..viewDpr = View.of(context).devicePixelRatio
-    ..frozenDpr = frozenDpr;
+      ..bootBlend = bootBlend
+      ..freshBackdrop = freshBackdrop
+      ..solidOnly = solidOnly
+      ..useChromeFrame = useChromeFrame
+      ..frozenIsChromeFrame = frozenIsChromeFrame
+      ..frozenChromeRegion = frozenChromeRegion
+      ..devicePixelRatio = MediaQuery.devicePixelRatioOf(context)
+      ..viewDpr = View.of(context).devicePixelRatio
+      ..frozenDpr = frozenDpr;
   }
 }
 
@@ -498,7 +498,8 @@ class RenderLiquidBacking extends RenderBox {
   /// 400ms 内未被绘制视为不可见（66ms ripple 步进下 = 连续 6 个 tick 无
   /// 重绘；可见实例每帧都被 paint，不会误伤）
   bool get recentlyPainted =>
-      DateTime.now().difference(_lastPaintAt) < const Duration(milliseconds: 400);
+      DateTime.now().difference(_lastPaintAt) <
+      const Duration(milliseconds: 400);
 
   @override
   void paint(PaintingContext context, Offset offset) {
@@ -591,7 +592,7 @@ class RenderLiquidBacking extends RenderBox {
     }
     final globalPos =
         (staticOrigin ?? localToGlobal(Offset.zero)) -
-            (region?.topLeft ?? Offset.zero);
+        (region?.topLeft ?? Offset.zero);
     final src = Rect.fromLTWH(
       globalPos.dx * dpr,
       globalPos.dy * dpr,
@@ -629,11 +630,7 @@ class RenderLiquidBacking extends RenderBox {
     return true;
   }
 
-  void _paintFrozen(
-    PaintingContext context,
-    Offset offset,
-    ui.Image image,
-  ) {
+  void _paintFrozen(PaintingContext context, Offset offset, ui.Image image) {
     // chrome 缓存帧可能是区域图（滚动补帧）：画本面区域裁剪，整图缩进
     // 玻璃矩形会串页。裁剪不可用时直接不画（实时层已在其下），不能走
     // 整图缩进兜底
@@ -652,17 +649,13 @@ class RenderLiquidBacking extends RenderBox {
     canvas.save();
     // doAntiAlias: clipPath 默认关闭 AA，玻璃边在曲线上留下 2-3px 硬阶梯
     // （真机放大实测「连续曲率分辨率不够」）——玻璃曲线路径必须 AA 裁剪
-    canvas.clipPath(Path()
-      ..addRRect(RRect.fromRectAndRadius(rect, Radius.circular(_radius))),
-        doAntiAlias: true);
+    canvas.clipPath(
+      Path()..addRRect(RRect.fromRectAndRadius(rect, Radius.circular(_radius))),
+      doAntiAlias: true,
+    );
     canvas.drawImageRect(
       image,
-      Rect.fromLTWH(
-        0,
-        0,
-        image.width.toDouble(),
-        image.height.toDouble(),
-      ),
+      Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble()),
       rect,
       Paint()..filterQuality = FilterQuality.high,
     );
@@ -675,31 +668,35 @@ class RenderLiquidBacking extends RenderBox {
     ui.Image image,
     double fade,
   ) {
-    _paintLive(context, offset, overlay: (context, offset) {
-      // chrome 缓存帧可能是区域图：叠加必须裁剪到本面区域——原实现把整图
-      // 无裁剪画在玻璃原点上，上一页整屏叠在当前页上。裁剪不可用则跳过
-      // 叠加（实时层已完整呈现）
-      if (_frozenIsChromeFrame) {
-        _paintChromeFrame(
-          context,
-          offset,
+    _paintLive(
+      context,
+      offset,
+      overlay: (context, offset) {
+        // chrome 缓存帧可能是区域图：叠加必须裁剪到本面区域——原实现把整图
+        // 无裁剪画在玻璃原点上，上一页整屏叠在当前页上。裁剪不可用则跳过
+        // 叠加（实时层已完整呈现）
+        if (_frozenIsChromeFrame) {
+          _paintChromeFrame(
+            context,
+            offset,
+            image,
+            alpha: fade,
+            region: _frozenChromeRegion,
+            frameDpr: _frozenDpr > 0 ? _frozenDpr : _viewDpr,
+          );
+          return;
+        }
+        final rect = offset & size;
+        context.canvas.drawImageRect(
           image,
-          alpha: fade,
-          region: _frozenChromeRegion,
-          frameDpr: _frozenDpr > 0 ? _frozenDpr : _viewDpr,
+          Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble()),
+          rect,
+          Paint()
+            ..filterQuality = FilterQuality.high
+            ..color = Colors.white.withValues(alpha: fade),
         );
-        return;
-      }
-      final rect = offset & size;
-      context.canvas.drawImageRect(
-        image,
-        Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble()),
-        rect,
-        Paint()
-          ..filterQuality = FilterQuality.high
-          ..color = Colors.white.withValues(alpha: fade),
-      );
-    });
+      },
+    );
   }
 
   void _paintLive(
@@ -715,7 +712,10 @@ class RenderLiquidBacking extends RenderBox {
     // 采样原点用真实视图 dpr：localToGlobal 已包含 FittedBox 缩放，
     // backdrop 纹理是真实物理分辨率——用缩放 dpr 会双重缩放，偏移随
     // 坐标距离线性放大
-    final glassOrigin = Offset(globalPos.dx * _viewDpr, globalPos.dy * _viewDpr);
+    final glassOrigin = Offset(
+      globalPos.dx * _viewDpr,
+      globalPos.dy * _viewDpr,
+    );
     // 面尺寸在 FittedBox 内的逻辑值，物理尺寸 = 逻辑 × 缩放 dpr
     final glassSize = Size(size.width * dpr, size.height * dpr);
 
@@ -738,19 +738,19 @@ class RenderLiquidBacking extends RenderBox {
     // shader 改采静态纹理（uSnapOn=1，BiliPai 转场快照模糊同构），液态
     // 折射照常输出、内容定格在切页前，合成期零 backdrop 依赖
     final snapImage = skipBlur ? globalGlassSnapshot : null;
-    final snapshotMode = snapImage != null &&
+    final snapshotMode =
+        snapImage != null &&
         !_solidOnly &&
         globalGlassSnapshotDpr == _viewDpr &&
-        (iconSamplerPlaceholder != null ||
-            _dropletLens?.iconImage != null);
+        (iconSamplerPlaceholder != null || _dropletLens?.iconImage != null);
 
     final forceFresh = _freshBackdrop || globalIsDragging.value;
     final targetSigma = _blurSigma;
     _cachedBlurFilter = forceFresh
         ? cheapBackdropBlurFresh(targetSigma)
         : (_cachedBlurFilter != null && _cachedBlurSigma == targetSigma
-            ? _cachedBlurFilter!
-            : cheapBackdropBlur(targetSigma));
+              ? _cachedBlurFilter!
+              : cheapBackdropBlur(targetSigma));
     _cachedBlurSigma = targetSigma;
     final BackdropFilterLayer? blurLayer;
     if (skipBlur) {
@@ -794,7 +794,8 @@ class RenderLiquidBacking extends RenderBox {
     // 兜底由此替换为 blur+tint 兜底，首烘完成后才启用液态 shader。
     // 占位图未就绪时同样禁 shader：ImageFilter.shader 校验要求采样器 1
     // 已绑定（占位图失败会抛 "missing a sampler uniform"），回退纯 blur
-    final useShader = _liveUseShader &&
+    final useShader =
+        _liveUseShader &&
         !_solidOnly &&
         (iconSamplerPlaceholder != null || _dropletLens?.iconImage != null);
     // 首烘渐显：boot=0 时液态参数归零、观感与兜底 blur+tint 一致，
@@ -857,10 +858,12 @@ class RenderLiquidBacking extends RenderBox {
         ..setFloat(27, lensChroma)
         // 栏内容捕获纹理（槽 28-32，采样器 1）：Xianyu tabsBackdrop 等价
         // 物，透镜折射「整个底部栏」的图标供给。逻辑屏幕坐标统一乘 viewDpr
-        ..setFloat(28, lens != null && lens.iconImage != null &&
-                lens.iconSize.width > 0
-            ? 1.0
-            : 0.0)
+        ..setFloat(
+          28,
+          lens != null && lens.iconImage != null && lens.iconSize.width > 0
+              ? 1.0
+              : 0.0,
+        )
         ..setFloat(29, (lens?.iconOrigin.dx ?? 0.0) * _viewDpr)
         ..setFloat(30, (lens?.iconOrigin.dy ?? 0.0) * _viewDpr)
         ..setFloat(31, (lens?.iconSize.width ?? 0.0) * _viewDpr)
@@ -911,8 +914,9 @@ class RenderLiquidBacking extends RenderBox {
         // 不参与采样。同时清掉 live 的 BackdropFilterLayer（retained
         // 残留会在合成期持续物化 backdrop）
         _shaderHandle.layer = null;
-        _snapShaderHandle.layer = (_snapShaderHandle.layer ?? ImageFilterLayer())
-          ..imageFilter = ui.ImageFilter.shader(_shader);
+        _snapShaderHandle.layer =
+            (_snapShaderHandle.layer ?? ImageFilterLayer())
+              ..imageFilter = ui.ImageFilter.shader(_shader);
         shaderLayer = _snapShaderHandle.layer;
       } else {
         _snapShaderHandle.layer = null;
@@ -937,8 +941,9 @@ class RenderLiquidBacking extends RenderBox {
             offset.translate(size.width / 2, size.height / 2) &
                 const Size(1, 1),
             Paint()
-              ..color = (parity ? Colors.black : Colors.white)
-                  .withValues(alpha: 1 / 255),
+              ..color = (parity ? Colors.black : Colors.white).withValues(
+                alpha: 1 / 255,
+              ),
           );
         }
         void paintFlatTint(PaintingContext context, Offset offset) {
@@ -954,8 +959,9 @@ class RenderLiquidBacking extends RenderBox {
             context.canvas.drawRect(
               offset & size,
               Paint()
-                ..color = _backgroundColor
-                    .withValues(alpha: _backgroundColor.a * flatTint),
+                ..color = _backgroundColor.withValues(
+                  alpha: _backgroundColor.a * flatTint,
+                ),
             );
           }
         }
@@ -977,8 +983,10 @@ class RenderLiquidBacking extends RenderBox {
   void dispose() {
     _blurHandle.layer?.filter = ui.ImageFilter.blur(sigmaX: 0, sigmaY: 0);
     _shaderHandle.layer?.filter = ui.ImageFilter.blur(sigmaX: 0, sigmaY: 0);
-    _snapShaderHandle.layer?.imageFilter =
-        ui.ImageFilter.blur(sigmaX: 0, sigmaY: 0);
+    _snapShaderHandle.layer?.imageFilter = ui.ImageFilter.blur(
+      sigmaX: 0,
+      sigmaY: 0,
+    );
     _blurHandle.layer = null;
     _shaderHandle.layer = null;
     _snapShaderHandle.layer = null;

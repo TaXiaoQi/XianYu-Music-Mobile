@@ -82,7 +82,11 @@ class TopListsPreviewNotifier extends StateNotifier<TopListsPreview> {
       );
       basePlugins.addAll(lxSources);
       if (basePlugins.isEmpty) {
-        state = const TopListsPreview(loaded: true, checking: false, boards: []);
+        state = const TopListsPreview(
+          loaded: true,
+          checking: false,
+          boards: [],
+        );
         return;
       }
 
@@ -100,7 +104,11 @@ class TopListsPreviewNotifier extends StateNotifier<TopListsPreview> {
           ordered.add((plugin: p, lxKey: key, name: p.name));
         } else {
           for (final key in keys) {
-            ordered.add((plugin: p, lxKey: key, name: lxPlatformDisplayName(key)));
+            ordered.add((
+              plugin: p,
+              lxKey: key,
+              name: lxPlatformDisplayName(key),
+            ));
           }
         }
       }
@@ -132,8 +140,10 @@ class TopListsPreviewNotifier extends StateNotifier<TopListsPreview> {
         boards: previewBoards,
       );
       // 插件榜单常为静态图标占位（API 无封面），先展示再后台回填真实封面
-      final enriched =
-          await catalog.enrichTopListCovers(chosen.plugin, previewBoards);
+      final enriched = await catalog.enrichTopListCovers(
+        chosen.plugin,
+        previewBoards,
+      );
       if (!identical(enriched, previewBoards)) {
         state = TopListsPreview(
           checking: false,
@@ -159,5 +169,7 @@ class TopListsPreviewNotifier extends StateNotifier<TopListsPreview> {
   }
 }
 
-final topListsPreviewProvider = StateNotifierProvider<TopListsPreviewNotifier,
-    TopListsPreview>((ref) => TopListsPreviewNotifier(ref));
+final topListsPreviewProvider =
+    StateNotifierProvider<TopListsPreviewNotifier, TopListsPreview>(
+      (ref) => TopListsPreviewNotifier(ref),
+    );

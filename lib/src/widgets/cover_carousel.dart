@@ -130,7 +130,9 @@ class _NowPlayingCard extends StatelessWidget {
 
     final card = GestureDetector(
       onTap: onTap,
-      child: ClipSquircle(radius: 28, child: LayoutBuilder(
+      child: ClipSquircle(
+        radius: 28,
+        child: LayoutBuilder(
           builder: (context, box) => Stack(
             fit: StackFit.expand,
             children: [
@@ -423,11 +425,8 @@ class _PlayingBadge extends StatelessWidget {
 }
 
 class _EqPainter extends CustomPainter {
-  _EqPainter({
-    required this.eq,
-    required this.playing,
-    required this.color,
-  }) : super(repaint: eq);
+  _EqPainter({required this.eq, required this.playing, required this.color})
+    : super(repaint: eq);
 
   final Animation<double> eq;
   final bool playing;
@@ -444,7 +443,9 @@ class _EqPainter extends CustomPainter {
     for (final phase in const [0.0, 0.25, 0.5]) {
       final h = playing
           ? 4.0 +
-              5.0 * (0.5 + 0.5 * math.sin(t * 2 * math.pi + phase * 2 * math.pi))
+                5.0 *
+                    (0.5 +
+                        0.5 * math.sin(t * 2 * math.pi + phase * 2 * math.pi))
           : 4.0;
       canvas.drawRRect(
         RRect.fromRectAndRadius(

@@ -9,8 +9,9 @@ import '../i18n/i18n.dart';
 
 enum QqShareResult { success, canceled, failed, notInstalled }
 
-final qqShareServiceProvider =
-    Provider<QqShareService>((ref) => QqShareService(ref));
+final qqShareServiceProvider = Provider<QqShareService>(
+  (ref) => QqShareService(ref),
+);
 
 class QqShareService {
   QqShareService(this._ref);
@@ -97,21 +98,22 @@ class QqShareService {
     _pending = completer;
 
     try {
-      final data = await _ref.read(authProvider.notifier).requestAction(
-        'qq_share_sign',
-        {
-          'scene': scene == TencentScene.kScene_QZone ? 'qzone' : 'qq',
-          'title': title,
-          'summary': summary,
-          'url': targetUrl,
-          'picture_url': coverUrl,
-        },
-        fetchTimeoutMs: 15000,
-      );
+      final data = await _ref
+          .read(authProvider.notifier)
+          .requestAction('qq_share_sign', {
+            'scene': scene == TencentScene.kScene_QZone ? 'qzone' : 'qq',
+            'title': title,
+            'summary': summary,
+            'url': targetUrl,
+            'picture_url': coverUrl,
+          }, fetchTimeoutMs: 15000);
       final shareJson = (data['share_json'] ?? '').toString();
       final sign = (data['share_json_sign'] ?? '').toString();
-      AppLog.debug('qq', 'shareHarmony: 签名响应 share_json=${shareJson.length}'
-          'B sign=${sign.length}B ts=${data['timestamp']} nonce=${data['nonce']}');
+      AppLog.debug(
+        'qq',
+        'shareHarmony: 签名响应 share_json=${shareJson.length}'
+            'B sign=${sign.length}B ts=${data['timestamp']} nonce=${data['nonce']}',
+      );
       await TencentKitPlatform.instance.shareArk(
         scene: scene,
         shareJson: shareJson,
@@ -144,8 +146,10 @@ class QqShareService {
     if (_inited) return true;
     try {
       await TencentKitPlatform.instance.setIsPermissionGranted(granted: true);
-      await TencentKitPlatform.instance
-          .registerApp(appId: appId, universalLink: universalLink);
+      await TencentKitPlatform.instance.registerApp(
+        appId: appId,
+        universalLink: universalLink,
+      );
       TencentKitPlatform.instance.respStream().listen(_onResp);
       _lifecycle ??= AppLifecycleListener(onResume: _completePendingSuccess);
       _inited = true;

@@ -36,9 +36,13 @@ class FlatTopBar extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final landscape =
         MediaQuery.of(context).orientation == Orientation.landscape;
-    final floating = !landscape &&
-        (ref.watch(settingsProvider
-                .select((s) => s.valueOrNull?.floatingSearchBar ?? false)) ==
+    final floating =
+        !landscape &&
+        (ref.watch(
+              settingsProvider.select(
+                (s) => s.valueOrNull?.floatingSearchBar ?? false,
+              ),
+            ) ==
             true);
     if (floating) {
       return floatingChromeBar(
@@ -59,8 +63,7 @@ class FlatTopBar extends ConsumerWidget {
       );
     }
     return Container(
-      color:
-          backgroundColor ?? Theme.of(context).scaffoldBackgroundColor,
+      color: backgroundColor ?? Theme.of(context).scaffoldBackgroundColor,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [

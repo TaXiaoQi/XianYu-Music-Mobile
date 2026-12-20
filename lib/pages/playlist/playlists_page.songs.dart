@@ -17,25 +17,23 @@ enum _PlaylistSort {
 }
 
 bool _playlistSortIsDesc(_PlaylistSort sort) => switch (sort) {
-      _PlaylistSort.titleDesc ||
-      _PlaylistSort.nameDesc ||
-      _PlaylistSort.artistDesc ||
-      _PlaylistSort.addedAtDesc =>
-        true,
-      _ => false,
-    };
+  _PlaylistSort.titleDesc ||
+  _PlaylistSort.nameDesc ||
+  _PlaylistSort.artistDesc ||
+  _PlaylistSort.addedAtDesc => true,
+  _ => false,
+};
 
 /// 排序档归并为排序下拉的维度档（升序作代表）
 _PlaylistSort _playlistSortDimension(_PlaylistSort sort) => switch (sort) {
-      _PlaylistSort.titleAsc || _PlaylistSort.titleDesc =>
-        _PlaylistSort.titleAsc,
-      _PlaylistSort.nameAsc || _PlaylistSort.nameDesc => _PlaylistSort.nameAsc,
-      _PlaylistSort.artistAsc || _PlaylistSort.artistDesc =>
-        _PlaylistSort.artistAsc,
-      _PlaylistSort.addedAtAsc || _PlaylistSort.addedAtDesc =>
-        _PlaylistSort.addedAtAsc,
-      _PlaylistSort.custom => _PlaylistSort.custom,
-    };
+  _PlaylistSort.titleAsc || _PlaylistSort.titleDesc => _PlaylistSort.titleAsc,
+  _PlaylistSort.nameAsc || _PlaylistSort.nameDesc => _PlaylistSort.nameAsc,
+  _PlaylistSort.artistAsc ||
+  _PlaylistSort.artistDesc => _PlaylistSort.artistAsc,
+  _PlaylistSort.addedAtAsc ||
+  _PlaylistSort.addedAtDesc => _PlaylistSort.addedAtAsc,
+  _PlaylistSort.custom => _PlaylistSort.custom,
+};
 
 /// 下拉维度档 + 方向 → 完整排序档（自定义档无方向）
 _PlaylistSort _playlistSortFromDimension(_PlaylistSort dim, bool asc) =>
@@ -54,12 +52,10 @@ _PlaylistSort _playlistSortFromDimension(_PlaylistSort dim, bool asc) =>
 int _playlistSortCompare(_PlaylistSort sort, ImportedSong a, ImportedSong b) {
   switch (sort) {
     case _PlaylistSort.titleAsc || _PlaylistSort.titleDesc:
-      final c =
-          a.title.toLowerCase().compareTo(b.title.toLowerCase());
+      final c = a.title.toLowerCase().compareTo(b.title.toLowerCase());
       return _playlistSortIsDesc(sort) ? -c : c;
     case _PlaylistSort.artistAsc || _PlaylistSort.artistDesc:
-      final c =
-          a.artist.toLowerCase().compareTo(b.artist.toLowerCase());
+      final c = a.artist.toLowerCase().compareTo(b.artist.toLowerCase());
       return _playlistSortIsDesc(sort) ? -c : c;
     case _PlaylistSort.nameAsc || _PlaylistSort.nameDesc:
       String base(ImportedSong s) {
@@ -88,12 +84,11 @@ PopupMenuItem<_PlaylistSort> _playlistSortItem(
   required _PlaylistSort value,
   required String label,
   required _PlaylistSort? current,
-}) =>
-    CheckedPopupMenuItem(
-      value: value,
-      checked: current == value,
-      child: Text(tr(label)),
-    );
+}) => CheckedPopupMenuItem(
+  value: value,
+  checked: current == value,
+  child: Text(tr(label)),
+);
 
 /// 排序菜单项（桌面端同款交互）：当前档显示方向箭头，点击反向；
 /// 未选中的档点击进入默认向（descDefault：添加时间新→旧，文本档升序）
@@ -112,8 +107,8 @@ PopupMenuItem<_PlaylistSort> _sortDimensionItem(
     value: isAsc
         ? desc
         : isDesc
-            ? asc
-            : (descDefault ? desc : asc),
+        ? asc
+        : (descDefault ? desc : asc),
     child: Row(
       children: [
         Expanded(child: Text(tr(label))),
@@ -175,8 +170,11 @@ class _AlbumHeader extends StatelessWidget {
                     borderRadius: BorderRadius.circular(12),
                   ),
                   alignment: Alignment.center,
-                  child: Icon(Icons.queue_music,
-                      size: 30, color: scheme.primary),
+                  child: Icon(
+                    Icons.queue_music,
+                    size: 30,
+                    color: scheme.primary,
+                  ),
                 )
               : CoverImage(
                   songPath: s.path,
@@ -196,7 +194,9 @@ class _AlbumHeader extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                      fontSize: 18, fontWeight: FontWeight.w700),
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
                 const SizedBox(height: 4),
                 Text(
@@ -204,7 +204,9 @@ class _AlbumHeader extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                      fontSize: 12.5, color: scheme.onSurfaceVariant),
+                    fontSize: 12.5,
+                    color: scheme.onSurfaceVariant,
+                  ),
                 ),
                 const SizedBox(height: 8),
                 Row(
@@ -212,7 +214,7 @@ class _AlbumHeader extends StatelessWidget {
                     FilledButton.icon(
                       onPressed: onPlayAll,
                       icon: const Icon(Icons.play_arrow, size: 18),
-                      label:   Text(tr('播放全部'), style: TextStyle(fontSize: 13)),
+                      label: Text(tr('播放全部'), style: TextStyle(fontSize: 13)),
                       style: FilledButton.styleFrom(
                         padding: const EdgeInsets.symmetric(horizontal: 16),
                         minimumSize: const Size(0, 34),
@@ -229,10 +231,14 @@ class _AlbumHeader extends StatelessWidget {
                                   width: 16,
                                   height: 16,
                                   child: CircularProgressIndicator(
-                                      strokeWidth: 2),
+                                    strokeWidth: 2,
+                                  ),
                                 )
-                              : Icon(Icons.sync,
-                                  size: 18, color: scheme.primary),
+                              : Icon(
+                                  Icons.sync,
+                                  size: 18,
+                                  color: scheme.primary,
+                                ),
                           style: IconButton.styleFrom(
                             minimumSize: const Size(38, 34),
                           ),
@@ -269,37 +275,50 @@ class _AlbumHeader extends StatelessWidget {
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(14),
                         ),
-                        icon: Icon(Icons.swap_vert,
-                            size: 18, color: scheme.primary),
+                        icon: Icon(
+                          Icons.swap_vert,
+                          size: 18,
+                          color: scheme.primary,
+                        ),
                         style: IconButton.styleFrom(
                           minimumSize: const Size(38, 34),
                         ),
                         itemBuilder: (context) => [
-                          _sortDimensionItem(context,
-                              asc: _PlaylistSort.titleAsc,
-                              desc: _PlaylistSort.titleDesc,
-                              label: '歌曲名',
-                              current: currentSort),
-                          _sortDimensionItem(context,
-                              asc: _PlaylistSort.nameAsc,
-                              desc: _PlaylistSort.nameDesc,
-                              label: '文件名',
-                              current: currentSort),
-                          _sortDimensionItem(context,
-                              asc: _PlaylistSort.artistAsc,
-                              desc: _PlaylistSort.artistDesc,
-                              label: '歌手',
-                              current: currentSort),
-                          _sortDimensionItem(context,
-                              asc: _PlaylistSort.addedAtAsc,
-                              desc: _PlaylistSort.addedAtDesc,
-                              label: '添加时间',
-                              current: currentSort,
-                              descDefault: true),
-                          _playlistSortItem(context,
-                              value: _PlaylistSort.custom,
-                              label: '自定义',
-                              current: currentSort),
+                          _sortDimensionItem(
+                            context,
+                            asc: _PlaylistSort.titleAsc,
+                            desc: _PlaylistSort.titleDesc,
+                            label: '歌曲名',
+                            current: currentSort,
+                          ),
+                          _sortDimensionItem(
+                            context,
+                            asc: _PlaylistSort.nameAsc,
+                            desc: _PlaylistSort.nameDesc,
+                            label: '文件名',
+                            current: currentSort,
+                          ),
+                          _sortDimensionItem(
+                            context,
+                            asc: _PlaylistSort.artistAsc,
+                            desc: _PlaylistSort.artistDesc,
+                            label: '歌手',
+                            current: currentSort,
+                          ),
+                          _sortDimensionItem(
+                            context,
+                            asc: _PlaylistSort.addedAtAsc,
+                            desc: _PlaylistSort.addedAtDesc,
+                            label: '添加时间',
+                            current: currentSort,
+                            descDefault: true,
+                          ),
+                          _playlistSortItem(
+                            context,
+                            value: _PlaylistSort.custom,
+                            label: '自定义',
+                            current: currentSort,
+                          ),
                         ],
                       ),
                     ],
@@ -341,9 +360,11 @@ class _PlaylistSongsState extends ConsumerState<_PlaylistSongs> {
   final ScrollController _batchController = ScrollController();
 
   /// 与本地音乐列表同款入场错峰动画（40ms/行，最多 14 行）
-  late final StaggerWindow _stagger = StaggerWindow(onClosed: () {
-    if (mounted) setState(() {});
-  });
+  late final StaggerWindow _stagger = StaggerWindow(
+    onClosed: () {
+      if (mounted) setState(() {});
+    },
+  );
 
   @override
   void initState() {
@@ -404,12 +425,10 @@ class _PlaylistSongsState extends ConsumerState<_PlaylistSongs> {
     }
     if (!mounted) return;
     if (localSkipped > 0) {
-      showXianYuToast(
-          context, tr('已跳过 {n} 首本地歌曲', {'n': localSkipped}));
+      showXianYuToast(context, tr('已跳过 {n} 首本地歌曲', {'n': localSkipped}));
     }
     if (downloadedSkipped > 0) {
-      showXianYuToast(
-          context, tr('已跳过 {n} 首已下载歌曲', {'n': downloadedSkipped}));
+      showXianYuToast(context, tr('已跳过 {n} 首已下载歌曲', {'n': downloadedSkipped}));
     }
     if (toDownload.isEmpty) {
       showXianYuToast(context, tr('没有可下载的在线歌曲'));
@@ -427,10 +446,8 @@ class _PlaylistSongsState extends ConsumerState<_PlaylistSongs> {
   /// 返回是否实际执行了移除（取消/无选中返回 false）。
   Future<bool> _removeFromPlaylist(List<ImportedSong> sel) async {
     if (sel.isEmpty) return false;
-    final loggedIn =
-        (ref.read(accountApiProvider).ciyuanxiId ?? '').isNotEmpty;
-    final synced =
-        loggedIn && (widget.playlist.cloudId ?? '').isNotEmpty;
+    final loggedIn = (ref.read(accountApiProvider).ciyuanxiId ?? '').isNotEmpty;
+    final synced = loggedIn && (widget.playlist.cloudId ?? '').isNotEmpty;
     if (synced) {
       return removePlaylistSongsWithScope(context, ref, widget.playlist, sel);
     }
@@ -472,8 +489,9 @@ class _PlaylistSongsState extends ConsumerState<_PlaylistSongs> {
       builder: (context, _) {
         final scheme = Theme.of(context).colorScheme;
         final m = ListMetrics.ofRef(ref);
-        final hasSong =
-            ref.watch(playerProvider.select((s) => s.current != null));
+        final hasSong = ref.watch(
+          playerProvider.select((s) => s.current != null),
+        );
         final songs = widget.playlist.songs;
         final inBatch = widget.batch.batchMode;
         final batch = widget.batch;
@@ -485,10 +503,9 @@ class _PlaylistSongsState extends ConsumerState<_PlaylistSongs> {
                 for (var i = 0; i < songs.length; i++)
                   if (songs[i].title.toLowerCase().contains(q) ||
                       songs[i].artist.toLowerCase().contains(q))
-                    i
+                    i,
               ];
-        final indices = filtered ??
-            List<int>.generate(songs.length, (i) => i);
+        final indices = filtered ?? List<int>.generate(songs.length, (i) => i);
         // 视图排序只重排显示索引（orig 映射不变，播放/移除仍按原位置）；
         // 自定义序即歌单本体顺序，仅在自定义档下可拖拽重排
         if (widget.sort != _PlaylistSort.custom) {
@@ -497,7 +514,8 @@ class _PlaylistSongsState extends ConsumerState<_PlaylistSongs> {
             return c != 0 ? c : a.compareTo(b);
           });
         }
-        final sortable = widget.sort != _PlaylistSort.custom || filtered != null;
+        final sortable =
+            widget.sort != _PlaylistSort.custom || filtered != null;
         final visSongs = indices.map((i) => songs[i]).toList();
 
         void onReorder(int oldIndex, int newIndex) {
@@ -521,7 +539,8 @@ class _PlaylistSongsState extends ConsumerState<_PlaylistSongs> {
         }
 
         final rowExtent = m.songCover + 2 * m.vPad;
-        final bottomPad = (hasSong ? 92.0 : 150.0) +
+        final bottomPad =
+            (hasSong ? 92.0 : 150.0) +
             MediaQuery.of(context).padding.bottom +
             (inBatch ? 140 : 0);
 
@@ -530,39 +549,43 @@ class _PlaylistSongsState extends ConsumerState<_PlaylistSongs> {
           final row = Opacity(
             opacity: song.stale ? 0.45 : 1.0,
             child: CoverRow(
-            cover: CoverImage(
-              songPath: song.path,
-              networkUrl: song.coverUrl,
-              thumbPath: song.coverThumbPath,
-              width: m.songCover,
-              height: m.songCover,
-              radius: m.songRadius,
-              icon: Icons.music_note,
-            ),
-            onTap: () => batch.toggle(song.path),
-            verticalPadding: m.vPad,
-            horizontalPadding: 0,
-            title: Text(
-              song.title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                  fontSize: m.titleSize, fontWeight: FontWeight.w600),
-            ),
-            subtitle: Text(
-              '${song.artist} · ${song.album}',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                  fontSize: m.subtitleSize, color: scheme.onSurfaceVariant),
-            ),
-            trailing: SourceTag(
-              path: song.path,
-              isOnline: !song.isLocal,
-              source: song.source,
-              pluginId: song.pluginId,
-              stale: song.stale,
-            ),
+              cover: CoverImage(
+                songPath: song.path,
+                networkUrl: song.coverUrl,
+                thumbPath: song.coverThumbPath,
+                width: m.songCover,
+                height: m.songCover,
+                radius: m.songRadius,
+                icon: Icons.music_note,
+              ),
+              onTap: () => batch.toggle(song.path),
+              verticalPadding: m.vPad,
+              horizontalPadding: 0,
+              title: Text(
+                song.title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: m.titleSize,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              subtitle: Text(
+                '${song.artist} · ${song.album}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: m.subtitleSize,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+              trailing: SourceTag(
+                path: song.path,
+                isOnline: !song.isLocal,
+                source: song.source,
+                pluginId: song.pluginId,
+                stale: song.stale,
+              ),
             ),
           );
           return wrapBatchRow(
@@ -582,145 +605,157 @@ class _PlaylistSongsState extends ConsumerState<_PlaylistSongs> {
               display,
               Builder(
                 builder: (rowContext) {
-                BuildContext? coverCtx;
-                final g = songRowPlay(ref, onPlay: () async {
-                  final ok = await launchFlyCover(
-                    rowContext,
-                    coverContext: coverCtx,
-                    coverSize: m.songCover,
-                    vPad: m.vPad,
-                    songPath: song.path,
-                    networkUrl: song.coverUrl,
-                    thumbPath: song.coverThumbPath,
-                    radius: m.songRadius,
+                  BuildContext? coverCtx;
+                  final g = songRowPlay(
+                    ref,
+                    onPlay: () async {
+                      final ok = await launchFlyCover(
+                        rowContext,
+                        coverContext: coverCtx,
+                        coverSize: m.songCover,
+                        vPad: m.vPad,
+                        songPath: song.path,
+                        networkUrl: song.coverUrl,
+                        thumbPath: song.coverThumbPath,
+                        radius: m.songRadius,
+                      );
+                      if (!ok) return;
+                      // 失效本地条目点播：插件转在线激活后播放；无插件/未命中提示
+                      final started = await widget.manager.playActivated(
+                        widget.playlist,
+                        orig,
+                      );
+                      if (started || !rowContext.mounted) return;
+                      showXianYuToast(rowContext, tr('本地文件已失效，未找到可替代音源'));
+                    },
                   );
-                  if (!ok) return;
-                  // 失效本地条目点播：插件转在线激活后播放；无插件/未命中提示
-                  final started =
-                      await widget.manager.playActivated(widget.playlist, orig);
-                  if (started || !rowContext.mounted) return;
-                  showXianYuToast(rowContext, tr('本地文件已失效，未找到可替代音源'));
-                });
-                final favRow =
-                    ref.watch(favoritesProvider).contains(song.path);
-                final row = g.wrap(
-                  // 失效条目整行标灰（QQ 音乐同款），仍可点按尝试插件转在线
-                  Opacity(
-                    opacity: song.stale ? 0.45 : 1.0,
-                    child: CoverRow(
-                    cover: Builder(
-                      builder: (c) {
-                        coverCtx = c;
-                        return CoverImage(
-                          songPath: song.path,
-                          networkUrl: song.coverUrl,
-                          thumbPath: song.coverThumbPath,
-                          width: m.songCover,
-                          height: m.songCover,
-                          radius: m.songRadius,
-                        );
-                      },
-                    ),
-                    onTap: g.onTap,
-                    verticalPadding: m.vPad,
-                    horizontalPadding: 0,
-                    title: Text(
-                      song.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                          fontSize: m.titleSize,
-                          fontWeight: FontWeight.w600),
-                    ),
-                    subtitle: Text(
-                      '${song.artist} · ${song.album}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                          fontSize: m.subtitleSize,
-                          color: scheme.onSurfaceVariant),
-                    ),
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        IconButton(
-                          icon: Icon(
-                            favRow ? Icons.favorite : Icons.favorite_border,
-                            size: 20,
-                            color: favRow
-                                ? scheme.primary
-                                : scheme.onSurfaceVariant,
-                          ),
-                          tooltip: tr('收藏'),
-                          padding: EdgeInsets.zero,
-                          constraints: const BoxConstraints(
-                              minWidth: 28, minHeight: 28),
-                          visualDensity: VisualDensity.compact,
-                          onPressed: () => ref
-                              .read(favoritesProvider.notifier)
-                              .toggle(_queueItemFromImported(song)),
+                  final favRow = ref
+                      .watch(favoritesProvider)
+                      .contains(song.path);
+                  final row = g.wrap(
+                    // 失效条目整行标灰（QQ 音乐同款），仍可点按尝试插件转在线
+                    Opacity(
+                      opacity: song.stale ? 0.45 : 1.0,
+                      child: CoverRow(
+                        cover: Builder(
+                          builder: (c) {
+                            coverCtx = c;
+                            return CoverImage(
+                              songPath: song.path,
+                              networkUrl: song.coverUrl,
+                              thumbPath: song.coverThumbPath,
+                              width: m.songCover,
+                              height: m.songCover,
+                              radius: m.songRadius,
+                            );
+                          },
                         ),
-                        IconButton(
-                          icon: const Icon(Icons.more_vert, size: 22),
-                          color: scheme.onSurfaceVariant,
-                          tooltip: tr('更多'),
-                          padding: EdgeInsets.zero,
-                          constraints: const BoxConstraints(
-                              minWidth: 28, minHeight: 28),
-                          visualDensity: VisualDensity.compact,
-                          onPressed: () => showSongActionsSheet(
-                            context,
-                            ref: ref,
-                            item: _queueItemFromImported(song),
-                            // 长按菜单「移除」：与多选栏移除同流程
-                            // （同步歌单走 scope 解析，本地歌单确认后删除）
-                            onRemove: () {
-                              _removeFromPlaylist([song]);
-                            },
+                        onTap: g.onTap,
+                        verticalPadding: m.vPad,
+                        horizontalPadding: 0,
+                        title: Text(
+                          song.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: m.titleSize,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
-                        // 来源标与时长上下叠放（收藏页同款行尾）
-                        SongTrailingMeta(
-                          path: song.path,
-                          isOnline: !song.isLocal,
-                          source: song.source,
-                          pluginId: song.pluginId,
-                          durationText: song.duration > 0
-                              ? _fmtPlaylistDuration(song.duration)
-                              : null,
-                          fontSize: m.subtitleSize,
-                          stale: song.stale,
+                        subtitle: Text(
+                          '${song.artist} · ${song.album}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: m.subtitleSize,
+                            color: scheme.onSurfaceVariant,
+                          ),
                         ),
-                        // 本页 CoverRow horizontalPadding=0（配合左侧绝对
-                        // 定位序号），行尾需自补与收藏页一致的右边距
-                        const SizedBox(width: 12),
-                      ],
-                    ),
-                    ),
-                  ),
-                );
-                return Stack(
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.only(left: 34),
-                      child: row,
-                    ),
-                    Positioned(
-                      left: 8,
-                      top: 0,
-                      bottom: 0,
-                      width: 36,
-                      child: Center(
-                        child: SongRowLeading(
-                          index: display,
-                          songPath: song.path,
-                          draggable: draggable,
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            IconButton(
+                              icon: Icon(
+                                favRow ? Icons.favorite : Icons.favorite_border,
+                                size: 20,
+                                color: favRow
+                                    ? scheme.primary
+                                    : scheme.onSurfaceVariant,
+                              ),
+                              tooltip: tr('收藏'),
+                              padding: EdgeInsets.zero,
+                              constraints: const BoxConstraints(
+                                minWidth: 28,
+                                minHeight: 28,
+                              ),
+                              visualDensity: VisualDensity.compact,
+                              onPressed: () => ref
+                                  .read(favoritesProvider.notifier)
+                                  .toggle(_queueItemFromImported(song)),
+                            ),
+                            IconButton(
+                              icon: const Icon(Icons.more_vert, size: 22),
+                              color: scheme.onSurfaceVariant,
+                              tooltip: tr('更多'),
+                              padding: EdgeInsets.zero,
+                              constraints: const BoxConstraints(
+                                minWidth: 28,
+                                minHeight: 28,
+                              ),
+                              visualDensity: VisualDensity.compact,
+                              onPressed: () => showSongActionsSheet(
+                                context,
+                                ref: ref,
+                                item: _queueItemFromImported(song),
+                                // 长按菜单「移除」：与多选栏移除同流程
+                                // （同步歌单走 scope 解析，本地歌单确认后删除）
+                                onRemove: () {
+                                  _removeFromPlaylist([song]);
+                                },
+                              ),
+                            ),
+                            // 来源标与时长上下叠放（收藏页同款行尾）
+                            SongTrailingMeta(
+                              path: song.path,
+                              isOnline: !song.isLocal,
+                              source: song.source,
+                              pluginId: song.pluginId,
+                              durationText: song.duration > 0
+                                  ? _fmtPlaylistDuration(song.duration)
+                                  : null,
+                              fontSize: m.subtitleSize,
+                              stale: song.stale,
+                            ),
+                            // 本页 CoverRow horizontalPadding=0（配合左侧绝对
+                            // 定位序号），行尾需自补与收藏页一致的右边距
+                            const SizedBox(width: 12),
+                          ],
                         ),
                       ),
                     ),
-                  ],
-                );
-              },
+                  );
+                  return Stack(
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.only(left: 34),
+                        child: row,
+                      ),
+                      Positioned(
+                        left: 8,
+                        top: 0,
+                        bottom: 0,
+                        width: 36,
+                        child: Center(
+                          child: SongRowLeading(
+                            index: display,
+                            songPath: song.path,
+                            draggable: draggable,
+                          ),
+                        ),
+                      ),
+                    ],
+                  );
+                },
               ),
             ),
           );
@@ -737,7 +772,8 @@ class _PlaylistSongsState extends ConsumerState<_PlaylistSongs> {
                 itemCount: indices.length,
                 itemBuilder: (context, display) => RepaintBoundary(
                   key: ValueKey(
-                      'batch_${songs[indices[display]].path}_${indices[display]}'),
+                    'batch_${songs[indices[display]].path}_${indices[display]}',
+                  ),
                   child: _stagger.wrap(display, batchRow(display)),
                 ),
               )

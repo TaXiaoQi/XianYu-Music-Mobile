@@ -109,35 +109,41 @@ Future<bool> showModernConfirmDialog({
               Row(
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
-                  PressableScale(child: TextButton(
-                    onPressed: () => Navigator.of(ctx).pop(false),
-                    style: TextButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 18,
-                        vertical: 11,
+                  PressableScale(
+                    child: TextButton(
+                      onPressed: () => Navigator.of(ctx).pop(false),
+                      style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 18,
+                          vertical: 11,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
                       ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
+                      child: Text(tr(cancelText)),
                     ),
-                    child: Text(tr(cancelText)),
-                  )),
+                  ),
                   const SizedBox(width: 8),
-                  PressableScale(child: FilledButton(
-                    onPressed: () => Navigator.of(ctx).pop(true),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: accentColor,
-                      foregroundColor: isDanger ? scheme.onError : scheme.onPrimary,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 20,
-                        vertical: 11,
+                  PressableScale(
+                    child: FilledButton(
+                      onPressed: () => Navigator.of(ctx).pop(true),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: accentColor,
+                        foregroundColor: isDanger
+                            ? scheme.onError
+                            : scheme.onPrimary,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 20,
+                          vertical: 11,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
                       ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
+                      child: Text(tr(confirmText)),
                     ),
-                    child: Text(tr(confirmText)),
-                  )),
+                  ),
                 ],
               ),
             ],
@@ -198,7 +204,9 @@ Future<String?> showModernInputDialog({
                 decoration: InputDecoration(
                   hintText: hintText,
                   filled: true,
-                  fillColor: scheme.surfaceContainerHighest.withValues(alpha: 0.5),
+                  fillColor: scheme.surfaceContainerHighest.withValues(
+                    alpha: 0.5,
+                  ),
                   contentPadding: const EdgeInsets.symmetric(
                     horizontal: 16,
                     vertical: 14,
@@ -217,33 +225,38 @@ Future<String?> showModernInputDialog({
               Row(
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
-                  PressableScale(child: TextButton(
-                    onPressed: () => Navigator.of(ctx).pop(),
-                    style: TextButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 18,
-                        vertical: 11,
+                  PressableScale(
+                    child: TextButton(
+                      onPressed: () => Navigator.of(ctx).pop(),
+                      style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 18,
+                          vertical: 11,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
                       ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
+                      child: Text(tr(cancelText)),
                     ),
-                    child: Text(tr(cancelText)),
-                  )),
+                  ),
                   const SizedBox(width: 8),
-                  PressableScale(child: FilledButton(
-                    onPressed: () => Navigator.of(ctx).pop(controller.text.trim()),
-                    style: FilledButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 22,
-                        vertical: 11,
+                  PressableScale(
+                    child: FilledButton(
+                      onPressed: () =>
+                          Navigator.of(ctx).pop(controller.text.trim()),
+                      style: FilledButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 22,
+                          vertical: 11,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
                       ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
+                      child: Text(tr(confirmText)),
                     ),
-                    child: Text(tr(confirmText)),
-                  )),
+                  ),
                 ],
               ),
             ],
@@ -264,7 +277,8 @@ class ModernDialogCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final bgColor = Theme.of(context).dialogTheme.backgroundColor ??
+    final bgColor =
+        Theme.of(context).dialogTheme.backgroundColor ??
         (isDark ? scheme.surfaceContainerHigh : scheme.surface);
 
     return Center(
@@ -286,10 +300,7 @@ class ModernDialogCard extends StatelessWidget {
           ],
         ),
         clipBehavior: Clip.antiAlias,
-        child: Material(
-          color: Colors.transparent,
-          child: child,
-        ),
+        child: Material(color: Colors.transparent, child: child),
       ),
     );
   }
@@ -377,75 +388,78 @@ class ModernOptionTile<T> extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final primary = scheme.primary;
 
-    return PressableScale(child: Material(
-      color: isSelected
-          ? primary.withValues(alpha: 0.12)
-          : Colors.transparent,
-      borderRadius: BorderRadius.circular(16),
-      child: InkWell(
-        onTap: onTap,
+    return PressableScale(
+      child: Material(
+        color: isSelected
+            ? primary.withValues(alpha: 0.12)
+            : Colors.transparent,
         borderRadius: BorderRadius.circular(16),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          child: Row(
-            children: [
-              if (option.iconWidget != null) ...[
-                option.iconWidget!,
-                const SizedBox(width: 12),
-              ] else if (option.icon != null) ...[
-                Icon(
-                  option.icon,
-                  size: 20,
-                  color: isSelected ? primary : scheme.onSurfaceVariant,
-                ),
-                const SizedBox(width: 12),
-              ],
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      option.label,
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                        color: isSelected ? primary : scheme.onSurface,
-                      ),
-                    ),
-                    if (option.subtitle != null && option.subtitle!.isNotEmpty) ...[
-                      const SizedBox(height: 2),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(16),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            child: Row(
+              children: [
+                if (option.iconWidget != null) ...[
+                  option.iconWidget!,
+                  const SizedBox(width: 12),
+                ] else if (option.icon != null) ...[
+                  Icon(
+                    option.icon,
+                    size: 20,
+                    color: isSelected ? primary : scheme.onSurfaceVariant,
+                  ),
+                  const SizedBox(width: 12),
+                ],
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
                       Text(
-                        option.subtitle!,
+                        option.label,
                         style: TextStyle(
-                          fontSize: 12,
-                          color: isSelected
-                              ? primary.withValues(alpha: 0.8)
-                              : scheme.onSurfaceVariant.withValues(alpha: 0.75),
+                          fontSize: 15,
+                          fontWeight: isSelected
+                              ? FontWeight.bold
+                              : FontWeight.w500,
+                          color: isSelected ? primary : scheme.onSurface,
                         ),
                       ),
+                      if (option.subtitle != null &&
+                          option.subtitle!.isNotEmpty) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          option.subtitle!,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: isSelected
+                                ? primary.withValues(alpha: 0.8)
+                                : scheme.onSurfaceVariant.withValues(
+                                    alpha: 0.75,
+                                  ),
+                          ),
+                        ),
+                      ],
                     ],
-                  ],
-                ),
-              ),
-              if (isSelected)
-                Container(
-                  width: 22,
-                  height: 22,
-                  decoration: BoxDecoration(
-                    color: primary,
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(
-                    Icons.check,
-                    size: 14,
-                    color: scheme.onPrimary,
                   ),
                 ),
-            ],
+                if (isSelected)
+                  Container(
+                    width: 22,
+                    height: 22,
+                    decoration: BoxDecoration(
+                      color: primary,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(Icons.check, size: 14, color: scheme.onPrimary),
+                  ),
+              ],
+            ),
           ),
         ),
-      )),
+      ),
     );
   }
 }

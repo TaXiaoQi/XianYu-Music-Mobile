@@ -67,10 +67,7 @@ class _TvLoginConfirmPageState extends ConsumerState<TvLoginConfirmPage> {
       body: SafeArea(
         child: Column(
           children: [
-            GlassTopBar(
-              leading: const BackButton(),
-              title: Text(tr('扫码确认登录')),
-            ),
+            GlassTopBar(leading: const BackButton(), title: Text(tr('扫码确认登录'))),
             Expanded(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.fromLTRB(24, 24, 24, 24),
@@ -101,22 +98,28 @@ class _TvLoginConfirmPageState extends ConsumerState<TvLoginConfirmPage> {
                                 ),
                               ],
                             ),
-                            child: Icon(Icons.desktop_windows_rounded,
-                                size: 38, color: scheme.onPrimary),
+                            child: Icon(
+                              Icons.desktop_windows_rounded,
+                              size: 38,
+                              color: scheme.onPrimary,
+                            ),
                           ),
                           const SizedBox(height: 14),
                           Text(
                             _appName,
                             style: const TextStyle(
-                                fontSize: 20, fontWeight: FontWeight.bold),
+                              fontSize: 20,
+                              fontWeight: FontWeight.bold,
+                            ),
                           ),
                           const SizedBox(height: 6),
                           Text(
                             tr('扫描到二维码，确认后该设备将登录你的账号'),
                             textAlign: TextAlign.center,
                             style: TextStyle(
-                                fontSize: 13.5,
-                                color: scheme.onSurfaceVariant),
+                              fontSize: 13.5,
+                              color: scheme.onSurfaceVariant,
+                            ),
                           ),
                         ],
                       ),
@@ -129,25 +132,27 @@ class _TvLoginConfirmPageState extends ConsumerState<TvLoginConfirmPage> {
                       ),
                       child: Column(
                         children: [
-                          _infoRow(scheme,
-                              label: tr('登录账号'),
-                              value: user?.nickname.isNotEmpty == true
-                                  ? user!.nickname
-                                  : widget.info.nickname),
+                          _infoRow(
+                            scheme,
+                            label: tr('登录账号'),
+                            value: user?.nickname.isNotEmpty == true
+                                ? user!.nickname
+                                : widget.info.nickname,
+                          ),
                           Divider(
-                              height: 1,
-                              indent: 16,
-                              endIndent: 16,
-                              color: scheme.outlineVariant.withValues(alpha: 0.4)),
-                          _infoRow(scheme,
-                              label: tr('设备ID'), value: _deviceId),
+                            height: 1,
+                            indent: 16,
+                            endIndent: 16,
+                            color: scheme.outlineVariant.withValues(alpha: 0.4),
+                          ),
+                          _infoRow(scheme, label: tr('设备ID'), value: _deviceId),
                           Divider(
-                              height: 1,
-                              indent: 16,
-                              endIndent: 16,
-                              color: scheme.outlineVariant.withValues(alpha: 0.4)),
-                          _infoRow(scheme,
-                              label: tr('位置'), value: _location),
+                            height: 1,
+                            indent: 16,
+                            endIndent: 16,
+                            color: scheme.outlineVariant.withValues(alpha: 0.4),
+                          ),
+                          _infoRow(scheme, label: tr('位置'), value: _location),
                         ],
                       ),
                     ),
@@ -165,17 +170,25 @@ class _TvLoginConfirmPageState extends ConsumerState<TvLoginConfirmPage> {
                           backgroundColor: scheme.primary,
                           padding: const EdgeInsets.symmetric(vertical: 14),
                           shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14)),
+                            borderRadius: BorderRadius.circular(14),
+                          ),
                         ),
                         child: _loading
                             ? const SizedBox(
                                 width: 20,
                                 height: 20,
                                 child: CircularProgressIndicator(
-                                    strokeWidth: 2, color: Colors.white))
-                            : Text(tr('确认登录'),
+                                  strokeWidth: 2,
+                                  color: Colors.white,
+                                ),
+                              )
+                            : Text(
+                                tr('确认登录'),
                                 style: const TextStyle(
-                                    fontSize: 16, fontWeight: FontWeight.w600)),
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
                       ),
                     ),
                   ],
@@ -188,23 +201,30 @@ class _TvLoginConfirmPageState extends ConsumerState<TvLoginConfirmPage> {
     );
   }
 
-  Widget _infoRow(ColorScheme scheme,
-      {required String label, required String value}) {
+  Widget _infoRow(
+    ColorScheme scheme, {
+    required String label,
+    required String value,
+  }) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          Text(label,
-              style: TextStyle(
-                  fontSize: 14, color: scheme.onSurfaceVariant)),
+          Text(
+            label,
+            style: TextStyle(fontSize: 14, color: scheme.onSurfaceVariant),
+          ),
           const Spacer(),
           Flexible(
             child: Text(
               value,
               textAlign: TextAlign.right,
               style: TextStyle(
-                  fontSize: 14, fontWeight: FontWeight.w500, color: scheme.onSurface),
+                fontSize: 14,
+                fontWeight: FontWeight.w500,
+                color: scheme.onSurface,
+              ),
             ),
           ),
         ],

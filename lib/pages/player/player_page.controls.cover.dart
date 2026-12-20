@@ -72,33 +72,37 @@ class _SegmentSwitcher extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           for (var i = 0; i < items.length; i++)
-            PressableScale(child: GestureDetector(
-              onTap: () => onChanged(i),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                curve: Curves.easeOut,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 5,
-                ),
-                decoration: BoxDecoration(
-                  color: i == index
-                      ? Colors.white.withValues(alpha: 0.22)
-                      : Colors.transparent,
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: Text(
-                  items[i],
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: i == index ? FontWeight.w700 : FontWeight.w500,
-                    color: Colors.white.withValues(
-                      alpha: i == index ? 1 : 0.65,
+            PressableScale(
+              child: GestureDetector(
+                onTap: () => onChanged(i),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 200),
+                  curve: Curves.easeOut,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: i == index
+                        ? Colors.white.withValues(alpha: 0.22)
+                        : Colors.transparent,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    items[i],
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: i == index
+                          ? FontWeight.w700
+                          : FontWeight.w500,
+                      color: Colors.white.withValues(
+                        alpha: i == index ? 1 : 0.65,
+                      ),
                     ),
                   ),
                 ),
               ),
-            )),
+            ),
         ],
       ),
     );
@@ -719,9 +723,12 @@ class _TraditionalCover extends ConsumerWidget {
                 networkUrl: cur.coverUrl,
                 // 云盘曲目：预探命中的内嵌封面优先（响应式，探测完成即刷新）
                 thumbPath: cur.path.startsWith('cloud://')
-                    ? (ref.watch(cloudHeadMetaProvider
-                                .select((m) => m[cur.path]?.coverPath)) ??
-                        cur.coverPath)
+                    ? (ref.watch(
+                            cloudHeadMetaProvider.select(
+                              (m) => m[cur.path]?.coverPath,
+                            ),
+                          ) ??
+                          cur.coverPath)
                     : cur.coverPath,
                 width: size,
                 height: size,
@@ -741,11 +748,13 @@ class _TraditionalCover extends ConsumerWidget {
     );
 
     if (onTap == null) return cover;
-    return PressableScale(child: GestureDetector(
-      onTap: onTap,
-      behavior: HitTestBehavior.opaque,
-      child: cover,
-    ));
+    return PressableScale(
+      child: GestureDetector(
+        onTap: onTap,
+        behavior: HitTestBehavior.opaque,
+        child: cover,
+      ),
+    );
   }
 }
 
@@ -876,29 +885,29 @@ class _ImmersiveCoverBackdrop extends StatelessWidget {
                                       FlyingCover.instance.targetHidden,
                                   builder: (context, hidden, _) =>
                                       AnimatedOpacity(
-                                    // 正向飞行在途：封面图让位给飞行副本，
-                                    // 上半屏露出页面级专辑取色底（与下半
-                                    // 部分同源同色）；落地恢复淡入，与副本
-                                    // 展开淡出同步——副本「嵌入」背景，全程
-                                    // 单一封面。预测性返回同理由
-                                    // CoverReturnSource 的 returning 隐藏
-                                    // 真图，只留返回副本 + 取色底
-                                    opacity: hidden ? 0 : 1,
-                                    duration: hidden
-                                        ? Duration.zero
-                                        : const Duration(milliseconds: 300),
-                                    curve: Curves.easeOut,
-                                    child: CoverImage(
-                                      songPath: cur.path,
-                                      networkUrl: cur.coverUrl,
-                                      width: w,
-                                      height: h,
-                                      radius: 0,
-                                      highQuality: true,
-                                      cacheWidth:
-                                          CoverImage.fullCoverDecodePx(),
-                                    ),
-                                  ),
+                                        // 正向飞行在途：封面图让位给飞行副本，
+                                        // 上半屏露出页面级专辑取色底（与下半
+                                        // 部分同源同色）；落地恢复淡入，与副本
+                                        // 展开淡出同步——副本「嵌入」背景，全程
+                                        // 单一封面。预测性返回同理由
+                                        // CoverReturnSource 的 returning 隐藏
+                                        // 真图，只留返回副本 + 取色底
+                                        opacity: hidden ? 0 : 1,
+                                        duration: hidden
+                                            ? Duration.zero
+                                            : const Duration(milliseconds: 300),
+                                        curve: Curves.easeOut,
+                                        child: CoverImage(
+                                          songPath: cur.path,
+                                          networkUrl: cur.coverUrl,
+                                          width: w,
+                                          height: h,
+                                          radius: 0,
+                                          highQuality: true,
+                                          cacheWidth:
+                                              CoverImage.fullCoverDecodePx(),
+                                        ),
+                                      ),
                                 ),
                               ),
                             ),
@@ -1140,9 +1149,12 @@ class _BigCover extends StatelessWidget {
                       networkUrl: cur.coverUrl,
                       // 云盘曲目：预探命中的内嵌封面优先（响应式，探测完成即刷新）
                       thumbPath: cur.path.startsWith('cloud://')
-                          ? (ref.watch(cloudHeadMetaProvider
-                                      .select((m) => m[cur.path]?.coverPath)) ??
-                              cur.coverPath)
+                          ? (ref.watch(
+                                  cloudHeadMetaProvider.select(
+                                    (m) => m[cur.path]?.coverPath,
+                                  ),
+                                ) ??
+                                cur.coverPath)
                           : cur.coverPath,
                       width: coverSize,
                       height: coverSize,

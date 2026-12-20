@@ -818,8 +818,7 @@ class AppSettings {
       onlineDefaultQuality: onlineDefaultQuality ?? this.onlineDefaultQuality,
       libraryMinDurationSeconds:
           libraryMinDurationSeconds ?? this.libraryMinDurationSeconds,
-      libraryMinFileSizeMb:
-          libraryMinFileSizeMb ?? this.libraryMinFileSizeMb,
+      libraryMinFileSizeMb: libraryMinFileSizeMb ?? this.libraryMinFileSizeMb,
       showLyricsTranslation:
           showLyricsTranslation ?? this.showLyricsTranslation,
       showLyricsRomaji: showLyricsRomaji ?? this.showLyricsRomaji,
@@ -956,8 +955,7 @@ class AppSettings {
           floatingLyricsHideInLandscape ?? this.floatingLyricsHideInLandscape,
       landscapeBarSize: landscapeBarSize ?? this.landscapeBarSize,
       miniBarLockPortrait: miniBarLockPortrait ?? this.miniBarLockPortrait,
-      miniBarLockLandscape:
-          miniBarLockLandscape ?? this.miniBarLockLandscape,
+      miniBarLockLandscape: miniBarLockLandscape ?? this.miniBarLockLandscape,
       floatingLyricsWidthPercent:
           floatingLyricsWidthPercent ?? this.floatingLyricsWidthPercent,
       floatingLyricsUseLyricFont:
@@ -1015,7 +1013,8 @@ class SettingsNotifier extends AsyncNotifier<AppSettings> {
     SharedPreferences? legacy;
     if (kvDoc != null) {
       r = KvPrefsReader(kvDoc);
-    } else {      legacy = await _prefs();
+    } else {
+      legacy = await _prefs();
       r = PrefsReader(legacy);
       unawaited(_migratePrefsIntoKvBackend(legacy));
     }
@@ -1057,8 +1056,7 @@ class SettingsNotifier extends AsyncNotifier<AppSettings> {
       downloadBehavior: r.getString('downloadBehavior') ?? 'default',
       downloadQualityFallbackBehavior:
           r.getString('downloadQualityFallbackBehavior') ?? 'lower',
-      onlineDefaultMvQuality:
-          r.getString('onlineDefaultMvQuality') ?? '720p',
+      onlineDefaultMvQuality: r.getString('onlineDefaultMvQuality') ?? '720p',
       onlineMvQualityFallbackBehavior:
           r.getString('onlineMvQualityFallbackBehavior') ?? 'lower',
       downloadMvQuality: r.getString('downloadMvQuality') ?? '720p',
@@ -1066,10 +1064,8 @@ class SettingsNotifier extends AsyncNotifier<AppSettings> {
           r.getString('downloadMvQualityFallbackBehavior') ?? 'lower',
       keepSourceFilename: r.getBool('keepSourceFilename') ?? false,
       downloadLyricsFormat: r.getString('downloadLyricsFormat') ?? 'lrc',
-      downloadLyricsStyle:
-          r.getString('downloadLyricsStyle') ?? 'word-by-word',
-      organizeRule:
-          r.getString('organizeRule') ?? '{Artist}/{Album}/{Title}',
+      downloadLyricsStyle: r.getString('downloadLyricsStyle') ?? 'word-by-word',
+      organizeRule: r.getString('organizeRule') ?? '{Artist}/{Album}/{Title}',
       lyricFontSize: r.getInt('lyricFontSize') ?? 1,
       lyricOffsetMs: r.getInt('lyricOffsetMs') ?? 0,
       lyricAlignment: r.getString('lyricAlignment') ?? 'center',
@@ -1093,18 +1089,15 @@ class SettingsNotifier extends AsyncNotifier<AppSettings> {
       floatingNavBar: r.getBool('floatingNavBar') ?? false,
       floatingSearchBar: r.getBool('floatingSearchBar') ?? false,
       navShowPlugins: r.getBool('navShowPlugins') ?? false,
-      navOrderPortrait: normalizeNavOrder(
-        r.getStringList('navOrderPortrait'),
-      ),
+      navOrderPortrait: normalizeNavOrder(r.getStringList('navOrderPortrait')),
       navOrderLandscape: normalizeNavOrderLandscape(
         r.getStringList('navOrderLandscape'),
       ),
       navBarPosition:
-          NavBarPosition.values.asNameMap()[r.getString(
-            'navBarPosition',
-          )] ??
+          NavBarPosition.values.asNameMap()[r.getString('navBarPosition')] ??
           NavBarPosition.bottom,
-      pageTransitionStyle: switch (r.getString('pageTransitionStyle') ?? 'cover') {
+      pageTransitionStyle: switch (r.getString('pageTransitionStyle') ??
+          'cover') {
         'smooth' => PageTransitionStyle.smooth,
         'zoom' => PageTransitionStyle.zoom,
         _ => PageTransitionStyle.cover,
@@ -1121,15 +1114,13 @@ class SettingsNotifier extends AsyncNotifier<AppSettings> {
       bitPerfectOutput: r.getBool('bitPerfectOutput') ?? false,
       dsdNativePassthrough: r.getBool('dsdNativePassthrough') ?? false,
       skipSilenceEnabled: r.getBool('skipSilenceEnabled') ?? false,
-      skipSilenceThresholdDb:
-          r.getDouble('skipSilenceThresholdDb') ?? -45.0,
+      skipSilenceThresholdDb: r.getDouble('skipSilenceThresholdDb') ?? -45.0,
       skipSilenceKeepMs: r.getInt('skipSilenceKeepMs') ?? 500,
       gaplessEnabled: r.getBool('gaplessEnabled') ?? true,
       crossfadeEnabled: r.getBool('crossfadeEnabled') ?? false,
       crossfadeSeconds: r.getInt('crossfadeSeconds') ?? 5,
       volumeBalanceEnabled: r.getBool('volumeBalanceEnabled') ?? false,
-      volumeBalanceGainOffsetDb:
-          r.getDouble('volumeBalanceGainOffsetDb') ?? 0,
+      volumeBalanceGainOffsetDb: r.getDouble('volumeBalanceGainOffsetDb') ?? 0,
       volumeBalancePreventClipping:
           r.getBool('volumeBalancePreventClipping') ?? true,
       autoResumeAfterInterruption:
@@ -1163,14 +1154,12 @@ class SettingsNotifier extends AsyncNotifier<AppSettings> {
       ),
       immersiveCover: r.getBool('immersiveCover') ?? false,
       landscapeAutoHideChrome: r.getBool('landscapeAutoHideChrome') ?? true,
-      landscapeTapToHideChrome:
-          r.getBool('landscapeTapToHideChrome') ?? true,
+      landscapeTapToHideChrome: r.getBool('landscapeTapToHideChrome') ?? true,
       floatingLyricsEnabled: r.getBool('floatingLyricsEnabled') ?? false,
       floatingLyricsLocked: r.getBool('floatingLyricsLocked') ?? false,
       floatingLyricsTextColor:
           r.getInt('floatingLyricsTextColor') ?? 0xFFFFFFFF,
-      floatingLyricsUnplayedColor:
-          r.getInt('floatingLyricsUnplayedColor') ?? 0,
+      floatingLyricsUnplayedColor: r.getInt('floatingLyricsUnplayedColor') ?? 0,
       lyricsPlayedColor: r.getInt('lyricsPlayedColor') ?? 0,
       lyricsUnplayedColor: r.getInt('lyricsUnplayedColor') ?? 0,
       floatingLyricsOpacity: r.getInt('floatingLyricsOpacity') ?? 100,
@@ -1190,12 +1179,9 @@ class SettingsNotifier extends AsyncNotifier<AppSettings> {
       floatingLyricsHideInLandscape:
           r.getBool('floatingLyricsHideInLandscape') ?? false,
       landscapeBarSize: r.getInt('landscapeBarSize') ?? 1,
-      miniBarLockPortrait:
-          r.getBool('miniBarLockPortrait') ?? false,
-      miniBarLockLandscape:
-          r.getBool('miniBarLockLandscape') ?? false,
-      floatingLyricsWidthPercent:
-          r.getInt('floatingLyricsWidthPercent') ?? 92,
+      miniBarLockPortrait: r.getBool('miniBarLockPortrait') ?? false,
+      miniBarLockLandscape: r.getBool('miniBarLockLandscape') ?? false,
+      floatingLyricsWidthPercent: r.getInt('floatingLyricsWidthPercent') ?? 92,
       floatingLyricsUseLyricFont:
           r.getBool('floatingLyricsUseLyricFont') ?? false,
       statusBarLyricsEnabled: r.getBool('statusBarLyricsEnabled') ?? false,
@@ -1226,8 +1212,7 @@ class SettingsNotifier extends AsyncNotifier<AppSettings> {
         imagePath: r.getString('customBackgroundImagePath') ?? '',
         mediaType: WallpaperMediaType
             .values[r.getInt('customBackgroundMediaType') ?? 0],
-        motionVideoPath:
-            r.getString('customBackgroundMotionVideoPath') ?? '',
+        motionVideoPath: r.getString('customBackgroundMotionVideoPath') ?? '',
         blur: r.getInt('customBackgroundBlur') ?? 20,
         opacity: r.getInt('customBackgroundOpacity') ?? 100,
         maskAlpha: r.getInt('customBackgroundMaskAlpha') ?? 40,

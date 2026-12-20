@@ -70,16 +70,18 @@ class _SleepTimerSheetState extends ConsumerState<_SleepTimerSheet> {
               Text(
                 tr('睡眠定时'),
                 style: const TextStyle(
-                    fontSize: 17, fontWeight: FontWeight.bold),
+                  fontSize: 17,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
               const SizedBox(height: 4),
               Text(
                 state.active
-                    ? tr('将在 {n} 分钟后暂停播放',
-                        {'n': (state.remainingSeconds / 60).ceil()})
+                    ? tr('将在 {n} 分钟后暂停播放', {
+                        'n': (state.remainingSeconds / 60).ceil(),
+                      })
                     : tr('到点后淡出并暂停播放'),
-                style:
-                    TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+                style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
               ),
             ],
           ),
@@ -149,8 +151,10 @@ class _SleepTimerSheetState extends ConsumerState<_SleepTimerSheet> {
                         ),
                         focusedBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(10),
-                          borderSide:
-                              BorderSide(color: scheme.primary, width: 1.2),
+                          borderSide: BorderSide(
+                            color: scheme.primary,
+                            width: 1.2,
+                          ),
                         ),
                       ),
                     ),
@@ -163,7 +167,9 @@ class _SleepTimerSheetState extends ConsumerState<_SleepTimerSheet> {
                       minimumSize: const Size(64, 34),
                       padding: const EdgeInsets.symmetric(horizontal: 14),
                       textStyle: const TextStyle(
-                          fontSize: 13, fontWeight: FontWeight.w600),
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                     child: Text(tr('确定')),
                   ),
@@ -210,21 +216,23 @@ class _SleepDurationChip extends StatelessWidget {
     return Material(
       color: scheme.onSurface.withValues(alpha: 0.05),
       borderRadius: BorderRadius.circular(10),
-      child: PressableScale(child: InkWell(
-        borderRadius: BorderRadius.circular(10),
-        onTap: onTap,
-        child: SizedBox(
-          height: 34,
-          child: Center(
-            child: Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
+      child: PressableScale(
+        child: InkWell(
+          borderRadius: BorderRadius.circular(10),
+          onTap: onTap,
+          child: SizedBox(
+            height: 34,
+            child: Center(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
+              ),
             ),
           ),
         ),
-      )),
+      ),
     );
   }
 }

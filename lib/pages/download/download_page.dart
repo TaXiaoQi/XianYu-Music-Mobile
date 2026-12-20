@@ -28,10 +28,14 @@ class DownloadPage extends ConsumerWidget {
     final state = ref.watch(downloadProvider);
     final notifier = ref.read(downloadProvider.notifier);
     final scheme = Theme.of(context).colorScheme;
-    final portraitFloating = !embedded &&
+    final portraitFloating =
+        !embedded &&
         MediaQuery.of(context).orientation != Orientation.landscape &&
-        (ref.watch(settingsProvider
-                .select((s) => s.valueOrNull?.floatingSearchBar ?? false)) ==
+        (ref.watch(
+              settingsProvider.select(
+                (s) => s.valueOrNull?.floatingSearchBar ?? false,
+              ),
+            ) ==
             true);
 
     return HideShellChrome(
@@ -66,7 +70,7 @@ class DownloadPage extends ConsumerWidget {
                 right: 0,
                 child: GlassTopBar(
                   leading: const BackButton(),
-                  title:   Text(tr('下载管理')),
+                  title: Text(tr('下载管理')),
                   actions: [
                     if (state.history.isNotEmpty)
                       PressableScale(
@@ -156,9 +160,7 @@ class DownloadPage extends ConsumerWidget {
                     notifier.clearHistory(deleteFiles: deleteFiles);
                     showXianYuToast(
                       context,
-                      deleteFiles
-                          ? tr('已清空记录并删除本地文件')
-                          : tr('已清空下载记录'),
+                      deleteFiles ? tr('已清空记录并删除本地文件') : tr('已清空下载记录'),
                     );
                   },
                   child: Text(tr('清空')),
@@ -216,27 +218,29 @@ class _DownloadList extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final hasSong = ref.watch(playerProvider.select((s) => s.current != null));
     final active = state.tasks
-        .where((t) =>
-            t.status == DownloadStatus.waiting ||
-            t.status == DownloadStatus.downloading)
+        .where(
+          (t) =>
+              t.status == DownloadStatus.waiting ||
+              t.status == DownloadStatus.downloading,
+        )
         .toList();
     final finished = state.tasks
-        .where((t) =>
-            t.status == DownloadStatus.done ||
-            t.status == DownloadStatus.failed)
+        .where(
+          (t) =>
+              t.status == DownloadStatus.done ||
+              t.status == DownloadStatus.failed,
+        )
         .toList();
 
     return ListView(
       padding: EdgeInsets.only(
         top: contentTop ?? 0,
-        bottom: (hasSong ? 92.0 : 24.0) +
-            MediaQuery.of(context).padding.bottom,
+        bottom: (hasSong ? 92.0 : 24.0) + MediaQuery.of(context).padding.bottom,
       ),
       children: [
         if (active.isNotEmpty) ...[
           _dlSectionHeader(context, tr('下载中')),
-          for (final t in active)
-            _ActiveTaskTile(task: t),
+          for (final t in active) _ActiveTaskTile(task: t),
           if (finished.isNotEmpty) const Divider(height: 24),
         ],
         if (finished.isNotEmpty) ...[
@@ -273,32 +277,35 @@ void _dlPlay(BuildContext context, WidgetRef ref, DownloadHistoryEntry e) {
 }
 
 Widget _dlSectionHeader(BuildContext context, String title) => Padding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-      child: Text(
-        title,
-        style: TextStyle(
-          fontSize: 13,
-          color: Theme.of(context).colorScheme.primary,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
-    );
+  padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+  child: Text(
+    title,
+    style: TextStyle(
+      fontSize: 13,
+      color: Theme.of(context).colorScheme.primary,
+      fontWeight: FontWeight.w600,
+    ),
+  ),
+);
 
 Widget _dlEmpty(BuildContext context, ColorScheme scheme) => Padding(
-      padding: const EdgeInsets.symmetric(vertical: 48),
-      child: Column(
-        children: [
-          Icon(Icons.download_outlined,
-              size: 48, color: scheme.onSurface.withValues(alpha: 0.25)),
-          const SizedBox(height: 12),
-          Text(
-            tr('暂无下载记录\n在搜索结果或播放页点击下载按钮即可下载'),
-            textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 14, color: scheme.onSurfaceVariant),
-          ),
-        ],
+  padding: const EdgeInsets.symmetric(vertical: 48),
+  child: Column(
+    children: [
+      Icon(
+        Icons.download_outlined,
+        size: 48,
+        color: scheme.onSurface.withValues(alpha: 0.25),
       ),
-    );
+      const SizedBox(height: 12),
+      Text(
+        tr('暂无下载记录\n在搜索结果或播放页点击下载按钮即可下载'),
+        textAlign: TextAlign.center,
+        style: TextStyle(fontSize: 14, color: scheme.onSurfaceVariant),
+      ),
+    ],
+  ),
+);
 
 class _ActiveTaskTile extends StatelessWidget {
   const _ActiveTaskTile({required this.task});
@@ -359,8 +366,9 @@ class _FinishedTaskTile extends StatelessWidget {
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
         style: TextStyle(
-            fontSize: 12,
-            color: ok ? scheme.onSurfaceVariant : scheme.error),
+          fontSize: 12,
+          color: ok ? scheme.onSurfaceVariant : scheme.error,
+        ),
       ),
       trailing: PressableScale(
         pressScale: 0.88,
@@ -421,10 +429,12 @@ class _HistoryTile extends ConsumerWidget {
             );
           },
         ),
-        title: Text(entry.title ?? entry.fileName,
-            maxLines: 1, overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-                fontSize: m.titleSize, fontWeight: FontWeight.w600)),
+        title: Text(
+          entry.title ?? entry.fileName,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(fontSize: m.titleSize, fontWeight: FontWeight.w600),
+        ),
         subtitle: Text(
           '${entry.artist ?? ''}${entry.artist?.isNotEmpty == true ? ' · ' : ''}${entry.quality}${exists ? '' : ' · ${tr('文件缺失')}'}',
           maxLines: 1,

@@ -60,7 +60,8 @@ class MinePage extends ConsumerWidget {
     final barFloating = ref.watch(
       settingsProvider.select((s) => s.valueOrNull?.floatingNavBar ?? true),
     );
-    final bottomReserve = ref.watch(navBarInsetProvider) +
+    final bottomReserve =
+        ref.watch(navBarInsetProvider) +
         24 +
         (barFloating
             ? chromeBottomSinkExtra(MediaQuery.paddingOf(context).bottom)
@@ -71,12 +72,7 @@ class MinePage extends ConsumerWidget {
         child: Stack(
           children: [
             ListView(
-              padding: EdgeInsets.fromLTRB(
-                16,
-                topInset,
-                16,
-                bottomReserve,
-              ),
+              padding: EdgeInsets.fromLTRB(16, topInset, 16, bottomReserve),
               children: [
                 SizedBox(height: 18),
                 _AccountArea(),

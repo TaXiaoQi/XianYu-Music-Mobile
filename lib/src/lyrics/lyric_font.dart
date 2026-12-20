@@ -25,7 +25,8 @@ class LyricFontManager {
         : '';
     if (!allowedExtensions.contains(ext)) {
       throw Exception(
-          '仅支持 ${allowedExtensions.map((e) => '.$e').join(' / ')} 字体文件');
+        '仅支持 ${allowedExtensions.map((e) => '.$e').join(' / ')} 字体文件',
+      );
     }
 
     final docs = await getApplicationDocumentsDirectory();

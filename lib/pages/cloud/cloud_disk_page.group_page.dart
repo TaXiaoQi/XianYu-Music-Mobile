@@ -82,12 +82,15 @@ bool _cloudSortDefaultAsc(_CloudSort s) => true;
 /// 网盘列表排序（中文按拼音 A-Z；歌手/专辑序内再按标题稳定排）
 void _sortQueueItems(List<QueueItem> items, _CloudSort sort, bool asc) {
   // 排序键预计算：中文按拼音 A-Z（QueueItem 无稳定唯一键，按对象身份建表）
-  final titleKeys = Map<QueueItem, String>.fromIterables(
-      items, [for (final it in items) pinyinSortKey(it.title)]);
-  final artistKeys = Map<QueueItem, String>.fromIterables(
-      items, [for (final it in items) pinyinSortKey(it.artist)]);
-  final albumKeys = Map<QueueItem, String>.fromIterables(
-      items, [for (final it in items) pinyinSortKey(it.album)]);
+  final titleKeys = Map<QueueItem, String>.fromIterables(items, [
+    for (final it in items) pinyinSortKey(it.title),
+  ]);
+  final artistKeys = Map<QueueItem, String>.fromIterables(items, [
+    for (final it in items) pinyinSortKey(it.artist),
+  ]);
+  final albumKeys = Map<QueueItem, String>.fromIterables(items, [
+    for (final it in items) pinyinSortKey(it.album),
+  ]);
   switch (sort) {
     case _CloudSort.none:
       // 默认排序反向：网盘原始序倒序展示
@@ -195,9 +198,7 @@ class _CloudToolbarRow extends StatelessWidget {
           const Spacer(),
           if (onToggleDedup != null)
             Tooltip(
-              message: hideDuplicates
-                  ? tr('已隐藏重复歌曲')
-                  : tr('隐藏重复歌曲'),
+              message: hideDuplicates ? tr('已隐藏重复歌曲') : tr('隐藏重复歌曲'),
               child: IconButton(
                 icon: Icon(
                   hideDuplicates ? Icons.flip_to_front : Icons.flip_to_back,

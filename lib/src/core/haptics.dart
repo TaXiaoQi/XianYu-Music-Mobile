@@ -12,10 +12,10 @@ enum HapticStrength {
 }
 
 HapticStrength hapticStrengthFromInt(int? v) => switch (v) {
-      0 => HapticStrength.light,
-      2 => HapticStrength.heavy,
-      _ => HapticStrength.normal,
-    };
+  0 => HapticStrength.light,
+  2 => HapticStrength.heavy,
+  _ => HapticStrength.normal,
+};
 
 /// 三档幅值通道：轻 64 / 正常 160 / 重 255。
 /// 原生用 VibrationEffect.createOneShot 按幅值振动（API 26+，Android 12

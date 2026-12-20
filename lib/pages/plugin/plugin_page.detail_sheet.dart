@@ -51,10 +51,11 @@ class _PluginDetailSheetState extends ConsumerState<_PluginDetailSheet> {
           _selectValues[v.name] = existing.isNotEmpty
               ? existing
               : (v.defaultValue ??
-                  (v.options.isNotEmpty ? v.options.first : ''));
+                    (v.options.isNotEmpty ? v.options.first : ''));
         } else {
           _controllers[v.name] = TextEditingController(
-              text: existing.isNotEmpty ? existing : (v.defaultValue ?? ''));
+            text: existing.isNotEmpty ? existing : (v.defaultValue ?? ''),
+          );
         }
       }
       if (!mounted) return;
@@ -79,7 +80,10 @@ class _PluginDetailSheetState extends ConsumerState<_PluginDetailSheet> {
           ? (_selectValues[v.name] ?? '')
           : (_controllers[v.name]?.text.trim() ?? '');
       if (value.isEmpty) {
-        showXianYuToast(context, tr('「{name}」为必填项', {'name': v.title ?? v.name}));
+        showXianYuToast(
+          context,
+          tr('「{name}」为必填项', {'name': v.title ?? v.name}),
+        );
         return;
       }
     }
@@ -114,20 +118,21 @@ class _PluginDetailSheetState extends ConsumerState<_PluginDetailSheet> {
     };
 
     Widget row(String label, String value) => Padding(
-          padding: const EdgeInsets.only(bottom: 12),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              SizedBox(
-                width: 64,
-                child: Text(label,
-                    style: TextStyle(
-                        fontSize: 13, color: scheme.onSurfaceVariant)),
-              ),
-              Expanded(child: Text(value, style: const TextStyle(fontSize: 13))),
-            ],
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 64,
+            child: Text(
+              label,
+              style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
+            ),
           ),
-        );
+          Expanded(child: Text(value, style: const TextStyle(fontSize: 13))),
+        ],
+      ),
+    );
 
     return SafeArea(
       child: Padding(
@@ -161,14 +166,22 @@ class _PluginDetailSheetState extends ConsumerState<_PluginDetailSheet> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(pluginDisplayName(source),
-                            style: const TextStyle(
-                                fontSize: 16, fontWeight: FontWeight.w700),
-                            overflow: TextOverflow.ellipsis),
+                        Text(
+                          pluginDisplayName(source),
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                          ),
+                          overflow: TextOverflow.ellipsis,
+                        ),
                         const SizedBox(height: 2),
-                        Text(formatLabel,
-                            style: TextStyle(
-                                fontSize: 12, color: scheme.onSurfaceVariant)),
+                        Text(
+                          formatLabel,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -179,7 +192,10 @@ class _PluginDetailSheetState extends ConsumerState<_PluginDetailSheet> {
                 ],
               ),
               const Divider(height: 24),
-              row(tr('版本'), source.version.isEmpty ? '—' : 'v${source.version}'),
+              row(
+                tr('版本'),
+                source.version.isEmpty ? '—' : 'v${source.version}',
+              ),
               row(tr('作者'), source.author.isEmpty ? '—' : source.author),
               if (source.description.isNotEmpty)
                 row(tr('插件来源'), source.description),
@@ -190,9 +206,13 @@ class _PluginDetailSheetState extends ConsumerState<_PluginDetailSheet> {
                   children: [
                     SizedBox(
                       width: 64,
-                      child: Text(tr('音源'),
-                          style: TextStyle(
-                              fontSize: 13, color: scheme.onSurfaceVariant)),
+                      child: Text(
+                        tr('音源'),
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
                     ),
                     Expanded(
                       child: source.sources.isEmpty
@@ -204,16 +224,22 @@ class _PluginDetailSheetState extends ConsumerState<_PluginDetailSheet> {
                                 for (final s in source.sources)
                                   Container(
                                     padding: const EdgeInsets.symmetric(
-                                        horizontal: 8, vertical: 2),
+                                      horizontal: 8,
+                                      vertical: 2,
+                                    ),
                                     decoration: BoxDecoration(
-                                      color: scheme.primary
-                                          .withValues(alpha: 0.10),
+                                      color: scheme.primary.withValues(
+                                        alpha: 0.10,
+                                      ),
                                       borderRadius: BorderRadius.circular(6),
                                     ),
-                                    child: Text(s,
-                                        style: TextStyle(
-                                            fontSize: 11.5,
-                                            color: scheme.primary)),
+                                    child: Text(
+                                      s,
+                                      style: TextStyle(
+                                        fontSize: 11.5,
+                                        color: scheme.primary,
+                                      ),
+                                    ),
                                   ),
                               ],
                             ),
@@ -223,89 +249,107 @@ class _PluginDetailSheetState extends ConsumerState<_PluginDetailSheet> {
               ),
               Padding(
                 padding: const EdgeInsets.only(bottom: 12),
-                child: Builder(builder: (context) {
-                  // 优先远程来源 URL；本地文件导入的插件回落显示存储路径
-                  // （与桌面端 filePath 语义对齐）
-                  final pluginLink = source.sourceUrl.isNotEmpty
-                      ? source.sourceUrl
-                      : source.filePath;
-                  return Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    SizedBox(
-                      width: 64,
-                      child: Text(tr('插件链接'),
-                          style: TextStyle(
-                              fontSize: 13, color: scheme.onSurfaceVariant)),
-                    ),
-                    Expanded(
-                      child: pluginLink.isEmpty
-                          ? const Text('—', style: TextStyle(fontSize: 13))
-                          : InkWell(
-                              onTap: () async {
-                                await Clipboard.setData(
-                                    ClipboardData(text: pluginLink));
-                                if (context.mounted) {
-                                  showXianYuToast(context, tr('插件链接已复制'));
-                                }
-                              },
-                              borderRadius: BorderRadius.circular(4),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Flexible(
-                                    child: Text(pluginLink,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                            fontSize: 13,
-                                            color: scheme.primary)),
-                                  ),
-                                  const SizedBox(width: 4),
-                                  Icon(Icons.copy_rounded,
-                                      size: 13, color: scheme.primary),
-                                ],
-                              ),
+                child: Builder(
+                  builder: (context) {
+                    // 优先远程来源 URL；本地文件导入的插件回落显示存储路径
+                    // （与桌面端 filePath 语义对齐）
+                    final pluginLink = source.sourceUrl.isNotEmpty
+                        ? source.sourceUrl
+                        : source.filePath;
+                    return Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SizedBox(
+                          width: 64,
+                          child: Text(
+                            tr('插件链接'),
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: scheme.onSurfaceVariant,
                             ),
-                    ),
-                  ],
-                  );
-                }),
+                          ),
+                        ),
+                        Expanded(
+                          child: pluginLink.isEmpty
+                              ? const Text('—', style: TextStyle(fontSize: 13))
+                              : InkWell(
+                                  onTap: () async {
+                                    await Clipboard.setData(
+                                      ClipboardData(text: pluginLink),
+                                    );
+                                    if (context.mounted) {
+                                      showXianYuToast(context, tr('插件链接已复制'));
+                                    }
+                                  },
+                                  borderRadius: BorderRadius.circular(4),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Flexible(
+                                        child: Text(
+                                          pluginLink,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontSize: 13,
+                                            color: scheme.primary,
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Icon(
+                                        Icons.copy_rounded,
+                                        size: 13,
+                                        color: scheme.primary,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                        ),
+                      ],
+                    );
+                  },
+                ),
               ),
               if (!_loading && _vars.isNotEmpty) ...[
                 const Divider(height: 8),
                 const SizedBox(height: 8),
                 Row(
                   children: [
-                    Icon(Icons.tune_outlined,
-                        size: 18, color: scheme.primary),
+                    Icon(Icons.tune_outlined, size: 18, color: scheme.primary),
                     const SizedBox(width: 8),
-                      Expanded(
-                      child: Text(tr('用户变量'),
-                          style: TextStyle(
-                              fontSize: 14.5, fontWeight: FontWeight.w600)),
+                    Expanded(
+                      child: Text(
+                        tr('用户变量'),
+                        style: TextStyle(
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
                     ),
                     if (_saving)
                       const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2))
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
                     else
                       FilledButton(
                         style: FilledButton.styleFrom(
                           visualDensity: VisualDensity.compact,
-                          padding:
-                              const EdgeInsets.symmetric(horizontal: 14),
+                          padding: const EdgeInsets.symmetric(horizontal: 14),
                           textStyle: const TextStyle(fontSize: 13),
                         ),
                         onPressed: _save,
-                        child:   Text(tr('保存')),
+                        child: Text(tr('保存')),
                       ),
                   ],
                 ),
                 const SizedBox(height: 4),
-                Text(tr('保存后插件将重新加载并应用新的变量值'),
-                    style: TextStyle(fontSize: 12, color: scheme.outline)),
+                Text(
+                  tr('保存后插件将重新加载并应用新的变量值'),
+                  style: TextStyle(fontSize: 12, color: scheme.outline),
+                ),
                 const SizedBox(height: 12),
                 for (final v in _vars) _buildField(context, v),
               ],
@@ -326,19 +370,31 @@ class _PluginDetailSheetState extends ConsumerState<_PluginDetailSheet> {
         children: [
           Row(
             children: [
-              Text(label,
-                  style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600)),
+              Text(
+                label,
+                style: const TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
               if (v.required)
-                const Text(' *', style: TextStyle(color: Color(0xFFEC4141), fontSize: 13.5)),
+                const Text(
+                  ' *',
+                  style: TextStyle(color: Color(0xFFEC4141), fontSize: 13.5),
+                ),
               const Spacer(),
-              Text(v.name,
-                  style: TextStyle(fontSize: 11, color: scheme.outline)),
+              Text(
+                v.name,
+                style: TextStyle(fontSize: 11, color: scheme.outline),
+              ),
             ],
           ),
           if (v.description != null && v.description!.isNotEmpty) ...[
             const SizedBox(height: 3),
-            Text(v.description!,
-                style: TextStyle(fontSize: 11.5, color: scheme.onSurfaceVariant)),
+            Text(
+              v.description!,
+              style: TextStyle(fontSize: 11.5, color: scheme.onSurfaceVariant),
+            ),
           ],
           const SizedBox(height: 7),
           if (v.isSelect)
@@ -352,8 +408,9 @@ class _PluginDetailSheetState extends ConsumerState<_PluginDetailSheet> {
               items: [
                 for (final opt in v.options)
                   DropdownMenuItem(
-                      value: opt,
-                      child: Text(opt, style: const TextStyle(fontSize: 14))),
+                    value: opt,
+                    child: Text(opt, style: const TextStyle(fontSize: 14)),
+                  ),
               ],
               onChanged: (val) {
                 if (val != null) setState(() => _selectValues[v.name] = val);

@@ -88,7 +88,8 @@ class _HomePageState extends ConsumerState<HomePage> {
     final barFloating = ref.watch(
       settingsProvider.select((s) => s.valueOrNull?.floatingNavBar ?? true),
     );
-    final bottomReserve = ref.watch(navBarInsetProvider) +
+    final bottomReserve =
+        ref.watch(navBarInsetProvider) +
         24 +
         (barFloating
             ? chromeBottomSinkExtra(MediaQuery.paddingOf(context).bottom)
@@ -99,12 +100,7 @@ class _HomePageState extends ConsumerState<HomePage> {
         children: [
           RepaintBoundary(
             child: ListView(
-              padding: EdgeInsets.fromLTRB(
-                18,
-                topInset,
-                18,
-                bottomReserve,
-              ),
+              padding: EdgeInsets.fromLTRB(18, topInset, 18, bottomReserve),
               children: [
                 SizedBox(height: 14),
                 CoverCarousel(),
@@ -323,7 +319,10 @@ class _MostPlayedRow extends ConsumerWidget {
               // 封面飞向 mini 条；飞行不可用（mini 条未挂载）时不阻塞播放。
               // 飞行 await 后页面可能已被卸载，这里提前抓容器，
               // 播放动作不再依赖可能失效的 WidgetRef
-              final container = ProviderScope.containerOf(context, listen: false);
+              final container = ProviderScope.containerOf(
+                context,
+                listen: false,
+              );
               await launchFlyCover(
                 context,
                 coverContext: coverCtx,

@@ -31,7 +31,8 @@ class CommentItem {
     }
     final m = raw.cast<String, dynamic>();
     int? like;
-    final likeRaw = m['like'] ?? m['likeCount'] ?? m['likes'] ?? m['like_count'];
+    final likeRaw =
+        m['like'] ?? m['likeCount'] ?? m['likes'] ?? m['like_count'];
     if (likeRaw is num) like = likeRaw.toInt();
     int? createAt;
     final timeRaw =
@@ -57,7 +58,8 @@ class CommentItem {
 
     return CommentItem(
       id: (m['id'] ?? m['commentId'] ?? m['comment_id'] ?? '').toString(),
-      nickName: ((m['nickName'] ?? m['nickname'] ?? m['userName'] ?? m['name'])
+      nickName:
+          ((m['nickName'] ?? m['nickname'] ?? m['userName'] ?? m['name'])
               as String?) ??
           '',
       avatar: (m['avatar'] ?? m['userAvatar'] ?? m['headPic']) as String?,
@@ -99,19 +101,18 @@ class PluginCommentService {
     final normalized = _normalizeMusicItem(source, musicItem);
     if (source.format.usesMfSandbox) {
       try {
-        final result = await engine.call(
-          source.id,
-          'getMusicComments',
-          [normalized, page],
-          timeoutMs: 15000,
-        );
+        final result = await engine.call(source.id, 'getMusicComments', [
+          normalized,
+          page,
+        ], timeoutMs: 15000);
         final parsed = _parseResult(result);
         if (parsed.items.isNotEmpty || parsed.isEnd) return parsed;
       } on PluginEngineException catch (e) {
         final msg = e.message;
-        if (!RegExp(r'getMusicComments|not\s+a\s+function|undefined',
-                caseSensitive: false)
-            .hasMatch(msg)) {
+        if (!RegExp(
+          r'getMusicComments|not\s+a\s+function|undefined',
+          caseSensitive: false,
+        ).hasMatch(msg)) {
           rethrow;
         }
         return _fallback(source, normalized, page);
@@ -155,8 +156,10 @@ class PluginCommentService {
     Map<String, dynamic> musicItem,
     int page,
   ) async {
-    final platform =
-        detectCommentPlatform(pluginName: source.name, musicInfo: musicItem);
+    final platform = detectCommentPlatform(
+      pluginName: source.name,
+      musicInfo: musicItem,
+    );
     if (platform == null) return null;
     return fetchPlatformComments(
       platform: platform,
@@ -173,8 +176,9 @@ class PluginCommentService {
     if (result is Map) {
       final m = result.cast<String, dynamic>();
       final raw = m['data'];
-      final items =
-          raw is List ? raw.map(CommentItem.normalize).toList() : <CommentItem>[];
+      final items = raw is List
+          ? raw.map(CommentItem.normalize).toList()
+          : <CommentItem>[];
       final isEnd = m['isEnd'] is bool
           ? m['isEnd'] as bool
           : (m['more'] is bool ? !(m['more'] as bool) : items.isEmpty);

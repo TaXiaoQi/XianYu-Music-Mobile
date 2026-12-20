@@ -21,8 +21,7 @@ class DirectLinkCache {
   }) async {
     final e = _map[key];
     if (e == null) return null;
-    final expiredAt =
-        e.link.expireAt ?? e.cachedAt.add(defaultTtl);
+    final expiredAt = e.link.expireAt ?? e.cachedAt.add(defaultTtl);
     if (DateTime.now().isAfter(expiredAt)) {
       if (!allowExpired) return null;
     }

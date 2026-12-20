@@ -22,7 +22,8 @@ class GlassDialogShell extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final dialogBg = Theme.of(context).dialogTheme.backgroundColor ??
+    final dialogBg =
+        Theme.of(context).dialogTheme.backgroundColor ??
         scheme.surfaceContainerHigh;
     final fill = isDark ? const Color(0xE62A2A2E) : const Color(0xF0FFFFFF);
     final actionsRow = actions;
@@ -40,8 +41,7 @@ class GlassDialogShell extends StatelessWidget {
           content,
           Container(
             color: dialogBg,
-            padding:
-                actionsPadding ?? const EdgeInsets.fromLTRB(24, 8, 24, 20),
+            padding: actionsPadding ?? const EdgeInsets.fromLTRB(24, 8, 24, 20),
             child: OverflowBar(
               alignment: MainAxisAlignment.end,
               spacing: 8,

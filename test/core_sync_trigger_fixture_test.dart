@@ -38,14 +38,23 @@ void main() {
       for (final v in fixture['vectors'] as List) {
         final kind = v['change_kind'] as String;
         final sections = (v['expected_sections'] as List).cast<String>();
-        final isKnown = !['', 'playlists_changed', 'PLAYLIST_ADDED'].contains(kind);
+        final isKnown = ![
+          '',
+          'playlists_changed',
+          'PLAYLIST_ADDED',
+        ].contains(kind);
         final isMobileDirtyFacing =
-            kind.startsWith('playlist') || kind.startsWith('plugin') ||
-                kind.startsWith('favorite');
+            kind.startsWith('playlist') ||
+            kind.startsWith('plugin') ||
+            kind.startsWith('favorite');
         expect(sections.length, isKnown ? 1 : 0, reason: kind);
         if (isMobileDirtyFacing) {
           // _syncDomains 按 markDirty 域分发；业务域必须落在触发面内
-          expect(sections, everyElement(isIn(mobileDirtyDomainsSet)), reason: kind);
+          expect(
+            sections,
+            everyElement(isIn(mobileDirtyDomainsSet)),
+            reason: kind,
+          );
         }
       }
     });

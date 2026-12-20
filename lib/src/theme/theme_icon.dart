@@ -15,8 +15,7 @@ final Set<String> _loggedFailingUrls = {};
 
 void _logIconError(String? slotId, String url) {
   if (_loggedFailingUrls.add(url)) {
-    AppLog.warn('theme',
-        '主题图标加载失败 slot=$slotId url=$url（已回落内置图标）');
+    AppLog.warn('theme', '主题图标加载失败 slot=$slotId url=$url（已回落内置图标）');
   }
 }
 
@@ -153,12 +152,7 @@ Widget themeSlotWidget(
   final library = ref.watch(themeLibraryProvider);
   final url = slotId == null ? null : library.themeIcon(slotId);
   if (url == null) return fallback;
-  return _themedImage(
-    slotId,
-    url,
-    size: size,
-    fallback: fallback,
-  );
+  return _themedImage(slotId, url, size: size, fallback: fallback);
 }
 
 /// 贴纸槽：与图标同规则，但不套用图标尺寸/着色（贴纸是装饰图，保留原色）。

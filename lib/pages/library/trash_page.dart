@@ -31,7 +31,10 @@ class _SongTrashPageState extends ConsumerState<SongTrashPage> {
     var ok = 0;
     for (final entry in entries) {
       try {
-        final raw = await removalTrashRestore(trashRoot: root, slot: entry.slot);
+        final raw = await removalTrashRestore(
+          trashRoot: root,
+          slot: entry.slot,
+        );
         if (raw.contains('restored')) ok++;
       } catch (e) {
         AppLog.warn('library', '恢复回收站条目失败 ${entry.sourcePath}: $e');
@@ -225,7 +228,11 @@ class _SongTrashPageState extends ConsumerState<SongTrashPage> {
                             child: Text(tr('恢复')),
                           ),
                           IconButton(
-                            icon: Icon(Icons.close, size: 18, color: scheme.error),
+                            icon: Icon(
+                              Icons.close,
+                              size: 18,
+                              color: scheme.error,
+                            ),
                             tooltip: tr('永久删除'),
                             onPressed: _busy ? null : () => _purge([e]),
                           ),

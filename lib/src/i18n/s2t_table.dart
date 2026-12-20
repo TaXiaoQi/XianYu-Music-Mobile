@@ -1,4 +1,3 @@
-
 const Map<String, String> s2tChars = {
   '㐷': '傌',
   '㐹': '㑶',

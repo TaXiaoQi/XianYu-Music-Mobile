@@ -1,4 +1,5 @@
 library;
+
 import '../i18n/i18n.dart';
 
 class Announcement {
@@ -22,15 +23,15 @@ class Announcement {
   });
 
   factory Announcement.fromJson(Map<String, dynamic> j) => Announcement(
-        id: (j['id'] ?? '').toString(),
-        title: (j['title'] ?? '').toString(),
-        content: (j['content'] ?? '').toString(),
-        type: (j['type'] ?? 'info').toString(),
-        date: (j['date'] ?? '').toString(),
-        actionUrl: (j['actionUrl'] ?? '').toString(),
-        actionText: (j['actionText'] ?? '').toString(),
-        updatedAt: (j['updatedAt'] ?? '').toString(),
-      );
+    id: (j['id'] ?? '').toString(),
+    title: (j['title'] ?? '').toString(),
+    content: (j['content'] ?? '').toString(),
+    type: (j['type'] ?? 'info').toString(),
+    date: (j['date'] ?? '').toString(),
+    actionUrl: (j['actionUrl'] ?? '').toString(),
+    actionText: (j['actionText'] ?? '').toString(),
+    updatedAt: (j['updatedAt'] ?? '').toString(),
+  );
 }
 
 class PrivacyPolicyRemote {
@@ -73,21 +74,27 @@ class AboutConfig {
   });
 
   factory AboutConfig.fromJson(Map<String, dynamic> j) => AboutConfig(
-        officialSiteUrl: (j['officialSiteUrl'] ?? '').toString(),
-        updateEnabled: (j['updateEnabled'] as bool?) ?? true,
-        projectUrl:
-            (j['projectUrl'] ?? 'https://github.com/TaXiaoQi/XianYu-Music-Mobile')
-                .toString(),
-        joinGroupUrl: (j['joinGroupUrl'] ?? '').toString(),
-        referenceProjects: (j['referenceProjects'] as List?)
-                ?.map((e) => AcknowledgementItem.fromJson(e as Map<String, dynamic>))
-                .toList() ??
-            const [],
-        acknowledgements: (j['acknowledgements'] as List?)
-                ?.map((e) => AcknowledgementItem.fromJson(e as Map<String, dynamic>))
-                .toList() ??
-            const [],
-      );
+    officialSiteUrl: (j['officialSiteUrl'] ?? '').toString(),
+    updateEnabled: (j['updateEnabled'] as bool?) ?? true,
+    projectUrl:
+        (j['projectUrl'] ?? 'https://github.com/TaXiaoQi/XianYu-Music-Mobile')
+            .toString(),
+    joinGroupUrl: (j['joinGroupUrl'] ?? '').toString(),
+    referenceProjects:
+        (j['referenceProjects'] as List?)
+            ?.map(
+              (e) => AcknowledgementItem.fromJson(e as Map<String, dynamic>),
+            )
+            .toList() ??
+        const [],
+    acknowledgements:
+        (j['acknowledgements'] as List?)
+            ?.map(
+              (e) => AcknowledgementItem.fromJson(e as Map<String, dynamic>),
+            )
+            .toList() ??
+        const [],
+  );
 }
 
 class LatestVersion {
@@ -111,15 +118,15 @@ class LatestVersion {
   });
 
   factory LatestVersion.fromJson(Map<String, dynamic> j) => LatestVersion(
-        id: (j['id'] as num?)?.toInt() ?? 0,
-        appName: (j['app_name'] ?? '').toString(),
-        version: (j['version'] ?? '').toString(),
-        content: (j['content'] ?? '').toString(),
-        downloadUrl: (j['download_url'] ?? '').toString(),
-        fileSize: (j['file_size'] as num?)?.toInt() ?? 0,
-        status: (j['status'] ?? 'normal').toString(),
-        updatedAt: (j['updated_at'] ?? '').toString(),
-      );
+    id: (j['id'] as num?)?.toInt() ?? 0,
+    appName: (j['app_name'] ?? '').toString(),
+    version: (j['version'] ?? '').toString(),
+    content: (j['content'] ?? '').toString(),
+    downloadUrl: (j['download_url'] ?? '').toString(),
+    fileSize: (j['file_size'] as num?)?.toInt() ?? 0,
+    status: (j['status'] ?? 'normal').toString(),
+    updatedAt: (j['updated_at'] ?? '').toString(),
+  );
 }
 
 class UserAgreement {
@@ -128,9 +135,9 @@ class UserAgreement {
   const UserAgreement({this.title = '弦予音乐用户协议', this.content = ''});
 
   factory UserAgreement.fromJson(Map<String, dynamic> j) => UserAgreement(
-        title: (j['title'] ?? tr('弦予音乐用户协议')).toString(),
-        content: (j['content'] ?? '').toString(),
-      );
+    title: (j['title'] ?? tr('弦予音乐用户协议')).toString(),
+    content: (j['content'] ?? '').toString(),
+  );
 }
 
 class LeaderboardEntry {
@@ -152,14 +159,14 @@ class LeaderboardEntry {
   });
 
   factory LeaderboardEntry.fromJson(Map<String, dynamic> j) => LeaderboardEntry(
-        rank: (j['rank'] as num?)?.toInt() ?? 0,
-        username: (j['username'] ?? '').toString(),
-        nickname: (j['nickname'] ?? '').toString(),
-        ciyuanxiId: (j['ciyuanxi_id'] ?? '').toString(),
-        avatar: (j['avatar'] ?? '').toString(),
-        duration: (j['duration'] as num?)?.toInt() ?? 0,
-        isMe: (j['is_me'] as bool?) ?? false,
-      );
+    rank: (j['rank'] as num?)?.toInt() ?? 0,
+    username: (j['username'] ?? '').toString(),
+    nickname: (j['nickname'] ?? '').toString(),
+    ciyuanxiId: (j['ciyuanxi_id'] ?? '').toString(),
+    avatar: (j['avatar'] ?? '').toString(),
+    duration: (j['duration'] as num?)?.toInt() ?? 0,
+    isMe: (j['is_me'] as bool?) ?? false,
+  );
 }
 
 class LeaderboardData {
@@ -175,16 +182,16 @@ class LeaderboardData {
   });
 
   factory LeaderboardData.fromJson(Map<String, dynamic> j) => LeaderboardData(
-        leaderboard: ((j['leaderboard'] as List?) ?? const [])
-            .whereType<Map<String, dynamic>>()
-            .map(LeaderboardEntry.fromJson)
-            .toList(),
-        me: j['me'] is Map<String, dynamic>
-            ? LeaderboardEntry.fromJson(j['me'] as Map<String, dynamic>)
-            : null,
-        totalUsers: (j['total_users'] as num?)?.toInt() ?? 0,
-        period: (j['period'] ?? 'total').toString(),
-      );
+    leaderboard: ((j['leaderboard'] as List?) ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .map(LeaderboardEntry.fromJson)
+        .toList(),
+    me: j['me'] is Map<String, dynamic>
+        ? LeaderboardEntry.fromJson(j['me'] as Map<String, dynamic>)
+        : null,
+    totalUsers: (j['total_users'] as num?)?.toInt() ?? 0,
+    period: (j['period'] ?? 'total').toString(),
+  );
 }
 
 class FeedbackItem {
@@ -226,28 +233,26 @@ class FeedbackItem {
   });
 
   factory FeedbackItem.fromJson(Map<String, dynamic> j) => FeedbackItem(
-        id: (j['id'] as num?)?.toInt() ?? 0,
-        title: (j['title'] ?? '').toString(),
-        content: (j['content'] ?? '').toString(),
-        feedbackType: (j['feedbackType'] ?? 'problem').toString(),
-        images: ((j['images'] as List?) ?? const [])
-            .whereType<String>()
-            .toList(),
-        status: (j['status'] ?? '').toString(),
-        category: (j['category'] ?? '').toString(),
-        assignee: (j['assignee'] ?? '').toString(),
-        repliedBy: (j['repliedBy'] ?? '').toString(),
-        resolveNote: (j['resolveNote'] ?? '').toString(),
-        rejectReason: (j['rejectReason'] ?? '').toString(),
-        resolveImages: ((j['resolveImages'] as List?) ?? const [])
-            .whereType<String>()
-            .toList(),
-        hasErrorLogs: (j['hasErrorLogs'] as bool?) ?? false,
-        hasAllLogs: (j['hasAllLogs'] as bool?) ?? false,
-        createdAt: (j['createdAt'] ?? '').toString(),
-        repliedAt: (j['repliedAt'] ?? '').toString(),
-        updatedAt: (j['updatedAt'] ?? '').toString(),
-      );
+    id: (j['id'] as num?)?.toInt() ?? 0,
+    title: (j['title'] ?? '').toString(),
+    content: (j['content'] ?? '').toString(),
+    feedbackType: (j['feedbackType'] ?? 'problem').toString(),
+    images: ((j['images'] as List?) ?? const []).whereType<String>().toList(),
+    status: (j['status'] ?? '').toString(),
+    category: (j['category'] ?? '').toString(),
+    assignee: (j['assignee'] ?? '').toString(),
+    repliedBy: (j['repliedBy'] ?? '').toString(),
+    resolveNote: (j['resolveNote'] ?? '').toString(),
+    rejectReason: (j['rejectReason'] ?? '').toString(),
+    resolveImages: ((j['resolveImages'] as List?) ?? const [])
+        .whereType<String>()
+        .toList(),
+    hasErrorLogs: (j['hasErrorLogs'] as bool?) ?? false,
+    hasAllLogs: (j['hasAllLogs'] as bool?) ?? false,
+    createdAt: (j['createdAt'] ?? '').toString(),
+    repliedAt: (j['repliedAt'] ?? '').toString(),
+    updatedAt: (j['updatedAt'] ?? '').toString(),
+  );
 }
 
 class FeedbackNotification {
@@ -325,13 +330,17 @@ class BanStatus {
   final bool banned;
   final String type;
   final String reason;
-  const BanStatus({this.banned = false, this.type = 'account', this.reason = ''});
+  const BanStatus({
+    this.banned = false,
+    this.type = 'account',
+    this.reason = '',
+  });
 
   factory BanStatus.fromJson(Map<String, dynamic> j) => BanStatus(
-        banned: (j['banned'] as bool?) ?? false,
-        type: (j['type'] ?? 'account').toString(),
-        reason: (j['reason'] ?? '').toString(),
-      );
+    banned: (j['banned'] as bool?) ?? false,
+    type: (j['type'] ?? 'account').toString(),
+    reason: (j['reason'] ?? '').toString(),
+  );
 }
 
 class ProfileChangeLimitStatus {
@@ -360,12 +369,10 @@ class ServerLoadStatus {
   });
 
   factory ServerLoadStatus.fromJson(Map<String, dynamic> j) => ServerLoadStatus(
-        rateLimited: (j['rateLimited'] as bool?) ?? false,
-        activeSyncCount: (j['activeSyncCount'] as num?)?.toInt() ?? 0,
-        busy: (j['busy'] as bool?) ?? false,
-        suggestedDelaySeconds:
-            (j['suggestedDelaySeconds'] as num?)?.toInt() ?? 60,
-        bandwidthUsagePercent:
-            (j['bandwidthUsagePercent'] as num?)?.toInt() ?? 0,
-      );
+    rateLimited: (j['rateLimited'] as bool?) ?? false,
+    activeSyncCount: (j['activeSyncCount'] as num?)?.toInt() ?? 0,
+    busy: (j['busy'] as bool?) ?? false,
+    suggestedDelaySeconds: (j['suggestedDelaySeconds'] as num?)?.toInt() ?? 60,
+    bandwidthUsagePercent: (j['bandwidthUsagePercent'] as num?)?.toInt() ?? 0,
+  );
 }

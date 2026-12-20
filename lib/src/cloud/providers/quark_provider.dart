@@ -43,18 +43,18 @@ class QuarkProvider extends QuarkUcBase {
 
   @override
   CloudCaptureRule? get captureRule => const CloudCaptureRule(
-        // 2026-10 夸克 Web 端凭据更名：旧 kps/sign → __kps（sign Cookie
-        // 已不存在），且 drive-pc 风控依赖完整 Cookie 链（ctoken/b-user-id/
-        // __kp 等）——全收非空 Cookie 原样回传，账号兜底校验见 base 类
-        // （__kps/__pus/__puus 任一在即有效）。全程 httpOnly，走原生通道。
-        cookieNames: [],
-        // 种下域覆盖完整登录链：主站 .quark.cn、裸域、登录接口域
-        // （pl.quark.cn）——只读 pan.quark.cn 会漏。
-        cookieDomains: ['quark.cn', 'pan.quark.cn', 'pl.quark.cn'],
-        nativeCookies: true,
-        // 同 UC：__puus 由落地页 init 请求后补签发，稳定性轮询等齐再收尾。
-        postLoginUrl: 'https://pan.quark.cn/',
-      );
+    // 2026-10 夸克 Web 端凭据更名：旧 kps/sign → __kps（sign Cookie
+    // 已不存在），且 drive-pc 风控依赖完整 Cookie 链（ctoken/b-user-id/
+    // __kp 等）——全收非空 Cookie 原样回传，账号兜底校验见 base 类
+    // （__kps/__pus/__puus 任一在即有效）。全程 httpOnly，走原生通道。
+    cookieNames: [],
+    // 种下域覆盖完整登录链：主站 .quark.cn、裸域、登录接口域
+    // （pl.quark.cn）——只读 pan.quark.cn 会漏。
+    cookieDomains: ['quark.cn', 'pan.quark.cn', 'pl.quark.cn'],
+    nativeCookies: true,
+    // 同 UC：__puus 由落地页 init 请求后补签发，稳定性轮询等齐再收尾。
+    postLoginUrl: 'https://pan.quark.cn/',
+  );
 
   // ── CAS 短信逆向通道（webviewFields 辅助型）────────────────
 
@@ -74,8 +74,7 @@ class QuarkProvider extends QuarkUcBase {
   bool get webviewFieldsIsSms => true;
 
   @override
-  String? get webviewFieldsSmsHint =>
-      '验证码短信将发送至手机号，请留意弹窗输入';
+  String? get webviewFieldsSmsHint => '验证码短信将发送至手机号，请留意弹窗输入';
 
   /// CAS 短信登录页（custom_login_type=mobile：login_name/sms_code
   /// 表单 + send_sms_btn，token/key 由页面下发且与 CAS 会话 Cookie
@@ -88,12 +87,8 @@ class QuarkProvider extends QuarkUcBase {
   // 自绘表单仅手机号：验证码不经 App 表单（收码弹窗承担）。
   @override
   List<CloudLoginField> get loginFields => const [
-        CloudLoginField(
-          key: 'account',
-          label: '手机号',
-          isPhone: true,
-        ),
-      ];
+    CloudLoginField(key: 'account', label: '手机号', isPhone: true),
+  ];
 
   /// service_ticket 兑换页：GET account/info?st= 服务端校验通过即
   /// Set-Cookie 种网盘凭据。__puus 由随后的主站落地页 init 请求

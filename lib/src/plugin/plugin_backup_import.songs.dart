@@ -7,7 +7,9 @@ int _parseDurationSeconds(Object? value) {
       return parts.fold<int>(0, (total, part) => total * 60 + part);
     }
   }
-  final numeric = value is num ? value : double.tryParse(value?.toString() ?? '');
+  final numeric = value is num
+      ? value
+      : double.tryParse(value?.toString() ?? '');
   if (numeric == null || !numeric.isFinite || numeric <= 0) return 0;
   return (numeric > 1000 ? numeric / 1000 : numeric).floor();
 }
@@ -40,7 +42,9 @@ String _extractAlbum(Map<String, dynamic> rawSong) {
   if (album is String && album.trim().isNotEmpty) return album.trim();
   if (album is Map && album['name'] != null) return album['name'].toString();
   final albumName = rawSong['albumName'];
-  if (albumName is String && albumName.trim().isNotEmpty) return albumName.trim();
+  if (albumName is String && albumName.trim().isNotEmpty) {
+    return albumName.trim();
+  }
   final al = rawSong['al'];
   if (al is Map && al['name'] != null) return al['name'].toString();
   return tr('未知专辑');
@@ -149,8 +153,11 @@ ImportedSong _createLocalSong(Map<String, dynamic> rawSong, String localPath) {
     title: _extractTitle(rawSong),
     artist: _extractArtist(rawSong),
     album: _extractAlbum(rawSong),
-    duration: _parseDurationSeconds(rawSong['duration'] ?? rawSong['interval'] ?? rawSong['dt']),
-    coverUrl: (rawSong['artwork'] ?? rawSong['coverUrl'] ?? rawSong['img'])?.toString(),
+    duration: _parseDurationSeconds(
+      rawSong['duration'] ?? rawSong['interval'] ?? rawSong['dt'],
+    ),
+    coverUrl: (rawSong['artwork'] ?? rawSong['coverUrl'] ?? rawSong['img'])
+        ?.toString(),
     localPath: localPath,
     path: localPath,
   );
@@ -166,7 +173,9 @@ ImportedSong _createMusicFreeSong(
   final title = _extractTitle(rawSong);
   final artist = _extractArtist(rawSong);
   final album = _extractAlbum(rawSong);
-  final duration = _parseDurationSeconds(rawSong['duration'] ?? rawSong['interval'] ?? rawSong['dt']);
+  final duration = _parseDurationSeconds(
+    rawSong['duration'] ?? rawSong['interval'] ?? rawSong['dt'],
+  );
   final rawId = _pickRawSongId(rawSong);
   final normalizedId = _normalizeTrackId(rawId, restoreStringifiedIds) ?? id;
 
@@ -182,13 +191,15 @@ ImportedSong _createMusicFreeSong(
   if (staleUrl is String && staleUrl.startsWith('http')) {
     musicItem.remove('url');
   }
-  final path = 'plugin://${Uri.encodeComponent(platform.displayName)}/${Uri.encodeComponent(id)}';
+  final path =
+      'plugin://${Uri.encodeComponent(platform.displayName)}/${Uri.encodeComponent(id)}';
   return ImportedSong(
     title: title,
     artist: artist,
     album: album,
     duration: duration,
-    coverUrl: (rawSong['artwork'] ?? rawSong['coverUrl'] ?? rawSong['img'])?.toString(),
+    coverUrl: (rawSong['artwork'] ?? rawSong['coverUrl'] ?? rawSong['img'])
+        ?.toString(),
     pluginId: plugin.id,
     source: platform.displayName,
     format: 'musicfree',
@@ -204,14 +215,27 @@ ImportedSong _createLxSong(
 ) {
   final meta = rawSong['meta'];
   final metaMap = meta is Map ? meta : const <String, dynamic>{};
-  final rawId = (rawSong['songmid'] ?? rawSong['mid'] ?? metaMap['songId'] ?? metaMap['songid'] ?? rawSong['id'] ?? rawSong['hash'] ?? metaMap['hash'] ?? '')
-      .toString()
-      .trim();
+  final rawId =
+      (rawSong['songmid'] ??
+              rawSong['mid'] ??
+              metaMap['songId'] ??
+              metaMap['songid'] ??
+              rawSong['id'] ??
+              rawSong['hash'] ??
+              metaMap['hash'] ??
+              '')
+          .toString()
+          .trim();
   final lxPrefix = platform.lxSource != null ? '${platform.lxSource}_' : '';
   final id = lxPrefix.isNotEmpty && rawId.startsWith(lxPrefix)
       ? rawId.substring(lxPrefix.length)
       : rawId;
-  final duration = _parseDurationSeconds(rawSong['duration'] ?? rawSong['interval'] ?? rawSong['dt'] ?? metaMap['interval']);
+  final duration = _parseDurationSeconds(
+    rawSong['duration'] ??
+        rawSong['interval'] ??
+        rawSong['dt'] ??
+        metaMap['interval'],
+  );
   final qualityEntries = rawSong['qualities'] ?? metaMap['qualitys'];
   final types = <Map<String, dynamic>>[];
   final qualityMap = <String, dynamic>{};
@@ -228,19 +252,40 @@ ImportedSong _createLxSong(
     'name': _extractTitle(rawSong),
     'singer': _extractArtist(rawSong),
     'albumName': _extractAlbum(rawSong),
-    'albumId': metaMap['albumId'] ?? rawSong['albumId'] ?? rawSong['album_id'] ?? rawSong['albumid'] ?? '',
+    'albumId':
+        metaMap['albumId'] ??
+        rawSong['albumId'] ??
+        rawSong['album_id'] ??
+        rawSong['albumid'] ??
+        '',
     'songmid': id,
     'source': platform.lxSource,
     'interval': rawSong['interval'] is String
         ? rawSong['interval']
         : _formatInterval(duration),
-    'img': (metaMap['picUrl'] ?? rawSong['artwork'] ?? rawSong['coverUrl'] ?? rawSong['img'])?.toString(),
+    'img':
+        (metaMap['picUrl'] ??
+                rawSong['artwork'] ??
+                rawSong['coverUrl'] ??
+                rawSong['img'])
+            ?.toString(),
     'types': types,
     '_types': qualityMap,
     'hash': metaMap['hash'] ?? rawSong['hash'] ?? rawSong['320hash'],
-    'strMediaMid': (metaMap['strMediaMid'] ?? rawSong['strMediaMid'] ?? rawSong['songmid'] ?? rawSong['mid'] ?? id).toString(),
-    'songId': metaMap['songId'] ?? metaMap['songid'] ?? rawSong['songId'] ?? rawSong['songid'],
-    'albumMid': metaMap['albumMid'] ?? rawSong['albumMid'] ?? rawSong['albummid'],
+    'strMediaMid':
+        (metaMap['strMediaMid'] ??
+                rawSong['strMediaMid'] ??
+                rawSong['songmid'] ??
+                rawSong['mid'] ??
+                id)
+            .toString(),
+    'songId':
+        metaMap['songId'] ??
+        metaMap['songid'] ??
+        rawSong['songId'] ??
+        rawSong['songid'],
+    'albumMid':
+        metaMap['albumMid'] ?? rawSong['albumMid'] ?? rawSong['albummid'],
     'copyrightId': metaMap['copyrightId'] ?? rawSong['copyrightId'],
   };
   final path = 'lx://${platform.lxSource}/${Uri.encodeComponent(id)}';
@@ -249,7 +294,8 @@ ImportedSong _createLxSong(
     artist: _extractArtist(rawSong),
     album: _extractAlbum(rawSong),
     duration: duration,
-    coverUrl: (rawSong['artwork'] ?? rawSong['coverUrl'] ?? rawSong['img'])?.toString(),
+    coverUrl: (rawSong['artwork'] ?? rawSong['coverUrl'] ?? rawSong['img'])
+        ?.toString(),
     pluginId: plugin.id,
     source: platform.lxSource,
     format: 'lx',
@@ -257,4 +303,3 @@ ImportedSong _createLxSong(
     path: path,
   );
 }
-

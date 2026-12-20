@@ -1,5 +1,7 @@
 library;
 
+import 'dart:developer' as developer;
+
 import 'dart:convert';
 import 'dart:io';
 
@@ -34,10 +36,14 @@ String describeBackupVersion(PreparedPluginBackupImport prepared) {
   final label = '$formatName v${prepared.backupVersion}';
   if (prepared.migratedTrackIds) {
     return prepared.migratedTrackIdCount > 0
-        ? tr('{label} 旧版备份，已还原 {n} 首歌曲 ID 以恢复逐字歌词', {'label': label, 'n': prepared.migratedTrackIdCount})
+        ? tr('{label} 旧版备份，已还原 {n} 首歌曲 ID 以恢复逐字歌词', {
+            'label': label,
+            'n': prepared.migratedTrackIdCount,
+          })
         : tr('{label} 旧版备份', {'label': label});
   }
-  if (prepared.format == 'bakamusic' && prepared.backupVersion! >= _currentTrackIdBackupVersion) {
+  if (prepared.format == 'bakamusic' &&
+      prepared.backupVersion! >= _currentTrackIdBackupVersion) {
     return tr('{label} 新版备份', {'label': label});
   }
   return label;

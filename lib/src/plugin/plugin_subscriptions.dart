@@ -27,11 +27,11 @@ class PluginSubscription {
       );
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'name': name,
-        'url': url,
-        'addedAt': addedAt,
-      };
+    'id': id,
+    'name': name,
+    'url': url,
+    'addedAt': addedAt,
+  };
 }
 
 class PluginSubscriptionsNotifier
@@ -62,7 +62,9 @@ class PluginSubscriptionsNotifier
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(
-          _key, jsonEncode(state.map((e) => e.toJson()).toList()));
+        _key,
+        jsonEncode(state.map((e) => e.toJson()).toList()),
+      );
     } catch (e) {
       AppLog.warn('plugin', '保存插件订阅失败: $e');
     }
@@ -108,8 +110,7 @@ class PluginSubscriptionsNotifier
     await _persist();
   }
 
-  Future<int> mergeFromCloud(
-      List<Map<String, dynamic>> cloud) async {
+  Future<int> mergeFromCloud(List<Map<String, dynamic>> cloud) async {
     final knownUrls = state.map((s) => s.url).toSet();
     var added = 0;
     for (final raw in cloud) {
@@ -125,7 +126,8 @@ class PluginSubscriptionsNotifier
               ? raw['name'] as String
               : _fallbackName(url),
           url: url,
-          addedAt: (raw['addedAt'] as num?)?.toInt() ??
+          addedAt:
+              (raw['addedAt'] as num?)?.toInt() ??
               DateTime.now().millisecondsSinceEpoch,
         ),
       ];
@@ -138,5 +140,7 @@ class PluginSubscriptionsNotifier
 }
 
 final pluginSubscriptionsProvider =
-    StateNotifierProvider<PluginSubscriptionsNotifier, List<PluginSubscription>>(
-        (ref) => PluginSubscriptionsNotifier());
+    StateNotifierProvider<
+      PluginSubscriptionsNotifier,
+      List<PluginSubscription>
+    >((ref) => PluginSubscriptionsNotifier());

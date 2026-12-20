@@ -1,4 +1,3 @@
-
 import 'dart:async';
 import 'dart:convert';
 
@@ -99,8 +98,13 @@ class OnlinePrecache {
     for (final item in upcoming) {
       if (gen != _generation) return;
       try {
-        await _prefetchOne(gen, ref, notifier, item, candidates)
-            .timeout(_perSongTimeout, onTimeout: () {});
+        await _prefetchOne(
+          gen,
+          ref,
+          notifier,
+          item,
+          candidates,
+        ).timeout(_perSongTimeout, onTimeout: () {});
       } catch (e) {
         AppLog.debug('player', '预缓存单曲失败 ${item.path}: $e');
       }
@@ -134,10 +138,9 @@ class OnlinePrecache {
     for (final q in candidates) {
       if (gen != _generation) return;
       try {
-        final r = await probe.probe(q).timeout(
-              const Duration(seconds: 12),
-              onTimeout: () => null,
-            );
+        final r = await probe
+            .probe(q)
+            .timeout(const Duration(seconds: 12), onTimeout: () => null);
         if (r != null && r.url.isNotEmpty) {
           resolved = r;
           break;
@@ -149,10 +152,10 @@ class OnlinePrecache {
     if (resolved == null || resolved.url.isEmpty) return;
 
     try {
-      await ref.read(lyricsRepositoryProvider).fetchLyrics(item).timeout(
-            const Duration(seconds: 10),
-            onTimeout: () => const [],
-          );
+      await ref
+          .read(lyricsRepositoryProvider)
+          .fetchLyrics(item)
+          .timeout(const Duration(seconds: 10), onTimeout: () => const []);
     } catch (e) {
       AppLog.debug('player', '歌词预取失败: $e');
     }

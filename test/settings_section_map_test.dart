@@ -15,8 +15,9 @@ import 'package:xianyu_music_mobile/src/auth/account_api.dart'
 import 'package:xianyu_music_mobile/src/sync/settings_section_map.generated.dart';
 
 Map<String, dynamic> loadFixture() {
-  final raw =
-      File('test/fixtures/core/settings_section_map.json').readAsStringSync();
+  final raw = File(
+    'test/fixtures/core/settings_section_map.json',
+  ).readAsStringSync();
   return jsonDecode(raw) as Map<String, dynamic>;
 }
 
@@ -30,8 +31,7 @@ void main() {
     expect(kCoreCommonSettingKeys, strList(fixture['common_keys']));
     expect(kCoreDeviceLocalKeys, strList(fixture['device_local_keys']));
     expect(kCoreAudioSectionFields, strList(fixture['audio_section_fields']));
-    expect(
-        kCoreMobileExtrasFields, strList(fixture['mobile_extras_fields']));
+    expect(kCoreMobileExtrasFields, strList(fixture['mobile_extras_fields']));
   });
 
   test('全键向量一致：kCoreSectionAffected == fixture vectors', () {

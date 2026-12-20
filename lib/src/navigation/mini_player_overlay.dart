@@ -124,8 +124,7 @@ class _MiniPlayerOverlayState extends ConsumerState<MiniPlayerOverlay> {
     '/scan',
   };
 
-  static bool _routeHidesBarOnly(String path) =>
-      _barHiddenPaths.contains(path);
+  static bool _routeHidesBarOnly(String path) => _barHiddenPaths.contains(path);
 
   static String _routerTopPath(RouteMatchList config) {
     final last = config.matches.lastOrNull;
@@ -135,11 +134,13 @@ class _MiniPlayerOverlayState extends ConsumerState<MiniPlayerOverlay> {
     return config.uri.path;
   }
 
-  bool get _routeLow => !_rootPaths
-      .contains(_routerTopPath(appRouter.routerDelegate.currentConfiguration));
+  bool get _routeLow => !_rootPaths.contains(
+    _routerTopPath(appRouter.routerDelegate.currentConfiguration),
+  );
 
   bool get _routeKeepsBarHidden => _routeHidesBarOnly(
-      _routerTopPath(appRouter.routerDelegate.currentConfiguration));
+    _routerTopPath(appRouter.routerDelegate.currentConfiguration),
+  );
 
   @override
   void initState() {
@@ -259,8 +260,10 @@ class _MiniPlayerOverlayState extends ConsumerState<MiniPlayerOverlay> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final floating = ref.read(
-            settingsProvider.select((s) => s.valueOrNull?.floatingNavBar)) ??
+    final floating =
+        ref.read(
+          settingsProvider.select((s) => s.valueOrNull?.floatingNavBar),
+        ) ??
         true;
     final screen = MediaQuery.maybeOf(context);
     final landscape =
@@ -269,9 +272,11 @@ class _MiniPlayerOverlayState extends ConsumerState<MiniPlayerOverlay> {
     // 为 null，按「非 bottom」处理会让条贴底 12px 停靠，被 shell 正常
     // 渲染的悬浮底栏压在下面（穿透观感）；?? bottom 后与底栏渲染一致，
     // 条稳定停在底栏上方高位档，设置载入后无档位跳变
-    final side = landscape ||
-        ((ref.read(settingsProvider
-                    .select((s) => s.valueOrNull?.navBarPosition)) ??
+    final side =
+        landscape ||
+        ((ref.read(
+                  settingsProvider.select((s) => s.valueOrNull?.navBarPosition),
+                ) ??
                 NavBarPosition.bottom) !=
             NavBarPosition.bottom);
     if ((_lastFloating != null && _lastFloating != floating) ||
@@ -399,14 +404,18 @@ class _MiniPlayerOverlayState extends ConsumerState<MiniPlayerOverlay> {
     final landscape = screenSize.width >= screenSize.height * 1.05;
 
     final floating =
-        ref.watch(settingsProvider.select((s) => s.valueOrNull?.floatingNavBar)) ??
-            true;
+        ref.watch(
+          settingsProvider.select((s) => s.valueOrNull?.floatingNavBar),
+        ) ??
+        true;
 
     // 侧栏与顶部导航模式都没有底栏：mini 条停靠/拖拽下限按无底栏处理
     // （贴底缘 12px），不吃固定底栏的 64px 让位
-    final isSide = landscape ||
-        ((ref.watch(settingsProvider
-                    .select((s) => s.valueOrNull?.navBarPosition)) ??
+    final isSide =
+        landscape ||
+        ((ref.watch(
+                  settingsProvider.select((s) => s.valueOrNull?.navBarPosition),
+                ) ??
                 NavBarPosition.bottom) !=
             NavBarPosition.bottom);
 
@@ -432,12 +441,15 @@ class _MiniPlayerOverlayState extends ConsumerState<MiniPlayerOverlay> {
     var landscapeRightBound = 30.0;
     if (landscape) {
       landscapeLeftBound = math.max(leftCutout, 6.0);
-      landscapeRightBound = screenSize.width -
+      landscapeRightBound =
+          screenSize.width -
           miniBarW -
           (rightCutout > 0 ? rightCutout + 12 : 16);
       defaultLeft = landscapeRightBound > landscapeLeftBound
-          ? ((screenSize.width - miniBarW) / 2.0)
-              .clamp(landscapeLeftBound, landscapeRightBound)
+          ? ((screenSize.width - miniBarW) / 2.0).clamp(
+              landscapeLeftBound,
+              landscapeRightBound,
+            )
           : landscapeLeftBound;
     } else {
       defaultLeft = 12.0;
@@ -449,9 +461,7 @@ class _MiniPlayerOverlayState extends ConsumerState<MiniPlayerOverlay> {
     //（口径同 app.dart：跟随系统档乘系统字体缩放因子，固定档查表）
     // select 缩放档：常驻 overlay 不随无关设置 setter 重建
     final uiIndex = ref.watch(
-      settingsProvider.select(
-        (s) => uiScaleIndexFor(s.valueOrNull, landscape),
-      ),
+      settingsProvider.select((s) => uiScaleIndexFor(s.valueOrNull, landscape)),
     );
     final uiScale = uiIndex < 0
         ? MediaQuery.textScalerOf(context).scale(100) / 100
@@ -476,18 +486,22 @@ class _MiniPlayerOverlayState extends ConsumerState<MiniPlayerOverlay> {
     final defaultTop = isSide
         ? (screenSize.height - lowGap - 58.0)
         : (floating
-            ? (_lowState
-                ? (screenSize.height - lowGap - 58.0)
-                : (screenSize.height - chromeBottomSink(safeBottom) - chromeGap - navH - 58.0))
-            : (_lowState
-                // 固定底栏在二级页同样塌缩隐藏（_FixedChrome 高度归零），
-                // 低位停靠档与悬浮模式一致
-                ? (screenSize.height - lowGap - 58.0)
-                : (screenSize.height -
-                      chromeBottomSink(safeBottom) -
-                      chromeGap -
-                      navH -
-                      58.0)));
+              ? (_lowState
+                    ? (screenSize.height - lowGap - 58.0)
+                    : (screenSize.height -
+                          chromeBottomSink(safeBottom) -
+                          chromeGap -
+                          navH -
+                          58.0))
+              : (_lowState
+                    // 固定底栏在二级页同样塌缩隐藏（_FixedChrome 高度归零），
+                    // 低位停靠档与悬浮模式一致
+                    ? (screenSize.height - lowGap - 58.0)
+                    : (screenSize.height -
+                          chromeBottomSink(safeBottom) -
+                          chromeGap -
+                          navH -
+                          58.0)));
 
     final batchLift = ref.watch(batchBarLiftProvider);
     final liftedDefaultTop = defaultTop - batchLift;
@@ -498,7 +512,12 @@ class _MiniPlayerOverlayState extends ConsumerState<MiniPlayerOverlay> {
       if (floating) {
         return _lowState
             ? (screenSize.height - lowGap - barH)
-            : (screenSize.height - chromeBottomSink(safeBottom) - chromeGap - navH - barH - batchLift);
+            : (screenSize.height -
+                  chromeBottomSink(safeBottom) -
+                  chromeGap -
+                  navH -
+                  barH -
+                  batchLift);
       }
       return _lowState
           ? (screenSize.height - lowGap - barH)
@@ -512,20 +531,24 @@ class _MiniPlayerOverlayState extends ConsumerState<MiniPlayerOverlay> {
 
     // 位置固定开关：watch 触发即时上锁/解锁重建（与 shell 条同语义，
     // 手势层经 _posLockedNow 判定禁拖）
-    ref.watch(settingsProvider.select((s) {
-      final v = s.valueOrNull;
-      return landscape
-          ? (v?.miniBarLockLandscape ?? false)
-          : (v?.miniBarLockPortrait ?? false);
-    }));
+    ref.watch(
+      settingsProvider.select((s) {
+        final v = s.valueOrNull;
+        return landscape
+            ? (v?.miniBarLockLandscape ?? false)
+            : (v?.miniBarLockPortrait ?? false);
+      }),
+    );
     final shared = MiniBarPositionStore.get(landscape);
     final shellMinLeft = landscape ? landscapeLeftBound : 6.0;
     final shellMaxLeft = landscape
         ? landscapeRightBound
         : (screenSize.width - (screenSize.width - 24.0) - 6.0);
     final actualLeft = (_playerLeft ?? shared?.dx ?? defaultLeft)
-        .clamp(shellMinLeft,
-            shellMaxLeft > shellMinLeft ? shellMaxLeft : shellMinLeft)
+        .clamp(
+          shellMinLeft,
+          shellMaxLeft > shellMinLeft ? shellMaxLeft : shellMinLeft,
+        )
         .toDouble();
     final minTopClamped = _playerMinTop(padding.top, landscape, uiScale);
     // 旧几何记忆位漂移归位：底栏边距/高度历经多次调整（8→2、70 统一、
@@ -542,8 +565,7 @@ class _MiniPlayerOverlayState extends ConsumerState<MiniPlayerOverlay> {
       }
     }
     final actualTop = (_playerTop ?? storeTop ?? liftedDefaultTop)
-        .clamp(
-            minTopClamped, math.max(minTopClamped, dragMaxTop.toDouble()))
+        .clamp(minTopClamped, math.max(minTopClamped, dragMaxTop.toDouble()))
         .toDouble();
 
     final adoptedExternal =
@@ -584,35 +606,36 @@ class _MiniPlayerOverlayState extends ConsumerState<MiniPlayerOverlay> {
         child: _barGone
             ? const SizedBox.shrink()
             : AnimatedScale(
-          duration: chromeDur,
-          curve: Curves.easeOutCubic,
-          scale: effHidden ? 0.92 : 1.0,
-          child: IgnorePointer(
-            ignoring: effHidden,
-            child: MiniPlayerBar(
-              key: miniBarMeasureKey,
-              degraded: hidden || _barFading,
-              onPanStart: _onPlayerPanStart,
-              onPanUpdate: (d) => _onPlayerPanUpdate(
-                  d,
-                  screenSize,
-                  padding,
-                  defaultLeft,
-                  defaultTop,
-                  dragMaxTop,
-                  miniBarW,
-                  landscapeLeftBound,
-                  landscapeRightBound,
-                  landscape,
-                  uiScale),
-              onPanEnd: (d) =>
-                  _onPlayerPanEnd(d, defaultLeft, defaultTop, dragMaxTop),
-              onPanCancel: _onPlayerPanCancel,
-              registerTarget: !hidden,
-              heroTag: hidden ? null : 'player-cover',
-            ),
-          ),
-        ),
+                duration: chromeDur,
+                curve: Curves.easeOutCubic,
+                scale: effHidden ? 0.92 : 1.0,
+                child: IgnorePointer(
+                  ignoring: effHidden,
+                  child: MiniPlayerBar(
+                    key: miniBarMeasureKey,
+                    degraded: hidden || _barFading,
+                    onPanStart: _onPlayerPanStart,
+                    onPanUpdate: (d) => _onPlayerPanUpdate(
+                      d,
+                      screenSize,
+                      padding,
+                      defaultLeft,
+                      defaultTop,
+                      dragMaxTop,
+                      miniBarW,
+                      landscapeLeftBound,
+                      landscapeRightBound,
+                      landscape,
+                      uiScale,
+                    ),
+                    onPanEnd: (d) =>
+                        _onPlayerPanEnd(d, defaultLeft, defaultTop, dragMaxTop),
+                    onPanCancel: _onPlayerPanCancel,
+                    registerTarget: !hidden,
+                    heroTag: hidden ? null : 'player-cover',
+                  ),
+                ),
+              ),
       ),
     );
   }

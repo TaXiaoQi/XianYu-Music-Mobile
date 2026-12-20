@@ -83,4 +83,3 @@ Future<String?> fetchStableDeviceId() async {
   }
   return _cachedStableDeviceId;
 }
-

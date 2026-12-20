@@ -45,8 +45,7 @@ class _CommentSheetState extends ConsumerState<CommentSheet> {
   }
 
   void _onScroll() {
-    if (_scroll.position.pixels >=
-            _scroll.position.maxScrollExtent - 200 &&
+    if (_scroll.position.pixels >= _scroll.position.maxScrollExtent - 200 &&
         !_loading &&
         !_loadingMore &&
         !_isEnd &&
@@ -134,8 +133,10 @@ class _CommentSheetState extends ConsumerState<CommentSheet> {
   String _friendlyError(Object e) {
     final msg = e is PluginEngineException ? e.message : e.toString();
     if (RegExp(r'getMusicComments', caseSensitive: false).hasMatch(msg) ||
-        RegExp(r'not\s+a\s+function|undefined', caseSensitive: false)
-            .hasMatch(msg)) {
+        RegExp(
+          r'not\s+a\s+function|undefined',
+          caseSensitive: false,
+        ).hasMatch(msg)) {
       return '';
     }
     return msg.replaceFirst(RegExp(r'^PluginEngineException: '), '');
@@ -186,26 +187,43 @@ class _CommentSheetState extends ConsumerState<CommentSheet> {
               padding: const EdgeInsets.fromLTRB(20, 16, 12, 4),
               child: Row(
                 children: [
-                  Text(tr('评论'),
-                      style: const TextStyle(
-                          fontSize: 16, fontWeight: FontWeight.w700)),
+                  Text(
+                    tr('评论'),
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                   if (_comments.isNotEmpty) ...[
                     const SizedBox(width: 6),
-                    Text(tr('{n} 条', {'n': _comments.length}),
-                        style: TextStyle(
-                            fontSize: 12, color: scheme.onSurfaceVariant)),
+                    Text(
+                      tr('{n} 条', {'n': _comments.length}),
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
                   ],
                   const Spacer(),
                   _buildSortToggle(scheme),
-                  PressableScale(pressScale: 0.88, child: IconButton(
-                    icon: Icon(Icons.close,
-                        size: 20, color: scheme.onSurfaceVariant),
-                    onPressed: () => Navigator.of(context).pop(),
-                  )),
+                  PressableScale(
+                    pressScale: 0.88,
+                    child: IconButton(
+                      icon: Icon(
+                        Icons.close,
+                        size: 20,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                      onPressed: () => Navigator.of(context).pop(),
+                    ),
+                  ),
                 ],
               ),
             ),
-            Divider(height: 1, color: scheme.outlineVariant.withValues(alpha: 0.4)),
+            Divider(
+              height: 1,
+              color: scheme.outlineVariant.withValues(alpha: 0.4),
+            ),
             Expanded(child: _buildBody(scheme, sorted)),
           ],
         ),
@@ -226,25 +244,27 @@ class _CommentSheetState extends ConsumerState<CommentSheet> {
         mainAxisSize: MainAxisSize.min,
         children: List.generate(labels.length, (i) {
           final selected = _sortMode == i;
-          return PressableScale(child: GestureDetector(
-            onTap: () => setState(() => _sortMode = i),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10),
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: selected ? scheme.primary : Colors.transparent,
-                borderRadius: BorderRadius.circular(999),
-              ),
-              child: Text(
-                labels[i],
-                style: TextStyle(
-                  fontSize: 12,
-                  color: selected ? Colors.white : scheme.onSurfaceVariant,
-                  fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+          return PressableScale(
+            child: GestureDetector(
+              onTap: () => setState(() => _sortMode = i),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: selected ? scheme.primary : Colors.transparent,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  labels[i],
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: selected ? Colors.white : scheme.onSurfaceVariant,
+                    fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                  ),
                 ),
               ),
             ),
-          ));
+          );
         }),
       ),
     );
@@ -268,10 +288,12 @@ class _CommentSheetState extends ConsumerState<CommentSheet> {
           children: [
             Text(_error!, style: TextStyle(color: scheme.error)),
             const SizedBox(height: 12),
-            PressableScale(child: FilledButton.tonal(
-              onPressed: () => _fetch(1),
-              child:   Text(tr('重试')),
-            )),
+            PressableScale(
+              child: FilledButton.tonal(
+                onPressed: () => _fetch(1),
+                child: Text(tr('重试')),
+              ),
+            ),
           ],
         ),
       );
@@ -310,9 +332,13 @@ class _CommentSheetState extends ConsumerState<CommentSheet> {
             return Padding(
               padding: const EdgeInsets.all(16),
               child: Center(
-                child: Text(tr('没有更多评论了'),
-                    style: TextStyle(
-                        fontSize: 12, color: scheme.onSurfaceVariant)),
+                child: Text(
+                  tr('没有更多评论了'),
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
               ),
             );
           }
@@ -332,8 +358,11 @@ class _CommentSheetState extends ConsumerState<CommentSheet> {
     );
   }
 
-  Widget _placeholder(ColorScheme scheme,
-      {required IconData icon, required String text}) {
+  Widget _placeholder(
+    ColorScheme scheme, {
+    required IconData icon,
+    required String text,
+  }) {
     return Center(
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -398,13 +427,18 @@ class _CommentTile extends ConsumerWidget {
                     ),
                     if (fmtLike(item.like).isNotEmpty) ...[
                       const SizedBox(width: 8),
-                      Icon(Icons.thumb_up_alt_outlined,
-                          size: 13, color: scheme.onSurfaceVariant),
+                      Icon(
+                        Icons.thumb_up_alt_outlined,
+                        size: 13,
+                        color: scheme.onSurfaceVariant,
+                      ),
                       const SizedBox(width: 3),
                       Text(
                         fmtLike(item.like),
                         style: TextStyle(
-                            fontSize: 11, color: scheme.onSurfaceVariant),
+                          fontSize: 11,
+                          color: scheme.onSurfaceVariant,
+                        ),
                       ),
                     ],
                   ],
@@ -415,8 +449,9 @@ class _CommentTile extends ConsumerWidget {
                     child: Text(
                       meta,
                       style: TextStyle(
-                          fontSize: 11,
-                          color: scheme.onSurfaceVariant.withValues(alpha: 0.7)),
+                        fontSize: 11,
+                        color: scheme.onSurfaceVariant.withValues(alpha: 0.7),
+                      ),
                     ),
                   ),
                 const SizedBox(height: 4),
@@ -426,28 +461,31 @@ class _CommentTile extends ConsumerWidget {
                 ),
                 if (item.replies.isNotEmpty) ...[
                   const SizedBox(height: 6),
-                  PressableScale(child: GestureDetector(
-                    onTap: onToggleReply,
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          tr('{n} 条回复', {'n': item.replies.length}),
-                          style: TextStyle(
+                  PressableScale(
+                    child: GestureDetector(
+                      onTap: onToggleReply,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            tr('{n} 条回复', {'n': item.replies.length}),
+                            style: TextStyle(
                               fontSize: 12,
                               color: scheme.primary,
-                              fontWeight: FontWeight.w600),
-                        ),
-                        Icon(
-                          expanded
-                              ? Icons.keyboard_arrow_up
-                              : Icons.keyboard_arrow_down,
-                          size: 16,
-                          color: scheme.primary,
-                        ),
-                      ],
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          Icon(
+                            expanded
+                                ? Icons.keyboard_arrow_up
+                                : Icons.keyboard_arrow_down,
+                            size: 16,
+                            color: scheme.primary,
+                          ),
+                        ],
+                      ),
                     ),
-                  )),
+                  ),
                   AnimatedSize(
                     duration: const Duration(milliseconds: 220),
                     curve: Curves.easeOutCubic,
@@ -464,8 +502,9 @@ class _CommentTile extends ConsumerWidget {
                               children: [
                                 for (final r in item.replies)
                                   Padding(
-                                    padding:
-                                        const EdgeInsets.symmetric(vertical: 5),
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 5,
+                                    ),
                                     child: Row(
                                       crossAxisAlignment:
                                           CrossAxisAlignment.start,
@@ -485,8 +524,8 @@ class _CommentTile extends ConsumerWidget {
                                                           ? tr('匿名用户')
                                                           : r.nickName,
                                                       maxLines: 1,
-                                                      overflow: TextOverflow
-                                                          .ellipsis,
+                                                      overflow:
+                                                          TextOverflow.ellipsis,
                                                       style: TextStyle(
                                                         fontSize: 12,
                                                         fontWeight:
@@ -496,34 +535,38 @@ class _CommentTile extends ConsumerWidget {
                                                       ),
                                                     ),
                                                   ),
-                                                  if (fmtLike(r.like)
-                                                      .isNotEmpty)
+                                                  if (fmtLike(
+                                                    r.like,
+                                                  ).isNotEmpty)
                                                     Text(
                                                       fmtLike(r.like),
                                                       style: TextStyle(
-                                                          fontSize: 11,
-                                                          color: scheme
-                                                              .onSurfaceVariant),
+                                                        fontSize: 11,
+                                                        color: scheme
+                                                            .onSurfaceVariant,
+                                                      ),
                                                     ),
                                                 ],
                                               ),
-                                              if (fmtTime(r.createAt)
-                                                  .isNotEmpty)
+                                              if (fmtTime(
+                                                r.createAt,
+                                              ).isNotEmpty)
                                                 Text(
                                                   fmtTime(r.createAt),
                                                   style: TextStyle(
-                                                      fontSize: 10,
-                                                      color: scheme
-                                                          .onSurfaceVariant
-                                                          .withValues(
-                                                              alpha: 0.7)),
+                                                    fontSize: 10,
+                                                    color: scheme
+                                                        .onSurfaceVariant
+                                                        .withValues(alpha: 0.7),
+                                                  ),
                                                 ),
                                               const SizedBox(height: 2),
                                               Text(
                                                 r.comment,
                                                 style: const TextStyle(
-                                                    fontSize: 13,
-                                                    height: 1.4),
+                                                  fontSize: 13,
+                                                  height: 1.4,
+                                                ),
                                               ),
                                             ],
                                           ),
@@ -559,7 +602,11 @@ class _Avatar extends ConsumerWidget {
       return CircleAvatar(
         radius: size / 2,
         backgroundColor: appCardFill(context, ref),
-        child: Icon(Icons.person, size: size * 0.55, color: scheme.onSurfaceVariant),
+        child: Icon(
+          Icons.person,
+          size: size * 0.55,
+          color: scheme.onSurfaceVariant,
+        ),
       );
     }
     return ClipOval(
@@ -571,8 +618,11 @@ class _Avatar extends ConsumerWidget {
         errorWidget: (_, _, _) => CircleAvatar(
           radius: size / 2,
           backgroundColor: appCardFill(context, ref),
-          child: Icon(Icons.person,
-              size: size * 0.55, color: scheme.onSurfaceVariant),
+          child: Icon(
+            Icons.person,
+            size: size * 0.55,
+            color: scheme.onSurfaceVariant,
+          ),
         ),
       ),
     );

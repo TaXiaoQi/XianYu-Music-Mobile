@@ -85,7 +85,8 @@ class _RecommendSheetsPageState extends ConsumerState<RecommendSheetsPage>
     setState(() => _checking = true);
     final engine = await ref.read(pluginEngineProvider.future);
     final sources = sortPluginSources(
-        ref.read(pluginManagerProvider).sources.where((s) => s.enabled).toList());
+      ref.read(pluginManagerProvider).sources.where((s) => s.enabled).toList(),
+    );
     final catalog = PluginCatalogService(engine, sources);
     final supported = <_RecSource>[];
     for (final s in catalog.musicFreeSources) {
@@ -130,14 +131,20 @@ class _RecommendSheetsPageState extends ConsumerState<RecommendSheetsPage>
       return;
     }
     setState(() => _loadingIds.add(source.id));
-    AppLog.info('plugin',
-        '[RecSheets] ${source.name} 开始加载 (lxKey=${source.lxKey ?? "-"})');
+    AppLog.info(
+      'plugin',
+      '[RecSheets] ${source.name} 开始加载 (lxKey=${source.lxKey ?? "-"})',
+    );
     try {
       final engine = await ref.read(pluginEngineProvider.future);
-      final catalog = PluginCatalogService(engine,
-          ref.read(pluginManagerProvider).sources);
-      final sheets =
-          await catalog.getRecommendSheets(source.plugin, lxKey: source.lxKey);
+      final catalog = PluginCatalogService(
+        engine,
+        ref.read(pluginManagerProvider).sources,
+      );
+      final sheets = await catalog.getRecommendSheets(
+        source.plugin,
+        lxKey: source.lxKey,
+      );
       AppLog.info('plugin', '[RecSheets] ${source.name} 返回 ${sheets.length} 条');
       if (!mounted) return;
       setState(() {
@@ -192,9 +199,13 @@ class _RecommendSheetsPageState extends ConsumerState<RecommendSheetsPage>
     final scheme = Theme.of(context).colorScheme;
     final statusBar = MediaQuery.paddingOf(context).top;
     final embedded = widget.embedded;
-    final floating = !embedded &&
-        (ref.watch(settingsProvider
-                .select((s) => s.valueOrNull?.floatingSearchBar ?? false)) ==
+    final floating =
+        !embedded &&
+        (ref.watch(
+              settingsProvider.select(
+                (s) => s.valueOrNull?.floatingSearchBar ?? false,
+              ),
+            ) ==
             true);
     final wallpaperGap = ref.watch(wallpaperActiveProvider) ? 8.0 : 0.0;
     final chromeBottom = _sources.isEmpty
@@ -209,8 +220,7 @@ class _RecommendSheetsPageState extends ConsumerState<RecommendSheetsPage>
               ],
             ),
           );
-    final contentTop =
-        floating ? statusBar + 8 + 48 + 10 + 40 + 6 : null;
+    final contentTop = floating ? statusBar + 8 + 48 + 10 + 40 + 6 : null;
 
     return Scaffold(
       backgroundColor: appScaffoldBackground(context, ref),
@@ -221,9 +231,10 @@ class _RecommendSheetsPageState extends ConsumerState<RecommendSheetsPage>
           else
             Padding(
               padding: EdgeInsets.only(
-                  top: embedded
-                      ? 0
-                      : GlassTopBar.height(context, bottom: chromeBottom)),
+                top: embedded
+                    ? 0
+                    : GlassTopBar.height(context, bottom: chromeBottom),
+              ),
               child: Column(
                 children: [
                   if (embedded && _sources.isNotEmpty)
@@ -350,7 +361,11 @@ class _RecommendSheetsPageState extends ConsumerState<RecommendSheetsPage>
       );
     }
     if (sheets.isEmpty) {
-      return _empty(scheme, Icons.library_music_outlined, tr('该音源暂无推荐歌单\n试试切换其他音源'));
+      return _empty(
+        scheme,
+        Icons.library_music_outlined,
+        tr('该音源暂无推荐歌单\n试试切换其他音源'),
+      );
     }
     final isEmbedded = widget.embedded;
     // 滚动立即停掉入场动画（榜单页同款），避免滚动中段的卡片带着大延迟闪现
@@ -363,9 +378,7 @@ class _RecommendSheetsPageState extends ConsumerState<RecommendSheetsPage>
         builder: (context, cons) {
           // 竖屏固定 3 列（与榜单页同款节奏按行错峰）；
           // 横屏嵌入网格列数动态，按 maxCrossAxisExtent 92 估算
-          final cols = isEmbedded
-              ? (cons.maxWidth / 92).ceil().clamp(1, 8)
-              : 3;
+          final cols = isEmbedded ? (cons.maxWidth / 92).ceil().clamp(1, 8) : 3;
           return GridView.builder(
             padding: EdgeInsets.fromLTRB(
               14,
@@ -421,7 +434,9 @@ class _RecommendSheetsPageState extends ConsumerState<RecommendSheetsPage>
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                            fontSize: 11, color: scheme.onSurfaceVariant),
+                          fontSize: 11,
+                          color: scheme.onSurfaceVariant,
+                        ),
                       ),
                   ],
                 ),
@@ -435,29 +450,42 @@ class _RecommendSheetsPageState extends ConsumerState<RecommendSheetsPage>
   }
 
   void _openSheet(MfSheetItem s) {
-    context.push('/online-detail',
-        extra: OnlineDetailArgs(
-          type: OnlineDetailType.playlist,
-          pluginId: s.pluginId,
-          title: s.title,
-          subtitle: s.subtitle,
-          coverUrl: s.coverUrl,
-          raw: s.raw,
-        ));
+    context.push(
+      '/online-detail',
+      extra: OnlineDetailArgs(
+        type: OnlineDetailType.playlist,
+        pluginId: s.pluginId,
+        title: s.title,
+        subtitle: s.subtitle,
+        coverUrl: s.coverUrl,
+        raw: s.raw,
+      ),
+    );
   }
 
-  Widget _empty(ColorScheme scheme, IconData icon, String message,
-      {VoidCallback? onTap}) {
+  Widget _empty(
+    ColorScheme scheme,
+    IconData icon,
+    String message, {
+    VoidCallback? onTap,
+  }) {
     final child = Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, size: 52, color: scheme.onSurfaceVariant.withValues(alpha: 0.4)),
+        Icon(
+          icon,
+          size: 52,
+          color: scheme.onSurfaceVariant.withValues(alpha: 0.4),
+        ),
         const SizedBox(height: 12),
         Text(
           message,
           textAlign: TextAlign.center,
           style: TextStyle(
-              fontSize: 13, height: 1.6, color: scheme.onSurfaceVariant),
+            fontSize: 13,
+            height: 1.6,
+            color: scheme.onSurfaceVariant,
+          ),
         ),
       ],
     );

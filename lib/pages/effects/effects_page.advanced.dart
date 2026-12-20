@@ -41,7 +41,8 @@ class _AdvancedSection extends ConsumerWidget {
               min: 0,
               max: 10,
               display: '${settings.vibratoDepth.round()} ms',
-              onChanged: (v) => notifier.set(settings.copyWith(vibratoDepth: v)),
+              onChanged: (v) =>
+                  notifier.set(settings.copyWith(vibratoDepth: v)),
             ),
           ],
           _switchTile(
@@ -67,7 +68,8 @@ class _AdvancedSection extends ConsumerWidget {
               min: 0,
               max: 100,
               display: '${settings.tremoloDepth.round()}%',
-              onChanged: (v) => notifier.set(settings.copyWith(tremoloDepth: v)),
+              onChanged: (v) =>
+                  notifier.set(settings.copyWith(tremoloDepth: v)),
             ),
           ],
           _switchTile(
@@ -90,7 +92,7 @@ class _AdvancedSection extends ConsumerWidget {
             ),
             SwitchListTile(
               secondary: const Icon(Icons.bolt),
-              title:   Text(tr('动态低音回弹')),
+              title: Text(tr('动态低音回弹')),
               value: settings.bassBoostDynamic,
               onChanged: (v) =>
                   notifier.set(settings.copyWith(bassBoostDynamic: v)),
@@ -101,8 +103,7 @@ class _AdvancedSection extends ConsumerWidget {
             icon: Icons.graphic_eq,
             title: tr('高音增强'),
             value: settings.trebleEnabled,
-            onChanged: (v) =>
-                notifier.set(settings.copyWith(trebleEnabled: v)),
+            onChanged: (v) => notifier.set(settings.copyWith(trebleEnabled: v)),
           ),
           if (settings.trebleEnabled) ...[
             _SliderTile(
@@ -111,8 +112,7 @@ class _AdvancedSection extends ConsumerWidget {
               min: 0,
               max: 15,
               display: '${settings.trebleGain.round()} dB',
-              onChanged: (v) =>
-                  notifier.set(settings.copyWith(trebleGain: v)),
+              onChanged: (v) => notifier.set(settings.copyWith(trebleGain: v)),
             ),
           ],
           _switchTile(
@@ -135,10 +135,11 @@ class _AdvancedSection extends ConsumerWidget {
             ),
             SwitchListTile(
               secondary: const Icon(Icons.tune),
-              title:   Text(tr('软失真')),
+              title: Text(tr('软失真')),
               value: settings.distortionType == 'soft',
-              onChanged: (v) => notifier.set(settings.copyWith(
-                  distortionType: v ? 'soft' : 'hard')),
+              onChanged: (v) => notifier.set(
+                settings.copyWith(distortionType: v ? 'soft' : 'hard'),
+              ),
             ),
           ],
           _switchTile(
@@ -271,11 +272,13 @@ class _AdvancedSection extends ConsumerWidget {
     );
   }
 
-  Widget _switchTile(BuildContext context,
-      {required IconData icon,
-      required String title,
-      required bool value,
-      required ValueChanged<bool> onChanged}) {
+  Widget _switchTile(
+    BuildContext context, {
+    required IconData icon,
+    required String title,
+    required bool value,
+    required ValueChanged<bool> onChanged,
+  }) {
     return SwitchListTile(
       secondary: Icon(icon),
       title: Text(title),

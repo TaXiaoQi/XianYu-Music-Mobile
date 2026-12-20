@@ -12,12 +12,12 @@ class PlaylistSyncService {
   // ==================== 歌单同步 ====================
 
   Map<String, dynamic> _songToSyncPayload(ImportedSong s, String songHash) => {
-        ...s.toJson(),
-        'name': s.title,
-        'duration': s.duration * 1000,
-        'syncType': SyncNotifier._classifySyncSong(s),
-        'song_hash': songHash,
-      };
+    ...s.toJson(),
+    'name': s.title,
+    'duration': s.duration * 1000,
+    'syncType': SyncNotifier._classifySyncSong(s),
+    'song_hash': songHash,
+  };
 
   String _firstRemoteSongCover(List<ImportedSong> songs) {
     for (final s in songs) {
@@ -39,7 +39,8 @@ class PlaylistSyncService {
     final artist = (j['artist'] ?? '').toString();
     final durationSec = (((j['duration'] as num?) ?? 0) / 1000).round();
 
-    final isOnline = SyncNotifier._isOnlineSyncPath(rawPath) ||
+    final isOnline =
+        SyncNotifier._isOnlineSyncPath(rawPath) ||
         j['syncType'] == 'online' ||
         j['source_type'] == 'remote' ||
         j['source_type'] == 'plugin';
@@ -59,15 +60,22 @@ class PlaylistSyncService {
       });
     }
 
-    final isCloudLocal = j['syncType'] == 'local' || j['source_type'] == 'local';
-    final cloudLocalPath = (j['localPath'] as String?) ??
-        (isCloudLocal ? rawPath : null);
+    final isCloudLocal =
+        j['syncType'] == 'local' || j['source_type'] == 'local';
+    final cloudLocalPath =
+        (j['localPath'] as String?) ?? (isCloudLocal ? rawPath : null);
     final matchPath = (cloudLocalPath != null && cloudLocalPath.isNotEmpty)
         ? cloudLocalPath
         : rawPath;
     final matched = SyncNotifier._isLocalFilePath(matchPath)
         ? SyncNotifier._matchLocalLibrarySong(
-            byPath, byMeta, matchPath, title, artist, durationSec)
+            byPath,
+            byMeta,
+            matchPath,
+            title,
+            artist,
+            durationSec,
+          )
         : null;
     final resolvedPath = matched?.path ?? matchPath;
     return ImportedSong.fromJson({
@@ -87,7 +95,6 @@ class PlaylistSyncService {
     });
   }
 
-
   Future<void> upload({bool overwrite = false}) async {
     _lens.item = _lens.item.copyWith(syncing: true, errors: []);
     try {
@@ -105,7 +112,8 @@ class PlaylistSyncService {
       for (final p in local) {
         final hashes = await playlistSyncSongHashes(p.songs);
         var payloadSongs = [
-          for (var i = 0; i < p.songs.length; i++) _songToSyncPayload(p.songs[i], hashes[i]),
+          for (var i = 0; i < p.songs.length; i++)
+            _songToSyncPayload(p.songs[i], hashes[i]),
         ];
         List<String>? deletedSongPaths;
         final cloudId = p.cloudId ?? '';
@@ -130,12 +138,18 @@ class PlaylistSyncService {
                 .where((s) => !localOnly.contains(s['path']))
                 .toList();
             await PlaylistSongSyncState.pruneLocalOnlySongs(
-                cloudId, localPaths);
+              cloudId,
+              localPaths,
+            );
           }
-          final pending = await PlaylistSongSyncState.pendingDeletedSongs(cloudId);
+          final pending = await PlaylistSongSyncState.pendingDeletedSongs(
+            cloudId,
+          );
           if (pending.isNotEmpty) {
             await PlaylistSongSyncState.prunePendingDeletedSongs(
-                cloudId, pending.where(localPaths.contains));
+              cloudId,
+              pending.where(localPaths.contains),
+            );
           }
           final report = {
             ...await PlaylistSongSyncState.localOnlySongs(cloudId),
@@ -168,13 +182,18 @@ class PlaylistSyncService {
           }
           // 重新上传视为用户要回该歌单，解除"仅删本地"的下载跳过
           if (cloudId != null && cloudId.isNotEmpty) {
-            await PlaylistSongSyncState.removeDownloadSkipPlaylistIds([cloudId]);
+            await PlaylistSongSyncState.removeDownloadSkipPlaylistIds([
+              cloudId,
+            ]);
           }
         }
       }
       _lens.item = _lens.item.copyWith(
         syncing: false,
-        lastSummary: tr('已上传 {pcount} 个歌单 / {scount} 首', {'pcount': res.playlistCount, 'scount': res.songTotal}),
+        lastSummary: tr('已上传 {pcount} 个歌单 / {scount} 首', {
+          'pcount': res.playlistCount,
+          'scount': res.songTotal,
+        }),
         lastTime: DateTime.now(),
         errors: [],
       );
@@ -249,39 +268,50 @@ class PlaylistSyncService {
       final deletedPaths = ((pl['deletedSongPaths'] as List?) ?? const [])
           .whereType<String>()
           .toSet();
-      final rawSongs =
-          ((pl['songs'] as List?) ?? const []).whereType<Map>().toList();
+      final rawSongs = ((pl['songs'] as List?) ?? const [])
+          .whereType<Map>()
+          .toList();
       // 仅过滤云端自带的 deletedSongPaths，不应用本地墓碑
       final visibleRaw = rawSongs.where((e) {
         final p = e['path'] as String?;
         return p == null || !deletedPaths.contains(p);
       }).toList();
       final songs = visibleRaw
-          .map((e) =>
-              _songFromSyncPayload(e.cast<String, dynamic>(), index.byPath, index.byMeta))
+          .map(
+            (e) => _songFromSyncPayload(
+              e.cast<String, dynamic>(),
+              index.byPath,
+              index.byMeta,
+            ),
+          )
           .map((s) => s.copyWith(addedAt: s.addedAt ?? DateTime.now()))
           .toList();
       songCount += songs.length;
-      rebuilt.add(ImportedPlaylist(
-        id: PlaylistStore.newId(usedIds),
-        name: (pl['name'] as String?) ?? tr('未命名歌单'),
-        songs: songs,
-        importedAt: now,
-        cloudId: pl['cloudId'] as String?,
-        isCloud: true,
-        sourcePluginId: pl['sourcePluginId'] as String?,
-        sourceUrl: pl['sourceUrl'] as String?,
-        sourceRaw: pl['sourceRaw'] is Map
-            ? (pl['sourceRaw'] as Map).cast<String, dynamic>()
-            : null,
-        renamedAt: (pl['renamedAt'] as num?)?.toInt() ?? 0,
-      ));
+      rebuilt.add(
+        ImportedPlaylist(
+          id: PlaylistStore.newId(usedIds),
+          name: (pl['name'] as String?) ?? tr('未命名歌单'),
+          songs: songs,
+          importedAt: now,
+          cloudId: pl['cloudId'] as String?,
+          isCloud: true,
+          sourcePluginId: pl['sourcePluginId'] as String?,
+          sourceUrl: pl['sourceUrl'] as String?,
+          sourceRaw: pl['sourceRaw'] is Map
+              ? (pl['sourceRaw'] as Map).cast<String, dynamic>()
+              : null,
+          renamedAt: (pl['renamedAt'] as num?)?.toInt() ?? 0,
+        ),
+      );
     }
     await store.saveAll(rebuilt);
     await _ref.read(playlistManagerProvider.notifier).refresh();
     _lens.item = _lens.item.copyWith(
       syncing: false,
-      lastSummary: tr('已导入 {n} 个歌单 / {scount} 首', {'n': rebuilt.length, 'scount': songCount}),
+      lastSummary: tr('已导入 {n} 个歌单 / {scount} 首', {
+        'n': rebuilt.length,
+        'scount': songCount,
+      }),
       lastTime: DateTime.now(),
       errors: [],
     );
@@ -314,9 +344,11 @@ class PlaylistSyncService {
     }
 
     final data = await _api.fileSyncV2DownloadOps(reports);
-    await _trimCloudDeletedPlaylists(((data['deleted_playlist_cloud_ids'] as List?) ?? const [])
-        .whereType<String>()
-        .toSet());
+    await _trimCloudDeletedPlaylists(
+      ((data['deleted_playlist_cloud_ids'] as List?) ?? const [])
+          .whereType<String>()
+          .toSet(),
+    );
     final downloadSkip = await PlaylistSongSyncState.downloadSkipPlaylistIds();
     final ops = ((data['ops'] as List?) ?? const [])
         .whereType<Map>()
@@ -361,9 +393,7 @@ class PlaylistSyncService {
             'duration': s.duration,
           },
       ],
-      cloudKeep: {
-        for (final e in keepAll.entries) e.key: e.value.keys.toSet(),
-      },
+      cloudKeep: {for (final e in keepAll.entries) e.key: e.value.keys.toSet()},
       pendingDeleted: {
         for (final e in pendingAll.entries) e.key: e.value.toSet(),
       },
@@ -395,60 +425,69 @@ class PlaylistSyncService {
   /// v1 路径：全量快照下载 + 本地合并（回退开关用）。
   Future<void> _downloadViaSnapshot() async {
     final data = await _api.fileSyncDownload();
-      await _trimCloudDeletedPlaylists(((data?['deleted_playlist_cloud_ids'] as List?) ?? const [])
+    await _trimCloudDeletedPlaylists(
+      ((data?['deleted_playlist_cloud_ids'] as List?) ?? const [])
           .whereType<String>()
-          .toSet());
-      final downloadSkip = await PlaylistSongSyncState.downloadSkipPlaylistIds();
-      final cloudPlaylists = ((data?['playlists'] as List?) ?? const [])
+          .toSet(),
+    );
+    final downloadSkip = await PlaylistSongSyncState.downloadSkipPlaylistIds();
+    final cloudPlaylists = ((data?['playlists'] as List?) ?? const [])
+        .whereType<Map>()
+        .map((e) => e.cast<String, dynamic>())
+        .where((pl) {
+          // 与 v2 一致："仅删本地"的歌单不再从云端拉回
+          final cid = (pl['cloudId'] as String?) ?? '';
+          return cid.isEmpty || !downloadSkip.contains(cid);
+        })
+        .toList();
+    if (cloudPlaylists.isEmpty) {
+      _lens.item = _lens.item.copyWith(
+        syncing: false,
+        lastSummary: tr('云端暂无歌单数据'),
+        lastTime: DateTime.now(),
+      );
+      return;
+    }
+    final toImport = <PluginBackupPlaylist>[];
+    var songCount = 0;
+    final library = _ref.read(libraryProvider);
+    if (library.loading) {
+      await _ref.read(libraryProvider.notifier).load();
+    }
+    final index = SyncNotifier._buildLibraryIndex(_ref);
+    for (final pl in cloudPlaylists) {
+      final cloudId = (pl['cloudId'] as String?) ?? '';
+      final plName = (pl['name'] as String?) ?? tr('未命名歌单');
+      final deletedPaths = ((pl['deletedSongPaths'] as List?) ?? const [])
+          .whereType<String>()
+          .toSet();
+      final keepMap = cloudId.isNotEmpty
+          ? await PlaylistSongSyncState.cloudKeepSongs(cloudId)
+          : const <String, String>{};
+      final pendingSet = cloudId.isNotEmpty
+          ? await PlaylistSongSyncState.pendingDeletedSongs(cloudId)
+          : const <String>{};
+      final rawSongs = ((pl['songs'] as List?) ?? const [])
           .whereType<Map>()
-          .map((e) => e.cast<String, dynamic>())
-          .where((pl) {
-            // 与 v2 一致："仅删本地"的歌单不再从云端拉回
-            final cid = (pl['cloudId'] as String?) ?? '';
-            return cid.isEmpty || !downloadSkip.contains(cid);
-          })
           .toList();
-      if (cloudPlaylists.isEmpty) {
-        _lens.item = _lens.item.copyWith(
-          syncing: false,
-          lastSummary: tr('云端暂无歌单数据'),
-          lastTime: DateTime.now(),
-        );
-        return;
-      }
-      final toImport = <PluginBackupPlaylist>[];
-      var songCount = 0;
-      final library = _ref.read(libraryProvider);
-      if (library.loading) {
-        await _ref.read(libraryProvider.notifier).load();
-      }
-      final index = SyncNotifier._buildLibraryIndex(_ref);
-      for (final pl in cloudPlaylists) {
-        final cloudId = (pl['cloudId'] as String?) ?? '';
-        final plName = (pl['name'] as String?) ?? tr('未命名歌单');
-        final deletedPaths = ((pl['deletedSongPaths'] as List?) ?? const [])
-            .whereType<String>()
-            .toSet();
-        final keepMap = cloudId.isNotEmpty
-            ? await PlaylistSongSyncState.cloudKeepSongs(cloudId)
-            : const <String, String>{};
-        final pendingSet = cloudId.isNotEmpty
-            ? await PlaylistSongSyncState.pendingDeletedSongs(cloudId)
-            : const <String>{};
-        final rawSongs =
-            ((pl['songs'] as List?) ?? const []).whereType<Map>().toList();
-        final visibleRaw = rawSongs.where((e) {
-          final p = e['path'] as String?;
-          if (p == null) return true;
-          if (deletedPaths.contains(p) || pendingSet.contains(p)) return false;
-          return !keepMap.containsKey(p);
-        }).toList();
-        final songs = visibleRaw
-            .map((e) =>
-                _songFromSyncPayload(e.cast<String, dynamic>(), index.byPath, index.byMeta))
-            .toList();
-        songCount += songs.length;
-        toImport.add(PluginBackupPlaylist(
+      final visibleRaw = rawSongs.where((e) {
+        final p = e['path'] as String?;
+        if (p == null) return true;
+        if (deletedPaths.contains(p) || pendingSet.contains(p)) return false;
+        return !keepMap.containsKey(p);
+      }).toList();
+      final songs = visibleRaw
+          .map(
+            (e) => _songFromSyncPayload(
+              e.cast<String, dynamic>(),
+              index.byPath,
+              index.byMeta,
+            ),
+          )
+          .toList();
+      songCount += songs.length;
+      toImport.add(
+        PluginBackupPlaylist(
           name: plName,
           songs: songs,
           originalSongCount: songs.length,
@@ -460,31 +499,41 @@ class PlaylistSyncService {
               ? (pl['sourceRaw'] as Map).cast<String, dynamic>()
               : null,
           renamedAt: (pl['renamedAt'] as num?)?.toInt() ?? 0,
-        ));
-        if (deletedPaths.isNotEmpty) {
-          final removePaths = <String>{};
-          for (final raw in rawSongs) {
-            final p = raw['path'] as String?;
-            if (p == null || !deletedPaths.contains(p)) continue;
-            removePaths.add(p);
-            removePaths.add(_songFromSyncPayload(
-                    raw.cast<String, dynamic>(), index.byPath, index.byMeta)
-                .path);
-          }
-          removePaths.remove('');
-          await _propagateDeletedSongsToLocal(cloudId, plName, removePaths);
-          await PlaylistSongSyncState.prunePendingDeletedSongs(
-              cloudId, deletedPaths);
-        }
-      }
-      await PlaylistStore().addPlaylists(toImport);
-      await _ref.read(playlistManagerProvider.notifier).refresh();
-      _lens.item = _lens.item.copyWith(
-        syncing: false,
-        lastSummary: tr('已导入 {n} 个歌单 / {scount} 首', {'n': toImport.length, 'scount': songCount}),
-        lastTime: DateTime.now(),
-        errors: [],
+        ),
       );
+      if (deletedPaths.isNotEmpty) {
+        final removePaths = <String>{};
+        for (final raw in rawSongs) {
+          final p = raw['path'] as String?;
+          if (p == null || !deletedPaths.contains(p)) continue;
+          removePaths.add(p);
+          removePaths.add(
+            _songFromSyncPayload(
+              raw.cast<String, dynamic>(),
+              index.byPath,
+              index.byMeta,
+            ).path,
+          );
+        }
+        removePaths.remove('');
+        await _propagateDeletedSongsToLocal(cloudId, plName, removePaths);
+        await PlaylistSongSyncState.prunePendingDeletedSongs(
+          cloudId,
+          deletedPaths,
+        );
+      }
+    }
+    await PlaylistStore().addPlaylists(toImport);
+    await _ref.read(playlistManagerProvider.notifier).refresh();
+    _lens.item = _lens.item.copyWith(
+      syncing: false,
+      lastSummary: tr('已导入 {n} 个歌单 / {scount} 首', {
+        'n': toImport.length,
+        'scount': songCount,
+      }),
+      lastTime: DateTime.now(),
+      errors: [],
+    );
   }
 
   /// 云端删除广播裁剪：其他端「删除全部/删除云端」的歌单按 cloudId 真删本地。
@@ -511,7 +560,10 @@ class PlaylistSyncService {
   }
 
   Future<void> _propagateDeletedSongsToLocal(
-      String cloudId, String name, Set<String> removePaths) async {
+    String cloudId,
+    String name,
+    Set<String> removePaths,
+  ) async {
     if (removePaths.isEmpty) return;
     final store = PlaylistStore();
     final all = await store.loadAll();
@@ -520,8 +572,9 @@ class PlaylistSyncService {
       final matched =
           (cloudId.isNotEmpty && p.cloudId == cloudId) || p.name == name;
       if (!matched) return p;
-      final filtered =
-          p.songs.where((s) => !removePaths.contains(s.path)).toList();
+      final filtered = p.songs
+          .where((s) => !removePaths.contains(s.path))
+          .toList();
       if (filtered.length == p.songs.length) return p;
       changed = true;
       return p.copyWith(songs: filtered);
@@ -533,10 +586,6 @@ class PlaylistSyncService {
   }
 
   void _fail(String err) {
-    _lens.item = _lens.item.copyWith(
-      syncing: false,
-      errors: [err],
-    );
+    _lens.item = _lens.item.copyWith(syncing: false, errors: [err]);
   }
-
 }

@@ -20,8 +20,7 @@ final fixture = loadFixture('lyric_encrypted_vectors.json');
 void main() {
   group('移动端 pluginLyricLooksEncrypted 与 Core fixture 一致'
       '（lyric_encrypted_vectors.json）', () {
-    test('向量逐条一致（空串/短文本/hex 密文/5% 边界/时间戳混入/明文 JSON 与 QRC）',
-        () {
+    test('向量逐条一致（空串/短文本/hex 密文/5% 边界/时间戳混入/明文 JSON 与 QRC）', () {
       for (final v in fixture['vectors'] as List) {
         final input = (v as Map)['input'] as String;
         expect(

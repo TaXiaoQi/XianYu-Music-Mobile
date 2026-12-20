@@ -45,7 +45,8 @@ Widget playbarGlassSurface(
 }) {
   final lowPerf = ref.watch(
     settingsProvider.select(
-        (s) => performancePriority(s.valueOrNull ?? const AppSettings())),
+      (s) => performancePriority(s.valueOrNull ?? const AppSettings()),
+    ),
   );
   final budget = watchBlurBudget(ref, BlurSurfaceType.bottomBar);
   final wallpaper = wallpaperGlassActive(ref);
@@ -53,7 +54,7 @@ Widget playbarGlassSurface(
   final liquid =
       (ref.watch(settingsProvider.select((s) => s.valueOrNull?.liquidGlass)) ??
           true) &&
-          !lowPerf;
+      !lowPerf;
 
   if (liquid) {
     final quality = liquidGlassQualitySetting(ref);
@@ -98,24 +99,24 @@ Widget playbarGlassSurface(
   final bg = solid
       ? (isDark ? const Color(0xE62A2A2E) : const Color(0xF0FFFFFF))
       : (wallpaper
-          ? wallpaperGlassFill(context, ref)
-          : (isDark
-              ? Colors.white.withValues(alpha: 0.10)
-              : Colors.white.withValues(alpha: 0.52)));
-  final fill =
-      (solid || wallpaper) ? bg : surfaceFillWithBudget(bg, budget);
+            ? wallpaperGlassFill(context, ref)
+            : (isDark
+                  ? Colors.white.withValues(alpha: 0.10)
+                  : Colors.white.withValues(alpha: 0.52)));
+  final fill = (solid || wallpaper) ? bg : surfaceFillWithBudget(bg, budget);
   final border = isDark
       ? Colors.white.withValues(alpha: 0.12)
       : Colors.white.withValues(alpha: 0.40);
   final navFloating =
-      (ref.watch(settingsProvider.select(
-              (s) => s.valueOrNull?.floatingNavBar)) ??
+      (ref.watch(
+            settingsProvider.select((s) => s.valueOrNull?.floatingNavBar),
+          ) ??
           false) ||
-          (ref.watch(settingsProvider.select(
-                  (s) => s.valueOrNull?.floatingSearchBar)) ??
-              false);
-  final sigma =
-      navFloating ? frostedBlurSigma(ref) : navSurfaceBlurSigma(ref);
+      (ref.watch(
+            settingsProvider.select((s) => s.valueOrNull?.floatingSearchBar),
+          ) ??
+          false);
+  final sigma = navFloating ? frostedBlurSigma(ref) : navSurfaceBlurSigma(ref);
   final surface = Container(
     decoration: BoxDecoration(
       color: fill,
@@ -184,7 +185,9 @@ class MiniBarPositionStore {
       await prefs.remove(key);
     } else {
       await prefs.setString(
-          key, '${pos.dx.toStringAsFixed(1)},${pos.dy.toStringAsFixed(1)}');
+        key,
+        '${pos.dx.toStringAsFixed(1)},${pos.dy.toStringAsFixed(1)}',
+      );
     }
   }
 
@@ -278,8 +281,8 @@ class _MiniPlayerBarState extends ConsumerState<MiniPlayerBar>
     if (widget.onPanUpdate != null) return false;
     final s = ref.read(settingsProvider).valueOrNull;
     return (_isLandscape
-            ? (s?.miniBarLockLandscape ?? false)
-            : (s?.miniBarLockPortrait ?? false));
+        ? (s?.miniBarLockLandscape ?? false)
+        : (s?.miniBarLockPortrait ?? false));
   }
 
   /// 横屏播放条档位高度：0 小 / 1 标准 / 2 大 / 3 更大；竖屏恒为标准
@@ -326,15 +329,17 @@ class _MiniPlayerBarState extends ConsumerState<MiniPlayerBar>
     final landscape = _isLandscape;
     if (_lastLandscape == null) {
       // 首次进入：异步水合磁盘记忆位并恢复；锁定时由 build 走锁定位置路径
-      unawaited(MiniBarPositionStore.hydrate().then((_) {
-        if (!mounted) return;
-        setState(() {
-          final p = MiniBarPositionStore.get(_isLandscape);
-          if (p != null && !_posLocked) {
-            _pos = _clampToPageGeometry(p);
-          }
-        });
-      }));
+      unawaited(
+        MiniBarPositionStore.hydrate().then((_) {
+          if (!mounted) return;
+          setState(() {
+            final p = MiniBarPositionStore.get(_isLandscape);
+            if (p != null && !_posLocked) {
+              _pos = _clampToPageGeometry(p);
+            }
+          });
+        }),
+      );
     } else if (_lastLandscape != landscape) {
       // 方向切换：横竖屏位置独立，恢复另一方向各自的记忆位置
       final p = MiniBarPositionStore.get(landscape);
@@ -353,7 +358,8 @@ class _MiniPlayerBarState extends ConsumerState<MiniPlayerBar>
     final minTop = padding.top + 6.0;
     const bottomInset = 12.0;
     final batchLift = ref.read(batchBarLiftProvider);
-    final maxTop = size.height - padding.bottom - barH - bottomInset - batchLift;
+    final maxTop =
+        size.height - padding.bottom - barH - bottomInset - batchLift;
     return Offset(
       p.dx.clamp(minLeft, maxLeft > minLeft ? maxLeft : minLeft),
       p.dy.clamp(minTop, maxTop > minTop ? maxTop : minTop),
@@ -488,11 +494,8 @@ class _MiniPlayerBarState extends ConsumerState<MiniPlayerBar>
     final minTop = padding.top + 6.0;
     const bottomInset = 12.0;
     final batchLift = ref.read(batchBarLiftProvider);
-    final maxTop = size.height -
-        padding.bottom -
-        barH -
-        bottomInset -
-        batchLift;
+    final maxTop =
+        size.height - padding.bottom - barH - bottomInset - batchLift;
     final current = _pos ?? Offset(_defaultLeft, _defaultTop);
     setState(() {
       _pos = Offset(
@@ -545,12 +548,16 @@ class _MiniPlayerBarState extends ConsumerState<MiniPlayerBar>
 
   @override
   Widget build(BuildContext context) {
-    final p = ref.watch(playerProvider.select((s) => (
+    final p = ref.watch(
+      playerProvider.select(
+        (s) => (
           current: s.current,
           playing: s.isPlaying,
           duration: s.duration,
           resolving: s.resolving,
-        )));
+        ),
+      ),
+    );
     ref.watch(batchBarLiftProvider);
     final current = p.current;
     if (current == null) return const SizedBox.shrink();
@@ -566,13 +573,16 @@ class _MiniPlayerBarState extends ConsumerState<MiniPlayerBar>
 
     final lowPerf = ref.watch(
       settingsProvider.select(
-          (s) => performancePriority(s.valueOrNull ?? const AppSettings())),
+        (s) => performancePriority(s.valueOrNull ?? const AppSettings()),
+      ),
     );
     // 壁纸模式与悬浮顶栏同轨：液态开即上液态（顶栏液态判断无壁纸排除）
     final liquid =
-        (ref.watch(settingsProvider.select((s) => s.valueOrNull?.liquidGlass)) ??
+        (ref.watch(
+              settingsProvider.select((s) => s.valueOrNull?.liquidGlass),
+            ) ??
             true) &&
-            !lowPerf;
+        !lowPerf;
     if (liquid) _scheduleSnapCheck();
     final budget = watchBlurBudget(ref, BlurSurfaceType.bottomBar);
 
@@ -581,12 +591,15 @@ class _MiniPlayerBarState extends ConsumerState<MiniPlayerBar>
       settingsProvider.select((s) => s.valueOrNull?.landscapeBarSize ?? 1),
     );
     // 位置固定开关：watch 触发即时上锁/解锁重建（上锁时条动画弹回默认位）
-    final posLocked = ref.watch(settingsProvider.select((s) {
-      final v = s.valueOrNull;
-      return _isLandscape
-          ? (v?.miniBarLockLandscape ?? false)
-          : (v?.miniBarLockPortrait ?? false);
-    })) &&
+    final posLocked =
+        ref.watch(
+          settingsProvider.select((s) {
+            final v = s.valueOrNull;
+            return _isLandscape
+                ? (v?.miniBarLockLandscape ?? false)
+                : (v?.miniBarLockPortrait ?? false);
+          }),
+        ) &&
         widget.onPanUpdate == null;
     final barH = _isLandscape ? _barHeights[barSize.clamp(0, 3)] : 58.0;
     final k = barH / 58.0;
@@ -612,10 +625,9 @@ class _MiniPlayerBarState extends ConsumerState<MiniPlayerBar>
                 toRadius: 28,
                 borderColor: Colors.white.withValues(alpha: 0.18),
                 shadow: BoxShadow(
-                  color: Theme.of(ctx)
-                      .colorScheme
-                      .primary
-                      .withValues(alpha: 0.28),
+                  color: Theme.of(
+                    ctx,
+                  ).colorScheme.primary.withValues(alpha: 0.28),
                   blurRadius: 36,
                   spreadRadius: 2,
                 ),
@@ -630,106 +642,122 @@ class _MiniPlayerBarState extends ConsumerState<MiniPlayerBar>
     final content = DefaultTextStyle(
       style: Theme.of(context).textTheme.bodyMedium ?? const TextStyle(),
       child: Padding(
-      padding: const EdgeInsets.fromLTRB(6, 6, 10, 6),
-      child: Row(
-        children: [
-          coverWidget,
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  current.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 14 * k,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  current.artist,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 11 * k,
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          PressableScale(
-            pressScale: 0.88,
-            child: IconButton(
-              icon: themeSlotIcon(ref, 'player.prev',
-                  fallback: Icons.skip_previous, size: 22 * k),
-              iconSize: 22 * k,
-              // 档位条高可低至 46：放宽默认 48 最小约束防溢出
-              padding: EdgeInsets.zero,
-              constraints: BoxConstraints(
-                minWidth: 44 * k,
-                minHeight: coverSize,
-              ),
-              onPressed: () => ref.read(playerProvider.notifier).previous(),
-            ),
-          ),
-          PressableScale(
-            pressScale: 0.88,
-            child: IconButton(
-              // 播放/暂停切换：无自定义主题图走形变过渡；有自定义图
-              // 无法形变，退回缩小淡入的平滑切换
-              icon: _hasCustomPlayIcon(ref)
-                  ? AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 250),
-                      switchInCurve: Curves.easeOutBack,
-                      switchOutCurve: Curves.easeInCubic,
-                      transitionBuilder: (child, animation) => FadeTransition(
-                        opacity: animation,
-                        child: ScaleTransition(scale: animation, child: child),
-                      ),
-                      child: KeyedSubtree(
-                        key: ValueKey(isPlaying),
-                        child: themeSlotIcon(ref, 'player.play',
-                            fallback: isPlaying ? Icons.pause : Icons.play_arrow,
-                            size: 26 * k,
-                            color: scheme.primary),
-                      ),
-                    )
-                  : PlayPauseMorphIcon(
-                      playing: isPlaying,
-                      size: 26 * k,
-                      color: scheme.primary,
+        padding: const EdgeInsets.fromLTRB(6, 6, 10, 6),
+        child: Row(
+          children: [
+            coverWidget,
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    current.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 14 * k,
+                      fontWeight: FontWeight.w600,
                     ),
-              iconSize: 26 * k,
-              padding: EdgeInsets.zero,
-              constraints: BoxConstraints(
-                minWidth: 44 * k,
-                minHeight: coverSize,
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    current.artist,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 11 * k,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
               ),
-              onPressed: () =>
-                  ref.read(playerProvider.notifier).toggle(origin: 'miniBar'),
             ),
-          ),
-          PressableScale(
-            pressScale: 0.88,
-            child: IconButton(
-              icon: themeSlotIcon(ref, 'player.next',
-                  fallback: Icons.skip_next, size: 22 * k),
-              iconSize: 22 * k,
-              padding: EdgeInsets.zero,
-              constraints: BoxConstraints(
-                minWidth: 44 * k,
-                minHeight: coverSize,
+            PressableScale(
+              pressScale: 0.88,
+              child: IconButton(
+                icon: themeSlotIcon(
+                  ref,
+                  'player.prev',
+                  fallback: Icons.skip_previous,
+                  size: 22 * k,
+                ),
+                iconSize: 22 * k,
+                // 档位条高可低至 46：放宽默认 48 最小约束防溢出
+                padding: EdgeInsets.zero,
+                constraints: BoxConstraints(
+                  minWidth: 44 * k,
+                  minHeight: coverSize,
+                ),
+                onPressed: () => ref.read(playerProvider.notifier).previous(),
               ),
-              onPressed: () => ref.read(playerProvider.notifier).next(),
             ),
-          ),
-        ],
-      ),
+            PressableScale(
+              pressScale: 0.88,
+              child: IconButton(
+                // 播放/暂停切换：无自定义主题图走形变过渡；有自定义图
+                // 无法形变，退回缩小淡入的平滑切换
+                icon: _hasCustomPlayIcon(ref)
+                    ? AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 250),
+                        switchInCurve: Curves.easeOutBack,
+                        switchOutCurve: Curves.easeInCubic,
+                        transitionBuilder: (child, animation) => FadeTransition(
+                          opacity: animation,
+                          child: ScaleTransition(
+                            scale: animation,
+                            child: child,
+                          ),
+                        ),
+                        child: KeyedSubtree(
+                          key: ValueKey(isPlaying),
+                          child: themeSlotIcon(
+                            ref,
+                            'player.play',
+                            fallback: isPlaying
+                                ? Icons.pause
+                                : Icons.play_arrow,
+                            size: 26 * k,
+                            color: scheme.primary,
+                          ),
+                        ),
+                      )
+                    : PlayPauseMorphIcon(
+                        playing: isPlaying,
+                        size: 26 * k,
+                        color: scheme.primary,
+                      ),
+                iconSize: 26 * k,
+                padding: EdgeInsets.zero,
+                constraints: BoxConstraints(
+                  minWidth: 44 * k,
+                  minHeight: coverSize,
+                ),
+                onPressed: () =>
+                    ref.read(playerProvider.notifier).toggle(origin: 'miniBar'),
+              ),
+            ),
+            PressableScale(
+              pressScale: 0.88,
+              child: IconButton(
+                icon: themeSlotIcon(
+                  ref,
+                  'player.next',
+                  fallback: Icons.skip_next,
+                  size: 22 * k,
+                ),
+                iconSize: 22 * k,
+                padding: EdgeInsets.zero,
+                constraints: BoxConstraints(
+                  minWidth: 44 * k,
+                  minHeight: coverSize,
+                ),
+                onPressed: () => ref.read(playerProvider.notifier).next(),
+              ),
+            ),
+          ],
+        ),
       ),
     );
 
@@ -747,27 +775,33 @@ class _MiniPlayerBarState extends ConsumerState<MiniPlayerBar>
           final ro = _coverKey.currentContext?.findRenderObject();
           if (ro is RenderBox && ro.hasSize) {
             final from = ro.localToGlobal(Offset.zero) & ro.size;
-            unawaited(FlyingCover.instance.launch(
-              fromRect: from,
-              songPath: current.path,
-              networkUrl: current.coverUrl,
-              // 网盘条目无 URL 封面：预探/兜底命中的内嵌封面
-              // 本地路径作为飞行源，否则飞行副本只能用占位块
-              thumbPath: current.coverPath,
-              radius: coverSize / 2,
-              // 飞入播放页期间隐藏目的地真封面，落地才露出
-              hideTarget: true,
-              targetProvider: () =>
-                  FlyingCover.instance.outboundTargetProvider?.call() ?? from,
-            ));
+            unawaited(
+              FlyingCover.instance.launch(
+                fromRect: from,
+                songPath: current.path,
+                networkUrl: current.coverUrl,
+                // 网盘条目无 URL 封面：预探/兜底命中的内嵌封面
+                // 本地路径作为飞行源，否则飞行副本只能用占位块
+                thumbPath: current.coverPath,
+                radius: coverSize / 2,
+                // 飞入播放页期间隐藏目的地真封面，落地才露出
+                hideTarget: true,
+                targetProvider: () =>
+                    FlyingCover.instance.outboundTargetProvider?.call() ?? from,
+              ),
+            );
           }
           openPlayer();
         },
         behavior: HitTestBehavior.opaque,
         child: liquid
             ? _liquidSurface(context, content)
-            : _frostedSurface(context, content,
-                lowPerf: lowPerf, budget: budget),
+            : _frostedSurface(
+                context,
+                content,
+                lowPerf: lowPerf,
+                budget: budget,
+              ),
       ),
     );
 
@@ -783,8 +817,10 @@ class _MiniPlayerBarState extends ConsumerState<MiniPlayerBar>
       // 锁定＝固定在该方向记忆的拖放位置（无记忆则默认位）；解锁恢复
       // 可拖拽，拖放位置实时记忆并持久化
       final lockedPos = posLocked
-          ? _clampToPageGeometry(MiniBarPositionStore.get(_isLandscape) ??
-              Offset(_defaultLeft, _defaultTop))
+          ? _clampToPageGeometry(
+              MiniBarPositionStore.get(_isLandscape) ??
+                  Offset(_defaultLeft, _defaultTop),
+            )
           : Offset(_defaultLeft, _defaultTop);
       return Stack(
         children: [
@@ -941,10 +977,12 @@ class _MiniPlayerBarState extends ConsumerState<MiniPlayerBar>
       assert(() {
         _dbgSnaps++;
         if (_dbgSnaps <= 3 || _dbgSnaps % 30 == 0) {
-          AppLog.debug('glass-diag',
-              '[mini-bar-snap] strip#$_dbgSnaps clipped=$clipped dpr=$dpr '
-              'frame=${frame.image.width}x${frame.image.height} '
-              'frameRegion=${frame.region} global=$global sigma=$sigma');
+          AppLog.debug(
+            'glass-diag',
+            '[mini-bar-snap] strip#$_dbgSnaps clipped=$clipped dpr=$dpr '
+                'frame=${frame.image.width}x${frame.image.height} '
+                'frameRegion=${frame.region} global=$global sigma=$sigma',
+          );
         }
         return true;
       }());
@@ -1030,23 +1068,26 @@ class _MiniPlayerBarState extends ConsumerState<MiniPlayerBar>
     );
   }
 
-  Widget _frostedSurface(BuildContext context,
-      Widget content, {
-      bool lowPerf = false,
-      BlurBudget? budget,
-      bool forceSolid = false}) {
+  Widget _frostedSurface(
+    BuildContext context,
+    Widget content, {
+    bool lowPerf = false,
+    BlurBudget? budget,
+    bool forceSolid = false,
+  }) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final wallpaper = wallpaperGlassActive(ref);
     // 壁纸模式同步顶栏材质：不实底，恒走组件色块
     final solid =
-        !wallpaper && (forceSolid || glassShouldUseSolid(ref, lowPerf: lowPerf));
+        !wallpaper &&
+        (forceSolid || glassShouldUseSolid(ref, lowPerf: lowPerf));
     final bg = solid
         ? (isDark ? const Color(0xE62A2A2E) : const Color(0xF0FFFFFF))
         : (wallpaper
-            ? wallpaperGlassFill(context, ref)
-            : (isDark
-                ? Colors.white.withValues(alpha: 0.10)
-                : Colors.white.withValues(alpha: 0.52)));
+              ? wallpaperGlassFill(context, ref)
+              : (isDark
+                    ? Colors.white.withValues(alpha: 0.10)
+                    : Colors.white.withValues(alpha: 0.52)));
     final border = isDark
         ? Colors.white.withValues(alpha: 0.12)
         : Colors.white.withValues(alpha: 0.40);
@@ -1058,16 +1099,20 @@ class _MiniPlayerBarState extends ConsumerState<MiniPlayerBar>
             'mini.bar',
             (budget == null || solid || wallpaper)
                 ? bg
-                : surfaceFillWithBudget(bg, budget));
+                : surfaceFillWithBudget(bg, budget),
+          );
     final navFloating =
-        (ref.watch(settingsProvider.select(
-                (s) => s.valueOrNull?.floatingNavBar)) ??
+        (ref.watch(
+              settingsProvider.select((s) => s.valueOrNull?.floatingNavBar),
+            ) ??
             false) ||
-            (ref.watch(settingsProvider.select(
-                    (s) => s.valueOrNull?.floatingSearchBar)) ??
-                false);
-    final sigma =
-        navFloating ? frostedBlurSigma(ref) : navSurfaceBlurSigma(ref);
+        (ref.watch(
+              settingsProvider.select((s) => s.valueOrNull?.floatingSearchBar),
+            ) ??
+            false);
+    final sigma = navFloating
+        ? frostedBlurSigma(ref)
+        : navSurfaceBlurSigma(ref);
     final surface = Container(
       height: _barH,
       decoration: BoxDecoration(
@@ -1124,34 +1169,34 @@ class _RotatingDisc extends ConsumerWidget {
 
     return RepaintBoundary(
       child: SizedBox(
-      width: size,
-      height: size,
-      child: CustomPaint(
-        painter: _RingPainter(
-          progress: progress,
-          color: Theme.of(context).colorScheme.primary,
-          stroke: inset,
-        ),
-        child: Padding(
-          padding: EdgeInsets.all(inset),
-          child: ClipOval(
-            // RenderObject 级旋转：每帧只更新 transform 矩阵，不重建
-            // CoverImage 子树（AnimatedBuilder 每帧重建会让 CachedNetworkImage
-            // 等 image 组件跟着跑 build，低端机 UI 线程吃紧导致旋转掉帧）
-            child: RotationTransition(
-              turns: spin,
-              child: CoverImage(
-                songPath: current.path,
-                networkUrl: current.coverUrl,
-                width: size - inset * 2,
-                height: size - inset * 2,
-                radius: 0,
-                icon: Icons.music_note,
+        width: size,
+        height: size,
+        child: CustomPaint(
+          painter: _RingPainter(
+            progress: progress,
+            color: Theme.of(context).colorScheme.primary,
+            stroke: inset,
+          ),
+          child: Padding(
+            padding: EdgeInsets.all(inset),
+            child: ClipOval(
+              // RenderObject 级旋转：每帧只更新 transform 矩阵，不重建
+              // CoverImage 子树（AnimatedBuilder 每帧重建会让 CachedNetworkImage
+              // 等 image 组件跟着跑 build，低端机 UI 线程吃紧导致旋转掉帧）
+              child: RotationTransition(
+                turns: spin,
+                child: CoverImage(
+                  songPath: current.path,
+                  networkUrl: current.coverUrl,
+                  width: size - inset * 2,
+                  height: size - inset * 2,
+                  radius: 0,
+                  icon: Icons.music_note,
+                ),
               ),
             ),
           ),
         ),
-      ),
       ),
     );
   }

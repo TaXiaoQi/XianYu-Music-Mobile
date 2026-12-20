@@ -19,7 +19,10 @@ void main() {
     });
 
     test('普通文件路径不误判为 SAF', () {
-      expect(SafChannel.splitSafPath('/storage/emulated/0/Music/a.flac'), isNull);
+      expect(
+        SafChannel.splitSafPath('/storage/emulated/0/Music/a.flac'),
+        isNull,
+      );
       expect(SafChannel.splitSafPath(''), isNull);
       expect(SafChannel.isSafPath('/storage/emulated/0/Music/a.flac'), isFalse);
     });

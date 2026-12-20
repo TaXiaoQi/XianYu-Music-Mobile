@@ -38,7 +38,6 @@ import '../../src/widgets/press_scale.dart';
 import '../../src/widgets/glass_dialog_shell.dart';
 import '../../src/i18n/i18n.dart';
 
-
 part 'playlist_import_page.backup.dart';
 part 'playlist_import_page.local.dart';
 part 'playlist_import_page.cloud.dart';
@@ -104,9 +103,7 @@ class _ImportDialogState extends ConsumerState<_ImportDialog>
         Tab(
           child: Text(
             tr('云端导入'),
-            style: TextStyle(
-              color: hasPlugin ? null : scheme.outline,
-            ),
+            style: TextStyle(color: hasPlugin ? null : scheme.outline),
           ),
         ),
       ],

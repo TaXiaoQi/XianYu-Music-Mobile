@@ -37,28 +37,29 @@ void main() {
       expect(aliases, isNotEmpty);
       expect(pluginQualityAliasesFallback.length, aliases.length);
       for (final pair in aliases) {
-        expect(pluginQualityAliasesFallback[pair[0]], pair[1],
-            reason: 'alias ${pair[0]}');
+        expect(
+          pluginQualityAliasesFallback[pair[0]],
+          pair[1],
+          reason: 'alias ${pair[0]}',
+        );
       }
     });
 
     test('MF 档位顺序一致', () {
-      expect(
-        pluginQualityAliasesFallback.length,
-        greaterThan(0),
-      );
+      expect(pluginQualityAliasesFallback.length, greaterThan(0));
       final mfOrder = (quality['mf_quality_order'] as List).cast<String>();
-      expect(
-        mfOrder,
-        ['low', 'standard', 'high', 'super'],
-      );
+      expect(mfOrder, ['low', 'standard', 'high', 'super']);
     });
 
     test('Baka legacy 降级映射一致', () {
-      for (final pair in (quality['baka_legacy'] as List)
-          .map((e) => (e as List).cast<String>())) {
-        expect(pluginQualityBakaLegacy[pair[0]], pair[1],
-            reason: 'legacy ${pair[0]}');
+      for (final pair in (quality['baka_legacy'] as List).map(
+        (e) => (e as List).cast<String>(),
+      )) {
+        expect(
+          pluginQualityBakaLegacy[pair[0]],
+          pair[1],
+          reason: 'legacy ${pair[0]}',
+        );
       }
     });
   });
@@ -70,8 +71,11 @@ void main() {
         final b = v['b'] as String;
         final expected = v['expected'] as String;
         final got = compareVersionsFallbackForTest(a, b);
-        final want =
-            expected == 'less' ? -1 : expected == 'greater' ? 1 : 0;
+        final want = expected == 'less'
+            ? -1
+            : expected == 'greater'
+            ? 1
+            : 0;
         expect(got, want, reason: '$a vs $b');
       }
     });
@@ -106,8 +110,9 @@ void main() {
       for (final v in failurePolicy['ttl_vectors'] as List) {
         if ((v as Map)['class'] != 'auth') continue;
         expect(
-          pluginFailureAuthBanTtlFor(v['consecutive_failures'] as int)
-              .inSeconds,
+          pluginFailureAuthBanTtlFor(
+            v['consecutive_failures'] as int,
+          ).inSeconds,
           v['expected'],
           reason: 'streak=${v['consecutive_failures']}',
         );

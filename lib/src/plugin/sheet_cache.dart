@@ -53,8 +53,7 @@ class SheetCache {
       if (list is! List || list.isEmpty) return null;
       return list
           .whereType<Map>()
-          .map((e) =>
-              PluginSearchResult.fromJson(e.cast<String, dynamic>()))
+          .map((e) => PluginSearchResult.fromJson(e.cast<String, dynamic>()))
           .toList();
     } catch (e) {
       AppLog.warn('plugin', '[sheetCache] load $key failed: $e');
@@ -62,8 +61,7 @@ class SheetCache {
     }
   }
 
-  static Future<void> save(
-      String key, List<PluginSearchResult> songs) async {
+  static Future<void> save(String key, List<PluginSearchResult> songs) async {
     if (key.isEmpty || songs.isEmpty) return;
     try {
       final dir = await _dir();
@@ -89,7 +87,9 @@ class SheetCache {
     try {
       final dir = await _dir();
       final file = _fileFor(
-          dir, keyFor(pluginId: pluginId, title: title, raw: raw));
+        dir,
+        keyFor(pluginId: pluginId, title: title, raw: raw),
+      );
       if (file != null && file.existsSync()) await file.delete();
     } catch (e) {
       AppLog.warn('plugin', '[sheetCache] delete failed: $e');

@@ -167,7 +167,8 @@ class _OnlineCoverState extends State<OnlineCover> {
     );
   }
 
-  Widget _clip(Widget child) => ClipSquircle(radius: widget.radius, child: child);
+  Widget _clip(Widget child) =>
+      ClipSquircle(radius: widget.radius, child: child);
 
   Widget _placeholder(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;

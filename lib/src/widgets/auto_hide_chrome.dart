@@ -25,9 +25,7 @@ class AutoHideChrome extends StatelessWidget {
           duration: const Duration(milliseconds: 220),
           curve: Curves.easeOut,
           opacity: visible ? 1 : 0,
-          child: visible
-              ? child
-              : const SizedBox(width: double.infinity),
+          child: visible ? child : const SizedBox(width: double.infinity),
         ),
       ),
     );

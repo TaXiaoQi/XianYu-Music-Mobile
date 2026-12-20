@@ -26,11 +26,11 @@ class GuardMeta {
   GuardMeta(this.id, this.name, this.format, this.version);
 
   factory GuardMeta.fromJson(Map<String, dynamic> j) => GuardMeta(
-        j['id'] as String,
-        j['name'] as String,
-        j['format'] as String,
-        j['version'] as String,
-      );
+    j['id'] as String,
+    j['name'] as String,
+    j['format'] as String,
+    j['version'] as String,
+  );
 }
 
 // —— installFromScript 同名护栏本地镜像（改这里须同步 Core update_guard.rs） ——
@@ -55,7 +55,8 @@ String guardDecision(GuardMeta? old, GuardMeta neu, bool skipVersionCheck) {
 // —— stripInvisibleChars + trim 同名判定本地镜像（对齐
 //    lib/src/plugin/plugin_provider.dart _invisibleChars） ——
 final RegExp _invisibleChars = RegExp(
-    '[\u200b-\u200f\u202a-\u202e\u2060\u2066-\u2069\ufeff\u00ad\u3164]');
+  '[\u200b-\u200f\u202a-\u202e\u2060\u2066-\u2069\ufeff\u00ad\u3164]',
+);
 
 bool namesakeMatchForTest(String stored, String incoming) {
   String norm(String s) => s.replaceAll(_invisibleChars, '').trim();
@@ -68,20 +69,31 @@ void main() {
       for (final v in fixture['vectors'] as List) {
         final old = v['old'] == null
             ? null
-            : GuardMeta.fromJson(Map<String, dynamic>.from(v['old'] as Map<String, dynamic>));
-        final neu =
-            GuardMeta.fromJson(Map<String, dynamic>.from(v['new'] as Map<String, dynamic>));
-        expect(guardDecision(old, neu, v['skip_version_check'] as bool),
-            v['expected'] as String,
-            reason: '${old?.id ?? 'null'} → ${neu.id} skip=${v['skip_version_check']}');
+            : GuardMeta.fromJson(
+                Map<String, dynamic>.from(v['old'] as Map<String, dynamic>),
+              );
+        final neu = GuardMeta.fromJson(
+          Map<String, dynamic>.from(v['new'] as Map<String, dynamic>),
+        );
+        expect(
+          guardDecision(old, neu, v['skip_version_check'] as bool),
+          v['expected'] as String,
+          reason:
+              '${old?.id ?? 'null'} → ${neu.id} skip=${v['skip_version_check']}',
+        );
       }
     });
 
     test('同名判定向量：stripInvisibleChars+trim 归一', () {
       for (final v in fixture['namesake_vectors'] as List) {
-        expect(namesakeMatchForTest(v['stored_name'] as String, v['incoming_name'] as String),
-            v['expected'] as bool,
-            reason: 'stored=${v['stored_name']} incoming=${v['incoming_name']}');
+        expect(
+          namesakeMatchForTest(
+            v['stored_name'] as String,
+            v['incoming_name'] as String,
+          ),
+          v['expected'] as bool,
+          reason: 'stored=${v['stored_name']} incoming=${v['incoming_name']}',
+        );
       }
     });
   });

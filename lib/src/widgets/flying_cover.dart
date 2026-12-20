@@ -185,10 +185,12 @@ Future<bool> launchFlyCover(
       }
       node.visitChildren(walk);
     }
+
     walk(box);
 
     final topLeft = box.localToGlobal(Offset.zero);
-    fromRect = coverRect ??
+    fromRect =
+        coverRect ??
         Rect.fromLTWH(
           topLeft.dx + horizontalPad,
           topLeft.dy +
@@ -405,8 +407,9 @@ class _FlyingCoverOverlayState extends State<_FlyingCoverOverlay>
     if (_fading || !mounted) return;
     _fading = true;
     // 整块矩形嵌入段放缓到 300ms，与真封面淡入同步（easeOut 前快后缓）
-    _fadeCtrl.duration =
-        _effectiveRectMorph ? const Duration(milliseconds: 300) : _fadeDuration;
+    _fadeCtrl.duration = _effectiveRectMorph
+        ? const Duration(milliseconds: 300)
+        : _fadeDuration;
     _fadeCtrl.forward().whenComplete(widget.onDone);
   }
 
@@ -436,9 +439,11 @@ class _FlyingCoverOverlayState extends State<_FlyingCoverOverlay>
                 _p0 * (u * u) + ctrl * (2 * u * t) + toCenter * (t * t);
             // 宽高独立插值：方形源到整块矩形目标（沉浸式背景）全程
             // 形变贴合，t=1 时副本与真封面同位同形，落地纯淡出嵌入
-            final w = widget.fromRect.width +
+            final w =
+                widget.fromRect.width +
                 (toRect.width - widget.fromRect.width) * t;
-            final h = widget.fromRect.height +
+            final h =
+                widget.fromRect.height +
                 (toRect.height - widget.fromRect.height) * t;
             final topLeft = center - Offset(w / 2, h / 2);
 
@@ -465,8 +470,9 @@ class _FlyingCoverOverlayState extends State<_FlyingCoverOverlay>
                     boxShadow: shadowAlpha > 0.005
                         ? [
                             BoxShadow(
-                              color:
-                                  Colors.black.withValues(alpha: shadowAlpha),
+                              color: Colors.black.withValues(
+                                alpha: shadowAlpha,
+                              ),
                               blurRadius: 20,
                               offset: const Offset(0, 6),
                             ),

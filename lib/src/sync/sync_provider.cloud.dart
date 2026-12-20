@@ -78,8 +78,10 @@ class CloudCredsSyncService {
         );
         return;
       }
-      final r = await CloudCredentialsStore.instance
-          .importFromSync(sealed, _ciyuanxiId);
+      final r = await CloudCredentialsStore.instance.importFromSync(
+        sealed,
+        _ciyuanxiId,
+      );
       _lens.item = _lens.item.copyWith(
         syncing: false,
         lastSummary: r.applied
@@ -95,9 +97,6 @@ class CloudCredsSyncService {
   }
 
   void _fail(String err) {
-    _lens.item = _lens.item.copyWith(
-      syncing: false,
-      errors: [err],
-    );
+    _lens.item = _lens.item.copyWith(syncing: false, errors: [err]);
   }
 }

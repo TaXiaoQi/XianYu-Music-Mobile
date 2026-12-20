@@ -8,19 +8,19 @@ import 'package:xianyu_music_mobile/src/plugin/plugin_models.dart';
 // 回归：酷狗歌单导入的歌曲播放报「无支持的音乐平台」——
 // toQueueItem 此前不写 songJson 顶层 source，LX 聚合源取链依赖平台键
 PluginSource _lxSource({List<String> sources = const []}) => PluginSource(
-      id: 'pid-lx',
-      name: 'Hei Music聚合源',
-      format: PluginFormat.lx,
-      importedAt: 1,
-      sources: sources,
-    );
+  id: 'pid-lx',
+  name: 'Hei Music聚合源',
+  format: PluginFormat.lx,
+  importedAt: 1,
+  sources: sources,
+);
 
 PluginSource _mfSource() => PluginSource(
-      id: 'pid-mf',
-      name: '某MF插件',
-      format: PluginFormat.musicfree,
-      importedAt: 1,
-    );
+  id: 'pid-mf',
+  name: '某MF插件',
+  format: PluginFormat.musicfree,
+  importedAt: 1,
+);
 
 PluginSearchResult _track({String? platform, String? source}) =>
     PluginSearchResult(

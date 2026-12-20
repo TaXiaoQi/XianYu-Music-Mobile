@@ -18,8 +18,11 @@ Widget _host(int index, {bool enabled = true, bool suppress = false}) =>
       ),
     );
 
-Future<void> _switch(WidgetTester tester, int target,
-    {bool suppress = false}) async {
+Future<void> _switch(
+  WidgetTester tester,
+  int target, {
+  bool suppress = false,
+}) async {
   await tester.pumpWidget(_host(target, suppress: suppress));
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 300));
@@ -27,10 +30,9 @@ Future<void> _switch(WidgetTester tester, int target,
 }
 
 double _opacityOf(WidgetTester tester, String text) {
-  final opacity = tester
-      .widget<Opacity>(find
-          .ancestor(of: find.text(text), matching: find.byType(Opacity))
-          .first);
+  final opacity = tester.widget<Opacity>(
+    find.ancestor(of: find.text(text), matching: find.byType(Opacity)).first,
+  );
   return opacity.opacity;
 }
 
@@ -42,8 +44,11 @@ void main() {
     await _switch(tester, 1);
 
     expect(find.text('PROFILE'), findsOneWidget);
-    expect(_opacityOf(tester, 'PROFILE'), 1.0,
-        reason: 'out-in 结束后透明度应归位 1.0，否则页面停留在半透明');
+    expect(
+      _opacityOf(tester, 'PROFILE'),
+      1.0,
+      reason: 'out-in 结束后透明度应归位 1.0，否则页面停留在半透明',
+    );
   });
 
   testWidgets('横屏 out-in：连续 首页→我的→首页→我的 不卡死', (tester) async {
@@ -58,8 +63,7 @@ void main() {
 
     await _switch(tester, 1);
     expect(find.text('PROFILE'), findsOneWidget);
-    expect(_opacityOf(tester, 'PROFILE'), 1.0,
-        reason: '第三次切到我的页应正常且透明度归位');
+    expect(_opacityOf(tester, 'PROFILE'), 1.0, reason: '第三次切到我的页应正常且透明度归位');
   });
 
   testWidgets('硬切（enabled=false）：跳页正常且无残留透明度', (tester) async {

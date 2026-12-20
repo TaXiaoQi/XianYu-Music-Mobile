@@ -26,10 +26,10 @@ import 'song_delete_channel.dart';
 enum SongRemovalMode { hideOnly, moveToTrash, deleteFile }
 
 String _wireMode(SongRemovalMode mode) => switch (mode) {
-      SongRemovalMode.hideOnly => 'hide_only',
-      SongRemovalMode.moveToTrash => 'move_to_trash',
-      SongRemovalMode.deleteFile => 'delete_file',
-    };
+  SongRemovalMode.hideOnly => 'hide_only',
+  SongRemovalMode.moveToTrash => 'move_to_trash',
+  SongRemovalMode.deleteFile => 'delete_file',
+};
 
 /// 回收站条目（对应核心 `TrashEntry`）
 class TrashEntry {
@@ -48,14 +48,14 @@ class TrashEntry {
   final DateTime trashedAt;
 
   factory TrashEntry.fromJson(Map<String, dynamic> j) => TrashEntry(
-        slot: j['slot'] as String? ?? '',
-        sourcePath: j['source_path'] as String? ?? '',
-        name: j['name'] as String? ?? '',
-        size: (j['size'] as num?)?.toInt() ?? 0,
-        trashedAt: DateTime.fromMillisecondsSinceEpoch(
-          (j['trashed_at_ms'] as num?)?.toInt() ?? 0,
-        ),
-      );
+    slot: j['slot'] as String? ?? '',
+    sourcePath: j['source_path'] as String? ?? '',
+    name: j['name'] as String? ?? '',
+    size: (j['size'] as num?)?.toInt() ?? 0,
+    trashedAt: DateTime.fromMillisecondsSinceEpoch(
+      (j['trashed_at_ms'] as num?)?.toInt() ?? 0,
+    ),
+  );
 }
 
 /// 回收站根目录：`{docs}/trash`（由端侧决定，核心不猜路径）
@@ -145,9 +145,14 @@ class SongRemovalService {
 
       case SongRemovalMode.moveToTrash:
         if (realPaths.isNotEmpty) {
-          final report = jsonDecode(
-            await removalMoveToTrash(trashRoot: trashRoot, paths: realPaths),
-          ) as Map<String, dynamic>;
+          final report =
+              jsonDecode(
+                    await removalMoveToTrash(
+                      trashRoot: trashRoot,
+                      paths: realPaths,
+                    ),
+                  )
+                  as Map<String, dynamic>;
           for (final o in (report['outcomes'] as List)) {
             final item = o as Map<String, dynamic>;
             final path = item['path'] as String;
@@ -182,7 +187,8 @@ class SongRemovalService {
         for (final path in safPaths) {
           final split = SafChannel.splitSafPath(path);
           final ok =
-              split != null && await SafChannel.deleteTreeDoc(split.$1, split.$2);
+              split != null &&
+              await SafChannel.deleteTreeDoc(split.$1, split.$2);
           if (ok) {
             removed.add(path);
           } else {
@@ -192,7 +198,7 @@ class SongRemovalService {
         if (realPaths.isNotEmpty) {
           final canDirect =
               await SongDeleteChannel.canDeleteDirect() ||
-                  !SongDeleteChannel.isSupported;
+              !SongDeleteChannel.isSupported;
           if (!canDirect) {
             // Android 11+ 共享存储：先走系统确认框，允许后文件由系统删除
             final allowed = await SongDeleteChannel.requestDelete(realPaths);
@@ -201,9 +207,9 @@ class SongRemovalService {
             }
           }
           // 核心删一次：已被系统删掉的文件按 NotFound 视作已删
-          final report = jsonDecode(
-            await removalDeleteFiles(paths: realPaths),
-          ) as Map<String, dynamic>;
+          final report =
+              jsonDecode(await removalDeleteFiles(paths: realPaths))
+                  as Map<String, dynamic>;
           for (final o in (report['outcomes'] as List)) {
             final item = o as Map<String, dynamic>;
             if (item['ok'] == true) {
@@ -303,7 +309,5 @@ final hiddenSongsProvider = FutureProvider<List<Song>>((ref) async {
   final dbPath = await ref.read(dbPathProvider.future);
   final json = await listHiddenLibrarySongs(dbPath: dbPath);
   final list = jsonDecode(json) as List;
-  return list
-      .map((e) => Song.fromJson(e as Map<String, dynamic>))
-      .toList();
+  return list.map((e) => Song.fromJson(e as Map<String, dynamic>)).toList();
 });

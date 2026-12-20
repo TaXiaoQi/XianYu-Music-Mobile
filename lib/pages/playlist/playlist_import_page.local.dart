@@ -60,8 +60,9 @@ class _LocalFolderTabState extends ConsumerState<_LocalFolderTab> {
     if (PlatformCaps.isOhos) {
       final uri = await OhosFolderChannel.pickFolder();
       if (uri == null || uri.isEmpty || !mounted) return;
-      final segs =
-          Uri.parse(uri).pathSegments.where((s) => s.isNotEmpty).toList();
+      final segs = Uri.parse(
+        uri,
+      ).pathSegments.where((s) => s.isNotEmpty).toList();
       final name = segs.isNotEmpty ? segs.last : uri;
       setState(() {
         _treeUri = uri;
@@ -122,10 +123,10 @@ class _LocalFolderTabState extends ConsumerState<_LocalFolderTab> {
       );
     }
     if (provider == null || !mounted) return;
-    final picked =
-        await context.push<({String accountId, List<(String, String)> folders})>(
-      '/cloud/folder-picker/${provider.id}?pick=1',
-    );
+    final picked = await context
+        .push<({String accountId, List<(String, String)> folders})>(
+          '/cloud/folder-picker/${provider.id}?pick=1',
+        );
     if (picked == null || picked.folders.isEmpty || !mounted) return;
     setState(() {
       _cloudProvider = provider;
@@ -242,8 +243,10 @@ class _LocalFolderTabState extends ConsumerState<_LocalFolderTab> {
   /// 与曲库导入同一物化模型：授权不持久化，歌单引用沙盒副本，重启可用；
   /// 目录不在曲库扫描根下，符合「不会加入本地库扫描目录」的说明。
   Future<List<ImportedSong>?> _collectSongsOhos(String folderUri) async {
-    final files =
-        await OhosFolderChannel.listAudioFiles(folderUri, _audioExtensions);
+    final files = await OhosFolderChannel.listAudioFiles(
+      folderUri,
+      _audioExtensions,
+    );
     if (files.isEmpty) {
       if (!mounted) return null;
       _finish(false, tr('所选文件夹中没有支持的音乐文件'));
@@ -253,8 +256,7 @@ class _LocalFolderTabState extends ConsumerState<_LocalFolderTab> {
     setState(() => _total = files.length);
 
     final docs = await getApplicationDocumentsDirectory();
-    final segs =
-        Uri.parse(folderUri).pathSegments.where((s) => s.isNotEmpty);
+    final segs = Uri.parse(folderUri).pathSegments.where((s) => s.isNotEmpty);
     final folderName = segs.isEmpty ? 'imported' : segs.last;
     final destDir = Directory(p.join(docs.path, 'PlaylistImports', folderName));
     await destDir.create(recursive: true);
@@ -267,15 +269,11 @@ class _LocalFolderTabState extends ConsumerState<_LocalFolderTab> {
     final songs = <ImportedSong>[];
     final cacheRoot = await ref.read(coverCacheRootProvider.future);
     for (final f in files) {
-      final file = File(p.join(
-        destDir.path,
-        f.rel.replaceFirst(RegExp(r'^/+'), ''),
-      ));
+      final file = File(
+        p.join(destDir.path, f.rel.replaceFirst(RegExp(r'^/+'), '')),
+      );
       if (!file.existsSync()) continue;
-      final ext = p
-          .extension(f.name)
-          .replaceFirst('.', '')
-          .toLowerCase();
+      final ext = p.extension(f.name).replaceFirst('.', '').toLowerCase();
       try {
         final songJson = await parseAudioFromPathAndroid(
           filePath: file.path,
@@ -293,10 +291,7 @@ class _LocalFolderTabState extends ConsumerState<_LocalFolderTab> {
               artist: parsed['artist'] as String? ?? '',
               album: parsed['album'] as String? ?? '',
               duration: (parsed['duration'] as num?)?.toInt() ?? 0,
-              coverThumbPath: await _extractCoverFromPath(
-                file.path,
-                cacheRoot,
-              ),
+              coverThumbPath: await _extractCoverFromPath(file.path, cacheRoot),
               localPath: file.path,
               path: file.path,
             ),
@@ -313,7 +308,11 @@ class _LocalFolderTabState extends ConsumerState<_LocalFolderTab> {
   /// fd 打开期间提取内嵌封面缩略图：缓存别名按 source path（SAF content
   /// URI / 沙盒真实路径）哈希，展示时 `get_song_cover_thumbnail` 同键命中。
   /// 失败（无内嵌图等）返回 null，歌曲照常入库。
-  Future<String?> _extractCoverFromFd(String path, int fd, String cacheRoot) async {
+  Future<String?> _extractCoverFromFd(
+    String path,
+    int fd,
+    String cacheRoot,
+  ) async {
     try {
       final p = await extractSongCoverThumbnailFromFd(
         cacheRoot: cacheRoot,
@@ -328,7 +327,10 @@ class _LocalFolderTabState extends ConsumerState<_LocalFolderTab> {
   }
 
   /// 从已物化的真实文件路径提取内嵌封面缩略图（鸿蒙导入用），失败返回 null。
-  Future<String?> _extractCoverFromPath(String realPath, String cacheRoot) async {
+  Future<String?> _extractCoverFromPath(
+    String realPath,
+    String cacheRoot,
+  ) async {
     try {
       final p = await extractSongCoverThumbnailFromPath(
         cacheRoot: cacheRoot,
@@ -474,60 +476,60 @@ class _LocalFolderTabState extends ConsumerState<_LocalFolderTab> {
             onTap: _importing ? null : _pickFolder,
             borderRadius: BorderRadius.circular(16),
             child: Container(
-            height: 92,
-            decoration: BoxDecoration(
-              color: appCardFill(context, ref),
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(
-                color: _treeUri != null
-                    ? scheme.primary.withValues(alpha: 0.5)
-                    : scheme.outlineVariant.withValues(alpha: 0.5),
+              height: 92,
+              decoration: BoxDecoration(
+                color: appCardFill(context, ref),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(
+                  color: _treeUri != null
+                      ? scheme.primary.withValues(alpha: 0.5)
+                      : scheme.outlineVariant.withValues(alpha: 0.5),
+                ),
               ),
-            ),
-            alignment: Alignment.center,
-            child: _treeUri == null
-                ? Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.folder_open_outlined,
-                        size: 30,
-                        color: scheme.outline,
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        tr('点击选择包含音乐的文件夹'),
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          color: scheme.onSurfaceVariant,
+              alignment: Alignment.center,
+              child: _treeUri == null
+                  ? Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.folder_open_outlined,
+                          size: 30,
+                          color: scheme.outline,
                         ),
-                      ),
-                    ],
-                  )
-                : Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.folder_rounded,
-                        size: 30,
-                        color: scheme.primary,
-                      ),
-                      const SizedBox(height: 6),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        child: Text(
-                          _folderName,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
+                        const SizedBox(height: 6),
+                        Text(
+                          tr('点击选择包含音乐的文件夹'),
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            color: scheme.onSurfaceVariant,
                           ),
                         ),
-                      ),
-                    ],
-                  ),
-          ),
+                      ],
+                    )
+                  : Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.folder_rounded,
+                          size: 30,
+                          color: scheme.primary,
+                        ),
+                        const SizedBox(height: 6),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          child: Text(
+                            _folderName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+            ),
           ),
         ),
         if (boundProviders.isNotEmpty) ...[
@@ -609,8 +611,8 @@ class _LocalFolderTabState extends ConsumerState<_LocalFolderTab> {
             _total > 0
                 ? '正在解析 $_parsed / $_total …'
                 : _isCloudImport
-                    ? tr('正在读取网盘文件夹…')
-                    : tr('正在读取文件夹…'),
+                ? tr('正在读取网盘文件夹…')
+                : tr('正在读取文件夹…'),
             style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
           ),
         ],
@@ -618,10 +620,9 @@ class _LocalFolderTabState extends ConsumerState<_LocalFolderTab> {
         PressableScale(
           pressScale: 0.92,
           child: FilledButton.icon(
-            onPressed:
-                (_importing || (_treeUri == null && !_isCloudImport))
-                    ? null
-                    : _import,
+            onPressed: (_importing || (_treeUri == null && !_isCloudImport))
+                ? null
+                : _import,
             icon: _importing
                 ? const SizedBox(
                     width: 16,

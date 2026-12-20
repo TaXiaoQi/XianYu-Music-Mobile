@@ -62,7 +62,10 @@ class _WallpaperBrowseTabState extends ConsumerState<_WallpaperBrowseTab>
             const SizedBox(height: 12),
             PressableScale(
               pressScale: 0.92,
-              child: FilledButton.tonal(onPressed: _load, child: Text(tr('重试'))),
+              child: FilledButton.tonal(
+                onPressed: _load,
+                child: Text(tr('重试')),
+              ),
             ),
           ],
         ),
@@ -115,136 +118,136 @@ class _WallpaperCard extends ConsumerWidget {
     final uploader = (wallpaper['uploaderNickname'] as String?) ?? '';
     return PressableScale(
       child: Material(
-      clipBehavior: Clip.antiAlias,
-      color: appCardFill(context, ref),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-      child: InkWell(
-        onTap: () => _openPreview(context),
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            if (thumb.isNotEmpty)
-              CachedNetworkImage(
-                imageUrl: thumb,
-                fit: BoxFit.cover,
-                placeholder: (_, _) => Center(
-                  child: SizedBox(
-                    width: 22,
-                    height: 22,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: scheme.primary.withValues(alpha: 0.5),
+        clipBehavior: Clip.antiAlias,
+        color: appCardFill(context, ref),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        child: InkWell(
+          onTap: () => _openPreview(context),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              if (thumb.isNotEmpty)
+                CachedNetworkImage(
+                  imageUrl: thumb,
+                  fit: BoxFit.cover,
+                  placeholder: (_, _) => Center(
+                    child: SizedBox(
+                      width: 22,
+                      height: 22,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: scheme.primary.withValues(alpha: 0.5),
+                      ),
+                    ),
+                  ),
+                  errorWidget: (_, _, _) => Icon(
+                    Icons.image_not_supported_outlined,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                )
+              else
+                Center(
+                  child: Icon(
+                    Icons.image_outlined,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              if (statusBadge != null)
+                Positioned(
+                  top: 6,
+                  right: 6,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.55),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      statusBadge!,
+                      style: const TextStyle(color: Colors.white, fontSize: 11),
                     ),
                   ),
                 ),
-                errorWidget: (_, _, _) => Icon(
-                  Icons.image_not_supported_outlined,
-                  color: scheme.onSurfaceVariant,
+              if (_isVideo)
+                Positioned(
+                  top: 6,
+                  left: 6,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.55),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.play_circle_outline,
+                          size: 13,
+                          color: Colors.white,
+                        ),
+                        SizedBox(width: 2),
+                        Text(
+                          '视频',
+                          style: TextStyle(color: Colors.white, fontSize: 11),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
-              )
-            else
-              Center(
-                child: Icon(
-                  Icons.image_outlined,
-                  color: scheme.onSurfaceVariant,
-                ),
-              ),
-            if (statusBadge != null)
               Positioned(
-                top: 6,
-                right: 6,
+                left: 0,
+                right: 0,
+                bottom: 0,
                 child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 3,
-                  ),
+                  padding: const EdgeInsets.fromLTRB(10, 28, 10, 10),
                   decoration: BoxDecoration(
-                    color: Colors.black.withValues(alpha: 0.55),
-                    borderRadius: BorderRadius.circular(999),
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        Colors.transparent,
+                        Colors.black.withValues(alpha: 0.6),
+                      ],
+                    ),
                   ),
-                  child: Text(
-                    statusBadge!,
-                    style: const TextStyle(color: Colors.white, fontSize: 11),
-                  ),
-                ),
-              ),
-            if (_isVideo)
-              Positioned(
-                top: 6,
-                left: 6,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 3,
-                  ),
-                  decoration: BoxDecoration(
-                    color: Colors.black.withValues(alpha: 0.55),
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  child: const Row(
+                  child: Column(
                     mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Icon(
-                        Icons.play_circle_outline,
-                        size: 13,
-                        color: Colors.white,
-                      ),
-                      SizedBox(width: 2),
                       Text(
-                        '视频',
-                        style: TextStyle(color: Colors.white, fontSize: 11),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: Container(
-                padding: const EdgeInsets.fromLTRB(10, 28, 10, 10),
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      Colors.transparent,
-                      Colors.black.withValues(alpha: 0.6),
-                    ],
-                  ),
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.white,
-                      ),
-                    ),
-                    if (uploader.isNotEmpty)
-                      Text(
-                        uploader,
+                        title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
-                          fontSize: 11,
-                          color: Colors.white70,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.white,
                         ),
                       ),
-                  ],
+                      if (uploader.isNotEmpty)
+                        Text(
+                          uploader,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 11,
+                            color: Colors.white70,
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
-      ),
       ),
     );
   }
@@ -345,7 +348,10 @@ class _WallpaperPreviewPageState extends ConsumerState<_WallpaperPreviewPage> {
 
   /// 确保主文件在本地。preferVideo=true 时拉取视频文件（用于静帧模式补齐动态层）；
   /// silent=true 时不更新下载记录/预览（供编辑器补拉副文件使用）。
-  Future<String> _ensureLocal({bool preferVideo = false, bool silent = false}) async {
+  Future<String> _ensureLocal({
+    bool preferVideo = false,
+    bool silent = false,
+  }) async {
     if (!preferVideo && _hasLocal) return _localPath!;
     final isVideo = preferVideo || _isVideo;
     final url = isVideo
@@ -493,11 +499,15 @@ class _WallpaperPreviewPageState extends ConsumerState<_WallpaperPreviewPage> {
         final s = _fileSize(f);
         try {
           await f.delete();
-        } catch (e) { AppLog.debug('wallpaper', '删除缓存文件失败: $e'); }
+        } catch (e) {
+          AppLog.debug('wallpaper', '删除缓存文件失败: $e');
+        }
         total -= s;
         if (total <= _cacheLimitBytes) break;
       }
-    } catch (e) { AppLog.debug('wallpaper', '清理壁纸缓存失败: $e'); }
+    } catch (e) {
+      AppLog.debug('wallpaper', '清理壁纸缓存失败: $e');
+    }
   }
 
   static int _fileSize(File f) {
@@ -637,7 +647,9 @@ class _WallpaperPreviewPageState extends ConsumerState<_WallpaperPreviewPage> {
         'xianyu_downloaded_wallpapers_v1',
         jsonEncode(list),
       );
-    } catch (e) { AppLog.warn('wallpaper', '记录下载壁纸失败: $e'); }
+    } catch (e) {
+      AppLog.warn('wallpaper', '记录下载壁纸失败: $e');
+    }
   }
 
   Widget _spinner({double size = 16}) => SizedBox(

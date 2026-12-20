@@ -33,7 +33,8 @@ Widget glassBandWrap(
   final isDark = Theme.of(context).brightness == Brightness.dark;
   final wallpaper = wallpaperGlassActive(ref);
   final frostedOn = ref.watch(
-      settingsProvider.select((s) => s.valueOrNull?.frostedGlass ?? false));
+    settingsProvider.select((s) => s.valueOrNull?.frostedGlass ?? false),
+  );
   final solid = !wallpaper && !frostedOn;
   final sigma = navSurfaceBlurSigma(ref);
   // 壁纸模式组件色块:跟随设置的组件色块强度(widgetAlpha)与文字模式
@@ -41,12 +42,11 @@ Widget glassBandWrap(
   final fill = solid
       ? (isDark ? const Color(0xFF222222) : const Color(0xFFF4F4F6))
       : wallpaper
-          ? wallpaperGlassFill(context, ref)
-          : (isDark
-              ? Colors.white.withValues(alpha: 0.20)
-              : Colors.white.withValues(alpha: 0.52));
-  final glassFill =
-      themeSlot == null ? fill : themeTint(ref, themeSlot, fill);
+      ? wallpaperGlassFill(context, ref)
+      : (isDark
+            ? Colors.white.withValues(alpha: 0.20)
+            : Colors.white.withValues(alpha: 0.52));
+  final glassFill = themeSlot == null ? fill : themeTint(ref, themeSlot, fill);
   final inner = Container(
     decoration: BoxDecoration(
       color: glassFill,
@@ -75,8 +75,8 @@ Widget glassBandWrap(
   // iOS 例外：共享组纹理在滚动后不刷新（Impeller 模拟器实测，顶栏带
   // 恒读捕获时的旧画面 = 内容虚影），按 SystemNavGlassPad 先例改独立
   // 回读（制备时机回到本带绘制点，代价是每帧多一次全宽回读）
-  final groupKey = sharedNavGroup &&
-          defaultTargetPlatform == TargetPlatform.android
+  final groupKey =
+      sharedNavGroup && defaultTargetPlatform == TargetPlatform.android
       ? navGroupFor(context)
       : null;
   final glass = RepaintBoundary(
@@ -129,11 +129,13 @@ class GlassBand extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => glassBandWrap(
-      context, ref,
-      themeSlot: themeSlot,
-      sharedNavGroup: sharedNavGroup,
-      borderRadius: borderRadius,
-      child: child);
+    context,
+    ref,
+    themeSlot: themeSlot,
+    sharedNavGroup: sharedNavGroup,
+    borderRadius: borderRadius,
+    child: child,
+  );
 }
 
 /// 横屏设置页左列与右面板间拖拽分割条宽度（settings 页 _SettingsDivider）；
@@ -148,7 +150,8 @@ const double kLandscapeSettingsDividerWidth = 28;
 double landscapePanelBand(BuildContext context, WidgetRef ref) {
   if (MediaQuery.of(context).orientation != Orientation.landscape) return 0;
   final floating = ref.watch(
-      settingsProvider.select((s) => s.valueOrNull?.floatingSearchBar ?? false));
+    settingsProvider.select((s) => s.valueOrNull?.floatingSearchBar ?? false),
+  );
   return floating
       ? GlassTopBar.height(context)
       : GlassTopBar.height(context, topInset: 8);
@@ -219,10 +222,14 @@ class GlassTopBar extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final landscape =
         MediaQuery.of(context).orientation == Orientation.landscape;
-    final floating = !forceDocked &&
+    final floating =
+        !forceDocked &&
         !landscape &&
-        (ref.watch(settingsProvider
-                .select((s) => s.valueOrNull?.floatingSearchBar ?? false)) ==
+        (ref.watch(
+              settingsProvider.select(
+                (s) => s.valueOrNull?.floatingSearchBar ?? false,
+              ),
+            ) ==
             true);
     if (floating) {
       return floatingChromeBar(
@@ -267,7 +274,8 @@ class GlassTopBar extends ConsumerWidget {
                   Expanded(
                     child: Padding(
                       padding: EdgeInsets.only(
-                        left: titleSpacing ??
+                        left:
+                            titleSpacing ??
                             (leading == null ? 16 + leadingIndent : 0),
                         right: 16,
                       ),
@@ -309,7 +317,8 @@ class GlassTopBar extends ConsumerWidget {
   }
 }
 
-class PreferredSizeProxy extends StatelessWidget implements PreferredSizeWidget {
+class PreferredSizeProxy extends StatelessWidget
+    implements PreferredSizeWidget {
   const PreferredSizeProxy({
     super.key,
     required this.height,

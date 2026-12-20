@@ -90,10 +90,9 @@ class IosFolderChannel {
     if (bookmark == null) return path;
     if (_started.contains(bookmark)) return _resolved[bookmark] ?? path;
     try {
-      final r = await _ch.invokeMethod<Map<dynamic, dynamic>>(
-        'startAccess',
-        {'bookmark': bookmark},
-      );
+      final r = await _ch.invokeMethod<Map<dynamic, dynamic>>('startAccess', {
+        'bookmark': bookmark,
+      });
       if (r == null) return null;
       _started.add(bookmark);
       final resolved = r['path'] as String?;

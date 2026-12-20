@@ -14,14 +14,10 @@ const MethodChannel _channel = MethodChannel('xianyu/ios_audio');
 Future<int> setIosPreferredSampleRate(int sampleRate) async {
   if (!PlatformCaps.isIOS || sampleRate <= 0) return 0;
   try {
-    final out = await _channel.invokeMethod<int>(
-      'setPreferredSampleRate',
-      {'rate': sampleRate.toDouble()},
-    );
-    AppLog.info(
-      'ios-audio',
-      '偏好采样率已提交: $sampleRate Hz（系统实际输出 ${out ?? 0} Hz）',
-    );
+    final out = await _channel.invokeMethod<int>('setPreferredSampleRate', {
+      'rate': sampleRate.toDouble(),
+    });
+    AppLog.info('ios-audio', '偏好采样率已提交: $sampleRate Hz（系统实际输出 ${out ?? 0} Hz）');
     return out ?? 0;
   } catch (e) {
     AppLog.warn('ios-audio', '偏好采样率提交失败: $e');
@@ -35,14 +31,10 @@ Future<int> setIosPreferredSampleRate(int sampleRate) async {
 Future<void> prepareIosPipelineAudioSession({int sampleRate = 0}) async {
   if (!PlatformCaps.isIOS) return;
   try {
-    final out = await _channel.invokeMethod<int>(
-      'configurePipeline',
-      {'rate': sampleRate.toDouble()},
-    );
-    AppLog.info(
-      'ios-audio',
-      '管线会话已激活（.playback，系统输出 ${out ?? 0} Hz）',
-    );
+    final out = await _channel.invokeMethod<int>('configurePipeline', {
+      'rate': sampleRate.toDouble(),
+    });
+    AppLog.info('ios-audio', '管线会话已激活（.playback，系统输出 ${out ?? 0} Hz）');
   } catch (e) {
     AppLog.warn('ios-audio', '管线会话激活失败: $e');
   }

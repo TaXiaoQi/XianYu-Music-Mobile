@@ -19,7 +19,8 @@ class _HoldDragStartListener extends StatefulWidget {
   State<_HoldDragStartListener> createState() => _HoldDragStartListenerState();
 }
 
-class _DelayedDragRecognizerListener extends ReorderableDelayedDragStartListener {
+class _DelayedDragRecognizerListener
+    extends ReorderableDelayedDragStartListener {
   const _DelayedDragRecognizerListener({
     required super.child,
     required super.index,
@@ -147,8 +148,9 @@ class _SongRowLeadingState extends ConsumerState<SongRowLeading> {
 
   @override
   Widget build(BuildContext context) {
-    final currentPath =
-        ref.watch(playerProvider.select((s) => s.current?.path));
+    final currentPath = ref.watch(
+      playerProvider.select((s) => s.current?.path),
+    );
     final isPlaying = ref.watch(playerProvider.select((s) => s.isPlaying));
     final scheme = Theme.of(context).colorScheme;
 
@@ -255,13 +257,13 @@ class _SpectrumBarsState extends State<_SpectrumBars>
   }
 
   Widget _bar(double height, double alpha) => Container(
-        width: 3,
-        height: height,
-        decoration: BoxDecoration(
-          color: const Color(0xFFEC4141).withValues(alpha: alpha),
-          borderRadius: BorderRadius.circular(2),
-        ),
-      );
+    width: 3,
+    height: height,
+    decoration: BoxDecoration(
+      color: const Color(0xFFEC4141).withValues(alpha: alpha),
+      borderRadius: BorderRadius.circular(2),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {

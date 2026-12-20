@@ -47,8 +47,11 @@ class _SuggestionView extends StatelessWidget {
                 child: Row(
                   children: [
                     const SizedBox(width: 4),
-                    Icon(Icons.search,
-                        size: 16, color: scheme.onSurfaceVariant),
+                    Icon(
+                      Icons.search,
+                      size: 16,
+                      color: scheme.onSurfaceVariant,
+                    ),
                     const SizedBox(width: 12),
                     Expanded(
                       child: highlightedText(
@@ -57,11 +60,16 @@ class _SuggestionView extends StatelessWidget {
                         scheme.primary,
                         maxLines: 1,
                         style: const TextStyle(
-                            fontSize: 15, fontWeight: FontWeight.w500),
+                          fontSize: 15,
+                          fontWeight: FontWeight.w500,
+                        ),
                       ),
                     ),
-                    Icon(Icons.north_west,
-                        size: 14, color: scheme.onSurfaceVariant),
+                    Icon(
+                      Icons.north_west,
+                      size: 14,
+                      color: scheme.onSurfaceVariant,
+                    ),
                   ],
                 ),
               ),
@@ -75,8 +83,9 @@ class _SuggestionView extends StatelessWidget {
 // ==================== 默认页 ====================
 
 // autoDispose：每次进搜索空闲页重新拉取，避免未登录/未配服务器时的失败结果被永久缓存
-final _hotSearchProvider =
-    FutureProvider.autoDispose<List<HotSearchItem>>((ref) {
+final _hotSearchProvider = FutureProvider.autoDispose<List<HotSearchItem>>((
+  ref,
+) {
   return ref.read(accountApiProvider).fetchHotSearch(limit: 10);
 });
 
@@ -127,11 +136,15 @@ class SearchIdleView extends ConsumerWidget {
                         borderRadius: BorderRadius.circular(6),
                         child: Padding(
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 8, vertical: 4),
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
                           child: Text(
                             tr('清空'),
                             style: TextStyle(
-                                fontSize: 12, color: scheme.onSurfaceVariant),
+                              fontSize: 12,
+                              color: scheme.onSurfaceVariant,
+                            ),
                           ),
                         ),
                       ),
@@ -161,8 +174,11 @@ class SearchIdleView extends ConsumerWidget {
 
         Row(
           children: [
-            Icon(Icons.local_fire_department_outlined,
-                size: 18, color: scheme.primary),
+            Icon(
+              Icons.local_fire_department_outlined,
+              size: 18,
+              color: scheme.primary,
+            ),
             const SizedBox(width: 8),
             Text(
               tr('大家都在搜'),
@@ -225,8 +241,11 @@ class _IdleCard extends ConsumerWidget {
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
       decoration: BoxDecoration(
-        color: themeTint(ref, 'search.panel',
-            scheme.surfaceContainerHighest.withValues(alpha: 0.45)),
+        color: themeTint(
+          ref,
+          'search.panel',
+          scheme.surfaceContainerHighest.withValues(alpha: 0.45),
+        ),
         borderRadius: BorderRadius.circular(14),
       ),
       child: child,
@@ -246,43 +265,42 @@ class _HistoryTile extends ConsumerWidget {
     // 胶囊标签：词条与删除按钮挨着，整行高度也从 ~40px 降到 ~32px
     return PressableScale(
       child: InkWell(
-      onTap: () => onTap(keyword),
-      borderRadius: BorderRadius.circular(999),
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(12, 6, 6, 6),
-        decoration: BoxDecoration(
-          color: scheme.surfaceContainerHighest.withValues(alpha: 0.7),
-          borderRadius: BorderRadius.circular(999),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 148),
-              child: Text(
-                keyword,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 13, color: scheme.onSurface),
-              ),
-            ),
-            const SizedBox(width: 2),
-            PressableScale(
-              pressScale: 0.88,
-              child: InkWell(
-                onTap: () => ref
-                    .read(searchHistoryProvider.notifier)
-                    .remove(keyword),
-                borderRadius: BorderRadius.circular(999),
-                child: Padding(
-                  padding: const EdgeInsets.all(3),
-                  child: Icon(Icons.close, size: 14, color: scheme.outline),
+        onTap: () => onTap(keyword),
+        borderRadius: BorderRadius.circular(999),
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(12, 6, 6, 6),
+          decoration: BoxDecoration(
+            color: scheme.surfaceContainerHighest.withValues(alpha: 0.7),
+            borderRadius: BorderRadius.circular(999),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 148),
+                child: Text(
+                  keyword,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 13, color: scheme.onSurface),
                 ),
               ),
-            ),
-          ],
+              const SizedBox(width: 2),
+              PressableScale(
+                pressScale: 0.88,
+                child: InkWell(
+                  onTap: () =>
+                      ref.read(searchHistoryProvider.notifier).remove(keyword),
+                  borderRadius: BorderRadius.circular(999),
+                  child: Padding(
+                    padding: const EdgeInsets.all(3),
+                    child: Icon(Icons.close, size: 14, color: scheme.outline),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
-      ),
       ),
     );
   }
@@ -307,55 +325,55 @@ class _HotTile extends ConsumerWidget {
     final size = index == 0
         ? 15.5
         : index == 1
-            ? 15.0
-            : 14.5;
+        ? 15.0
+        : 14.5;
     final itemTint = themeTintOrNull(ref, 'search.item');
     return PressableScale(
       child: Container(
-      decoration: itemTint == null
-          ? null
-          : BoxDecoration(
-              color: itemTint,
-              borderRadius: BorderRadius.circular(8),
+        decoration: itemTint == null
+            ? null
+            : BoxDecoration(
+                color: itemTint,
+                borderRadius: BorderRadius.circular(8),
+              ),
+        child: InkWell(
+          onTap: () => onTap(item.keyword),
+          borderRadius: BorderRadius.circular(8),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 26,
+                  child: Text(
+                    '${index + 1}',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                      color: color,
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: Text(
+                    item.keyword,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: size,
+                      fontWeight: hot ? FontWeight.w600 : FontWeight.w400,
+                      color: scheme.onSurface,
+                    ),
+                  ),
+                ),
+                Text(
+                  tr('{n}人搜', {'n': item.count}),
+                  style: TextStyle(fontSize: 11, color: scheme.outline),
+                ),
+              ],
             ),
-      child: InkWell(
-        onTap: () => onTap(item.keyword),
-        borderRadius: BorderRadius.circular(8),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 10),
-          child: Row(
-            children: [
-              SizedBox(
-                width: 26,
-                child: Text(
-                  '${index + 1}',
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.bold,
-                    color: color,
-                  ),
-                ),
-              ),
-              Expanded(
-                child: Text(
-                  item.keyword,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: size,
-                    fontWeight: hot ? FontWeight.w600 : FontWeight.w400,
-                    color: scheme.onSurface,
-                  ),
-                ),
-              ),
-              Text(
-                tr('{n}人搜', {'n': item.count}),
-                style: TextStyle(fontSize: 11, color: scheme.outline),
-              ),
-            ],
           ),
         ),
-      ),
       ),
     );
   }
@@ -376,4 +394,3 @@ class _EmptyHotHint extends StatelessWidget {
     );
   }
 }
-
