@@ -21,6 +21,20 @@ Map<String, dynamic> loadFixture(String name) {
 final credsFixture = loadFixture('creds_ledger_vectors.json');
 final localFirstFixture = loadFixture('local_first_vectors.json');
 
+/// 读取 player_provider 主库及所有 part 文件的合并源码：
+/// 源码锁检查的是逻辑实现，允许实现拆分为同库 part 文件。
+String readPlayerLibrarySource() {
+  final dir = Directory('lib/src/player');
+  final files = <File>[
+    File('${dir.path}/player_provider.dart'),
+    ...dir.listSync().whereType<File>().where((f) {
+      final name = f.uri.pathSegments.last;
+      return name.startsWith('player_provider.') && name.endsWith('.dart');
+    }),
+  ]..sort((a, b) => a.path.compareTo(b.path));
+  return files.map((f) => f.readAsStringSync()).join('\n');
+}
+
 void main() {
   group('网盘凭据账本与 Core fixture 一致（creds_ledger_vectors.json）', () {
     test('常量单点：防抖 3s / 密封前缀 / 保留键与源码锁一致', () {
@@ -98,9 +112,7 @@ void main() {
     });
 
     test('本地优先总闸源码锁：在线/网盘歌已下载且本地文件仍在 → 换本地源', () {
-      final source = File(
-        'lib/src/player/player_provider.dart',
-      ).readAsStringSync();
+      final source = readPlayerLibrarySource();
       expect(source, contains('本地优先总闸'));
       // 适用面：isOnline 或 cloud://；精确匹配 localFileFor；在线歌再走跨源模糊匹配
       expect(
@@ -134,9 +146,7 @@ void main() {
     });
 
     test('网盘歌只做精确匹配（模糊匹配仅在线播链，两端一致）', () {
-      final source = File(
-        'lib/src/player/player_provider.dart',
-      ).readAsStringSync();
+      final source = readPlayerLibrarySource();
       // Mobile 模糊匹配包在 `if (item.isOnline)` 分支内，cloud:// 不参与
       expect(localFirstFixture['kind_vectors'], isNotEmpty);
       final cloud = (localFirstFixture['kind_vectors'] as List).firstWhere(
@@ -147,9 +157,7 @@ void main() {
     });
 
     test('下载完成联运源码锁：正在播的在线/网盘歌刚下载完成 → 保进度换本地源', () {
-      final source = File(
-        'lib/src/player/player_provider.dart',
-      ).readAsStringSync();
+      final source = readPlayerLibrarySource();
       expect(source, contains('_switchCurrentToLocalAfterDownload'));
       expect(
         source,
