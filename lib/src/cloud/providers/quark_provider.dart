@@ -13,7 +13,7 @@ import '../cloud_types.dart';
 import 'quark_uc_base.dart';
 
 class QuarkProvider extends QuarkUcBase {
-  const QuarkProvider();
+  QuarkProvider({super.credentialsStore});
 
   @override
   String get id => 'quark';

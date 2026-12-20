@@ -189,17 +189,18 @@ class CloudHeadMetaNotifier extends Notifier<Map<String, CloudHeadMetaEntry>> {
     try {
       await _ensureIndexLoaded();
       if (state[ctx.path] != null) return;
-      final provider = cloudProviderById(ctx.provider);
+      final provider = cloudProviderByIdRef(ref, ctx.provider);
       if (provider == null) return;
 
       // 凭据：先按绑定的 accountId 精确取，再退该盘单账号便捷读取
       var cred = ctx.accountId == '_' || ctx.accountId.isEmpty
           ? null
-          : await CloudCredentialsStore.instance.credFor(
-              provider.id,
-              ctx.accountId,
-            );
-      cred ??= await CloudCredentialsStore.instance.soleCredFor(provider.id);
+          : await ref
+                .read(cloudCredentialsStoreProvider)
+                .credFor(provider.id, ctx.accountId);
+      cred ??= await ref
+          .read(cloudCredentialsStoreProvider)
+          .soleCredFor(provider.id);
       final fromShare = ctx.share != null && ctx.share!.directPlayable;
       if (cred == null && !fromShare) return;
 

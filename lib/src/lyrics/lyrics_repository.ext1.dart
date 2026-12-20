@@ -227,15 +227,16 @@ extension LyricsRepositoryPart1 on LyricsRepository {
     if (base.trim().isEmpty) return null;
     final wanted = '$base.lrc';
     try {
-      final provider = cloudProviderById(ctx.provider);
+      final provider = cloudProviderByIdRef(_ref, ctx.provider);
       if (provider == null) return null;
       var cred = ctx.accountId == '_' || ctx.accountId.isEmpty
           ? null
-          : await CloudCredentialsStore.instance.credFor(
-              provider.id,
-              ctx.accountId,
-            );
-      cred ??= await CloudCredentialsStore.instance.soleCredFor(provider.id);
+          : await _ref
+                .read(cloudCredentialsStoreProvider)
+                .credFor(provider.id, ctx.accountId);
+      cred ??= await _ref
+          .read(cloudCredentialsStoreProvider)
+          .soleCredFor(provider.id);
       if (cred == null) return null;
 
       CloudFile? lrcFile;

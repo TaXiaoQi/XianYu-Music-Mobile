@@ -60,14 +60,14 @@ class _CloudBrowserPageState extends ConsumerState<CloudBrowserPage> {
   @override
   void initState() {
     super.initState();
-    _provider = cloudProviderById(widget.providerId)!;
+    _provider = cloudProviderById(ref, widget.providerId)!;
     _init();
   }
 
   Future<void> _init() async {
-    final accounts = await CloudCredentialsStore.instance.accountsFor(
-      _provider.id,
-    );
+    final accounts = await ref
+        .read(cloudCredentialsStoreProvider)
+        .accountsFor(_provider.id);
     if (!mounted) return;
     if (accounts.isEmpty) {
       setState(() {
@@ -93,13 +93,14 @@ class _CloudBrowserPageState extends ConsumerState<CloudBrowserPage> {
   Future<Map<String, String>> _cred() async {
     final id = _accountId;
     if (id != null) {
-      final cred = await CloudCredentialsStore.instance.credFor(
-        _provider.id,
-        id,
-      );
+      final cred = await ref
+          .read(cloudCredentialsStoreProvider)
+          .credFor(_provider.id, id);
       if (cred != null) return cred;
     }
-    final sole = await CloudCredentialsStore.instance.soleCredFor(_provider.id);
+    final sole = await ref
+        .read(cloudCredentialsStoreProvider)
+        .soleCredFor(_provider.id);
     return sole ?? const {};
   }
 

@@ -41,7 +41,7 @@ Future<void> main() async {
   imageCache.maximumSize = 800;
   imageCache.maximumSizeBytes = 120 << 20;
   final container = ProviderContainer();
-  ApplicationLogManager.instance.bootstrap();
+  AppLog.manager.bootstrap();
   WidgetsBinding.instance.addObserver(AppLogLifecycleObserver());
   WidgetsBinding.instance.addObserver(AppLogBackGestureObserver());
   // 系统返回兜底必须在 Router 挂载前注册：经典返回链路

@@ -83,6 +83,7 @@ Future<List<DailyRecommendItem>> _executeAlgorithm(
   PluginEngine engine,
   List<PluginSource> pluginSources,
   List<Song> localSongs,
+  Ref ref,
 ) async {
   final exclusionSet = <String>{};
   for (final e in algorithm.exclusions) {
@@ -118,7 +119,7 @@ Future<List<DailyRecommendItem>> _executeAlgorithm(
   ];
   final collected = <_Collected>[];
   // 网盘候选先收集：无可用插件时仍可仅凭网盘出候选
-  await _collectCloudCandidates(algorithm, exclusionSet, collected);
+  await _collectCloudCandidates(algorithm, exclusionSet, collected, ref);
   if (alivePlugins.isNotEmpty) {
     await _searchAll(engine, algorithm, alivePlugins, exclusionSet, collected);
   }

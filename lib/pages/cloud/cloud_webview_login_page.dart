@@ -3,6 +3,7 @@ import 'dart:io' show Platform;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import 'package:webview_flutter_android/webview_flutter_android.dart';
@@ -22,16 +23,17 @@ import '../../src/widgets/press_scale.dart';
 ///
 /// 页面只做装配：WebViewController + CloudWebviewCaptureSession；
 /// Cookie/Token 捕获节奏由 provider 声明的 [CloudCaptureRule] 决定。
-class CloudWebviewLoginPage extends StatefulWidget {
+class CloudWebviewLoginPage extends ConsumerStatefulWidget {
   const CloudWebviewLoginPage({super.key, required this.providerId});
 
   final String providerId;
 
   @override
-  State<CloudWebviewLoginPage> createState() => _CloudWebviewLoginPageState();
+  ConsumerState<CloudWebviewLoginPage> createState() =>
+      _CloudWebviewLoginPageState();
 }
 
-class _CloudWebviewLoginPageState extends State<CloudWebviewLoginPage> {
+class _CloudWebviewLoginPageState extends ConsumerState<CloudWebviewLoginPage> {
   late final CloudProvider _provider;
   late final WebViewController _controller;
   late final CloudWebviewCaptureSession _session;
@@ -78,7 +80,7 @@ class _CloudWebviewLoginPageState extends State<CloudWebviewLoginPage> {
   @override
   void initState() {
     super.initState();
-    _provider = cloudProviderById(widget.providerId)!;
+    _provider = cloudProviderById(ref, widget.providerId)!;
     _session = CloudWebviewCaptureSession(
       _provider.captureRule ?? const CloudCaptureRule(),
     );
@@ -225,7 +227,7 @@ class _CloudWebviewLoginPageState extends State<CloudWebviewLoginPage> {
     if (mounted) setState(() {});
     try {
       final account = await _provider.completeLogin(captured);
-      await CloudCredentialsStore.instance.saveAccount(account);
+      await ref.read(cloudCredentialsStoreProvider).saveAccount(account);
       if (!mounted) return;
       showXianYuToast(context, tr('绑定成功'));
       context.pop();

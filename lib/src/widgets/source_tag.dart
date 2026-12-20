@@ -209,7 +209,7 @@ String songSourceLabel(
   if (src0.startsWith('cloud:')) {
     final pid = src0.substring(6);
     if (pid.isNotEmpty) {
-      return cloudProviderById(pid)?.displayName ?? tr('网盘');
+      return cloudProviderById(ref, pid)?.displayName ?? tr('网盘');
     }
     return tr('网盘');
   }

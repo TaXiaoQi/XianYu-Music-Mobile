@@ -103,7 +103,7 @@ class _CloudWebviewFieldsLoginPageState
   @override
   void initState() {
     super.initState();
-    _provider = cloudProviderById(widget.providerId)!;
+    _provider = cloudProviderById(ref, widget.providerId)!;
     _session = CloudWebviewCaptureSession(
       _provider.captureRule ?? const CloudCaptureRule(),
     );
@@ -507,7 +507,7 @@ class _CloudWebviewFieldsLoginPageState
     if (mounted) setState(() {});
     try {
       final account = await _provider.completeLogin(_session.result());
-      await CloudCredentialsStore.instance.saveAccount(account);
+      await ref.read(cloudCredentialsStoreProvider).saveAccount(account);
       await _saveLoginHint();
       if (!mounted) return;
       showXianYuToast(context, tr('绑定成功'));

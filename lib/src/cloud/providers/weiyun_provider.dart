@@ -14,7 +14,7 @@ import 'http_login_support.dart';
 import 'dart:developer' as developer;
 
 class WeiyunProvider extends CloudProvider {
-  const WeiyunProvider();
+  WeiyunProvider({super.credentialsStore});
 
   @override
   String get id => 'weiyun';
@@ -93,28 +93,35 @@ class WeiyunProvider extends CloudProvider {
   // ── 业务（rust 桥转发）─────────────────────────────────
 
   @override
-  Future<bool> validate(Map<String, String> cred) => rustValidate(id, cred);
+  Future<bool> validate(Map<String, String> cred) =>
+      rustValidate(id, cred, credentialsStore: credentialsStore);
 
   @override
   Future<CloudListResult> listDir(
     Map<String, String> cred,
     String path, {
     String? cursor,
-  }) => rustListDir(id, cred, path, cursor: cursor);
+  }) => rustListDir(
+    id,
+    cred,
+    path,
+    cursor: cursor,
+    credentialsStore: credentialsStore,
+  );
 
   @override
   Future<CloudShareParse> parseShareLink(String url, String? pwd) =>
-      rustParseShare(id, url, pwd);
+      rustParseShare(id, url, pwd, credentialsStore: credentialsStore);
 
   @override
   Future<List<CloudFile>> transferShareFiles(
     Map<String, String> cred,
     CloudShareParse share,
-  ) => rustTransferShare(id, cred, share);
+  ) => rustTransferShare(id, cred, share, credentialsStore: credentialsStore);
 
   @override
   Future<CloudDirectLink> getDirectLink(
     Map<String, String> cred,
     CloudFile file,
-  ) => rustDirectLink(id, cred, file);
+  ) => rustDirectLink(id, cred, file, credentialsStore: credentialsStore);
 }

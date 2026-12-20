@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../auth/auth_provider.dart';
+import '../cloud/cloud_scan_cache_store.dart';
 import '../cloud/cloud_credentials_store.dart';
 import '../cloud/cloud_filename.dart';
 import '../cloud/cloud_folder_selection_store.dart';
@@ -93,6 +94,7 @@ class DailyRecommendNotifier extends AsyncNotifier<DailyRecommendState> {
       engine,
       pluginSources,
       localSongs,
+      ref,
     );
     if (candidates.isNotEmpty) {
       await _saveCache(

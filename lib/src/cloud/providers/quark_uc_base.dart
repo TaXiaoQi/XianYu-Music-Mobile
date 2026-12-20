@@ -16,7 +16,7 @@ import '../cloud_types.dart';
 import 'http_login_support.dart';
 
 abstract class QuarkUcBase extends CloudProvider {
-  const QuarkUcBase();
+  QuarkUcBase({super.credentialsStore});
 
   /// API 域（drive-pc.quark.cn / pc-api.uc.cn）。
   String get apiHost;
@@ -502,14 +502,21 @@ abstract class QuarkUcBase extends CloudProvider {
   // ── 业务（rust 桥转发）─────────────────────────────────
 
   @override
-  Future<bool> validate(Map<String, String> cred) => rustValidate(id, cred);
+  Future<bool> validate(Map<String, String> cred) =>
+      rustValidate(id, cred, credentialsStore: credentialsStore);
 
   @override
   Future<CloudListResult> listDir(
     Map<String, String> cred,
     String path, {
     String? cursor,
-  }) => rustListDir(id, cred, path, cursor: cursor);
+  }) => rustListDir(
+    id,
+    cred,
+    path,
+    cursor: cursor,
+    credentialsStore: credentialsStore,
+  );
 
   @override
   bool get supportsSearch => true;
@@ -519,11 +526,17 @@ abstract class QuarkUcBase extends CloudProvider {
     Map<String, String> cred,
     String keyword, {
     String? cursor,
-  }) => rustSearchFiles(id, cred, keyword, cursor: cursor);
+  }) => rustSearchFiles(
+    id,
+    cred,
+    keyword,
+    cursor: cursor,
+    credentialsStore: credentialsStore,
+  );
 
   @override
   Future<CloudShareParse> parseShareLink(String url, String? pwd) =>
-      rustParseShare(id, url, pwd);
+      rustParseShare(id, url, pwd, credentialsStore: credentialsStore);
 
   /// 分享免转存直链（夸克/UC 分享页下载接口）。
   @override
@@ -531,17 +544,23 @@ abstract class QuarkUcBase extends CloudProvider {
     Map<String, String>? cred,
     CloudShareParse share,
     CloudFile file,
-  ) => rustShareDirectLink(id, cred, share, file);
+  ) => rustShareDirectLink(
+    id,
+    cred,
+    share,
+    file,
+    credentialsStore: credentialsStore,
+  );
 
   @override
   Future<List<CloudFile>> transferShareFiles(
     Map<String, String> cred,
     CloudShareParse share,
-  ) => rustTransferShare(id, cred, share);
+  ) => rustTransferShare(id, cred, share, credentialsStore: credentialsStore);
 
   @override
   Future<CloudDirectLink> getDirectLink(
     Map<String, String> cred,
     CloudFile file,
-  ) => rustDirectLink(id, cred, file);
+  ) => rustDirectLink(id, cred, file, credentialsStore: credentialsStore);
 }

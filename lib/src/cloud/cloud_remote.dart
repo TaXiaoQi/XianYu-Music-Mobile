@@ -24,19 +24,20 @@ Future<void> _applyRotatedCred(
   String provider,
   Map<String, String> cred,
   Map<String, dynamic> data,
+  CloudCredentialsStore credentialsStore,
 ) async {
   final rotated = data['rotated_cred'];
   if (rotated is! Map<String, dynamic> || rotated.isEmpty) return;
   var accountId = cred['accountId'] ?? '';
   if (accountId.isEmpty || accountId == '_') {
-    accountId = await _matchAccountByCred(provider, cred);
+    accountId = await _matchAccountByCred(provider, cred, credentialsStore);
   }
   AppLog.info(
     'cloud',
     '凭据轮换回写 provider=$provider accountId=$accountId rotatedKeys=${rotated.keys.toList()}',
   );
   if (accountId.isEmpty) return;
-  await CloudCredentialsStore.instance.updateCred(
+  await credentialsStore.updateCred(
     provider,
     accountId,
     rotated.map((k, v) => MapEntry(k, v.toString())),
@@ -47,9 +48,10 @@ Future<void> _applyRotatedCred(
 Future<String> _matchAccountByCred(
   String provider,
   Map<String, String> cred,
+  CloudCredentialsStore credentialsStore,
 ) async {
   if (cred.isEmpty) return '';
-  final accounts = await CloudCredentialsStore.instance.accountsFor(provider);
+  final accounts = await credentialsStore.accountsFor(provider);
   for (final a in accounts) {
     final c = a.cred;
     if (c.length == cred.length &&
@@ -67,6 +69,7 @@ Future<Map<String, dynamic>> _callRust(
   String op,
   Map<String, String>? cred,
   Map<String, dynamic> params,
+  CloudCredentialsStore credentialsStore,
 ) async {
   final reqJson = jsonEncode({
     'provider': provider,
@@ -86,7 +89,7 @@ Future<Map<String, dynamic>> _callRust(
   if (data is! Map<String, dynamic>) {
     throw const CloudException('网盘数据解析失败');
   }
-  await _applyRotatedCred(provider, cred ?? const {}, data);
+  await _applyRotatedCred(provider, cred ?? const {}, data, credentialsStore);
   return data;
 }
 
@@ -135,12 +138,17 @@ CloudDirectLink _directLinkFromJson(Map<String, dynamic> result) {
 }
 
 /// 凭据有效性检查。
-Future<bool> rustValidate(String provider, Map<String, String> cred) async {
+Future<bool> rustValidate(
+  String provider,
+  Map<String, String> cred, {
+  required CloudCredentialsStore credentialsStore,
+}) async {
   final data = await _callRust(
     provider,
     'validate',
     cred,
     const <String, dynamic>{},
+    credentialsStore,
   );
   final result = data['result'];
   return result is Map<String, dynamic> && result['valid'] == true;
@@ -152,11 +160,12 @@ Future<CloudListResult> rustListDir(
   Map<String, String> cred,
   String path, {
   String? cursor,
+  required CloudCredentialsStore credentialsStore,
 }) async {
   final data = await _callRust(provider, 'list_dir', cred, {
     'path': path,
     if (cursor != null && cursor.isNotEmpty) 'cursor': cursor,
-  });
+  }, credentialsStore);
   final result = data['result'];
   if (result is! Map<String, dynamic>) {
     throw const CloudException('网盘数据解析失败');
@@ -170,11 +179,12 @@ Future<CloudListResult> rustSearchFiles(
   Map<String, String> cred,
   String keyword, {
   String? cursor,
+  required CloudCredentialsStore credentialsStore,
 }) async {
   final data = await _callRust(provider, 'search_files', cred, {
     'keyword': keyword,
     if (cursor != null && cursor.isNotEmpty) 'cursor': cursor,
-  });
+  }, credentialsStore);
   final result = data['result'];
   if (result is! Map<String, dynamic>) {
     throw const CloudException('网盘数据解析失败');
@@ -188,11 +198,12 @@ Future<CloudShareParse> rustParseShare(
   String url,
   String? pwd, {
   Map<String, String>? cred,
+  required CloudCredentialsStore credentialsStore,
 }) async {
   final data = await _callRust(provider, 'parse_share', cred, {
     'url': url,
     if (pwd != null && pwd.isNotEmpty) 'pwd': pwd,
-  });
+  }, credentialsStore);
   final result = data['result'];
   if (result is! Map<String, dynamic>) {
     throw const CloudException('网盘数据解析失败');
@@ -204,8 +215,9 @@ Future<CloudShareParse> rustParseShare(
 Future<List<CloudFile>> rustTransferShare(
   String provider,
   Map<String, String> cred,
-  CloudShareParse share,
-) async {
+  CloudShareParse share, {
+  required CloudCredentialsStore credentialsStore,
+}) async {
   final data = await _callRust(provider, 'transfer_share', cred, {
     'share': {
       'shareId': share.shareId,
@@ -213,7 +225,7 @@ Future<List<CloudFile>> rustTransferShare(
       'passcode': share.passcode,
       'files': share.files.map((f) => f.toJson()).toList(),
     },
-  });
+  }, credentialsStore);
   final result = data['result'];
   if (result is! Map<String, dynamic>) {
     throw const CloudException('网盘数据解析失败');
@@ -228,11 +240,12 @@ Future<List<CloudFile>> rustTransferShare(
 Future<CloudDirectLink> rustDirectLink(
   String provider,
   Map<String, String> cred,
-  CloudFile file,
-) async {
+  CloudFile file, {
+  required CloudCredentialsStore credentialsStore,
+}) async {
   final data = await _callRust(provider, 'direct_link', cred, {
     'file': file.toJson(),
-  });
+  }, credentialsStore);
   final result = data['result'];
   if (result is! Map<String, dynamic>) {
     throw const CloudException('网盘数据解析失败');
@@ -253,8 +266,9 @@ Future<CloudDirectLink> rustShareDirectLink(
   String provider,
   Map<String, String>? cred,
   CloudShareParse share,
-  CloudFile file,
-) async {
+  CloudFile file, {
+  required CloudCredentialsStore credentialsStore,
+}) async {
   final data = await _callRust(provider, 'share_direct_link', cred, {
     'share': {
       'shareId': share.shareId,
@@ -263,7 +277,7 @@ Future<CloudDirectLink> rustShareDirectLink(
       'files': share.files.map((f) => f.toJson()).toList(),
     },
     'file': file.toJson(),
-  });
+  }, credentialsStore);
   final result = data['result'];
   if (result is! Map<String, dynamic>) {
     throw const CloudException('网盘数据解析失败');

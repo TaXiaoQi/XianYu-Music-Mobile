@@ -14,7 +14,10 @@ import 'http_login_support.dart';
 import 'dart:developer' as developer;
 
 class LanzouProvider extends CloudProvider {
-  const LanzouProvider();
+  LanzouProvider({HttpLoginGate? loginGate, super.credentialsStore})
+    : _loginGate = loginGate ?? HttpLoginGate();
+
+  final HttpLoginGate _loginGate;
 
   static const _ua =
       'Mozilla/5.0 (iPhone; CPU iPhone OS 16_6 like Mac OS X) '
@@ -84,8 +87,8 @@ class LanzouProvider extends CloudProvider {
     if (username.isEmpty || password.isEmpty) {
       throw const CloudException('请填写账号和密码');
     }
-    HttpLoginGate.instance.ensureAllowed(id);
-    HttpLoginGate.instance.recordAttempt(id);
+    _loginGate.ensureAllowed(id);
+    _loginGate.recordAttempt(id);
     try {
       final fieldsBody = {
         'task': '3',
@@ -144,15 +147,15 @@ class LanzouProvider extends CloudProvider {
         return null;
       }();
       if (!resp.isOk || failMsg != null) {
-        HttpLoginGate.instance.recordFailure(id);
+        _loginGate.recordFailure(id);
         throw CloudException(failMsg ?? '登录失败，请稍后再试');
       }
       final session = resp.setCookiePairs['phpdisk_info'] ?? '';
       if (session.isEmpty) {
-        HttpLoginGate.instance.recordFailure(id);
+        _loginGate.recordFailure(id);
         throw const CloudException('登录失败');
       }
-      HttpLoginGate.instance.recordSuccess(id);
+      _loginGate.recordSuccess(id);
       return CloudAccount(
         provider: id,
         accountId: uid.isNotEmpty ? uid : md5Hex(session).substring(0, 12),
@@ -163,7 +166,7 @@ class LanzouProvider extends CloudProvider {
     } on CloudException {
       rethrow;
     } catch (_) {
-      HttpLoginGate.instance.recordFailure(id);
+      _loginGate.recordFailure(id);
       throw const CloudException('登录失败，请稍后再试');
     }
   }
@@ -171,35 +174,48 @@ class LanzouProvider extends CloudProvider {
   // ── 业务（rust 桥转发）─────────────────────────────────
 
   @override
-  Future<bool> validate(Map<String, String> cred) => rustValidate(id, cred);
+  Future<bool> validate(Map<String, String> cred) =>
+      rustValidate(id, cred, credentialsStore: credentialsStore);
 
   @override
   Future<CloudListResult> listDir(
     Map<String, String> cred,
     String path, {
     String? cursor,
-  }) => rustListDir(id, cred, path, cursor: cursor);
+  }) => rustListDir(
+    id,
+    cred,
+    path,
+    cursor: cursor,
+    credentialsStore: credentialsStore,
+  );
 
   @override
   Future<CloudShareParse> parseShareLink(String url, String? pwd) =>
-      rustParseShare(id, url, pwd);
+      rustParseShare(id, url, pwd, credentialsStore: credentialsStore);
 
   @override
   Future<CloudDirectLink> getShareDirectLink(
     Map<String, String>? cred,
     CloudShareParse share,
     CloudFile file,
-  ) => rustShareDirectLink(id, cred, share, file);
+  ) => rustShareDirectLink(
+    id,
+    cred,
+    share,
+    file,
+    credentialsStore: credentialsStore,
+  );
 
   @override
   Future<List<CloudFile>> transferShareFiles(
     Map<String, String> cred,
     CloudShareParse share,
-  ) => rustTransferShare(id, cred, share);
+  ) => rustTransferShare(id, cred, share, credentialsStore: credentialsStore);
 
   @override
   Future<CloudDirectLink> getDirectLink(
     Map<String, String> cred,
     CloudFile file,
-  ) => rustDirectLink(id, cred, file);
+  ) => rustDirectLink(id, cred, file, credentialsStore: credentialsStore);
 }

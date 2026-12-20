@@ -11,7 +11,10 @@ import '../cloud_types.dart';
 import 'http_login_support.dart';
 
 class Pan123Provider extends CloudProvider {
-  const Pan123Provider();
+  Pan123Provider({HttpLoginGate? loginGate, super.credentialsStore})
+    : _loginGate = loginGate ?? HttpLoginGate();
+
+  final HttpLoginGate _loginGate;
 
   static const _ua =
       'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
@@ -47,8 +50,8 @@ class Pan123Provider extends CloudProvider {
     if (passport.isEmpty || password.isEmpty) {
       throw const CloudException('请填写账号和密码');
     }
-    HttpLoginGate.instance.ensureAllowed(id);
-    HttpLoginGate.instance.recordAttempt(id);
+    _loginGate.ensureAllowed(id);
+    _loginGate.recordAttempt(id);
     try {
       final resp = await cloudPostJson(
         'https://user.123pan.cn/api/user/sign_in',
@@ -57,16 +60,16 @@ class Pan123Provider extends CloudProvider {
       );
       final code = (resp.json['code'] as num?)?.toInt() ?? -1;
       if (code != 200) {
-        HttpLoginGate.instance.recordFailure(id);
+        _loginGate.recordFailure(id);
         throw CloudException((resp.json['message'] ?? '账号或密码错误').toString());
       }
       final token = ((resp.json['data'] as Map<String, dynamic>)['token'] ?? '')
           .toString();
       if (token.isEmpty) {
-        HttpLoginGate.instance.recordFailure(id);
+        _loginGate.recordFailure(id);
         throw const CloudException('登录失败');
       }
-      HttpLoginGate.instance.recordSuccess(id);
+      _loginGate.recordSuccess(id);
       return CloudAccount(
         provider: id,
         accountId: md5Hex(token).substring(0, 12),
@@ -77,7 +80,7 @@ class Pan123Provider extends CloudProvider {
     } on CloudException {
       rethrow;
     } catch (_) {
-      HttpLoginGate.instance.recordFailure(id);
+      _loginGate.recordFailure(id);
       throw const CloudException('登录失败，请稍后再试');
     }
   }
@@ -85,14 +88,21 @@ class Pan123Provider extends CloudProvider {
   // ── 业务（rust 桥转发）─────────────────────────────────
 
   @override
-  Future<bool> validate(Map<String, String> cred) => rustValidate(id, cred);
+  Future<bool> validate(Map<String, String> cred) =>
+      rustValidate(id, cred, credentialsStore: credentialsStore);
 
   @override
   Future<CloudListResult> listDir(
     Map<String, String> cred,
     String path, {
     String? cursor,
-  }) => rustListDir(id, cred, path, cursor: cursor);
+  }) => rustListDir(
+    id,
+    cred,
+    path,
+    cursor: cursor,
+    credentialsStore: credentialsStore,
+  );
 
   @override
   bool get supportsSearch => true;
@@ -102,28 +112,40 @@ class Pan123Provider extends CloudProvider {
     Map<String, String> cred,
     String keyword, {
     String? cursor,
-  }) => rustSearchFiles(id, cred, keyword, cursor: cursor);
+  }) => rustSearchFiles(
+    id,
+    cred,
+    keyword,
+    cursor: cursor,
+    credentialsStore: credentialsStore,
+  );
 
   @override
   Future<CloudShareParse> parseShareLink(String url, String? pwd) =>
-      rustParseShare(id, url, pwd);
+      rustParseShare(id, url, pwd, credentialsStore: credentialsStore);
 
   @override
   Future<CloudDirectLink> getShareDirectLink(
     Map<String, String>? cred,
     CloudShareParse share,
     CloudFile file,
-  ) => rustShareDirectLink(id, cred, share, file);
+  ) => rustShareDirectLink(
+    id,
+    cred,
+    share,
+    file,
+    credentialsStore: credentialsStore,
+  );
 
   @override
   Future<List<CloudFile>> transferShareFiles(
     Map<String, String> cred,
     CloudShareParse share,
-  ) => rustTransferShare(id, cred, share);
+  ) => rustTransferShare(id, cred, share, credentialsStore: credentialsStore);
 
   @override
   Future<CloudDirectLink> getDirectLink(
     Map<String, String> cred,
     CloudFile file,
-  ) => rustDirectLink(id, cred, file);
+  ) => rustDirectLink(id, cred, file, credentialsStore: credentialsStore);
 }

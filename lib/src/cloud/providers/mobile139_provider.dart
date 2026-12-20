@@ -41,7 +41,10 @@ import 'http_login_support.dart';
 import 'dart:developer' as developer;
 
 class Mobile139Provider extends CloudProvider {
-  const Mobile139Provider();
+  Mobile139Provider({HttpLoginGate? loginGate, super.credentialsStore})
+    : _loginGate = loginGate ?? HttpLoginGate();
+
+  final HttpLoginGate _loginGate;
 
   @override
   String get id => 'mobile139';
@@ -147,7 +150,7 @@ class Mobile139Provider extends CloudProvider {
     if (password.isNotEmpty) {
       return _loginByServicePassword(phone, password);
     }
-    HttpLoginGate.instance.ensureAllowed(id);
+    _loginGate.ensureAllowed(id);
     final sess = await _openSession();
     // 会话先行（加密握手可复用），发码推迟到弹窗「发送验证码」；
     // random 由发码响应回填（submitSmsCode 前必经 resendDeviceSms）。
@@ -161,8 +164,8 @@ class Mobile139Provider extends CloudProvider {
     String phone,
     String password,
   ) async {
-    HttpLoginGate.instance.ensureAllowed(id);
-    HttpLoginGate.instance.recordAttempt(id);
+    _loginGate.ensureAllowed(id);
+    _loginGate.recordAttempt(id);
     final sess = await _openSession();
     try {
       final dycPwd = sha1
@@ -180,12 +183,12 @@ class Mobile139Provider extends CloudProvider {
       if (token.isEmpty) {
         throw const CloudException('登录未返回凭据，请重试');
       }
-      HttpLoginGate.instance.recordSuccess(id);
+      _loginGate.recordSuccess(id);
       return _accountFromAuth(
         'Basic ${base64Encode(utf8.encode('pc:$phone:$token'))}',
       );
     } on CloudException {
-      HttpLoginGate.instance.recordFailure(id);
+      _loginGate.recordFailure(id);
       rethrow;
     }
   }
@@ -214,12 +217,12 @@ class Mobile139Provider extends CloudProvider {
         throw const CloudException('登录未返回凭据，请重试');
       }
       _pendingSession = null;
-      HttpLoginGate.instance.recordSuccess(id);
+      _loginGate.recordSuccess(id);
       return _accountFromAuth(
         'Basic ${base64Encode(utf8.encode('pc:$username:$token'))}',
       );
     } on CloudException {
-      HttpLoginGate.instance.recordFailure(id);
+      _loginGate.recordFailure(id);
       rethrow;
     }
   }
@@ -232,12 +235,12 @@ class Mobile139Provider extends CloudProvider {
     if (sess == null || username != sess.phone) {
       throw const CloudException('登录会话已失效，请重新登录');
     }
-    HttpLoginGate.instance.ensureAllowed(id);
+    _loginGate.ensureAllowed(id);
     try {
       await _sendSms(sess, username);
-      HttpLoginGate.instance.recordAttempt(id);
+      _loginGate.recordAttempt(id);
     } on CloudException {
-      HttpLoginGate.instance.recordFailure(id);
+      _loginGate.recordFailure(id);
       rethrow;
     }
   }
@@ -438,14 +441,21 @@ class Mobile139Provider extends CloudProvider {
   // ── 业务（rust 桥转发）─────────────────────────────────
 
   @override
-  Future<bool> validate(Map<String, String> cred) => rustValidate(id, cred);
+  Future<bool> validate(Map<String, String> cred) =>
+      rustValidate(id, cred, credentialsStore: credentialsStore);
 
   @override
   Future<CloudListResult> listDir(
     Map<String, String> cred,
     String path, {
     String? cursor,
-  }) => rustListDir(id, cred, path, cursor: cursor);
+  }) => rustListDir(
+    id,
+    cred,
+    path,
+    cursor: cursor,
+    credentialsStore: credentialsStore,
+  );
 
   @override
   bool get supportsSearch => true;
@@ -455,30 +465,42 @@ class Mobile139Provider extends CloudProvider {
     Map<String, String> cred,
     String keyword, {
     String? cursor,
-  }) => rustSearchFiles(id, cred, keyword, cursor: cursor);
+  }) => rustSearchFiles(
+    id,
+    cred,
+    keyword,
+    cursor: cursor,
+    credentialsStore: credentialsStore,
+  );
 
   @override
   Future<CloudShareParse> parseShareLink(String url, String? pwd) =>
-      rustParseShare(id, url, pwd);
+      rustParseShare(id, url, pwd, credentialsStore: credentialsStore);
 
   @override
   Future<CloudDirectLink> getShareDirectLink(
     Map<String, String>? cred,
     CloudShareParse share,
     CloudFile file,
-  ) => rustShareDirectLink(id, cred, share, file);
+  ) => rustShareDirectLink(
+    id,
+    cred,
+    share,
+    file,
+    credentialsStore: credentialsStore,
+  );
 
   @override
   Future<List<CloudFile>> transferShareFiles(
     Map<String, String> cred,
     CloudShareParse share,
-  ) => rustTransferShare(id, cred, share);
+  ) => rustTransferShare(id, cred, share, credentialsStore: credentialsStore);
 
   @override
   Future<CloudDirectLink> getDirectLink(
     Map<String, String> cred,
     CloudFile file,
-  ) => rustDirectLink(id, cred, file);
+  ) => rustDirectLink(id, cred, file, credentialsStore: credentialsStore);
 }
 
 /// 139 自绘短信登录会话（进程内暂存；发码 → 校验两步共用）。

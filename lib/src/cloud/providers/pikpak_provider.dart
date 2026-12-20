@@ -10,7 +10,10 @@ import '../cloud_types.dart';
 import 'http_login_support.dart';
 
 class PikpakProvider extends CloudProvider {
-  const PikpakProvider();
+  PikpakProvider({HttpLoginGate? loginGate, super.credentialsStore})
+    : _loginGate = loginGate ?? HttpLoginGate();
+
+  final HttpLoginGate _loginGate;
 
   static const _ua = 'ANDROID-com.pikcloud.pikpak/1.47.1';
   static const _clientId = 'YNxT9w7GMdWvEOKa';
@@ -50,8 +53,8 @@ class PikpakProvider extends CloudProvider {
     if (email.isEmpty || password.isEmpty) {
       throw const CloudException('请填写邮箱和密码');
     }
-    HttpLoginGate.instance.ensureAllowed(id);
-    HttpLoginGate.instance.recordAttempt(id);
+    _loginGate.ensureAllowed(id);
+    _loginGate.recordAttempt(id);
     try {
       final resp = await cloudPostJson(
         'https://user.mypikpak.com/v1/auth/signin?client_id=$_clientId',
@@ -67,20 +70,20 @@ class PikpakProvider extends CloudProvider {
         },
       );
       if (!resp.isOk) {
-        HttpLoginGate.instance.recordFailure(id);
+        _loginGate.recordFailure(id);
         throw const CloudException('登录失败');
       }
       final accessToken = (resp.json['access_token'] ?? '').toString();
       final refreshToken = (resp.json['refresh_token'] ?? '').toString();
       if (accessToken.isEmpty) {
-        HttpLoginGate.instance.recordFailure(id);
+        _loginGate.recordFailure(id);
         throw CloudException(
           (resp.json['error_description'] ?? resp.json['error'] ?? '账号或密码错误')
               .toString(),
         );
       }
       final userId = (resp.json['sub'] ?? '').toString();
-      HttpLoginGate.instance.recordSuccess(id);
+      _loginGate.recordSuccess(id);
       return CloudAccount(
         provider: id,
         accountId: userId.isEmpty ? md5Hex(email).substring(0, 12) : userId,
@@ -95,7 +98,7 @@ class PikpakProvider extends CloudProvider {
     } on CloudException {
       rethrow;
     } catch (_) {
-      HttpLoginGate.instance.recordFailure(id);
+      _loginGate.recordFailure(id);
       throw const CloudException('登录失败，请稍后再试');
     }
   }
@@ -103,14 +106,21 @@ class PikpakProvider extends CloudProvider {
   // ── 业务（rust 桥转发）─────────────────────────────────
 
   @override
-  Future<bool> validate(Map<String, String> cred) => rustValidate(id, cred);
+  Future<bool> validate(Map<String, String> cred) =>
+      rustValidate(id, cred, credentialsStore: credentialsStore);
 
   @override
   Future<CloudListResult> listDir(
     Map<String, String> cred,
     String path, {
     String? cursor,
-  }) => rustListDir(id, cred, path, cursor: cursor);
+  }) => rustListDir(
+    id,
+    cred,
+    path,
+    cursor: cursor,
+    credentialsStore: credentialsStore,
+  );
 
   @override
   bool get supportsSearch => true;
@@ -120,21 +130,27 @@ class PikpakProvider extends CloudProvider {
     Map<String, String> cred,
     String keyword, {
     String? cursor,
-  }) => rustSearchFiles(id, cred, keyword, cursor: cursor);
+  }) => rustSearchFiles(
+    id,
+    cred,
+    keyword,
+    cursor: cursor,
+    credentialsStore: credentialsStore,
+  );
 
   @override
   Future<CloudShareParse> parseShareLink(String url, String? pwd) =>
-      rustParseShare(id, url, pwd);
+      rustParseShare(id, url, pwd, credentialsStore: credentialsStore);
 
   @override
   Future<List<CloudFile>> transferShareFiles(
     Map<String, String> cred,
     CloudShareParse share,
-  ) => rustTransferShare(id, cred, share);
+  ) => rustTransferShare(id, cred, share, credentialsStore: credentialsStore);
 
   @override
   Future<CloudDirectLink> getDirectLink(
     Map<String, String> cred,
     CloudFile file,
-  ) => rustDirectLink(id, cred, file);
+  ) => rustDirectLink(id, cred, file, credentialsStore: credentialsStore);
 }

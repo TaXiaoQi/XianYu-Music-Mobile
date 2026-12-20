@@ -378,11 +378,12 @@ class _LocalFolderTabState extends ConsumerState<_LocalFolderTab> {
     });
     try {
       final accountId = _cloudAccountId;
-      var cred = await CloudCredentialsStore.instance.credFor(
-        provider.id,
-        accountId,
-      );
-      cred ??= await CloudCredentialsStore.instance.soleCredFor(provider.id);
+      var cred = await ref
+          .read(cloudCredentialsStoreProvider)
+          .credFor(provider.id, accountId);
+      cred ??= await ref
+          .read(cloudCredentialsStoreProvider)
+          .soleCredFor(provider.id);
       if (cred == null || cred.isEmpty) {
         if (!mounted) return;
         _finish(false, tr('网盘账号未绑定或已失效'));

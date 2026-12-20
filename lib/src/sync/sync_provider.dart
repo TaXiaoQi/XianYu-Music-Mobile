@@ -231,9 +231,11 @@ class SyncNotifier extends StateNotifier<SyncState> {
       if (prev == true && next == false) _resetLoginSyncFlag();
     });
     // 网盘凭据变更（绑定/解绑/轮换）→ 防抖后自动上传
-    CloudCredentialsStore.onPersisted = _scheduleCloudCredsUpload;
+    _ref.read(cloudCredentialsStoreProvider).onPersisted =
+        _scheduleCloudCredsUpload;
     // 网盘目录选择变更（勾选/取消勾选/同步合并）→ 随凭据密封串一并上传
-    CloudFolderSelectionStore.onPersisted = _scheduleCloudCredsUpload;
+    _ref.read(cloudFolderSelectionStoreProvider).onPersisted =
+        _scheduleCloudCredsUpload;
   }
 
   final Ref _ref;

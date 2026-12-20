@@ -44,28 +44,29 @@ class _CloudBindPageState extends ConsumerState<CloudBindPage> {
   void initState() {
     super.initState();
     // 凭据落盘即自动刷新：登录同步后台导入绑定后，页面无需重启即跟随
-    CloudCredentialsStore.instance.addListener(_reload);
+    ref.read(cloudCredentialsStoreProvider).addListener(_reload);
     _reload();
   }
 
   @override
   void dispose() {
-    CloudCredentialsStore.instance.removeListener(_reload);
+    ref.read(cloudCredentialsStoreProvider).removeListener(_reload);
     super.dispose();
   }
 
   Future<void> _reload() async {
     final map = <String, List<CloudAccount>>{};
     final counts = <String, int>{};
-    for (final p in cloudProviders) {
+    for (final p in ref.read(cloudProvidersProvider)) {
       if (!p.bindable) continue; // 已下架绑定入口的盘不加载账号
-      final list = await CloudCredentialsStore.instance.accountsFor(p.id);
+      final list = await ref
+          .read(cloudCredentialsStoreProvider)
+          .accountsFor(p.id);
       map[p.id] = list;
       for (final a in list) {
-        final paths = await CloudFolderSelectionStore.instance.pathsFor(
-          p.id,
-          a.accountId,
-        );
+        final paths = await ref
+            .read(cloudFolderSelectionStoreProvider)
+            .pathsFor(p.id, a.accountId);
         if (paths.isNotEmpty) {
           counts['${p.id}|${a.accountId}'] = paths.length;
         }
@@ -138,7 +139,9 @@ class _CloudBindPageState extends ConsumerState<CloudBindPage> {
       ),
     );
     if (ok != true) return;
-    await CloudCredentialsStore.instance.removeAccount(a.provider, a.accountId);
+    await ref
+        .read(cloudCredentialsStoreProvider)
+        .removeAccount(a.provider, a.accountId);
     if (!mounted) return;
     showXianYuToast(context, tr('已解绑'));
     _reload();
@@ -193,7 +196,7 @@ class _CloudBindPageState extends ConsumerState<CloudBindPage> {
                 child: Center(child: CircularProgressIndicator()),
               )
             else
-              for (final p in cloudProviders)
+              for (final p in ref.read(cloudProvidersProvider))
                 if (p.bindable) ...[
                   _providerCard(context, p, scheme),
                   const SizedBox(height: 10),
@@ -225,7 +228,7 @@ class _CloudBindPageState extends ConsumerState<CloudBindPage> {
                     child: Center(child: CircularProgressIndicator()),
                   )
                 else
-                  for (final p in cloudProviders)
+                  for (final p in ref.read(cloudProvidersProvider))
                     if (p.bindable) ...[
                       _providerCard(context, p, scheme),
                       const SizedBox(height: 10),

@@ -7,6 +7,8 @@
 
 import 'dart:convert';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../core/application_logger.dart';
 import '../core/json_safe.dart';
 import '../core/secure_store.dart';
@@ -31,9 +33,7 @@ class CachedScan {
 }
 
 class CloudScanCacheStore {
-  CloudScanCacheStore._();
-
-  static final CloudScanCacheStore instance = CloudScanCacheStore._();
+  CloudScanCacheStore();
 
   Map<String, CachedScan>? _cache;
   Future<Map<String, CachedScan>>? _loading;
@@ -150,3 +150,7 @@ class CloudScanCacheStore {
     await _persist();
   }
 }
+
+final cloudScanCacheStoreProvider = Provider<CloudScanCacheStore>(
+  (ref) => CloudScanCacheStore(),
+);

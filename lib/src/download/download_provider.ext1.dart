@@ -82,7 +82,9 @@ extension DownloadManagerPart1 on DownloadManager {
         return destPath;
       } catch (e) {
         lastError = e;
-        ApplicationLogManager.instance.warn('下载', 'MV 直链下载失败，尝试备用链：$e');
+        _ref
+            .read(applicationLogsProvider.notifier)
+            .warn('下载', 'MV 直链下载失败，尝试备用链：$e');
       }
     }
     throw lastError ?? StateError(tr('MV 下载失败'));
@@ -186,7 +188,7 @@ extension DownloadManagerPart1 on DownloadManager {
     if (ctx == null) {
       throw StateError(tr('网盘歌曲信息缺失，请重新添加'));
     }
-    final provider = cloudProviderById(ctx.provider);
+    final provider = cloudProviderByIdRef(_ref, ctx.provider);
     if (provider == null) throw StateError(tr('该网盘暂未支持'));
 
     final cached = await _ref
@@ -196,11 +198,12 @@ extension DownloadManagerPart1 on DownloadManager {
 
     var cred = ctx.accountId == '_' || ctx.accountId.isEmpty
         ? null
-        : await CloudCredentialsStore.instance.credFor(
-            provider.id,
-            ctx.accountId,
-          );
-    cred ??= await CloudCredentialsStore.instance.soleCredFor(provider.id);
+        : await _ref
+              .read(cloudCredentialsStoreProvider)
+              .credFor(provider.id, ctx.accountId);
+    cred ??= await _ref
+        .read(cloudCredentialsStoreProvider)
+        .soleCredFor(provider.id);
     final fromShare = ctx.share != null && ctx.share!.directPlayable;
     if (cred == null && !fromShare) {
       throw StateError(tr('网盘账号未绑定或已失效'));
@@ -265,16 +268,14 @@ extension DownloadManagerPart1 on DownloadManager {
         headersJson: headersJson,
       );
       if (fallback == null) {
-        ApplicationLogManager.instance.error(
-          '下载',
-          'MediaStore 回退也失败：目录 $dir 不可用',
-        );
+        _ref
+            .read(applicationLogsProvider.notifier)
+            .error('下载', 'MediaStore 回退也失败：目录 $dir 不可用');
         throw StateError(tr('下载目录不可用，请重新选择'));
       }
-      ApplicationLogManager.instance.warn(
-        '下载',
-        '已回退写入：$fallback（目标目录 ${p.basename(dir)}）',
-      );
+      _ref
+          .read(applicationLogsProvider.notifier)
+          .warn('下载', '已回退写入：$fallback（目标目录 ${p.basename(dir)}）');
       _updateTask(task.songPath, progressPercent: 95);
       return (fallback, 'source');
     }
@@ -295,10 +296,9 @@ extension DownloadManagerPart1 on DownloadManager {
           msg.contains('写入文件失败') ||
           msg.contains('创建下载目录失败');
       if (!directWriteFailure) rethrow;
-      ApplicationLogManager.instance.warn(
-        '下载',
-        '直写 $destPath 失败，回退 MediaStore 兼容模式：$msg',
-      );
+      _ref
+          .read(applicationLogsProvider.notifier)
+          .warn('下载', '直写 $destPath 失败，回退 MediaStore 兼容模式：$msg');
       final fallback = await _mediaStoreFallback(
         url: link.url,
         dir: dir,
@@ -309,13 +309,14 @@ extension DownloadManagerPart1 on DownloadManager {
         headersJson: headersJson,
       );
       if (fallback == null) {
-        ApplicationLogManager.instance.error('下载', 'MediaStore 回退也失败：$msg');
+        _ref
+            .read(applicationLogsProvider.notifier)
+            .error('下载', 'MediaStore 回退也失败：$msg');
         rethrow;
       }
-      ApplicationLogManager.instance.warn(
-        '下载',
-        '已回退写入：$fallback（目标目录 ${p.basename(dir)}）',
-      );
+      _ref
+          .read(applicationLogsProvider.notifier)
+          .warn('下载', '已回退写入：$fallback（目标目录 ${p.basename(dir)}）');
       finalPath = fallback;
     }
 
