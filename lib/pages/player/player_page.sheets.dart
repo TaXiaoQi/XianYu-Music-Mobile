@@ -385,7 +385,10 @@ class _MvQualitySheetState extends ConsumerState<_MvQualitySheet> {
     if (!mounted) return;
     final overlay = Overlay.of(context, rootOverlay: true);
     Navigator.of(context).pop();
-    showXianYuToastByOverlay(overlay, err ?? tr('画质已切换为${q.label}'));
+    showXianYuToastByOverlay(
+      overlay,
+      err ?? tr('画质已切换为{quality}', {'quality': q.label}),
+    );
   }
 }
 

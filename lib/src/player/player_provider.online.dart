@@ -336,7 +336,9 @@ extension PlayerNotifierOnline on PlayerNotifier {
           }
           // 播放器通道未楔死（新 load 可直接接管），不 stop/rebuild；
           // 抛起播失败交给降级重试/换源链路
-          throw _StartOnlineTimeoutException(tr('音源直链被拒（$code）'));
+          throw _StartOnlineTimeoutException(
+            tr('音源直链被拒（{code}）', {'code': code}),
+          );
         }
       }
     } on TimeoutException {
