@@ -20,7 +20,6 @@ import '../widgets/predictive_back_tab_switch.dart';
 import '../widgets/blur_budget.dart';
 import '../widgets/custom_background.dart';
 import '../widgets/route_static_snapshot.dart';
-import '../../l10n/gen/app_localizations.dart';
 
 import '../../pages/home/home_page.dart';
 import '../../pages/home/daily_recommend_page.dart';
@@ -724,11 +723,10 @@ List<BottomNavItem> navItemsFor(bool showPlugins, List<String> order) {
 }
 
 String navTitle(BuildContext context, BottomNavItem item) {
-  final l = Localizations.of<AppLocalizations>(context, AppLocalizations);
   return switch (item.location) {
-    '/home' => l?.navHome ?? tr('首页'),
-    '/mine' => l?.navMine ?? tr('我的'),
+    '/home' => tr('首页'),
+    '/mine' => tr('我的'),
     '/plugin' => tr('插件'),
-    _ => l?.navEffects ?? tr('音效'),
+    _ => tr('音效'),
   };
 }

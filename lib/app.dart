@@ -47,7 +47,12 @@ import 'src/widgets/blur_budget.dart'
         surfaceBlurSigma,
         globalIsTransitioning,
         globalIsTabSwitching;
-import 'l10n/gen/app_localizations.dart';
+
+const List<Locale> _supportedLocales = [
+  Locale('en'),
+  Locale('zh'),
+  Locale('zh', 'TW'),
+];
 
 const SnackBarThemeData _toastTheme = SnackBarThemeData(
   behavior: SnackBarBehavior.floating,
@@ -567,8 +572,7 @@ class _XianYuAppState extends ConsumerState<XianYuApp>
     // stretch 效果的 shader filter 层会让 Impeller 下的 backdrop 采样失效
     // （见 _NoStretchScrollBehavior 注释），玻璃材质开启时整体禁用
     final glassActive = glassMaterialActive(ref);
-    final l10nDelegates = [
-      AppLocalizations.delegate,
+    const l10nDelegates = [
       GlobalMaterialLocalizations.delegate,
       GlobalWidgetsLocalizations.delegate,
       GlobalCupertinoLocalizations.delegate,
@@ -599,7 +603,7 @@ class _XianYuAppState extends ConsumerState<XianYuApp>
             themeMode: themeMode,
             locale: locale,
             localizationsDelegates: l10nDelegates,
-            supportedLocales: AppLocalizations.supportedLocales,
+            supportedLocales: _supportedLocales,
             home: _InitErrorScreen(
               error: init.error!,
               onRetry: () => ref.invalidate(rustInitProvider),
@@ -619,7 +623,7 @@ class _XianYuAppState extends ConsumerState<XianYuApp>
                         : const MaterialScrollBehavior())
                     .copyWith(dragDevices: _mirrorMouseDragDevices),
             localizationsDelegates: l10nDelegates,
-            supportedLocales: AppLocalizations.supportedLocales,
+            supportedLocales: _supportedLocales,
             routerConfig: appRouter,
             builder: (context, child) {
               WidgetsBinding.instance.addPostFrameCallback((_) {

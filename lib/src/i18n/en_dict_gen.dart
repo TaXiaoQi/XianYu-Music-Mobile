@@ -14,7 +14,7 @@ const Map<String, String> enDictGen = {
   '保留本地': 'Keep local version',
   '保留云端': 'Keep cloud version',
   '备份文件': 'Backup file',
-  '本地': 'Local',
+
   '本地设置': 'Local settings',
   '本地文件': 'Local file',
   '本地音乐': 'Local Music',
@@ -23,12 +23,12 @@ const Map<String, String> enDictGen = {
   '编辑歌词': 'Edit lyrics',
   '编辑歌曲信息': 'Edit song info',
   '标题': 'Title',
-  '播放': 'Play',
+
   '播放队列': 'Play Queue',
   '播放缓存上限': 'Playback cache limit',
   '播放全部': 'Play all',
   '播放失败自动换源': 'Switch source on playback failure',
-  '不透明度': 'Opacity',
+
   '采样率': 'Sample rate',
   '测试公告弹窗显示': 'Preview the announcement dialog.',
   '测试云端设置冲突时的选择弹窗': 'Preview the cloud settings conflict dialog.',
@@ -51,7 +51,7 @@ const Map<String, String> enDictGen = {
   '弹出': 'Popup',
   '当前密码': 'Current password',
   '当前弦予号': 'Current XianYu ID',
-  '导出日志（{n} 条）': 'Export logs ({n})',
+
   '导入': 'Import',
   '导入的歌单': 'Imported playlist',
   '导入歌单': 'Import Playlist',
@@ -107,7 +107,7 @@ const Map<String, String> enDictGen = {
   '还没有远程音乐库': 'No remote libraries yet',
   '换一批': 'Refresh batch',
   '换一题': 'New challenge',
-  '恢复默认': 'Restore defaults',
+
   '混合': 'Mix',
   '混响': 'Reverb',
   '继续': 'Continue',
@@ -128,7 +128,7 @@ const Map<String, String> enDictGen = {
   '描述': 'Description',
   '名称': 'Name',
   '命名模板': 'Naming template',
-  '默认': 'Default',
+
   '目标文件夹': 'Target folder',
   '年份': 'Year',
   '排行榜加载失败': 'Could not load rankings',
@@ -157,7 +157,7 @@ const Map<String, String> enDictGen = {
   '取消收藏': 'Remove from favorites',
   '去安装插件': 'Install plugins',
   '去登录': 'Sign in',
-  '确定': 'OK',
+
   '确认': 'Confirm',
   '确认密码': 'Confirm password',
   '确认同步': 'Confirm sync',
@@ -215,8 +215,7 @@ const Map<String, String> enDictGen = {
   '未通过': 'Rejected',
   '未找到匹配的插件': 'No matching plugins',
   '未知': 'Unknown',
-  '未知歌曲': 'Unknown song',
-  '未知歌手': 'Unknown artist',
+
   '未知专辑': 'Unknown album',
   '位深': 'Bit depth',
   '文件夹': 'Folder',
@@ -235,7 +234,7 @@ const Map<String, String> enDictGen = {
   '弦予号': 'XianYu ID',
   '弦予号是登录账号的唯一标识（参考微信号），每月仅可修改一次，请谨慎设置。':
       'Your XianYu ID uniquely identifies your account and can only be changed once per month.',
-  '弦予音乐': 'XianYu Music',
+
   '弦予音乐用户协议': 'XianYu Music User Agreement',
   '显示翻译': 'Show translation',
   '显示罗马音': 'Show romaji',
@@ -276,7 +275,7 @@ const Map<String, String> enDictGen = {
   '邮箱': 'Email',
   '邮箱验证码': 'Email verification code',
   '预设名称': 'Preset name',
-  '云端': 'Cloud',
+
   '云端导入': 'Cloud Import',
   '云端设置': 'Cloud settings',
   '再次输入密码': 'Enter password again',
@@ -292,13 +291,12 @@ const Map<String, String> enDictGen = {
   '账号': 'Account',
   '账号已注销': 'Account deleted',
   '账号状态': 'Account Status',
-  '臻品母带': 'Master quality',
-  '臻品全景声': 'Premium Atmos',
+
   '臻品音质': 'Premium quality',
   '整体增益偏移': 'Overall gain offset',
   '正在加载验证题…': 'Loading verification…',
   '正在为你生成今日推荐…': 'Generating today\'s recommendations…',
-  '知道了': 'Got it',
+
   '重命名': 'Rename',
   '重试': 'Retry',
   '重新识别': 'Identify again',
@@ -307,7 +305,7 @@ const Map<String, String> enDictGen = {
   '注册': 'Register',
   '注销账号': 'Delete account',
   '专辑': 'Album',
-  '桌面歌词': 'Desktop Lyrics',
+
   '自定义': 'Custom',
   '自动识别': 'Auto detect',
   '自动同步': 'Auto Sync',
