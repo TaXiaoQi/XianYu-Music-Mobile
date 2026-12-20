@@ -475,9 +475,13 @@ class AppBackupService {
         limit: BigInt.from(5000),
       );
       final merged = <String, int>{};
+      final existing = <String, int>{};
       for (final e in (jsonDecode(existingJson) as List).cast<Map>()) {
         final p = e['songPath'] as String? ?? '';
-        if (p.isNotEmpty) merged[p] = (e['playedAt'] as num?)?.toInt() ?? 0;
+        if (p.isNotEmpty) {
+          existing[p] = (e['playedAt'] as num?)?.toInt() ?? 0;
+          merged[p] = existing[p]!;
+        }
       }
       for (final e in list) {
         final p = (e['path'] as String? ?? e['songPath'] as String? ?? '');
@@ -488,12 +492,20 @@ class AppBackupService {
       }
       final ordered = merged.entries.toList()
         ..sort((a, b) => b.value.compareTo(a.value));
-      await statsRemoveFromRecentHistory(
-        dbPath: dbPath,
-        songPaths: ordered.map((e) => e.key).toList(),
-      );
-      for (final entry in ordered) {
-        await statsAddToHistory(dbPath: dbPath, songPath: entry.key);
+      // 只处理「需要刷新时间」的行：已有本地记录且时间不早于合并值的直接跳过，
+      // 避免 remove+add 把所有 existing 的 playedAt 重置为导入时刻
+      final toTouch = ordered
+          .where((e) => (existing[e.key] ?? 0) < e.value)
+          .map((e) => e.key)
+          .toList();
+      if (toTouch.isNotEmpty) {
+        await statsRemoveFromRecentHistory(
+          dbPath: dbPath,
+          songPaths: toTouch,
+        );
+        for (final songPath in toTouch) {
+          await statsAddToHistory(dbPath: dbPath, songPath: songPath);
+        }
       }
       await _ref.read(recentProvider.notifier).refresh();
     } catch (e) {
