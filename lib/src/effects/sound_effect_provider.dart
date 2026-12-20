@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../core/application_logger.dart';
 import '../i18n/i18n.dart';
+import '../core/json_safe.dart';
 
 const eqFreqLabels = [
   '31',
@@ -548,80 +549,76 @@ class SoundEffectSettings {
 
   factory SoundEffectSettings.fromJson(Map<String, dynamic> j) {
     final s = SoundEffectSettings(
-      pitchShift: (j['pitchShift'] as num?)?.toDouble() ?? 100,
-      playbackRate: (j['playbackRate'] as num?)?.toDouble() ?? 100,
-      preservesPitch: j['preservesPitch'] as bool? ?? true,
-      reverbKind: j['reverbKind'] as String? ?? 'none',
-      reverbPreset: j['reverbPreset'] as String? ?? '',
-      reverbDry: (j['reverbDry'] as num?)?.toDouble() ?? 0,
-      reverbWet: (j['reverbWet'] as num?)?.toDouble() ?? 0,
-      spatialMode: j['spatialMode'] as String? ?? 'none',
-      spatialSpeed: (j['spatialSpeed'] as num?)?.toDouble() ?? 10,
-      spatialRadius: (j['spatialRadius'] as num?)?.toDouble() ?? 5,
-      spatialIntensity: (j['spatialIntensity'] as num?)?.toDouble() ?? 9,
-      virtualSurroundMode: j['virtualSurroundMode'] as String? ?? '7.1',
-      virtualSurroundSpread:
-          (j['virtualSurroundSpread'] as num?)?.toDouble() ?? 10,
-      vocalRemoval: j['vocalRemoval'] as bool? ?? false,
-      vibratoEnabled: j['vibratoEnabled'] as bool? ?? false,
-      vibratoRate: (j['vibratoRate'] as num?)?.toDouble() ?? 5,
-      vibratoDepth: (j['vibratoDepth'] as num?)?.toDouble() ?? 3,
-      tremoloEnabled: j['tremoloEnabled'] as bool? ?? false,
-      tremoloRate: (j['tremoloRate'] as num?)?.toDouble() ?? 6,
-      tremoloDepth: (j['tremoloDepth'] as num?)?.toDouble() ?? 30,
-      bassBoostEnabled: j['bassBoostEnabled'] as bool? ?? false,
-      bassBoostGain: (j['bassBoostGain'] as num?)?.toDouble() ?? 6,
-      bassBoostDynamic: j['bassBoostDynamic'] as bool? ?? true,
-      trebleEnabled: j['trebleEnabled'] as bool? ?? false,
-      trebleGain: (j['trebleGain'] as num?)?.toDouble() ?? 6,
-      distortionEnabled: j['distortionEnabled'] as bool? ?? false,
-      distortionAmount: (j['distortionAmount'] as num?)?.toDouble() ?? 10,
-      distortionType: j['distortionType'] as String? ?? 'soft',
-      delayEnabled: j['delayEnabled'] as bool? ?? false,
-      delayTime: (j['delayTime'] as num?)?.toDouble() ?? 300,
-      delayFeedback: (j['delayFeedback'] as num?)?.toDouble() ?? 40,
-      delayMix: (j['delayMix'] as num?)?.toDouble() ?? 30,
-      delayType: j['delayType'] as String? ?? 'single',
-      flangerEnabled: j['flangerEnabled'] as bool? ?? false,
-      flangerRate: (j['flangerRate'] as num?)?.toDouble() ?? 0.5,
-      flangerDepth: (j['flangerDepth'] as num?)?.toDouble() ?? 2,
-      flangerFeedback: (j['flangerFeedback'] as num?)?.toDouble() ?? 30,
-      flangerMix: (j['flangerMix'] as num?)?.toDouble() ?? 35,
-      phaserEnabled: j['phaserEnabled'] as bool? ?? false,
-      phaserRate: (j['phaserRate'] as num?)?.toDouble() ?? 0.5,
-      phaserDepth: (j['phaserDepth'] as num?)?.toDouble() ?? 1,
-      phaserFeedback: (j['phaserFeedback'] as num?)?.toDouble() ?? 30,
-      phaserMix: (j['phaserMix'] as num?)?.toDouble() ?? 50,
-      compressorEnabled: j['compressorEnabled'] as bool? ?? false,
-      compressorThreshold:
-          (j['compressorThreshold'] as num?)?.toDouble() ?? -18,
-      compressorRatio: (j['compressorRatio'] as num?)?.toDouble() ?? 4,
-      compressorAttack: (j['compressorAttack'] as num?)?.toDouble() ?? 8,
-      compressorRelease: (j['compressorRelease'] as num?)?.toDouble() ?? 400,
-      noiseGateEnabled: j['noiseGateEnabled'] as bool? ?? false,
-      noiseGateThreshold: (j['noiseGateThreshold'] as num?)?.toDouble() ?? -60,
-      limiterEnabled: j['limiterEnabled'] as bool? ?? false,
-      limiterThreshold: (j['limiterThreshold'] as num?)?.toDouble() ?? -1,
-      exciterEnabled: j['exciterEnabled'] as bool? ?? false,
-      exciterAmount: (j['exciterAmount'] as num?)?.toDouble() ?? 20,
-      exciterFrequency: (j['exciterFrequency'] as num?)?.toDouble() ?? 3000,
-      subBassEnabled: j['subBassEnabled'] as bool? ?? false,
-      subBassAmount: (j['subBassAmount'] as num?)?.toDouble() ?? 30,
-      subBassFrequency: (j['subBassFrequency'] as num?)?.toDouble() ?? 120,
-      loFiEnabled: j['loFiEnabled'] as bool? ?? false,
-      loFiSampleRate: (j['loFiSampleRate'] as num?)?.toDouble() ?? 8000,
-      loFiBitDepth: (j['loFiBitDepth'] as num?)?.toDouble() ?? 8,
-      stereoWidenEnabled: j['stereoWidenEnabled'] as bool? ?? false,
-      stereoWidenAmount: (j['stereoWidenAmount'] as num?)?.toDouble() ?? 1.5,
-      monoMerge: j['monoMerge'] as bool? ?? false,
-      channelSwap: j['channelSwap'] as bool? ?? false,
-      v4aEnabled: j['v4aEnabled'] as bool? ?? false,
-      bypass: j['bypass'] as bool? ?? false,
-      audioBoost: (j['audioBoost'] as num?)?.toDouble() ?? 0,
-      eqEnabled: j['eqEnabled'] as bool? ?? true,
-      eqGains: (j['eqGains'] as List? ?? const [])
-          .map((e) => (e as num).toDouble())
-          .toList(),
+      pitchShift: jsonDouble(j['pitchShift'], 100),
+      playbackRate: jsonDouble(j['playbackRate'], 100),
+      preservesPitch: jsonBool(j['preservesPitch'], true),
+      reverbKind: jsonString(j['reverbKind'], 'none'),
+      reverbPreset: jsonString(j['reverbPreset'], ''),
+      reverbDry: jsonDouble(j['reverbDry'], 0),
+      reverbWet: jsonDouble(j['reverbWet'], 0),
+      spatialMode: jsonString(j['spatialMode'], 'none'),
+      spatialSpeed: jsonDouble(j['spatialSpeed'], 10),
+      spatialRadius: jsonDouble(j['spatialRadius'], 5),
+      spatialIntensity: jsonDouble(j['spatialIntensity'], 9),
+      virtualSurroundMode: jsonString(j['virtualSurroundMode'], '7.1'),
+      virtualSurroundSpread: jsonDouble(j['virtualSurroundSpread'], 10),
+      vocalRemoval: jsonBool(j['vocalRemoval'], false),
+      vibratoEnabled: jsonBool(j['vibratoEnabled'], false),
+      vibratoRate: jsonDouble(j['vibratoRate'], 5),
+      vibratoDepth: jsonDouble(j['vibratoDepth'], 3),
+      tremoloEnabled: jsonBool(j['tremoloEnabled'], false),
+      tremoloRate: jsonDouble(j['tremoloRate'], 6),
+      tremoloDepth: jsonDouble(j['tremoloDepth'], 30),
+      bassBoostEnabled: jsonBool(j['bassBoostEnabled'], false),
+      bassBoostGain: jsonDouble(j['bassBoostGain'], 6),
+      bassBoostDynamic: jsonBool(j['bassBoostDynamic'], true),
+      trebleEnabled: jsonBool(j['trebleEnabled'], false),
+      trebleGain: jsonDouble(j['trebleGain'], 6),
+      distortionEnabled: jsonBool(j['distortionEnabled'], false),
+      distortionAmount: jsonDouble(j['distortionAmount'], 10),
+      distortionType: jsonString(j['distortionType'], 'soft'),
+      delayEnabled: jsonBool(j['delayEnabled'], false),
+      delayTime: jsonDouble(j['delayTime'], 300),
+      delayFeedback: jsonDouble(j['delayFeedback'], 40),
+      delayMix: jsonDouble(j['delayMix'], 30),
+      delayType: jsonString(j['delayType'], 'single'),
+      flangerEnabled: jsonBool(j['flangerEnabled'], false),
+      flangerRate: jsonDouble(j['flangerRate'], 0.5),
+      flangerDepth: jsonDouble(j['flangerDepth'], 2),
+      flangerFeedback: jsonDouble(j['flangerFeedback'], 30),
+      flangerMix: jsonDouble(j['flangerMix'], 35),
+      phaserEnabled: jsonBool(j['phaserEnabled'], false),
+      phaserRate: jsonDouble(j['phaserRate'], 0.5),
+      phaserDepth: jsonDouble(j['phaserDepth'], 1),
+      phaserFeedback: jsonDouble(j['phaserFeedback'], 30),
+      phaserMix: jsonDouble(j['phaserMix'], 50),
+      compressorEnabled: jsonBool(j['compressorEnabled'], false),
+      compressorThreshold: jsonDouble(j['compressorThreshold'], -18),
+      compressorRatio: jsonDouble(j['compressorRatio'], 4),
+      compressorAttack: jsonDouble(j['compressorAttack'], 8),
+      compressorRelease: jsonDouble(j['compressorRelease'], 400),
+      noiseGateEnabled: jsonBool(j['noiseGateEnabled'], false),
+      noiseGateThreshold: jsonDouble(j['noiseGateThreshold'], -60),
+      limiterEnabled: jsonBool(j['limiterEnabled'], false),
+      limiterThreshold: jsonDouble(j['limiterThreshold'], -1),
+      exciterEnabled: jsonBool(j['exciterEnabled'], false),
+      exciterAmount: jsonDouble(j['exciterAmount'], 20),
+      exciterFrequency: jsonDouble(j['exciterFrequency'], 3000),
+      subBassEnabled: jsonBool(j['subBassEnabled'], false),
+      subBassAmount: jsonDouble(j['subBassAmount'], 30),
+      subBassFrequency: jsonDouble(j['subBassFrequency'], 120),
+      loFiEnabled: jsonBool(j['loFiEnabled'], false),
+      loFiSampleRate: jsonDouble(j['loFiSampleRate'], 8000),
+      loFiBitDepth: jsonDouble(j['loFiBitDepth'], 8),
+      stereoWidenEnabled: jsonBool(j['stereoWidenEnabled'], false),
+      stereoWidenAmount: jsonDouble(j['stereoWidenAmount'], 1.5),
+      monoMerge: jsonBool(j['monoMerge'], false),
+      channelSwap: jsonBool(j['channelSwap'], false),
+      v4aEnabled: jsonBool(j['v4aEnabled'], false),
+      bypass: jsonBool(j['bypass'], false),
+      audioBoost: jsonDouble(j['audioBoost'], 0),
+      eqEnabled: jsonBool(j['eqEnabled'], true),
+      eqGains: jsonList(j['eqGains']).map(jsonDouble).toList(),
     );
     if (s.eqGains.length != 10) {
       return s.copyWith(eqGains: const [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
@@ -638,10 +635,8 @@ class CustomEqPreset {
   Map<String, dynamic> toJson() => {'name': name, 'gains': gains};
 
   factory CustomEqPreset.fromJson(Map<String, dynamic> j) => CustomEqPreset(
-    j['name'] as String? ?? tr('未命名'),
-    (j['gains'] as List? ?? const [])
-        .map((e) => (e as num).toDouble())
-        .toList(),
+    jsonString(j['name'], tr('未命名')),
+    jsonList(j['gains']).map(jsonDouble).toList(),
   );
 }
 
@@ -667,14 +662,16 @@ class SoundEffectManager extends StateNotifier<SoundEffectState> {
       final prefs = await SharedPreferences.getInstance();
       final raw = prefs.getString(_key);
       if (raw != null && raw.isNotEmpty) {
-        final decoded = jsonDecode(raw) as Map<String, dynamic>;
-        final settingsRaw = decoded.containsKey('settings')
-            ? decoded['settings'] as Map<String, dynamic>
-            : decoded;
+        final decoded = jsonMap(jsonDecode(raw)) ?? const <String, dynamic>{};
+        final settingsRaw =
+            (decoded.containsKey('settings')
+                ? jsonMap(decoded['settings'])
+                : null) ??
+            decoded;
         final s = SoundEffectSettings.fromJson(settingsRaw);
-        final customs = (decoded['customEqPresets'] as List? ?? const [])
-            .map((e) => CustomEqPreset.fromJson(e as Map<String, dynamic>))
-            .toList();
+        final customs = jsonMapList(
+          decoded['customEqPresets'],
+        ).map(CustomEqPreset.fromJson).toList();
         state = SoundEffectState(settings: s, customEqPresets: customs);
       }
     } catch (e) {

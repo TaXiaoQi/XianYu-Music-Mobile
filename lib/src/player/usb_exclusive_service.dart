@@ -7,6 +7,7 @@ import 'package:ffi/ffi.dart';
 import 'package:flutter/services.dart';
 
 import '../core/application_logger.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// USB 独占输出格式（Rust 管线产出，ArkTS claim UAC alt setting 用）。
 class UsbExclusiveFormat {
@@ -63,8 +64,6 @@ class UsbExclusiveService {
     }
     _channel.setMethodCallHandler(_onNativeCall);
   }
-
-  static final UsbExclusiveService instance = UsbExclusiveService._();
 
   static const MethodChannel _channel = MethodChannel('xianyu/usb_exclusive');
 
@@ -230,3 +229,7 @@ class UsbExclusiveService {
     }
   }
 }
+
+final usbExclusiveServiceProvider = Provider<UsbExclusiveService>(
+  (ref) => UsbExclusiveService._(),
+);

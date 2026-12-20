@@ -6,6 +6,17 @@ String jsonString(Object? value, [String fallback = '']) {
   return value.toString();
 }
 
+List<dynamic> jsonList(Object? value) => value is List ? value : const [];
+
+bool jsonBool(Object? value, [bool fallback = false]) =>
+    value is bool ? value : fallback;
+
+double jsonDouble(Object? value, [double fallback = 0]) {
+  if (value is num) return value.toDouble();
+  if (value is String) return double.tryParse(value.trim()) ?? fallback;
+  return fallback;
+}
+
 String? jsonNullableString(Object? value) {
   if (value == null) return null;
   if (value is String) return value;
@@ -17,6 +28,13 @@ int jsonInt(Object? value, [int fallback = 0]) {
   if (value is num) return value.toInt();
   if (value is String) return int.tryParse(value.trim()) ?? fallback;
   return fallback;
+}
+
+int? jsonNullableInt(Object? value) {
+  if (value is int) return value;
+  if (value is num) return value.toInt();
+  if (value is String) return int.tryParse(value.trim());
+  return null;
 }
 
 double? jsonNullableDouble(Object? value) {

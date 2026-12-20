@@ -6,13 +6,13 @@
 // 后重取一次。
 
 import 'cloud_types.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../core/bounded_cache.dart';
 
 class DirectLinkCache {
-  DirectLinkCache._();
+  DirectLinkCache();
 
-  static final DirectLinkCache instance = DirectLinkCache._();
-
-  final _map = <String, _Entry>{};
+  final _map = BoundedCache<String, _Entry>(256);
 
   Future<CloudDirectLink?> get(
     String key,
@@ -43,3 +43,7 @@ class _Entry {
   final CloudDirectLink link;
   final DateTime cachedAt;
 }
+
+final directLinkCacheProvider = Provider<DirectLinkCache>(
+  (ref) => DirectLinkCache(),
+);

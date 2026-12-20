@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 class IosPickedFolder {
   final String path;
@@ -19,8 +20,6 @@ class IosPickedFolder {
 /// [restoreAccess] 依据登记的扫描目录重建。
 class IosFolderChannel {
   IosFolderChannel._();
-
-  static final IosFolderChannel instance = IosFolderChannel._();
 
   static const MethodChannel _ch = MethodChannel('xianyu/ios_folder');
   static const String _fileName = 'ios_folder_bookmarks.json';
@@ -121,3 +120,7 @@ class IosFolderChannel {
     }
   }
 }
+
+final iosFolderChannelProvider = Provider<IosFolderChannel>(
+  (ref) => IosFolderChannel._(),
+);

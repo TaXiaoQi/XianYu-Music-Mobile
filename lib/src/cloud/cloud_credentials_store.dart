@@ -17,6 +17,7 @@ import '../core/application_logger.dart';
 import '../core/secure_store.dart';
 import 'cloud_folder_selection_store.dart';
 import 'cloud_types.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 const String _kCloudCredsKey = 'xianyu.cloud.creds.v1';
 const String _kCloudAesKey = 'xianyu.cloud.aes_key.v1';
@@ -504,7 +505,7 @@ class CloudLoginHint {
 class CloudLoginHintStore {
   CloudLoginHintStore._();
 
-  static final CloudLoginHintStore instance = CloudLoginHintStore._();
+  // 通过 cloudLoginHintStoreProvider 注入，避免全局单例。
 
   static const String _kHintKey = 'xianyu.cloud.login_hint.v1';
 
@@ -554,3 +555,7 @@ class CloudLoginHintStore {
     }
   }
 }
+
+final cloudLoginHintStoreProvider = Provider<CloudLoginHintStore>(
+  (ref) => CloudLoginHintStore._(),
+);
