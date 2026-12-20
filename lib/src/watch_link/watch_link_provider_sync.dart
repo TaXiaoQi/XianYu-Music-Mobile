@@ -307,7 +307,9 @@ extension WatchLinkControllerSync on WatchLinkController {
           _coverDataCache[coverPath] = data;
           _sendCoverData(target, data, cloud: cloud);
         })
-        .catchError((_) {});
+        .catchError((Object e) {
+          AppLog.debug('async', '忽略异步异常: $e');
+        });
   }
 
   void _sendCoverData(QueueItem item, String data, {bool cloud = false}) {

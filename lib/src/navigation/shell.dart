@@ -361,10 +361,11 @@ class _AppShellState extends ConsumerState<AppShell> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_notificationsChecked) return;
       _notificationsChecked = true;
-      ref
-          .read(notificationServiceProvider)
-          .checkOnStartup(context)
-          .catchError((_) {});
+      ref.read(notificationServiceProvider).checkOnStartup(context).catchError((
+        Object e,
+      ) {
+        AppLog.debug('async', '忽略异步异常: $e');
+      });
     });
   }
 
@@ -563,9 +564,7 @@ class _ShellScaffoldState extends ConsumerState<_ShellScaffold>
     final s = (b != null && b.liquid) ? b : (t != null && t.liquid ? t : null);
     // 仅液态水滴存在期间捕获；静息水滴走玻璃面分支不需要原始纹理
     if (s == null || !s.liquid) {
-      return debugPrint(
-        '[PageTexDiag] no-sched: s=${s != null} liquid=${s?.liquid}',
-      );
+      return;
     }
     // chrome 隐藏（显隐动画）底栏水滴不渲染快照；顶栏 pill 不受此门
     // 限（二级页也存在），不能整门拦截——底栏隐藏时顶栏 pill 液态仍
@@ -588,24 +587,24 @@ class _ShellScaffoldState extends ConsumerState<_ShellScaffold>
     _pageCaptureScheduled = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _pageCaptureScheduled = false;
-      if (!mounted) return debugPrint('[PageTexDiag] skip: unmounted');
+      if (!mounted) return;
       final b2 = navDropletSnapshot.value;
       final t2 = topTabDropletChannel.snapshot.value;
       final cur = (b2 != null && b2.liquid)
           ? b2
           : (t2 != null && t2.liquid ? t2 : null);
       if (cur == null || !cur.liquid) {
-        return debugPrint('[PageTexDiag] skip: liquid=false');
+        return;
       }
       final ro = appRootCaptureKey.currentContext?.findRenderObject();
       if (ro is! RenderRepaintBoundary ||
           !ro.attached ||
           !ro.hasSize ||
           ro.size.isEmpty) {
-        return debugPrint('[PageTexDiag] skip: bad ro ($ro)');
+        return;
       }
       if (kDebugMode && ro.debugNeedsPaint) {
-        return debugPrint('[PageTexDiag] skip: debugNeedsPaint');
+        return;
       }
       // rect 用 localToGlobal（含 FittedBox 样式缩放等祖先变换），与
       // shader 的屏幕物理像素采样坐标系一致（同 tabRow 捕获管线）
@@ -662,10 +661,6 @@ class _ShellScaffoldState extends ConsumerState<_ShellScaffold>
         // 「内容内折射」在顶栏无对应效果（根因修复）
         topTabDropletChannel.pageTexture.value = _pageTex;
         // 采样排查：页面纹理 rect / 水滴 rect / 抓帧方式
-        debugPrint(
-          '[PageTexDiag] mode=${regionImg != null ? "region" : "full"} '
-          'tex=$texRect drop=${cur.rect} rootRect=$rootRect',
-        );
         if (old != null) {
           // 两帧延迟释放（库内 DropletContentCapture 同口径）：顶层宿主
           // 次帧 build 才换新纹理，其透镜 tick 在次帧 beginFrame 更早

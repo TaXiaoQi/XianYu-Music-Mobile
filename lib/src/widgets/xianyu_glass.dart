@@ -67,7 +67,7 @@ Future<void> ensureIconSamplerPlaceholder() async {
     // 占位图创建失败：_paintLive 的 useShader 门回退纯 blur/tint 路径
     // （sampling 兜底链见 backing fallbackTex）；失败必须留痕——静默吞掉
     // 会让「占位图恒非空」的所有下游推理失真（真机排查过一次）
-    debugPrint('[glass] iconSamplerPlaceholder 预热失败: $e');
+    AppLog.warn('glass', 'iconSamplerPlaceholder 预热失败: $e');
   } finally {
     _iconPlaceholderPending = false;
   }
@@ -587,7 +587,9 @@ class _XianyuGlassState extends State<XianyuGlass>
       await Future<void>.delayed(const Duration(milliseconds: 16));
     });
     // 吞错保持队列活跃：单个实例 capture 异常不能让后续实例饿死
-    _captureQueue = task.catchError((_) {});
+    _captureQueue = task.catchError((Object e) {
+      AppLog.debug('async', '忽略异步异常: $e');
+    });
     return task;
   }
 

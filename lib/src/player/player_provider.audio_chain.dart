@@ -25,7 +25,9 @@ extension PlayerNotifierAudioChain on PlayerNotifier {
       unawaited(
         old
             .dispose()
-            .catchError((_) {})
+            .catchError((Object e) {
+              AppLog.debug('async', '忽略异步异常: $e');
+            })
             .timeout(
               const Duration(seconds: 3),
               onTimeout: () {

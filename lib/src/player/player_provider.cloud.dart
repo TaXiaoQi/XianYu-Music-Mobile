@@ -215,7 +215,11 @@ extension PlayerNotifierCloud on PlayerNotifier {
       AppLog.warn('cloud', '直链探活失败: $e');
       throw StateError(tr('网盘下载节点连接失败，请检查网络'));
     } finally {
-      unawaited(resp?.listen(null).cancel().catchError((_) {}));
+      unawaited(
+        resp?.listen(null).cancel().catchError((Object e) {
+          AppLog.debug('async', '忽略异步异常: $e');
+        }),
+      );
     }
   }
 
@@ -243,7 +247,9 @@ extension PlayerNotifierCloud on PlayerNotifier {
         headers: headers,
       ).timeout(const Duration(seconds: 8));
       if (resp.statusCode != 200 && resp.statusCode != 206) {
-        await resp.drain<void>().catchError((_) {});
+        await resp.drain<void>().catchError((Object e) {
+          AppLog.debug('async', '忽略异步异常: $e');
+        });
         AppLog.debug('cloud', '网盘源格式探测失败: HTTP ${resp.statusCode}');
         return;
       }

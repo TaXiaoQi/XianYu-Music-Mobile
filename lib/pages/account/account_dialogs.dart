@@ -7,6 +7,7 @@ import 'human_captcha_dialog.dart';
 import '../../src/i18n/i18n.dart';
 import '../../src/widgets/app_toast.dart';
 import '../../src/widgets/press_scale.dart';
+import '../../src/core/application_logger.dart';
 
 part 'account_dialogs.password.dart';
 part 'account_dialogs.email.dart';

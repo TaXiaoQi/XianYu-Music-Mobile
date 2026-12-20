@@ -22,6 +22,7 @@ import '../cloud_provider.dart';
 import '../cloud_remote.dart';
 import '../cloud_types.dart';
 import 'http_login_support.dart';
+import '../../core/application_logger.dart';
 
 class Ecloud189Provider extends CloudProvider {
   const Ecloud189Provider();
@@ -339,7 +340,9 @@ class Ecloud189Provider extends CloudProvider {
         }
       }
     });
-    await resp.drain<void>().catchError((_) {});
+    await resp.drain<void>().catchError((Object e) {
+      AppLog.debug('async', '忽略异步异常: $e');
+    });
     return resp.headers.value(HttpHeaders.locationHeader);
   }
 

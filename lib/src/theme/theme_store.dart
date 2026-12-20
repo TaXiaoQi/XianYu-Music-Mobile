@@ -82,7 +82,9 @@ Future<Uint8List?> _downloadBytes(String url) async {
   try {
     final resp = await appGet(Uri.parse(url));
     if (resp.statusCode != HttpStatus.ok) {
-      await resp.drain<void>().catchError((_) {});
+      await resp.drain<void>().catchError((Object e) {
+        AppLog.debug('async', '忽略异步异常: $e');
+      });
       return null;
     }
     final builder = BytesBuilder(copy: false);

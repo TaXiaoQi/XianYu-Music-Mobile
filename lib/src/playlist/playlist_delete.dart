@@ -149,9 +149,11 @@ Future<void> confirmRemovePlaylist(
       // 用户感知为"选了删除全部没反应"。云端删失败时保留下载跳过记录，
       // 防止下次同步 diff 把云端歌单重新拉回来。
       await manager.remove(playlist.id);
-      // 本地已删完，context 仍挂在此页；_deleteCloud 内部对 toast 有 mounted 守卫
-      // ignore: use_build_context_synchronously
-      final cloudOk = await _deleteCloud(context, ref, cloudId);
+      final cloudErr = await _deleteCloud(ref, cloudId);
+      final cloudOk = cloudErr == null;
+      if (cloudErr != null && context.mounted) {
+        showXianYuToast(context, cloudErr);
+      }
       AppLog.debug('playlist', '删除歌单(all) 云端删除 ok=$cloudOk');
       if (cloudOk) {
         await PlaylistSongSyncState.removeDownloadSkipPlaylistIds([cloudId]);
@@ -159,7 +161,11 @@ Future<void> confirmRemovePlaylist(
     default:
       // 仅保留本地：云端删除失败时不解除绑定——detach 后上传同步会把它
       // 当新歌单重新传回云端，删除等于没发生；保留 cloudId 等用户重试。
-      if (await _deleteCloud(context, ref, cloudId)) {
+      final cloudErr = await _deleteCloud(ref, cloudId);
+      if (cloudErr != null && context.mounted) {
+        showXianYuToast(context, cloudErr);
+      }
+      if (cloudErr == null) {
         await PlaylistSongSyncState.removeDownloadSkipPlaylistIds([cloudId]);
         await manager.detachCloud(playlist.id);
       }
@@ -168,22 +174,15 @@ Future<void> confirmRemovePlaylist(
 
 /// 云端歌单删除。返回是否成功；Dart 侧硬超时兜底——底层超时失效导致请求
 /// 挂死时，20s 后放行失败路径，不再阻塞调用方收尾。
-Future<bool> _deleteCloud(
-  BuildContext context,
-  WidgetRef ref,
-  String cloudId,
-) async {
+Future<String?> _deleteCloud(WidgetRef ref, String cloudId) async {
   try {
     await ref
         .read(accountApiProvider)
         .deleteCloudPlaylist(cloudId)
         .timeout(const Duration(seconds: 20));
-    return true;
+    return null;
   } catch (e) {
     AppLog.warn('playlist', '云端歌单删除失败: $e');
-    if (context.mounted) {
-      showXianYuToast(context, tr('云端删除失败，请稍后重试'));
-    }
-    return false;
+    return tr('云端删除失败，请稍后重试');
   }
 }

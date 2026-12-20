@@ -221,7 +221,9 @@ class _XianYuAppState extends ConsumerState<XianYuApp>
         FileImage(File(path)),
         context,
         onError: (_, _) {},
-      ).catchError((_) {});
+      ).catchError((Object e) {
+        AppLog.debug('async', '忽略异步异常: $e');
+      });
     });
   }
 

@@ -94,6 +94,83 @@ abstract class CloudProvider {
         url.path == t.path;
   }
 
+  /// 个别厂商登录流还会跳到同一集团的统一认证域；默认只放行登录/回调域。
+  Set<String> get extraWebviewAllowedDomains => const {};
+
+  /// WebView 登录允许导航的根域白名单（仅 HTTPS）。
+  Set<String> get webviewAllowedDomains {
+    final out = <String>{};
+    void addHost(String? raw) {
+      if (raw == null || raw.trim().isEmpty) return;
+      final parsed = Uri.tryParse(raw.trim());
+      final host =
+          (parsed != null && parsed.host.isNotEmpty ? parsed.host : raw.trim())
+              .toLowerCase();
+      if (host.isNotEmpty) out.add(_policyRootDomain(host));
+    }
+
+    addHost(webviewLoginUrl);
+    addHost(webviewFieldsLoginUrl);
+    addHost(webviewShellBaseUrl);
+    addHost(ticketExchangeUrl('probe'));
+    final rule = captureRule;
+    if (rule != null) {
+      addHost(rule.postLoginUrl);
+      for (final d in rule.cookieDomains) {
+        addHost(d);
+      }
+    }
+    for (final d in extraWebviewAllowedDomains) {
+      addHost(d);
+    }
+    return out;
+  }
+
+  static String _policyRootDomain(String host) {
+    final parts = host
+        .toLowerCase()
+        .split('.')
+        .where((p) => p.isNotEmpty)
+        .toList();
+    if (parts.length <= 2) return parts.join('.');
+    const multiPartTlds = {
+      'com.cn',
+      'net.cn',
+      'org.cn',
+      'gov.cn',
+      'com.hk',
+      'com.tw',
+      'co.uk',
+      'co.jp',
+    };
+    final tail2 = parts.sublist(parts.length - 2).join('.');
+    if (multiPartTlds.contains(tail2) && parts.length >= 3) {
+      return parts.sublist(parts.length - 3).join('.');
+    }
+    return tail2;
+  }
+
+  /// 登录 WebView 只允许 HTTPS 且落在本 provider 声明的登录/回调根域内。
+  bool isAllowedWebviewUrl(Uri url) {
+    if (url.scheme != 'https') return false;
+    final host = url.host.toLowerCase();
+    if (host.isEmpty) return false;
+    return webviewAllowedDomains.any((d) => host == d || host.endsWith('.$d'));
+  }
+
+  /// JS 桥接只接受官方登录页上的消息，避免任意跳转页调用原生通道。
+  bool isWebviewChannelOriginAllowed(Uri url) =>
+      isAllowedWebviewUrl(url) && isWebviewFieldsLoginPage(url);
+
+  /// 日志只打印协议/主机/路径，避免把 query 里的票据写进日志。
+  String describeUrlForLog(Uri? url) {
+    if (url == null) return '(invalid)';
+    final path = url.path.length > 96
+        ? '${url.path.substring(0, 96)}...'
+        : url.path;
+    return '${url.scheme}://${url.host}$path';
+  }
+
   /// 账密/短信表单字段（httpPassword/smsPassword）。
   List<CloudLoginField> get loginFields => const [];
 

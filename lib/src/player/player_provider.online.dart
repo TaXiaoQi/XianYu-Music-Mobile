@@ -360,7 +360,9 @@ extension PlayerNotifierOnline on PlayerNotifier {
         _player
             .stop()
             .then((_) => AppLog.info('play', '[startOnlineUrl] 超时后 stop 成功'))
-            .catchError((_) {})
+            .catchError((Object e) {
+              AppLog.debug('async', '忽略异步异常: $e');
+            })
             .timeout(
               const Duration(seconds: 2),
               onTimeout: () {

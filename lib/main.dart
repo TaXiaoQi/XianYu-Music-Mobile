@@ -68,7 +68,11 @@ Future<void> main() async {
   // 触发玻璃 shader）
   await ensureIconSamplerPlaceholder();
 
-  unawaited(LiquidGlassWidgets.initialize().catchError((Object _) {}));
+  unawaited(
+    LiquidGlassWidgets.initialize().catchError((Object e) {
+      AppLog.debug('async', '忽略异步异常: $e');
+    }),
+  );
 
   runApp(
     LiquidGlassWidgets.wrap(
@@ -170,14 +174,19 @@ void _installErrorReporting(ProviderContainer container) {
     FlutterError.presentError(details);
     if (!shouldReport()) return;
     try {
-      container
-          .read(accountApiProvider)
-          .reportError(
-            errorType: 'flutter',
-            errorMessage: msg,
-            errorStack: stack,
-            page: 'global',
-          );
+      unawaited(
+        container
+            .read(accountApiProvider)
+            .reportError(
+              errorType: 'flutter',
+              errorMessage: msg,
+              errorStack: stack,
+              page: 'global',
+            )
+            .catchError((Object e) {
+              AppLog.warn('startup', 'flutter error report failed: $e');
+            }),
+      );
     } catch (e) {
       AppLog.warn('startup', '错误上报失败: $e');
     }
@@ -189,14 +198,19 @@ void _installErrorReporting(ProviderContainer container) {
     AppLog.fatal('platform', '$error\n$stack');
     if (!shouldReport()) return true;
     try {
-      container
-          .read(accountApiProvider)
-          .reportError(
-            errorType: 'platform',
-            errorMessage: error.toString(),
-            errorStack: stack.toString(),
-            page: 'global',
-          );
+      unawaited(
+        container
+            .read(accountApiProvider)
+            .reportError(
+              errorType: 'platform',
+              errorMessage: error.toString(),
+              errorStack: stack.toString(),
+              page: 'global',
+            )
+            .catchError((Object e) {
+              AppLog.warn('startup', 'platform error report failed: $e');
+            }),
+      );
     } catch (e) {
       AppLog.warn('startup', '错误上报失败: $e');
     }

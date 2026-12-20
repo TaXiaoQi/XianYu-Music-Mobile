@@ -386,13 +386,6 @@ class _CloudImportTabState extends ConsumerState<_CloudImportTab> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final plugins = _plugins;
-    assert(() {
-      debugPrint(
-        '[cloud-import] plugins=${plugins.map((p) => '${p.name}/${p.format.value}/${p.enabled}').join(',')}',
-      );
-      return true;
-    }());
-
     if (plugins.isEmpty) {
       return Center(
         child: Padding(

@@ -733,7 +733,9 @@ class MvNotifier extends StateNotifier<MvState> {
         _initProgressTimer?.cancel();
         _lastInitError = e.toString();
         lastError = e;
-        await c.dispose().catchError((_) {});
+        await c.dispose().catchError((Object e) {
+          AppLog.debug('async', '忽略异步异常: $e');
+        });
       }
     }
     _initProgressTimer?.cancel();

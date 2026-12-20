@@ -159,7 +159,9 @@ class AudioHeadCache {
           contentType.contains('text/plain') ||
           contentType.contains('xml');
       if (nonAudio) {
-        await resp.drain<void>().catchError((_) {});
+        await resp.drain<void>().catchError((Object e) {
+          AppLog.debug('async', '忽略异步异常: $e');
+        });
         return null;
       }
 
@@ -180,7 +182,9 @@ class AudioHeadCache {
         return null;
       }
 
-      await resp.drain<void>().catchError((_) {});
+      await resp.drain<void>().catchError((Object e) {
+        AppLog.debug('async', '忽略异步异常: $e');
+      });
       return null;
     } catch (e) {
       AppLog.debug('player', '音频头预取失败: $e');

@@ -300,7 +300,7 @@ class _ForgotPasswordDialogState extends State<ForgotPasswordDialog> {
     try {
       return isValidEmail(email: email);
     } catch (e) {
-      debugPrint('account_dialogs.password 忽略异常: $e');
+      AppLog.debug('auth', 'account_dialogs.password 忽略异常: $e');
     }
     return email.contains('@');
   }

@@ -235,7 +235,9 @@ class LyricsRepository {
       hopValidator: validateLanMediaHop,
     ).timeout(NetworkPolicy.probeResponseTimeout);
     if (res.statusCode != HttpStatus.ok) {
-      await res.drain<void>().catchError((_) {});
+      await res.drain<void>().catchError((Object e) {
+        AppLog.debug('async', '忽略异步异常: $e');
+      });
       return '';
     }
     final bytes = BytesBuilder(copy: false);
