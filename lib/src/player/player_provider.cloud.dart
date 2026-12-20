@@ -150,10 +150,12 @@ extension PlayerNotifierCloud on PlayerNotifier {
         : provider.getDirectLink(cred ?? const <String, String>{}, ctx.file);
 
     final key = item.path;
-    var link = await DirectLinkCache.instance.get(key, provider.directLinkTtl);
+    var link = await _ref
+        .read(directLinkCacheProvider)
+        .get(key, provider.directLinkTtl);
     if (link == null) {
       link = await resolve();
-      DirectLinkCache.instance.put(key, link);
+      _ref.read(directLinkCacheProvider).put(key, link);
     }
 
     try {
@@ -173,9 +175,9 @@ extension PlayerNotifierCloud on PlayerNotifier {
     } catch (e) {
       // 直链可能已过期：清缓存重取一次；仍失败交上层按播放失败处理
       AppLog.warn('cloud', '网盘直链起播失败，重取一次: $e');
-      DirectLinkCache.instance.invalidate(key);
+      _ref.read(directLinkCacheProvider).invalidate(key);
       final fresh = await resolve();
-      DirectLinkCache.instance.put(key, fresh);
+      _ref.read(directLinkCacheProvider).put(key, fresh);
       // 重试前快速探活：下载节点网络级不可达（起播超时的常见根因）时
       // 秒级判负并给准确文案，不让播放器对死节点再干等一轮 10s 超时；
       // 链路可达则无感直通，与原行为一致。

@@ -368,18 +368,20 @@ extension PlayerNotifierAudioChain on PlayerNotifier {
             skipSilenceThresholdDb: settings?.skipSilenceThresholdDb ?? -45.0,
             skipSilenceKeepMs: settings?.skipSilenceKeepMs ?? 500,
           );
-          final fmt = await UsbExclusiveService.instance.waitFormat(
-            const Duration(seconds: 3),
-          );
+          final fmt = await _ref
+              .read(usbExclusiveServiceProvider)
+              .waitFormat(const Duration(seconds: 3));
           if (fmt == null) {
             throw Exception('USB 输出格式未就绪（无 DAC / 解码失败）');
           }
-          final deviceName = await UsbExclusiveService.instance.startDevice(
-            sampleRate: fmt.sampleRate,
-            channels: fmt.channels,
-            bytesPerSample: fmt.bytesPerSample,
-          );
-          UsbExclusiveService.instance.onDeviceLost = (reason) {
+          final deviceName = await _ref
+              .read(usbExclusiveServiceProvider)
+              .startDevice(
+                sampleRate: fmt.sampleRate,
+                channels: fmt.channels,
+                bytesPerSample: fmt.bytesPerSample,
+              );
+          _ref.read(usbExclusiveServiceProvider).onDeviceLost = (reason) {
             AppLog.warn('usb-dac', 'USB 设备丢失，走回退链: $reason');
             unawaited(_onExclusiveDisconnect());
           };
@@ -391,7 +393,7 @@ extension PlayerNotifierAudioChain on PlayerNotifier {
           );
         } catch (e) {
           try {
-            await UsbExclusiveService.instance.stopDevice();
+            await _ref.read(usbExclusiveServiceProvider).stopDevice();
           } catch (e) {
             AppLog.debug('app', 'player_provider.audio_chain 忽略异常: $e');
           }
@@ -520,7 +522,7 @@ extension PlayerNotifierAudioChain on PlayerNotifier {
 
   Future<void> _stopExclusive() async {
     _stopExclusivePolling();
-    UsbExclusiveService.instance.onDeviceLost = null;
+    _ref.read(usbExclusiveServiceProvider).onDeviceLost = null;
     try {
       await stopUsbExclusivePlayback();
     } catch (e) {
@@ -533,7 +535,7 @@ extension PlayerNotifierAudioChain on PlayerNotifier {
     if (_isOhos) {
       // ArkTS 侧等时循环 + releaseInterface/closePipe（幂等）
       try {
-        await UsbExclusiveService.instance.stopDevice();
+        await _ref.read(usbExclusiveServiceProvider).stopDevice();
       } catch (e) {
         AppLog.warn('player', '停止 USB 设备拉取失败: $e');
       }

@@ -103,7 +103,9 @@ class _CloudPasswordLoginPageState
   /// 回填上次登录的账号/密码：账号默认回填；密码仅在勾选过「记住密码」
   /// 时回填并同步勾选状态（会话失效重登免重复输入）。
   Future<void> _loadLoginHint() async {
-    final hint = await CloudLoginHintStore.instance.hintFor(_provider.id);
+    final hint = await ref
+        .read(cloudLoginHintStoreProvider)
+        .hintFor(_provider.id);
     if (hint == null || !mounted) return;
     setState(() {
       final accountCtrl = _accountKey == null ? null : _ctrls[_accountKey];
@@ -127,12 +129,14 @@ class _CloudPasswordLoginPageState
   Future<void> _saveLoginHint() async {
     final accountKey = _accountKey;
     if (accountKey == null) return;
-    await CloudLoginHintStore.instance.save(
-      _provider.id,
-      _ctrls[accountKey]!.text.trim(),
-      _passwordKey == null ? '' : _ctrls[_passwordKey]!.text,
-      _rememberPwd,
-    );
+    await ref
+        .read(cloudLoginHintStoreProvider)
+        .save(
+          _provider.id,
+          _ctrls[accountKey]!.text.trim(),
+          _passwordKey == null ? '' : _ctrls[_passwordKey]!.text,
+          _rememberPwd,
+        );
   }
 
   Future<void> _sendSms() async {

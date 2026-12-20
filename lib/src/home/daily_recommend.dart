@@ -14,6 +14,7 @@ import '../cloud/cloud_scoped_query.dart';
 import '../cloud/cloud_types.dart';
 import '../core/application_logger.dart';
 import '../core/app_http.dart';
+import '../core/json_safe.dart';
 import '../core/bounded_cache.dart';
 import '../core/settings.dart';
 import '../library/library_provider.dart';
@@ -65,58 +66,55 @@ class DailyRecommendAlgorithm {
     try {
       final rustJson = parseRecommendDsl(json: jsonEncode(j));
       if (rustJson != null) {
-        final r = jsonDecode(rustJson) as Map<String, dynamic>;
-        final strategies = (r['strategies'] as List? ?? const [])
-            .map((e) => e as Map<String, dynamic>)
+        final r = jsonMap(jsonDecode(rustJson)) ?? const <String, dynamic>{};
+        final strategies = jsonMapList(r['strategies'])
             .map(
               (e) => DailyRecommendStrategy(
-                id: (e['id'] as String?) ?? '',
-                type: (e['type'] as String?) ?? '',
-                weight: (e['weight'] as num?)?.toDouble() ?? 0,
-                queries: (e['queries'] as List? ?? const [])
-                    .map((q) => q.toString())
-                    .toList(),
-                reason: (e['reason'] as String?) ?? '',
+                id: jsonString(e['id']),
+                type: jsonString(e['type']),
+                weight: jsonDouble(e['weight']),
+                queries: jsonList(
+                  e['queries'],
+                ).map((q) => q.toString()).toList(),
+                reason: jsonString(e['reason']),
               ),
             )
             .toList();
-        final exclusions = (r['exclusions'] as List? ?? const [])
-            .map((e) => e as Map<String, dynamic>)
+        final exclusions = jsonMapList(r['exclusions'])
             .map(
               (e) => (
-                title: (e['title'] as String?) ?? '',
-                artist: (e['artist'] as String?) ?? '',
+                title: jsonString(e['title']),
+                artist: jsonString(e['artist']),
               ),
             )
             .toList();
         return DailyRecommendAlgorithm(
           raw: j,
-          date: (r['date'] as String?) ?? '',
-          dailySeed: (r['daily_seed'] as num?)?.toInt() ?? 0,
-          targetCount: (r['target_count'] as num?)?.toInt() ?? 30,
+          date: jsonString(r['date']),
+          dailySeed: jsonInt(r['daily_seed'], 0),
+          targetCount: jsonInt(r['target_count'], 30),
           strategies: strategies,
           exclusions: exclusions,
-          topArtistNames: (r['top_artist_names'] as List? ?? const [])
-              .map((e) => e.toString())
-              .toList(),
+          topArtistNames: jsonList(
+            r['top_artist_names'],
+          ).map((e) => e.toString()).toList(),
         );
       }
     } catch (_) {
       // native 库未加载或 Core 解析失败：走本地 fallback
     }
     // 本地 fallback：与 Core parse_dsl 语义对齐的原始实现。
-    final strategies = (j['strategies'] as List? ?? const [])
-        .map((e) => e as Map<String, dynamic>)
+    final strategies = jsonMapList(j['strategies'])
         .map(
           (e) => DailyRecommendStrategy(
-            id: (e['id'] as String?) ?? '',
-            type: (e['type'] as String?) ?? '',
-            weight: (e['weight'] as num?)?.toDouble() ?? 0,
-            queries: (e['queries'] as List? ?? const [])
+            id: jsonString(e['id']),
+            type: jsonString(e['type']),
+            weight: jsonDouble(e['weight']),
+            queries: jsonList(e['queries'])
                 .map((q) => q.toString().trim())
                 .where((q) => q.isNotEmpty)
                 .toList(),
-            reason: (e['reason'] as String?) ?? '',
+            reason: jsonString(e['reason']),
           ),
         )
         .where((s) => s.queries.isNotEmpty && s.weight > 0)
@@ -124,28 +122,21 @@ class DailyRecommendAlgorithm {
     if (strategies.isEmpty) {
       throw FormatException(tr('算法数据无效'));
     }
-    final exclusions =
-        (((j['exclusions'] as Map<String, dynamic>?)?['songs']) as List? ??
-                const [])
-            .map((e) => e as Map<String, dynamic>)
-            .map(
-              (e) => (
-                title: (e['title'] as String?) ?? '',
-                artist: (e['artist'] as String?) ?? '',
-              ),
-            )
-            .toList();
-    final profile = j['profile'] as Map<String, dynamic>?;
-    final topArtists = (profile?['top_artists'] as List? ?? const [])
-        .map((e) => e as Map<String, dynamic>)
-        .map((e) => (e['name'] as String?) ?? '')
-        .where((s) => s.isNotEmpty)
+    final exclusions = jsonMapList(jsonMap(j['exclusions'])?['songs'])
+        .map(
+          (e) =>
+              (title: jsonString(e['title']), artist: jsonString(e['artist'])),
+        )
         .toList();
+    final profile = jsonMap(j['profile']);
+    final topArtists = jsonMapList(
+      profile?['top_artists'],
+    ).map((e) => jsonString(e['name'])).where((s) => s.isNotEmpty).toList();
     return DailyRecommendAlgorithm(
       raw: j,
-      date: (j['date'] as String?) ?? '',
-      dailySeed: (j['daily_seed'] as num?)?.toInt() ?? 0,
-      targetCount: (j['target_count'] as num?)?.toInt() ?? 30,
+      date: jsonString(j['date']),
+      dailySeed: jsonInt(j['daily_seed'], 0),
+      targetCount: jsonInt(j['target_count'], 30),
       strategies: strategies,
       exclusions: exclusions,
       topArtistNames: topArtists.take(3).toList(),
@@ -178,16 +169,16 @@ class DailyRecommendItem {
     this.local,
   });
 
-  String get title => (song['name'] as String?) ?? '';
-  String get artist => (song['singer'] as String?) ?? '';
-  String get album => (song['albumName'] as String?) ?? '';
+  String get title => jsonString(song['name']);
+  String get artist => jsonString(song['singer']);
+  String get album => jsonString(song['albumName']);
   String? get coverUrl {
     final resolved = resolveSongCoverUrl(song);
     if (resolved != null && resolved.isNotEmpty) return resolved;
-    return song['img'] as String?;
+    return jsonNullableString(song['img']);
   }
 
-  int get durationMs => _intervalToMs((song['interval'] as String?) ?? '');
+  int get durationMs => _intervalToMs(jsonString(song['interval']));
 
   String? get dedupKey {
     // Core 优先（music/recommend::recommend_dedup_key，7202283）；桥异常回退 Dart 原实现
@@ -208,10 +199,10 @@ class DailyRecommendItem {
       // 网盘曲目：cloud:// 管线（时长由播放器实测回填）
       return cloudPlayQueueItem(
         CloudPlayContext(
-          provider: (c['providerId'] as String?) ?? '',
-          accountId: (c['accountId'] as String?) ?? '',
+          provider: jsonString(c['providerId']),
+          accountId: jsonString(c['accountId']),
           file: CloudFile.fromJson(
-            (c['file'] as Map?)?.cast<String, dynamic>() ?? const {},
+            jsonMap(c['file']) ?? const <String, dynamic>{},
           ),
         ),
         title: title,
@@ -222,18 +213,18 @@ class DailyRecommendItem {
     if (l != null) {
       // 本地曲目：直接按库内文件路径播放
       return QueueItem(
-        path: (l['path'] as String?) ?? '',
+        path: jsonString(l['path']),
         title: title,
         artist: artist,
         album: album,
-        durationMs: (l['durationMs'] as num?)?.toInt() ?? 0,
-        coverPath: l['coverThumbPath'] as String?,
+        durationMs: jsonInt(l['durationMs'], 0),
+        coverPath: jsonNullableString(l['coverThumbPath']),
         fromDailyRecommend: true,
       );
     }
     final isMf = usesMfSandboxValue(pluginFormat);
-    final src = (song['source'] as String?) ?? '';
-    final mid = (song['songmid'] as String?) ?? '';
+    final src = jsonString(song['source']);
+    final mid = jsonString(song['songmid']);
     return QueueItem(
       path: isMf ? 'plugin://$pluginId/$mid' : 'lx://$src/$mid',
       title: title,
@@ -414,10 +405,7 @@ Future<List<DailyRecommendItem>> _executeAlgorithm(
       )!,
     );
     if (shuffled is List) {
-      return [
-        for (final m in shuffled)
-          _itemFromJson((m as Map).cast<String, dynamic>()),
-      ];
+      return jsonMapList(shuffled).map(_itemFromJson).toList();
     }
   } catch (e) {
     AppLog.debug('app', 'daily_recommend 忽略异常: $e');
@@ -446,13 +434,13 @@ Map<String, dynamic> _itemJson(DailyRecommendItem c) => {
 };
 
 DailyRecommendItem _itemFromJson(Map<String, dynamic> e) => DailyRecommendItem(
-  song: (e['song'] as Map?)?.cast<String, dynamic>() ?? const {},
-  reason: (e['reason'] as String?) ?? '',
-  strategyId: (e['strategyId'] as String?) ?? '',
-  pluginId: (e['pluginId'] as String?) ?? '',
-  pluginFormat: e['pluginFormat'] as String? ?? 'musicfree',
-  cloud: (e['cloud'] as Map?)?.cast<String, dynamic>(),
-  local: (e['local'] as Map?)?.cast<String, dynamic>(),
+  song: jsonMap(e['song']) ?? const <String, dynamic>{},
+  reason: jsonString(e['reason']),
+  strategyId: jsonString(e['strategyId']),
+  pluginId: jsonString(e['pluginId']),
+  pluginFormat: jsonString(e['pluginFormat'], 'musicfree'),
+  cloud: jsonMap(e['cloud']),
+  local: jsonMap(e['local']),
 );
 
 Future<void> _searchAll(
@@ -747,13 +735,11 @@ Future<bool> _probePluginAlive(
     } else if (p.format == PluginFormat.lx) {
       final first = hits.first;
       final lxSource = first.source.isNotEmpty ? first.source : 'kw';
-      final songInfo = first.rawData is Map<String, dynamic>
-          ? Map<String, dynamic>.from(first.rawData as Map)
-          : first.toJson();
+      final songInfo = jsonMap(first.rawData) ?? first.toJson();
       final r = await engine
           .getMusicUrl(p, lxSource, songInfo, '128k')
           .timeout(_aliveProbeTimeout);
-      alive = r != null && (r['url'] as String?)?.isNotEmpty == true;
+      alive = r != null && jsonString(r['url']).isNotEmpty;
     } else {
       final r = await pluginGetMediaUrl(
         engine,
@@ -833,10 +819,7 @@ List<DailyRecommendItem> _pickBatch(
       )!,
     );
     if (shuffled is List) {
-      return [
-        for (final m in shuffled)
-          _itemFromJson((m as Map).cast<String, dynamic>()),
-      ];
+      return jsonMapList(shuffled).map(_itemFromJson).toList();
     }
   } catch (e) {
     AppLog.debug('app', 'daily_recommend 忽略异常: $e');
@@ -890,27 +873,16 @@ class _DailyCache {
   };
 
   static _DailyCache? fromJson(Map<String, dynamic> j) {
-    final algoRaw = j['algorithm'];
-    if (algoRaw is! Map<String, dynamic>) return null;
+    final algoRaw = jsonMap(j['algorithm']);
+    if (algoRaw == null) return null;
     final DailyRecommendAlgorithm algorithm;
     try {
       algorithm = DailyRecommendAlgorithm.fromJson(algoRaw);
     } catch (_) {
       return null;
     }
-    final candidates = (j['candidates'] as List? ?? const [])
-        .map((e) => e as Map<String, dynamic>)
-        .map(
-          (e) => DailyRecommendItem(
-            song: (e['song'] as Map?)?.cast<String, dynamic>() ?? const {},
-            reason: (e['reason'] as String?) ?? '',
-            strategyId: (e['strategyId'] as String?) ?? '',
-            pluginId: (e['pluginId'] as String?) ?? '',
-            pluginFormat: e['pluginFormat'] as String? ?? 'musicfree',
-            cloud: (e['cloud'] as Map?)?.cast<String, dynamic>(),
-            local: (e['local'] as Map?)?.cast<String, dynamic>(),
-          ),
-        )
+    final candidates = jsonMapList(j['candidates'])
+        .map((e) => _itemFromJson(e))
         .where(
           (c) =>
               c.song.isNotEmpty &&
@@ -919,9 +891,9 @@ class _DailyCache {
         .toList();
     if (candidates.isEmpty) return null;
     return _DailyCache(
-      ciyuanxiId: (j['ciyuanxiId'] as String?) ?? '',
-      date: (j['date'] as String?) ?? '',
-      batch: (j['batch'] as num?)?.toInt() ?? 0,
+      ciyuanxiId: jsonString(j['ciyuanxiId']),
+      date: jsonString(j['date']),
+      batch: jsonInt(j['batch']),
       algorithm: algorithm,
       candidates: candidates,
     );
@@ -933,7 +905,8 @@ Future<_DailyCache?> _loadCache() async {
     final prefs = await SharedPreferences.getInstance();
     final raw = prefs.getString(_cacheKey);
     if (raw == null || raw.isEmpty) return null;
-    return _DailyCache.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+    final decoded = jsonMap(jsonDecode(raw));
+    return decoded == null ? null : _DailyCache.fromJson(decoded);
   } catch (_) {
     return null;
   }
@@ -978,7 +951,7 @@ Future<Map<String, _WyTrackPatch>> _fetchWyTrackMeta(List<String> ids) async {
       'ids': '[${all.join(',')}]',
     });
     final encRaw = await hostWeapiEncrypt(payload: payload);
-    final enc = jsonDecode(encRaw) as Map<String, dynamic>;
+    final enc = jsonMap(jsonDecode(encRaw)) ?? const <String, dynamic>{};
     final params = enc['params']?.toString() ?? '';
     final encSecKey = enc['encSecKey']?.toString() ?? '';
     if (params.isEmpty || encSecKey.isEmpty) return result;
@@ -1009,14 +982,12 @@ Future<Map<String, _WyTrackPatch>> _fetchWyTrackMeta(List<String> ids) async {
       if (s is! Map) continue;
       final id = (s['id'] ?? '').toString();
       if (!RegExp(r'^\d+$').hasMatch(id)) continue;
-      final al = s['al'] is Map
-          ? (s['al'] as Map).cast<String, dynamic>()
-          : null;
-      final album = s['album'] is Map
-          ? (s['album'] as Map).cast<String, dynamic>()
-          : null;
+      final al = jsonMap(s['al']);
+      final album = jsonMap(s['album']);
       final img =
-          (al?['picUrl'] as String?) ?? (album?['picUrl'] as String?) ?? '';
+          jsonNullableString(al?['picUrl']) ??
+          jsonNullableString(album?['picUrl']) ??
+          '';
       if (img.isEmpty) continue;
       final dtRaw = s['dt'] ?? s['duration'];
       final dur = dtRaw is num && dtRaw > 0 ? dtRaw.toInt() : 0;

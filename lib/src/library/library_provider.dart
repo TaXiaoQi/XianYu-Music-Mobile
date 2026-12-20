@@ -7,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/application_logger.dart';
+import '../core/json_safe.dart';
 import '../core/db_path.dart';
 import '../core/platform_caps.dart';
 import '../core/settings.dart';
@@ -58,17 +59,17 @@ class Song {
   });
 
   factory Song.fromJson(Map<String, dynamic> j) => Song(
-    path: j['path'] as String? ?? '',
-    title: j['title'] as String? ?? '',
-    artist: j['artist'] as String? ?? '',
-    album: j['album'] as String? ?? '',
-    albumKey: j['album_key'] as String? ?? '',
-    duration: (j['duration'] as num?)?.toInt() ?? 0,
-    format: j['format'] as String? ?? '',
-    coverThumbPath: j['cover_thumb_path'] as String?,
-    sampleRate: (j['sample_rate'] as num?)?.toInt() ?? 0,
-    bitDepth: (j['bit_depth'] as num?)?.toInt(),
-    codec: j['codec'] as String?,
+    path: jsonNullableString(j['path']) ?? '',
+    title: jsonNullableString(j['title']) ?? '',
+    artist: jsonNullableString(j['artist']) ?? '',
+    album: jsonNullableString(j['album']) ?? '',
+    albumKey: jsonNullableString(j['album_key']) ?? '',
+    duration: jsonInt(j['duration'], 0),
+    format: jsonNullableString(j['format']) ?? '',
+    coverThumbPath: jsonNullableString(j['cover_thumb_path']),
+    sampleRate: jsonInt(j['sample_rate'], 0),
+    bitDepth: jsonNullableInt(j['bit_depth']),
+    codec: jsonNullableString(j['codec']),
   );
 
   QueueItem toQueueItem() => QueueItem(
@@ -96,12 +97,11 @@ class ArtistInfo {
   });
 
   factory ArtistInfo.fromJson(Map<String, dynamic> j) => ArtistInfo(
-    id: (j['id'] as num?)?.toInt() ?? 0,
-    name: j['name'] as String? ?? '',
-    count: (j['count'] as num?)?.toInt() ?? 0,
-    avatarPath: (j['avatar_path'] ?? j['avatarPath']) as String?,
-    firstSongPath:
-        ((j['first_song_path'] ?? j['firstSongPath']) as String?) ?? '',
+    id: jsonInt(j['id'], 0),
+    name: jsonNullableString(j['name']) ?? '',
+    count: jsonInt(j['count'], 0),
+    avatarPath: jsonNullableString(j['avatar_path'] ?? j['avatarPath']),
+    firstSongPath: jsonString(j['first_song_path'] ?? j['firstSongPath']),
   );
 }
 
@@ -120,12 +120,11 @@ class AlbumInfo {
   });
 
   factory AlbumInfo.fromJson(Map<String, dynamic> j) => AlbumInfo(
-    key: j['key'] as String? ?? '',
-    name: j['name'] as String? ?? '',
-    count: (j['count'] as num?)?.toInt() ?? 0,
-    artist: j['artist'] as String? ?? '',
-    firstSongPath:
-        ((j['first_song_path'] ?? j['firstSongPath']) as String?) ?? '',
+    key: jsonNullableString(j['key']) ?? '',
+    name: jsonNullableString(j['name']) ?? '',
+    count: jsonInt(j['count'], 0),
+    artist: jsonNullableString(j['artist']) ?? '',
+    firstSongPath: jsonString(j['first_song_path'] ?? j['firstSongPath']),
   );
 }
 
@@ -144,13 +143,11 @@ class FolderNodeData {
   });
 
   factory FolderNodeData.fromJson(Map<String, dynamic> j) => FolderNodeData(
-    name: j['name'] as String? ?? '',
-    path: j['path'] as String? ?? '',
-    children: (j['children'] as List? ?? [])
-        .map((e) => FolderNodeData.fromJson(e as Map<String, dynamic>))
-        .toList(),
-    childCount: ((j['child_count'] ?? j['childCount']) as num?)?.toInt() ?? 0,
-    songCount: ((j['song_count'] ?? j['songCount']) as num?)?.toInt() ?? 0,
+    name: jsonNullableString(j['name']) ?? '',
+    path: jsonNullableString(j['path']) ?? '',
+    children: jsonMapList(j['children']).map(FolderNodeData.fromJson).toList(),
+    childCount: jsonInt(j['child_count'] ?? j['childCount']),
+    songCount: jsonInt(j['song_count'] ?? j['songCount']),
   );
 }
 
@@ -220,30 +217,29 @@ class LibraryNotifier extends StateNotifier<LibraryState> {
       final artistsJson = results[2];
       final albumsJson = results[3];
       final treeJson = results[4];
-      final folders = (jsonDecode(foldersJson) as List)
-          .map((e) => (e as Map<String, dynamic>)['path'] as String? ?? '')
-          .where((p) => p.isNotEmpty)
-          .toList();
+      final folders = jsonMapList(
+        jsonDecode(foldersJson),
+      ).map((e) => jsonString(e['path'])).where((p) => p.isNotEmpty).toList();
       final parsedSongs = _parseSongs(songsJson);
       state = LibraryState(
         songs: await _applyCustomOrder(parsedSongs),
         folders: folders,
-        artists: (jsonDecode(artistsJson) as List)
-            .map((e) => ArtistInfo.fromJson(e as Map<String, dynamic>))
-            .toList(),
-        albums: (jsonDecode(albumsJson) as List)
-            .map((e) => AlbumInfo.fromJson(e as Map<String, dynamic>))
-            .toList(),
-        folderRoot: (jsonDecode(treeJson) as List)
-            .map((e) => FolderNodeData.fromJson(e as Map<String, dynamic>))
-            .toList(),
+        artists: jsonMapList(
+          jsonDecode(artistsJson),
+        ).map(ArtistInfo.fromJson).toList(),
+        albums: jsonMapList(
+          jsonDecode(albumsJson),
+        ).map(AlbumInfo.fromJson).toList(),
+        folderRoot: jsonMapList(
+          jsonDecode(treeJson),
+        ).map(FolderNodeData.fromJson).toList(),
         loading: false,
       );
       await checkSafFolderAuthorization();
       // iOS 书签目录：冷启动后按登记路径重建访问授权（后台执行不阻塞，
       // 保证未先扫描就播放沙盒外歌曲也可读）
       if (Platform.isIOS && folders.isNotEmpty) {
-        IosFolderChannel.instance.restoreAccess(folders);
+        _ref.read(iosFolderChannelProvider).restoreAccess(folders);
       }
     } catch (e) {
       state = state.copyWith(loading: false, error: e.toString());
@@ -267,9 +263,8 @@ class LibraryNotifier extends StateNotifier<LibraryState> {
     state = state.copyWith(unauthorizedFolders: lost);
   }
 
-  List<Song> _parseSongs(String json) => (jsonDecode(json) as List)
-      .map((e) => Song.fromJson(e as Map<String, dynamic>))
-      .toList();
+  List<Song> _parseSongs(String json) =>
+      jsonMapList(jsonDecode(json)).map(Song.fromJson).toList();
 
   static const _customOrderKey = 'localSongsCustomOrder';
 
@@ -363,10 +358,9 @@ class LibraryNotifier extends StateNotifier<LibraryState> {
     ];
 
     final foldersJson = await getLibraryFolders(dbPath: dbPath);
-    final folders = (jsonDecode(foldersJson) as List)
-        .map((e) => (e as Map<String, dynamic>)['path'] as String? ?? '')
-        .where((p) => p.isNotEmpty)
-        .toList();
+    final folders = jsonMapList(
+      jsonDecode(foldersJson),
+    ).map((e) => jsonString(e['path'])).where((p) => p.isNotEmpty).toList();
 
     final tmp = await getTemporaryDirectory();
     final safScanRoot = p.join(tmp.path, 'saf_scan');
@@ -438,8 +432,8 @@ class LibraryNotifier extends StateNotifier<LibraryState> {
   /// 下所有已知歌曲全部失效才执行，防止误删仍健在的文件。
   Future<void> _pruneDeadPaths(String dbPath, List<String> folders) async {
     final songsJson = await getLibrarySongsCached(dbPath: dbPath);
-    final all = (jsonDecode(songsJson) as List)
-        .map((e) => (e as Map)['path'] as String? ?? '')
+    final all = jsonMapList(jsonDecode(songsJson))
+        .map((e) => jsonString(e['path']))
         .where((s) => s.startsWith('/'))
         .toList();
     bool registered(String path) =>
@@ -503,7 +497,9 @@ class LibraryNotifier extends StateNotifier<LibraryState> {
     // 可能与登记路径不同（iCloud 重新挂载），按解析路径扫描。失败 → 目录失效。
     var scanPath = folder;
     if (caps.folderAccess == 'security_scope_bookmark' && Platform.isIOS) {
-      final resolved = await IosFolderChannel.instance.ensureAccess(folder);
+      final resolved = await _ref
+          .read(iosFolderChannelProvider)
+          .ensureAccess(folder);
       if (resolved == null) {
         throw FolderUnauthorizedException(folder);
       }
@@ -516,7 +512,7 @@ class LibraryNotifier extends StateNotifier<LibraryState> {
       minimumFileSizeBytes: minFileSizeBytes > 0 ? minFileSizeBytes : null,
       allowedFormats: allowed,
     );
-    return (jsonDecode(songsJson) as List).length;
+    return jsonList(jsonDecode(songsJson)).length;
   }
 
   Future<int> _scanSafTree(
@@ -567,8 +563,8 @@ class LibraryNotifier extends StateNotifier<LibraryState> {
             pathKey: path,
             format: f.ext,
           );
-          parsed = jsonDecode(songJson) as Map<String, dynamic>;
-          fdOk = (parsed['duration'] as num? ?? 0) > 0;
+          parsed = jsonMap(jsonDecode(songJson)) ?? const <String, dynamic>{};
+          fdOk = jsonInt(parsed['duration']) > 0;
         } catch (_) {
           fdOk = false;
         }
@@ -598,8 +594,9 @@ class LibraryNotifier extends StateNotifier<LibraryState> {
                 pathKey: path,
                 format: f.ext,
               );
-              final reparsed = jsonDecode(songJson) as Map<String, dynamic>;
-              if ((reparsed['duration'] as num? ?? 0) > 0) {
+              final reparsed =
+                  jsonMap(jsonDecode(songJson)) ?? const <String, dynamic>{};
+              if (jsonInt(reparsed['duration']) > 0) {
                 parsed = reparsed;
               }
               try {
@@ -651,7 +648,7 @@ class LibraryNotifier extends StateNotifier<LibraryState> {
       dbPath: dbPath,
       artistName: name,
     );
-    final paths = (jsonDecode(pathsJson) as List).cast<String>();
+    final paths = jsonList(jsonDecode(pathsJson)).whereType<String>().toList();
     final songsJson = await getLibrarySongsByPaths(
       dbPath: dbPath,
       paths: paths,
@@ -669,7 +666,7 @@ class LibraryNotifier extends StateNotifier<LibraryState> {
       dbPath: dbPath,
       albumKey: key,
     );
-    final paths = (jsonDecode(pathsJson) as List).cast<String>();
+    final paths = jsonList(jsonDecode(pathsJson)).whereType<String>().toList();
     final songsJson = await getLibrarySongsByPaths(
       dbPath: dbPath,
       paths: paths,
@@ -685,7 +682,7 @@ class LibraryNotifier extends StateNotifier<LibraryState> {
       query: null,
       sortMode: 'title',
     );
-    final paths = (jsonDecode(pathsJson) as List).cast<String>();
+    final paths = jsonList(jsonDecode(pathsJson)).whereType<String>().toList();
     final songsJson = await getLibrarySongsByPaths(
       dbPath: dbPath,
       paths: paths,

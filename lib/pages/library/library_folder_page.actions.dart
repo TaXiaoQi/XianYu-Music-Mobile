@@ -43,22 +43,22 @@ extension _LibraryFolderPageActions on _LibraryFolderPageState {
     try {
       // 目录授权模型决定走哪条原生通道（来自共享能力矩阵，不再写平台分支）
       if (PlatformCaps.libraryCaps.folderAccess == 'security_scope_bookmark') {
-        final picked = await IosFolderChannel.instance.pickFolder();
+        final picked = await ref.read(iosFolderChannelProvider).pickFolder();
         if (picked == null || !mounted) return;
         // 先登记书签再拉起授权（ensureAccess 依赖书签存在）；解析出的
         // 真实路径可能与所选路径不同（iCloud 挂载点），书签同步到新 key
-        await IosFolderChannel.instance.setBookmark(
-          picked.path,
-          picked.bookmark,
-        );
+        await ref
+            .read(iosFolderChannelProvider)
+            .setBookmark(picked.path, picked.bookmark);
         final resolved =
-            await IosFolderChannel.instance.ensureAccess(picked.path) ??
+            await ref
+                .read(iosFolderChannelProvider)
+                .ensureAccess(picked.path) ??
             picked.path;
         if (resolved != picked.path) {
-          await IosFolderChannel.instance.setBookmark(
-            resolved,
-            picked.bookmark,
-          );
+          await ref
+              .read(iosFolderChannelProvider)
+              .setBookmark(resolved, picked.bookmark);
         }
         _toast(tr('已添加扫描目录，开始扫描'));
         await ref.read(scanFoldersProvider.notifier).addFolder(resolved);
@@ -230,7 +230,7 @@ extension _LibraryFolderPageActions on _LibraryFolderPageState {
         await SafChannel.releasePermission(path);
       }
       if (PlatformCaps.libraryCaps.folderAccess == 'security_scope_bookmark') {
-        await IosFolderChannel.instance.removeBookmark(path);
+        await ref.read(iosFolderChannelProvider).removeBookmark(path);
       }
       _toast(tr('已移除'));
     } catch (e) {

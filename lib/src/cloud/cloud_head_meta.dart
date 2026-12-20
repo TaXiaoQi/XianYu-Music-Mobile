@@ -204,10 +204,9 @@ class CloudHeadMetaNotifier extends Notifier<Map<String, CloudHeadMetaEntry>> {
       if (cred == null && !fromShare) return;
 
       CloudDirectLink link;
-      final cached = await DirectLinkCache.instance.get(
-        ctx.path,
-        provider.directLinkTtl,
-      );
+      final cached = await ref
+          .read(directLinkCacheProvider)
+          .get(ctx.path, provider.directLinkTtl);
       if (cached != null) {
         link = cached;
       } else {
@@ -218,7 +217,7 @@ class CloudHeadMetaNotifier extends Notifier<Map<String, CloudHeadMetaEntry>> {
                 ctx.file,
               )
             : provider.getDirectLink(cred ?? const {}, ctx.file));
-        DirectLinkCache.instance.put(ctx.path, link);
+        ref.read(directLinkCacheProvider).put(ctx.path, link);
       }
       final entry = await _probeDirect(
         link.url,
@@ -229,7 +228,7 @@ class CloudHeadMetaNotifier extends Notifier<Map<String, CloudHeadMetaEntry>> {
       if (entry == null && cached != null) {
         // 缓存直链探测失败（如旧版本回退缓存的 dl1 限速链，头部 2MB
         // 拉不完）：弃缓存换新链重试一次，自愈坏链缓存。
-        DirectLinkCache.instance.invalidate(ctx.path);
+        ref.read(directLinkCacheProvider).invalidate(ctx.path);
         final fresh = await (fromShare
             ? provider.getShareDirectLink(
                 cred ?? const {},
@@ -237,7 +236,7 @@ class CloudHeadMetaNotifier extends Notifier<Map<String, CloudHeadMetaEntry>> {
                 ctx.file,
               )
             : provider.getDirectLink(cred ?? const {}, ctx.file));
-        DirectLinkCache.instance.put(ctx.path, fresh);
+        ref.read(directLinkCacheProvider).put(ctx.path, fresh);
         await _probeDirect(
           fresh.url,
           fresh.headers,

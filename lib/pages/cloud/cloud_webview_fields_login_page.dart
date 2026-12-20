@@ -131,7 +131,9 @@ class _CloudWebviewFieldsLoginPageState
   /// 密码仅勾选过「记住密码」时回填并同步勾选态；回填了密码则自动
   /// 展开密码通道）。
   Future<void> _loadLoginHint() async {
-    final hint = await CloudLoginHintStore.instance.hintFor(_provider.id);
+    final hint = await ref
+        .read(cloudLoginHintStoreProvider)
+        .hintFor(_provider.id);
     if (hint == null || !mounted) return;
     setState(() {
       final accountCtrl = _accountKey == null ? null : _ctrls[_accountKey];
@@ -152,12 +154,14 @@ class _CloudWebviewFieldsLoginPageState
   Future<void> _saveLoginHint() async {
     final accountKey = _accountKey;
     if (accountKey == null) return;
-    await CloudLoginHintStore.instance.save(
-      _provider.id,
-      _ctrls[accountKey]!.text.trim(),
-      _passwordKey == null ? '' : _ctrls[_passwordKey]!.text,
-      _rememberPwd,
-    );
+    await ref
+        .read(cloudLoginHintStoreProvider)
+        .save(
+          _provider.id,
+          _ctrls[accountKey]!.text.trim(),
+          _passwordKey == null ? '' : _ctrls[_passwordKey]!.text,
+          _rememberPwd,
+        );
   }
 
   /// optional 字段是否处于折叠态（switchLabel 为空的不折叠）。

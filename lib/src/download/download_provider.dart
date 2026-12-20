@@ -380,10 +380,9 @@ class DownloadManager extends StateNotifier<DownloadState> {
     final provider = cloudProviderById(ctx.provider);
     if (provider == null) throw StateError(tr('该网盘暂未支持'));
 
-    final cached = await DirectLinkCache.instance.get(
-      item.path,
-      provider.directLinkTtl,
-    );
+    final cached = await _ref
+        .read(directLinkCacheProvider)
+        .get(item.path, provider.directLinkTtl);
     if (cached != null) return cached;
 
     var cred = ctx.accountId == '_' || ctx.accountId.isEmpty
@@ -403,7 +402,7 @@ class DownloadManager extends StateNotifier<DownloadState> {
             cred ?? const <String, String>{},
             ctx.file,
           );
-    DirectLinkCache.instance.put(item.path, link);
+    _ref.read(directLinkCacheProvider).put(item.path, link);
     return link;
   }
 
