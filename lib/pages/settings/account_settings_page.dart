@@ -436,6 +436,7 @@ class _ServerConfigCardState extends ConsumerState<_ServerConfigCard> {
 
   Future<void> _resetServerConfig() async {
     final dir = await ref.read(appDataDirProvider.future);
+    if (!mounted) return;
     setState(() {
       _baseUrlCtrl.text = defaultAuthBaseUrl;
       _secretCtrl.text = '';

@@ -73,7 +73,7 @@ class QqShareService {
 
     return completer.future.timeout(
       const Duration(seconds: 30),
-      onTimeout: () => QqShareResult.success,
+      onTimeout: () => QqShareResult.failed,
     );
   }
 
@@ -127,7 +127,7 @@ class QqShareService {
 
     return completer.future.timeout(
       const Duration(seconds: 30),
-      onTimeout: () => QqShareResult.success,
+      onTimeout: () => QqShareResult.failed,
     );
   }
 

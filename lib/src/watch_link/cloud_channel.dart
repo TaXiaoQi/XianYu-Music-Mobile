@@ -24,6 +24,7 @@ class WatchCloudChannel {
   WebSocket? _ws;
   StreamSubscription<dynamic>? _sub;
   bool _closed = true;
+  int _connectGen = 0;
 
   final _rawCtrl = StreamController<Uint8List>.broadcast();
   final _eventCtrl = StreamController<CloudLinkEvent>.broadcast();
@@ -41,12 +42,19 @@ class WatchCloudChannel {
     String? token,
   }) async {
     await close();
+    final gen = ++_connectGen;
     _closed = false;
     try {
       final ws = await WebSocket.connect(url).timeout(
             const Duration(seconds: 8),
             onTimeout: () => throw TimeoutException('relay connect timeout'),
           );
+      // close() 可能在 WebSocket.connect 等待期间被调用（设置开关/断开）：
+      // 此时绝不能再接管新 socket，否则会留一个无人管理的连接
+      if (gen != _connectGen || _closed) {
+        await ws.close();
+        return;
+      }
       _ws = ws;
       final hello = <String, dynamic>{
         'op': 'hello',

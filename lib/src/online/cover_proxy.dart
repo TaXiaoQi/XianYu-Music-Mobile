@@ -48,7 +48,10 @@ class CoverProxy {
   static bool hasFailed(String url) {
     final t = _failed[url];
     if (t == null) return false;
-    return DateTime.now().difference(t) < retryAfter;
+    if (DateTime.now().difference(t) < retryAfter) return true;
+    // 过期条目顺手清掉，避免长会话里失败 URL 无限累积
+    _failed.remove(url);
+    return false;
   }
 
   static Future<Uint8List?> fetch(String url) async {

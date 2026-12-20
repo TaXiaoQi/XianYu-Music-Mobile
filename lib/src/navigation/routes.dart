@@ -201,7 +201,16 @@ final appRouter = GoRouter(
     GoRoute(
       path: '/song-list',
       pageBuilder: (context, state) {
-        final args = state.extra as SongListArgs;
+        final args = state.extra;
+        // extra 缺失/类型不匹配时不要抛 TypeError，直接回退空页，
+        // 避免路由构建期崩溃
+        if (args is! SongListArgs) {
+          return _coverBackPage(
+            context,
+            (_) => const SizedBox.shrink(),
+            key: state.pageKey,
+          );
+        }
         return _coverBackPage(
           context,
           (_) => HideShellChrome(
@@ -540,7 +549,16 @@ final appRouter = GoRouter(
     GoRoute(
       path: '/online-detail',
       pageBuilder: (context, state) {
-        final args = state.extra as OnlineDetailArgs;
+        final args = state.extra;
+        // extra 缺失/类型不匹配时不要抛 TypeError，直接回退空页，
+        // 避免路由构建期崩溃
+        if (args is! OnlineDetailArgs) {
+          return _coverBackPage(
+            context,
+            (_) => const SizedBox.shrink(),
+            key: state.pageKey,
+          );
+        }
         return _coverBackPage(
           context,
           (_) => OnlineDetailPage(args: args),

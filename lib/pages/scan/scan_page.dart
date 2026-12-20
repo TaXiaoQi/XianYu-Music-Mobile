@@ -35,6 +35,7 @@ class _ScanPageState extends ConsumerState<ScanPage>
   bool _picking = false;
   String? _lastCode;
   DateTime? _lastDecodeAt;
+  AppLifecycleListener? _lifecycle;
 
   @override
   void initState() {
@@ -48,10 +49,14 @@ class _ScanPageState extends ConsumerState<ScanPage>
       if (nowIn && !wasIn) _initCamera();
       if (!nowIn && wasIn) _disposeCamera();
     });
+    // 从系统设置返回后重新申请权限 / 重新初始化相机
+    _lifecycle = AppLifecycleListener(onResume: _resume);
   }
 
   @override
   void dispose() {
+    _lifecycle?.dispose();
+    _lifecycle = null;
     _disposeCamera();
     super.dispose();
   }
@@ -105,6 +110,9 @@ class _ScanPageState extends ConsumerState<ScanPage>
       await controller.startImageStream(_onImageStream);
       if (mounted) setState(() {});
     } catch (_) {
+      // 初始化失败（相机占用/硬件异常）：立即释放刚创建的 controller，
+      // 否则重试会因 _controller != null 永远早退，相机资源也被占住
+      await _disposeCamera();
       if (mounted) setState(() => _initFailed = true);
     } finally {
       _initializing = false;
@@ -228,9 +236,13 @@ class _ScanPageState extends ConsumerState<ScanPage>
       await _initCamera();
     }
     if (mounted) {
+      // 只有相机确实恢复成功才清错误态，否则保持错误视图供重试
+      final ok = _controller?.value.isInitialized ?? false;
       setState(() {
-        _permissionDenied = false;
-        _initFailed = false;
+        if (ok) {
+          _permissionDenied = false;
+          _initFailed = false;
+        }
       });
       _lastCode = null;
     }

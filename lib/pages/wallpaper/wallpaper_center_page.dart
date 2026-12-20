@@ -88,7 +88,14 @@ class _WallpaperCenterPageState extends ConsumerState<WallpaperCenterPage>
   Widget build(BuildContext context) {
     final loggedIn = ref.watch(authProvider.select((a) => a.isLoggedIn));
     if (!_tabReady || _lastLoggedIn != loggedIn) {
-      if (_tabReady) _tab.dispose();
+      // 登录态翻转需要重建 TabController（tab 数量变化）。旧控制器不能在
+      // build 阶段同步 dispose：同帧渲染的旧 TabBar/TabBarView 状态仍持有
+      // 它，dispose 会触发「used after being disposed」断言。推迟到帧末
+      // （旧状态已卸载）再释放
+      if (_tabReady) {
+        final stale = _tab;
+        WidgetsBinding.instance.addPostFrameCallback((_) => stale.dispose());
+      }
       _tab = _buildTab(loggedIn);
       _tabReady = true;
       _lastLoggedIn = loggedIn;

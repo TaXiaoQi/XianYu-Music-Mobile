@@ -212,38 +212,42 @@ Future<String?> _promptName(
   BuildContext context,
   String title, {
   String initial = '',
-}) {
+}) async {
   final ctrl = TextEditingController(text: initial);
-  return showPredictiveDialog<String>(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: Text(title, style: const TextStyle(fontSize: 16)),
-      content: ConstrainedBox(
-        // 撑到标准弹窗宽（与 Dialog 系弹窗一致，防内容短时收缩）
-        constraints: const BoxConstraints(minWidth: double.infinity),
-        child: TextField(
-          controller: ctrl,
-          autofocus: true,
-          maxLength: 30,
-          decoration: InputDecoration(hintText: tr('歌单名称')),
+  try {
+    return await showPredictiveDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(title, style: const TextStyle(fontSize: 16)),
+        content: ConstrainedBox(
+          // 撑到标准弹窗宽（与 Dialog 系弹窗一致，防内容短时收缩）
+          constraints: const BoxConstraints(minWidth: double.infinity),
+          child: TextField(
+            controller: ctrl,
+            autofocus: true,
+            maxLength: 30,
+            decoration: InputDecoration(hintText: tr('歌单名称')),
+          ),
         ),
+        actions: [
+          PressableScale(
+            child: TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: Text(tr('取消')),
+            ),
+          ),
+          PressableScale(
+            child: FilledButton(
+              onPressed: () => Navigator.of(context).pop(ctrl.text),
+              child: Text(tr('确定')),
+            ),
+          ),
+        ],
       ),
-      actions: [
-        PressableScale(
-          child: TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: Text(tr('取消')),
-          ),
-        ),
-        PressableScale(
-          child: FilledButton(
-            onPressed: () => Navigator.of(context).pop(ctrl.text),
-            child: Text(tr('确定')),
-          ),
-        ),
-      ],
-    ),
-  );
+    );
+  } finally {
+    ctrl.dispose();
+  }
 }
 
 Future<void> showPlaylistActionsSheet(

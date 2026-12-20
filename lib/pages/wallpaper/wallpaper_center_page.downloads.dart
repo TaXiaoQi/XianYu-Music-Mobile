@@ -48,9 +48,12 @@ class _MyDownloadsTabState extends ConsumerState<_MyDownloadsTab>
   /// 删除下载记录：同时删掉数据目录里的副本。
   /// 若这份副本正被用作背景，必须顺手清掉设置里的引用——否则背景层会
   /// 一直指向已删除的文件（观感回落空背景 + PathNotFound 日志）。
-  Future<void> _remove(int index) async {
+  /// 用对象身份而非索引：列表可能被后台 reload 重排，索引删除会错删
+  Future<void> _remove(Map<String, dynamic> item) async {
     final list = [..._downloads];
-    final removed = list.removeAt(index);
+    final idx = list.indexWhere((e) => identical(e, item));
+    if (idx < 0) return;
+    final removed = list.removeAt(idx);
     setState(() => _downloads = list);
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -134,7 +137,7 @@ class _MyDownloadsTabState extends ConsumerState<_MyDownloadsTab>
             pressScale: 0.88,
             child: IconButton(
               icon: Icon(Icons.delete_outline, color: scheme.error),
-              onPressed: () => _remove(i),
+              onPressed: () => _remove(w),
             ),
           ),
           onTap: () {
