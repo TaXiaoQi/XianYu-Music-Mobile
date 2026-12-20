@@ -9,7 +9,8 @@ import 'package:xianyu_music_mobile/src/rust/api.dart';
 import 'package:xianyu_music_mobile/src/rust/frb_generated.dart' show RustLib;
 
 void main() {
-  final dllPath = Platform.environment['XIANYU_DLL'] ??
+  final dllPath =
+      Platform.environment['XIANYU_DLL'] ??
       p.join('rust', 'target', 'debug', 'xianyu_core.dll');
   final hasDll = File(dllPath).existsSync();
 
@@ -21,7 +22,10 @@ void main() {
   });
 
   test('lx 搜索返回合法 JSON 数组结构', () async {
-    if (!hasDll) return;
+    if (!hasDll) {
+      markTestSkipped('需要 Rust 动态库: $dllPath');
+      return;
+    }
     final result = await lxSearch(source: 'kw', keyword: '测试', limit: 3);
     if (result != 'null') {
       final decoded = jsonDecode(result);
@@ -30,21 +34,33 @@ void main() {
   });
 
   test('歌词解析返回 displayLines', () async {
-    if (!hasDll) return;
+    if (!hasDll) {
+      markTestSkipped('需要 Rust 动态库: $dllPath');
+      return;
+    }
     const raw = '[00:00.000]如果当时\n[00:03.000]人能顺着时光\n';
     final jsonStr = await parseLyrics(rawLyrics: raw);
     final decoded = jsonDecode(jsonStr) as Map<String, dynamic>;
 
-    expect(decoded['displayLines'], isA<List<dynamic>>(),
-        reason: '应包含 displayLines 展示行');
+    expect(
+      decoded['displayLines'],
+      isA<List<dynamic>>(),
+      reason: '应包含 displayLines 展示行',
+    );
     final lines = decoded['displayLines'] as List<dynamic>;
     expect(lines, isNotEmpty, reason: 'LRC 应解析出至少一行');
-    expect((lines.first as Map<String, dynamic>)['text'], isNotEmpty,
-        reason: '首行应包含歌词文本');
+    expect(
+      (lines.first as Map<String, dynamic>)['text'],
+      isNotEmpty,
+      reason: '首行应包含歌词文本',
+    );
   });
 
   test('歌词在线抓取对无效参数优雅失败', () async {
-    if (!hasDll) return;
+    if (!hasDll) {
+      markTestSkipped('需要 Rust 动态库: $dllPath');
+      return;
+    }
     await expectLater(
       fetchLyricFromSource(source: 'kg', songInfoJson: '{}'),
       throwsA(anything),
@@ -53,9 +69,11 @@ void main() {
   });
 
   test('播放会话保存-加载往返（播放记忆）', () async {
-    if (!hasDll) return;
-    final tmpDir =
-        await Directory.systemTemp.createTemp('xianyu_session_test');
+    if (!hasDll) {
+      markTestSkipped('需要 Rust 动态库: $dllPath');
+      return;
+    }
+    final tmpDir = await Directory.systemTemp.createTemp('xianyu_session_test');
     final dbPath = p.join(tmpDir.path, 'library.db');
     addTearDown(() async {
       try {
@@ -100,8 +118,7 @@ void main() {
     await savePlaybackSession(dbPath: dbPath, sessionJson: sessionJson);
 
     final loaded = await loadPlaybackSession(dbPath: dbPath);
-    expect(loaded, isNot(anyOf('', 'null', '{}')),
-        reason: '应加载出已保存的会话数据');
+    expect(loaded, isNot(anyOf('', 'null', '{}')), reason: '应加载出已保存的会话数据');
 
     final j = jsonDecode(loaded) as Map<String, dynamic>;
     expect(j['currentSongPath'], 'lx://kw/12345');

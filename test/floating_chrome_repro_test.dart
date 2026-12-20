@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:xianyu_music_mobile/src/core/settings.dart';
 import 'package:xianyu_music_mobile/src/widgets/glass_appbar.dart';
 
 Future<Widget> _host() async {
@@ -18,10 +17,7 @@ Future<Widget> _host() async {
         body: Stack(
           children: [
             const Positioned.fill(
-              child: ColoredBox(
-                color: Colors.white,
-                child: Text('CONTENT'),
-              ),
+              child: ColoredBox(color: Colors.white, child: Text('CONTENT')),
             ),
             Positioned(
               top: 0,

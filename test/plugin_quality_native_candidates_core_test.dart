@@ -4,7 +4,7 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
     show ExternalLibrary;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
-import 'package:xianyu_music_mobile/src/rust/api.dart' as rustApi;
+import 'package:xianyu_music_mobile/src/rust/api.dart' as rust_api;
 import 'package:xianyu_music_mobile/src/rust/frb_generated.dart' show RustLib;
 
 // ==================== mf 原生音质候选：Rust Core 与 Dart 回退实现一致性 ====================
@@ -13,29 +13,66 @@ import 'package:xianyu_music_mobile/src/rust/frb_generated.dart' show RustLib;
 // 候选先归一再比对声明键；declared_keys 为空时取首个候选。
 // 本文件用 Dart 参考实现（照抄 plugin_engine_quality.dart 回退算法）逐用例对照。
 
-final dllPath = Platform.environment['XIANYU_DLL'] ??
+final dllPath =
+    Platform.environment['XIANYU_DLL'] ??
     p.join('rust', 'target', 'debug', 'xianyu_core.dll');
 final hasDll = File(dllPath).existsSync();
 
 const ladder = [
-  'mgg', '128k', '192k', '320k', 'flac', 'flac24bit',
-  'hires', 'vinyl', 'dolby', 'dts', 'atmos', 'atmos_plus', 'atmos_pro',
+  'mgg',
+  '128k',
+  '192k',
+  '320k',
+  'flac',
+  'flac24bit',
+  'hires',
+  'vinyl',
+  'dolby',
+  'dts',
+  'atmos',
+  'atmos_plus',
+  'atmos_pro',
   'master',
 ];
 
 const aliases = {
-  '96k': 'mgg', 'ogg96': 'mgg', 'mgg': 'mgg',
-  '128': '128k', '128k': '128k',
-  '192': '192k', '192k': '192k', 'ogg192': '192k',
-  '320': '320k', '320k': '320k', 'ogg320': '320k', 'exhigh': '320k',
-  'flac': 'flac', 'sq': 'flac', 'super': 'flac', 'lossless': 'flac',
-  'flac24': 'flac24bit', '24bit': 'flac24bit', '24bits': 'flac24bit',
-  '24_bit': 'flac24bit', 'flac24bit': 'flac24bit',
-  'hires': 'hires', 'hi-res': 'hires', 'hi_res': 'hires', 'hr': 'hires',
-  'vinyl': 'vinyl', 'dolby': 'dolby', 'dts': 'dts', 'atmos': 'atmos',
-  'galaxy': 'atmos', 'atmosplus': 'atmos_plus', 'atmos_plus': 'atmos_plus',
-  'atmos+': 'atmos_plus', 'galaxy51': 'atmos_plus',
-  'atmospro': 'atmos_pro', 'atmos_pro': 'atmos_pro', 'galaxy916': 'atmos_pro',
+  '96k': 'mgg',
+  'ogg96': 'mgg',
+  'mgg': 'mgg',
+  '128': '128k',
+  '128k': '128k',
+  '192': '192k',
+  '192k': '192k',
+  'ogg192': '192k',
+  '320': '320k',
+  '320k': '320k',
+  'ogg320': '320k',
+  'exhigh': '320k',
+  'flac': 'flac',
+  'sq': 'flac',
+  'super': 'flac',
+  'lossless': 'flac',
+  'flac24': 'flac24bit',
+  '24bit': 'flac24bit',
+  '24bits': 'flac24bit',
+  '24_bit': 'flac24bit',
+  'flac24bit': 'flac24bit',
+  'hires': 'hires',
+  'hi-res': 'hires',
+  'hi_res': 'hires',
+  'hr': 'hires',
+  'vinyl': 'vinyl',
+  'dolby': 'dolby',
+  'dts': 'dts',
+  'atmos': 'atmos',
+  'galaxy': 'atmos',
+  'atmosplus': 'atmos_plus',
+  'atmos_plus': 'atmos_plus',
+  'atmos+': 'atmos_plus',
+  'galaxy51': 'atmos_plus',
+  'atmospro': 'atmos_pro',
+  'atmos_pro': 'atmos_pro',
+  'galaxy916': 'atmos_pro',
   'master': 'master',
 };
 
@@ -52,8 +89,7 @@ String? normalizeKey(dynamic raw) {
 
 String keyToPluginString(String q) => q == 'mgg' ? '96k' : q;
 
-bool isLossless(String q) =>
-    ladder.indexOf(q) >= ladder.indexOf('flac');
+bool isLossless(String q) => ladder.indexOf(q) >= ladder.indexOf('flac');
 
 /// 照抄 plugin_engine_quality.dart 的 Dart 回退实现
 List<String> dartReference(
@@ -110,7 +146,10 @@ void main() {
   });
 
   test('Rust Core 与 Dart 回退实现逐用例一致', () async {
-    if (!hasDll) return;
+    if (!hasDll) {
+      markTestSkipped('需要 Rust 动态库: $dllPath');
+      return;
+    }
     const cases = <(String, String, Set<String>)>[
       ('flac', 'pause', {}),
       ('mgg', 'lower', {}),
@@ -125,41 +164,59 @@ void main() {
       ('mgg', 'unknown-policy', {}),
     ];
     for (final (preferred, policy, declared) in cases) {
-      final rust = await rustApi.mfNativeCandidates(
+      final rust = await rust_api.mfNativeCandidates(
         preferred: preferred,
         policy: policy,
         declaredKeys: declared.toList(),
       );
       final dart = dartReference(preferred, policy, declared);
-      expect(rust, dart,
-          reason: 'preferred=$preferred policy=$policy declared=$declared');
+      expect(
+        rust,
+        dart,
+        reason: 'preferred=$preferred policy=$policy declared=$declared',
+      );
     }
   });
 
   test('Core 语义锚点：无损后插 super / 声明键归一过滤 / 空声明键取首个候选', () async {
-    if (!hasDll) return;
+    if (!hasDll) {
+      markTestSkipped('需要 Rust 动态库: $dllPath');
+      return;
+    }
     // 无损档位后插 super：pause + declared 命中（super 归一为 flac）时可见
     expect(
-      await rustApi.mfNativeCandidates(preferred: 'flac', policy: 'pause',
-          declaredKeys: const ['flac', 'super']),
+      await rust_api.mfNativeCandidates(
+        preferred: 'flac',
+        policy: 'pause',
+        declaredKeys: const ['flac', 'super'],
+      ),
       ['flac', 'super'],
     );
     // 空声明键 → take(1)，super 被裁掉
     expect(
-      await rustApi.mfNativeCandidates(
-          preferred: 'mgg', policy: 'higher', declaredKeys: const []),
+      await rust_api.mfNativeCandidates(
+        preferred: 'mgg',
+        policy: 'higher',
+        declaredKeys: const [],
+      ),
       ['96k'],
     );
     // 声明键过滤前先归一（96k → mgg）
     expect(
-      await rustApi.mfNativeCandidates(
-          preferred: 'mgg', policy: 'lower', declaredKeys: const ['mgg']),
+      await rust_api.mfNativeCandidates(
+        preferred: 'mgg',
+        policy: 'lower',
+        declaredKeys: const ['mgg'],
+      ),
       ['96k'],
     );
     // 声明键全不命中时取首个候选
     expect(
-      await rustApi.mfNativeCandidates(
-          preferred: '320k', policy: 'higher', declaredKeys: const ['nosuch']),
+      await rust_api.mfNativeCandidates(
+        preferred: '320k',
+        policy: 'higher',
+        declaredKeys: const ['nosuch'],
+      ),
       ['320k'],
     );
   });

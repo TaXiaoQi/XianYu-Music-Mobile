@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:xianyu_music_mobile/src/cloud/providers/http_login_support.dart';
 
@@ -14,9 +12,6 @@ void main() {
 
     test('提取 modulus / exponent', () {
       final (modHex, expHex) = parseSpki(b64);
-      // 取证：临时写文件（PowerShell 管道吞测试输出）。
-      File(r'C:\Users\小奇\AppData\Local\Temp\m139\spki_actual.txt')
-          .writeAsStringSync('mod(len=${modHex.length})=$modHex\nexp=$expHex\n');
       expect(modHex, expectN);
       expect(expHex, expectE);
     });

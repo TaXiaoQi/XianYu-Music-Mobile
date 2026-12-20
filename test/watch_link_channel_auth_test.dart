@@ -75,7 +75,7 @@ void main() {
         expect(msgs.length, 1);
         expect(msgs.first.type, LinkMsgType.cmd);
         expect(msgs.first.action(), entry.$1);
-        expect(msgs.first.payload['arg'] ?? null, entry.$2 ?? null);
+        expect(msgs.first.payload['arg'], entry.$2);
       }
     });
   });

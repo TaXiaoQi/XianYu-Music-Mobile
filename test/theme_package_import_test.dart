@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -35,15 +34,14 @@ String pkgJson({
       'home.stat': {'c': '#7C4DFF', 'o': 0.35},
     },
   },
-}) =>
-    jsonEncode({
-      'version': version,
-      'platform': platform,
-      'name': name,
-      'author': author,
-      'preview': preview,
-      'payload': payload,
-    });
+}) => jsonEncode({
+  'version': version,
+  'platform': platform,
+  'name': name,
+  'author': author,
+  'preview': preview,
+  'payload': payload,
+});
 
 void main() async {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -100,24 +98,29 @@ void main() async {
     });
 
     test('v3 wallpapers：ref 缺失剔除，数值参数钳制到契约区间', () {
-      final pkg = ThemePackage.parse(pkgJson(version: 3, payload: const {
-        'wallpapers': {
-          'home': {
-            'ref': '/data/local/wall_home.png',
-            'blur': 30,
-            'opacity': 90,
-            'maskAlpha': 50,
-            'scale': 50,
-            'translateX': -120,
-            'translateY': 200,
-            'landscapeScale': 2000,
-            'landscapeTranslateX': 5,
-            'landscapeTranslateY': -5,
+      final pkg = ThemePackage.parse(
+        pkgJson(
+          version: 3,
+          payload: const {
+            'wallpapers': {
+              'home': {
+                'ref': '/data/local/wall_home.png',
+                'blur': 30,
+                'opacity': 90,
+                'maskAlpha': 50,
+                'scale': 50,
+                'translateX': -120,
+                'translateY': 200,
+                'landscapeScale': 2000,
+                'landscapeTranslateX': 5,
+                'landscapeTranslateY': -5,
+              },
+              'noRef': {'blur': 10},
+              'emptyRef': {'ref': '  '},
+            },
           },
-          'noRef': {'blur': 10},
-          'emptyRef': {'ref': '  '},
-        },
-      }))!;
+        ),
+      )!;
 
       final wp = pkg.wallpapers['home']!;
       expect(wp.ref, '/data/local/wall_home.png');
@@ -138,7 +141,10 @@ void main() async {
     test('非法 JSON 与缺 payload 返回 null 而非抛异常', () {
       expect(ThemePackage.parse('not json'), isNull);
       expect(ThemePackage.parse('[]'), isNull);
-      expect(ThemePackage.parse(jsonEncode({'version': 2, 'platform': 'mobile'})), isNull);
+      expect(
+        ThemePackage.parse(jsonEncode({'version': 2, 'platform': 'mobile'})),
+        isNull,
+      );
     });
 
     test('accentColor：6 位补不透明 alpha，8 位原样保留，非法为 null', () {
@@ -152,15 +158,19 @@ void main() async {
     });
 
     test('surfaces：o 缺省 0.5、o=0 视为关闭、o 超界收敛到 1、c 非法剔除', () {
-      final pkg = ThemePackage.parse(pkgJson(payload: const {
-        'surfaces': {
-          'a': {'c': '#112233'},
-          'b': {'c': '#112233', 'o': 0},
-          'c': {'c': '#112233', 'o': 1.8},
-          'd': {'c': 'oops', 'o': 0.5},
-          'e': {'o': 0.5},
-        },
-      }))!;
+      final pkg = ThemePackage.parse(
+        pkgJson(
+          payload: const {
+            'surfaces': {
+              'a': {'c': '#112233'},
+              'b': {'c': '#112233', 'o': 0},
+              'c': {'c': '#112233', 'o': 1.8},
+              'd': {'c': 'oops', 'o': 0.5},
+              'e': {'o': 0.5},
+            },
+          },
+        ),
+      )!;
 
       expect(pkg.surfaces['a']!.opacity, 0.5);
       expect(pkg.surfaces.containsKey('b'), isFalse);
@@ -170,11 +180,17 @@ void main() async {
     });
 
     test('三类槽位的非字符串值剔除；未知槽位保留（渲染时才忽略）', () {
-      final pkg = ThemePackage.parse(pkgJson(payload: const {
-        'icons': {'nav.home': 'https://e/a.png', 'bad': 42, 'empty': '  '},
-        'stickers': {'totally.unknown.slot': 'https://e/b.png'},
-        'surfaces': {'unknown.slot': {'c': '#010203', 'o': 0.4}},
-      }))!;
+      final pkg = ThemePackage.parse(
+        pkgJson(
+          payload: const {
+            'icons': {'nav.home': 'https://e/a.png', 'bad': 42, 'empty': '  '},
+            'stickers': {'totally.unknown.slot': 'https://e/b.png'},
+            'surfaces': {
+              'unknown.slot': {'c': '#010203', 'o': 0.4},
+            },
+          },
+        ),
+      )!;
 
       expect(pkg.icons.keys, ['nav.home']);
       expect(pkg.stickers['totally.unknown.slot'], 'https://e/b.png');
@@ -208,8 +224,11 @@ void main() async {
       expect(c.read(themeLibraryProvider).packages, hasLength(1));
 
       expect(await n.importJson(pkgJson()), isNotNull);
-      expect(c.read(themeLibraryProvider).packages, hasLength(1),
-          reason: '同 id 覆盖而非堆副本');
+      expect(
+        c.read(themeLibraryProvider).packages,
+        hasLength(1),
+        reason: '同 id 覆盖而非堆副本',
+      );
 
       final other = await n.importJson(pkgJson(name: '另一包'));
       expect(other, isNotNull);
@@ -237,10 +256,15 @@ void main() async {
       expect(settings.themeMode, ThemeModePreference.dark);
 
       final lib = c.read(themeLibraryProvider);
-      expect(lib.themeIcon('nav.home'), endsWith('icon_nav.home.png'),
-          reason: 'http(s) 图标导入时已下载落盘');
-      expect(lib.themeSticker('recognize.deco'),
-          endsWith('sticker_recognize.deco.png'));
+      expect(
+        lib.themeIcon('nav.home'),
+        endsWith('icon_nav.home.png'),
+        reason: 'http(s) 图标导入时已下载落盘',
+      );
+      expect(
+        lib.themeSticker('recognize.deco'),
+        endsWith('sticker_recognize.deco.png'),
+      );
       expect(lib.themeSurface('home.stat')!.color, 0xFF7C4DFF);
       expect(lib.themeIcon('未设置的槽'), isNull);
     });
@@ -251,16 +275,22 @@ void main() async {
       final pkg = (await n.importJson(pkgJson()))!;
       final before = c.read(settingsProvider).valueOrNull!.accentColor;
       await n.activate(pkg.id);
-      expect(c.read(settingsProvider).valueOrNull!.accentColor, 0xFFFF5722,
-          reason: '激活写入包主题色');
+      expect(
+        c.read(settingsProvider).valueOrNull!.accentColor,
+        0xFFFF5722,
+        reason: '激活写入包主题色',
+      );
 
       await n.deactivate();
 
       expect(c.read(themeLibraryProvider).themeIcon('nav.home'), isNull);
       // 57b3dffa 语义：取消应用恢复激活前快照（含主题色/深浅），
       // 用户设置回到激活前的值。
-      expect(c.read(settingsProvider).valueOrNull!.accentColor, before,
-          reason: '取消主题恢复激活前快照');
+      expect(
+        c.read(settingsProvider).valueOrNull!.accentColor,
+        before,
+        reason: '取消主题恢复激活前快照',
+      );
     });
 
     test('重启后从 prefs 恢复导入列表与激活状态', () async {
@@ -277,8 +307,11 @@ void main() async {
       final lib = second.read(themeLibraryProvider);
       expect(lib.packages, hasLength(1));
       expect(lib.activeId, pkg.id);
-      expect(lib.themeIcon('nav.home'), endsWith('icon_nav.home.png'),
-          reason: '落盘后的本地路径随 prefs 持久化');
+      expect(
+        lib.themeIcon('nav.home'),
+        endsWith('icon_nav.home.png'),
+        reason: '落盘后的本地路径随 prefs 持久化',
+      );
     });
 
     test('删除已激活的包：列表移除且激活状态回落为空', () async {
@@ -323,10 +356,15 @@ void main() async {
       final n = c.read(themeLibraryProvider.notifier);
 
       final local = (await n.importJson(pkgJson()))!;
-      expect(c.read(themeLibraryProvider).downloadedIds, isNot(contains(local.id)));
+      expect(
+        c.read(themeLibraryProvider).downloadedIds,
+        isNot(contains(local.id)),
+      );
 
-      final remote =
-          (await n.importJson(pkgJson(name: '广场包'), fromSquare: true))!;
+      final remote = (await n.importJson(
+        pkgJson(name: '广场包'),
+        fromSquare: true,
+      ))!;
       expect(c.read(themeLibraryProvider).downloadedIds, contains(remote.id));
     });
 
@@ -437,10 +475,18 @@ void main() async {
             home: Consumer(
               builder: (context, ref, _) {
                 captured = {
-                  'set': themeSlotIcon(ref, 'nav.home',
-                      fallback: Icons.home, size: 22),
-                  'unset': themeSlotIcon(ref, 'player.queue',
-                      fallback: Icons.queue_music, size: 22),
+                  'set': themeSlotIcon(
+                    ref,
+                    'nav.home',
+                    fallback: Icons.home,
+                    size: 22,
+                  ),
+                  'unset': themeSlotIcon(
+                    ref,
+                    'player.queue',
+                    fallback: Icons.queue_music,
+                    size: 22,
+                  ),
                 };
                 return const SizedBox.shrink();
               },
@@ -465,8 +511,7 @@ void main() async {
           child: MaterialApp(
             home: Consumer(
               builder: (context, ref, _) {
-                captured =
-                    themeSlotSticker(ref, 'recognize.deco', width: 120);
+                captured = themeSlotSticker(ref, 'recognize.deco', width: 120);
                 return const SizedBox.shrink();
               },
             ),
@@ -598,18 +643,18 @@ void main() async {
     late Directory tempDir;
 
     /// path_provider_windows 走 FFI 不经方法通道，须 mock 平台接口本身
-    PathProviderPlatform? _savedProvider;
+    PathProviderPlatform? savedProvider;
 
     setUp(() async {
       SharedPreferences.setMockInitialValues({});
       tempDir = await Directory.systemTemp.createTemp('xianyu_theme_wp_test');
-      _savedProvider = PathProviderPlatform.instance;
+      savedProvider = PathProviderPlatform.instance;
       PathProviderPlatform.instance = _DocsDirMock(tempDir.path);
     });
 
     tearDown(() async {
-      if (_savedProvider != null) {
-        PathProviderPlatform.instance = _savedProvider!;
+      if (savedProvider != null) {
+        PathProviderPlatform.instance = savedProvider!;
       }
       // 同 tearDownAll：Windows 句柄占用时忽略删除失败
       await _safeDeleteTemp(tempDir);
@@ -626,11 +671,16 @@ void main() async {
     test('导入 v3 包：data URL 解码落盘并改写 ref，prefs 不存 base64', () async {
       final c = await boot();
       final n = c.read(themeLibraryProvider.notifier);
-      final pkg = (await n.importJson(pkgJson(version: 3, payload: {
-        'wallpapers': {
-          'home': {'ref': 'data:image/png;base64,$pngB64'},
-        },
-      })))!;
+      final pkg = (await n.importJson(
+        pkgJson(
+          version: 3,
+          payload: {
+            'wallpapers': {
+              'home': {'ref': 'data:image/png;base64,$pngB64'},
+            },
+          },
+        ),
+      ))!;
 
       final ref = pkg.wallpapers['home']!.ref;
       expect(ref, isNot(contains('data:')), reason: 'ref 已改写为本地路径');
@@ -649,11 +699,16 @@ void main() async {
       expect(stored, hasLength(1));
       final decoded = jsonDecode(stored.single) as Map;
       // jsonDecode 已还原 JSON 转义，直接与实际路径比对
-      final storedRef = ((((decoded['payload'] as Map)['wallpapers'] as Map)
-              ['home'] as Map)['ref'] as String);
+      final storedRef =
+          ((((decoded['payload'] as Map)['wallpapers'] as Map)['home']
+                  as Map)['ref']
+              as String);
       expect(storedRef, ref, reason: '持久化的是改写后的本地路径');
-      expect(stored.join(), isNot(contains('base64,')),
-          reason: '巨型 base64 不得进 SharedPreferences');
+      expect(
+        stored.join(),
+        isNot(contains('base64,')),
+        reason: '巨型 base64 不得进 SharedPreferences',
+      );
     });
 
     test('导入 v3 包：壁纸下载失败抛 ThemeAssetException 且不入列', () async {
@@ -661,11 +716,16 @@ void main() async {
       final n = c.read(themeLibraryProvider.notifier);
 
       await expectLater(
-        n.importJson(pkgJson(version: 3, payload: {
-          'wallpapers': {
-            'home': {'ref': 'http://127.0.0.1:1/wall.jpg'},
-          },
-        })),
+        n.importJson(
+          pkgJson(
+            version: 3,
+            payload: {
+              'wallpapers': {
+                'home': {'ref': 'http://127.0.0.1:1/wall.jpg'},
+              },
+            },
+          ),
+        ),
         throwsA(isA<ThemeAssetException>()),
       );
       expect(c.read(themeLibraryProvider).packages, isEmpty);
@@ -674,37 +734,52 @@ void main() async {
     test('删除 v3 包：壁纸资产目录一并清理', () async {
       final c = await boot();
       final n = c.read(themeLibraryProvider.notifier);
-      final pkg = (await n.importJson(pkgJson(version: 3, payload: {
-        'wallpapers': {
-          'home': {'ref': 'data:image/png;base64,$pngB64'},
-        },
-      })))!;
+      final pkg = (await n.importJson(
+        pkgJson(
+          version: 3,
+          payload: {
+            'wallpapers': {
+              'home': {'ref': 'data:image/png;base64,$pngB64'},
+            },
+          },
+        ),
+      ))!;
       final ref = pkg.wallpapers['home']!.ref;
       expect(File(ref).existsSync(), isTrue);
 
       await n.remove(pkg.id);
 
       expect(File(ref).existsSync(), isFalse);
-      expect(Directory(p.join(tempDir.path, 'themes', pkg.id)).existsSync(),
-          isFalse,
-          reason: '资产目录随包删除');
+      expect(
+        Directory(p.join(tempDir.path, 'themes', pkg.id)).existsSync(),
+        isFalse,
+        reason: '资产目录随包删除',
+      );
     });
 
     test('pageIdForLocation：覆盖路由路径映射，未映射回落 null', () {
       expect(pageIdForLocation('/settings', landscape: false), 'settings');
       expect(pageIdForLocation('/recognize', landscape: false), 'recognize');
       expect(pageIdForLocation('/search', landscape: false), 'search');
-      expect(pageIdForLocation('/search/result', landscape: false),
-          'search_result');
+      expect(
+        pageIdForLocation('/search/result', landscape: false),
+        'search_result',
+      );
       expect(pageIdForLocation('/player', landscape: false), 'player');
 
       expect(pageIdForLocation('/settings', landscape: true), 'ls-settings');
       expect(pageIdForLocation('/player', landscape: true), 'ls-player');
-      expect(pageIdForLocation('/search', landscape: true), isNull,
-          reason: '横屏未定义的页面回落全局壁纸');
+      expect(
+        pageIdForLocation('/search', landscape: true),
+        isNull,
+        reason: '横屏未定义的页面回落全局壁纸',
+      );
 
-      expect(pageIdForLocation('/home', landscape: false), isNull,
-          reason: '壳页页面 id 由作用域显式传入，不走路径映射');
+      expect(
+        pageIdForLocation('/home', landscape: false),
+        isNull,
+        reason: '壳页页面 id 由作用域显式传入，不走路径映射',
+      );
       expect(pageIdForLocation('/library', landscape: false), isNull);
       expect(pageIdForLocation(null, landscape: false), isNull);
       expect(pageIdForLocation('', landscape: false), isNull);
@@ -712,7 +787,8 @@ void main() async {
 
     test('pageWallpaperToCustomBackground：缺省取默认值，横屏缺省回落竖屏', () {
       final def = pageWallpaperToCustomBackground(
-          const PageWallpaper(ref: '/a.png'));
+        const PageWallpaper(ref: '/a.png'),
+      );
       expect(def.enabled, isTrue);
       expect(def.mediaType, WallpaperMediaType.image);
       expect(def.imagePath, '/a.png');
@@ -726,29 +802,33 @@ void main() async {
       expect(def.landscapeTranslateX, 0);
       expect(def.landscapeTranslateY, 0);
 
-      final full = pageWallpaperToCustomBackground(const PageWallpaper(
-        ref: '/b.png',
-        blur: 10,
-        opacity: 80,
-        maskAlpha: 0,
-        scale: 150,
-        translateX: -20,
-        translateY: 30,
-        landscapeScale: 200,
-        landscapeTranslateX: -5,
-        landscapeTranslateY: 5,
-      ));
+      final full = pageWallpaperToCustomBackground(
+        const PageWallpaper(
+          ref: '/b.png',
+          blur: 10,
+          opacity: 80,
+          maskAlpha: 0,
+          scale: 150,
+          translateX: -20,
+          translateY: 30,
+          landscapeScale: 200,
+          landscapeTranslateX: -5,
+          landscapeTranslateY: 5,
+        ),
+      );
       expect(full.maskAlpha, 0);
       expect(full.landscapeScale, 200);
       expect(full.landscapeTranslateX, -5);
       expect(full.landscapeTranslateY, 5);
 
-      final partial = pageWallpaperToCustomBackground(const PageWallpaper(
-        ref: '/c.png',
-        scale: 180,
-        translateX: -10,
-        translateY: 20,
-      ));
+      final partial = pageWallpaperToCustomBackground(
+        const PageWallpaper(
+          ref: '/c.png',
+          scale: 180,
+          translateX: -10,
+          translateY: 20,
+        ),
+      );
       expect(partial.landscapeScale, 180);
       expect(partial.landscapeTranslateX, -10);
       expect(partial.landscapeTranslateY, 20);
@@ -771,7 +851,8 @@ Future<void> _safeDeleteTemp(Directory dir) async {
 }
 
 /// 文档目录指向临时目录：壁纸资产落盘测试的 path_provider 替身
-class _DocsDirMock extends PathProviderPlatform {  _DocsDirMock(this.docsPath);
+class _DocsDirMock extends PathProviderPlatform {
+  _DocsDirMock(this.docsPath);
 
   final String docsPath;
 
@@ -802,9 +883,12 @@ class _FakeHttpClient implements HttpClient {
       _FakeRequest();
 
   @override
-  Future<HttpClientRequest> open(String method, String host, int port,
-          String path) async =>
-      _FakeRequest();
+  Future<HttpClientRequest> open(
+    String method,
+    String host,
+    int port,
+    String path,
+  ) async => _FakeRequest();
 
   @override
   Future<HttpClientRequest> getUrl(Uri url) async => _FakeRequest();
@@ -851,7 +935,8 @@ class _FakeRequest implements HttpClientRequest {
 class _FakeResponse extends Stream<List<int>> implements HttpClientResponse {
   /// 1x1 PNG（与壁纸组 pngB64 同源），魔数嗅探落盘为 .png
   static final List<int> _png = base64Decode(
-      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==');
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+  );
 
   @override
   int get statusCode => 200;
@@ -860,12 +945,18 @@ class _FakeResponse extends Stream<List<int>> implements HttpClientResponse {
   final HttpHeaders headers = _FakeHeaders();
 
   @override
-  StreamSubscription<List<int>> listen(void Function(List<int> event)? onData,
-      {Function? onError,
-      void Function()? onDone,
-      bool? cancelOnError = false}) {
-    return Stream<List<int>>.value(_png).listen(onData,
-        onDone: onDone, onError: onError, cancelOnError: cancelOnError);
+  StreamSubscription<List<int>> listen(
+    void Function(List<int> event)? onData, {
+    Function? onError,
+    void Function()? onDone,
+    bool? cancelOnError = false,
+  }) {
+    return Stream<List<int>>.value(_png).listen(
+      onData,
+      onDone: onDone,
+      onError: onError,
+      cancelOnError: cancelOnError,
+    );
   }
 
   @override
