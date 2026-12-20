@@ -33,6 +33,7 @@ import '../plugin/plugin_provider.dart';
 import '../lyrics/lyrics_repository.dart';
 import '../rust/api.dart' hide normalizeMediaRequestHeaders, sanitizeMediaUrl;
 import '../i18n/i18n.dart';
+import '../online/cover_proxy.dart';
 
 enum DownloadStatus { waiting, downloading, done, failed }
 
@@ -1066,7 +1067,9 @@ class DownloadManager extends StateNotifier<DownloadState> {
       String? coverFallbackUrl;
       final originalCover = item.coverUrl;
       if (embedCover && originalCover != null && originalCover.isNotEmpty) {
-        final hd = CoverMaterializer().hdCoverUrl(originalCover);
+        final hd = CoverMaterializer(
+          _ref.read(coverProxyProvider),
+        ).hdCoverUrl(originalCover);
         coverUrl = hd ?? originalCover;
         coverFallbackUrl = hd != null ? originalCover : null;
       }

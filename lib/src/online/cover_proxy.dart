@@ -1,10 +1,12 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../rust/api.dart';
 
 class CoverProxy {
-  CoverProxy._();
+  CoverProxy();
 
   static const _proxyDomains = <String>[
     'hdslb.com',
@@ -24,28 +26,28 @@ class CoverProxy {
 
   static const _maxEntries = 48;
   static const _maxTotalBytes = 24 * 1024 * 1024;
-  static final Map<String, Uint8List> _cache = {};
-  static int _totalBytes = 0;
+  final Map<String, Uint8List> _cache = {};
+  int _totalBytes = 0;
 
-  static final Map<String, DateTime> _failed = {};
+  final Map<String, DateTime> _failed = {};
 
   static const retryAfter = Duration(seconds: 20);
 
-  static bool needsProxy(String url) {
+  bool needsProxy(String url) {
     if (url.isEmpty) return false;
     if (url.startsWith('data:')) return false;
     if (url.startsWith('http://')) return true;
     return _proxyDomains.any(url.contains);
   }
 
-  static Uint8List? cached(String url) {
+  Uint8List? cached(String url) {
     final hit = _cache.remove(url);
     if (hit == null) return null;
     _cache[url] = hit;
     return hit;
   }
 
-  static bool hasFailed(String url) {
+  bool hasFailed(String url) {
     final t = _failed[url];
     if (t == null) return false;
     if (DateTime.now().difference(t) < retryAfter) return true;
@@ -54,7 +56,7 @@ class CoverProxy {
     return false;
   }
 
-  static Future<Uint8List?> fetch(String url) async {
+  Future<Uint8List?> fetch(String url) async {
     if (url.isEmpty) return null;
     final hit = cached(url);
     if (hit != null) return hit;
@@ -80,7 +82,7 @@ class CoverProxy {
     }
   }
 
-  static void _evict() {
+  void _evict() {
     while (_cache.isNotEmpty &&
         (_cache.length > _maxEntries || _totalBytes > _maxTotalBytes)) {
       final oldest = _cache.keys.first;
@@ -88,7 +90,7 @@ class CoverProxy {
     }
   }
 
-  static Uint8List? _decodeDataUrl(String dataUrl) {
+  Uint8List? _decodeDataUrl(String dataUrl) {
     final idx = dataUrl.indexOf(',');
     if (idx < 0 || !dataUrl.startsWith('data:')) return null;
     try {
@@ -98,9 +100,11 @@ class CoverProxy {
     }
   }
 
-  static void clear() {
+  void clear() {
     _cache.clear();
     _totalBytes = 0;
     _failed.clear();
   }
 }
+
+final coverProxyProvider = Provider<CoverProxy>((ref) => CoverProxy());

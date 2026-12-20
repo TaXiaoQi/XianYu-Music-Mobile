@@ -217,7 +217,8 @@ extension WatchLinkControllerSync on WatchLinkController {
   Future<Uint8List?> _nextCoverBytes(QueueItem item) async {
     final url = item.coverUrl;
     if (url != null && url.isNotEmpty && !url.startsWith('lx://')) {
-      return CoverProxy.cached(url) ?? await CoverProxy.fetch(url);
+      final proxy = _container.read(coverProxyProvider);
+      return proxy.cached(url) ?? await proxy.fetch(url);
     }
     final path = await _container
         .read(playerProvider.notifier)

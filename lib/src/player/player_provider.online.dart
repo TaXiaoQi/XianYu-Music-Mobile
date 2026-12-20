@@ -104,6 +104,7 @@ extension PlayerNotifierOnline on PlayerNotifier {
               networkUrl: item.coverUrl,
               dbPath: dbPath,
               cacheRoot: cacheRoot,
+              coverProxy: _ref.read(coverProxyProvider),
             );
           }
         } catch (e) {

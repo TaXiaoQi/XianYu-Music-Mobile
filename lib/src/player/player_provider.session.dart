@@ -201,8 +201,9 @@ extension PlayerNotifierSession on PlayerNotifier {
     try {
       if (item.isOnline) {
         final url = item.coverUrl;
-        if (url != null && url.isNotEmpty && CoverProxy.needsProxy(url)) {
-          await CoverProxy.fetch(url);
+        final coverProxy = _ref.read(coverProxyProvider);
+        if (url != null && url.isNotEmpty && coverProxy.needsProxy(url)) {
+          await coverProxy.fetch(url);
         }
         return;
       }

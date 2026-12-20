@@ -53,11 +53,13 @@ class CoverImage extends ConsumerStatefulWidget {
     String? networkUrl,
     required String dbPath,
     required String cacheRoot,
+    required CoverProxy coverProxy,
   }) => _CoverImageState._prewarm(
     songPath: songPath,
     networkUrl: networkUrl,
     dbPath: dbPath,
     cacheRoot: cacheRoot,
+    coverProxy: coverProxy,
   );
 
   /// 大封面统一解码宽度（物理屏宽，封顶 1600）。
@@ -116,16 +118,17 @@ class _CoverImageState extends ConsumerState<CoverImage> {
   void _maybeProxy() {
     final url = widget.networkUrl;
     if (url == null || url.isEmpty) return;
-    if (!CoverProxy.needsProxy(url)) return;
+    final coverProxy = ref.read(coverProxyProvider);
+    if (!coverProxy.needsProxy(url)) return;
 
-    final hit = CoverProxy.cached(url);
+    final hit = coverProxy.cached(url);
     if (hit != null) {
       _proxied = hit;
       return;
     }
-    if (CoverProxy.hasFailed(url)) return;
+    if (coverProxy.hasFailed(url)) return;
 
-    CoverProxy.fetch(url).then((bytes) {
+    coverProxy.fetch(url).then((bytes) {
       if (!mounted || bytes == null) return;
       if (widget.networkUrl != url) return;
       setState(() => _proxied = bytes);
@@ -259,7 +262,7 @@ class _CoverImageState extends ConsumerState<CoverImage> {
         errorBuilder: (_, _, _) => _placeholder(),
       );
     }
-    if (CoverProxy.needsProxy(url)) return _placeholder();
+    if (ref.read(coverProxyProvider).needsProxy(url)) return _placeholder();
     return CachedNetworkImage(
       imageUrl: url,
       fit: BoxFit.cover,
@@ -335,14 +338,15 @@ class _CoverImageState extends ConsumerState<CoverImage> {
     String? networkUrl,
     required String dbPath,
     required String cacheRoot,
+    required CoverProxy coverProxy,
   }) async {
     final url = networkUrl;
     if (url != null && url.isNotEmpty) {
       if (url.startsWith('data:')) return;
       if (!_prewarmed.add('url\u0000$url')) return;
-      if (CoverProxy.needsProxy(url)) {
-        if (CoverProxy.cached(url) != null || CoverProxy.hasFailed(url)) return;
-        await CoverProxy.fetch(url);
+      if (coverProxy.needsProxy(url)) {
+        if (coverProxy.cached(url) != null || coverProxy.hasFailed(url)) return;
+        await coverProxy.fetch(url);
         return;
       }
       // 按统一大图宽度预热解码，与飞行副本/真封面命中同一条目

@@ -4,12 +4,13 @@ import 'dart:typed_data';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../online/cover_proxy.dart';
 import 'fade_in.dart';
 import 'squircle.dart';
 
-class OnlineCover extends StatefulWidget {
+class OnlineCover extends ConsumerStatefulWidget {
   const OnlineCover({
     super.key,
     required this.url,
@@ -28,10 +29,10 @@ class OnlineCover extends StatefulWidget {
   final double radius;
 
   @override
-  State<OnlineCover> createState() => _OnlineCoverState();
+  ConsumerState<OnlineCover> createState() => _OnlineCoverState();
 }
 
-class _OnlineCoverState extends State<OnlineCover> {
+class _OnlineCoverState extends ConsumerState<OnlineCover> {
   Uint8List? _bytes;
 
   int _attempts = 0;
@@ -66,9 +67,10 @@ class _OnlineCoverState extends State<OnlineCover> {
   void _maybeProxy() {
     final url = widget.url;
     if (url == null || url.isEmpty) return;
-    if (!CoverProxy.needsProxy(url)) return;
+    final coverProxy = ref.read(coverProxyProvider);
+    if (!coverProxy.needsProxy(url)) return;
 
-    final hit = CoverProxy.cached(url);
+    final hit = coverProxy.cached(url);
     if (hit != null) {
       // 缓存命中可能发生在重试定时器里，必须 setState 触发重建，
       // 否则封面会一直停在占位图
@@ -77,12 +79,12 @@ class _OnlineCoverState extends State<OnlineCover> {
       }
       return;
     }
-    if (CoverProxy.hasFailed(url)) {
+    if (coverProxy.hasFailed(url)) {
       _scheduleRetryIfPossible(url);
       return;
     }
 
-    CoverProxy.fetch(url).then((bytes) {
+    coverProxy.fetch(url).then((bytes) {
       if (!mounted) return;
       if (widget.url != url) return;
       if (bytes != null) {
@@ -149,7 +151,9 @@ class _OnlineCoverState extends State<OnlineCover> {
 
     if (url == null || url.isEmpty) return _placeholder(context);
 
-    if (CoverProxy.needsProxy(url)) return _placeholder(context);
+    if (ref.read(coverProxyProvider).needsProxy(url)) {
+      return _placeholder(context);
+    }
 
     return _clip(
       CachedNetworkImage(

@@ -364,7 +364,7 @@ Future<(QueueItem, File?)> _resolveLocalCover(
       AppLog.debug('share', '解析歌曲封面失败: $e');
     }
   }
-  final file = await _localCoverFile(updated);
+  final file = await _localCoverFile(updated, ref.read(coverProxyProvider));
   return (updated, file);
 }
 
@@ -516,7 +516,7 @@ Future<void> _shareToOtherApps(
   }
 }
 
-Future<File?> _localCoverFile(QueueItem song) async {
+Future<File?> _localCoverFile(QueueItem song, CoverProxy coverProxy) async {
   final path = song.coverPath;
   if (path != null && path.isNotEmpty && !path.contains('content://')) {
     try {
@@ -531,16 +531,16 @@ Future<File?> _localCoverFile(QueueItem song) async {
   final candidates = <String?>[song.coverUrl, online?['picture']?.toString()];
   for (final c in candidates) {
     if (c != null && c.isNotEmpty && _isRemoteHttp(c)) {
-      final f = await _downloadCoverToTemp(c);
+      final f = await _downloadCoverToTemp(c, coverProxy);
       if (f != null) return f;
     }
   }
   return null;
 }
 
-Future<File?> _downloadCoverToTemp(String url) async {
+Future<File?> _downloadCoverToTemp(String url, CoverProxy coverProxy) async {
   try {
-    final bytes = await CoverProxy.fetch(url);
+    final bytes = await coverProxy.fetch(url);
     if (bytes != null && bytes.isNotEmpty) {
       final dir = await getTemporaryDirectory();
       final file = File(
