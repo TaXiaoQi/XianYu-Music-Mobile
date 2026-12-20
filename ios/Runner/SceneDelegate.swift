@@ -98,6 +98,21 @@ class SceneDelegate: FlutterSceneDelegate {
   /// - .js 插件脚本 → target=plugin（导入插件）；
   /// - 音频文件 → target=file（直接播放）。
   /// 非受支持文件返回 nil，交回原有 scheme 分流。
+  /// URL query 值编码：`.urlQueryAllowed` 会保留 `&`、`=`、`+`、`?` 等，
+  /// 文件名/路径含这些字符时会导致参数截断或注入额外 query 参数。
+  private static func encodeQueryValue(_ s: String) -> String {
+    var allowed = CharacterSet.urlQueryAllowed
+    allowed.remove(charactersIn: "&=+?#;%")
+    return s.addingPercentEncoding(withAllowedCharacters: allowed) ?? s
+  }
+
+  private static func openedFileLink(path: String, name: String, ext: String) -> String {
+    let target = ext == "js" ? "plugin" : "file"
+    let encodedName = encodeQueryValue(name)
+    let encodedPath = encodeQueryValue(path)
+    return "xianyu://open?target=\(target)&name=\(encodedName)&file=\(encodedPath)"
+  }
+
   static func deepLinkForOpenedFile(_ url: URL) -> String? {
     let ext = url.pathExtension.lowercased()
     guard ext == "js" || Self.audioExtensions.contains(ext) else { return nil }
@@ -111,11 +126,7 @@ class SceneDelegate: FlutterSceneDelegate {
     } catch {
       return nil
     }
-    func enc(_ s: String) -> String {
-      s.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? s
-    }
-    let target = ext == "js" ? "plugin" : "file"
-    return "xianyu://open?target=\(target)&name=\(enc(name))&file=\(enc(dest.path))"
+    return openedFileLink(path: dest.path, name: name, ext: ext)
   }
 
   /// 音频扩展名集合：与桌面端文件关联清单（audioFileAssociations.ts /
@@ -145,8 +156,7 @@ class SceneDelegate: FlutterSceneDelegate {
       path = activity.userInfo?[CSSearchableItemActivityIdentifier] as? String
     }
     guard let path = path, !path.isEmpty else { return nil }
-    let enc = path.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? path
-    return "xianyu://song?path=\(enc)"
+    return "xianyu://song?path=\(encodeQueryValue(path))"
   }
 
   /// 建立与 Dart 的深链通道；注册 handler 后投递暂存 URL。幂等。
@@ -171,7 +181,8 @@ class SceneDelegate: FlutterSceneDelegate {
   }
 
   /// 取走分享收件箱里最早的音频文件：拷到自身 tmp（App Group 源文件删除），
-  /// 走 deepLinkForOpenedFile 物化并生成 xianyu://open?target=file 深链。
+  /// 直接生成 xianyu://open?target=file 深链。不能再走 deepLinkForOpenedFile：
+  /// 该函数会先删除同名 tmp 目标再复制，传入已落在 tmp 的 dest 会把源文件删掉。
   private static func drainShareInbox() -> String? {
     let fm = FileManager.default
     guard let inbox = fm.containerURL(
@@ -180,13 +191,17 @@ class SceneDelegate: FlutterSceneDelegate {
       let files = try? fm.contentsOfDirectory(at: inbox, includingPropertiesForKeys: nil)
     else { return nil }
     for file in files where audioExtensions.contains(file.pathExtension.lowercased()) {
+      let name = file.lastPathComponent
       let dest = URL(fileURLWithPath: NSTemporaryDirectory())
-        .appendingPathComponent(file.lastPathComponent)
+        .appendingPathComponent(name)
       do {
         try? fm.removeItem(at: dest)
         try fm.copyItem(at: file, to: dest)
         try fm.removeItem(at: file)
-        return deepLinkForOpenedFile(dest)
+        return openedFileLink(
+          path: dest.path,
+          name: name,
+          ext: file.pathExtension.lowercased())
       } catch {
         return nil
       }
