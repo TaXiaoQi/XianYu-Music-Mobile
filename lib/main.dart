@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:ui';
 
 import 'package:audio_service/audio_service.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
@@ -10,6 +11,7 @@ import 'app.dart';
 import 'src/core/application_logger.dart';
 import 'src/core/platform_caps.dart';
 import 'src/core/rust_init.dart';
+import 'src/core/safe_image_cache.dart';
 import 'src/core/settings.dart';
 import 'src/player/bluetooth_audio_watcher.dart';
 import 'src/player/honor_hires_audio.dart';
@@ -33,15 +35,15 @@ import 'package:liquid_droplet_glass/liquid_droplet_glass.dart'
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // 所有 CachedNetworkImage 统一走安全 CacheManager（SSRF 校验 + 重定向限制）
+  CachedNetworkImageProvider.defaultCacheManager = safeImageCacheManager;
   final imageCache = PaintingBinding.instance.imageCache;
   imageCache.maximumSize = 800;
   imageCache.maximumSizeBytes = 120 << 20;
   final container = ProviderContainer();
   ApplicationLogManager.instance.bootstrap();
-  WidgetsBinding.instance
-      .addObserver(AppLogLifecycleObserver());
-  WidgetsBinding.instance
-      .addObserver(AppLogBackGestureObserver());
+  WidgetsBinding.instance.addObserver(AppLogLifecycleObserver());
+  WidgetsBinding.instance.addObserver(AppLogBackGestureObserver());
   // 系统返回兜底必须在 Router 挂载前注册：经典返回链路
   // （Android ≤12 三大键/手势）handlePopRoute 按注册顺序遍历 observer，
   // 若晚于 go_router 注册，播放页开着时底下的页面会被 go_router 抢先 pop
@@ -73,9 +75,7 @@ Future<void> main() async {
       adaptiveQuality: true,
       child: UncontrolledProviderScope(
         container: container,
-        child: const AppWarmupRunner(
-          child: XianYuApp(),
-        ),
+        child: const AppWarmupRunner(child: XianYuApp()),
       ),
     ),
   );
@@ -132,14 +132,17 @@ Future<void> main() async {
         // 512 降采样在系统音乐锁屏全屏放大后明显模糊
         androidNotificationClickStartsActivity: true,
       ),
-    ).then((h) {
-      audioHandler = h;
-      final notifier = activePlayerNotifier;
-      if (notifier != null) h.bindNotifier(notifier);
-      AppLog.info('startup', 'AudioService 初始化完成');
-    }, onError: (Object e, StackTrace st) {
-      AppLog.error('startup', 'AudioService 初始化失败: $e\n$st');
-    }),
+    ).then(
+      (h) {
+        audioHandler = h;
+        final notifier = activePlayerNotifier;
+        if (notifier != null) h.bindNotifier(notifier);
+        AppLog.info('startup', 'AudioService 初始化完成');
+      },
+      onError: (Object e, StackTrace st) {
+        AppLog.error('startup', 'AudioService 初始化失败: $e\n$st');
+      },
+    ),
   );
 }
 
@@ -167,7 +170,9 @@ void _installErrorReporting(ProviderContainer container) {
     FlutterError.presentError(details);
     if (!shouldReport()) return;
     try {
-      container.read(accountApiProvider).reportError(
+      container
+          .read(accountApiProvider)
+          .reportError(
             errorType: 'flutter',
             errorMessage: msg,
             errorStack: stack,
@@ -184,7 +189,9 @@ void _installErrorReporting(ProviderContainer container) {
     AppLog.fatal('platform', '$error\n$stack');
     if (!shouldReport()) return true;
     try {
-      container.read(accountApiProvider).reportError(
+      container
+          .read(accountApiProvider)
+          .reportError(
             errorType: 'platform',
             errorMessage: error.toString(),
             errorStack: stack.toString(),
@@ -224,9 +231,9 @@ class _AppWarmupRunnerState extends ConsumerState<AppWarmupRunner>
     ref.listenManual(settingsProvider, (prev, next) {
       if (next.hasValue) {
         final container = ProviderScope.containerOf(context);
-        unawaited(container
-            .read(dlnaCastProvider.notifier)
-            .applyRendererSetting());
+        unawaited(
+          container.read(dlnaCastProvider.notifier).applyRendererSetting(),
+        );
       }
     });
   }

@@ -1,10 +1,12 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/app_http.dart' show createValidatedHttpClient;
 import '../core/db_path.dart';
 import '../core/application_logger.dart';
 import '../core/rust_init.dart';
@@ -44,6 +46,62 @@ class PluginInstallCancelled implements Exception {
   String toString() => 'PluginInstallCancelled';
 }
 
+/// 有上限、可取消的响应体读取：超时/超限时主动取消底层订阅，避免
+/// `Future.timeout` 后底层连接继续下载造成内存/连接占用。
+Future<String> _readResponseTextLimited(
+  HttpClientResponse resp, {
+  required int maxBytes,
+  required Duration timeout,
+  required String what,
+}) {
+  final completer = Completer<String>();
+  final builder = BytesBuilder(copy: false);
+  var total = 0;
+  var finished = false;
+  late StreamSubscription<List<int>> sub;
+  Timer? timer;
+
+  void cleanup() {
+    timer?.cancel();
+    timer = null;
+  }
+
+  void fail(Object error) {
+    if (finished) return;
+    finished = true;
+    cleanup();
+    unawaited(sub.cancel().catchError((_) {}));
+    if (!completer.isCompleted) completer.completeError(error);
+  }
+
+  void done() {
+    if (finished) return;
+    finished = true;
+    cleanup();
+    if (!completer.isCompleted) {
+      completer.complete(
+        utf8.decode(builder.takeBytes(), allowMalformed: true),
+      );
+    }
+  }
+
+  timer = Timer(timeout, () => fail(TimeoutException('$what超时')));
+  sub = resp.listen(
+    (chunk) {
+      total += chunk.length;
+      if (total > maxBytes) {
+        fail(StateError('$what超过大小上限($maxBytes bytes)'));
+        return;
+      }
+      builder.add(chunk);
+    },
+    onError: (Object error, StackTrace stack) => fail(error),
+    onDone: done,
+    cancelOnError: true,
+  );
+  return completer.future;
+}
+
 Future<String?> fetchPluginScriptWithRetry(
   String url, {
   Duration connectionTimeout = const Duration(seconds: 15),
@@ -60,7 +118,9 @@ Future<String?> fetchPluginScriptWithRetry(
   Object? lastErr;
   for (var i = 1; i <= attempts; i++) {
     if (cancelled?.call() ?? false) return null;
-    final client = HttpClient()..connectionTimeout = connectionTimeout;
+    final client = createValidatedHttpClient(
+      connectionTimeout: connectionTimeout,
+    );
     try {
       final req = await client.getUrl(Uri.parse(url));
       req.headers.set('User-Agent', userAgent);
@@ -78,20 +138,32 @@ Future<String?> fetchPluginScriptWithRetry(
         // key/鉴权被拒，两者修法不同，只看状态码分不出来（不重试，4xx 重试无意义）。
         var snippet = '';
         try {
-          snippet = (await resp.transform(utf8.decoder).join()).trim();
+          snippet = (await _readResponseTextLimited(
+            resp,
+            maxBytes: 1024,
+            timeout: responseTimeout,
+            what: '插件错误响应',
+          )).trim();
           if (snippet.length > 200) snippet = snippet.substring(0, 200);
-        } catch (e) { AppLog.debug('plugin', '读取错误响应体失败: $e'); }
+        } catch (e) {
+          AppLog.debug('plugin', '读取错误响应体失败: $e');
+        }
         AppLog.warn(
           'plugin',
           'fetch script http ${resp.statusCode} $url body=${snippet.isEmpty ? '(empty)' : snippet}',
         );
         return null;
       }
-      return await resp.transform(utf8.decoder).join().timeout(bodyTimeout);
+      return await _readResponseTextLimited(
+        resp,
+        maxBytes: 16 * 1024 * 1024,
+        timeout: bodyTimeout,
+        what: '插件脚本',
+      );
     } catch (e) {
       lastErr = e;
     } finally {
-      client.close();
+      client.close(force: true);
     }
     if (i < attempts) {
       // 重试间隔中响应取消，避免取消后仍空转完整重试链
@@ -99,8 +171,10 @@ Future<String?> fetchPluginScriptWithRetry(
       await Future.delayed(const Duration(milliseconds: 800));
     }
   }
-  AppLog.error('plugin',
-      'fetch script failed after $attempts attempts: $url\n$lastErr');
+  AppLog.error(
+    'plugin',
+    'fetch script failed after $attempts attempts: $url\n$lastErr',
+  );
   return null;
 }
 
@@ -114,14 +188,16 @@ final pluginEngineProvider = FutureProvider<PluginEngine>((ref) async {
   // 音源自报「不支持某档位」时挑选可用档位要用到用户的降级方向；
   // 设置变化时同步，避免插件引擎反向依赖设置层
   void syncFallback() {
-    engine.lxFallbackBehavior = ref.read(settingsProvider).valueOrNull
-            ?.onlineQualityFallbackBehavior ??
+    engine.lxFallbackBehavior =
+        ref.read(settingsProvider).valueOrNull?.onlineQualityFallbackBehavior ??
         'lower';
   }
 
   syncFallback();
   ref.listen(
-    settingsProvider.select((s) => s.valueOrNull?.onlineQualityFallbackBehavior),
+    settingsProvider.select(
+      (s) => s.valueOrNull?.onlineQualityFallbackBehavior,
+    ),
     (_, _) => syncFallback(),
   );
   // 服务端格式规则下发（plugin_format_rules）：rulesVersion 缓存，失败回退内置
@@ -135,7 +211,9 @@ final pluginEngineProvider = FutureProvider<PluginEngine>((ref) async {
   unawaited(engine.ensureFormatRules());
   try {
     await frbPluginEngineInit(dataDir);
-  } catch (e) { AppLog.warn('plugin', '插件引擎初始化失败: $e'); }
+  } catch (e) {
+    AppLog.warn('plugin', '插件引擎初始化失败: $e');
+  }
   return engine;
 });
 
@@ -188,7 +266,8 @@ class PluginInstallResult {
 /// 会在 name/platform 字段里塞这类混淆串。Dart 的 trim() 不去除它们，
 /// 导致「trim 非空但渲染不可见」的插件名（插件页标题空白、又不触发未知插件兜底）
 final RegExp _invisibleChars = RegExp(
-    '[\u200b-\u200f\u202a-\u202e\u2060\u2066-\u2069\ufeff\u00ad\u3164]');
+  '[\u200b-\u200f\u202a-\u202e\u2060\u2066-\u2069\ufeff\u00ad\u3164]',
+);
 
 /// 去除不可见字符后的文本：用于展示与「是否为空」判定
 String stripInvisibleChars(String s) => s.replaceAll(_invisibleChars, '');
@@ -277,19 +356,21 @@ class PluginManager extends StateNotifier<PluginListState> {
     final path = await engine.store.saveScript(id, trimmed);
 
     final sources = _extractSources(isLx, metadata);
-    final fallbackName = _firstNonEmptyText(isLx
-            ? [info['name'], fileName]
-            : [
-                metadata['pluginName'],
-                metadata['platform'],
-                fileName,
-              ]) ??
+    final fallbackName =
+        _firstNonEmptyText(
+          isLx
+              ? [info['name'], fileName]
+              : [metadata['pluginName'], metadata['platform'], fileName],
+        ) ??
         tr('未知插件');
     final mAuthor = isLx
         ? (info['author'] ?? '')
         : (metadata['author']?.toString() ?? '');
-    final mVersion = versionOverride ??
-        (isLx ? (info['version'] ?? '') : (metadata['version']?.toString() ?? ''));
+    final mVersion =
+        versionOverride ??
+        (isLx
+            ? (info['version'] ?? '')
+            : (metadata['version']?.toString() ?? ''));
     final mDesc = isLx
         ? (info['description'] ?? '')
         : (metadata['description']?.toString() ?? '');
@@ -301,8 +382,8 @@ class PluginManager extends StateNotifier<PluginListState> {
     final newFormat = isLx
         ? PluginFormat.lx
         : (isAnime
-            ? PluginFormat.anime
-            : (isBakaV2 ? PluginFormat.baka : PluginFormat.musicfree));
+              ? PluginFormat.anime
+              : (isBakaV2 ? PluginFormat.baka : PluginFormat.musicfree));
 
     // 同名替换护栏（对齐桌面端 installSinglePluginScript）：脚本字节不同
     // → sha256 id 不同 → 直接 append 会堆出重复卡片。按名字去重：
@@ -310,10 +391,12 @@ class PluginManager extends StateNotifier<PluginListState> {
     // 标记脚本）会重置版本号（v1.0.x < 已装 mf v1.3.x），豁免版本比较
     // （桌面端 8cc10aa9 同款护栏语义）
     final namesakes = state.sources
-        .where((s) =>
-            !s.isBuiltin &&
-            s.id != id &&
-            stripInvisibleChars(s.name).trim() == finalName)
+        .where(
+          (s) =>
+              !s.isBuiltin &&
+              s.id != id &&
+              stripInvisibleChars(s.name).trim() == finalName,
+        )
         .toList();
     if (namesakes.isNotEmpty) {
       final old = namesakes.first;
@@ -370,9 +453,7 @@ class PluginManager extends StateNotifier<PluginListState> {
         await PluginSyncState.addDownloadSkipIds([old.id]);
         await PluginSyncState.removeSyncedIds([old.id]);
         final ciyuanxiId = _ref.read(accountApiProvider).ciyuanxiId;
-        if (wasSynced &&
-            ciyuanxiId != null &&
-            ciyuanxiId.isNotEmpty) {
+        if (wasSynced && ciyuanxiId != null && ciyuanxiId.isNotEmpty) {
           await _ref.read(accountApiProvider).deleteCloudPlugins([old.id]);
         }
       } catch (e) {
@@ -424,8 +505,11 @@ class PluginManager extends StateNotifier<PluginListState> {
 
     final batch = _parsePluginList(script, sourceUrl: url);
     if (batch != null && batch.isNotEmpty) {
-      final result = await _installBatch(batch,
-          onProgress: onProgress, cancelled: cancelled);
+      final result = await _installBatch(
+        batch,
+        onProgress: onProgress,
+        cancelled: cancelled,
+      );
       if (result.success) {
         await _recordSubscription(url);
       }
@@ -433,8 +517,11 @@ class PluginManager extends StateNotifier<PluginListState> {
     }
 
     checkCancelled();
-    final source = await installFromScript(script,
-        fileName: url, sourceUrl: url);
+    final source = await installFromScript(
+      script,
+      fileName: url,
+      sourceUrl: url,
+    );
     await _recordSubscription(url, name: source.name);
     return PluginInstallResult(names: [source.name]);
   }
@@ -444,10 +531,15 @@ class PluginManager extends StateNotifier<PluginListState> {
       await _ref
           .read(pluginSubscriptionsProvider.notifier)
           .addFromInstall(url, name: name);
-    } catch (e) { AppLog.warn('plugin', '记录订阅来源失败: $e'); }
+    } catch (e) {
+      AppLog.warn('plugin', '记录订阅来源失败: $e');
+    }
   }
 
-  List<Map<String, dynamic>>? _parsePluginList(String content, {String? sourceUrl}) {
+  List<Map<String, dynamic>>? _parsePluginList(
+    String content, {
+    String? sourceUrl,
+  }) {
     final trimmed = content.trim();
     if (!trimmed.startsWith('{') && !trimmed.startsWith('[')) return null;
     try {
@@ -459,7 +551,13 @@ class PluginManager extends StateNotifier<PluginListState> {
         var v = json['plugins'] ?? json['plugin'];
         if (v is! List) {
           // Baka V2 订阅清单（/bakav2?key=...）的宽容形状
-          for (final key in const ['packages', 'items', 'providers', 'platforms', 'data']) {
+          for (final key in const [
+            'packages',
+            'items',
+            'providers',
+            'platforms',
+            'data',
+          ]) {
             if (json[key] is List) {
               v = json[key];
               break;
@@ -473,23 +571,29 @@ class PluginManager extends StateNotifier<PluginListState> {
       if (list == null || list.isEmpty) return null;
       // Baka V2 包项可能无 url 只有平台参数（p/platform/...）：
       // 按 <订阅URL>&p=<平台> 拼出各平台包地址
-      final isBakav2Url = sourceUrl != null
-          && RegExp(r'/bakav2(\?|$)').hasMatch(sourceUrl.trim());
+      final isBakav2Url =
+          sourceUrl != null &&
+          RegExp(r'/bakav2(\?|$)').hasMatch(sourceUrl.trim());
       final items = list
           .whereType<Map>()
           .map((e) => e.cast<String, dynamic>())
           .map((e) {
-        if ((e['url'] ?? '').toString().isNotEmpty) return e;
-        if (!isBakav2Url) return e;
-        final p = (e['p'] ?? e['platform'] ?? e['platformKey'] ?? e['package'] ?? '')
-            .toString()
-            .trim();
-        if (p.isEmpty) return e;
-        final base = sourceUrl.trim();
-        final url =
-            '$base${base.contains('?') ? '&' : '?'}p=${Uri.encodeQueryComponent(p)}';
-        return <String, dynamic>{...e, 'url': url};
-      })
+            if ((e['url'] ?? '').toString().isNotEmpty) return e;
+            if (!isBakav2Url) return e;
+            final p =
+                (e['p'] ??
+                        e['platform'] ??
+                        e['platformKey'] ??
+                        e['package'] ??
+                        '')
+                    .toString()
+                    .trim();
+            if (p.isEmpty) return e;
+            final base = sourceUrl.trim();
+            final url =
+                '$base${base.contains('?') ? '&' : '?'}p=${Uri.encodeQueryComponent(p)}';
+            return <String, dynamic>{...e, 'url': url};
+          })
           .where((e) => (e['url'] ?? '').toString().isNotEmpty)
           .toList();
       if (items.isEmpty) return null;
@@ -516,7 +620,11 @@ class PluginManager extends StateNotifier<PluginListState> {
       final url = item['url'].toString();
       final label = (item['name'] ?? url).toString();
       onProgress?.call(
-        tr('正在导入 {label} ({i}/{total})', {'label': label, 'i': i + 1, 'total': total}),
+        tr('正在导入 {label} ({i}/{total})', {
+          'label': label,
+          'i': i + 1,
+          'total': total,
+        }),
         i / total,
       );
       try {
@@ -552,8 +660,7 @@ class PluginManager extends StateNotifier<PluginListState> {
     );
   }
 
-  Future<String?> _fetchScript(String url,
-          {bool Function()? cancelled}) =>
+  Future<String?> _fetchScript(String url, {bool Function()? cancelled}) =>
       fetchPluginScriptWithRetry(url, cancelled: cancelled);
 
   Future<void> toggleEnabled(String id) async {
@@ -577,8 +684,9 @@ class PluginManager extends StateNotifier<PluginListState> {
   }
 
   Future<void> setUpdateAvailable(String id, bool value) async {
-    final changed =
-        state.sources.where((s) => s.id == id && s.updateAvailable != value).toList();
+    final changed = state.sources
+        .where((s) => s.id == id && s.updateAvailable != value)
+        .toList();
     if (changed.isEmpty) return;
     final engine = await _getEngine();
     final list = state.sources
@@ -589,16 +697,17 @@ class PluginManager extends StateNotifier<PluginListState> {
   }
 
   Future<void> toggleAll(bool enabled) async {
-    final changed =
-        state.sources.where((s) => s.enabled != enabled).toList();
+    final changed = state.sources.where((s) => s.enabled != enabled).toList();
     if (changed.isEmpty) return;
     final engine = await _getEngine();
     final now = DateTime.now().millisecondsSinceEpoch;
     // 仅实际切换的插件打点（enabled LWW 依据），未变更项时间戳保持不动
     final list = state.sources
-        .map((s) => s.enabled == enabled
-            ? s
-            : s.copyWith(enabled: enabled, enabledUpdatedAt: now))
+        .map(
+          (s) => s.enabled == enabled
+              ? s
+              : s.copyWith(enabled: enabled, enabledUpdatedAt: now),
+        )
         .toList();
     await engine.store.saveSources(list);
     state = state.copyWith(sources: list);
@@ -629,9 +738,11 @@ class PluginManager extends StateNotifier<PluginListState> {
       for (var i = 0; i < orderedIds.length; i++) orderedIds[i]: i,
     };
     final remapped = current
-        .map((s) => idToIndex.containsKey(s.id)
-            ? s.copyWith(sortOrder: idToIndex[s.id]!)
-            : s)
+        .map(
+          (s) => idToIndex.containsKey(s.id)
+              ? s.copyWith(sortOrder: idToIndex[s.id]!)
+              : s,
+        )
         .toList();
     final list = sortPluginSources(remapped);
     await engine.store.saveSources(list);
@@ -644,9 +755,11 @@ class PluginManager extends StateNotifier<PluginListState> {
     final current = state.sources.where((s) => s.id == id).toList();
     if (current.isEmpty || current.first.sortOrder == sortOrder) return;
     final engine = await _getEngine();
-    final list = sortPluginSources(state.sources
-        .map((s) => s.id == id ? s.copyWith(sortOrder: sortOrder) : s)
-        .toList());
+    final list = sortPluginSources(
+      state.sources
+          .map((s) => s.id == id ? s.copyWith(sortOrder: sortOrder) : s)
+          .toList(),
+    );
     await engine.store.saveSources(list);
     state = state.copyWith(sources: list);
     SyncTrigger.markDirty(const {SyncTrigger.plugins});
@@ -672,8 +785,9 @@ class PluginManager extends StateNotifier<PluginListState> {
     if (newSource.id == oldId) return;
     // 更新换 id 后保持原插件在列表中的排序位置，避免更新即沉底
     final oldIndex = state.sources.indexWhere((s) => s.id == oldId);
-    final oldOrder =
-        oldIndex >= 0 ? (state.sources[oldIndex].sortOrder ?? oldIndex) : null;
+    final oldOrder = oldIndex >= 0
+        ? (state.sources[oldIndex].sortOrder ?? oldIndex)
+        : null;
     await engine.destroy(oldId);
     await engine.store.deleteScript(oldId);
     final list = state.sources.where((s) => s.id != oldId).toList();
@@ -716,7 +830,9 @@ class PluginManager extends StateNotifier<PluginListState> {
 
   Future<void> saveUserVars(String pluginId, Map<String, String> values) async {
     final engine = await _getEngine();
-    await _ref.read(pluginUserVarValuesProvider.notifier).save(pluginId, values);
+    await _ref
+        .read(pluginUserVarValuesProvider.notifier)
+        .save(pluginId, values);
     await syncBilibiliCookiesFromVars(pluginId, values);
     await engine.destroy(pluginId);
     final source = state.sources.where((s) => s.id == pluginId).toList();
@@ -727,10 +843,14 @@ class PluginManager extends StateNotifier<PluginListState> {
   }
 
   Future<void> syncBilibiliCookiesFromVars(
-      String pluginId, Map<String, String> values) async {
-    final isBili = state.sources.any((s) =>
-        s.id == pluginId &&
-        (s.name == 'bilibili' || s.id.contains('bilibili')));
+    String pluginId,
+    Map<String, String> values,
+  ) async {
+    final isBili = state.sources.any(
+      (s) =>
+          s.id == pluginId &&
+          (s.name == 'bilibili' || s.id.contains('bilibili')),
+    );
     if (!isBili) return;
     final cookies = <String, Map<String, String>>{};
     void put(String name, String value) {
@@ -750,8 +870,8 @@ class PluginManager extends StateNotifier<PluginListState> {
         final items = parsed is List
             ? parsed
             : parsed is Map
-                ? parsed.entries.toList()
-                : const [];
+            ? parsed.entries.toList()
+            : const [];
         for (final it in items) {
           if (it is Map) {
             final name = it['name']?.toString() ?? '';
@@ -759,7 +879,9 @@ class PluginManager extends StateNotifier<PluginListState> {
             if (name.isNotEmpty && value != null) put(name, value.toString());
           }
         }
-      } catch (_) { /* 行内容解析失败，跳过该条 */ }
+      } catch (_) {
+        /* 行内容解析失败，跳过该条 */
+      }
     }
     if (cookies.isEmpty) return;
     try {
@@ -771,7 +893,9 @@ class PluginManager extends StateNotifier<PluginListState> {
           'overwriteCookies': true,
         }),
       );
-    } catch (e) { AppLog.warn('plugin', '导入插件 Cookie 失败: $e'); }
+    } catch (e) {
+      AppLog.warn('plugin', '导入插件 Cookie 失败: $e');
+    }
   }
 
   List<String> _extractSources(bool isLx, Map<String, dynamic>? metadata) {
@@ -795,10 +919,10 @@ class PluginManager extends StateNotifier<PluginListState> {
 
 final pluginManagerProvider =
     StateNotifierProvider<PluginManager, PluginListState>((ref) {
-  final manager = PluginManager(ref);
-  Future.microtask(() => manager.refresh());
-  return manager;
-});
+      final manager = PluginManager(ref);
+      Future.microtask(() => manager.refresh());
+      return manager;
+    });
 
 Future<void> frbPluginEngineInit(String dataDir) async {
   await frb.pluginEngineInit(dataDir: dataDir);

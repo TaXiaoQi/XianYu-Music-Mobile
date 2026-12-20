@@ -13,6 +13,7 @@ import '../../src/auth/account_api.dart';
 import '../../src/auth/auth_provider.dart';
 import '../../src/auth/server_models.dart';
 import '../../src/core/app_colors.dart';
+import '../../src/core/safe_image_cache.dart';
 import '../../src/core/settings.dart';
 import '../../src/core/application_logger.dart';
 import '../../src/navigation/shell.dart';
@@ -34,16 +35,17 @@ class _FeedbackAttachment {
 
 /// 在后台 isolate 编码 data URL 列表（单次调用，避免逐附件反复启停 isolate）
 List<String> _encodeFeedbackAttachments(List<_FeedbackAttachment> items) => [
-      for (final a in items) 'data:${a.mime};base64,${base64Encode(a.bytes)}',
-    ];
+  for (final a in items) 'data:${a.mime};base64,${base64Encode(a.bytes)}',
+];
 
 /// 在后台 isolate 完成图片解码/缩放/重编码；无法解析返回 null
 Uint8List? _compressFeedbackImage(Uint8List bytes) {
   try {
     final decoded = img.decodeImage(bytes);
     if (decoded == null) return null;
-    final longest =
-        decoded.width > decoded.height ? decoded.width : decoded.height;
+    final longest = decoded.width > decoded.height
+        ? decoded.width
+        : decoded.height;
     var out = decoded;
     if (longest > 1600) {
       final scale = 1600 / longest;
@@ -111,7 +113,8 @@ class _FeedbackPageState extends ConsumerState<FeedbackPage>
   bool _attachAllLogs = true;
 
   // 内测资格检测（与启动检测同源，避免重复申请）
-  String _betaAccessState = 'unknown'; // unknown | checking | allowed | pending | denied
+  String _betaAccessState =
+      'unknown'; // unknown | checking | allowed | pending | denied
   bool _betaAccessChecked = false;
 
   List<FeedbackItem> _myFeedback = const [];
@@ -187,7 +190,10 @@ class _FeedbackPageState extends ConsumerState<FeedbackPage>
               ),
               ListTile(
                 leading: const Icon(Icons.videocam_outlined),
-                title: Text(tr('视频（MP4）'), style: const TextStyle(fontSize: 15)),
+                title: Text(
+                  tr('视频（MP4）'),
+                  style: const TextStyle(fontSize: 15),
+                ),
                 onTap: () => Navigator.pop(ctx, 'video'),
               ),
             ],
@@ -233,9 +239,9 @@ class _FeedbackPageState extends ConsumerState<FeedbackPage>
         continue;
       }
       if (target.length >= _maxImages) break;
-      setState(() => target.add(
-            _FeedbackAttachment(mime: 'image/jpeg', bytes: jpeg),
-          ));
+      setState(
+        () => target.add(_FeedbackAttachment(mime: 'image/jpeg', bytes: jpeg)),
+      );
     }
   }
 
@@ -257,9 +263,9 @@ class _FeedbackPageState extends ConsumerState<FeedbackPage>
       _toast(tr('最多上传 {n} 个附件', {'n': _maxImages}));
       return;
     }
-    setState(() => target.add(
-          _FeedbackAttachment(mime: 'image/gif', bytes: bytes),
-        ));
+    setState(
+      () => target.add(_FeedbackAttachment(mime: 'image/gif', bytes: bytes)),
+    );
   }
 
   /// 视频原样上传：仅 MP4（服务端按 ftyp magic 校验），客户端按字节预检
@@ -280,9 +286,9 @@ class _FeedbackPageState extends ConsumerState<FeedbackPage>
       _toast(tr('最多上传 {n} 个附件', {'n': _maxImages}));
       return;
     }
-    setState(() => target.add(
-          _FeedbackAttachment(mime: 'video/mp4', bytes: bytes),
-        ));
+    setState(
+      () => target.add(_FeedbackAttachment(mime: 'video/mp4', bytes: bytes)),
+    );
   }
 
   Future<void> _submit() async {
@@ -384,11 +390,15 @@ class _FeedbackPageState extends ConsumerState<FeedbackPage>
     _betaAccessChecked = true;
     setState(() => _betaAccessState = 'checking');
     try {
-      final (allowed, pending) =
-          await ref.read(accountApiProvider).checkBetaAccess();
+      final (allowed, pending) = await ref
+          .read(accountApiProvider)
+          .checkBetaAccess();
       if (!mounted) return;
-      setState(() =>
-          _betaAccessState = allowed ? 'allowed' : (pending ? 'pending' : 'denied'));
+      setState(
+        () => _betaAccessState = allowed
+            ? 'allowed'
+            : (pending ? 'pending' : 'denied'),
+      );
     } catch (_) {
       if (!mounted) return;
       setState(() => _betaAccessState = 'denied'); // 检测失败按无资格处理，正常展示申请表单
@@ -441,10 +451,14 @@ class _FeedbackPageState extends ConsumerState<FeedbackPage>
   @override
   Widget build(BuildContext context) {
     final auth = ref.watch(authProvider);
-    final portraitFloating = !widget.embedded &&
+    final portraitFloating =
+        !widget.embedded &&
         MediaQuery.of(context).orientation != Orientation.landscape &&
-        (ref.watch(settingsProvider
-                .select((s) => s.valueOrNull?.floatingSearchBar ?? false)) ==
+        (ref.watch(
+              settingsProvider.select(
+                (s) => s.valueOrNull?.floatingSearchBar ?? false,
+              ),
+            ) ==
             true);
     final tabBar = TabBar(
       controller: _tab,
@@ -464,11 +478,11 @@ class _FeedbackPageState extends ConsumerState<FeedbackPage>
         // +14：Tab 胶囊带下移 6 + 上下内距 8，内容初屏不被胶囊压住
         ? panelBand + tabBar.preferredSize.height + 14
         : portraitFloating
-            ? MediaQuery.paddingOf(context).top +
-                66 +
-                tabBar.preferredSize.height +
-                6
-            : 0.0;
+        ? MediaQuery.paddingOf(context).top +
+              66 +
+              tabBar.preferredSize.height +
+              6
+        : 0.0;
     return Scaffold(
       backgroundColor: appScaffoldBackground(context, ref),
       resizeToAvoidBottomInset: false,
@@ -592,8 +606,7 @@ class _FeedbackPageState extends ConsumerState<FeedbackPage>
           PressableScale(
             pressScale: 0.92,
             child: FilledButton(
-              onPressed:
-                  _submitting || _pickingAttachment ? null : _submit,
+              onPressed: _submitting || _pickingAttachment ? null : _submit,
               style: FilledButton.styleFrom(
                 padding: const EdgeInsets.symmetric(vertical: 14),
                 shape: RoundedRectangleBorder(
@@ -606,9 +619,13 @@ class _FeedbackPageState extends ConsumerState<FeedbackPage>
                       height: 20,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  :   Text(tr('提交反馈'),
-                      style:
-                          TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                  : Text(
+                      tr('提交反馈'),
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
             ),
           ),
         ],
@@ -645,11 +662,14 @@ class _FeedbackPageState extends ConsumerState<FeedbackPage>
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    tr('内测版本包含尚未正式发布的新功能，可能存在不稳定情况。提交申请后请留意审核结果，同意后你的设备将自动加入内测名单。'),
+                    tr(
+                      '内测版本包含尚未正式发布的新功能，可能存在不稳定情况。提交申请后请留意审核结果，同意后你的设备将自动加入内测名单。',
+                    ),
                     style: TextStyle(
-                        fontSize: 12.5,
-                        height: 1.5,
-                        color: scheme.onSurfaceVariant),
+                      fontSize: 12.5,
+                      height: 1.5,
+                      color: scheme.onSurfaceVariant,
+                    ),
                   ),
                 ),
               ],
@@ -679,7 +699,8 @@ class _FeedbackPageState extends ConsumerState<FeedbackPage>
               const Color(0xFFB45309),
               const Color(0x1AB45309),
             ),
-          if (_betaAccessState == 'unknown' || _betaAccessState == 'denied') ...[
+          if (_betaAccessState == 'unknown' ||
+              _betaAccessState == 'denied') ...[
             TextField(
               controller: _betaCtrl,
               maxLines: 6,
@@ -719,9 +740,13 @@ class _FeedbackPageState extends ConsumerState<FeedbackPage>
                         height: 20,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : Text(tr('提交申请'),
-                        style:
-                            TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                    : Text(
+                        tr('提交申请'),
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
               ),
             ),
           ],
@@ -733,17 +758,19 @@ class _FeedbackPageState extends ConsumerState<FeedbackPage>
   Widget _betaBanner(String text, Color color, Color bg, {Widget? leading}) {
     return Container(
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(16)),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(16),
+      ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (leading != null) ...[
-            leading,
-            const SizedBox(width: 8),
-          ],
+          if (leading != null) ...[leading, const SizedBox(width: 8)],
           Expanded(
-            child: Text(text,
-                style: TextStyle(fontSize: 12.5, height: 1.5, color: color)),
+            child: Text(
+              text,
+              style: TextStyle(fontSize: 12.5, height: 1.5, color: color),
+            ),
           ),
         ],
       ),
@@ -751,7 +778,10 @@ class _FeedbackPageState extends ConsumerState<FeedbackPage>
   }
 
   Widget _buildLogOptions(
-      BuildContext context, ColorScheme scheme, List<AppLogEntry> logs) {
+    BuildContext context,
+    ColorScheme scheme,
+    List<AppLogEntry> logs,
+  ) {
     if (logs.isEmpty) return const SizedBox.shrink();
     return Container(
       decoration: BoxDecoration(
@@ -771,7 +801,9 @@ class _FeedbackPageState extends ConsumerState<FeedbackPage>
                 Text(
                   tr('附带诊断日志，便于定位问题'),
                   style: TextStyle(
-                      fontSize: 12.5, color: scheme.onSurfaceVariant),
+                    fontSize: 12.5,
+                    color: scheme.onSurfaceVariant,
+                  ),
                 ),
               ],
             ),
@@ -787,8 +819,11 @@ class _FeedbackPageState extends ConsumerState<FeedbackPage>
                 tr('全部日志（{n} 条）', {'n': logs.length}),
                 style: const TextStyle(fontSize: 14),
               ),
-              secondary: Icon(Icons.description_outlined,
-                  size: 20, color: scheme.primary),
+              secondary: Icon(
+                Icons.description_outlined,
+                size: 20,
+                color: scheme.primary,
+              ),
               onChanged: (v) => setState(() => _attachAllLogs = v ?? false),
             ),
           ),
@@ -815,8 +850,7 @@ class _FeedbackPageState extends ConsumerState<FeedbackPage>
                 border: Border(
                   bottom: BorderSide(
                     width: 2.5,
-                    color:
-                        selected ? scheme.primary : Colors.transparent,
+                    color: selected ? scheme.primary : Colors.transparent,
                   ),
                 ),
               ),
@@ -865,8 +899,11 @@ class _FeedbackPageState extends ConsumerState<FeedbackPage>
                         color: Colors.black54,
                         shape: BoxShape.circle,
                       ),
-                      child: const Icon(Icons.close,
-                          size: 14, color: Colors.white),
+                      child: const Icon(
+                        Icons.close,
+                        size: 14,
+                        color: Colors.white,
+                      ),
                     ),
                   ),
                 ),
@@ -896,8 +933,10 @@ class _FeedbackPageState extends ConsumerState<FeedbackPage>
                           child: CircularProgressIndicator(strokeWidth: 2),
                         ),
                       )
-                    : Icon(Icons.add_a_photo_outlined,
-                        color: scheme.onSurfaceVariant),
+                    : Icon(
+                        Icons.add_a_photo_outlined,
+                        color: scheme.onSurfaceVariant,
+                      ),
               ),
             ),
           ),
@@ -933,8 +972,11 @@ class _FeedbackPageState extends ConsumerState<FeedbackPage>
     );
   }
 
-  Widget _buildMyFeedbackTab(BuildContext context, AuthState auth,
-      {double topInset = 0}) {
+  Widget _buildMyFeedbackTab(
+    BuildContext context,
+    AuthState auth, {
+    double topInset = 0,
+  }) {
     if (!auth.isLoggedIn) {
       return _emptyHint(
         icon: Icons.lock_outline,
@@ -982,13 +1024,17 @@ class _FeedbackPageState extends ConsumerState<FeedbackPage>
         children: [
           Icon(icon, size: 48, color: scheme.outline),
           const SizedBox(height: 12),
-          Text(text,
-              style: TextStyle(fontSize: 14, color: scheme.onSurfaceVariant)),
+          Text(
+            text,
+            style: TextStyle(fontSize: 14, color: scheme.onSurfaceVariant),
+          ),
           const SizedBox(height: 12),
           PressableScale(
             pressScale: 0.92,
             child: OutlinedButton(
-                onPressed: action, child: Text(actionLabel ?? tr('刷新'))),
+              onPressed: action,
+              child: Text(actionLabel ?? tr('刷新')),
+            ),
           ),
         ],
       ),
@@ -1015,8 +1061,10 @@ class _TypeBadge extends StatelessWidget {
         color: const Color(0x1A7C3AED),
         borderRadius: BorderRadius.circular(999),
       ),
-      child: Text(label,
-          style: const TextStyle(fontSize: 11, color: Color(0xFF7C3AED))),
+      child: Text(
+        label,
+        style: const TextStyle(fontSize: 11, color: Color(0xFF7C3AED)),
+      ),
     );
   }
 }
@@ -1028,15 +1076,34 @@ class _StatusBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (label, color, bg) = switch (status) {
-      'pending' => (tr('待处理'), const Color(0xFFB45309), const Color(0x1AB45309)),
-      'processing' => (tr('处理中'), const Color(0xFF2563EB), const Color(0x1A2563EB)),
-      'resolved' => (tr('已完成'), const Color(0xFF16A34A), const Color(0x1A16A34A)),
-      'rejected' => (tr('已拒绝'), const Color(0xFFE11D48), const Color(0x1AE11D48)),
+      'pending' => (
+        tr('待处理'),
+        const Color(0xFFB45309),
+        const Color(0x1AB45309),
+      ),
+      'processing' => (
+        tr('处理中'),
+        const Color(0xFF2563EB),
+        const Color(0x1A2563EB),
+      ),
+      'resolved' => (
+        tr('已完成'),
+        const Color(0xFF16A34A),
+        const Color(0x1A16A34A),
+      ),
+      'rejected' => (
+        tr('已拒绝'),
+        const Color(0xFFE11D48),
+        const Color(0x1AE11D48),
+      ),
       _ => (status, const Color(0xFF6B7280), const Color(0x1A6B7280)),
     };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(999)),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(999),
+      ),
       child: Text(label, style: TextStyle(fontSize: 11, color: color)),
     );
   }
@@ -1051,81 +1118,86 @@ class _FeedbackCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = Theme.of(context).colorScheme;
     // 完成回执附件按扩展名分流：.mp4 无缩略图渲染能力，列表条内跳过展示
-    final resolveImgs =
-        item.resolveImages.where((u) => !u.toLowerCase().endsWith('.mp4')).toList();
+    final resolveImgs = item.resolveImages
+        .where((u) => !u.toLowerCase().endsWith('.mp4'))
+        .toList();
     return PressableScale(
       child: Material(
         color: appCardFill(context, ref),
         borderRadius: BorderRadius.circular(16),
         child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      item.title.isEmpty ? tr('未命名反馈') : item.title,
-                      style: const TextStyle(
-                          fontSize: 15, fontWeight: FontWeight.w600),
-                      overflow: TextOverflow.ellipsis,
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(16),
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        item.title.isEmpty ? tr('未命名反馈') : item.title,
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
-                  ),
-                  if (item.category != 'appeal' &&
-                      item.feedbackType == 'beta') ...[
+                    if (item.category != 'appeal' &&
+                        item.feedbackType == 'beta') ...[
+                      const SizedBox(width: 6),
+                      _TypeBadge(label: tr('内测申请')),
+                    ],
                     const SizedBox(width: 6),
-                    _TypeBadge(label: tr('内测申请')),
+                    _StatusBadge(status: item.status),
                   ],
-                  const SizedBox(width: 6),
-                  _StatusBadge(status: item.status),
-                ],
-              ),
-              const SizedBox(height: 6),
-              Text(
-                item.content,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                    fontSize: 13, color: scheme.onSurfaceVariant),
-              ),
-              if (resolveImgs.isNotEmpty) ...[
-                const SizedBox(height: 8),
-                SizedBox(
-                  height: 56,
-                  child: ListView.separated(
-                    scrollDirection: Axis.horizontal,
-                    itemCount: resolveImgs.length,
-                    separatorBuilder: (_, _) => const SizedBox(width: 6),
-                    itemBuilder: (_, i) => ClipRRect(
-                      borderRadius: BorderRadius.circular(8),
-                      child: Image.network(
-                        resolveImgs[i],
-                        width: 56,
-                        height: 56,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, _, _) => Container(
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  item.content,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+                if (resolveImgs.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    height: 56,
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      itemCount: resolveImgs.length,
+                      separatorBuilder: (_, _) => const SizedBox(width: 6),
+                      itemBuilder: (_, i) => ClipRRect(
+                        borderRadius: BorderRadius.circular(8),
+                        child: Image(
+                          image: safeImageProvider(resolveImgs[i]),
                           width: 56,
                           height: 56,
-                          color: appCardFill(context, ref),
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) => Container(
+                            width: 56,
+                            height: 56,
+                            color: appCardFill(context, ref),
+                          ),
                         ),
                       ),
                     ),
                   ),
+                ],
+                const SizedBox(height: 8),
+                Text(
+                  _formatDate(item.createdAt),
+                  style: TextStyle(fontSize: 11, color: scheme.outline),
                 ),
               ],
-              const SizedBox(height: 8),
-              Text(
-                _formatDate(item.createdAt),
-                style: TextStyle(fontSize: 11, color: scheme.outline),
-              ),
-            ],
+            ),
           ),
         ),
-      ),
       ),
     );
   }
@@ -1144,8 +1216,9 @@ class _FeedbackDetailDialog extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = Theme.of(context).colorScheme;
     // 详情弹窗附件分流：.mp4 跳过（无内嵌播放能力），.gif 由 Image.network 自动播放动画
-    final resolveImgs =
-        item.resolveImages.where((u) => !u.toLowerCase().endsWith('.mp4')).toList();
+    final resolveImgs = item.resolveImages
+        .where((u) => !u.toLowerCase().endsWith('.mp4'))
+        .toList();
     return AlertDialog(
       title: Text(item.title.isEmpty ? tr('反馈详情') : item.title),
       content: SingleChildScrollView(
@@ -1164,33 +1237,44 @@ class _FeedbackDetailDialog extends ConsumerWidget {
               ],
             ),
             const SizedBox(height: 12),
-            Text(item.content,
-                style: const TextStyle(fontSize: 14, height: 1.5)),
+            Text(
+              item.content,
+              style: const TextStyle(fontSize: 14, height: 1.5),
+            ),
             if (item.rejectReason.isNotEmpty) ...[
               const SizedBox(height: 14),
-              Text(tr('拒绝理由'),
-                  style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: scheme.error)),
+              Text(
+                tr('拒绝理由'),
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: scheme.error,
+                ),
+              ),
               const SizedBox(height: 4),
-              Text(item.rejectReason,
-                  style: TextStyle(fontSize: 13, color: scheme.error)),
+              Text(
+                item.rejectReason,
+                style: TextStyle(fontSize: 13, color: scheme.error),
+              ),
             ],
             if (item.resolveNote.isNotEmpty) ...[
               const SizedBox(height: 14),
-              Text(tr('完成说明'),
-                  style: TextStyle(
-                      fontSize: 13, fontWeight: FontWeight.w600)),
+              Text(
+                tr('完成说明'),
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+              ),
               const SizedBox(height: 4),
-              Text(item.resolveNote,
-                  style: const TextStyle(fontSize: 13, height: 1.5)),
+              Text(
+                item.resolveNote,
+                style: const TextStyle(fontSize: 13, height: 1.5),
+              ),
             ],
             if (resolveImgs.isNotEmpty) ...[
               const SizedBox(height: 14),
-              Text(tr('处理图片'),
-                  style: TextStyle(
-                      fontSize: 13, fontWeight: FontWeight.w600)),
+              Text(
+                tr('处理图片'),
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+              ),
               const SizedBox(height: 8),
               Wrap(
                 spacing: 8,
@@ -1203,8 +1287,8 @@ class _FeedbackDetailDialog extends ConsumerWidget {
                         onTap: () => _showImageViewer(context, url),
                         child: ClipRRect(
                           borderRadius: BorderRadius.circular(8),
-                          child: Image.network(
-                            url,
+                          child: Image(
+                            image: safeImageProvider(url),
                             width: 90,
                             height: 90,
                             fit: BoxFit.cover,
@@ -1212,8 +1296,10 @@ class _FeedbackDetailDialog extends ConsumerWidget {
                               width: 90,
                               height: 90,
                               color: appCardFill(context, ref),
-                              child: Icon(Icons.broken_image,
-                                  color: scheme.outline),
+                              child: Icon(
+                                Icons.broken_image,
+                                color: scheme.outline,
+                              ),
                             ),
                           ),
                         ),
@@ -1230,7 +1316,7 @@ class _FeedbackDetailDialog extends ConsumerWidget {
           pressScale: 0.92,
           child: TextButton(
             onPressed: () => Navigator.pop(context),
-            child:   Text(tr('关闭')),
+            child: Text(tr('关闭')),
           ),
         ),
       ],
@@ -1245,7 +1331,11 @@ class _FeedbackDetailDialog extends ConsumerWidget {
         child: Stack(
           children: [
             InteractiveViewer(
-              child: Image.network(url, fit: BoxFit.contain),
+              child: Image(
+                image: safeImageProvider(url),
+                fit: BoxFit.contain,
+                errorBuilder: (_, _, _) => const SizedBox.shrink(),
+              ),
             ),
             Positioned(
               top: 8,

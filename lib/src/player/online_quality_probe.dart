@@ -1,14 +1,24 @@
-
 import 'dart:async';
 import 'dart:collection';
-import 'dart:io';
 
+import '../core/app_http.dart' show appRequest;
 import '../core/application_logger.dart';
 import 'media_url.dart';
 
 const List<String> kQualityLadder = [
-  'mgg', '128k', '192k', '320k', 'flac', 'flac24bit',
-  'hires', 'vinyl', 'dolby', 'dts', 'atmos', 'atmos_plus', 'atmos_pro',
+  'mgg',
+  '128k',
+  '192k',
+  '320k',
+  'flac',
+  'flac24bit',
+  'hires',
+  'vinyl',
+  'dolby',
+  'dts',
+  'atmos',
+  'atmos_plus',
+  'atmos_pro',
   'master',
 ];
 
@@ -26,10 +36,18 @@ int _rankOf(String q, List<String> ladder) {
   return i < 0 ? -1 : i;
 }
 
-bool isLosslessQuality(String q) => _rankOf(q, kQualityLadder) >= _losslessStart;
+bool isLosslessQuality(String q) =>
+    _rankOf(q, kQualityLadder) >= _losslessStart;
 
 const Set<String> _lossyHints = {
-  '.mp3', '.m4a', '.aac', '.ogg', '.wma', '.wmv', '.opus', '.webm',
+  '.mp3',
+  '.m4a',
+  '.aac',
+  '.ogg',
+  '.wma',
+  '.wmv',
+  '.opus',
+  '.webm',
 };
 
 bool isDegradedLossless(String quality, String url) {
@@ -80,8 +98,10 @@ class QualitySizeInfo {
 }
 
 class SongQualityProbe {
-  SongQualityProbe({required Future<ResolvedMediaUrl?> Function(String quality) resolveQuality, this.maxConcurrency = 3})
-      : _resolveQuality = resolveQuality;
+  SongQualityProbe({
+    required Future<ResolvedMediaUrl?> Function(String quality) resolveQuality,
+    this.maxConcurrency = 3,
+  }) : _resolveQuality = resolveQuality;
 
   Future<ResolvedMediaUrl?> Function(String quality) _resolveQuality;
   Future<ResolvedMediaUrl?> Function(String quality) get resolveQuality =>
@@ -112,7 +132,9 @@ class SongQualityProbe {
 
   void _touch() => _lastActivity = DateTime.now();
 
-  void attachResolver(Future<ResolvedMediaUrl?> Function(String quality) resolve) {
+  void attachResolver(
+    Future<ResolvedMediaUrl?> Function(String quality) resolve,
+  ) {
     _resolveQuality = resolve;
   }
 
@@ -130,8 +152,13 @@ class SongQualityProbe {
 
   bool get seeded => _seeded;
 
-  void seed(String quality, String url,
-      {Map<String, String>? headers, String? ekey, String? cek}) {
+  void seed(
+    String quality,
+    String url, {
+    Map<String, String>? headers,
+    String? ekey,
+    String? cek,
+  }) {
     if (_seeded || _done.isNotEmpty || _rateLimited || url.isEmpty) return;
     _seeded = true;
     _touch();
@@ -148,9 +175,7 @@ class SongQualityProbe {
   }
 
   void trustDeclared(List<String> declared) {
-    final listed = kQualityLadder.reversed
-        .where(declared.contains)
-        .toList();
+    final listed = kQualityLadder.reversed.where(declared.contains).toList();
     if (listed.isEmpty) return;
     _trustedDeclared = listed;
   }
@@ -164,30 +189,37 @@ class SongQualityProbe {
   /// 插件返回失效直链（404/HTML 错误页，如 haitangw 下线接口）时立即判
   /// 无效并降级下一品质，避免交给播放器白等 10s 起播超时。
   static Future<bool> _checkUrlAlive(
-      String url, Map<String, String>? headers) async {
+    String url,
+    Map<String, String>? headers,
+  ) async {
     final cached = _urlHealth[url];
     if (cached != null) return cached;
     if (_urlHealth.length > 500) _urlHealth.clear();
-    HttpClient? client;
     try {
-      client = HttpClient()..connectionTimeout = const Duration(seconds: 5);
-      final req = await client.getUrl(Uri.parse(url));
-      req.headers.set(HttpHeaders.rangeHeader, 'bytes=0-1');
+      final h = <String, String>{};
       headers?.forEach((k, v) {
-        try {
-          req.headers.set(k, v);
-        } catch (_) {}
+        final lower = k.toLowerCase();
+        if (lower == 'range' || lower == 'host' || lower == 'content-length') {
+          return;
+        }
+        h[k] = v;
       });
-      final res = await req.close().timeout(const Duration(seconds: 6));
+      h['Range'] = 'bytes=0-1';
+      final res = await appRequest(
+        'GET',
+        Uri.parse(url),
+        headers: h,
+      ).timeout(const Duration(seconds: 6));
       final status = res.statusCode;
       final type = res.headers.contentType?.toString() ?? '';
       try {
         await res.drain<void>().timeout(const Duration(seconds: 3));
-      } catch (_) {}
+      } catch (e) {
+        AppLog.debug('app', 'online_quality_probe 忽略异常: $e');
+      }
       final ok = status < 400 && !type.contains('text/html');
       if (!ok) {
-        AppLog.warn('quality',
-            '直链预检不可播 status=$status type=$type url=$url');
+        AppLog.warn('quality', '直链预检不可播 status=$status type=$type url=$url');
       }
       _urlHealth[url] = ok;
       return ok;
@@ -195,8 +227,6 @@ class SongQualityProbe {
       // 连接失败/超时按不可播处理：该直链在播放器侧同样会超时
       _urlHealth[url] = false;
       return false;
-    } finally {
-      client?.close(force: true);
     }
   }
 
@@ -241,14 +271,16 @@ class SongQualityProbe {
       }
       if (_disposed) return null;
       final actual = resolveActualQuality(res.quality ?? quality, res.url);
-      _done.add(QualityProbeResult(
-        url: res.url,
-        quality: actual,
-        requested: quality,
-        headers: res.headers,
-        ekey: res.ekey,
-        cek: res.cek,
-      ));
+      _done.add(
+        QualityProbeResult(
+          url: res.url,
+          quality: actual,
+          requested: quality,
+          headers: res.headers,
+          ekey: res.ekey,
+          cek: res.cek,
+        ),
+      );
       _dedupeSameUrl();
       return QualityProbeResult(
         url: res.url,
@@ -360,8 +392,7 @@ class SongQualityProbe {
       final res = await probe(q);
       if (res != null && res.url.isNotEmpty) {
         if (isViperEncodedStream(res.url)) {
-          AppLog.debug('quality',
-              '跳过蝰蛇音效流 q=$q（VIPER 编码不可解）');
+          AppLog.debug('quality', '跳过蝰蛇音效流 q=$q（VIPER 编码不可解）');
           continue;
         }
         return res;
@@ -413,8 +444,14 @@ final class OnlineQualityProbeRegistry {
     return probe;
   }
 
-  void seed(String songKey, String quality, String url,
-      {Map<String, String>? headers, String? ekey, String? cek}) {
+  void seed(
+    String songKey,
+    String quality,
+    String url, {
+    Map<String, String>? headers,
+    String? ekey,
+    String? cek,
+  }) {
     final probe = _registry[songKey];
     if (probe == null) {
       _registry[songKey] = SongQualityProbe(

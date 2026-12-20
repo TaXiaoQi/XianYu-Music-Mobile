@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io' show HttpStatus;
 import 'dart:math' as math;
+import 'dart:typed_data';
 import 'package:flutter/foundation.dart' show compute;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/application_logger.dart';
@@ -225,14 +226,27 @@ class LyricsRepository {
   }
 
   /// 拉取 DLNA 直传歌词原文（桌面端 httpd 伺服的纯文本）。
-  /// 目标是局域网桌面端设备，显式放行私网地址。
+  /// 允许局域网私网（桌面端 httpd），但逐跳拒绝回环/链路本地/组播，
+  /// 防止 DMR 控制点在 metadata 中塞入本机地址做 SSRF。
   Future<String> _fetchLyricText(String url) async {
     final res = await appGet(
       Uri.parse(url),
-      allowPrivateHost: true,
+      hopValidator: validateLanMediaHop,
     ).timeout(const Duration(seconds: 8));
-    if (res.statusCode != HttpStatus.ok) return '';
-    return await res.transform(utf8.decoder).join();
+    if (res.statusCode != HttpStatus.ok) {
+      await res.drain<void>().catchError((_) {});
+      return '';
+    }
+    final bytes = BytesBuilder(copy: false);
+    var total = 0;
+    const maxBytes = 1024 * 1024;
+    await for (final chunk in res.timeout(const Duration(seconds: 8))) {
+      total += chunk.length;
+      if (total > maxBytes) break;
+      bytes.add(chunk);
+    }
+    if (total > maxBytes) return '';
+    return utf8.decode(bytes.takeBytes(), allowMalformed: true);
   }
 
   /// 网盘同目录同名 .lrc 伴生歌词：按播放上下文取 provider/凭据，列同目录
@@ -761,32 +775,34 @@ List<LyricLine> _normalizeBoundaries(List<LyricLine> lines) {
   // Core 优先（music/lyrics/lyric_boundary 单点移植，7202283）：序列化行数组
   // 经 Rust 规整后重建；桥不可用/返回异常时回退下方 Dart 原实现。
   try {
-    final out = jsonDecode(normalizeLyricBoundaries(
-          linesJson: jsonEncode([
-            for (final line in lines)
-              {
-                'time_ms': line.timeMs,
-                'end_ms': line.endTimeMs,
-                'text': line.text,
-                if (line.translation != null) 'translation': line.translation,
-                if (line.romaji != null) 'romaji': line.romaji,
-                if (line.secondary.isNotEmpty) 'secondary': line.secondary,
-                if (line.speaker != null) 'speaker': line.speaker,
-                'isBg': line.isBg,
-                'isDuet': line.isDuet,
-                'isDuetPartner': line.isDuetPartner,
-                'words': [
-                  for (final w in line.words)
-                    {
-                      'text': w.text,
-                      'start': w.start,
-                      'end': w.end,
-                      if (w.romaji != null) 'romaji': w.romaji,
-                    },
-                ],
-              },
-          ]),
-        )!);
+    final out = jsonDecode(
+      normalizeLyricBoundaries(
+        linesJson: jsonEncode([
+          for (final line in lines)
+            {
+              'time_ms': line.timeMs,
+              'end_ms': line.endTimeMs,
+              'text': line.text,
+              if (line.translation != null) 'translation': line.translation,
+              if (line.romaji != null) 'romaji': line.romaji,
+              if (line.secondary.isNotEmpty) 'secondary': line.secondary,
+              if (line.speaker != null) 'speaker': line.speaker,
+              'isBg': line.isBg,
+              'isDuet': line.isDuet,
+              'isDuetPartner': line.isDuetPartner,
+              'words': [
+                for (final w in line.words)
+                  {
+                    'text': w.text,
+                    'start': w.start,
+                    'end': w.end,
+                    if (w.romaji != null) 'romaji': w.romaji,
+                  },
+              ],
+            },
+        ]),
+      )!,
+    );
     if (out is List) {
       return [
         for (final m in out)
