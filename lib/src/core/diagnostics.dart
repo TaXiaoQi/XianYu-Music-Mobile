@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 
 import 'app_http.dart' show appRequest;
 import 'application_logger.dart';
+import 'network_policy.dart';
 
 /// 播放链路诊断辅助：线程堆栈转储与直链连通性探测。
 /// 与播放器状态无耦合，独立为顶层工具。
@@ -32,7 +33,7 @@ Future<void> diagProbeUrl(String url, Map<String, String>? headers) async {
       'GET',
       Uri.parse(url),
       headers: h,
-    ).timeout(const Duration(seconds: 8));
+    ).timeout(NetworkPolicy.probeResponseTimeout);
     final type = res.headers.contentType?.toString() ?? '-';
     final len = res.contentLength;
     AppLog.warn(
@@ -40,7 +41,7 @@ Future<void> diagProbeUrl(String url, Map<String, String>? headers) async {
       'conn ok t=${sw.elapsedMilliseconds}ms status=${res.statusCode} type=$type len=$len',
     );
     var got = 0;
-    await for (final chunk in res.timeout(const Duration(seconds: 3))) {
+    await for (final chunk in res.timeout(NetworkPolicy.probeReadTimeout)) {
       got += chunk.length;
       if (sw.elapsedMilliseconds >= 3000) break;
     }

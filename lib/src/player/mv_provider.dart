@@ -689,10 +689,10 @@ class MvNotifier extends StateNotifier<MvState> {
     final candidates = [src.url, ...src.backupUrls];
     Object? lastError;
     // 必须先起代理再取代理 URL，否则 mvProxyUrlFor 全 null、代理轮被跳过
-    await AudioProxyServer.instance.ensureStarted();
+    final proxyServer = _ref.read(audioProxyServerProvider);
+    await proxyServer.ensureStarted();
     final proxied = {
-      for (final u in candidates)
-        u: AudioProxyServer.instance.mvProxyUrlFor(u, src.headers),
+      for (final u in candidates) u: proxyServer.mvProxyUrlFor(u, src.headers),
     };
     // 两轮尝试：直连在前（PiliNara 同款——CDN 直连 + ExoPlayer 原生管道
     // 缓冲，Dart 代理逐段转发是真机卡顿主因；MV 只需 Referer 头，ExoPlayer

@@ -16,9 +16,10 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'network_policy.dart';
 
 HttpClient _newClient() => HttpClient()
-  ..connectionTimeout = const Duration(seconds: 12)
+  ..connectionTimeout = NetworkPolicy.connectionTimeout
   ..autoUncompress = true
   // 强制直连：走环境代理时目标域名由代理侧解析，本地 SSRF 校验形同虚设
   ..findProxy = ((_) => 'DIRECT');
@@ -295,7 +296,7 @@ Future<HttpClientResponse> appRequest(
   String? body,
   bool allowPrivateHost = false,
   HopValidator? hopValidator,
-  int maxRedirects = 5,
+  int maxRedirects = NetworkPolicy.defaultMaxRedirects,
   List<String>? redirectSetCookies,
 }) async {
   var headersForHop = headers;
@@ -352,7 +353,7 @@ Future<HttpClientResponse> appGet(
   Map<String, String>? headers,
   bool allowPrivateHost = false,
   HopValidator? hopValidator,
-  int maxRedirects = 5,
+  int maxRedirects = NetworkPolicy.defaultMaxRedirects,
 }) => appRequest(
   'GET',
   uri,

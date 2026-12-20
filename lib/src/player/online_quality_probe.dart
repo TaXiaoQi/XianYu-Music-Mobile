@@ -4,6 +4,7 @@ import 'dart:collection';
 import '../core/app_http.dart' show appRequest;
 import '../core/application_logger.dart';
 import 'media_url.dart';
+import '../core/network_policy.dart';
 
 const List<String> kQualityLadder = [
   'mgg',
@@ -209,11 +210,11 @@ class SongQualityProbe {
         'GET',
         Uri.parse(url),
         headers: h,
-      ).timeout(const Duration(seconds: 6));
+      ).timeout(NetworkPolicy.probeResponseTimeout);
       final status = res.statusCode;
       final type = res.headers.contentType?.toString() ?? '';
       try {
-        await res.drain<void>().timeout(const Duration(seconds: 3));
+        await res.drain<void>().timeout(NetworkPolicy.probeReadTimeout);
       } catch (e) {
         AppLog.debug('app', 'online_quality_probe 忽略异常: $e');
       }

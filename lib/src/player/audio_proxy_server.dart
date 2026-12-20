@@ -4,11 +4,14 @@ import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../rust/api.dart' as frb;
 import '../core/app_http.dart'
     show createValidatedHttpClient, validateLanMediaHop;
 import '../core/application_logger.dart';
 import 'audio_head_cache.dart';
+import '../core/network_policy.dart';
 
 void probeLog(String msg) {
   AppLog.warn('proxyprobe', msg);
@@ -36,13 +39,13 @@ class _CacheStatus {
 }
 
 class AudioProxyServer {
-  AudioProxyServer._();
+  AudioProxyServer(this._headCache);
 
-  static final AudioProxyServer instance = AudioProxyServer._();
+  final AudioHeadCache _headCache;
 
   static const int _cacheChunk = 1 << 20;
 
-  static const Duration _upstreamStall = Duration(seconds: 10);
+  static const Duration _upstreamStall = NetworkPolicy.mediaStallTimeout;
 
   HttpServer? _server;
   String _token = '';
@@ -187,7 +190,7 @@ class AudioProxyServer {
 
   String? mvProxyUrlFor(String url, Map<String, String>? headers) {
     if (!url.startsWith('http')) return null;
-    AudioHeadCache.instance.registerHeaders(url, headers);
+    _headCache.registerHeaders(url, headers);
     return proxyUrlFor(url);
   }
 
@@ -204,10 +207,10 @@ class AudioProxyServer {
         return await _reject(req, HttpStatus.badRequest);
       }
 
-      final upstreamHeaders = AudioHeadCache.instance.headersFor(target);
+      final upstreamHeaders = _headCache.headersFor(target);
       final rawRange = req.headers.value(HttpHeaders.rangeHeader);
       final range = _parseRange(rawRange) ?? const _ByteRange(0, null);
-      final head = AudioHeadCache.instance.lookupForPlay(target);
+      final head = _headCache.lookupForPlay(target);
 
       var cacheReady = false;
       if (req.method == 'GET') {
@@ -490,7 +493,7 @@ class AudioProxyServer {
 
     if (end >= headLen) {
       final client = createValidatedHttpClient(
-        connectionTimeout: const Duration(seconds: 10),
+        connectionTimeout: NetworkPolicy.mediaConnectionTimeout,
         hopValidator: _trustedLanTargets.contains(target)
             ? validateLanMediaHop
             : null,
@@ -500,7 +503,9 @@ class AudioProxyServer {
         final ureq = await client.getUrl(Uri.parse(target));
         ureq.headers.set(HttpHeaders.rangeHeader, 'bytes=$headLen-$end');
         _applyUpstreamHeaders(ureq, upstreamHeaders);
-        final uresp = await ureq.close().timeout(const Duration(seconds: 20));
+        final uresp = await ureq.close().timeout(
+          NetworkPolicy.mediaResponseTimeout,
+        );
         _recordUpstreamRejection(target, uresp.statusCode);
         if (uresp.statusCode >= 400 &&
             uresp.statusCode != HttpStatus.requestedRangeNotSatisfiable) {
@@ -590,7 +595,7 @@ class AudioProxyServer {
     _ByteRange range,
   ) async {
     final client = createValidatedHttpClient(
-      connectionTimeout: const Duration(seconds: 10),
+      connectionTimeout: NetworkPolicy.mediaConnectionTimeout,
       hopValidator: _trustedLanTargets.contains(target)
           ? validateLanMediaHop
           : null,
@@ -606,7 +611,9 @@ class AudioProxyServer {
         );
       }
       _applyUpstreamHeaders(ureq, upstreamHeaders);
-      final uresp = await ureq.close().timeout(const Duration(seconds: 20));
+      final uresp = await ureq.close().timeout(
+        NetworkPolicy.mediaResponseTimeout,
+      );
       _recordUpstreamRejection(target, uresp.statusCode);
       if (uresp.statusCode >= 400 &&
           uresp.statusCode != HttpStatus.requestedRangeNotSatisfiable) {
@@ -742,3 +749,7 @@ class AudioProxyServer {
     return _ByteRange(start, end);
   }
 }
+
+final audioProxyServerProvider = Provider<AudioProxyServer>(
+  (ref) => AudioProxyServer(ref.read(audioHeadCacheProvider)),
+);

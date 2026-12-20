@@ -2,9 +2,12 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../core/app_http.dart' show appRequest;
 import '../core/application_logger.dart';
 import 'media_url.dart';
+import '../core/network_policy.dart';
 
 class AudioHeadEntry {
   const AudioHeadEntry({
@@ -27,9 +30,7 @@ class AudioHeadEntry {
 }
 
 class AudioHeadCache {
-  AudioHeadCache._();
-
-  static final AudioHeadCache instance = AudioHeadCache._();
+  AudioHeadCache();
 
   static const int _maxEntries = 12;
   static const int _maxTotalBytes = 24 * 1024 * 1024;
@@ -147,7 +148,7 @@ class AudioHeadCache {
         Uri.parse(url),
         headers: reqHeaders,
         maxRedirects: 5,
-      ).timeout(const Duration(seconds: 20));
+      ).timeout(NetworkPolicy.mediaResponseTimeout);
 
       final contentType =
           resp.headers.value(HttpHeaders.contentTypeHeader)?.toLowerCase() ??
@@ -216,3 +217,7 @@ class AudioHeadCache {
     _inflight.clear();
   }
 }
+
+final audioHeadCacheProvider = Provider<AudioHeadCache>(
+  (ref) => AudioHeadCache(),
+);

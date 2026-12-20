@@ -336,8 +336,8 @@ extension PlayerNotifierQuality on PlayerNotifier {
             dataDir: _ref.read(appDataDirProvider.future),
           ) ??
           const <String, String>{};
-      AudioHeadCache.instance.registerHeaders(clean, h);
-      await AudioProxyServer.instance.ensureStarted();
+      _ref.read(audioHeadCacheProvider).registerHeaders(clean, h);
+      await _ref.read(audioProxyServerProvider).ensureStarted();
       unawaited(
         streamCacheBeginUrlDownload(url: clean, headers: jsonEncode(h)),
       );
