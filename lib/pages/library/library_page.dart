@@ -41,6 +41,10 @@ import '../../src/i18n/i18n.dart';
 
 part 'library_page.tabs.dart';
 
+part 'library_page.helpers.dart';
+part 'library_page.ext1.dart';
+part 'library_page.ext2.dart';
+
 class LibraryPage extends ConsumerStatefulWidget {
   const LibraryPage({
     super.key,
@@ -62,46 +66,37 @@ class LibraryPage extends ConsumerStatefulWidget {
 
 class _LibraryPageState extends ConsumerState<LibraryPage>
     with TickerProviderStateMixin, HidesShellChrome {
+  void _setState(VoidCallback fn) => setState(fn);
+
   late final TabController _tab;
 
   final TextEditingController _searchCtrl = TextEditingController();
+
   String _query = '';
 
   List<Song>? _searchResult;
+
   Timer? _searchDebounce;
+
   int _searchReq = 0;
 
   _SongSort _sort = _SongSort.none;
+
   bool _sortAsc = true;
+
   bool _hideDuplicates = false;
 
   // 顶栏「本地/下载」主切换：0=本地曲库，1=下载（下载管理内容内嵌本页）。
   // 显隐规则：有启用插件或已绑定网盘才展示该行（两者皆无时不占顶栏）。
   // 样式与下方「全部/歌手/专辑」同款：等宽分段 TabBar，二等分铺满整行。
   int _mainTab = 0;
+
   late final TabController _mainTabCtrl;
 
-  void _setMainTab(int i) {
-    if (_mainTab == i) return;
-    setState(() => _mainTab = i);
-    // 批量模式是本地曲库专属，切到下载时退出
-    if (i == 1 && _batch.batchMode) _batch.exit();
-  }
-
-  Widget _buildMainSwitchTabBar() {
-    return TabBar(
-      controller: _mainTabCtrl,
-      onTap: _setMainTab,
-      isScrollable: false,
-      tabs: [
-        Tab(text: tr('本地')),
-        Tab(text: tr('下载')),
-      ],
-    );
-  }
-
   List<Song>? _result;
+
   Timer? _debounce;
+
   int _req = 0;
 
   final SongBatchController _batch = SongBatchController();
@@ -118,34 +113,6 @@ class _LibraryPageState extends ConsumerState<LibraryPage>
     unawaited(_loadSortPrefs());
   }
 
-  Future<void> _loadSortPrefs() async {
-    final (idx, asc) = await PageSortPrefs.load('library');
-    if (!mounted) return;
-    final sort = _SongSort.values[idx.clamp(0, _SongSort.values.length - 1)];
-    setState(() {
-      _sort = sort;
-      _sortAsc = asc;
-    });
-    // 曲库可能尚未加载完：非默认档先算一次，数据到达后由 build 内
-    // listen 重算兜底
-    if ((sort != _SongSort.none || _hideDuplicates) &&
-        ref.read(libraryProvider).songs.isNotEmpty) {
-      _runFilter();
-    }
-  }
-
-  void _onBatchChanged() {
-    if (!_batch.batchMode) {
-      ref.read(batchBarLiftProvider.notifier).state = 0;
-    }
-  }
-
-  void _onTabChanged() {
-    if (!_tab.indexIsChanging) {
-      setState(() {});
-    }
-  }
-
   @override
   void dispose() {
     _tab.removeListener(_onTabChanged);
@@ -157,294 +124,6 @@ class _LibraryPageState extends ConsumerState<LibraryPage>
     _batch.removeListener(_onBatchChanged);
     _batch.dispose();
     super.dispose();
-  }
-
-  void _onCriteriaChanged() {
-    setState(() {});
-    _debounce?.cancel();
-    _debounce = Timer(const Duration(milliseconds: 160), _runFilter);
-  }
-
-  Future<void> _runFilter() async {
-    final gen = ++_req;
-    final songs = ref.read(libraryProvider).songs;
-    final out = await compute(_filterSortSongs, (
-      songs,
-      '',
-      _sort.index,
-      _hideDuplicates,
-      _sortAsc,
-    ));
-    if (!mounted || gen != _req) return;
-    setState(() => _result = out);
-  }
-
-  void _applySort(_SongSort type, bool asc) {
-    _sort = type;
-    _sortAsc = asc;
-    unawaited(PageSortPrefs.save('library', type.index, asc));
-    _onCriteriaChanged();
-  }
-
-  void _showStats(BuildContext context, LibraryState lib) {
-    final total = lib.songs.length;
-    final durationMs = lib.songs.fold<int>(
-      0,
-      (sum, s) => sum + s.duration * 1000,
-    );
-    final formatMap = <String, int>{};
-    for (final s in lib.songs) {
-      final f = s.format.isEmpty ? tr('未知') : s.format.toUpperCase();
-      formatMap[f] = (formatMap[f] ?? 0) + 1;
-    }
-    final formats = formatMap.entries.toList()
-      ..sort((a, b) => b.value.compareTo(a.value));
-
-    showSheetDialog<void>(
-      context,
-      (ctx) => Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              tr('曲库统计'),
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
-            ),
-            const SizedBox(height: 14),
-            _StatRow(label: tr('歌曲总数'), value: '$total 首'),
-            _StatRow(label: tr('总时长'), value: _fmtDuration(durationMs)),
-            _StatRow(label: tr('歌手'), value: '${lib.artists.length} 位'),
-            _StatRow(label: tr('专辑'), value: '${lib.albums.length} 张'),
-            _StatRow(label: tr('文件夹'), value: '${lib.folders.length} 个'),
-            if (formats.isNotEmpty) ...[
-              const SizedBox(height: 14),
-              for (final f in formats)
-                _StatRow(label: f.key, value: '${f.value} 首'),
-            ],
-            const SizedBox(height: 8),
-            Icon(
-              Icons.info_outline,
-              size: 14,
-              color: Theme.of(ctx).colorScheme.outline,
-            ),
-            const SizedBox(height: 4),
-            Text(
-              tr('统计基于本地曲库'),
-              style: TextStyle(
-                fontSize: 11,
-                color: Theme.of(ctx).colorScheme.outline,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  String _fmtDuration(int ms) {
-    final sec = (ms / 1000).round();
-    final h = sec ~/ 3600;
-    final m = (sec % 3600) ~/ 60;
-    if (h > 0) return '$h 小时 $m 分钟';
-    return '$m 分钟';
-  }
-
-  Widget _buildSongsActions(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        if (PlatformCaps.showsLibraryAddEntry) ...[
-          IconButton(
-            tooltip: tr('文件夹'),
-            // 横屏音乐库容器内：切换右侧容器到文件夹管理页；竖屏走路由
-            onPressed: ref.watch(landscapeLibraryProvider) != null
-                ? () => ref.read(landscapeLibraryProvider.notifier).state = 5
-                : () => context.push('/library/folders'),
-            icon: const Icon(Icons.add, size: 22),
-          ),
-          const SizedBox(width: 2),
-        ],
-        Tooltip(
-          message: _hideDuplicates ? tr('已隐藏重复歌曲') : tr('隐藏重复歌曲'),
-          child: IconButton(
-            icon: Icon(
-              _hideDuplicates ? Icons.flip_to_front : Icons.flip_to_back,
-              color: _hideDuplicates ? scheme.primary : null,
-            ),
-            onPressed: () {
-              _hideDuplicates = !_hideDuplicates;
-              _onCriteriaChanged();
-            },
-          ),
-        ),
-        IconButton(
-          icon: const Icon(Icons.bar_chart),
-          tooltip: tr('曲库统计'),
-          onPressed: () => _showStats(context, ref.read(libraryProvider)),
-        ),
-        // ListenableBuilder 跟随批量控制器：enter/exit 不走页面 setState，
-        // 按钮图标与回调需自行监听刷新，否则闭包持旧 inBatch 再点只会
-        // 重复 enter（批量无法点击退出）
-        ListenableBuilder(
-          listenable: _batch,
-          builder: (context, _) {
-            final inBatch = _batch.batchMode;
-            return IconButton(
-              // 图标与网盘页面板 tab 行批量钮统一（checklist/check 切换）
-              icon: Icon(
-                inBatch ? Icons.check_rounded : Icons.checklist_rounded,
-                size: 22,
-                color: inBatch ? scheme.primary : null,
-              ),
-              tooltip: inBatch ? tr('完成') : tr('批量'),
-              onPressed: () => inBatch ? _batch.exit() : _batch.enter(),
-            );
-          },
-        ),
-        const SizedBox(width: 2),
-        // 桌面端同款锚定排序下拉（非居中弹窗）
-        SortMenuButton<_SongSort>(
-          options: [
-            for (final s in _SongSort.values)
-              SortOption(value: s, label: _songSortLabel(s)),
-          ],
-          current: _sort,
-          ascending: _sortAsc,
-          isDirectional: _songSortDirectional,
-          defaultAscending: _songSortDefaultAsc,
-          onChanged: _applySort,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Icons.sort, size: 18, color: scheme.onSurfaceVariant),
-                const SizedBox(width: 2),
-                if (_sort != _SongSort.none)
-                  Icon(
-                    Icons.arrow_drop_down,
-                    size: 18,
-                    color: scheme.onSurfaceVariant,
-                  ),
-              ],
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  void _onSearchChanged(String v) {
-    setState(() => _query = v.trim().toLowerCase());
-    _searchDebounce?.cancel();
-    _searchDebounce = Timer(const Duration(milliseconds: 160), _runSearch);
-  }
-
-  Future<void> _runSearch() async {
-    final gen = ++_searchReq;
-    final q = _query;
-    final songs = ref.read(libraryProvider).songs;
-    if (q.isEmpty) {
-      if (mounted) setState(() => _searchResult = null);
-      return;
-    }
-    final out = await compute(_filterSortSongs, (
-      songs,
-      q,
-      _SongSort.none.index,
-      false,
-      true,
-    ));
-    if (!mounted || gen != _searchReq) return;
-    setState(() => _searchResult = out);
-  }
-
-  void _clearSearch() {
-    _searchCtrl.clear();
-    _searchDebounce?.cancel();
-    setState(() {
-      _query = '';
-      _searchResult = null;
-    });
-  }
-
-  Widget _buildSearchField(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return SizedBox(
-      height: 40,
-      child: TextField(
-        controller: _searchCtrl,
-        onChanged: _onSearchChanged,
-        textInputAction: TextInputAction.search,
-        style: TextStyle(fontSize: 14.5, color: scheme.onSurface),
-        decoration: InputDecoration(
-          hintText: tr('搜索歌曲、歌手、专辑'),
-          hintStyle: TextStyle(fontSize: 14.5, color: scheme.onSurfaceVariant),
-          prefixIcon: Icon(
-            Icons.search,
-            size: 20,
-            color: scheme.onSurfaceVariant,
-          ),
-          prefixIconConstraints: const BoxConstraints(
-            minWidth: 40,
-            minHeight: 40,
-          ),
-          suffixIcon: _query.isNotEmpty
-              ? InkWell(
-                  onTap: _clearSearch,
-                  child: Icon(
-                    Icons.close,
-                    size: 18,
-                    color: scheme.onSurfaceVariant,
-                  ),
-                )
-              : null,
-          suffixIconConstraints: const BoxConstraints(
-            minWidth: 40,
-            minHeight: 40,
-          ),
-          isDense: true,
-          filled: true,
-          fillColor: isDark ? const Color(0x14FFFFFF) : const Color(0x14000000),
-          contentPadding: const EdgeInsets.symmetric(
-            vertical: 0,
-            horizontal: 8,
-          ),
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(20),
-            borderSide: BorderSide.none,
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildSearchResults(double topInset) {
-    final result = _searchResult;
-    if (result == null) {
-      return const Center(child: CircularProgressIndicator());
-    }
-    if (result.isEmpty) {
-      return Center(child: Text(tr('没有找到相关歌曲')));
-    }
-    return SongsListView(
-      songs: result,
-      highlight: _query,
-      enableScrollFabs: true,
-      padding: EdgeInsets.only(
-        top: topInset,
-        bottom:
-            (ref.watch(playerProvider.select((s) => s.current != null))
-                ? 92.0
-                : 16.0) +
-            MediaQuery.paddingOf(context).bottom,
-      ),
-      onPlay: (list, i) => ref.read(libraryProvider.notifier).playList(list, i),
-    );
   }
 
   @override
@@ -678,183 +357,4 @@ class _LibraryPageState extends ConsumerState<LibraryPage>
       ),
     );
   }
-
-  Widget _buildPaneHeader(
-    BuildContext context,
-    Widget tabBar,
-    bool floating, {
-    required bool showSwitch,
-    required bool inDownloadTab,
-  }) {
-    final scheme = Theme.of(context).colorScheme;
-    // 行内容（不带高度）：悬浮态交给 FloatingTabPill 控高并注入胶囊指示
-    // 块主题，内层严禁再包 Theme 覆盖 tabBarTheme——copyWith 传 tabBarTheme
-    // 是整体替换、且 Theme.of 在外层 context 立即求值，会抹掉胶囊回落
-    // 下划线；固定态无胶囊可保，仅去 divider
-    Widget themed(Widget child) => floating
-        ? child
-        : Theme(
-            data: Theme.of(context).copyWith(
-              tabBarTheme: Theme.of(
-                context,
-              ).tabBarTheme.copyWith(dividerColor: Colors.transparent),
-            ),
-            child: child,
-          );
-    final switchRow = themed(_buildMainSwitchTabBar());
-    final tabRow = Row(
-      children: [
-        Expanded(child: themed(tabBar)),
-        _buildSongsActions(context),
-        const SizedBox(width: 4),
-      ],
-    );
-    if (floating) {
-      // 悬浮态两行各套收藏页同款玻璃胶囊条，行间留 10 间距；
-      // 切到下载时 tab 行（含曲库动作）整行隐藏，右容器内嵌下载管理
-      // 玻璃水滴指示器要求 pill 只包纯 TabBar（指示器按 pill 宽均分
-      // tab 槽），曲库动作按钮挪出 pill 右侧外挂（FloatingSearchTopBar
-      // 同款 action 布局）
-      return Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (showSwitch) ...[
-            FloatingTabPill(controller: _mainTabCtrl, child: switchRow),
-            if (!inDownloadTab) const SizedBox(height: 10),
-          ],
-          if (!inDownloadTab)
-            Row(
-              children: [
-                Expanded(
-                  child: FloatingTabPill(controller: _tab, child: tabBar),
-                ),
-                _buildSongsActions(context),
-                const SizedBox(width: 4),
-              ],
-            ),
-        ],
-      );
-    }
-    return Container(
-      decoration: BoxDecoration(
-        border: Border(
-          bottom: BorderSide(color: scheme.onSurface.withValues(alpha: 0.06)),
-        ),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (showSwitch)
-            SizedBox(height: _kPaneHeaderHeight, child: switchRow),
-          if (!inDownloadTab)
-            SizedBox(height: _kPaneHeaderHeight, child: tabRow),
-        ],
-      ),
-    );
-  }
 }
-
-const double _kPaneHeaderHeight = 48.0;
-
-class _ErrorView extends StatelessWidget {
-  final String message;
-  final VoidCallback onRetry;
-  const _ErrorView({required this.message, required this.onRetry});
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(message),
-          const SizedBox(height: 12),
-          FilledButton.icon(
-            onPressed: onRetry,
-            icon: const Icon(Icons.refresh),
-            label: Text(tr('重试')),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-List<Song> _filterSortSongs((List<Song>, String, int, bool, bool) args) {
-  final (songs, query, sortIdx, hideDuplicates, asc) = args;
-  List<Song> result = songs;
-  if (query.isNotEmpty) {
-    result = result
-        .where(
-          (s) =>
-              s.title.toLowerCase().contains(query) ||
-              s.artist.toLowerCase().contains(query) ||
-              s.album.toLowerCase().contains(query),
-        )
-        .toList();
-  }
-  if (hideDuplicates) {
-    final seen = <String, String>{};
-    result = result.where((s) {
-      final key = '${s.title.toLowerCase()}|${s.artist.toLowerCase()}';
-      if (seen.containsKey(key)) return false;
-      seen[key] = s.path;
-      return true;
-    }).toList();
-  }
-  final copy = [...result];
-  // 排序键预计算：中文按拼音 A-Z（compute 隔离内运行，不卡 UI）
-  final titleKeys = {for (final s in copy) s.path: pinyinSortKey(s.title)};
-  final artistKeys = {for (final s in copy) s.path: pinyinSortKey(s.artist)};
-  final albumKeys = {for (final s in copy) s.path: pinyinSortKey(s.album)};
-
-  switch (_SongSort.values[sortIdx]) {
-    case _SongSort.title:
-      copy.sort(
-        (a, b) => asc
-            ? titleKeys[a.path]!.compareTo(titleKeys[b.path]!)
-            : titleKeys[b.path]!.compareTo(titleKeys[a.path]!),
-      );
-    case _SongSort.artist:
-      copy.sort((a, b) {
-        final c = asc
-            ? artistKeys[a.path]!.compareTo(artistKeys[b.path]!)
-            : artistKeys[b.path]!.compareTo(artistKeys[a.path]!);
-        return c != 0
-            ? c
-            : (asc
-                  ? titleKeys[a.path]!.compareTo(titleKeys[b.path]!)
-                  : titleKeys[b.path]!.compareTo(titleKeys[a.path]!));
-      });
-    case _SongSort.album:
-      copy.sort((a, b) {
-        final c = asc
-            ? albumKeys[a.path]!.compareTo(albumKeys[b.path]!)
-            : albumKeys[b.path]!.compareTo(albumKeys[a.path]!);
-        return c != 0
-            ? c
-            : (asc
-                  ? titleKeys[a.path]!.compareTo(titleKeys[b.path]!)
-                  : titleKeys[b.path]!.compareTo(titleKeys[a.path]!));
-      });
-    case _SongSort.addedAt:
-      break;
-    case _SongSort.none:
-      // 默认排序反向：手动/扫描序倒序展示
-      if (!asc) {
-        final reversed = copy.reversed.toList();
-        copy
-          ..clear()
-          ..addAll(reversed);
-      }
-  }
-  return copy;
-}
-
-String _songSortLabel(_SongSort s) => switch (s) {
-  _SongSort.none => tr('默认排序'),
-  _SongSort.title => tr('按 A-Z'),
-  _SongSort.artist => tr('按歌手'),
-  _SongSort.album => tr('按专辑'),
-  _SongSort.addedAt => tr('按添加时间'),
-};

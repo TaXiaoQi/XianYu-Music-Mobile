@@ -46,6 +46,10 @@ part 'settings_page.ext1.dart';
 part 'settings_page.ext2.dart';
 part 'settings_page.ext3.dart';
 
+part 'settings_page.widgets.settingsSearchItems1.dart';
+part 'settings_page.widgets.settingsSearchItems2.dart';
+part 'settings_page.widgets.settingsSearchItems3.dart';
+
 class SettingsPage extends ConsumerStatefulWidget {
   const SettingsPage({super.key});
 

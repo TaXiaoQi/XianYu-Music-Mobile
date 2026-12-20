@@ -21,226 +21,8 @@ import '../auth/account_api.dart'
 part 'settings.methods.dart';
 part 'settings.backend.dart';
 
-enum ThemeModePreference { system, light, dark }
-
-enum NavBarPosition { bottom, side, top }
-
-enum SideBarExpandDirection { down, up }
-
-enum PageTransitionStyle { cover, smooth, zoom }
-
-enum PerformanceMode { auto, full, performance }
-
-enum PlayerStyle { advanced, traditional }
-
-enum LiquidGlassQuality { low, medium, high }
-
-enum FrostedGlassLevel { strongest, medium, light }
-
-bool performancePriority(AppSettings s) => switch (s.performanceMode) {
-  PerformanceMode.full => false,
-  PerformanceMode.performance => true,
-  PerformanceMode.auto => (Platform.numberOfProcessors <= 4),
-};
-
-enum AppLanguage { system, zhCN, zhTW, en }
-
-/// 列表档位：compact/medium/large 为应用固定尺寸（不随系统缩放），
-/// followSystem 以「标准」档为基准乘系统字体缩放
-enum ListSize { compact, medium, large, followSystem }
-
-enum AppFontSize {
-  system(1.0, followsSystem: true),
-  small(0.9),
-  standard(1.0),
-  large(1.1),
-  larger(1.25);
-
-  const AppFontSize(this.scale, {this.followsSystem = false});
-
-  final double scale;
-
-  final bool followsSystem;
-}
-
-/// 整套 UI 缩放档位值（与 uiScaleIndex 对应：小/标准/大/特大）。
-/// 已并入系统「显示大小」静态校正：设备默认档 density 高于设计观感
-/// 基准（实机对比默认档 vs 小档 ≈0.9），原表 ×0.9 写死；小与标准
-/// 同映射 0.9（用户指定，锁同一目标观感）。大/特大保持原档距
-/// （+15%/+30%）。系统调档时 app 仍跟随变化，仅整体偏小一档
-const kUiScaleValues = [0.9, 0.9, 1.035, 1.17];
-
-/// 整套 UI 缩放系数：越界档位回退标准
-double uiScaleOf(int index) =>
-    (index >= 0 && index < kUiScaleValues.length) ? kUiScaleValues[index] : 1.0;
-
-/// 样式大小档位取值：拆分模式下横屏走独立档；-1 表示跟随系统
-///（由调用方用系统缩放因子换算，这里原样返回 -1）
-int uiScaleIndexFor(AppSettings? s, bool landscape) {
-  if (s == null) return 1;
-  return (landscape && !s.uiScaleUnified)
-      ? s.uiScaleIndexLandscape
-      : s.uiScaleIndex;
-}
-
-/// 拆字段形态的档位取值：供 select 出的 record 直接消费
-///（app.dart 根 builder / mini 条等零整包 watch 的调用方）
-int uiScaleIndexForFields({
-  required bool loaded,
-  required bool unified,
-  required int index,
-  required int landscapeIndex,
-  required bool landscape,
-}) {
-  if (!loaded) return 1;
-  return (landscape && !unified) ? landscapeIndex : index;
-}
-
-const kSupportedScanFormats = [
-  'flac',
-  'mp3',
-  'wav',
-  'aac',
-  'm4a',
-  'ogg',
-  'opus',
-  'aiff',
-  'dsf',
-  'dff',
-  'ape',
-  'wv',
-  'qmc',
-];
-
-List<String> _mergeScanFormats(List<String>? saved) {
-  if (saved == null) return kSupportedScanFormats;
-  return {...saved, ...kSupportedScanFormats}.toList(growable: false);
-}
-
-/// 导航页签 id：底栏/悬浮导航/侧栏/横屏 rail 共用。
-/// 新增页签三步：routes.dart 登记 BottomNavItem（navId/branchIndex/optIn）、
-/// id 加入此表（normalizeNavOrder 会为老用户自动补尾）、注册 shell 分支；
-/// 指示器/排序/预测返回/管理页均自动跟随
-const kDefaultNavOrder = ['home', 'mine', 'plugin'];
-
-/// 横屏 rail 导航项 id：导航页签与音乐库项合并为一组（参考桌面端侧栏），
-/// 顺序可拖动；竖屏底栏仍用 [kDefaultNavOrder]，两套配置互相独立
-const kDefaultNavOrderLandscape = [
-  'home',
-  'mine',
-  'plugin',
-  'lib-local',
-  'lib-cloud',
-  'lib-favorites',
-  'lib-recent',
-  'lib-playlists',
-];
-
-/// 恢复持久化的页签顺序：过滤未知 id，缺失 id 按默认序补尾
-List<String> normalizeNavOrder(List<String>? saved) {
-  if (saved == null) return kDefaultNavOrder;
-  final known = kDefaultNavOrder.toSet();
-  final out = saved.where(known.contains).toSet().toList();
-  for (final id in kDefaultNavOrder) {
-    if (!out.contains(id)) out.add(id);
-  }
-  return out;
-}
-
-/// 横屏 rail 顺序恢复：音乐库项与导航页签同属一张表（老用户旧序只含
-/// home/mine/plugin，缺失的音乐库项按默认序自动补尾）
-List<String> normalizeNavOrderLandscape(List<String>? saved) {
-  if (saved == null) return kDefaultNavOrderLandscape;
-  final known = kDefaultNavOrderLandscape.toSet();
-  final out = saved.where(known.contains).toSet().toList();
-  for (final id in kDefaultNavOrderLandscape) {
-    if (!out.contains(id)) out.add(id);
-  }
-  return out;
-}
-
-enum WallpaperTextColor { follow, light, dark }
-
-enum WallpaperMediaType { image, video }
-
-class CustomBackground {
-  final bool enabled;
-  final String imagePath;
-  final WallpaperMediaType mediaType;
-
-  /// 动态图片（实况照）内嵌提取出的视频：非空时 imagePath 为静帧、
-  /// mediaType 在 image/video 间切换展示形态（编辑器提供切换 UI）
-  final String motionVideoPath;
-  final int blur;
-  final int opacity;
-  final int maskAlpha;
-  final int scale;
-  final int translateX;
-  final int translateY;
-  final int landscapeScale;
-  final int landscapeTranslateX;
-  final int landscapeTranslateY;
-  final WallpaperTextColor textMode;
-  final int widgetAlpha;
-
-  const CustomBackground({
-    this.enabled = false,
-    this.imagePath = '',
-    this.mediaType = WallpaperMediaType.image,
-    this.motionVideoPath = '',
-    this.blur = 20,
-    this.opacity = 100,
-    this.maskAlpha = 40,
-    this.scale = 100,
-    this.translateX = 0,
-    this.translateY = 0,
-    this.landscapeScale = 100,
-    this.landscapeTranslateX = 0,
-    this.landscapeTranslateY = 0,
-    this.textMode = WallpaperTextColor.follow,
-    this.widgetAlpha = 30,
-  });
-
-  static const none = CustomBackground();
-
-  bool get active => enabled && imagePath.isNotEmpty;
-
-  CustomBackground copyWith({
-    bool? enabled,
-    String? imagePath,
-    WallpaperMediaType? mediaType,
-    String? motionVideoPath,
-    int? blur,
-    int? opacity,
-    int? maskAlpha,
-    int? scale,
-    int? translateX,
-    int? translateY,
-    int? landscapeScale,
-    int? landscapeTranslateX,
-    int? landscapeTranslateY,
-    WallpaperTextColor? textMode,
-    int? widgetAlpha,
-  }) {
-    return CustomBackground(
-      enabled: enabled ?? this.enabled,
-      imagePath: imagePath ?? this.imagePath,
-      mediaType: mediaType ?? this.mediaType,
-      motionVideoPath: motionVideoPath ?? this.motionVideoPath,
-      blur: blur ?? this.blur,
-      opacity: opacity ?? this.opacity,
-      maskAlpha: maskAlpha ?? this.maskAlpha,
-      scale: scale ?? this.scale,
-      translateX: translateX ?? this.translateX,
-      translateY: translateY ?? this.translateY,
-      landscapeScale: landscapeScale ?? this.landscapeScale,
-      landscapeTranslateX: landscapeTranslateX ?? this.landscapeTranslateX,
-      landscapeTranslateY: landscapeTranslateY ?? this.landscapeTranslateY,
-      textMode: textMode ?? this.textMode,
-      widgetAlpha: widgetAlpha ?? this.widgetAlpha,
-    );
-  }
-}
+part 'settings.types.dart';
+part 'settings.ext1.dart';
 
 class AppSettings {
   const AppSettings({
@@ -385,25 +167,35 @@ class AppSettings {
   });
 
   final double volume;
+
   final int playMode;
+
   final int lastTab;
+
   final bool keepScreenOn;
 
   /// 歌词界面常亮：歌词页（歌词模式）显示期间保持屏幕常亮，默认开。
   /// 仅影响歌词页，普通播放页/封面页不强制（wakelock_plus，
   /// ohos 无实现按 PlatformCaps 跳过）。
   final bool lyricsKeepScreenOn;
+
   final ThemeModePreference themeMode;
+
   final int accentColor;
+
   final CustomBackground customBackground;
+
   final bool showQualityBadges;
 
   final bool enableScrollToTopButton;
+
   final String onlineDefaultQuality;
+
   final int libraryMinDurationSeconds;
 
   /// 曲库最小文件大小（MB），0 表示不按体积过滤。
   final double libraryMinFileSizeMb;
+
   final bool showLyricsTranslation;
 
   final bool showLyricsRomaji;
@@ -416,8 +208,11 @@ class AppSettings {
   final String lyricFontPath;
 
   final bool enableWordEffect;
+
   final String downloadPath;
+
   final String downloadQuality;
+
   final bool downloadLyrics;
 
   final int downloadConcurrency;
@@ -451,12 +246,17 @@ class AppSettings {
   final String downloadLyricsStyle;
 
   final String organizeRule;
+
   final int lyricFontSize;
+
   final int lyricOffsetMs;
 
   final String lyricAlignment;
+
   final bool liquidGlass;
+
   final bool playerLiquidGlass;
+
   final bool playerFlowingBackground;
 
   final bool frostedGlass;
@@ -466,8 +266,11 @@ class AppSettings {
   final LiquidGlassQuality liquidGlassQuality;
 
   final PerformanceMode performanceMode;
+
   final int hapticStrength;
+
   final String updateCheckMode;
+
   final int streamCacheSizeMB;
 
   final List<String> scanFormats;
@@ -570,6 +373,7 @@ class AppSettings {
   final String sharePlaybackFailureBehavior;
 
   final PlayerStyle playerStyle;
+
   final bool immersiveCover;
 
   final bool landscapeAutoHideChrome;
@@ -598,6 +402,7 @@ class AppSettings {
   final int floatingLyricsSecondaryScale;
 
   final bool floatingLyricsShowTranslation;
+
   final bool floatingLyricsShowNextLine;
 
   final bool floatingLyricsShowRomanization;
@@ -666,330 +471,6 @@ class AppSettings {
   /// 关闭时只提供「从曲库移除」「移入回收站」两种非破坏动作——误删本地
   /// 音乐是不可逆的，破坏性动作必须由用户显式打开开关后才出现。
   final bool removeFileOnDelete;
-
-  AppSettings copyWith({
-    double? volume,
-    int? playMode,
-    int? lastTab,
-    bool? keepScreenOn,
-    bool? lyricsKeepScreenOn,
-    ThemeModePreference? themeMode,
-    int? accentColor,
-    CustomBackground? customBackground,
-    bool? showQualityBadges,
-    bool? enableScrollToTopButton,
-    String? onlineDefaultQuality,
-    int? libraryMinDurationSeconds,
-    double? libraryMinFileSizeMb,
-    bool? showLyricsTranslation,
-    bool? showLyricsRomaji,
-    bool? lyricBlur,
-    String? lyricFontName,
-    String? lyricFontPath,
-    bool? enableWordEffect,
-    String? downloadPath,
-    String? downloadQuality,
-    bool? downloadLyrics,
-    int? downloadConcurrency,
-    bool? overwriteExisting,
-    String? downloadFileNameStyle,
-    bool? embedDownloadMetadata,
-    bool? embedDownloadLyrics,
-    bool? embedDownloadCover,
-    String? downloadBehavior,
-    String? downloadQualityFallbackBehavior,
-    String? onlineDefaultMvQuality,
-    String? onlineMvQualityFallbackBehavior,
-    String? downloadMvQuality,
-    String? downloadMvQualityFallbackBehavior,
-    bool? keepSourceFilename,
-    String? downloadLyricsFormat,
-    String? downloadLyricsStyle,
-    String? organizeRule,
-    int? lyricFontSize,
-    int? lyricOffsetMs,
-    String? lyricAlignment,
-    bool? liquidGlass,
-    bool? playerLiquidGlass,
-    bool? playerFlowingBackground,
-    bool? frostedGlass,
-    FrostedGlassLevel? frostedGlassLevel,
-    LiquidGlassQuality? liquidGlassQuality,
-    PerformanceMode? performanceMode,
-    int? hapticStrength,
-    String? updateCheckMode,
-    int? streamCacheSizeMB,
-    List<String>? scanFormats,
-    bool? floatingNavBar,
-    bool? floatingSearchBar,
-    bool? navShowPlugins,
-    List<String>? navOrderPortrait,
-    List<String>? navOrderLandscape,
-    NavBarPosition? navBarPosition,
-    PageTransitionStyle? pageTransitionStyle,
-    bool? landscapeTransitionEnabled,
-    SideBarExpandDirection? sideBarExpandDirection,
-    bool? usbExclusiveOutput,
-    bool? dspEngineEnabled,
-    bool? bitPerfectOutput,
-    bool? dsdNativePassthrough,
-    bool? honorHiResEnabled,
-    bool? skipSilenceEnabled,
-    double? skipSilenceThresholdDb,
-    int? skipSilenceKeepMs,
-    bool? gaplessEnabled,
-    bool? crossfadeEnabled,
-    int? crossfadeSeconds,
-    bool? volumeBalanceEnabled,
-    double? volumeBalanceGainOffsetDb,
-    bool? volumeBalancePreventClipping,
-    bool? autoResumeAfterInterruption,
-    bool? showRealQualitySizes,
-    String? onlineFailureBehavior,
-    String? onlineQualityFallbackBehavior,
-    String? preferredOnlineSource,
-    int? usbExclusiveDeviceId,
-    String? songClickAction,
-    bool? enablePredictiveBack,
-    AppLanguage? language,
-    ListSize? listSize,
-    AppFontSize? fontSize,
-    int? uiScaleIndex,
-    bool? uiScaleUnified,
-    int? uiScaleIndexLandscape,
-    int? shareLinkValidityMinutes,
-    String? sharePlaybackFailureBehavior,
-    PlayerStyle? playerStyle,
-    bool? immersiveCover,
-    bool? landscapeAutoHideChrome,
-    bool? landscapeTapToHideChrome,
-    bool? floatingLyricsEnabled,
-    bool? floatingLyricsLocked,
-    int? floatingLyricsTextColor,
-    int? floatingLyricsUnplayedColor,
-    int? lyricsPlayedColor,
-    int? lyricsUnplayedColor,
-    int? floatingLyricsOpacity,
-    int? floatingLyricsFontScale,
-    int? floatingLyricsSecondaryScale,
-    bool? floatingLyricsShowTranslation,
-    bool? floatingLyricsShowNextLine,
-    bool? floatingLyricsShowRomanization,
-    bool? floatingLyricsShowBackground,
-    bool? floatingLyricsHideWhenPaused,
-    bool? floatingLyricsHideInLandscape,
-    int? landscapeBarSize,
-    bool? miniBarLockPortrait,
-    bool? miniBarLockLandscape,
-    int? floatingLyricsWidthPercent,
-    bool? floatingLyricsUseLyricFont,
-    bool? statusBarLyricsEnabled,
-    bool? bluetoothLyricsEnabled,
-    bool? bluetoothLyricsAutoEnabled,
-    bool? bluetoothAutoResumeEnabled,
-    bool? autoPlayOnLaunch,
-    bool? appLockEnabled,
-    bool? simultaneousPlaybackEnabled,
-    int? floatingLyricsX,
-    int? floatingLyricsY,
-    bool? watchLinkageEnabled,
-    String? watchLinkTransferMode,
-    bool? watchLinkAutoTransfer,
-    String? watchLinkAskDate,
-    bool? watchLinkAskGranted,
-    bool? watchLinkCloudEnabled,
-    String? watchLinkCloudKey,
-    bool? dlnaRendererEnabled,
-    String? dlnaRendererName,
-    bool? showRealSourceName,
-    bool? removeFileOnDelete,
-  }) {
-    return AppSettings(
-      volume: volume ?? this.volume,
-      playMode: playMode ?? this.playMode,
-      keepScreenOn: keepScreenOn ?? this.keepScreenOn,
-      lyricsKeepScreenOn: lyricsKeepScreenOn ?? this.lyricsKeepScreenOn,
-      themeMode: themeMode ?? this.themeMode,
-      accentColor: accentColor ?? this.accentColor,
-      customBackground: customBackground ?? this.customBackground,
-      showQualityBadges: showQualityBadges ?? this.showQualityBadges,
-      enableScrollToTopButton:
-          enableScrollToTopButton ?? this.enableScrollToTopButton,
-      onlineDefaultQuality: onlineDefaultQuality ?? this.onlineDefaultQuality,
-      libraryMinDurationSeconds:
-          libraryMinDurationSeconds ?? this.libraryMinDurationSeconds,
-      libraryMinFileSizeMb: libraryMinFileSizeMb ?? this.libraryMinFileSizeMb,
-      showLyricsTranslation:
-          showLyricsTranslation ?? this.showLyricsTranslation,
-      showLyricsRomaji: showLyricsRomaji ?? this.showLyricsRomaji,
-      lyricBlur: lyricBlur ?? this.lyricBlur,
-      lyricFontName: lyricFontName ?? this.lyricFontName,
-      lyricFontPath: lyricFontPath ?? this.lyricFontPath,
-      enableWordEffect: enableWordEffect ?? this.enableWordEffect,
-      downloadPath: downloadPath ?? this.downloadPath,
-      downloadQuality: downloadQuality ?? this.downloadQuality,
-      downloadLyrics: downloadLyrics ?? this.downloadLyrics,
-      downloadConcurrency: downloadConcurrency ?? this.downloadConcurrency,
-      overwriteExisting: overwriteExisting ?? this.overwriteExisting,
-      downloadFileNameStyle:
-          downloadFileNameStyle ?? this.downloadFileNameStyle,
-      embedDownloadMetadata:
-          embedDownloadMetadata ?? this.embedDownloadMetadata,
-      embedDownloadLyrics: embedDownloadLyrics ?? this.embedDownloadLyrics,
-      embedDownloadCover: embedDownloadCover ?? this.embedDownloadCover,
-      downloadBehavior: downloadBehavior ?? this.downloadBehavior,
-      downloadQualityFallbackBehavior:
-          downloadQualityFallbackBehavior ??
-          this.downloadQualityFallbackBehavior,
-      onlineDefaultMvQuality:
-          onlineDefaultMvQuality ?? this.onlineDefaultMvQuality,
-      onlineMvQualityFallbackBehavior:
-          onlineMvQualityFallbackBehavior ??
-          this.onlineMvQualityFallbackBehavior,
-      downloadMvQuality: downloadMvQuality ?? this.downloadMvQuality,
-      downloadMvQualityFallbackBehavior:
-          downloadMvQualityFallbackBehavior ??
-          this.downloadMvQualityFallbackBehavior,
-      keepSourceFilename: keepSourceFilename ?? this.keepSourceFilename,
-      downloadLyricsFormat: downloadLyricsFormat ?? this.downloadLyricsFormat,
-      downloadLyricsStyle: downloadLyricsStyle ?? this.downloadLyricsStyle,
-      organizeRule: organizeRule ?? this.organizeRule,
-      lyricFontSize: lyricFontSize ?? this.lyricFontSize,
-      lyricOffsetMs: lyricOffsetMs ?? this.lyricOffsetMs,
-      lyricAlignment: lyricAlignment ?? this.lyricAlignment,
-      liquidGlass: liquidGlass ?? this.liquidGlass,
-      playerLiquidGlass: playerLiquidGlass ?? this.playerLiquidGlass,
-      playerFlowingBackground:
-          playerFlowingBackground ?? this.playerFlowingBackground,
-      frostedGlass: frostedGlass ?? this.frostedGlass,
-      frostedGlassLevel: frostedGlassLevel ?? this.frostedGlassLevel,
-      liquidGlassQuality: liquidGlassQuality ?? this.liquidGlassQuality,
-      performanceMode: performanceMode ?? this.performanceMode,
-      hapticStrength: hapticStrength ?? this.hapticStrength,
-      updateCheckMode: updateCheckMode ?? this.updateCheckMode,
-      streamCacheSizeMB: streamCacheSizeMB ?? this.streamCacheSizeMB,
-      scanFormats: scanFormats ?? this.scanFormats,
-      floatingNavBar: floatingNavBar ?? this.floatingNavBar,
-      floatingSearchBar: floatingSearchBar ?? this.floatingSearchBar,
-      navShowPlugins: navShowPlugins ?? this.navShowPlugins,
-      navOrderPortrait: navOrderPortrait ?? this.navOrderPortrait,
-      navOrderLandscape: navOrderLandscape ?? this.navOrderLandscape,
-      navBarPosition: navBarPosition ?? this.navBarPosition,
-      pageTransitionStyle: pageTransitionStyle ?? this.pageTransitionStyle,
-      landscapeTransitionEnabled:
-          landscapeTransitionEnabled ?? this.landscapeTransitionEnabled,
-      sideBarExpandDirection:
-          sideBarExpandDirection ?? this.sideBarExpandDirection,
-      usbExclusiveOutput: usbExclusiveOutput ?? this.usbExclusiveOutput,
-      dspEngineEnabled: dspEngineEnabled ?? this.dspEngineEnabled,
-      bitPerfectOutput: bitPerfectOutput ?? this.bitPerfectOutput,
-      dsdNativePassthrough: dsdNativePassthrough ?? this.dsdNativePassthrough,
-      honorHiResEnabled: honorHiResEnabled ?? this.honorHiResEnabled,
-      skipSilenceEnabled: skipSilenceEnabled ?? this.skipSilenceEnabled,
-      skipSilenceThresholdDb:
-          skipSilenceThresholdDb ?? this.skipSilenceThresholdDb,
-      skipSilenceKeepMs: skipSilenceKeepMs ?? this.skipSilenceKeepMs,
-      gaplessEnabled: gaplessEnabled ?? this.gaplessEnabled,
-      crossfadeEnabled: crossfadeEnabled ?? this.crossfadeEnabled,
-      crossfadeSeconds: crossfadeSeconds ?? this.crossfadeSeconds,
-      volumeBalanceEnabled: volumeBalanceEnabled ?? this.volumeBalanceEnabled,
-      volumeBalanceGainOffsetDb:
-          volumeBalanceGainOffsetDb ?? this.volumeBalanceGainOffsetDb,
-      volumeBalancePreventClipping:
-          volumeBalancePreventClipping ?? this.volumeBalancePreventClipping,
-      autoResumeAfterInterruption:
-          autoResumeAfterInterruption ?? this.autoResumeAfterInterruption,
-      showRealQualitySizes: showRealQualitySizes ?? this.showRealQualitySizes,
-      onlineFailureBehavior:
-          onlineFailureBehavior ?? this.onlineFailureBehavior,
-      onlineQualityFallbackBehavior:
-          onlineQualityFallbackBehavior ?? this.onlineQualityFallbackBehavior,
-      preferredOnlineSource:
-          preferredOnlineSource ?? this.preferredOnlineSource,
-      usbExclusiveDeviceId: usbExclusiveDeviceId ?? this.usbExclusiveDeviceId,
-      songClickAction: songClickAction ?? this.songClickAction,
-      enablePredictiveBack: enablePredictiveBack ?? this.enablePredictiveBack,
-      language: language ?? this.language,
-      listSize: listSize ?? this.listSize,
-      fontSize: fontSize ?? this.fontSize,
-      uiScaleIndex: uiScaleIndex ?? this.uiScaleIndex,
-      uiScaleUnified: uiScaleUnified ?? this.uiScaleUnified,
-      uiScaleIndexLandscape:
-          uiScaleIndexLandscape ?? this.uiScaleIndexLandscape,
-      shareLinkValidityMinutes:
-          shareLinkValidityMinutes ?? this.shareLinkValidityMinutes,
-      sharePlaybackFailureBehavior:
-          sharePlaybackFailureBehavior ?? this.sharePlaybackFailureBehavior,
-      playerStyle: playerStyle ?? this.playerStyle,
-      immersiveCover: immersiveCover ?? this.immersiveCover,
-      landscapeAutoHideChrome:
-          landscapeAutoHideChrome ?? this.landscapeAutoHideChrome,
-      landscapeTapToHideChrome:
-          landscapeTapToHideChrome ?? this.landscapeTapToHideChrome,
-      floatingLyricsEnabled:
-          floatingLyricsEnabled ?? this.floatingLyricsEnabled,
-      floatingLyricsLocked: floatingLyricsLocked ?? this.floatingLyricsLocked,
-      floatingLyricsTextColor:
-          floatingLyricsTextColor ?? this.floatingLyricsTextColor,
-      floatingLyricsUnplayedColor:
-          floatingLyricsUnplayedColor ?? this.floatingLyricsUnplayedColor,
-      lyricsPlayedColor: lyricsPlayedColor ?? this.lyricsPlayedColor,
-      lyricsUnplayedColor: lyricsUnplayedColor ?? this.lyricsUnplayedColor,
-      floatingLyricsOpacity:
-          floatingLyricsOpacity ?? this.floatingLyricsOpacity,
-      floatingLyricsFontScale:
-          floatingLyricsFontScale ?? this.floatingLyricsFontScale,
-      floatingLyricsSecondaryScale:
-          floatingLyricsSecondaryScale ?? this.floatingLyricsSecondaryScale,
-      floatingLyricsShowTranslation:
-          floatingLyricsShowTranslation ?? this.floatingLyricsShowTranslation,
-      floatingLyricsShowNextLine:
-          floatingLyricsShowNextLine ?? this.floatingLyricsShowNextLine,
-      floatingLyricsShowRomanization:
-          floatingLyricsShowRomanization ?? this.floatingLyricsShowRomanization,
-      floatingLyricsShowBackground:
-          floatingLyricsShowBackground ?? this.floatingLyricsShowBackground,
-      floatingLyricsHideWhenPaused:
-          floatingLyricsHideWhenPaused ?? this.floatingLyricsHideWhenPaused,
-      floatingLyricsHideInLandscape:
-          floatingLyricsHideInLandscape ?? this.floatingLyricsHideInLandscape,
-      landscapeBarSize: landscapeBarSize ?? this.landscapeBarSize,
-      miniBarLockPortrait: miniBarLockPortrait ?? this.miniBarLockPortrait,
-      miniBarLockLandscape: miniBarLockLandscape ?? this.miniBarLockLandscape,
-      floatingLyricsWidthPercent:
-          floatingLyricsWidthPercent ?? this.floatingLyricsWidthPercent,
-      floatingLyricsUseLyricFont:
-          floatingLyricsUseLyricFont ?? this.floatingLyricsUseLyricFont,
-      statusBarLyricsEnabled:
-          statusBarLyricsEnabled ?? this.statusBarLyricsEnabled,
-      bluetoothLyricsEnabled:
-          bluetoothLyricsEnabled ?? this.bluetoothLyricsEnabled,
-      bluetoothLyricsAutoEnabled:
-          bluetoothLyricsAutoEnabled ?? this.bluetoothLyricsAutoEnabled,
-      bluetoothAutoResumeEnabled:
-          bluetoothAutoResumeEnabled ?? this.bluetoothAutoResumeEnabled,
-      autoPlayOnLaunch: autoPlayOnLaunch ?? this.autoPlayOnLaunch,
-      appLockEnabled: appLockEnabled ?? this.appLockEnabled,
-      simultaneousPlaybackEnabled:
-          simultaneousPlaybackEnabled ?? this.simultaneousPlaybackEnabled,
-      floatingLyricsX: floatingLyricsX ?? this.floatingLyricsX,
-      floatingLyricsY: floatingLyricsY ?? this.floatingLyricsY,
-      watchLinkageEnabled: watchLinkageEnabled ?? this.watchLinkageEnabled,
-      watchLinkTransferMode:
-          watchLinkTransferMode ?? this.watchLinkTransferMode,
-      watchLinkAutoTransfer:
-          watchLinkAutoTransfer ?? this.watchLinkAutoTransfer,
-      watchLinkAskDate: watchLinkAskDate ?? this.watchLinkAskDate,
-      watchLinkAskGranted: watchLinkAskGranted ?? this.watchLinkAskGranted,
-      watchLinkCloudEnabled:
-          watchLinkCloudEnabled ?? this.watchLinkCloudEnabled,
-      watchLinkCloudKey: watchLinkCloudKey ?? this.watchLinkCloudKey,
-      dlnaRendererEnabled: dlnaRendererEnabled ?? this.dlnaRendererEnabled,
-      dlnaRendererName: dlnaRendererName ?? this.dlnaRendererName,
-      showRealSourceName: showRealSourceName ?? this.showRealSourceName,
-      removeFileOnDelete: removeFileOnDelete ?? this.removeFileOnDelete,
-    );
-  }
 }
 
 class SettingsNotifier extends AsyncNotifier<AppSettings> {

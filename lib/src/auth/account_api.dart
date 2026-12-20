@@ -22,6 +22,12 @@ part 'account_api.sync.dart';
 part 'account_api.stats.dart';
 part 'account_api.settings_sync.dart';
 
+part 'account_api.settings_sync.mobileExtrasCodec1.dart';
+part 'account_api.settings_sync.mobileExtrasCodec2.dart';
+part 'account_api.settings_sync.mobileExtrasCodec3.dart';
+part 'account_api.settings_sync.extras.dart';
+part 'account_api.settings_sync.sections.dart';
+
 const appVersion = '2.0.6';
 
 /// 已验签内测资格响应的本地缓存键（fail-closed：断网凭缓存放行，无缓存/过期则锁）。

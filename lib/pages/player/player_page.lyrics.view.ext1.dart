@@ -174,7 +174,7 @@ extension _LyricsViewStatePart1 on _LyricsViewState {
     if (!_pullActive) return;
     const durationMs = 550;
     final t = _pullWatch.elapsedMilliseconds;
-    final globalE = _LyricsViewState._pullEase(t / durationMs);
+    final globalE = _pullEase(t / durationMs);
     final contribution = _pullDistance * globalE;
     var changed = _pullOffsets.isNotEmpty;
     var previous = 0.0;
@@ -185,7 +185,7 @@ extension _LyricsViewStatePart1 on _LyricsViewState {
       if (t < startMs) {
         offset = contribution;
       } else {
-        final itemE = _LyricsViewState._pullEase((t - startMs) / durationMs);
+        final itemE = _pullEase((t - startMs) / durationMs);
         offset = (contribution - _pullDistance * itemE).clamp(
           0.0,
           double.infinity,
