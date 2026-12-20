@@ -5,6 +5,7 @@ import '../core/application_logger.dart';
 import '../player/media_url.dart';
 import '../rust/api.dart' as frb;
 import '../i18n/i18n.dart';
+import '../core/json_safe.dart';
 import 'plugin_models.dart';
 import 'plugin_host_fallback.dart';
 import 'plugin_store.dart';
@@ -154,8 +155,10 @@ class PluginEngine {
           : null;
     }
     if (response is Map) {
-      final obj = response.cast<String, dynamic>();
-      final url = (obj['url'] ?? obj['link'] ?? obj['playUrl']) as String?;
+      final obj = jsonMap(response) ?? const <String, dynamic>{};
+      final url = jsonNullableString(
+        obj['url'] ?? obj['link'] ?? obj['playUrl'],
+      );
       if (url != null &&
           url.isNotEmpty &&
           url.length <= 2048 &&
@@ -167,11 +170,11 @@ class PluginEngine {
           reported = _normalizeQualityKey(qField);
         }
         final h = obj['headers'];
-        final ekey = obj['ekey'] as String?;
-        final cek = obj['cek'] as String?;
+        final ekey = jsonNullableString(obj['ekey']);
+        final cek = jsonNullableString(obj['cek']);
         return ResolvedMediaUrl(
           url: url,
-          headers: h is Map ? h.cast<String, String>() : null,
+          headers: jsonStringMap(h),
           quality: reported ?? requestedNorm,
           ekey: (ekey != null && ekey.isNotEmpty) ? ekey : null,
           cek: (cek != null && cek.isNotEmpty) ? cek : null,

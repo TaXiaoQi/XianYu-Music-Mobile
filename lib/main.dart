@@ -13,6 +13,7 @@ import 'src/core/platform_caps.dart';
 import 'src/core/rust_init.dart';
 import 'src/core/safe_image_cache.dart';
 import 'src/core/settings.dart';
+import 'src/cloud/cloud_credentials_store.dart';
 import 'src/player/bluetooth_audio_watcher.dart';
 import 'src/player/honor_hires_audio.dart';
 import 'src/player/cast_provider.dart';
@@ -41,6 +42,8 @@ Future<void> main() async {
   imageCache.maximumSize = 800;
   imageCache.maximumSizeBytes = 120 << 20;
   final container = ProviderContainer();
+  // 提前挂载凭据 store，确保目录选择 store 的同步时钟回调在任何 UI 交互前已注入。
+  container.read(cloudCredentialsStoreProvider);
   AppLog.manager.bootstrap();
   WidgetsBinding.instance.addObserver(AppLogLifecycleObserver());
   WidgetsBinding.instance.addObserver(AppLogBackGestureObserver());
@@ -138,9 +141,7 @@ Future<void> main() async {
       ),
     ).then(
       (h) {
-        audioHandler = h;
-        final notifier = activePlayerNotifier;
-        if (notifier != null) h.bindNotifier(notifier);
+        container.read(playerRuntimeProvider).setAudioHandler(h);
         AppLog.info('startup', 'AudioService 初始化完成');
       },
       onError: (Object e, StackTrace st) {

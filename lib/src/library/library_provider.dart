@@ -586,7 +586,7 @@ class LibraryNotifier extends StateNotifier<LibraryState> {
             f.docId,
             scanDir,
           );
-          if (localCopy.isNotEmpty && File(localCopy).existsSync()) {
+          if (localCopy.isNotEmpty && await File(localCopy).exists()) {
             try {
               final songJson = await parseAudioFromPathAndroid(
                 filePath: localCopy,
@@ -613,7 +613,7 @@ class LibraryNotifier extends StateNotifier<LibraryState> {
             } finally {
               try {
                 final file = File(localCopy);
-                if (file.existsSync()) file.deleteSync();
+                if (await file.exists()) await file.delete();
               } catch (e) {
                 AppLog.debug('library', '删除临时副本失败: $e');
               }

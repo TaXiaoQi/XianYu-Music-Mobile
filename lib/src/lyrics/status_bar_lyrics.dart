@@ -160,25 +160,37 @@ class StatusBarLyricsController {
       });
       // 媒体通知本体同步逐行歌词：写进 MediaItem.extras（NOTIF_LYRICS_LINE），
       // 原生通知构建时以「正文=歌词 / 副标题=歌手」排版渲染
-      audioHandler?.setNotifLyric(line, songPath: item.path);
+      _container
+          .read(playerRuntimeProvider)
+          .audioHandler
+          ?.setNotifLyric(line, songPath: item.path);
     }
     // 蓝牙歌词：写入媒体会话元数据标题，车机经蓝牙 AVRCP 读取显示
     if (s?.bluetoothLyricsEnabled == true) {
-      audioHandler?.setBluetoothLyric(line, songPath: item.path);
+      _container
+          .read(playerRuntimeProvider)
+          .audioHandler
+          ?.setBluetoothLyric(line, songPath: item.path);
     }
   }
 
   void _restoreTitle() {
     final item = _container.read(playerProvider).current;
     if (item != null) {
-      audioHandler?.setBluetoothLyric(null, songPath: item.path);
+      _container
+          .read(playerRuntimeProvider)
+          .audioHandler
+          ?.setBluetoothLyric(null, songPath: item.path);
     }
   }
 
   void _clearNotifLyric() {
     final item = _container.read(playerProvider).current;
     if (item != null) {
-      audioHandler?.setNotifLyric(null, songPath: item.path);
+      _container
+          .read(playerRuntimeProvider)
+          .audioHandler
+          ?.setNotifLyric(null, songPath: item.path);
     }
   }
 

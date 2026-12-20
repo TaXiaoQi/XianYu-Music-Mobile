@@ -70,6 +70,9 @@ void main() {
           {'a': 1},
         ],
       );
+      expect(jsonStringMap({'a': 'x', 2: null}), {'a': 'x', '2': 'null'});
+      expect(jsonStringMap(null), isNull);
+      expect(jsonStringMap(const []), isNull);
     });
   });
 }

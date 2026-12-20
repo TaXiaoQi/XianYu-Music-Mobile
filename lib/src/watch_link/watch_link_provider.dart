@@ -119,7 +119,7 @@ class WatchLinkController {
   void init() {
     if (!PlatformCaps.isAndroid) return;
     _channel.bind();
-    beforePlayGate = _playGate;
+    _container.read(playerRuntimeProvider).beforePlayGate = _playGate;
     _subs.add(_channel.onRaw.listen(_onRaw));
     _subs.add(_channel.onConnection.listen(_onConnection));
     _subs.add(_channel.onPermission.listen(_onPermission));
@@ -172,7 +172,7 @@ class WatchLinkController {
   }
 
   void dispose() {
-    beforePlayGate = null;
+    _container.read(playerRuntimeProvider).beforePlayGate = null;
     _fxPushTimer?.cancel();
     _mvPushTimer?.cancel();
     _btAuth.reset();

@@ -7,7 +7,7 @@ extension _PlayerPageStatePart1 on _PlayerPageState {
   void _applyLyricsKeepAwake() {
     if (!mounted || !PlatformCaps.supportsLyricsKeepAwake) return;
     final enabled =
-        PredictiveCoverReturn.instance.lyricsActive.value &&
+        ref.read(predictiveCoverReturnProvider).lyricsActive.value &&
         (ref.read(settingsProvider).valueOrNull?.lyricsKeepScreenOn ?? true);
     if (_keepAwakeOn == enabled) return;
     _keepAwakeOn = enabled;
@@ -105,7 +105,8 @@ extension _PlayerPageStatePart1 on _PlayerPageState {
             GestureDetector(
               onTap: () {
                 _setState(() => _showLyrics = true);
-                PredictiveCoverReturn.instance.lyricsActive.value = true;
+                ref.read(predictiveCoverReturnProvider).lyricsActive.value =
+                    true;
               },
               child: Center(
                 child: PressableScale(
@@ -157,7 +158,11 @@ extension _PlayerPageStatePart1 on _PlayerPageState {
                     visible: _showLyrics,
                     onTap: () {
                       _setState(() => _showLyrics = false);
-                      PredictiveCoverReturn.instance.lyricsActive.value = false;
+                      ref
+                              .read(predictiveCoverReturnProvider)
+                              .lyricsActive
+                              .value =
+                          false;
                     },
                     onRomajiAvailable: (has) {
                       if (_lyricsViewHasRomaji != has) {

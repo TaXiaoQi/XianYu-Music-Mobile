@@ -15,21 +15,24 @@ extension _ShellScaffoldStatePart3 on _ShellScaffoldState {
       }
     });
 
-    final floating =
-        ref.watch(
-          settingsProvider.select((s) => s.valueOrNull?.floatingNavBar),
-        ) ??
-        true;
-
-    // 顶部导航模式：不出底栏/侧栏，页面切换由顶栏右侧导航球承担
+    final shellSettings = ref.watch(
+      settingsProvider.select((s) {
+        final v = s.valueOrNull;
+        return (
+          floatingNavBar: v?.floatingNavBar,
+          navBarPosition: v?.navBarPosition,
+          floatingSearchBar: v?.floatingSearchBar ?? false,
+          landscapeTransitionEnabled: v?.landscapeTransitionEnabled ?? true,
+          liquidGlass: v?.liquidGlass,
+          performancePriority: performancePriority(v ?? const AppSettings()),
+        );
+      }),
+    );
+    final floating = shellSettings.floatingNavBar ?? true;
     final navTop =
-        !landscape &&
-        ref.watch(
-              settingsProvider.select((s) => s.valueOrNull?.navBarPosition),
-            ) ==
-            NavBarPosition.top;
+        !landscape && shellSettings.navBarPosition == NavBarPosition.top;
 
-    final libSel = ref.watch(landscapeLibraryProvider);
+    final libSel = landscape ? ref.watch(landscapeLibraryProvider) : null;
 
     final accountOpen = landscape && ref.watch(landscapeAccountOpenProvider);
 
@@ -39,8 +42,9 @@ extension _ShellScaffoldStatePart3 on _ShellScaffoldState {
         ? ref.watch(landscapePlaylistOpenProvider)
         : null;
 
-    final searchOpenRaw = ref.watch(landscapeSearchOpenProvider);
-    final searchResults = ref.watch(landscapeSearchResultsProvider);
+    final searchOpenRaw = landscape && ref.watch(landscapeSearchOpenProvider);
+    final searchResults =
+        landscape && ref.watch(landscapeSearchResultsProvider);
     final searchOpen = landscape && searchOpenRaw;
 
     final contentPath = landscape
@@ -92,20 +96,13 @@ extension _ShellScaffoldStatePart3 on _ShellScaffoldState {
 
     const libPaneActive = false;
 
-    final floatingSearchBar = ref.watch(
-      settingsProvider.select((s) => s.valueOrNull?.floatingSearchBar ?? false),
-    );
+    final floatingSearchBar = shellSettings.floatingSearchBar;
 
     // 横屏恒铺满到摄像头(挖孔)区域：原「横屏使用摄像头区域」开关已移除
     final useCameraArea = landscape;
 
     final landscapeFadeEnabled =
-        landscape &&
-        ref.watch(
-          settingsProvider.select(
-            (s) => s.valueOrNull?.landscapeTransitionEnabled ?? true,
-          ),
-        );
+        landscape && shellSettings.landscapeTransitionEnabled;
 
     final libPaneMountable = landscape && _libPaneMountable;
     final Widget landscapeHome = Offstage(
@@ -152,11 +149,7 @@ extension _ShellScaffoldStatePart3 on _ShellScaffoldState {
     // 链，避免死色块色差；侧边栏/横屏沉浸不在此列，维持涂色
     final wallpaperGlass = wallpaperGlassActive(ref);
     final navSide =
-        landscape ||
-        (ref.watch(
-              settingsProvider.select((s) => s.valueOrNull?.navBarPosition),
-            ) ==
-            NavBarPosition.side);
+        landscape || shellSettings.navBarPosition == NavBarPosition.side;
     final Color? navBarColor;
     if (!navSide && wallpaperGlass) {
       navBarColor = null;
@@ -195,15 +188,8 @@ extension _ShellScaffoldStatePart3 on _ShellScaffoldState {
     chromeGlassFrameActive.value =
         !landscape &&
         !hidden &&
-        (ref.watch(
-              settingsProvider.select((s) => s.valueOrNull?.liquidGlass),
-            ) ??
-            true) &&
-        !ref.watch(
-          settingsProvider.select(
-            (s) => performancePriority(s.valueOrNull ?? const AppSettings()),
-          ),
-        );
+        (shellSettings.liquidGlass ?? true) &&
+        !shellSettings.performancePriority;
 
     void select(int i) {
       if (i == widget.navigationShell.currentIndex || i == widget.index) return;
@@ -219,7 +205,9 @@ extension _ShellScaffoldStatePart3 on _ShellScaffoldState {
     // 标题/按钮变化会连带毛玻璃 BackdropFilter 重新采样 backdrop 层，
     // 转场中该层不稳定即闪黑；锁定后落定才更新标题
     // 分支页注册的顶栏覆盖（如插件管理）：标题/动作上交壳层，页面纯内容
-    final topOverride = ref.watch(shellTopBarOverrideProvider);
+    final topOverride = widget.index == 2
+        ? ref.watch(shellTopBarOverrideProvider)
+        : null;
     final useOverride = widget.index == 2 && topOverride != null;
     final Widget topBar;
     if (globalIsTransitioning.value && _topBarCache != null) {

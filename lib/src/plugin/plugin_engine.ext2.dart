@@ -219,11 +219,11 @@ extension PluginEnginePart2 on PluginEngine {
     if (response is String) {
       url = response;
     } else if (response is Map) {
-      final obj = response.cast<String, dynamic>();
-      url = (obj['url'] ?? obj['link'] ?? obj['playUrl']) as String?;
+      final obj = jsonMap(response) ?? const <String, dynamic>{};
+      url = jsonNullableString(obj['url'] ?? obj['link'] ?? obj['playUrl']);
       if (obj['type'] != null) type = obj['type'].toString();
       final h = obj['headers'];
-      if (h is Map) headers = h.cast<String, String>();
+      headers = jsonStringMap(h);
     }
     if (url == null ||
         url.isEmpty ||

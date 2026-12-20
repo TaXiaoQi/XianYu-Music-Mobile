@@ -160,7 +160,7 @@ class _TraditionalPlayerLayoutState
       _wasLandscape = false;
       if (_showLyrics) {
         _showLyrics = false;
-        PredictiveCoverReturn.instance.lyricsActive.value = false;
+        ref.read(predictiveCoverReturnProvider).lyricsActive.value = false;
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) _pageController.jumpToPage(0);
         });
@@ -179,7 +179,7 @@ class _TraditionalPlayerLayoutState
     }
     if (mvReady && !_wasMvReady && _showLyrics) {
       _showLyrics = false;
-      PredictiveCoverReturn.instance.lyricsActive.value = false;
+      ref.read(predictiveCoverReturnProvider).lyricsActive.value = false;
     }
     _wasMvReady = mvReady;
     final hideMv = mvReady && _showLyrics && !isLandscape;

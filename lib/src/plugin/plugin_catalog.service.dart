@@ -40,15 +40,12 @@ Future<void> _saveTopListCoverCache(
   _topListCoverCache = cache;
   try {
     final now = DateTime.now().millisecondsSinceEpoch;
-    cache.removeWhere(
-      (k, v) => now - ((v['ts'] as num?)?.toInt() ?? 0) >= _topListCoverTtlMs,
-    );
+    cache.removeWhere((k, v) => now - jsonInt(v['ts']) >= _topListCoverTtlMs);
     if (cache.length > 300) {
       final keys = cache.keys.toList()
         ..sort(
-          (a, b) => ((cache[a]!['ts'] as num?)?.toInt() ?? 0).compareTo(
-            (cache[b]!['ts'] as num?)?.toInt() ?? 0,
-          ),
+          (a, b) =>
+              jsonInt(cache[a]!['ts']).compareTo(jsonInt(cache[b]!['ts'])),
         );
       for (final k in keys.take(cache.length - 300)) {
         cache.remove(k);
@@ -123,7 +120,7 @@ extension PluginCatalogServiceMethods on PluginCatalogService {
       final items = <MfSheetItem>[];
       for (final category in result) {
         if (category is! Map) continue;
-        final cat = category.cast<String, dynamic>();
+        final cat = jsonMap(category) ?? const <String, dynamic>{};
         final data = cat['data'];
         if (data is List && data.isNotEmpty) {
           for (final e in data) {
@@ -159,7 +156,7 @@ extension PluginCatalogServiceMethods on PluginCatalogService {
     final items = <MfSheetItem>[];
     for (final category in groups) {
       if (category is! Map) continue;
-      final cat = category.cast<String, dynamic>();
+      final cat = jsonMap(category) ?? const <String, dynamic>{};
       final data = cat['data'];
       if (data is! List) continue;
       for (final e in data) {
@@ -224,9 +221,8 @@ extension PluginCatalogServiceMethods on PluginCatalogService {
     Future<void> fetchOne(MfSheetItem b) async {
       final key = '${source.id}|${b.id}';
       final hit = cache[key];
-      if (hit != null &&
-          now - ((hit['ts'] as num?)?.toInt() ?? 0) < _topListCoverTtlMs) {
-        final c = hit['cover'] as String?;
+      if (hit != null && now - jsonInt(hit['ts']) < _topListCoverTtlMs) {
+        final c = jsonNullableString(hit['cover']);
         if (c != null && c.isNotEmpty) resolved[b] = c;
         return;
       }
@@ -306,18 +302,15 @@ extension PluginCatalogServiceMethods on PluginCatalogService {
     if (defaultTag != null) return defaultTag;
     final legacyTags = tags['tags'];
     if (legacyTags is List && legacyTags.isNotEmpty) return legacyTags.first;
-    final candidates = <dynamic>[
-      if (tags['pinned'] is List) ...(tags['pinned'] as List),
-      if (tags['data'] is List &&
-          (tags['data'] as List).isNotEmpty &&
-          (tags['data'] as List).first is Map)
-        ...((((tags['data'] as List).first as Map)['data'] ?? const <dynamic>[])
-            as List),
+    final data = jsonList(tags['data']);
+    final firstData = data.isNotEmpty ? jsonMap(data.first) : null;
+    final candidates = <Object?>[
+      ...jsonList(tags['pinned']),
+      ...jsonList(firstData?['data']),
     ];
     for (final candidate in candidates) {
-      if (candidate is Map && candidate['id'] != null) {
-        return Map<String, dynamic>.from(candidate);
-      }
+      final m = jsonMap(candidate);
+      if (m != null && m['id'] != null) return m;
     }
     return null;
   }
@@ -370,7 +363,7 @@ extension PluginCatalogServiceMethods on PluginCatalogService {
       Map<String, dynamic>? tag;
       final pinned = tags?['pinned'];
       if (pinned is List && pinned.isNotEmpty && pinned.first is Map) {
-        final first = (pinned.first as Map).cast<String, dynamic>();
+        final first = jsonMap(pinned.first) ?? const <String, dynamic>{};
         if (lxKey == null || (first['source'] ?? '').toString() == lxKey) {
           tag = first;
         }
@@ -590,9 +583,7 @@ extension PluginCatalogServiceMethods on PluginCatalogService {
       if (!duplicated) return null;
     }
 
-    final rawId = sheetItem['rawData'] is Map
-        ? (sheetItem['rawData'] as Map)['id']
-        : null;
+    final rawId = jsonMap(sheetItem['rawData'])?['id'];
     final sheetId = (sheetItem['id'] ?? rawId ?? '').toString().trim();
     if (sheetId.isEmpty) return null;
     final page1Keys = <String>{

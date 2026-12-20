@@ -98,7 +98,7 @@ extension _MiniPlayerBarStatePart1 on _MiniPlayerBarState {
       final isCurrent = ModalRoute.of(context)?.isCurrent ?? true;
       if (!isCurrent) {
         if (fp != null) {
-          FlyingCover.instance.unregisterTarget(fp);
+          ref.read(flyingCoverProvider).unregisterTarget(fp);
           _targetProvider = null;
         }
       } else {
@@ -108,10 +108,10 @@ extension _MiniPlayerBarStatePart1 on _MiniPlayerBarState {
           if (b == null || !b.hasSize || !b.attached) return _coverRect;
           return b.localToGlobal(Offset.zero) & b.size;
         };
-        FlyingCover.instance.registerTarget(_targetProvider!);
+        ref.read(flyingCoverProvider).registerTarget(_targetProvider!);
       }
     } else if (fp != null) {
-      FlyingCover.instance.unregisterTarget(fp);
+      ref.read(flyingCoverProvider).unregisterTarget(fp);
       _targetProvider = null;
     }
 
@@ -127,18 +127,20 @@ extension _MiniPlayerBarStatePart1 on _MiniPlayerBarState {
     if (playerOpenNotifier.value) {
       final s = _returnSourceProvider;
       if (s != null) {
-        PredictiveCoverReturn.instance.unregisterSource(s);
+        ref.read(predictiveCoverReturnProvider).unregisterSource(s);
         _returnSourceProvider = null;
       }
       return;
     }
     final provider = _returnSourceProvider ??= () => _coverRect;
     final c = ref.read(playerProvider).current;
-    PredictiveCoverReturn.instance.registerSource(
-      songPath: c?.path,
-      networkUrl: c?.coverUrl,
-      rectProvider: provider,
-    );
+    ref
+        .read(predictiveCoverReturnProvider)
+        .registerSource(
+          songPath: c?.path,
+          networkUrl: c?.coverUrl,
+          rectProvider: provider,
+        );
   }
 
   void _defaultPanUpdate(DragUpdateDetails d) {

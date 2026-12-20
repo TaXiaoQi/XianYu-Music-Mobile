@@ -94,7 +94,7 @@ class _MiniPlayerOverlayState extends ConsumerState<MiniPlayerOverlay> {
 
   void _onReturnChanged() {
     if (!mounted) return;
-    _returnPeek = PredictiveCoverReturn.instance.returning.value;
+    _returnPeek = ref.read(predictiveCoverReturnProvider).returning.value;
     if (playerOpenNotifier.value) setState(() {});
   }
 
@@ -163,8 +163,13 @@ class _MiniPlayerOverlayState extends ConsumerState<MiniPlayerOverlay> {
     // （远离顶/底栏）时裁剪条也能跟随滚动刷新（按回调身份登记/移除）
     _rollingRegionProvider = _miniRollingRegion;
     addChromeFrameRollingExtraRegion(_rollingRegionProvider!);
-    PredictiveCoverReturn.instance.returning.addListener(_onReturnChanged);
-    PredictiveCoverReturn.instance.registerTarget(_returnTargetProvider);
+    ref
+        .read(predictiveCoverReturnProvider)
+        .returning
+        .addListener(_onReturnChanged);
+    ref
+        .read(predictiveCoverReturnProvider)
+        .registerTarget(_returnTargetProvider);
   }
 
   @override
@@ -177,8 +182,13 @@ class _MiniPlayerOverlayState extends ConsumerState<MiniPlayerOverlay> {
       _rollingRegionProvider = null;
     }
     miniBarVisibleForCapture = false;
-    PredictiveCoverReturn.instance.returning.removeListener(_onReturnChanged);
-    PredictiveCoverReturn.instance.unregisterTarget(_returnTargetProvider);
+    ref
+        .read(predictiveCoverReturnProvider)
+        .returning
+        .removeListener(_onReturnChanged);
+    ref
+        .read(predictiveCoverReturnProvider)
+        .unregisterTarget(_returnTargetProvider);
     _barFadeTimer?.cancel();
     _barGoneTimer?.cancel();
     super.dispose();

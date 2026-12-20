@@ -170,15 +170,19 @@ class _TrackTabState extends ConsumerState<_TrackTab>
                             final from = _coverSourceRect(rowContext, coverCtx);
                             _play(i);
                             if (from == null) return;
-                            if (!await FlyingCover.instance.waitTargetReady()) {
+                            if (!await ref
+                                .read(flyingCoverProvider)
+                                .waitTargetReady()) {
                               return;
                             }
-                            await FlyingCover.instance.launch(
-                              fromRect: from,
-                              songPath: s.path,
-                              thumbPath: s.coverThumbPath,
-                              radius: m.songRadius,
-                            );
+                            await ref
+                                .read(flyingCoverProvider)
+                                .launch(
+                                  fromRect: from,
+                                  songPath: s.path,
+                                  thumbPath: s.coverThumbPath,
+                                  radius: m.songRadius,
+                                );
                           },
                         ),
                       );
@@ -294,19 +298,22 @@ class _TrackTabState extends ConsumerState<_TrackTab>
                               );
                               _play(i);
                               if (from == null) return;
-                              if (!await FlyingCover.instance
+                              if (!await ref
+                                  .read(flyingCoverProvider)
                                   .waitTargetReady()) {
                                 return;
                               }
-                              await FlyingCover.instance.launch(
-                                fromRect: from,
-                                songPath: cloudItem.path,
-                                networkUrl: cloudItem.coverUrl,
-                                // 网盘条目无 URL 封面：预探命中的内嵌封面
-                                // 本地路径作为飞行源，否则动画只能用占位块
-                                thumbPath: cloudMeta?.coverPath,
-                                radius: m.songRadius,
-                              );
+                              await ref
+                                  .read(flyingCoverProvider)
+                                  .launch(
+                                    fromRect: from,
+                                    songPath: cloudItem.path,
+                                    networkUrl: cloudItem.coverUrl,
+                                    // 网盘条目无 URL 封面：预探命中的内嵌封面
+                                    // 本地路径作为飞行源，否则动画只能用占位块
+                                    thumbPath: cloudMeta?.coverPath,
+                                    radius: m.songRadius,
+                                  );
                             } catch (e) {
                               AppLog.debug('search', '封面飞入动画失败: $e');
                             }
@@ -408,14 +415,18 @@ class _TrackTabState extends ConsumerState<_TrackTab>
                             final from = _coverSourceRect(rowContext, coverCtx);
                             _play(i);
                             if (from == null) return;
-                            if (!await FlyingCover.instance.waitTargetReady()) {
+                            if (!await ref
+                                .read(flyingCoverProvider)
+                                .waitTargetReady()) {
                               return;
                             }
-                            await FlyingCover.instance.launch(
-                              fromRect: from,
-                              networkUrl: r.img,
-                              radius: m.songRadius,
-                            );
+                            await ref
+                                .read(flyingCoverProvider)
+                                .launch(
+                                  fromRect: from,
+                                  networkUrl: r.img,
+                                  radius: m.songRadius,
+                                );
                           } catch (e) {
                             AppLog.debug('search', '封面飞入动画失败: $e');
                           }
