@@ -72,46 +72,63 @@ class _LyricsView extends ConsumerStatefulWidget {
 
 class _LyricsViewState extends ConsumerState<_LyricsView>
     with TickerProviderStateMixin, WidgetsBindingObserver {
+  void _setState(VoidCallback fn) => setState(fn);
+
   List<_LyricLineItem> _lines = [];
+
   bool _loading = false;
+
   String? _loadedPath;
+
   // 请求代际：换歌时旧 _fetchLyrics 可能还在飞行，晚到者不能覆盖新歌歌词
   int _fetchGen = 0;
+
   final ScrollController _scrollCtrl = ScrollController();
 
   bool _userInteracted = false;
 
   Timer? _recenterTimer;
+
   int _lastActiveIndex = -1;
 
   double _fontScale = 1.0;
 
   // ---- RwaS 换行拽动 ----
   bool _pullActive = false;
+
   int _pullAnchor = -1;
+
   double _pullDistance = 0;
+
   int _pullDelayMs = 50;
+
   final Stopwatch _pullWatch = Stopwatch();
+
   final Map<int, double> _pullOffsets = {};
 
   final ValueNotifier<int> _pullRevision = ValueNotifier<int>(0);
 
   int? _draggingIndex;
+
   Timer? _draggingIndexTimer;
 
   final Map<int, (double, double)> _lineLayouts = {};
 
   int _fontSizeIdx = 1;
+
   bool _showTranslation = true;
+
   bool _showRomaji = false;
 
   /// 播放页歌词自定义颜色（设置项 lyricsPlayedColor/lyricsUnplayedColor，
   /// 0 = 默认白系）；0 值由 build 内归一为白
   Color _lyricsPlayedColor = Colors.white;
+
   Color _lyricsUnplayedColor = Colors.white;
 
   /// 非当前行模糊总开关（歌词调节弹窗「歌词模糊」，默认开）
   bool _blurEnabled = true;
+
   int _offsetMs = 0;
 
   TextAlign _align = TextAlign.center;
@@ -119,6 +136,7 @@ class _LyricsViewState extends ConsumerState<_LyricsView>
   bool _hasRomaji = false;
 
   late final Ticker _ticker;
+
   final Stopwatch _anchorWatch = Stopwatch();
 
   double _anchorPos = 0;
@@ -142,165 +160,22 @@ class _LyricsViewState extends ConsumerState<_LyricsView>
   // ==================== 模糊行静态烘焙缓存 ====================
 
   int _blurSteadyAtMs = 0;
+
   Timer? _blurSteadyTimer;
 
   final Map<String, _BlurredLineSnapshot> _blurSnapshots = {};
 
   int _prevActiveIndex = -1;
+
   static const int _blurSnapshotCap = 20;
 
   final Set<String> _blurCapturing = {};
 
   final Map<int, GlobalKey> _blurBoundaryKeys = {};
 
-  bool get _blurSteady =>
-      !_userInteracted &&
-      DateTime.now().millisecondsSinceEpoch >= _blurSteadyAtMs;
-
-  void _enterBlurTransition() {
-    _blurSteadyAtMs = DateTime.now().millisecondsSinceEpoch + 700;
-    _blurSteadyTimer?.cancel();
-    _blurSteadyTimer = Timer(const Duration(milliseconds: 700), () {
-      if (mounted) setState(() {});
-    });
-  }
-
-  String _blurSnapshotKey(
-    int index,
-    double sigma,
-    double mainFont,
-    int widthBucket,
-  ) {
-    return '${widget.current?.path}|$index|s${sigma.toStringAsFixed(1)}'
-        '|f${mainFont.toStringAsFixed(1)}|w$widthBucket'
-        '|t${_showTranslation ? 1 : 0}|r${_showRomaji ? 1 : 0}'
-        '|a${_align.index}';
-  }
-
-  _BlurredLineSnapshot? _findFallbackSnapshot(
-    int index,
-    double sigma,
-    double mainFont,
-    int widthBucket,
-  ) {
-    final pathPrefix = '${widget.current?.path}|$index|';
-    final tail =
-        '|f${mainFont.toStringAsFixed(1)}|w$widthBucket'
-        '|t${_showTranslation ? 1 : 0}|r${_showRomaji ? 1 : 0}'
-        '|a${_align.index}';
-    _BlurredLineSnapshot? best;
-    var bestDiff = 1.5;
-    for (final entry in _blurSnapshots.entries) {
-      final k = entry.key;
-      if (!k.startsWith(pathPrefix) || !k.endsWith(tail)) continue;
-      final parts = k.split('|');
-      if (parts.length < 3) continue;
-      final s = double.tryParse(parts[2].substring(1));
-      if (s == null) continue;
-      final diff = (s - sigma).abs();
-      if (diff <= bestDiff) {
-        bestDiff = diff;
-        best = entry.value;
-      }
-    }
-    return best;
-  }
-
   final List<_BlurCaptureTask> _blurCaptureQueue = [];
+
   bool _blurCapturePumping = false;
-
-  void _scheduleBlurCapture(int index, String key, double sigma) {
-    if (_blurCapturing.contains(key)) return;
-    _blurCapturing.add(key);
-    _blurCaptureQueue.add(
-      _BlurCaptureTask(index: index, key: key, sigma: sigma),
-    );
-    _pumpBlurCaptures();
-  }
-
-  void _pumpBlurCaptures() {
-    if (_blurCapturePumping || !mounted) return;
-    if (_blurCaptureQueue.isEmpty) return;
-    _blurCapturePumping = true;
-    final task = _blurCaptureQueue.removeAt(0);
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      try {
-        await _captureBlurLine(task);
-      } finally {
-        _blurCapturePumping = false;
-        if (mounted && _blurCaptureQueue.isNotEmpty) {
-          WidgetsBinding.instance.addPostFrameCallback(
-            (_) => _pumpBlurCaptures(),
-          );
-        }
-      }
-    });
-  }
-
-  Future<void> _captureBlurLine(_BlurCaptureTask task) async {
-    if (!mounted || !_blurSteady) return;
-    final gk = _blurBoundaryKeys[task.index];
-    final boundary =
-        gk?.currentContext?.findRenderObject() as RenderRepaintBoundary?;
-    if (boundary == null ||
-        !boundary.attached ||
-        !boundary.hasSize ||
-        // debugNeedsPaint 是 debug-only API（release 下内部 late 未初始
-        // 化，一读即抛 LateInitializationError），必须用 kDebugMode 短路。
-        (kDebugMode && boundary.debugNeedsPaint)) {
-      return;
-    }
-    final dpr = MediaQuery.devicePixelRatioOf(
-      context,
-    ).clamp(1.0, 2.0).toDouble();
-    final ui.Image raw;
-    try {
-      raw = await boundary.toImage(pixelRatio: dpr);
-    } catch (_) {
-      return;
-    }
-    final recorder = PictureRecorder();
-    final canvas = Canvas(recorder);
-    canvas.drawImage(
-      raw,
-      Offset.zero,
-      Paint()
-        ..imageFilter = ImageFilter.blur(
-          sigmaX: task.sigma,
-          sigmaY: task.sigma,
-        ),
-    );
-    final picture = recorder.endRecording();
-    final blurred = await picture.toImage(raw.width, raw.height);
-    raw.dispose();
-    picture.dispose();
-    if (!mounted) {
-      blurred.dispose();
-      return;
-    }
-    while (_blurSnapshots.length >= _blurSnapshotCap) {
-      _blurSnapshots.remove(_blurSnapshots.keys.first)?.dispose();
-    }
-    _blurSnapshots.remove(task.key)?.dispose();
-    _blurSnapshots[task.key] = _BlurredLineSnapshot(
-      image: blurred,
-      width: boundary.size.width,
-      height: boundary.size.height,
-    );
-    if (mounted) setState(() {});
-  }
-
-  void _clearBlurSnapshots() {
-    _blurSteadyTimer?.cancel();
-    _blurCaptureQueue.clear();
-    _blurCapturePumping = false;
-    for (final s in _blurSnapshots.values) {
-      s.dispose();
-    }
-    _blurSnapshots.clear();
-    _blurCapturing.clear();
-    _blurBoundaryKeys.clear();
-  }
 
   @override
   void initState() {
@@ -350,91 +225,6 @@ class _LyricsViewState extends ConsumerState<_LyricsView>
     return 1.0 - (1.0 - p) * (1.0 - p);
   }
 
-  void _beginPull(int anchor, double distancePx, double viewport) {
-    if (distancePx <= 1 || viewport <= 0) {
-      _cancelPull();
-      return;
-    }
-    _pullActive = true;
-    _pullAnchor = anchor;
-    _pullDistance = distancePx;
-    _pullOffsets.clear();
-    final ratio = (distancePx.abs() / viewport).clamp(0.0, 1.0);
-    _pullDelayMs = (50 + ratio * (4 - 50)).round();
-    _pullWatch
-      ..reset()
-      ..start();
-  }
-
-  void _cancelPull() {
-    if (!_pullActive && _pullOffsets.isEmpty) return;
-    _pullActive = false;
-    _pullOffsets.clear();
-    _pullRevision.value++;
-  }
-
-  void _advancePull() {
-    if (!_pullActive) return;
-    const durationMs = 550;
-    final t = _pullWatch.elapsedMilliseconds;
-    final globalE = _pullEase(t / durationMs);
-    final contribution = _pullDistance * globalE;
-    var changed = _pullOffsets.isNotEmpty;
-    var previous = 0.0;
-    for (var i = _pullAnchor + 1; i <= _pullAnchor + 16; i++) {
-      if (i >= _lines.length) break;
-      final startMs = _pullDelayMs * (i - _pullAnchor);
-      double offset;
-      if (t < startMs) {
-        offset = contribution;
-      } else {
-        final itemE = _pullEase((t - startMs) / durationMs);
-        offset = (contribution - _pullDistance * itemE).clamp(
-          0.0,
-          double.infinity,
-        );
-      }
-      final clamped = math.max(offset, previous);
-      previous = clamped;
-      if (_pullOffsets[i] != clamped) {
-        _pullOffsets[i] = clamped;
-        changed = true;
-      }
-    }
-    if (t >= durationMs + _pullDelayMs * 16) {
-      _pullActive = false;
-      _pullOffsets.clear();
-      changed = true;
-    }
-    if (changed) _pullRevision.value++;
-  }
-
-  void _onPositionChanged(double next) {
-    final isPlaying = ref.read(playerProvider).isPlaying;
-    final jumped = (next - _displayPos).abs() > 1.2;
-    _anchorPos = next;
-    _anchorWatch.reset();
-    if (jumped) {
-      _recenterTimer?.cancel();
-      _userInteracted = false;
-      _displayPos = next;
-      _progress.value = next;
-      _autoScrollToActiveLine(force: true);
-    } else if (!isPlaying) {
-      _displayPos = next;
-      _progress.value = next;
-    }
-    _syncTicker();
-    _autoScrollToActiveLine();
-    final idx = _activeIndexFor(_displayPos);
-    if (idx != _renderActiveIndex) {
-      _prevActiveIndex = _renderActiveIndex;
-      _renderActiveIndex = idx;
-      _enterBlurTransition();
-      if (mounted) setState(() {});
-    }
-  }
-
   @override
   void dispose() {
     _ticker.dispose();
@@ -447,364 +237,6 @@ class _LyricsViewState extends ConsumerState<_LyricsView>
     _clearBlurSnapshots();
     _scrollCtrl.dispose();
     super.dispose();
-  }
-
-  void _onTick(Duration _) {
-    _advancePull();
-    final next = _anchorPos + _anchorWatch.elapsedMilliseconds / 1000.0;
-    if ((next - _displayPos).abs() < 0.002) return;
-    _displayPos = next;
-    _progress.value = next;
-    _autoScrollToActiveLine();
-    final idx = _activeIndexFor(_displayPos);
-    if (idx != _renderActiveIndex) {
-      _prevActiveIndex = _renderActiveIndex;
-      _renderActiveIndex = idx;
-      if (mounted) setState(() {});
-    }
-  }
-
-  void _syncTicker() {
-    final st = ref.read(playerProvider);
-    final shouldRun = st.isPlaying && widget.visible;
-    if (shouldRun && !_ticker.isActive) {
-      _anchorPos = st.position;
-      _displayPos = _anchorPos;
-      _progress.value = _anchorPos;
-      _pendingCenterJump = true;
-      _pendingCenterFallback?.cancel();
-      _anchorWatch
-        ..reset()
-        ..start();
-      _ticker.start();
-    } else if (!shouldRun && _ticker.isActive) {
-      _ticker.stop();
-      _anchorWatch.stop();
-      if (!st.isPlaying) {
-        _displayPos = _anchorPos;
-        _progress.value = _anchorPos;
-        _cancelPull();
-      }
-    }
-  }
-
-  void _onUserScrollStart() {
-    _recenterTimer?.cancel();
-    _cancelPull();
-    if (!_userInteracted) {
-      setState(() {
-        _userInteracted = true;
-      });
-    }
-  }
-
-  void _scheduleAutoRecenter() {
-    _recenterTimer?.cancel();
-    _recenterTimer = Timer(const Duration(milliseconds: 1800), () {
-      if (mounted && _userInteracted) {
-        _recenterToActiveLine();
-      }
-    });
-  }
-
-  void _recenterToActiveLine() {
-    _recenterTimer?.cancel();
-    if (mounted) {
-      setState(() {
-        _userInteracted = false;
-      });
-      _enterBlurTransition();
-      _autoScrollToActiveLine(force: true);
-    }
-  }
-
-  // ==================== 拖动选行播放 ====================
-
-  void _onLineMeasured(int index, double viewportDy, double height) {
-    if (!mounted) return;
-    _lineLayouts[index] = (viewportDy + _scrollCtrl.offset, height);
-    if (_pendingCenterJump &&
-        !_userInteracted &&
-        index == _activeIndexFor(_displayPos)) {
-      _tryPendingCenterJump();
-    }
-  }
-
-  void _updateDraggingIndex() {
-    if (!_scrollCtrl.hasClients || _lines.isEmpty) return;
-
-    final offset = _scrollCtrl.offset;
-    final viewport = _scrollCtrl.position.viewportDimension;
-    final center = offset + viewport / 2;
-
-    int? best;
-    var bestDist = double.infinity;
-    _lineLayouts.forEach((i, layout) {
-      final dist = (layout.$1 + layout.$2 / 2 - center).abs();
-      if (dist < bestDist) {
-        bestDist = dist;
-        best = i;
-      }
-    });
-
-    if (best != null) {
-      final idx = best!.clamp(0, _lines.length - 1);
-      if (_draggingIndex != idx) {
-        setState(() => _draggingIndex = idx);
-      }
-      _draggingIndexTimer?.cancel();
-      _draggingIndexTimer = Timer(const Duration(seconds: 2), () {
-        if (mounted && _draggingIndex != null) {
-          setState(() => _draggingIndex = null);
-        }
-      });
-    }
-  }
-
-  void _seekToDraggingLine() {
-    final idx = _draggingIndex;
-    if (idx == null || idx < 0 || idx >= _lines.length) return;
-
-    _seekAudioWithMv(
-      ref,
-      ref.read(playerProvider.notifier),
-      _lines[idx].timeMs / 1000.0,
-    );
-
-    _draggingIndexTimer?.cancel();
-    setState(() {
-      _draggingIndex = null;
-      _userInteracted = false;
-    });
-    _autoScrollToActiveLine(force: true);
-  }
-
-  String _draggingTimeLabel() {
-    final idx = _draggingIndex;
-    if (idx == null || idx < 0 || idx >= _lines.length) return '00:00';
-    final s = _lines[idx].timeMs / 1000.0;
-    final m = s ~/ 60;
-    final sec = (s % 60).floor();
-    return '${m.toString().padLeft(2, '0')}:${sec.toString().padLeft(2, '0')}';
-  }
-
-  Future<void> _fetchLyrics() async {
-    final item = widget.current;
-    if (item == null) return;
-    if (_loadedPath == item.path && _lines.isNotEmpty) return;
-
-    final token = ++_fetchGen;
-    final cached = _lyricsCache[item.path];
-    if (cached != null && cached.isNotEmpty) {
-      if (mounted && token == _fetchGen) {
-        setState(() {
-          _loading = false;
-          _loadedPath = item.path;
-          _lines = cached;
-        });
-        _reportRomaji();
-        _lastActiveIndex = -1;
-        _renderActiveIndex = -1;
-        _pendingCenterJump = true;
-        _autoScrollToActiveLine(force: true);
-      }
-      return;
-    }
-
-    if (mounted && token == _fetchGen) {
-      setState(() {
-        _loading = true;
-        _loadedPath = item.path;
-      });
-    }
-
-    try {
-      String jsonStr = '';
-
-      // cloud:// 曲目 isOnline 恒为 false（仅插件/直链源为 true），
-      // 必须显式加入，否则网盘曲目永远走本地 DB 分支拿不到内嵌歌词
-      if (item.isOnline || item.path.startsWith('cloud://')) {
-        final repoLines = await ref
-            .read(lyricsRepositoryProvider)
-            .fetchLyrics(item);
-        final viewLines = _lyricLinesToViewItems(repoLines);
-        if (viewLines.isNotEmpty && mounted && token == _fetchGen) {
-          _cacheLyrics(item.path, viewLines);
-          setState(() {
-            _lines = viewLines;
-            _loading = false;
-          });
-          _reportRomaji();
-          _lastActiveIndex = -1;
-          _renderActiveIndex = -1;
-          _pendingCenterJump = true;
-          _autoScrollToActiveLine(force: true);
-          return;
-        }
-      } else {
-        final dbPath = await ref.read(dbPathProvider.future);
-        jsonStr = await getSongLyricsPayload(dbPath: dbPath, path: item.path);
-        // 本地导入曲目（SAF content URI）DB 查不到内嵌歌词，回落导入期
-        // 提取的原文
-        if ((jsonStr.isEmpty || jsonStr == 'null') &&
-            (item.localLyricsRaw?.trim().isNotEmpty ?? false)) {
-          jsonStr = await parseLyrics(rawLyrics: item.localLyricsRaw!);
-        }
-      }
-
-      if (jsonStr.isNotEmpty && jsonStr != 'null') {
-        final parsed = await compute(_parseLyricsJson, jsonStr);
-        final lines = await compute(_normalizeBoundaries, parsed);
-
-        if (lines.isNotEmpty && mounted && token == _fetchGen) {
-          _cacheLyrics(item.path, lines);
-          setState(() {
-            _lines = lines;
-            _loading = false;
-          });
-          _reportRomaji();
-          _lastActiveIndex = -1;
-          _renderActiveIndex = -1;
-          _pendingCenterJump = true;
-          _autoScrollToActiveLine(force: true);
-          return;
-        }
-      }
-
-      if (mounted && token == _fetchGen) {
-        setState(() {
-          _lines = [];
-          _loading = false;
-        });
-        _reportRomaji();
-      }
-    } catch (_) {
-      if (mounted && token == _fetchGen) {
-        setState(() {
-          _lines = [];
-          _loading = false;
-        });
-        _reportRomaji();
-      }
-    }
-  }
-
-  void _reportRomaji() {
-    final has = _lines.any((l) => l.romaji != null && l.romaji!.isNotEmpty);
-    if (has != _hasRomaji) {
-      _hasRomaji = has;
-      widget.onRomajiAvailable(has);
-    }
-  }
-
-  int _activeIndexFor(double pos) {
-    final curMs = ((pos - _offsetMs / 1000.0) * 1000).toInt();
-    int activeIndex = -1;
-    for (int i = 0; i < _lines.length; i++) {
-      if (_lines[i].timeMs <= curMs) {
-        activeIndex = i;
-      } else {
-        break;
-      }
-    }
-    return activeIndex;
-  }
-
-  void _tryPendingCenterJump() {
-    if (_userInteracted) return;
-    if (_lines.isEmpty || !_scrollCtrl.hasClients) return;
-    final idx = _activeIndexFor(_displayPos);
-    final viewport = _scrollCtrl.position.viewportDimension;
-    if (viewport <= 0) return;
-    final layout = _lineLayouts[idx];
-    if (layout == null) {
-      if (idx >= 0 && _lines.length > 1) {
-        final maxScroll = _scrollCtrl.position.maxScrollExtent;
-        final target = (maxScroll * idx / (_lines.length - 1)).clamp(
-          0.0,
-          maxScroll,
-        );
-        if ((target - _scrollCtrl.offset).abs() >= 1) {
-          _scrollCtrl.jumpTo(target);
-        }
-      }
-      _pendingCenterFallback?.cancel();
-      _pendingCenterFallback = Timer(const Duration(milliseconds: 500), () {
-        if (mounted) {
-          _pendingCenterJump = false;
-          _pendingCenterFallback = null;
-        }
-      });
-      return;
-    }
-    _pendingCenterJump = false;
-    _pendingCenterFallback?.cancel();
-    _pendingCenterFallback = null;
-    _lastActiveIndex = idx;
-    final target = (layout.$1 + layout.$2 / 2 - viewport / 2).clamp(
-      0.0,
-      _scrollCtrl.position.maxScrollExtent,
-    );
-    if ((target - _scrollCtrl.offset).abs() >= 1) {
-      _scrollCtrl.jumpTo(target);
-    }
-  }
-
-  void _autoScrollToActiveLine({bool force = false}) {
-    if (_lines.isEmpty || !_scrollCtrl.hasClients) return;
-    if (_userInteracted && !force) return;
-
-    if (_pendingCenterJump && !force) {
-      _tryPendingCenterJump();
-      return;
-    }
-
-    final curMs = ((_displayPos - _offsetMs / 1000.0) * 1000).toInt();
-
-    int activeIndex = 0;
-    for (int i = 0; i < _lines.length; i++) {
-      if (_lines[i].timeMs <= curMs) {
-        activeIndex = i;
-      } else {
-        break;
-      }
-    }
-
-    if (activeIndex == _lastActiveIndex && !force) return;
-    final prevIndex = _lastActiveIndex;
-    _lastActiveIndex = activeIndex;
-
-    final maxScroll = _scrollCtrl.position.maxScrollExtent;
-    final viewport = _scrollCtrl.position.viewportDimension;
-
-    double targetOffset;
-    final layout = _lineLayouts[activeIndex];
-    if (layout != null && viewport > 0) {
-      targetOffset = layout.$1 + layout.$2 / 2 - viewport / 2;
-    } else {
-      targetOffset =
-          maxScroll *
-          (activeIndex / (_lines.length > 1 ? (_lines.length - 1) : 1));
-    }
-    targetOffset = targetOffset.clamp(0.0, maxScroll);
-
-    final isPlaying = ref.read(playerProvider).isPlaying;
-    if (force || !isPlaying || _userInteracted || activeIndex <= prevIndex) {
-      _cancelPull();
-    } else if (layout != null) {
-      _beginPull(activeIndex, targetOffset - _scrollCtrl.offset, viewport);
-    }
-
-    final current = _scrollCtrl.offset;
-    if (!force && (targetOffset - current).abs() < 1) return;
-
-    _scrollCtrl.animateTo(
-      targetOffset,
-      duration: const Duration(milliseconds: 550),
-      curve: _pullActive
-          ? Curves.easeOutQuad
-          : const Cubic(0.40, 0.10, 0.00, 1.00),
-    );
   }
 
   @override

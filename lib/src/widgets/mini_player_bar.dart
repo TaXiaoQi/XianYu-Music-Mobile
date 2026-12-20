@@ -30,6 +30,8 @@ import 'press_scale.dart';
 import 'glass_settings.dart';
 import 'liquid_droplet_lens.dart' show LiveLiquidSurface;
 export 'liquid_droplet_lens.dart' show LiveLiquidSurface;
+part 'mini_player_bar.ext1.dart';
+part 'mini_player_bar.ext2.dart';
 
 final batchBarLiftProvider = StateProvider<double>((ref) => 0.0);
 
@@ -234,6 +236,8 @@ class MiniPlayerBar extends ConsumerStatefulWidget {
 
 class _MiniPlayerBarState extends ConsumerState<MiniPlayerBar>
     with SingleTickerProviderStateMixin {
+  void _setState(VoidCallback fn) => setState(fn);
+
   late final AnimationController _spin;
 
   String? _lastSpinPath;
@@ -251,71 +255,35 @@ class _MiniPlayerBarState extends ConsumerState<MiniPlayerBar>
   // 与顶层水滴透镜同一免疫路径。帧更新沿低频跟随（滚动 50ms 节流/落定
   // 补抓），帧置空保旧条（冻结好过回退实时采样读黑）
   ui.Image? _snapTex;
+
   Rect _snapRect = Rect.zero;
+
   double _snapDpr = 0;
+
   int _dbgSnaps = 0;
+
   // 上次快照对应的本面屏幕矩形/模糊档位：位置、尺寸、材质档位变化时
   // 触发重裁（否则裁剪条仍按旧位置/旧 sigma 采样，条移动后错位）
   Rect _snapGlobal = Rect.zero;
+
   double _snapSigma = -1;
+
   bool _snapCheckScheduled = false;
 
   Rect _coverRect = Rect.zero;
+
   Rect Function()? _targetProvider;
 
   Rect Function()? _returnSourceProvider;
+
   Rect Function()? _returnTargetProvider;
 
   Offset? _pos;
 
   GoRouter? _router;
 
-  bool get _isLandscape =>
-      MediaQuery.sizeOf(context).width >=
-      MediaQuery.sizeOf(context).height * 1.05;
-
-  /// 位置固定（外观设置「mini播放条」分组）：开启后不可拖拽、固定在该
-  /// 方向记忆的拖放位置（无记忆则默认位）。仅宿主 mini 条生效；播放页
-  /// 内嵌条（onPanUpdate 外接）有自己的拖拽展开语义，不受此开关约束
-  bool get _posLocked {
-    if (widget.onPanUpdate != null) return false;
-    final s = ref.read(settingsProvider).valueOrNull;
-    return (_isLandscape
-        ? (s?.miniBarLockLandscape ?? false)
-        : (s?.miniBarLockPortrait ?? false));
-  }
-
   /// 横屏播放条档位高度：0 小 / 1 标准 / 2 大 / 3 更大；竖屏恒为标准
   static const List<double> _barHeights = [46.0, 58.0, 72.0, 88.0];
-
-  double get _barH {
-    final v = ref.read(settingsProvider).valueOrNull?.landscapeBarSize ?? 1;
-    return _isLandscape ? _barHeights[v.clamp(0, 3)] : 58.0;
-  }
-
-  double get _barWidth {
-    final w = MediaQuery.sizeOf(context).width;
-    if (!_isLandscape) return w - 36.0;
-    // 档位宽度倍率比高度略陡：换档横向长度变化更可感
-    final v = ref.read(settingsProvider).valueOrNull?.landscapeBarSize ?? 1;
-    const widthFactors = [0.85, 1.0, 1.28, 1.62];
-    final scaled = math.min(w * 0.55, 520.0) * widthFactors[v.clamp(0, 3)];
-    return math.min(scaled, w - 12.0);
-  }
-
-  double get _defaultLeft {
-    final w = MediaQuery.sizeOf(context).width;
-    if (!_isLandscape) return 18.0;
-    final barW = _barWidth;
-    return ((w - barW) / 2.0).clamp(6.0, math.max(6.0, w - barW - 6.0));
-  }
-
-  double get _defaultTop {
-    final size = MediaQuery.sizeOf(context);
-    final padding = MediaQuery.paddingOf(context);
-    final batchLift = ref.read(batchBarLiftProvider);
-    return size.height - padding.bottom - _barH - 12.0 - batchLift;
-  }
 
   bool? _lastLandscape;
 
@@ -346,28 +314,6 @@ class _MiniPlayerBarState extends ConsumerState<MiniPlayerBar>
       _pos = (p == null || _posLocked) ? null : _clampToPageGeometry(p);
     }
     _lastLandscape = landscape;
-  }
-
-  Offset _clampToPageGeometry(Offset p) {
-    final size = MediaQuery.sizeOf(context);
-    final padding = MediaQuery.paddingOf(context);
-    final barW = _barWidth;
-    final barH = _barH;
-    const minLeft = 6.0;
-    final maxLeft = size.width - barW - 6.0;
-    final minTop = padding.top + 6.0;
-    const bottomInset = 12.0;
-    final batchLift = ref.read(batchBarLiftProvider);
-    final maxTop =
-        size.height - padding.bottom - barH - bottomInset - batchLift;
-    return Offset(
-      p.dx.clamp(minLeft, maxLeft > minLeft ? maxLeft : minLeft),
-      p.dy.clamp(minTop, maxTop > minTop ? maxTop : minTop),
-    );
-  }
-
-  void _onRouteChanged() {
-    if (mounted) setState(() {});
   }
 
   @override
@@ -408,142 +354,6 @@ class _MiniPlayerBarState extends ConsumerState<MiniPlayerBar>
     final rt = _returnTargetProvider;
     if (rt != null) PredictiveCoverReturn.instance.unregisterTarget(rt);
     super.dispose();
-  }
-
-  void _syncSpin({
-    required bool isPlaying,
-    required bool resolving,
-    required String path,
-  }) {
-    if (path != _lastSpinPath) {
-      _spin.stop();
-      _spin.value = 0;
-      _lastSpinPath = path;
-      if (isPlaying && !resolving) _spin.repeat();
-      return;
-    }
-    if (isPlaying && !resolving && !_spin.isAnimating) {
-      _spin.repeat();
-    } else if ((!isPlaying || resolving) && _spin.isAnimating) {
-      _spin.stop();
-    }
-  }
-
-  void _updateCoverTarget() {
-    final ctx = _coverKey.currentContext;
-    if (ctx == null) return;
-    final box = ctx.findRenderObject() as RenderBox?;
-    if (box == null || !box.hasSize) return;
-    _coverRect = box.localToGlobal(Offset.zero) & box.size;
-
-    final fp = _targetProvider;
-    if (widget.registerTarget) {
-      final isCurrent = ModalRoute.of(context)?.isCurrent ?? true;
-      if (!isCurrent) {
-        if (fp != null) {
-          FlyingCover.instance.unregisterTarget(fp);
-          _targetProvider = null;
-        }
-      } else {
-        _targetProvider ??= () {
-          final c = _coverKey.currentContext;
-          final b = c?.findRenderObject() as RenderBox?;
-          if (b == null || !b.hasSize || !b.attached) return _coverRect;
-          return b.localToGlobal(Offset.zero) & b.size;
-        };
-        FlyingCover.instance.registerTarget(_targetProvider!);
-      }
-    } else if (fp != null) {
-      FlyingCover.instance.unregisterTarget(fp);
-      _targetProvider = null;
-    }
-
-    _syncReturnRegistration();
-  }
-
-  void _syncReturnRegistration() {
-    // 返回目标（PredictiveCoverReturn.targetRect）由 MiniPlayerOverlay 宿主
-    // 常驻注册（跟手拖拽位置）：条子树在播放页打开期间会被整树卸载
-    // （_barGone），注册挂在子树里会在手势飞回时全部清空、落进左下兜底
-    final internal = widget.onPanUpdate == null;
-    if (!internal) return;
-    if (playerOpenNotifier.value) {
-      final s = _returnSourceProvider;
-      if (s != null) {
-        PredictiveCoverReturn.instance.unregisterSource(s);
-        _returnSourceProvider = null;
-      }
-      return;
-    }
-    final provider = _returnSourceProvider ??= () => _coverRect;
-    final c = ref.read(playerProvider).current;
-    PredictiveCoverReturn.instance.registerSource(
-      songPath: c?.path,
-      networkUrl: c?.coverUrl,
-      rectProvider: provider,
-    );
-  }
-
-  void _defaultPanUpdate(DragUpdateDetails d) {
-    final size = MediaQuery.sizeOf(context);
-    final padding = MediaQuery.paddingOf(context);
-    final barW = _barWidth;
-    final barH = _barH;
-    const minLeft = 6.0;
-    final maxLeft = size.width - barW - 6.0;
-    final minTop = padding.top + 6.0;
-    const bottomInset = 12.0;
-    final batchLift = ref.read(batchBarLiftProvider);
-    final maxTop =
-        size.height - padding.bottom - barH - bottomInset - batchLift;
-    final current = _pos ?? Offset(_defaultLeft, _defaultTop);
-    setState(() {
-      _pos = Offset(
-        (current.dx + d.delta.dx).clamp(minLeft, maxLeft),
-        (current.dy + d.delta.dy).clamp(minTop, maxTop),
-      );
-    });
-  }
-
-  void _defaultPanEnd(DragEndDetails d) {
-    final current = _pos ?? Offset(_defaultLeft, _defaultTop);
-    final defaultPos = Offset(_defaultLeft, _defaultTop);
-    if ((current - defaultPos).distance < 60.0) {
-      setState(() => _pos = null);
-    }
-    // 记忆（含持久化）当前方向拖放位；贴近默认位时记 null 回默认
-    MiniBarPositionStore.set(_isLandscape, _pos);
-  }
-
-  void _handlePanStart(DragStartDetails d) {
-    setGlobalDragging(true);
-    widget.onPanStart?.call(d);
-  }
-
-  void _handlePanUpdate(DragUpdateDetails d) {
-    if (widget.onPanUpdate != null) {
-      widget.onPanUpdate!(d);
-    } else {
-      _defaultPanUpdate(d);
-    }
-  }
-
-  void _handlePanEnd(DragEndDetails d) {
-    releaseGlobalDragging();
-    if (widget.onPanEnd != null) {
-      widget.onPanEnd!(d);
-    } else {
-      _defaultPanEnd(d);
-    }
-    // 拖拽期间 chrome 抓帧被门控拦截，松手后补抓一帧让滚动条带覆盖
-    // mini 条新位置（裁剪条随位置重裁，帧区域须同步跟上）
-    schedule();
-  }
-
-  void _handlePanCancel() {
-    releaseGlobalDragging();
-    widget.onPanCancel?.call();
-    schedule();
   }
 
   @override
@@ -839,307 +649,6 @@ class _MiniPlayerBarState extends ConsumerState<MiniPlayerBar>
     }
 
     return bar;
-  }
-
-  void _onChromeFrameChanged() {
-    if (!mounted) return;
-    _updateSnapBackdrop();
-  }
-
-  LiquidGlassQuality _readQuality() =>
-      ref.read(settingsProvider).valueOrNull?.liquidGlassQuality ??
-      LiquidGlassQuality.medium;
-
-  void _scheduleSnapCheck() {
-    if (_snapCheckScheduled) return;
-    _snapCheckScheduled = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _snapCheckScheduled = false;
-      if (!mounted) return;
-      _syncSnapGeometry();
-    });
-  }
-
-  /// 位置/尺寸/旋转/材质档位变化后按当前几何重裁快照条带，并安排 chrome
-  /// 补抓——滚动补帧区域由 mini 条当前位置决定，帧本身也须跟上
-  void _syncSnapGeometry() {
-    final ro = _glassMeasureKey.currentContext?.findRenderObject();
-    if (ro is! RenderBox || !ro.attached || !ro.hasSize || ro.size.isEmpty) {
-      return;
-    }
-    final global = ro.localToGlobal(Offset.zero) & ro.size;
-    if (global.isEmpty) return;
-    final sigma = xianyuBackdropBlurOf(_readQuality());
-    if (global == _snapGlobal && sigma == _snapSigma) return;
-    _updateSnapBackdrop();
-    // 隐式位移动画/拖动中几何逐帧变化：继续在每帧后复核直到稳定
-    _scheduleSnapCheck();
-    schedule();
-  }
-
-  void _dropSnapBackdrop() {
-    final old = _snapTex;
-    final hadSnap = old != null || !_snapRect.isEmpty;
-    _snapTex = null;
-    _snapRect = Rect.zero;
-    _snapDpr = 0;
-    if (hadSnap && mounted) setState(() {});
-    if (old != null) {
-      // 两帧延迟释放（口径同更新路径与 chrome 帧链：paint/raster 可能
-      // 仍持旧引用）
-      SchedulerBinding.instance.addPostFrameCallback((_) {
-        SchedulerBinding.instance.addPostFrameCallback((_) {
-          disposeImageSafe(old);
-        });
-      });
-    }
-  }
-
-  /// chrome 帧常驻 backdrop 裁剪条生产：从最新缓存帧裁出本面屏幕区域
-  /// （外扩模糊采样余量）预模糊成小图。调用沿 = 帧更新沿（帧侧 50ms 滚动
-  /// 节流/落定补抓/冷启动首抓）+ 本面位置/尺寸/档位变化沿。mini 条在 UI
-  /// 缩放子树外，屏幕矩形与帧区域同口径（外层逻辑坐标）
-  void _updateSnapBackdrop() {
-    final ro = _glassMeasureKey.currentContext?.findRenderObject();
-    if (ro is! RenderBox || !ro.attached || !ro.hasSize || ro.size.isEmpty) {
-      return;
-    }
-    final global = ro.localToGlobal(Offset.zero) & ro.size;
-    if (global.isEmpty) return;
-    // 本面 blur sigma 与 LiquidGlassSurface 同源（液态材质档位）；非 build
-    // 路径用 read，避免在监听/帧回调中 watch 依赖
-    final sigma = xianyuBackdropBlurOf(_readQuality());
-    final geomSame = global == _snapGlobal && sigma == _snapSigma;
-    _snapGlobal = global;
-    _snapSigma = sigma;
-    final frame = chromeGlassFrame.value;
-    final frameRegion = frame?.region;
-    if (frame == null ||
-        !imageAlive(frame.image) ||
-        (frameRegion != null && frameRegion.isEmpty)) {
-      // 帧失效（换页签清帧/尚未抓到）：旧条带是上一稳态内容，宁缺勿错，
-      // 清空走实时/兜底路径，待新帧到达再恢复
-      _dropSnapBackdrop();
-      return;
-    }
-    final frameBounds = frameRegion != null
-        ? frameRegion.intersect(Offset.zero & frame.logicalSize)
-        : Offset.zero & frame.logicalSize;
-    if (frameBounds.isEmpty) {
-      _dropSnapBackdrop();
-      return;
-    }
-    final frameOrigin = frameRegion?.topLeft ?? Offset.zero;
-    // 外扩余量：blur 在裁剪边缘向外读透明产生暗边——外扩带把伪影推出
-    // 玻璃矩形（shader 折射向内采样，玻璃矩形内读不到外扩带）
-    final pad = sigma * 2 + 12.0;
-    // 与帧有效范围求交（整屏帧边界 = logicalSize；区域帧 = frameRegion），
-    // 防止贴边 mini 条外扩带越出源图产生透明/暗边
-    final clipped = global.inflate(pad).intersect(frameBounds);
-    if (clipped.isEmpty || clipped.width < 4 || clipped.height < 4) {
-      _dropSnapBackdrop();
-      return;
-    }
-    final dpr = frame.dpr;
-    final w = (clipped.width * dpr).round();
-    final h = (clipped.height * dpr).round();
-    if (w <= 0 || h <= 0) return;
-    try {
-      final recorder = ui.PictureRecorder();
-      final canvas = Canvas(recorder);
-      canvas.drawImageRect(
-        frame.image,
-        Rect.fromLTWH(
-          (clipped.left - frameOrigin.dx) * dpr,
-          (clipped.top - frameOrigin.dy) * dpr,
-          clipped.width * dpr,
-          clipped.height * dpr,
-        ),
-        Rect.fromLTWH(0, 0, w.toDouble(), h.toDouble()),
-        Paint()
-          ..filterQuality = FilterQuality.medium
-          // 裁剪条为物理分辨率画布（无变换），sigma 须乘 dpr 才与 live
-          // 路径 BackdropFilterLayer 的逻辑 sigma 观感一致
-          ..imageFilter = ui.ImageFilter.blur(
-            sigmaX: sigma * dpr,
-            sigmaY: sigma * dpr,
-          ),
-      );
-      // Picture 用完即弃（toImageSync 产物已驻留 GPU，光栅不依赖录制
-      // 记录）：不 dispose 会在滚动 50ms 高频生产下堆积原生资源
-      final picture = recorder.endRecording();
-      final ui.Image img;
-      try {
-        img = picture.toImageSync(w, h);
-      } finally {
-        picture.dispose();
-      }
-      assert(() {
-        _dbgSnaps++;
-        if (_dbgSnaps <= 3 || _dbgSnaps % 30 == 0) {
-          AppLog.debug(
-            'glass-diag',
-            '[mini-bar-snap] strip#$_dbgSnaps clipped=$clipped dpr=$dpr '
-                'frame=${frame.image.width}x${frame.image.height} '
-                'frameRegion=${frame.region} global=$global sigma=$sigma',
-          );
-        }
-        return true;
-      }());
-      final old = _snapTex;
-      setState(() {
-        _snapTex = img;
-        _snapRect = clipped;
-        _snapDpr = dpr;
-      });
-      if (old != null) {
-        // 两帧延迟释放（口径同 chrome 帧链：paint 可能仍持旧引用）
-        SchedulerBinding.instance.addPostFrameCallback((_) {
-          SchedulerBinding.instance.addPostFrameCallback((_) {
-            disposeImageSafe(old);
-          });
-        });
-      }
-    } catch (_) {
-      // 同几何下生产失败保留旧条，无条时 surface 回退实时路径；
-      // 位置/档位已变时旧条已错位，必须清掉等下一帧
-      if (!geomSame) _dropSnapBackdrop();
-    }
-  }
-
-  Widget _liquidSurface(BuildContext context, Widget content) {
-    final quality = liquidGlassQualitySetting(ref);
-    return SizedBox(
-      key: _glassMeasureKey,
-      height: _barH,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          ValueListenableBuilder<bool>(
-            valueListenable: globalIsDragging,
-            builder: (context, dragging, _) => dragging
-                ? const Positioned(
-                    left: 2,
-                    top: 2,
-                    width: 1,
-                    height: 1,
-                    child: ColoredBox(color: Color(0x02000000)),
-                  )
-                : const SizedBox.shrink(),
-          ),
-          // 不画悬浮投影：黑影子直接垫在 shader backdrop 采样区背后，新
-          // 安卓真机（Impeller）把影子读进采样整条均匀发灰（比无投影的
-          // 液态顶栏/底栏都黑一点；拖到屏幕顶部依旧黑=影子随条走，位置
-          // 无关）；描边由 liquidGlassShell 的 rim 承担，与顶栏/底栏同源
-          liquidGlassShell(
-            context,
-            radius: 999,
-            child: LiveLiquidSurface(
-              radius: _barH / 2,
-              refract: xianyuRefractOf(quality),
-              chroma: xianyuChromaOf(quality),
-              blurSigma: xianyuBackdropBlurOf(quality),
-              // chrome 帧快照背板：本面嵌套 backdrop 实时采样本机静息读黑
-              // （见 _updateSnapBackdrop 注），走 shader uSnapOn 免疫路径；
-              // null（帧未就绪）时 shader 回退实时采样
-              snapshotImage: _snapTex,
-              snapshotOriginPx: Offset(
-                _snapRect.left * _snapDpr,
-                _snapRect.top * _snapDpr,
-              ),
-              snapshotExtentPx: Size(
-                _snapRect.width * _snapDpr,
-                _snapRect.height * _snapDpr,
-              ),
-              backgroundColor: themeTint(
-                ref,
-                'mini.bar',
-                xianyuSurfaceTint(context, ref, quality),
-              ),
-              specular: xianyuSpecularOf(quality),
-              edgeAmount: xianyuEdgeOf(quality),
-              saturation: xianyuSaturationOf(quality),
-              degraded: widget.degraded,
-              child: content,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _frostedSurface(
-    BuildContext context,
-    Widget content, {
-    bool lowPerf = false,
-    BlurBudget? budget,
-    bool forceSolid = false,
-  }) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final wallpaper = wallpaperGlassActive(ref);
-    // 壁纸模式同步顶栏材质：不实底，恒走组件色块
-    final solid =
-        !wallpaper &&
-        (forceSolid || glassShouldUseSolid(ref, lowPerf: lowPerf));
-    final bg = solid
-        ? (isDark ? const Color(0xE62A2A2E) : const Color(0xF0FFFFFF))
-        : (wallpaper
-              ? wallpaperGlassFill(context, ref)
-              : (isDark
-                    ? Colors.white.withValues(alpha: 0.10)
-                    : Colors.white.withValues(alpha: 0.52)));
-    final border = isDark
-        ? Colors.white.withValues(alpha: 0.12)
-        : Colors.white.withValues(alpha: 0.40);
-    // 壁纸模式同步顶栏材质：顶栏无主题槽位，组件色块不被主题覆盖
-    final fill = wallpaper
-        ? bg
-        : themeTint(
-            ref,
-            'mini.bar',
-            (budget == null || solid || wallpaper)
-                ? bg
-                : surfaceFillWithBudget(bg, budget),
-          );
-    final navFloating =
-        (ref.watch(
-              settingsProvider.select((s) => s.valueOrNull?.floatingNavBar),
-            ) ??
-            false) ||
-        (ref.watch(
-              settingsProvider.select((s) => s.valueOrNull?.floatingSearchBar),
-            ) ??
-            false);
-    final sigma = navFloating
-        ? frostedBlurSigma(ref)
-        : navSurfaceBlurSigma(ref);
-    final surface = Container(
-      height: _barH,
-      decoration: BoxDecoration(
-        color: fill,
-        borderRadius: BorderRadius.circular(999),
-        // 壁纸模式同步顶栏材质：顶栏无描边
-        border: wallpaper ? null : Border.all(color: border),
-        // 投影按材质区分（同主 mini）：毛玻璃/降级材质不画，防灰黑横带；
-        // 实底（玻璃全关）无 backdrop 采样，保留投影
-        boxShadow: solid ? navFloatShadows(context, ref) : const [],
-      ),
-      child: content,
-    );
-    if (solid) return surface;
-    // 静态帧方案：显隐/转场动画帧不重绘玻璃层，防 saveLayer 内重采样闪黑
-    // （同 glass_appbar 顶栏）
-    return RepaintBoundary(
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(999),
-        child: BackdropFilter(
-          filter: ui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
-          // 与顶栏/底栏共享一次 backdrop 回读（同 sigma、区域不重叠）
-          backdropGroupKey: navGlassKey,
-          child: surface,
-        ),
-      ),
-    );
   }
 }
 
