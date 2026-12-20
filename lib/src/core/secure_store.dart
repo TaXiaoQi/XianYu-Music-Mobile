@@ -10,6 +10,7 @@ import 'dart:convert';
 import 'package:encrypt/encrypt.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'dart:developer' as developer;
 
 class SecureStore {
   SecureStore._();
@@ -84,7 +85,9 @@ class SecureStore {
   static Future<void> delete(String key, {String? legacyPrefsKey}) async {
     try {
       await _storage.delete(key: key);
-    } catch (_) {}
+    } catch (e) {
+      developer.log('secure_store 忽略异常', name: 'secure_store', error: e);
+    }
     if (legacyPrefsKey != null) {
       try {
         final prefs = await SharedPreferences.getInstance();
@@ -125,8 +128,10 @@ Future<String?> unsealToken(String stored) async {
   try {
     final key = await _loadTokenAesKey();
     final encrypter = Encrypter(AES(key, mode: AESMode.cbc));
-    return encrypter
-        .decrypt(Encrypted.fromBase64(parts[1]), iv: IV.fromBase64(parts[0]));
+    return encrypter.decrypt(
+      Encrypted.fromBase64(parts[1]),
+      iv: IV.fromBase64(parts[0]),
+    );
   } catch (_) {
     return null;
   }

@@ -110,10 +110,12 @@ class _RecentPageState extends ConsumerState<RecentPage> with HidesShellChrome {
           playedAt: e.playedAt,
         ),
     ];
-    final out = await compute(
-      _filterSortRecent,
-      (rows, _query, _sort.index, _sortAsc),
-    );
+    final out = await compute(_filterSortRecent, (
+      rows,
+      _query,
+      _sort.index,
+      _sortAsc,
+    ));
     if (!mounted || gen != _req) return;
     setState(() {
       _result = [for (final i in out) entries[i]];
@@ -503,7 +505,9 @@ class _RecentListState extends ConsumerState<_RecentList> {
             child: ListView.builder(
               controller: _controller,
               padding: EdgeInsets.only(
-                  top: topExtent + sortPad, bottom: bottomPad),
+                top: topExtent + sortPad,
+                bottom: bottomPad,
+              ),
               itemExtent: rowExtent,
               scrollCacheExtent: ScrollCacheExtent.pixels(500),
               addAutomaticKeepAlives: false,
@@ -530,7 +534,9 @@ class _RecentListState extends ConsumerState<_RecentList> {
                         width: 36,
                         child: Center(
                           child: SongRowLeading(
-                              index: i, songPath: entry.songPath),
+                            index: i,
+                            songPath: entry.songPath,
+                          ),
                         ),
                       ),
                     ],
@@ -542,8 +548,10 @@ class _RecentListState extends ConsumerState<_RecentList> {
         else
           ListView.builder(
             controller: _controller,
-            padding:
-                EdgeInsets.only(top: topExtent + sortPad, bottom: bottomPad),
+            padding: EdgeInsets.only(
+              top: topExtent + sortPad,
+              bottom: bottomPad,
+            ),
             itemExtent: rowExtent,
             scrollCacheExtent: ScrollCacheExtent.pixels(500),
             addAutomaticKeepAlives: false,
@@ -568,7 +576,10 @@ class _RecentListState extends ConsumerState<_RecentList> {
                       bottom: 0,
                       width: 36,
                       child: Center(
-                        child: SongRowLeading(index: i, songPath: entry.songPath),
+                        child: SongRowLeading(
+                          index: i,
+                          songPath: entry.songPath,
+                        ),
                       ),
                     ),
                   ],
@@ -760,7 +771,9 @@ class _RecentTile extends ConsumerWidget {
             return parseCloudFileName(j['name'] as String).title;
           }
         }
-      } catch (_) {}
+      } catch (e) {
+        debugPrint('recent_page 忽略异常: $e');
+      }
       return p;
     }
     final name = p.split(RegExp(r'[\\/]')).last;
@@ -836,7 +849,9 @@ List<int> _filterSortRecent(
             : artistKeys[b].compareTo(artistKeys[a]);
         return c != 0
             ? c
-            : (asc ? titleKeys[a].compareTo(titleKeys[b]) : titleKeys[b].compareTo(titleKeys[a]));
+            : (asc
+                  ? titleKeys[a].compareTo(titleKeys[b])
+                  : titleKeys[b].compareTo(titleKeys[a]));
       case _RecentSort.time:
       case _RecentSort.none:
         // 默认新→旧（desc）；翻转后旧→新
@@ -845,12 +860,13 @@ List<int> _filterSortRecent(
             : B.playedAt.compareTo(A.playedAt);
         return c != 0
             ? c
-            : (asc ? titleKeys[a].compareTo(titleKeys[b]) : titleKeys[b].compareTo(titleKeys[a]));
+            : (asc
+                  ? titleKeys[a].compareTo(titleKeys[b])
+                  : titleKeys[b].compareTo(titleKeys[a]));
     }
   });
   return result;
 }
-
 
 /// 有方向语义的排序类型（默认排序 = 播放时间序，降序即新→旧）
 bool _recentSortDirectional(_RecentSort s) => true;

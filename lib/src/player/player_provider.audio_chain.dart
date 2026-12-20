@@ -4,9 +4,9 @@ extension PlayerNotifierAudioChain on PlayerNotifier {
   Future<void> _probeAndRebuild(String reason) async {
     if (_rebuildingPlayer) return;
     try {
-      await const MethodChannel('xianyu/diag')
-          .invokeMethod<Object>('ping')
-          .timeout(const Duration(seconds: 2));
+      await const MethodChannel(
+        'xianyu/diag',
+      ).invokeMethod<Object>('ping').timeout(const Duration(seconds: 2));
       return; // 主线程有响应，不重建
     } on TimeoutException {
       // 主线程无响应 → 楔死，走重建
@@ -22,16 +22,22 @@ extension PlayerNotifierAudioChain on PlayerNotifier {
     try {
       final old = _player;
       AppLog.warn('play', '[player-rebuild] 重建播放器通道 reason=$reason');
-      unawaited(old.dispose().catchError((_) {}).timeout(
-            const Duration(seconds: 3),
-            onTimeout: () {
-              AppLog.warn('play', '[player-rebuild] 旧实例 dispose 挂起，放弃等待');
-            },
-          ));
+      unawaited(
+        old
+            .dispose()
+            .catchError((_) {})
+            .timeout(
+              const Duration(seconds: 3),
+              onTimeout: () {
+                AppLog.warn('play', '[player-rebuild] 旧实例 dispose 挂起，放弃等待');
+              },
+            ),
+      );
       _player = _GatedAudioPlayer();
       _subscribePlayerStreams();
       try {
-        await _player.setVolume(_effectiveVolume())
+        await _player
+            .setVolume(_effectiveVolume())
             .timeout(const Duration(seconds: 2));
       } catch (e) {
         AppLog.warn('player', '重建后音量设置失败: $e');
@@ -51,7 +57,9 @@ extension PlayerNotifierAudioChain on PlayerNotifier {
     if (SafChannel.isSafPath(target)) {
       final tmp = await getTemporaryDirectory();
       target = await SafChannel.ensureLocalPlaybackCopy(
-          target, p.join(tmp.path, 'saf_playback'));
+        target,
+        p.join(tmp.path, 'saf_playback'),
+      );
     }
     if (enabled) {
       // 开：管线/独占在播无需动作；在线/远端曲目不即时接管（下一首生效），
@@ -61,8 +69,11 @@ extension PlayerNotifierAudioChain on PlayerNotifier {
         AppLog.info('play', '[dsp] 音效引擎已开启，当前在线曲目下一首生效');
         return;
       }
-      final ok =
-          await _tryStartDspPipeline(target, startAtSecs: pos, isPlaying: playing);
+      final ok = await _tryStartDspPipeline(
+        target,
+        startAtSecs: pos,
+        isPlaying: playing,
+      );
       if (ok) {
         try {
           await _player.stop();
@@ -105,19 +116,28 @@ extension PlayerNotifierAudioChain on PlayerNotifier {
 
   Future<void> _onExclusiveSettingChanged(bool enabled) async {
     final item = state.current;
-    if (item == null || item.isOnline || PlayerNotifier._isRemotePath(item.path)) return;
+    if (item == null ||
+        item.isOnline ||
+        PlayerNotifier._isRemotePath(item.path)) {
+      return;
+    }
     final pos = state.position;
     final playing = state.isPlaying;
     var target = item.path;
     if (SafChannel.isSafPath(target)) {
       final tmp = await getTemporaryDirectory();
       target = await SafChannel.ensureLocalPlaybackCopy(
-          target, p.join(tmp.path, 'saf_playback'));
+        target,
+        p.join(tmp.path, 'saf_playback'),
+      );
     }
     if (enabled) {
       if (state.usbExclusive) return;
-      final ok =
-          await _tryStartExclusive(target, startAtSecs: pos, isPlaying: playing);
+      final ok = await _tryStartExclusive(
+        target,
+        startAtSecs: pos,
+        isPlaying: playing,
+      );
       if (ok) {
         try {
           await _player.stop();
@@ -130,8 +150,11 @@ extension PlayerNotifierAudioChain on PlayerNotifier {
     } else {
       if (!state.usbExclusive) return;
       await _stopExclusive();
-      final ok =
-          await _tryStartDspPipeline(target, startAtSecs: pos, isPlaying: playing);
+      final ok = await _tryStartDspPipeline(
+        target,
+        startAtSecs: pos,
+        isPlaying: playing,
+      );
       if (ok) {
         try {
           await _player.stop();
@@ -167,25 +190,37 @@ extension PlayerNotifierAudioChain on PlayerNotifier {
   Future<void> _onOutputDeviceChanged() async {
     if (!state.usbExclusive && !state.dspActive) return;
     final item = state.current;
-    if (item == null || item.isOnline || PlayerNotifier._isRemotePath(item.path)) return;
+    if (item == null ||
+        item.isOnline ||
+        PlayerNotifier._isRemotePath(item.path)) {
+      return;
+    }
     final pos = state.position;
     final playing = state.isPlaying;
     var target = item.path;
     if (SafChannel.isSafPath(target)) {
       final tmp = await getTemporaryDirectory();
       target = await SafChannel.ensureLocalPlaybackCopy(
-          target, p.join(tmp.path, 'saf_playback'));
+        target,
+        p.join(tmp.path, 'saf_playback'),
+      );
     }
     final wantExclusive =
         _ref.read(settingsProvider).valueOrNull?.usbExclusiveOutput ?? false;
     await _stopExclusive();
     var ok = false;
     if (wantExclusive) {
-      ok = await _tryStartExclusive(target,
-          startAtSecs: pos, isPlaying: playing);
+      ok = await _tryStartExclusive(
+        target,
+        startAtSecs: pos,
+        isPlaying: playing,
+      );
     } else {
-      ok = await _tryStartDspPipeline(target,
-          startAtSecs: pos, isPlaying: playing);
+      ok = await _tryStartDspPipeline(
+        target,
+        startAtSecs: pos,
+        isPlaying: playing,
+      );
     }
     if (ok) {
       try {
@@ -317,9 +352,12 @@ extension PlayerNotifierAudioChain on PlayerNotifier {
             startTimeSecs: startAtSecs,
             isPlaying: isPlaying,
             volumeBalanceGain: bitPerfect ? 1.0 : _effectiveBalanceGain(),
-            equalizerSettingsJson:
-                bitPerfect ? '' : jsonEncode(sfx.toEqualizerRustJson()),
-            soundEffectSettingsJson: bitPerfect ? '' : jsonEncode(sfx.toRustJson()),
+            equalizerSettingsJson: bitPerfect
+                ? ''
+                : jsonEncode(sfx.toEqualizerRustJson()),
+            soundEffectSettingsJson: bitPerfect
+                ? ''
+                : jsonEncode(sfx.toRustJson()),
             bitPerfect: bitPerfect,
             dsdNativePassthrough: dsd,
             sharedMode: false,
@@ -328,8 +366,9 @@ extension PlayerNotifierAudioChain on PlayerNotifier {
             skipSilenceThresholdDb: settings?.skipSilenceThresholdDb ?? -45.0,
             skipSilenceKeepMs: settings?.skipSilenceKeepMs ?? 500,
           );
-          final fmt = await UsbExclusiveService.instance
-              .waitFormat(const Duration(seconds: 3));
+          final fmt = await UsbExclusiveService.instance.waitFormat(
+            const Duration(seconds: 3),
+          );
           if (fmt == null) {
             throw Exception('USB 输出格式未就绪（无 DAC / 解码失败）');
           }
@@ -342,17 +381,23 @@ extension PlayerNotifierAudioChain on PlayerNotifier {
             AppLog.warn('usb-dac', 'USB 设备丢失，走回退链: $reason');
             unawaited(_onExclusiveDisconnect());
           };
-          AppLog.info('usb-dac',
-              'USB 独占启动成功: 设备=$deviceName '
-              '${fmt.sampleRate}Hz/${fmt.channels}ch/${fmt.bytesPerSample * 8}bit'
-              '${bitPerfect ? ' (bit-perfect)' : ''}');
+          AppLog.info(
+            'usb-dac',
+            'USB 独占启动成功: 设备=$deviceName '
+                '${fmt.sampleRate}Hz/${fmt.channels}ch/${fmt.bytesPerSample * 8}bit'
+                '${bitPerfect ? ' (bit-perfect)' : ''}',
+          );
         } catch (e) {
           try {
             await UsbExclusiveService.instance.stopDevice();
-          } catch (_) {}
+          } catch (e) {
+            AppLog.debug('app', 'player_provider.audio_chain 忽略异常: $e');
+          }
           try {
             await stopUsbExclusivePlayback();
-          } catch (_) {}
+          } catch (e) {
+            AppLog.debug('app', 'player_provider.audio_chain 忽略异常: $e');
+          }
           rethrow;
         }
         state = state.copyWith(usbExclusive: true, isPlaying: isPlaying);
@@ -367,7 +412,9 @@ extension PlayerNotifierAudioChain on PlayerNotifier {
         startTimeSecs: startAtSecs,
         isPlaying: isPlaying,
         volumeBalanceGain: bitPerfect ? 1.0 : _effectiveBalanceGain(),
-        equalizerSettingsJson: bitPerfect ? '' : jsonEncode(sfx.toEqualizerRustJson()),
+        equalizerSettingsJson: bitPerfect
+            ? ''
+            : jsonEncode(sfx.toEqualizerRustJson()),
         soundEffectSettingsJson: bitPerfect ? '' : jsonEncode(sfx.toRustJson()),
         bitPerfect: bitPerfect,
         dsdNativePassthrough: dsd,
@@ -452,7 +499,11 @@ extension PlayerNotifierAudioChain on PlayerNotifier {
         skipSilenceThresholdDb: settings?.skipSilenceThresholdDb ?? -45.0,
         skipSilenceKeepMs: settings?.skipSilenceKeepMs ?? 500,
       );
-      state = state.copyWith(usbExclusive: false, dspActive: true, isPlaying: isPlaying);
+      state = state.copyWith(
+        usbExclusive: false,
+        dspActive: true,
+        isPlaying: isPlaying,
+      );
       _startExclusivePolling();
       _syncToSystemMediaSession();
       AppLog.info('play', '[dsp] 共享管线接管成功: $deviceName');
@@ -571,8 +622,7 @@ extension PlayerNotifierAudioChain on PlayerNotifier {
       // 注释），此时不能按曲终推进队列。seek 会主动刷新基准值不受影响。
       final prevPos = _exclusiveLastPos;
       _exclusiveLastPos = pos;
-      final plausiblePos =
-          prevPos < 0 || pos - prevPos < 30;
+      final plausiblePos = prevPos < 0 || pos - prevPos < 30;
       state = state.copyWith(position: pos);
       _syncToSystemMediaSession();
       _persistPositionDebounced();
@@ -621,14 +671,17 @@ extension PlayerNotifierAudioChain on PlayerNotifier {
         // 这是旧管线的过期退出事件，静默忽略，让新 _playAt 自己接管生命周期
         if (_pipelineEpoch != _playEpoch) return;
         final lastErr = (info['lastError'] as String?)?.trim() ?? '';
-        AppLog.warn('play',
-            '[dsp] 轮询发现 active=false pos=${pos.toStringAsFixed(1)} lastError=$lastErr');
+        AppLog.warn(
+          'play',
+          '[dsp] 轮询发现 active=false pos=${pos.toStringAsFixed(1)} lastError=$lastErr',
+        );
         if (dur > 0 && pos >= dur - 0.3 && plausiblePos) {
           await _onExclusiveTrackEnd();
         } else {
           // 跳变不合理时用 prevPos（污染前最后正常位置）续播
           await _onExclusiveDisconnect(
-              startAtSecs: plausiblePos ? null : prevPos);
+            startAtSecs: plausiblePos ? null : prevPos,
+          );
         }
         return;
       }
@@ -649,8 +702,7 @@ extension PlayerNotifierAudioChain on PlayerNotifier {
     final epoch = _playEpoch;
     final cur = state.current;
     statsReporter.flush(state);
-    AppLog.warn('play',
-        '[dsp] 管线提前退出(active=false) 自动重播回退 cur=${cur?.title}');
+    AppLog.warn('play', '[dsp] 管线提前退出(active=false) 自动重播回退 cur=${cur?.title}');
     if (cur != null) statsReporter.reportBehavior(cur, 'usb_disconnect', 0);
     await _stopExclusive();
     // 停旧管线的间隙来了新的 _playAt（升档重播/手动切歌）：本次回退已过期，
@@ -730,8 +782,7 @@ extension PlayerNotifierAudioChain on PlayerNotifier {
     _gaplessNextPath = item.path;
     try {
       setUsbExclusiveNext(path: item.path);
-      AppLog.info('play',
-          '[gapless] 预排下一首 index=$next path=$_gaplessNextPath');
+      AppLog.info('play', '[gapless] 预排下一首 index=$next path=$_gaplessNextPath');
     } catch (e) {
       _gaplessNextIndex = -1;
       _gaplessNextPath = null;
@@ -779,9 +830,11 @@ extension PlayerNotifierAudioChain on PlayerNotifier {
     _sfxSyncTimer = Timer(const Duration(milliseconds: 50), () async {
       try {
         await setUsbExclusiveEqualizer(
-            settingsJson: jsonEncode(s.toEqualizerRustJson()));
+          settingsJson: jsonEncode(s.toEqualizerRustJson()),
+        );
         await setUsbExclusiveSoundEffect(
-            settingsJson: jsonEncode(s.toRustJson()));
+          settingsJson: jsonEncode(s.toRustJson()),
+        );
       } catch (e) {
         AppLog.warn('player', '独占音效同步失败: $e');
       }
@@ -812,7 +865,8 @@ extension PlayerNotifierAudioChain on PlayerNotifier {
     if (state.usbExclusive || state.dspActive) {
       try {
         await setUsbExclusiveVolume(
-            volume: _ref.read(volumeProvider) * _mvSongGain);
+          volume: _ref.read(volumeProvider) * _mvSongGain,
+        );
       } catch (e) {
         AppLog.warn('player', 'MV 音量下发失败: $e');
       }
@@ -825,7 +879,8 @@ extension PlayerNotifierAudioChain on PlayerNotifier {
     if (state.usbExclusive || state.dspActive) {
       try {
         await setUsbExclusiveVolume(
-            volume: _ref.read(volumeProvider) * _mvSongGain);
+          volume: _ref.read(volumeProvider) * _mvSongGain,
+        );
       } catch (e) {
         AppLog.warn('player', 'MV 音量下发失败: $e');
       }
@@ -855,7 +910,9 @@ extension PlayerNotifierAudioChain on PlayerNotifier {
     if (path.startsWith('content://')) {
       final tmp = await getTemporaryDirectory();
       target = await SafChannel.ensureLocalPlaybackCopy(
-          path, p.join(tmp.path, 'saf_playback'));
+        path,
+        p.join(tmp.path, 'saf_playback'),
+      );
     }
     if (target.startsWith('content://')) {
       return _player.setUrl(target);

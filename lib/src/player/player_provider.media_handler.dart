@@ -1,6 +1,7 @@
 part of 'player_provider.dart';
 
-class XianYuAudioHandler extends as_pkg.BaseAudioHandler with as_pkg.SeekHandler {
+class XianYuAudioHandler extends as_pkg.BaseAudioHandler
+    with as_pkg.SeekHandler {
   PlayerNotifier? _notifier;
 
   void bindNotifier(PlayerNotifier? notifier) {
@@ -77,7 +78,9 @@ class XianYuAudioHandler extends as_pkg.BaseAudioHandler with as_pkg.SeekHandler
 
   Future<List<QueueItem>?> _resolveSongList(String mediaId, Ref ref) async {
     if (mediaId == _browseFavorites) {
-      return [for (final e in ref.read(favoritesProvider).entries) e.toQueueItem()];
+      return [
+        for (final e in ref.read(favoritesProvider).entries) e.toQueueItem(),
+      ];
     }
     if (mediaId == _browseRecent) {
       return [
@@ -88,7 +91,9 @@ class XianYuAudioHandler extends as_pkg.BaseAudioHandler with as_pkg.SeekHandler
     if (mediaId.startsWith(_browsePlaylistPrefix)) {
       final pid = mediaId.substring(_browsePlaylistPrefix.length);
       for (final p in ref.read(playlistManagerProvider).playlists) {
-        if (p.id == pid) return [for (final s in p.songs) importedSongToQueueItem(s)];
+        if (p.id == pid) {
+          return [for (final s in p.songs) importedSongToQueueItem(s)];
+        }
       }
       return null;
     }
@@ -96,8 +101,10 @@ class XianYuAudioHandler extends as_pkg.BaseAudioHandler with as_pkg.SeekHandler
   }
 
   @override
-  Future<List<as_pkg.MediaItem>> getChildren(String parentMediaId,
-      [Map<String, dynamic>? options]) async {
+  Future<List<as_pkg.MediaItem>> getChildren(
+    String parentMediaId, [
+    Map<String, dynamic>? options,
+  ]) async {
     final ref = _browseRef;
     if (ref == null) return const [];
     if (parentMediaId == 'root') {
@@ -227,26 +234,29 @@ class XianYuAudioHandler extends as_pkg.BaseAudioHandler with as_pkg.SeekHandler
   final CoverMaterializer _materializer = CoverMaterializer();
 
   as_pkg.MediaItem _buildMediaItem(
-      QueueItem item, double durationSecs, Uri? artUri) {
+    QueueItem item,
+    double durationSecs,
+    Uri? artUri,
+  ) {
     final lyricTitle =
         _bluetoothLyric != null && item.path == _bluetoothLyricPath
-            ? _bluetoothLyric
-            : null;
+        ? _bluetoothLyric
+        : null;
     final notifLyric = _notifLyric != null && item.path == _notifLyricPath
         ? _notifLyric
         : null;
     // iOS（darwin 侧 setMediaItem）只认 extras['artCacheFile'] 本地路径
     // 加载 MPMediaItemArtwork，file:// artUri 不生效——播控中心/锁屏封面
     // 必须随 extras 下发。Android 走 artUri file://，两条路互不影响
-    final artCacheFile =
-        artUri?.scheme == 'file' ? artUri!.toFilePath() : null;
+    final artCacheFile = artUri?.scheme == 'file' ? artUri!.toFilePath() : null;
     return as_pkg.MediaItem(
       id: item.path,
       album: item.album.isEmpty ? tr('弦予音乐') : item.album,
       title: lyricTitle ?? item.title,
       artist: item.artist.isEmpty ? tr('未知歌手') : item.artist,
-      duration:
-          durationSecs > 0 ? Duration(milliseconds: (durationSecs * 1000).round()) : null,
+      duration: durationSecs > 0
+          ? Duration(milliseconds: (durationSecs * 1000).round())
+          : null,
       artUri: artUri,
       // audio_service 序列化：字符串 extras 落 MediaMetadataCompat.putString，
       // 原生经 mediaMetadata.getString 直读
@@ -271,7 +281,10 @@ class XianYuAudioHandler extends as_pkg.BaseAudioHandler with as_pkg.SeekHandler
       as_pkg.PlaybackState(
         controls: [
           as_pkg.MediaControl.skipToPrevious,
-          if (isPlaying) as_pkg.MediaControl.pause else as_pkg.MediaControl.play,
+          if (isPlaying)
+            as_pkg.MediaControl.pause
+          else
+            as_pkg.MediaControl.play,
           as_pkg.MediaControl.skipToNext,
           as_pkg.MediaControl(
             androidIcon: isFavorite
@@ -279,7 +292,9 @@ class XianYuAudioHandler extends as_pkg.BaseAudioHandler with as_pkg.SeekHandler
                 : 'drawable/ic_notif_favorite',
             label: isFavorite ? tr('取消收藏') : tr('收藏'),
             action: as_pkg.MediaAction.custom,
-            customAction: const as_pkg.CustomMediaAction(name: 'toggleFavorite'),
+            customAction: const as_pkg.CustomMediaAction(
+              name: 'toggleFavorite',
+            ),
           ),
           as_pkg.MediaControl(
             androidIcon: _playModeIcon(playMode),
@@ -305,19 +320,22 @@ class XianYuAudioHandler extends as_pkg.BaseAudioHandler with as_pkg.SeekHandler
   }
 
   String _playModeIcon(int mode) => switch (mode) {
-        1 => 'drawable/ic_notif_mode_repeat_one',
-        2 => 'drawable/ic_notif_mode_shuffle',
-        _ => 'drawable/ic_notif_mode_repeat',
-      };
+    1 => 'drawable/ic_notif_mode_repeat_one',
+    2 => 'drawable/ic_notif_mode_shuffle',
+    _ => 'drawable/ic_notif_mode_repeat',
+  };
 
   String _playModeLabel(int mode) => switch (mode) {
-        1 => tr('单曲循环'),
-        2 => tr('随机播放'),
-        _ => tr('列表循环'),
-      };
+    1 => tr('单曲循环'),
+    2 => tr('随机播放'),
+    _ => tr('列表循环'),
+  };
 
   @override
-  Future<dynamic> customAction(String name, [Map<String, dynamic>? extras]) async {
+  Future<dynamic> customAction(
+    String name, [
+    Map<String, dynamic>? extras,
+  ]) async {
     switch (name) {
       case 'toggleFavorite':
         await _notifier?.toggleFavoriteFromSystem();
@@ -346,8 +364,7 @@ class XianYuAudioHandler extends as_pkg.BaseAudioHandler with as_pkg.SeekHandler
 
   @override
   Future<void> stop() =>
-      _notifier?.pauseFromSystem(origin: 'mediasession.stop') ??
-      Future.value();
+      _notifier?.pauseFromSystem(origin: 'mediasession.stop') ?? Future.value();
 
   @override
   Future<void> onTaskRemoved() async {
@@ -365,7 +382,9 @@ class XianYuAudioHandler extends as_pkg.BaseAudioHandler with as_pkg.SeekHandler
     }
     try {
       await super.stop();
-    } catch (_) {}
+    } catch (e) {
+      AppLog.debug('app', 'player_provider.media_handler 忽略异常: $e');
+    }
     exit(0);
   }
 }

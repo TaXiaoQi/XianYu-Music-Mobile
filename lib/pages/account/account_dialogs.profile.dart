@@ -26,8 +26,9 @@ class _ChangeNicknameDialogState extends State<ChangeNicknameDialog> {
   @override
   void initState() {
     super.initState();
-    _nicknameCtrl =
-        TextEditingController(text: widget.notifier.currentState.user?.nickname ?? '');
+    _nicknameCtrl = TextEditingController(
+      text: widget.notifier.currentState.user?.nickname ?? '',
+    );
   }
 
   @override
@@ -62,7 +63,7 @@ class _ChangeNicknameDialogState extends State<ChangeNicknameDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title:   Text(tr('修改昵称')),
+      title: Text(tr('修改昵称')),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -70,8 +71,9 @@ class _ChangeNicknameDialogState extends State<ChangeNicknameDialog> {
           Text(
             tr('昵称修改需管理员审核，审核通过后生效。'),
             style: TextStyle(
-                fontSize: 13,
-                color: Theme.of(context).colorScheme.onSurfaceVariant),
+              fontSize: 13,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
           ),
           const SizedBox(height: 16),
           TextField(
@@ -81,7 +83,8 @@ class _ChangeNicknameDialogState extends State<ChangeNicknameDialog> {
               labelText: tr('新昵称'),
               hintText: tr('请输入新昵称'),
               border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12)),
+                borderRadius: BorderRadius.circular(12),
+              ),
             ),
           ),
         ],
@@ -91,7 +94,7 @@ class _ChangeNicknameDialogState extends State<ChangeNicknameDialog> {
           pressScale: 0.92,
           child: TextButton(
             onPressed: _loading ? null : () => Navigator.pop(context, null),
-            child:   Text(tr('取消')),
+            child: Text(tr('取消')),
           ),
         ),
         PressableScale(
@@ -104,7 +107,7 @@ class _ChangeNicknameDialogState extends State<ChangeNicknameDialog> {
                     height: 18,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
-                :   Text(tr('提交申请')),
+                : Text(tr('提交申请')),
           ),
         ),
       ],
@@ -160,12 +163,14 @@ class _ChangeCiyuanxiDialogState extends State<ChangeCiyuanxiDialog> {
       final idErr = validateCiyuanxiId(id: target);
       coreChecked = true;
       if (idErr != null) {
-        _toast(idErr.contains('长度')
-            ? tr('弦予号需 6-20 位')
-            : tr('弦予号仅支持纯数字、纯字母或数字字母组合'));
+        _toast(
+          idErr.contains('长度') ? tr('弦予号需 6-20 位') : tr('弦予号仅支持纯数字、纯字母或数字字母组合'),
+        );
         return;
       }
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('account_dialogs.profile 忽略异常: $e');
+    }
     if (!coreChecked) {
       if (target.length < 6 || target.length > 20) {
         _toast(tr('弦予号需 6-20 位'));
@@ -206,7 +211,7 @@ class _ChangeCiyuanxiDialogState extends State<ChangeCiyuanxiDialog> {
     final user = widget.notifier.currentState.user;
     final oldId = user?.ciyuanxiId ?? user?.id ?? '';
     return AlertDialog(
-      title:   Text(tr('修改弦予号')),
+      title: Text(tr('修改弦予号')),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -214,8 +219,9 @@ class _ChangeCiyuanxiDialogState extends State<ChangeCiyuanxiDialog> {
           Text(
             tr('弦予号是登录账号的唯一标识（参考微信号），每月仅可修改一次，请谨慎设置。'),
             style: TextStyle(
-                fontSize: 13,
-                color: Theme.of(context).colorScheme.onSurfaceVariant),
+              fontSize: 13,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
           ),
           const SizedBox(height: 16),
           TextField(
@@ -224,7 +230,8 @@ class _ChangeCiyuanxiDialogState extends State<ChangeCiyuanxiDialog> {
             decoration: InputDecoration(
               labelText: tr('当前弦予号'),
               border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12)),
+                borderRadius: BorderRadius.circular(12),
+              ),
             ),
           ),
           const SizedBox(height: 12),
@@ -234,7 +241,8 @@ class _ChangeCiyuanxiDialogState extends State<ChangeCiyuanxiDialog> {
               labelText: tr('新弦予号'),
               hintText: tr('6-20 位，支持纯数字、纯字母或组合'),
               border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12)),
+                borderRadius: BorderRadius.circular(12),
+              ),
             ),
           ),
           const SizedBox(height: 12),
@@ -246,11 +254,14 @@ class _ChangeCiyuanxiDialogState extends State<ChangeCiyuanxiDialog> {
               labelText: tr('登录密码'),
               hintText: tr('请输入当前登录密码'),
               border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12)),
+                borderRadius: BorderRadius.circular(12),
+              ),
               suffixIcon: PressableScale(
                 pressScale: 0.88,
                 child: IconButton(
-                  icon: Icon(_obscure ? Icons.visibility : Icons.visibility_off),
+                  icon: Icon(
+                    _obscure ? Icons.visibility : Icons.visibility_off,
+                  ),
                   onPressed: () => setState(() => _obscure = !_obscure),
                 ),
               ),
@@ -263,7 +274,7 @@ class _ChangeCiyuanxiDialogState extends State<ChangeCiyuanxiDialog> {
           pressScale: 0.92,
           child: TextButton(
             onPressed: _loading ? null : () => Navigator.pop(context, false),
-            child:   Text(tr('取消')),
+            child: Text(tr('取消')),
           ),
         ),
         PressableScale(
@@ -276,7 +287,7 @@ class _ChangeCiyuanxiDialogState extends State<ChangeCiyuanxiDialog> {
                     height: 18,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
-                :   Text(tr('确认修改')),
+                : Text(tr('确认修改')),
           ),
         ),
       ],
@@ -345,9 +356,10 @@ class ProfileEditGateDialog extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 12),
-            Text(title,
-                style: const TextStyle(
-                    fontSize: 17, fontWeight: FontWeight.bold)),
+            Text(
+              title,
+              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+            ),
             const SizedBox(height: 8),
             Text(
               desc,
@@ -362,22 +374,29 @@ class ProfileEditGateDialog extends StatelessWidget {
               const SizedBox(height: 14),
               Container(
                 width: double.infinity,
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
                 decoration: BoxDecoration(
                   color: const Color(0xFFF59E0B).withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Row(
                   children: [
-                    Icon(Icons.info_outline,
-                        size: 15, color: const Color(0xFFB45309)),
+                    Icon(
+                      Icons.info_outline,
+                      size: 15,
+                      color: const Color(0xFFB45309),
+                    ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
                         note,
                         style: const TextStyle(
-                            fontSize: 12, color: Color(0xFFB45309)),
+                          fontSize: 12,
+                          color: Color(0xFFB45309),
+                        ),
                       ),
                     ),
                   ],
@@ -393,7 +412,7 @@ class ProfileEditGateDialog extends StatelessWidget {
                       pressScale: 0.92,
                       child: OutlinedButton(
                         onPressed: () => Navigator.pop(context, false),
-                        child:   Text(tr('取消')),
+                        child: Text(tr('取消')),
                       ),
                     ),
                   ),

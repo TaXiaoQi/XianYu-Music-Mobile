@@ -1,4 +1,3 @@
-
 import 'dart:convert';
 
 import '../core/application_logger.dart';
@@ -14,7 +13,8 @@ Future<ResolvedMediaUrl?> resolveQsUrl(
   final trackId = (songInfo['songmid'] ?? songInfo['id'] ?? '').toString();
   if (trackId.isEmpty) return null;
   try {
-    final raw = await rust.resolveQsPlay(trackId: trackId, quality: quality)
+    final raw = await rust
+        .resolveQsPlay(trackId: trackId, quality: quality)
         .timeout(const Duration(seconds: 10));
     final data = jsonDecode(raw) as Map<String, dynamic>;
     final url = data['url'] as String?;
@@ -22,7 +22,9 @@ Future<ResolvedMediaUrl?> resolveQsUrl(
     final h = data['headers'];
     final cek = data['cek'] as String?;
     AppLog.info(
-        'qs', '[qsResolve] track=$trackId q=${data['quality']} cek=${cek != null}');
+      'qs',
+      '[qsResolve] track=$trackId q=${data['quality']} cek=${cek != null}',
+    );
     return ResolvedMediaUrl(
       url: url,
       headers: h is Map ? h.cast<String, String>() : null,
@@ -74,7 +76,9 @@ String sanitizeMediaUrl(String raw) {
   // 桥异常回退 Dart 原实现。
   try {
     return rust.sanitizeMediaUrl(url: raw);
-  } catch (_) {}
+  } catch (e) {
+    AppLog.debug('app', 'media_url 忽略异常: $e');
+  }
   if (raw.isEmpty) return '';
   final httpsIdx = raw.indexOf('https://');
   final httpIdx = raw.indexOf('http://');
@@ -95,7 +99,10 @@ bool _hasHeader(Map<String, String> headers, String name) {
 }
 
 void _setHeaderIfMissing(
-    Map<String, String> headers, String name, String value) {
+  Map<String, String> headers,
+  String name,
+  String value,
+) {
   if (!_hasHeader(headers, name)) headers[name] = value;
 }
 
@@ -114,10 +121,14 @@ Map<String, String>? normalizeMediaRequestHeaders(
       final decoded = jsonDecode(resultJson);
       if (decoded == null) return null;
       if (decoded is Map) {
-        return decoded.map((k, v) => MapEntry(k.toString(), v?.toString() ?? ''));
+        return decoded.map(
+          (k, v) => MapEntry(k.toString(), v?.toString() ?? ''),
+        );
       }
     }
-  } catch (_) {}
+  } catch (e) {
+    AppLog.debug('app', 'media_url 忽略异常: $e');
+  }
   final cleaned = sanitizeMediaUrl(url);
   if (cleaned.isEmpty ||
       !RegExp(r'^https?://', caseSensitive: false).hasMatch(cleaned)) {
@@ -133,25 +144,30 @@ Map<String, String>? normalizeMediaRequestHeaders(
   if (uri != null) {
     final host = uri.host.toLowerCase();
     final path = uri.path.toLowerCase();
-    final isKugouLike = host.contains('kugou') ||
+    final isKugouLike =
+        host.contains('kugou') ||
         host.contains('kg.') ||
         host.contains('haitangw.cc') ||
         path.contains('/kgqq/') ||
         path.contains('/kugou/');
-    final isNeteaseLike = host.contains('music.126.net') ||
+    final isNeteaseLike =
+        host.contains('music.126.net') ||
         host.contains('music.163.com') ||
         host.contains('netease') ||
         path.contains('/netease/') ||
         path.contains('/wy/');
-    final isKuwoLike = host.contains('kuwo.cn') ||
+    final isKuwoLike =
+        host.contains('kuwo.cn') ||
         host.contains('kuwo.com') ||
         host.contains('kuwo') ||
         path.contains('/kuwo/') ||
         path.contains('/kw/');
-    final isJooxLike = host.contains('joox.com') ||
+    final isJooxLike =
+        host.contains('joox.com') ||
         host.contains('music.joox.com') ||
         path.contains('/joox/');
-    final isQishuiLike = host.contains('douyin.com') ||
+    final isQishuiLike =
+        host.contains('douyin.com') ||
         host.contains('pglstatp-toutiao.com') ||
         host.contains('pangolin-sdk-toutiao.com') ||
         host.contains('bytescm.com') ||
@@ -159,7 +175,8 @@ Map<String, String>? normalizeMediaRequestHeaders(
         host.contains('bytecdn.cn') ||
         host.contains('toutiao.com') ||
         path.contains('/qishui/');
-    final isBilibiliLike = host.contains('bilivideo.com') ||
+    final isBilibiliLike =
+        host.contains('bilivideo.com') ||
         host.contains('bilivideo.cn') ||
         host.contains('hdslb.com') ||
         host.contains('bilibili.com');
@@ -169,7 +186,11 @@ Map<String, String>? normalizeMediaRequestHeaders(
           ? '${uri.scheme}://${uri.host}/'
           : 'https://www.kugou.com/';
       _setHeaderIfMissing(headers, 'Referer', referer);
-      _setHeaderIfMissing(headers, 'Origin', referer.replaceAll(RegExp(r'/$'), ''));
+      _setHeaderIfMissing(
+        headers,
+        'Origin',
+        referer.replaceAll(RegExp(r'/$'), ''),
+      );
     } else if (isNeteaseLike) {
       _setHeaderIfMissing(headers, 'Referer', 'https://music.163.com/');
       _setHeaderIfMissing(headers, 'Origin', 'https://music.163.com');

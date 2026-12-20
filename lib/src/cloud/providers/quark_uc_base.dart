@@ -40,10 +40,10 @@ abstract class QuarkUcBase extends CloudProvider {
 
   /// 带凭据的通用请求头（登录态探测用）。
   Map<String, String> authHeaders(Map<String, String> cred) => {
-        'User-Agent': _ua,
-        'Referer': 'https://$webHost/',
-        'Cookie': cookieHeader(cred),
-      };
+    'User-Agent': _ua,
+    'Referer': 'https://$webHost/',
+    'Cookie': cookieHeader(cred),
+  };
 
   @override
   String get rootPath => '0';
@@ -78,15 +78,14 @@ abstract class QuarkUcBase extends CloudProvider {
 
   @override
   bool isWebviewFieldsLoginPage(Uri url) =>
-      url.host == casPageHost &&
-      url.path.startsWith('/cas/custom/login');
+      url.host == casPageHost && url.path.startsWith('/cas/custom/login');
 
   /// 账密表单字段（两家同款：手机号/邮箱 + 密码）。
   @override
   List<CloudLoginField> get loginFields => const [
-        CloudLoginField(key: 'account', label: '手机号 / 邮箱'),
-        CloudLoginField(key: 'password', label: '密码', obscure: true),
-      ];
+    CloudLoginField(key: 'account', label: '手机号 / 邮箱'),
+    CloudLoginField(key: 'password', label: '密码', obscure: true),
+  ];
 
   /// CAS 页执行脚本 v3（真机逆向结论：CAS SSR 页按钮 onclick 的验证
   /// 类型参数为空串，前端不做盾拦截；服务端风控要求图形验证码时报
@@ -353,12 +352,15 @@ abstract class QuarkUcBase extends CloudProvider {
       }
     }, 1000);
   } catch(e) {
-    try { window.XianYuLogin.postMessage('MSG:' + e); } catch(_){}
+    try { window.XianYuLogin.postMessage('MSG:' + e); } catch (e) {
+  AppLog.debug('app', 'quark_uc_base 忽略异常: $e');
+}
   }
 })();
-'''.replaceAll('__XY_ACC__', acc)
-   .replaceAll('__XY_PWD__', pwd)
-   .replaceAll('__XY_SMS__', sms ? 'true' : 'false');
+'''
+        .replaceAll('__XY_ACC__', acc)
+        .replaceAll('__XY_PWD__', pwd)
+        .replaceAll('__XY_SMS__', sms ? 'true' : 'false');
   }
 
   // 必须强制桌面 UA：移动 UA 下 pan.quark.cn / drive.uc.cn 一律
@@ -379,7 +381,9 @@ abstract class QuarkUcBase extends CloudProvider {
       buildAccountFromCookies(captured.cookies);
 
   /// 登录 Cookie → 账号（member 接口拿昵称/用户 id，防御式兜底指纹）。
-  Future<CloudAccount> buildAccountFromCookies(Map<String, String> cookies) async {
+  Future<CloudAccount> buildAccountFromCookies(
+    Map<String, String> cookies,
+  ) async {
     // 2026-10 Web 端凭据更名：__kps / __pus / __puus 任一在即有效
     // （旧 kps/sign 名已不存在）。
     if ((cookies['__kps'] ?? cookies['__pus'] ?? cookies['__puus'])?.isEmpty ??
@@ -404,10 +408,10 @@ abstract class QuarkUcBase extends CloudProvider {
     Future<void> probe(String url, Map<String, String> headers) async {
       final resp = await cloudGet(url, headers: headers);
       if (!resp.isOk) {
-        final body =
-            resp.body.length > 120 ? resp.body.substring(0, 120) : resp.body;
-        AppLog.debug('cloud',
-            '$displayName 昵称探测 status=${resp.status}: $body');
+        final body = resp.body.length > 120
+            ? resp.body.substring(0, 120)
+            : resp.body;
+        AppLog.debug('cloud', '$displayName 昵称探测 status=${resp.status}: $body');
         return;
       }
       // 200 但返回 SPA HTML（web 域对无环境头 API 路径的兜底）或
@@ -415,7 +419,8 @@ abstract class QuarkUcBase extends CloudProvider {
       // account/info 用 success 布尔 + code 字符串形态的响应壳。
       if (resp.body.trimLeft().startsWith('{')) {
         final code = resp.json['code'];
-        final ok = code == null ||
+        final ok =
+            code == null ||
             code == 0 ||
             code == '0' ||
             (code is String && int.tryParse(code) == 0) ||
@@ -483,8 +488,8 @@ abstract class QuarkUcBase extends CloudProvider {
     accountId = accountId.isNotEmpty
         ? accountId
         : (nickname != displayName
-            ? 'u_${md5Hex(nickname).substring(0, 12)}'
-            : md5Hex(cookieStr).substring(0, 12));
+              ? 'u_${md5Hex(nickname).substring(0, 12)}'
+              : md5Hex(cookieStr).substring(0, 12));
     return CloudAccount(
       provider: id,
       accountId: accountId,
@@ -497,16 +502,14 @@ abstract class QuarkUcBase extends CloudProvider {
   // ── 业务（rust 桥转发）─────────────────────────────────
 
   @override
-  Future<bool> validate(Map<String, String> cred) =>
-      rustValidate(id, cred);
+  Future<bool> validate(Map<String, String> cred) => rustValidate(id, cred);
 
   @override
   Future<CloudListResult> listDir(
     Map<String, String> cred,
     String path, {
     String? cursor,
-  }) =>
-      rustListDir(id, cred, path, cursor: cursor);
+  }) => rustListDir(id, cred, path, cursor: cursor);
 
   @override
   bool get supportsSearch => true;
@@ -516,8 +519,7 @@ abstract class QuarkUcBase extends CloudProvider {
     Map<String, String> cred,
     String keyword, {
     String? cursor,
-  }) =>
-      rustSearchFiles(id, cred, keyword, cursor: cursor);
+  }) => rustSearchFiles(id, cred, keyword, cursor: cursor);
 
   @override
   Future<CloudShareParse> parseShareLink(String url, String? pwd) =>
@@ -529,18 +531,17 @@ abstract class QuarkUcBase extends CloudProvider {
     Map<String, String>? cred,
     CloudShareParse share,
     CloudFile file,
-  ) =>
-      rustShareDirectLink(id, cred, share, file);
+  ) => rustShareDirectLink(id, cred, share, file);
 
   @override
   Future<List<CloudFile>> transferShareFiles(
     Map<String, String> cred,
     CloudShareParse share,
-  ) =>
-      rustTransferShare(id, cred, share);
+  ) => rustTransferShare(id, cred, share);
 
   @override
   Future<CloudDirectLink> getDirectLink(
-          Map<String, String> cred, CloudFile file) =>
-      rustDirectLink(id, cred, file);
+    Map<String, String> cred,
+    CloudFile file,
+  ) => rustDirectLink(id, cred, file);
 }

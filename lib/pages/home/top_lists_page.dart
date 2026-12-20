@@ -83,8 +83,9 @@ class _TopListsPageState extends ConsumerState<TopListsPage>
   Future<void> _detectSources() async {
     setState(() => _checking = true);
     final engine = await ref.read(pluginEngineProvider.future);
-    final sources =
-        sortPluginSources(ref.read(pluginManagerProvider).sources.where((s) => s.enabled).toList());
+    final sources = sortPluginSources(
+      ref.read(pluginManagerProvider).sources.where((s) => s.enabled).toList(),
+    );
     final catalog = PluginCatalogService(engine, sources);
     final supported = <_TopSource>[];
     for (final s in catalog.musicFreeSources) {
@@ -129,14 +130,20 @@ class _TopListsPageState extends ConsumerState<TopListsPage>
       return;
     }
     setState(() => _loadingIds.add(source.id));
-    AppLog.info('plugin',
-        '[TopLists] ${source.name} 开始加载 (lxKey=${source.lxKey ?? "-"})');
+    AppLog.info(
+      'plugin',
+      '[TopLists] ${source.name} 开始加载 (lxKey=${source.lxKey ?? "-"})',
+    );
     try {
       final engine = await ref.read(pluginEngineProvider.future);
-      final catalog = PluginCatalogService(engine,
-          ref.read(pluginManagerProvider).sources);
-      final boards =
-          await catalog.getTopLists(source.plugin, lxKey: source.lxKey);
+      final catalog = PluginCatalogService(
+        engine,
+        ref.read(pluginManagerProvider).sources,
+      );
+      final boards = await catalog.getTopLists(
+        source.plugin,
+        lxKey: source.lxKey,
+      );
       AppLog.info('plugin', '[TopLists] ${source.name} 返回 ${boards.length} 条');
       if (!mounted) return;
       setState(() {
@@ -158,14 +165,18 @@ class _TopListsPageState extends ConsumerState<TopListsPage>
   }
 
   Future<void> _enrichBoards(
-      _TopSource source, PluginCatalogService catalog,
-      List<MfSheetItem> boards) async {
+    _TopSource source,
+    PluginCatalogService catalog,
+    List<MfSheetItem> boards,
+  ) async {
     try {
       final enriched = await catalog.enrichTopListCovers(source.plugin, boards);
       if (identical(enriched, boards) || !mounted) return;
       if (_boardsCache[source.id] == null) return;
       setState(() => _boardsCache[source.id] = enriched);
-    } catch (_) {}
+    } catch (e) {
+      AppLog.debug('app', 'top_lists_page 忽略异常: $e');
+    }
   }
 
   void _retryBoards(_TopSource source) {
@@ -204,9 +215,13 @@ class _TopListsPageState extends ConsumerState<TopListsPage>
     final scheme = Theme.of(context).colorScheme;
     final statusBar = MediaQuery.paddingOf(context).top;
     final embedded = widget.embedded;
-    final floating = !embedded &&
-        (ref.watch(settingsProvider
-                .select((s) => s.valueOrNull?.floatingSearchBar ?? false)) ==
+    final floating =
+        !embedded &&
+        (ref.watch(
+              settingsProvider.select(
+                (s) => s.valueOrNull?.floatingSearchBar ?? false,
+              ),
+            ) ==
             true);
     final wallpaperGap = ref.watch(wallpaperActiveProvider) ? 8.0 : 0.0;
     final chromeBottom = _sources.isEmpty
@@ -221,8 +236,7 @@ class _TopListsPageState extends ConsumerState<TopListsPage>
               ],
             ),
           );
-    final contentTop =
-        floating ? statusBar + 8 + 48 + 10 + 40 + 6 : null;
+    final contentTop = floating ? statusBar + 8 + 48 + 10 + 40 + 6 : null;
 
     return Scaffold(
       backgroundColor: appScaffoldBackground(context, ref),
@@ -233,9 +247,10 @@ class _TopListsPageState extends ConsumerState<TopListsPage>
           else
             Padding(
               padding: EdgeInsets.only(
-                  top: embedded
-                      ? 0
-                      : GlassTopBar.height(context, bottom: chromeBottom)),
+                top: embedded
+                    ? 0
+                    : GlassTopBar.height(context, bottom: chromeBottom),
+              ),
               child: Column(
                 children: [
                   if (embedded && _sources.isNotEmpty)
@@ -362,7 +377,11 @@ class _TopListsPageState extends ConsumerState<TopListsPage>
       );
     }
     if (boards.isEmpty) {
-      return _empty(scheme, Icons.library_music_outlined, tr('该音源暂无榜单\n试试切换其他音源'));
+      return _empty(
+        scheme,
+        Icons.library_music_outlined,
+        tr('该音源暂无榜单\n试试切换其他音源'),
+      );
     }
     final isEmbedded = widget.embedded;
     // 滚动立即停掉入场动画（桌面端同款），避免滚动中段的卡片带着大延迟闪现
@@ -375,9 +394,7 @@ class _TopListsPageState extends ConsumerState<TopListsPage>
         builder: (context, cons) {
           // 竖屏固定 3 列（与桌面端断点同款节奏按行错峰）；
           // 横屏嵌入网格列数动态，按 maxCrossAxisExtent 92 估算
-          final cols = isEmbedded
-              ? (cons.maxWidth / 92).ceil().clamp(1, 8)
-              : 3;
+          final cols = isEmbedded ? (cons.maxWidth / 92).ceil().clamp(1, 8) : 3;
           return GridView.builder(
             padding: EdgeInsets.fromLTRB(
               14,
@@ -433,7 +450,9 @@ class _TopListsPageState extends ConsumerState<TopListsPage>
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                            fontSize: 11, color: scheme.onSurfaceVariant),
+                          fontSize: 11,
+                          color: scheme.onSurfaceVariant,
+                        ),
                       ),
                   ],
                 ),
@@ -447,29 +466,42 @@ class _TopListsPageState extends ConsumerState<TopListsPage>
   }
 
   void _openBoard(MfSheetItem b) {
-    context.push('/online-detail',
-        extra: OnlineDetailArgs(
-          type: OnlineDetailType.toplist,
-          pluginId: b.pluginId,
-          title: b.title,
-          subtitle: b.subtitle,
-          coverUrl: b.coverUrl,
-          raw: b.raw,
-        ));
+    context.push(
+      '/online-detail',
+      extra: OnlineDetailArgs(
+        type: OnlineDetailType.toplist,
+        pluginId: b.pluginId,
+        title: b.title,
+        subtitle: b.subtitle,
+        coverUrl: b.coverUrl,
+        raw: b.raw,
+      ),
+    );
   }
 
-  Widget _empty(ColorScheme scheme, IconData icon, String message,
-      {VoidCallback? onTap}) {
+  Widget _empty(
+    ColorScheme scheme,
+    IconData icon,
+    String message, {
+    VoidCallback? onTap,
+  }) {
     final child = Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, size: 52, color: scheme.onSurfaceVariant.withValues(alpha: 0.4)),
+        Icon(
+          icon,
+          size: 52,
+          color: scheme.onSurfaceVariant.withValues(alpha: 0.4),
+        ),
         const SizedBox(height: 12),
         Text(
           message,
           textAlign: TextAlign.center,
           style: TextStyle(
-              fontSize: 13, height: 1.6, color: scheme.onSurfaceVariant),
+            fontSize: 13,
+            height: 1.6,
+            color: scheme.onSurfaceVariant,
+          ),
         ),
       ],
     );

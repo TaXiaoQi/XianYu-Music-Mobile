@@ -208,6 +208,7 @@ class PlayerNotifier extends StateNotifier<PlaybackState>
   StreamSubscription<dynamic>? _interruptionSub;
   StreamSubscription<void>? _noisySub;
   VoidCallback? _iosPipelineSub;
+
   /// iOS 管线中断去重标志（Swift 通道与 audio_session 双路信号并存，
   /// 见 _init 里的 subscribeIosPipelineEvents 订阅）
   bool _iosPipelineInterrupted = false;
@@ -241,10 +242,12 @@ class PlayerNotifier extends StateNotifier<PlaybackState>
   DateTime _lastPosPersist = DateTime.fromMillisecondsSinceEpoch(0);
   int _skipDepth = 0;
   Timer? _stallTimer;
+
   /// 媒体会话签名（见 _syncToSystemMediaSession）：元数据未变化时短路下发
   String _mediaSessionSig = '';
   double _stallLastPos = -1;
   int _stallTicks = 0;
+
   /// 音源失败标记：键 → 失效时刻。临时性故障（熔断/鉴权/人机验证等，
   /// 插件层熔断秒级自愈）只记短 TTL，避免一次抖动把整源歌曲毒化 10 分钟
   final Map<String, DateTime> _failedOnlineSources = {};
@@ -367,16 +370,24 @@ class PlayerNotifier extends StateNotifier<PlaybackState>
       }
       _shuffleRemaining
         ..clear()
-        ..addAll(_shufflePaths(
-          paths.where((p) => p != currentPath && !_shuffleCyclePlayed.contains(p)).toList(),
-        ));
+        ..addAll(
+          _shufflePaths(
+            paths
+                .where(
+                  (p) => p != currentPath && !_shuffleCyclePlayed.contains(p),
+                )
+                .toList(),
+          ),
+        );
     } else {
       final newlyAdded = paths
-          .where((p) =>
-              !_shuffleKnownPaths.contains(p) &&
-              p != currentPath &&
-              !_shuffleCyclePlayed.contains(p) &&
-              !_shuffleRemaining.contains(p))
+          .where(
+            (p) =>
+                !_shuffleKnownPaths.contains(p) &&
+                p != currentPath &&
+                !_shuffleCyclePlayed.contains(p) &&
+                !_shuffleRemaining.contains(p),
+          )
           .toList();
       if (newlyAdded.isNotEmpty) {
         _shuffleRemaining
@@ -388,15 +399,12 @@ class PlayerNotifier extends StateNotifier<PlaybackState>
     _shuffleKnownPaths = paths;
 
     // 一轮播完（或全失效）：清已播集合重新洗一轮
-    if (_shuffleRemaining.isEmpty &&
-        paths.any((p) => p != currentPath)) {
+    if (_shuffleRemaining.isEmpty && paths.any((p) => p != currentPath)) {
       _shuffleCyclePlayed.clear();
       if (currentPath != null) _shuffleCyclePlayed.add(currentPath);
       _shuffleRemaining
         ..clear()
-        ..addAll(_shufflePaths(
-          paths.where((p) => p != currentPath).toList(),
-        ));
+        ..addAll(_shufflePaths(paths.where((p) => p != currentPath).toList()));
     }
   }
 
@@ -681,9 +689,7 @@ class PlayerNotifier extends StateNotifier<PlaybackState>
       },
     );
     _ref.listen(
-      settingsProvider.select(
-        (s) => s.valueOrNull?.dspEngineEnabled ?? true,
-      ),
+      settingsProvider.select((s) => s.valueOrNull?.dspEngineEnabled ?? true),
       (prev, next) {
         if (prev != next) _onDspEngineSettingChanged(next);
       },
@@ -1351,7 +1357,9 @@ class PlayerNotifier extends StateNotifier<PlaybackState>
     // Core 优先（music/match_norm::strong_norm，7202283）；桥异常回退 Dart 原实现
     try {
       return strongNorm(text: input);
-    } catch (_) {}
+    } catch (e) {
+      AppLog.debug('app', 'player_provider 忽略异常: $e');
+    }
     var s = input.toLowerCase();
     s = s.replaceAll(RegExp(r'[（(【\[][^）)】\]]*[）)】\]]'), '');
     s = s.replaceAll(RegExp(r"[\s'’`·・~～!！?？.。,，、]"), '');
@@ -1362,7 +1370,9 @@ class PlayerNotifier extends StateNotifier<PlaybackState>
     // Core 优先（music/match_norm::first_artist）
     try {
       return firstArtist(artist: artist);
-    } catch (_) {}
+    } catch (e) {
+      AppLog.debug('app', 'player_provider 忽略异常: $e');
+    }
     final parts = artist.split(RegExp(r'[/、,&]'));
     return parts.isEmpty ? '' : parts.first.trim();
   }
@@ -1451,7 +1461,9 @@ class PlayerNotifier extends StateNotifier<PlaybackState>
     // Core 优先（music/match_norm::loose_contains；空串语义更严：归一后为空 → false）
     try {
       return looseContains(a: a, b: b);
-    } catch (_) {}
+    } catch (e) {
+      AppLog.debug('app', 'player_provider 忽略异常: $e');
+    }
     String norm(String s) =>
         s.toLowerCase().replaceAll(RegExp(r'[\s\-_（）()【】\[\].、，,·/\\+&]'), '');
     final na = norm(a);
@@ -1941,13 +1953,16 @@ class PlayerNotifier extends StateNotifier<PlaybackState>
   // （fixture: failure_ledger_policy.json，test/core_fixture_sync_test.dart
   // 防漂移锁定）。
   static const Duration onlineSourceTemporaryFailureTtl = Duration(seconds: 30);
-  static const Duration onlineSourcePersistentFailureTtl = Duration(seconds: 600);
+  static const Duration onlineSourcePersistentFailureTtl = Duration(
+    seconds: 600,
+  );
 
   void _markOnlineSourceFailed(QueueItem item, {Object? error}) {
     final key = _onlineSourceKey(item);
     if (key == null) return;
     final temporary =
-        error != null && _temporarySourceFailurePattern.hasMatch(error.toString());
+        error != null &&
+        _temporarySourceFailurePattern.hasMatch(error.toString());
     _failedOnlineSources[key] = DateTime.now();
     if (temporary) {
       _failedOnlineSourcesTemporary.add(key);

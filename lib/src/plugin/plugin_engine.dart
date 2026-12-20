@@ -110,8 +110,16 @@ class PluginEngine {
     }
   }
 
-  final Map<String, ({String url, String type, Map<String, String>? headers, DateTime expiresAt})>
-      _lxUrlCache = {};
+  final Map<
+    String,
+    ({
+      String url,
+      String type,
+      Map<String, String>? headers,
+      DateTime expiresAt,
+    })
+  >
+  _lxUrlCache = {};
 
   final Map<String, Future<Map<String, dynamic>?>> _lxUrlInflight = {};
 
@@ -143,11 +151,15 @@ class PluginEngine {
   bool isLxPluginScript(String script) {
     final trimmed = script.trim();
 
-    final hasMusicFreeExport = RegExp(r'\bmodule\.exports\s*[.=]').hasMatch(trimmed) ||
+    final hasMusicFreeExport =
+        RegExp(r'\bmodule\.exports\s*[.=]').hasMatch(trimmed) ||
         RegExp(r'\bexports\s*\.\s*default\s*=').hasMatch(trimmed);
-    final hasMusicFreePlatform = RegExp(r"""\bplatform\s*[=:]\s*['"]""").hasMatch(trimmed);
-    final hasMusicFreeSearch = RegExp(r"""\bsearch\s*[=:]\s*function|\.search\s*=\s*(async\s+)?\(""")
-        .hasMatch(trimmed);
+    final hasMusicFreePlatform = RegExp(
+      r"""\bplatform\s*[=:]\s*['"]""",
+    ).hasMatch(trimmed);
+    final hasMusicFreeSearch = RegExp(
+      r"""\bsearch\s*[=:]\s*function|\.search\s*=\s*(async\s+)?\(""",
+    ).hasMatch(trimmed);
 
     if (hasMusicFreeExport || (hasMusicFreePlatform && hasMusicFreeSearch)) {
       return false;
@@ -156,26 +168,33 @@ class PluginEngine {
     if (_lxPatterns.isNotEmpty) {
       for (final r in _lxPatterns) {
         if (!RegExp(r.pattern).hasMatch(trimmed)) continue;
-        if (r.require != null && !RegExp(r.require!).hasMatch(trimmed)) continue;
+        if (r.require != null && !RegExp(r.require!).hasMatch(trimmed)) {
+          continue;
+        }
         return true;
       }
       return false;
     }
     if (RegExp(r'\blx\s*\.\s*(on|send)\s*\(').hasMatch(trimmed)) return true;
     if (RegExp(r'EVENT_NAMES\s*\.\s*request').hasMatch(trimmed)) return true;
-    if (RegExp(r"""globalThis\s*\[\s*['"]lx['"]\s*]""").hasMatch(trimmed)) return true;
+    if (RegExp(r"""globalThis\s*\[\s*['"]lx['"]\s*]""").hasMatch(trimmed)) {
+      return true;
+    }
     if (RegExp(r'globalThis\s*\.\s*lx\b').hasMatch(trimmed)) return true;
-    if (RegExp(r'globalThis').hasMatch(trimmed) && RegExp(r'\bEVENT_NAMES\b').hasMatch(trimmed)) {
+    if (RegExp(r'globalThis').hasMatch(trimmed) &&
+        RegExp(r'\bEVENT_NAMES\b').hasMatch(trimmed)) {
       return true;
     }
     if (RegExp(r'SERVER_SCRIPT_CONFIG').hasMatch(trimmed)) return true;
-    if (RegExp(r'\\u0053\\u0043\\u0052\\u0049\\u0050\\u0054\\u005f\\u004d\\u0044\\u0035')
-        .hasMatch(trimmed)) {
+    if (RegExp(
+      r'\\u0053\\u0043\\u0052\\u0049\\u0050\\u0054\\u005f\\u004d\\u0044\\u0035',
+    ).hasMatch(trimmed)) {
       return true;
     }
     if (RegExp(r'\\u006c\\u0078').hasMatch(trimmed) &&
-        RegExp(r'\\u0067\\u006c\\u006f\\u0062\\u0061\\u006c\\u0054\\u0068\\u0069\\u0073')
-            .hasMatch(trimmed)) {
+        RegExp(
+          r'\\u0067\\u006c\\u006f\\u0062\\u0061\\u006c\\u0054\\u0068\\u0069\\u0073',
+        ).hasMatch(trimmed)) {
       return true;
     }
     // 新一代 VM 加壳混淆插件（如 ikun 等加密音源）：脚本体被 VM 字节码
@@ -196,8 +215,7 @@ class PluginEngine {
   /// 的正则字符串被拿来全等比较，都会把 baka v2 误判成 musicfree（#QQ音乐[T]
   /// 显示成 MF）。
   bool isBakaV2PluginScript(String script) {
-    final markerRe =
-        _bakaV2MarkerRe ?? RegExp(r'^//\s*@baka-provider\s+2');
+    final markerRe = _bakaV2MarkerRe ?? RegExp(r'^//\s*@baka-provider\s+2');
     final body = script.trim();
     final nl = body.indexOf('\n');
     final first = (nl < 0 ? body : body.substring(0, nl)).trim();
@@ -233,12 +251,14 @@ class PluginEngine {
       throw PluginEngineException(tr('插件内容为空'));
     }
 
-    final result = EngineLoadResult.fromJsonString(await frb.pluginEngineLoadLx(
-      dataDir: dataDir,
-      pluginId: pluginId,
-      script: script,
-      scriptInfoJson: jsonEncode(scriptInfo ?? {}),
-    ));
+    final result = EngineLoadResult.fromJsonString(
+      await frb.pluginEngineLoadLx(
+        dataDir: dataDir,
+        pluginId: pluginId,
+        script: script,
+        scriptInfoJson: jsonEncode(scriptInfo ?? {}),
+      ),
+    );
     _emitLogs(result.logs);
     _emitLxUpdateAlerts(result.lxUpdateAlerts);
     if (!result.ok) {
@@ -264,12 +284,13 @@ class PluginEngine {
     }
 
     final result = EngineLoadResult.fromJsonString(
-        await frb.pluginEngineLoadMusicfree(
-      dataDir: dataDir,
-      pluginId: pluginId,
-      script: script,
-      userVarsJson: jsonEncode(userVars ?? {}),
-    ));
+      await frb.pluginEngineLoadMusicfree(
+        dataDir: dataDir,
+        pluginId: pluginId,
+        script: script,
+        userVarsJson: jsonEncode(userVars ?? {}),
+      ),
+    );
     _emitLogs(result.logs);
     _emitLxUpdateAlerts(result.lxUpdateAlerts);
     if (!result.ok) {
@@ -291,24 +312,28 @@ class PluginEngine {
     final sandboxId = _resolveId(pluginId);
     if (!_ready.contains(sandboxId)) {
       throw PluginEngineException(
-          tr('插件实例不存在: {pluginId}', {'pluginId': pluginId}));
+        tr('插件实例不存在: {pluginId}', {'pluginId': pluginId}),
+      );
     }
     if (method == 'request' && isAuthBanned(sandboxId)) {
       final until = _authBannedUntil[sandboxId];
       throw PluginEngineException(
-          tr('音源鉴权失效已临时熔断（{wait}后自动重试）: {pluginId}', {
-            'wait': until == null ? '稍后' : _banWaitLabel(until),
-            'pluginId': sandboxId,
-          }));
+        tr('音源鉴权失效已临时熔断（{wait}后自动重试）: {pluginId}', {
+          'wait': until == null ? '稍后' : _banWaitLabel(until),
+          'pluginId': sandboxId,
+        }),
+      );
     }
-    final result = EngineCallResult.fromJsonString(await frb.pluginEngineCall(
-      dataDir: dataDir,
-      pluginId: sandboxId,
-      method: method,
-      argsJson: jsonEncode(_toCloneableArgs(args)),
-      userVarsJson: userVars == null ? null : jsonEncode(userVars),
-      timeoutMs: BigInt.from(timeoutMs),
-    ));
+    final result = EngineCallResult.fromJsonString(
+      await frb.pluginEngineCall(
+        dataDir: dataDir,
+        pluginId: sandboxId,
+        method: method,
+        argsJson: jsonEncode(_toCloneableArgs(args)),
+        userVarsJson: userVars == null ? null : jsonEncode(userVars),
+        timeoutMs: BigInt.from(timeoutMs),
+      ),
+    );
     _emitLogs(result.logs);
     _emitLxUpdateAlerts(result.lxUpdateAlerts);
     if (!result.ok) {
@@ -348,15 +373,21 @@ class PluginEngine {
       }
       final isLx = source.format == PluginFormat.lx;
       final info = isLx
-          ? await loadLx(source.id, script, scriptInfo: parseLxScriptInfo(script))
+          ? await loadLx(
+              source.id,
+              script,
+              scriptInfo: parseLxScriptInfo(script),
+            )
           : await loadMusicFree(
               source.id,
               script,
               userVars: await userVarsProvider?.call(source.id),
             );
       if (info != null) {
-        AppLog.info('plugin',
-            '${source.name}(${source.id}) 加载成功 (${source.format.value})');
+        AppLog.info(
+          'plugin',
+          '${source.name}(${source.id}) 加载成功 (${source.format.value})',
+        );
       }
       if (info != null && info['id'] != null && info['id'] != source.id) {
         final newId = info['id'].toString();
@@ -421,8 +452,7 @@ class PluginEngine {
     if (!source.enabled) return null;
     final info = await ensureLoaded(source);
     if (info == null) {
-      AppLog.warn('plugin',
-          '[lxRequest] ${source.name}/$action 跳过：插件未加载或未启用');
+      AppLog.warn('plugin', '[lxRequest] ${source.name}/$action 跳过：插件未加载或未启用');
       return null;
     }
     final platformKey = (data['source'] ?? '').toString();
@@ -434,32 +464,31 @@ class PluginEngine {
     if (action == 'musicUrl' &&
         (_pluginIsDeterministicBanned(source.id) ||
             _pluginIsCapabilityBanned(source.id, platformKey, qualityKey))) {
-      AppLog.debug('plugin',
-          '[lxRequest] ${source.name}/$action 短路：失败冷却中 ($platformKey/$qualityKey)');
+      AppLog.debug(
+        'plugin',
+        '[lxRequest] ${source.name}/$action 短路：失败冷却中 ($platformKey/$qualityKey)',
+      );
       return null;
     }
 
     try {
-      final response = await call(
-        source.id,
-        'request',
-        [
-          {
-            'source': data['source'],
-            'action': action,
-            'info': {
-              'type': data['type'],
-              'quality': data['type'],
-              'musicInfo': data['musicInfo'],
-            },
-          }
-        ],
-        timeoutMs: timeoutMs,
-      );
+      final response = await call(source.id, 'request', [
+        {
+          'source': data['source'],
+          'action': action,
+          'info': {
+            'type': data['type'],
+            'quality': data['type'],
+            'musicInfo': data['musicInfo'],
+          },
+        },
+      ], timeoutMs: timeoutMs);
       // 请求成功说明插件实例存活且链路可用：解除插件级确定性失败冷却
       _pluginClearDeterministicBan(source.id);
-      AppLog.debug('plugin',
-          '[lxRequest] ${source.name}/$action source=${data['source']} type=${data['type']} 完成');
+      AppLog.debug(
+        'plugin',
+        '[lxRequest] ${source.name}/$action source=${data['source']} type=${data['type']} 完成',
+      );
       return response;
     } catch (e) {
       final msg = e is PluginEngineException ? e.message : e.toString();
@@ -470,8 +499,10 @@ class PluginEngine {
         _pluginMarkCapabilityFailure(source.id, platformKey, qualityKey, msg);
       }
       if (action == 'lyric' &&
-          RegExp(r'action\s+not\s+support|not\s+support', caseSensitive: false)
-              .hasMatch(msg)) {
+          RegExp(
+            r'action\s+not\s+support|not\s+support',
+            caseSensitive: false,
+          ).hasMatch(msg)) {
         return null;
       }
       if (action == 'musicUrl' && isSongLevelError(msg)) {
@@ -498,14 +529,12 @@ class PluginEngine {
     String preferred,
     String fallback,
     Set<String> declaredKeys,
-  ) =>
-      _pluginMusicFreeQualityCandidates(preferred, fallback, declaredKeys);
+  ) => _pluginMusicFreeQualityCandidates(preferred, fallback, declaredKeys);
   static Future<List<String>> _musicFreeNativeCandidates(
     String preferred,
     String fallback,
     Set<String> declaredKeys,
-  ) =>
-      _pluginMusicFreeNativeCandidates(preferred, fallback, declaredKeys);
+  ) => _pluginMusicFreeNativeCandidates(preferred, fallback, declaredKeys);
 
   /// mf 协议歌曲条目归一化：rawData 展开、platform/title/artist/id 补齐。
   /// mf 与 baka 两条 arm 共用的宿主设施（本方法不含任何 baka 分支）。
@@ -548,7 +577,8 @@ class PluginEngine {
     // 误导性的「插件实例不存在」，这里快速失败并给出真实原因
     if (loaded == null) {
       throw PluginEngineException(
-          tr('插件未启用或加载失败: {name}', {'name': source.name}));
+        tr('插件未启用或加载失败: {name}', {'name': source.name}),
+      );
     }
     final meta = metadataOf(source.id);
     final declaredRaw = meta?['supportedQualities'];
@@ -562,11 +592,19 @@ class PluginEngine {
 
     final musicItem = prepareMusicItem(source, songInfo);
 
-    final tryQs = _musicFreeQualityCandidates(preferred, fallback, declaredKeys);
+    final tryQs = _musicFreeQualityCandidates(
+      preferred,
+      fallback,
+      declaredKeys,
+    );
     var unsupportedQuality = false;
     for (final q in tryQs) {
       try {
-        final response = await _callGetMediaSourceWithRetry(source.id, musicItem, q);
+        final response = await _callGetMediaSourceWithRetry(
+          source.id,
+          musicItem,
+          q,
+        );
         final url = extractMfPlayableUrl(response, requestedKey: q);
         if (url != null) return url;
       } catch (e) {
@@ -578,16 +616,25 @@ class PluginEngine {
 
     if (unsupportedQuality) {
       final tried = tryQs.toSet();
-      for (final q in await _musicFreeNativeCandidates(preferred, fallback, declaredKeys)) {
+      for (final q in await _musicFreeNativeCandidates(
+        preferred,
+        fallback,
+        declaredKeys,
+      )) {
         if (tried.contains(q)) continue;
         try {
-          final response =
-              await _callGetMediaSourceWithRetry(source.id, musicItem, q);
+          final response = await _callGetMediaSourceWithRetry(
+            source.id,
+            musicItem,
+            q,
+          );
           final url = extractMfPlayableUrl(response, requestedKey: q);
           if (url != null) return url;
         } catch (e) {
-          AppLog.debug('plugin',
-              '[getMusicFreeUrl] ${source.name} 备选音质 $q 失败: $e');
+          AppLog.debug(
+            'plugin',
+            '[getMusicFreeUrl] ${source.name} 备选音质 $q 失败: $e',
+          );
         }
       }
     }
@@ -595,7 +642,10 @@ class PluginEngine {
   }
 
   Future<dynamic> _callGetMediaSourceWithRetry(
-      String pluginId, Map<String, dynamic> musicItem, String q) async {
+    String pluginId,
+    Map<String, dynamic> musicItem,
+    String q,
+  ) async {
     try {
       return await call(pluginId, 'getMediaSource', [musicItem, q]);
     } catch (e) {
@@ -614,8 +664,9 @@ class PluginEngine {
   }) {
     if (response == null) return null;
     bool notQqTrial(String url) => !isQqTrialMediaUrl(url);
-    final requestedNorm =
-        requestedKey == null ? null : _normalizeQualityKey(requestedKey);
+    final requestedNorm = requestedKey == null
+        ? null
+        : _normalizeQualityKey(requestedKey);
     if (response is String) {
       return response.isNotEmpty &&
               response.length <= 2048 &&
@@ -633,8 +684,7 @@ class PluginEngine {
           RegExp(r'^https?:').hasMatch(url) &&
           notQqTrial(url)) {
         String? reported;
-        final qField =
-            obj['quality'] ?? obj['type'] ?? obj['actualQuality'];
+        final qField = obj['quality'] ?? obj['type'] ?? obj['actualQuality'];
         if (qField is String && qField.isNotEmpty) {
           reported = _normalizeQualityKey(qField);
         }
@@ -684,28 +734,35 @@ class PluginEngine {
         url.isEmpty ||
         url.length > 2048 ||
         !RegExp(r'^https?:').hasMatch(url)) {
-      AppLog.error('plugin',
-          '[musicUrl] ${source.name}/$sourceKey $quality 返回非法直链');
+      AppLog.error(
+        'plugin',
+        '[musicUrl] ${source.name}/$sourceKey $quality 返回非法直链',
+      );
       throw PluginEngineException('Invalid musicUrl response');
     }
-    AppLog.info('plugin',
-        '[musicUrl] ${source.name}/$sourceKey $quality -> ${type == quality ? type : '$type(declared $quality)'}');
-    return {
-      'type': type,
-      'url': url,
-      'headers': ?headers,
-    };
+    AppLog.info(
+      'plugin',
+      '[musicUrl] ${source.name}/$sourceKey $quality -> ${type == quality ? type : '$type(declared $quality)'}',
+    );
+    return {'type': type, 'url': url, 'headers': ?headers};
   }
 
   // ==================== LX 直链解析编排 ====================
 
-  Future<String> _lxCacheSongId(Map<String, dynamic> songInfo, String quality) async {
+  Future<String> _lxCacheSongId(
+    Map<String, dynamic> songInfo,
+    String quality,
+  ) async {
     // core 单点（plugins::resolve_plan，三端同口径）；native 不可用时回退
     // Dart 内置实现（测试环境）
     try {
       return await frb.pluginLxCacheSongId(
-          songInfoJson: jsonEncode(songInfo), quality: quality);
-    } catch (_) {}
+        songInfoJson: jsonEncode(songInfo),
+        quality: quality,
+      );
+    } catch (e) {
+      AppLog.debug('app', 'plugin_engine 忽略异常: $e');
+    }
     final songmid = songInfo['songmid']?.toString() ?? '';
     switch (songInfo['source']?.toString() ?? '') {
       case 'kg':
@@ -733,20 +790,28 @@ class PluginEngine {
   }
 
   Future<Map<String, dynamic>> _kgQualityHashSongInfo(
-      Map<String, dynamic> songInfo, String quality) async {
+    Map<String, dynamic> songInfo,
+    String quality,
+  ) async {
     // core 单点（plugins::resolve_plan）；native 不可用回退 Dart 内置
     try {
       final out = await frb.pluginKgQualityHashSongInfo(
-          songInfoJson: jsonEncode(songInfo), quality: quality);
+        songInfoJson: jsonEncode(songInfo),
+        quality: quality,
+      );
       final decoded = jsonDecode(out);
       if (decoded is Map<String, dynamic>) return decoded;
-    } catch (_) {}
+    } catch (e) {
+      AppLog.debug('app', 'plugin_engine 忽略异常: $e');
+    }
     return _kgQualityHashSongInfoDart(songInfo, quality);
   }
 
   /// Dart 内置兜底实现（core native 不可用时使用）
   Map<String, dynamic> _kgQualityHashSongInfoDart(
-      Map<String, dynamic> songInfo, String quality) {
+    Map<String, dynamic> songInfo,
+    String quality,
+  ) {
     String selected = '';
     final types = songInfo['_types'];
     if (types is Map) {
@@ -775,7 +840,9 @@ class PluginEngine {
         case 'atmos_plus':
         case 'atmos_pro':
           selected = _kgHashField(songInfo, 'ResFileHash');
-          if (selected.isEmpty) selected = _kgHashField(songInfo, 'origin_hash');
+          if (selected.isEmpty) {
+            selected = _kgHashField(songInfo, 'origin_hash');
+          }
           if (selected.isEmpty) selected = _kgHashField(songInfo, 'sqhash');
           if (selected.isEmpty) selected = _kgHashField(songInfo, 'SQFileHash');
           break;
@@ -826,7 +893,11 @@ class PluginEngine {
     final cached = _lxUrlCache[cacheKey];
     if (cached != null) {
       if (cached.expiresAt.isAfter(DateTime.now())) {
-        return {'type': cached.type, 'url': cached.url, 'headers': cached.headers};
+        return {
+          'type': cached.type,
+          'url': cached.url,
+          'headers': cached.headers,
+        };
       }
       _lxUrlCache.remove(cacheKey);
     }
@@ -834,7 +905,12 @@ class PluginEngine {
     final inflight = _lxUrlInflight[cacheKey];
     if (inflight != null) return inflight;
 
-    final task = _resolveLxUrlInner(effectiveSongInfo, source, quality, cacheKey);
+    final task = _resolveLxUrlInner(
+      effectiveSongInfo,
+      source,
+      quality,
+      cacheKey,
+    );
     _lxUrlInflight[cacheKey] = task;
     try {
       return await task;
@@ -864,15 +940,19 @@ class PluginEngine {
     List<PluginSource> candidates;
     try {
       final planJson = await frb.pluginPlanMusicUrlResolve(
-        pluginsJson: jsonEncode(lxPlugins
-            .map((p) => {
+        pluginsJson: jsonEncode(
+          lxPlugins
+              .map(
+                (p) => {
                   'id': p.id,
                   'name': p.name,
                   'format': p.format.name,
                   'enabled': p.enabled,
                   'sources': p.sources,
-                })
-            .toList()),
+                },
+              )
+              .toList(),
+        ),
         source: source,
       );
       final ids = (jsonDecode(planJson) as List)
@@ -889,8 +969,7 @@ class PluginEngine {
     }
     if (candidates.isEmpty) {
       // native 不可用 / 计划为空：回退 Dart 内置过滤（语义与 core 一致）
-      candidates =
-          lxPlugins.where((p) => p.sources.contains(source)).toList();
+      candidates = lxPlugins.where((p) => p.sources.contains(source)).toList();
     }
     if (candidates.isEmpty) return null;
     for (final plugin in candidates) {
@@ -900,15 +979,25 @@ class PluginEngine {
       Map<String, dynamic>? result;
       for (var attempt = 0; attempt < 2; attempt++) {
         try {
-          result = await getMusicUrl(plugin, source, songInfo, effectiveQuality);
+          result = await getMusicUrl(
+            plugin,
+            source,
+            songInfo,
+            effectiveQuality,
+          );
         } on PluginEngineException catch (e) {
           if (attempt == 0 && isUnsupportedQualityError(e.message)) {
             final supported = await parseSupportedQualities(e.message);
             final pick = await pickSupportedQuality(
-                quality, lxFallbackBehavior, supported);
+              quality,
+              lxFallbackBehavior,
+              supported,
+            );
             if (pick != null && pick != effectiveQuality) {
-              AppLog.info('plugin',
-                  '[musicUrl] ${plugin.name} 不支持 $effectiveQuality，改用其声明档位 $pick');
+              AppLog.info(
+                'plugin',
+                '[musicUrl] ${plugin.name} 不支持 $effectiveQuality，改用其声明档位 $pick',
+              );
               effectiveQuality = pick;
               continue;
             }
@@ -918,10 +1007,15 @@ class PluginEngine {
           if (attempt == 0 && isUnsupportedQualityError(e.toString())) {
             final supported = await parseSupportedQualities(e.toString());
             final pick = await pickSupportedQuality(
-                quality, lxFallbackBehavior, supported);
+              quality,
+              lxFallbackBehavior,
+              supported,
+            );
             if (pick != null && pick != effectiveQuality) {
-              AppLog.info('plugin',
-                  '[musicUrl] ${plugin.name} 不支持 $effectiveQuality，改用其声明档位 $pick');
+              AppLog.info(
+                'plugin',
+                '[musicUrl] ${plugin.name} 不支持 $effectiveQuality，改用其声明档位 $pick',
+              );
               effectiveQuality = pick;
               continue;
             }
@@ -958,12 +1052,10 @@ class PluginEngine {
     if (source.format.usesMfSandbox) {
       return getMusicFreeLyric(source, songInfo);
     }
-    final response = await lxRequest(
-      source,
-      'lyric',
-      {'source': sourceKey, 'musicInfo': songInfo},
-      timeoutMs: _lyricTimeout,
-    );
+    final response = await lxRequest(source, 'lyric', {
+      'source': sourceKey,
+      'musicInfo': songInfo,
+    }, timeoutMs: _lyricTimeout);
     return _normalizeLyricResponse(response);
   }
 
@@ -992,12 +1084,9 @@ class PluginEngine {
       musicItem['id'] = songInfo['songmid'];
     }
     try {
-      final response = await call(
-        source.id,
-        'getLyric',
-        [musicItem],
-        timeoutMs: _lyricTimeout,
-      );
+      final response = await call(source.id, 'getLyric', [
+        musicItem,
+      ], timeoutMs: _lyricTimeout);
       return _normalizeLyricResponse(response);
     } catch (_) {
       return null;
@@ -1023,12 +1112,20 @@ class PluginEngine {
     if (response is! Map) return null;
     final obj = response.cast<String, dynamic>();
     final lyric = _pickString([obj['lyric'], obj['rawLrc'], obj['lrc']]);
-    final tlyric = _pickString([obj['tlyric'], obj['translation'], obj['translateLyric']]);
+    final tlyric = _pickString([
+      obj['tlyric'],
+      obj['translation'],
+      obj['translateLyric'],
+    ]);
     final rlyric = _pickString([obj['rlyric'], obj['romanization']]);
     final lxlyric = _pickString([obj['lxlyric']]);
     final yrc = _pickString([obj['yrc']]);
     final qrc = _pickString([obj['qrc']]);
-    final eslrc = _pickString([obj['eslrc'], obj['enhancedLrc'], obj['enh_lrc']]);
+    final eslrc = _pickString([
+      obj['eslrc'],
+      obj['enhancedLrc'],
+      obj['enh_lrc'],
+    ]);
     if (lyric.isEmpty &&
         lxlyric.isEmpty &&
         yrc.isEmpty &&

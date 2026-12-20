@@ -107,7 +107,12 @@ class _SubscriptionSection extends ConsumerWidget {
                                 await ref
                                     .read(accountApiProvider)
                                     .deleteCloudSubscriptions([sub.url]);
-                              } catch (_) {}
+                              } catch (e) {
+                                AppLog.debug(
+                                  'app',
+                                  'plugin_page.cards 忽略异常: $e',
+                                );
+                              }
                               await ref
                                   .read(pluginSubscriptionsProvider.notifier)
                                   .remove(sub.id);
@@ -137,7 +142,11 @@ class _EmptyState extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.extension_outlined, size: 56, color: appSecondaryFg(scheme)),
+          Icon(
+            Icons.extension_outlined,
+            size: 56,
+            color: appSecondaryFg(scheme),
+          ),
           const SizedBox(height: 12),
           Text(tr('还没有安装插件'), style: TextStyle(color: appSecondaryFg(scheme))),
           const SizedBox(height: 4),
@@ -671,9 +680,7 @@ class _PluginCard extends ConsumerWidget {
     final toggle = Switch(
       value: source.enabled,
       activeThumbColor: iconColor,
-      onChanged: batchMode
-          ? null
-          : (_) => manager.toggleEnabled(source.id),
+      onChanged: batchMode ? null : (_) => manager.toggleEnabled(source.id),
     );
 
     final actions = Row(

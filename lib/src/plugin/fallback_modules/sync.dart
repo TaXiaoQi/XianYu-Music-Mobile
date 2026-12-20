@@ -25,7 +25,11 @@ var _syncing = false;
   final signature = raw['signature']?.toString().toLowerCase() ?? '';
   if (configJson.isEmpty || signature.isEmpty) return null;
   final keyId = raw['keyId']?.toString();
-  return (configJson, signature, (keyId == null || keyId.isEmpty) ? null : keyId);
+  return (
+    configJson,
+    signature,
+    (keyId == null || keyId.isEmpty) ? null : keyId,
+  );
 }
 
 Future<bool> syncFallbackModules(AccountApi api) async {
@@ -59,11 +63,15 @@ void initFallbackModuleSync(ProviderContainer container) {
   configureFallbackModules(
     reportEvent: (eventType, detail) {
       try {
-        unawaited(container.read(accountApiProvider).reportError(
-              errorType: eventType,
-              errorMessage: detail,
-              page: 'fallback_module',
-            ));
+        unawaited(
+          container
+              .read(accountApiProvider)
+              .reportError(
+                errorType: eventType,
+                errorMessage: detail,
+                page: 'fallback_module',
+              ),
+        );
       } catch (_) {
         // 上报层异常不影响兜底主流程
       }
@@ -91,5 +99,7 @@ Future<void> _legacyCacheCleanup() async {
       await prefs.remove(legacyKey);
       AppLog.info('plugin', '[FallbackConfig] 已清理旧版模块缓存');
     }
-  } catch (_) {}
+  } catch (e) {
+    AppLog.debug('app', 'sync 忽略异常: $e');
+  }
 }

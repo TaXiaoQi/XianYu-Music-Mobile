@@ -252,8 +252,7 @@ code{background:#f2f2f2;border-radius:4px;padding:1px 5px;font-size:13px}
           },
         );
         if (resp.isOk) {
-          final m =
-              RegExp(r'"username":"([^"]{1,64})"').firstMatch(resp.body);
+          final m = RegExp(r'"username":"([^"]{1,64})"').firstMatch(resp.body);
           final name = m?.group(1) ?? '';
           if (name.isNotEmpty) nickname = name;
         }
@@ -274,7 +273,9 @@ code{background:#f2f2f2;border-radius:4px;padding:1px 5px;font-size:13px}
     try {
       final dec = jsonDecode(raw);
       if (dec is Map<String, dynamic>) parsed = dec;
-    } catch (_) {}
+    } catch (e) {
+      AppLog.debug('app', 'baidu_provider 忽略异常: $e');
+    }
     String? accessToken = parsed?['access_token']?.toString();
     String? refreshToken = parsed?['refresh_token']?.toString();
     String code = '';
@@ -307,9 +308,11 @@ code{background:#f2f2f2;border-radius:4px;padding:1px 5px;font-size:13px}
         // 用户日志实测：授权成功 code 已下发，交换环节 400）。参数全部
         // 拼 query 走 GET（百度官方文档形态）。
         final q = body.entries
-            .map((e) =>
-                '${Uri.encodeQueryComponent(e.key)}='
-                '${Uri.encodeQueryComponent(e.value)}')
+            .map(
+              (e) =>
+                  '${Uri.encodeQueryComponent(e.key)}='
+                  '${Uri.encodeQueryComponent(e.value)}',
+            )
             .join('&');
         resp = await cloudGet('https://openapi.baidu.com/oauth/2.0/token?$q');
       } catch (e) {
@@ -320,7 +323,9 @@ code{background:#f2f2f2;border-radius:4px;padding:1px 5px;font-size:13px}
       try {
         final dec = jsonDecode(resp.body);
         if (dec is Map<String, dynamic>) j = dec;
-      } catch (_) {}
+      } catch (e) {
+        AppLog.debug('app', 'baidu_provider 忽略异常: $e');
+      }
       if (j == null || j['access_token'] == null) {
         AppLog.warn(
           'cloud',
@@ -328,8 +333,8 @@ code{background:#f2f2f2;border-radius:4px;padding:1px 5px;font-size:13px}
         );
         // 带上百度返回的 error_description（如 invalid_grant），用户反馈
         // 截图即含真实原因，免再导日志定位
-        final reason =
-            (j?['error_description'] ?? j?['error'] ?? '').toString();
+        final reason = (j?['error_description'] ?? j?['error'] ?? '')
+            .toString();
         throw CloudException(
           '授权凭据无效或已过期${reason.isEmpty ? '' : '（$reason）'}，请重新登录',
         );

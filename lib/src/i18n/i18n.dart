@@ -1,6 +1,6 @@
 import 'dart:convert' show jsonEncode;
 
-import 'package:flutter/foundation.dart' show ValueNotifier;
+import 'package:flutter/foundation.dart' show ValueNotifier, debugPrint;
 
 import '../rust/api.dart';
 import 's2t_table.dart';
@@ -45,7 +45,10 @@ String tr(String source, [Map<String, Object>? args]) {
       out = enDict[source] ?? source;
   }
   if (args != null && args.isNotEmpty) {
-    out = out.replaceAllMapped(_placeholderRe, (m) => '${args[m.group(1)] ?? m.group(0)}');
+    out = out.replaceAllMapped(
+      _placeholderRe,
+      (m) => '${args[m.group(1)] ?? m.group(0)}',
+    );
   }
   return out;
 }
@@ -76,17 +79,21 @@ String _convertS2t(String text) {
   // 桥异常回退 Dart 原实现。
   try {
     final stage1 = s2TConvert(
-        text: text,
-        wordMapJson: jsonEncode(s2tPhrases),
-        charMapJson: jsonEncode(s2tChars));
+      text: text,
+      wordMapJson: jsonEncode(s2tPhrases),
+      charMapJson: jsonEncode(s2tChars),
+    );
     if (stage1 != null) {
       return s2TConvert(
-              text: stage1,
-              wordMapJson: jsonEncode(twPhrases),
-              charMapJson: jsonEncode(twVariantChars)) ??
+            text: stage1,
+            wordMapJson: jsonEncode(twPhrases),
+            charMapJson: jsonEncode(twVariantChars),
+          ) ??
           stage1;
     }
-  } catch (_) {}
+  } catch (e) {
+    debugPrint('i18n 忽略异常: $e');
+  }
   _maxS2tPhraseLen ??= _maxKeyLen(s2tPhrases);
   final stage1 = _mapSegments(text, s2tPhrases, _maxS2tPhraseLen!, s2tChars);
   _maxTwPhraseLen ??= _maxKeyLen(twPhrases);
@@ -101,7 +108,12 @@ int _maxKeyLen(Map<String, String> m) {
   return len;
 }
 
-String _mapSegments(String text, Map<String, String> phrases, int maxPhraseLen, Map<String, String> chars) {
+String _mapSegments(
+  String text,
+  Map<String, String> phrases,
+  int maxPhraseLen,
+  Map<String, String> chars,
+) {
   if (phrases.isEmpty && chars.isEmpty) return text;
   final buf = StringBuffer();
   final runes = text.runes.toList();

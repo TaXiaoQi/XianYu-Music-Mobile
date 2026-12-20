@@ -1,9 +1,6 @@
 part of 'account_dialogs.dart';
 
-Future<bool> showBindEmailDialog(
-  BuildContext context,
-  AuthNotifier notifier,
-) {
+Future<bool> showBindEmailDialog(BuildContext context, AuthNotifier notifier) {
   return showPredictiveDialog<bool>(
     context: context,
     barrierDismissible: false,
@@ -49,7 +46,9 @@ class _BindEmailDialogState extends State<BindEmailDialog> {
   bool _isValidEmail(String email) {
     try {
       return isValidEmail(email: email);
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('account_dialogs.email 忽略异常: $e');
+    }
     return email.contains('@');
   }
 
@@ -68,8 +67,11 @@ class _BindEmailDialogState extends State<BindEmailDialog> {
     if (captcha == null || !mounted) return;
     setState(() => _codeLoading = true);
     try {
-      final msg = await widget.notifier
-          .sendCode(email, 'bind', captcha: captcha);
+      final msg = await widget.notifier.sendCode(
+        email,
+        'bind',
+        captcha: captcha,
+      );
       if (!mounted) return;
       _toast(msg);
       if (msg.toLowerCase().contains('失败') || msg.contains('错误')) return;
@@ -101,8 +103,11 @@ class _BindEmailDialogState extends State<BindEmailDialog> {
     }
     setState(() => _loading = true);
     try {
-      await widget.notifier
-          .bindEmail(ciyuanxiId: ciyuanxiId, email: email, verifyCode: code);
+      await widget.notifier.bindEmail(
+        ciyuanxiId: ciyuanxiId,
+        email: email,
+        verifyCode: code,
+      );
       if (!mounted) return;
       _toast(tr('邮箱绑定成功'));
       Navigator.pop(context, true);
@@ -120,7 +125,7 @@ class _BindEmailDialogState extends State<BindEmailDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title:   Text(tr('绑定邮箱')),
+      title: Text(tr('绑定邮箱')),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -128,8 +133,9 @@ class _BindEmailDialogState extends State<BindEmailDialog> {
           Text(
             tr('绑定邮箱后可用于登录与找回密码，请填写常用且可接收邮件的地址。'),
             style: TextStyle(
-                fontSize: 13,
-                color: Theme.of(context).colorScheme.onSurfaceVariant),
+              fontSize: 13,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
           ),
           const SizedBox(height: 16),
           TextField(
@@ -139,7 +145,8 @@ class _BindEmailDialogState extends State<BindEmailDialog> {
               labelText: tr('邮箱'),
               hintText: tr('请输入邮箱'),
               border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12)),
+                borderRadius: BorderRadius.circular(12),
+              ),
             ),
           ),
           const SizedBox(height: 12),
@@ -153,7 +160,8 @@ class _BindEmailDialogState extends State<BindEmailDialog> {
                     labelText: tr('邮箱验证码'),
                     hintText: tr('请输入验证码'),
                     border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12)),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
                   ),
                 ),
               ),
@@ -165,15 +173,16 @@ class _BindEmailDialogState extends State<BindEmailDialog> {
                   child: PressableScale(
                     pressScale: 0.92,
                     child: OutlinedButton(
-                      onPressed:
-                          (_codeLoading || _loading || _countdown > 0)
-                              ? null
-                              : _sendCode,
-                      child: Text(_codeLoading
-                          ? tr('发送中…')
-                          : _countdown > 0
-                              ? tr('重新发送({n}s)', {'n': _countdown})
-                              : tr('发送验证码')),
+                      onPressed: (_codeLoading || _loading || _countdown > 0)
+                          ? null
+                          : _sendCode,
+                      child: Text(
+                        _codeLoading
+                            ? tr('发送中…')
+                            : _countdown > 0
+                            ? tr('重新发送({n}s)', {'n': _countdown})
+                            : tr('发送验证码'),
+                      ),
                     ),
                   ),
                 ),
@@ -187,7 +196,7 @@ class _BindEmailDialogState extends State<BindEmailDialog> {
           pressScale: 0.92,
           child: TextButton(
             onPressed: _loading ? null : () => Navigator.pop(context, false),
-            child:   Text(tr('取消')),
+            child: Text(tr('取消')),
           ),
         ),
         PressableScale(
@@ -200,11 +209,10 @@ class _BindEmailDialogState extends State<BindEmailDialog> {
                     height: 18,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
-                :   Text(tr('确认绑定')),
+                : Text(tr('确认绑定')),
           ),
         ),
       ],
     );
   }
 }
-

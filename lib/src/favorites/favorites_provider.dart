@@ -26,6 +26,7 @@ class FavoriteEntry {
   final String? source;
   final String? onlineInfoJson;
   final int addedAt;
+
   /// 本地形态条目文件丢失且重扫无法重匹配：标灰保留（QQ 音乐同款），
   /// 重扫匹配/插件转在线后自动清除
   final bool stale;
@@ -45,51 +46,50 @@ class FavoriteEntry {
     this.stale = false,
   });
 
-  bool get isOnline =>
-      path.startsWith('lx://') || path.startsWith('plugin://');
+  bool get isOnline => path.startsWith('lx://') || path.startsWith('plugin://');
 
   QueueItem toQueueItem() => QueueItem(
-        path: path,
-        title: title,
-        artist: artist,
-        album: album,
-        durationMs: durationMs,
-        onlineSongJson: onlineSongJson,
-        onlineQuality: onlineQuality,
-        coverUrl: coverUrl,
-        source: source,
-        onlineInfoJson: onlineInfoJson,
-      );
+    path: path,
+    title: title,
+    artist: artist,
+    album: album,
+    durationMs: durationMs,
+    onlineSongJson: onlineSongJson,
+    onlineQuality: onlineQuality,
+    coverUrl: coverUrl,
+    source: source,
+    onlineInfoJson: onlineInfoJson,
+  );
 
   Map<String, dynamic> toJson() => {
-        'path': path,
-        'title': title,
-        'artist': artist,
-        'album': album,
-        'durationMs': durationMs,
-        'onlineSongJson': onlineSongJson,
-        'onlineQuality': onlineQuality,
-        'coverUrl': coverUrl,
-        'source': source,
-        'onlineInfoJson': onlineInfoJson,
-        'addedAt': addedAt,
-        if (stale) 'stale': true,
-      };
+    'path': path,
+    'title': title,
+    'artist': artist,
+    'album': album,
+    'durationMs': durationMs,
+    'onlineSongJson': onlineSongJson,
+    'onlineQuality': onlineQuality,
+    'coverUrl': coverUrl,
+    'source': source,
+    'onlineInfoJson': onlineInfoJson,
+    'addedAt': addedAt,
+    if (stale) 'stale': true,
+  };
 
   factory FavoriteEntry.fromJson(Map<String, dynamic> j) => FavoriteEntry(
-        path: j['path'] as String? ?? '',
-        title: j['title'] as String? ?? '',
-        artist: j['artist'] as String? ?? '',
-        album: j['album'] as String? ?? '',
-        durationMs: (j['durationMs'] as num?)?.toInt() ?? 0,
-        onlineSongJson: j['onlineSongJson'] as String?,
-        onlineQuality: j['onlineQuality'] as String?,
-        coverUrl: j['coverUrl'] as String?,
-        source: j['source'] as String?,
-        onlineInfoJson: j['onlineInfoJson'] as String?,
-        addedAt: (j['addedAt'] as num?)?.toInt() ?? 0,
-        stale: j['stale'] == true,
-      );
+    path: j['path'] as String? ?? '',
+    title: j['title'] as String? ?? '',
+    artist: j['artist'] as String? ?? '',
+    album: j['album'] as String? ?? '',
+    durationMs: (j['durationMs'] as num?)?.toInt() ?? 0,
+    onlineSongJson: j['onlineSongJson'] as String?,
+    onlineQuality: j['onlineQuality'] as String?,
+    coverUrl: j['coverUrl'] as String?,
+    source: j['source'] as String?,
+    onlineInfoJson: j['onlineInfoJson'] as String?,
+    addedAt: (j['addedAt'] as num?)?.toInt() ?? 0,
+    stale: j['stale'] == true,
+  );
 
   FavoriteEntry copyWith({
     String? path,
@@ -100,21 +100,20 @@ class FavoriteEntry {
     String? source,
     String? onlineInfoJson,
     bool? stale,
-  }) =>
-      FavoriteEntry(
-        path: path ?? this.path,
-        title: title,
-        artist: artist,
-        album: album,
-        durationMs: durationMs ?? this.durationMs,
-        onlineSongJson: onlineSongJson ?? this.onlineSongJson,
-        onlineQuality: onlineQuality ?? this.onlineQuality,
-        coverUrl: coverUrl ?? this.coverUrl,
-        source: source ?? this.source,
-        onlineInfoJson: onlineInfoJson ?? this.onlineInfoJson,
-        addedAt: addedAt,
-        stale: stale ?? this.stale,
-      );
+  }) => FavoriteEntry(
+    path: path ?? this.path,
+    title: title,
+    artist: artist,
+    album: album,
+    durationMs: durationMs ?? this.durationMs,
+    onlineSongJson: onlineSongJson ?? this.onlineSongJson,
+    onlineQuality: onlineQuality ?? this.onlineQuality,
+    coverUrl: coverUrl ?? this.coverUrl,
+    source: source ?? this.source,
+    onlineInfoJson: onlineInfoJson ?? this.onlineInfoJson,
+    addedAt: addedAt,
+    stale: stale ?? this.stale,
+  );
 }
 
 class FavoriteCollection {
@@ -139,15 +138,15 @@ class FavoriteCollection {
   });
 
   Map<String, dynamic> toJson() => {
-        'key': key,
-        'kind': kind,
-        'pluginId': pluginId,
-        'title': title,
-        'subtitle': subtitle,
-        'coverUrl': coverUrl,
-        'raw': raw,
-        'addedAt': addedAt,
-      };
+    'key': key,
+    'kind': kind,
+    'pluginId': pluginId,
+    'title': title,
+    'subtitle': subtitle,
+    'coverUrl': coverUrl,
+    'raw': raw,
+    'addedAt': addedAt,
+  };
 
   factory FavoriteCollection.fromJson(Map<String, dynamic> j) =>
       FavoriteCollection(
@@ -183,7 +182,9 @@ class FavoritesStore {
   Future<void> saveAll(List<FavoriteEntry> entries) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(
-        _key, jsonEncode(entries.map((e) => e.toJson()).toList()));
+      _key,
+      jsonEncode(entries.map((e) => e.toJson()).toList()),
+    );
   }
 }
 
@@ -192,8 +193,11 @@ class FavoritesState {
   final List<FavoriteCollection> collections;
   final bool loading;
 
-  const FavoritesState(
-      {this.entries = const [], this.collections = const [], this.loading = true});
+  const FavoritesState({
+    this.entries = const [],
+    this.collections = const [],
+    this.loading = true,
+  });
 
   FavoritesState copyWith({
     List<FavoriteEntry>? entries,
@@ -209,8 +213,7 @@ class FavoritesState {
 
   bool contains(String path) => entries.any((e) => e.path == path);
 
-  bool isCollectionFavorite(String key) =>
-      collections.any((c) => c.key == key);
+  bool isCollectionFavorite(String key) => collections.any((c) => c.key == key);
 }
 
 class FavoritesCollectionStore {
@@ -234,7 +237,9 @@ class FavoritesCollectionStore {
   Future<void> saveAll(List<FavoriteCollection> items) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(
-        _key, jsonEncode(items.map((e) => e.toJson()).toList()));
+      _key,
+      jsonEncode(items.map((e) => e.toJson()).toList()),
+    );
   }
 }
 
@@ -269,7 +274,8 @@ class FavoritesManager extends StateNotifier<FavoritesState> {
     final collections = loaded.where((c) => c.kind != 'toplist').toList();
     if (collections.length != loaded.length) {
       await _runCollectionSerialized(
-          () => _collectionStore.saveAll(collections));
+        () => _collectionStore.saveAll(collections),
+      );
     }
     state = FavoritesState(
       entries: entries,
@@ -278,8 +284,7 @@ class FavoritesManager extends StateNotifier<FavoritesState> {
     );
   }
 
-  bool isFavorite(String path) =>
-      state.entries.any((e) => e.path == path);
+  bool isFavorite(String path) => state.entries.any((e) => e.path == path);
 
   Future<void> toggle(QueueItem item) async {
     final existing = state.entries.where((e) => e.path == item.path).toList();
@@ -309,12 +314,14 @@ class FavoritesManager extends StateNotifier<FavoritesState> {
     state = FavoritesState(entries: entries, loading: false);
     await _persist(entries);
     SyncTrigger.markDirty(const {SyncTrigger.favorites});
-    unawaited(reportDailyLikeSignals(
-      _ref.read(authProvider.notifier),
-      _ref.read(authProvider).user?.ciyuanxiId?.trim() ?? '',
-      signalType: 'favorite',
-      songs: [(songName: item.title, singer: item.artist)],
-    ));
+    unawaited(
+      reportDailyLikeSignals(
+        _ref.read(authProvider.notifier),
+        _ref.read(authProvider).user?.ciyuanxiId?.trim() ?? '',
+        signalType: 'favorite',
+        songs: [(songName: item.title, singer: item.artist)],
+      ),
+    );
   }
 
   Future<void> addAll(List<QueueItem> items) async {
@@ -326,19 +333,21 @@ class FavoritesManager extends StateNotifier<FavoritesState> {
     final signalSongs = <({String songName, String singer})>[];
     for (final item in items) {
       if (existingPaths.contains(item.path)) continue;
-      newEntries.add(FavoriteEntry(
-        path: item.path,
-        title: item.title,
-        artist: item.artist,
-        album: item.album,
-        durationMs: item.durationMs,
-        onlineSongJson: item.onlineSongJson,
-        onlineQuality: item.onlineQuality,
-        coverUrl: item.coverUrl,
-        source: item.source,
-        onlineInfoJson: item.onlineInfoJson,
-        addedAt: now,
-      ));
+      newEntries.add(
+        FavoriteEntry(
+          path: item.path,
+          title: item.title,
+          artist: item.artist,
+          album: item.album,
+          durationMs: item.durationMs,
+          onlineSongJson: item.onlineSongJson,
+          onlineQuality: item.onlineQuality,
+          coverUrl: item.coverUrl,
+          source: item.source,
+          onlineInfoJson: item.onlineInfoJson,
+          addedAt: now,
+        ),
+      );
       signalSongs.add((songName: item.title, singer: item.artist));
     }
     if (newEntries.isEmpty) return;
@@ -347,12 +356,14 @@ class FavoritesManager extends StateNotifier<FavoritesState> {
     await _persist(entries);
     SyncTrigger.markDirty(const {SyncTrigger.favorites});
     if (signalSongs.isNotEmpty) {
-      unawaited(reportDailyLikeSignals(
-        _ref.read(authProvider.notifier),
-        _ref.read(authProvider).user?.ciyuanxiId?.trim() ?? '',
-        signalType: 'favorite',
-        songs: signalSongs,
-      ));
+      unawaited(
+        reportDailyLikeSignals(
+          _ref.read(authProvider.notifier),
+          _ref.read(authProvider).user?.ciyuanxiId?.trim() ?? '',
+          signalType: 'favorite',
+          songs: signalSongs,
+        ),
+      );
     }
   }
 
@@ -414,7 +425,10 @@ class FavoritesManager extends StateNotifier<FavoritesState> {
         // 取消收藏歌单时同步清理详情页缓存
         if (kind == 'playlist') {
           await SheetCache.deleteFor(
-              pluginId: removed.pluginId, title: removed.title, raw: removed.raw);
+            pluginId: removed.pluginId,
+            title: removed.title,
+            raw: removed.raw,
+          );
         }
         return;
       }
@@ -466,16 +480,18 @@ class FavoritesManager extends StateNotifier<FavoritesState> {
   ///   等新本地文件/重扫匹配时自动激活，或点播时插件转在线。
   /// 在线/云盘收藏不参与（path 不是本地文件系统概念）。返回是否变更。
   Future<bool> reconcileWithLibrary(
-    List<({String path, String title, String artist, int durationMs})>
-    library,
+    List<({String path, String title, String artist, int durationMs})> library,
   ) async {
     // Core 优先（music/match_norm::simple_norm，7202283）；桥异常回退 Dart 原实现
     String norm(String s) {
       try {
         return rust.simpleNorm(text: s);
-      } catch (_) {}
+      } catch (e) {
+        AppLog.debug('app', 'favorites_provider 忽略异常: $e');
+      }
       return s.trim().toLowerCase();
     }
+
     final byPath = {for (final s in library) s.path: true};
     // 曲库候选快照 JSON 化一次，整批重绑定共用（避免逐条重复序列化）。
     // 匹配核心在 Rust core（rebind_match::rebind_pick），失败/未加载时回退
@@ -553,7 +569,8 @@ class FavoritesManager extends StateNotifier<FavoritesState> {
           final diff = (s.durationMs - e.durationMs).abs();
           final durOk = e.durationMs <= 0 || s.durationMs <= 0 || diff <= 2000;
           if (!durOk) continue;
-          final artistHit = e.artist.trim().isEmpty ||
+          final artistHit =
+              e.artist.trim().isEmpty ||
               s.artist.trim().isEmpty ||
               norm(s.artist).contains(norm(e.artist)) ||
               norm(e.artist).contains(norm(s.artist));
@@ -598,7 +615,7 @@ class FavoritesManager extends StateNotifier<FavoritesState> {
     AppLog.info(
       'favorites',
       '重扫收藏对账：重绑定 $rebound 条，标失效 $staled 条（保留条目，'
-      '等重扫匹配或插件转在线恢复）',
+          '等重扫匹配或插件转在线恢复）',
     );
     return true;
   }
@@ -655,9 +672,12 @@ class FavoritesManager extends StateNotifier<FavoritesState> {
       String norm(String s) {
         try {
           return rust.simpleNorm(text: s);
-        } catch (_) {}
+        } catch (e) {
+          AppLog.debug('app', 'favorites_provider 忽略异常: $e');
+        }
         return s.trim().toLowerCase();
       }
+
       final title = norm(entry.title);
       for (final (source, items) in all) {
         for (final r in items) {
@@ -687,5 +707,5 @@ class FavoritesManager extends StateNotifier<FavoritesState> {
 
 final favoritesProvider =
     StateNotifierProvider<FavoritesManager, FavoritesState>((ref) {
-  return FavoritesManager(ref);
-});
+      return FavoritesManager(ref);
+    });

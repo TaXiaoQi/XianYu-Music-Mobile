@@ -65,8 +65,11 @@ class _ChangePasswordDialogState extends State<ChangePasswordDialog> {
     if (captcha == null || !mounted) return;
     setState(() => _codeLoading = true);
     try {
-      final msg = await widget.notifier.sendCode(email, 'change_password',
-          captcha: captcha);
+      final msg = await widget.notifier.sendCode(
+        email,
+        'change_password',
+        captcha: captcha,
+      );
       if (!mounted) return;
       _toast(msg);
       if (msg.toLowerCase().contains('失败') || msg.contains('错误')) return;
@@ -100,8 +103,11 @@ class _ChangePasswordDialogState extends State<ChangePasswordDialog> {
     }
     setState(() => _loading = true);
     try {
-      await widget.notifier
-          .changePassword(oldPassword: oldPwd, newPassword: newPwd, code: code);
+      await widget.notifier.changePassword(
+        oldPassword: oldPwd,
+        newPassword: newPwd,
+        code: code,
+      );
       await widget.notifier.logout();
       if (!mounted) return;
       _toast(tr('密码已修改，请重新登录'));
@@ -122,14 +128,16 @@ class _ChangePasswordDialogState extends State<ChangePasswordDialog> {
     final scheme = Theme.of(context).colorScheme;
     final email = widget.notifier.currentState.user?.email ?? tr('未知邮箱');
     return AlertDialog(
-      title:   Text(tr('修改密码')),
+      title: Text(tr('修改密码')),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              tr('修改成功后需要重新登录。忘记原密码可留空当前密码，用邮箱验证码验证身份。验证码发送到注册邮箱：{email}', {'email': email}),
+              tr('修改成功后需要重新登录。忘记原密码可留空当前密码，用邮箱验证码验证身份。验证码发送到注册邮箱：{email}', {
+                'email': email,
+              }),
               style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
             ),
             const SizedBox(height: 16),
@@ -152,7 +160,8 @@ class _ChangePasswordDialogState extends State<ChangePasswordDialog> {
                       labelText: tr('邮箱验证码'),
                       hintText: tr('请输入验证码'),
                       border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12)),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
                     ),
                   ),
                 ),
@@ -164,15 +173,16 @@ class _ChangePasswordDialogState extends State<ChangePasswordDialog> {
                     child: PressableScale(
                       pressScale: 0.92,
                       child: OutlinedButton(
-                        onPressed:
-                            (_codeLoading || _loading || _countdown > 0)
-                                ? null
-                                : _sendCode,
-                        child: Text(_codeLoading
-                            ? tr('发送中…')
-                            : _countdown > 0
-                                ? tr('重新发送({n}s)', {'n': _countdown})
-                                : tr('发送验证码')),
+                        onPressed: (_codeLoading || _loading || _countdown > 0)
+                            ? null
+                            : _sendCode,
+                        child: Text(
+                          _codeLoading
+                              ? tr('发送中…')
+                              : _countdown > 0
+                              ? tr('重新发送({n}s)', {'n': _countdown})
+                              : tr('发送验证码'),
+                        ),
                       ),
                     ),
                   ),
@@ -187,7 +197,7 @@ class _ChangePasswordDialogState extends State<ChangePasswordDialog> {
           pressScale: 0.92,
           child: TextButton(
             onPressed: _loading ? null : () => Navigator.pop(context, false),
-            child:   Text(tr('取消')),
+            child: Text(tr('取消')),
           ),
         ),
         PressableScale(
@@ -200,15 +210,19 @@ class _ChangePasswordDialogState extends State<ChangePasswordDialog> {
                     height: 18,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
-                :   Text(tr('确认修改')),
+                : Text(tr('确认修改')),
           ),
         ),
       ],
     );
   }
 
-  Widget _pwdField(TextEditingController ctrl, String label, bool obscure,
-      ValueChanged<bool> onToggle) {
+  Widget _pwdField(
+    TextEditingController ctrl,
+    String label,
+    bool obscure,
+    ValueChanged<bool> onToggle,
+  ) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: TextField(
@@ -285,7 +299,9 @@ class _ForgotPasswordDialogState extends State<ForgotPasswordDialog> {
   bool _isValidEmail(String email) {
     try {
       return isValidEmail(email: email);
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('account_dialogs.password 忽略异常: $e');
+    }
     return email.contains('@');
   }
 
@@ -304,8 +320,11 @@ class _ForgotPasswordDialogState extends State<ForgotPasswordDialog> {
     if (captcha == null || !mounted) return;
     setState(() => _codeLoading = true);
     try {
-      final msg = await widget.notifier.sendCode(email, 'reset_password',
-          captcha: captcha);
+      final msg = await widget.notifier.sendCode(
+        email,
+        'reset_password',
+        captcha: captcha,
+      );
       if (!mounted) return;
       _toast(msg);
       if (msg.toLowerCase().contains('失败') || msg.contains('错误')) return;
@@ -371,7 +390,7 @@ class _ForgotPasswordDialogState extends State<ForgotPasswordDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title:   Text(tr('找回密码')),
+      title: Text(tr('找回密码')),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -380,8 +399,9 @@ class _ForgotPasswordDialogState extends State<ForgotPasswordDialog> {
             Text(
               tr('输入注册邮箱，验证通过后设置新密码。'),
               style: TextStyle(
-                  fontSize: 13,
-                  color: Theme.of(context).colorScheme.onSurfaceVariant),
+                fontSize: 13,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
             ),
             const SizedBox(height: 16),
             TextField(
@@ -391,7 +411,8 @@ class _ForgotPasswordDialogState extends State<ForgotPasswordDialog> {
                 labelText: tr('邮箱'),
                 hintText: tr('请输入注册邮箱'),
                 border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12)),
+                  borderRadius: BorderRadius.circular(12),
+                ),
               ),
             ),
             const SizedBox(height: 12),
@@ -405,7 +426,8 @@ class _ForgotPasswordDialogState extends State<ForgotPasswordDialog> {
                       labelText: tr('邮箱验证码'),
                       hintText: tr('请输入验证码'),
                       border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12)),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
                     ),
                   ),
                 ),
@@ -417,15 +439,16 @@ class _ForgotPasswordDialogState extends State<ForgotPasswordDialog> {
                     child: PressableScale(
                       pressScale: 0.92,
                       child: OutlinedButton(
-                        onPressed:
-                            (_codeLoading || _loading || _countdown > 0)
-                                ? null
-                                : _sendCode,
-                        child: Text(_codeLoading
-                            ? tr('发送中…')
-                            : _countdown > 0
-                                ? tr('重新发送({n}s)', {'n': _countdown})
-                                : tr('发送验证码')),
+                        onPressed: (_codeLoading || _loading || _countdown > 0)
+                            ? null
+                            : _sendCode,
+                        child: Text(
+                          _codeLoading
+                              ? tr('发送中…')
+                              : _countdown > 0
+                              ? tr('重新发送({n}s)', {'n': _countdown})
+                              : tr('发送验证码'),
+                        ),
                       ),
                     ),
                   ),
@@ -441,11 +464,14 @@ class _ForgotPasswordDialogState extends State<ForgotPasswordDialog> {
                 labelText: tr('新密码'),
                 hintText: tr('设置新密码'),
                 border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12)),
+                  borderRadius: BorderRadius.circular(12),
+                ),
                 suffixIcon: PressableScale(
                   pressScale: 0.88,
                   child: IconButton(
-                    icon: Icon(_obscure ? Icons.visibility : Icons.visibility_off),
+                    icon: Icon(
+                      _obscure ? Icons.visibility : Icons.visibility_off,
+                    ),
                     onPressed: () => setState(() => _obscure = !_obscure),
                   ),
                 ),
@@ -460,7 +486,8 @@ class _ForgotPasswordDialogState extends State<ForgotPasswordDialog> {
                 labelText: tr('确认新密码'),
                 hintText: tr('再次输入新密码'),
                 border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12)),
+                  borderRadius: BorderRadius.circular(12),
+                ),
               ),
             ),
           ],
@@ -471,7 +498,7 @@ class _ForgotPasswordDialogState extends State<ForgotPasswordDialog> {
           pressScale: 0.92,
           child: TextButton(
             onPressed: _loading ? null : () => Navigator.pop(context, false),
-            child:   Text(tr('取消')),
+            child: Text(tr('取消')),
           ),
         ),
         PressableScale(
@@ -484,11 +511,10 @@ class _ForgotPasswordDialogState extends State<ForgotPasswordDialog> {
                     height: 18,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
-                :   Text(tr('重置密码')),
+                : Text(tr('重置密码')),
           ),
         ),
       ],
     );
   }
 }
-

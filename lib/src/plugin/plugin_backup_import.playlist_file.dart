@@ -86,7 +86,8 @@ List<PluginBackupPlaylist> _parseM3UContent(String content, String fileName) {
     } else if (line.startsWith('#')) {
     } else {
       songs.add(
-          _createSongFromPath(line, pendingTitle, pendingArtist, pendingDuration));
+        _createSongFromPath(line, pendingTitle, pendingArtist, pendingDuration),
+      );
       pendingDuration = 0;
       pendingTitle = '';
       pendingArtist = '';
@@ -94,16 +95,21 @@ List<PluginBackupPlaylist> _parseM3UContent(String content, String fileName) {
   }
 
   if (songs.isEmpty) {
-    throw   FormatException(tr('M3U 文件中未找到有效的歌曲条目'));
+    throw FormatException(tr('M3U 文件中未找到有效的歌曲条目'));
   }
   return [
     PluginBackupPlaylist(
-        name: playlistName, songs: songs, originalSongCount: songs.length),
+      name: playlistName,
+      songs: songs,
+      originalSongCount: songs.length,
+    ),
   ];
 }
 
 List<PluginBackupPlaylist> _parseSaltPlayerContent(
-    String content, String fileName) {
+  String content,
+  String fileName,
+) {
   final base = _extractBaseName(fileName);
   final playlistName = base.isEmpty ? tr('导入的歌单') : base;
   final songs = <ImportedSong>[];
@@ -116,11 +122,14 @@ List<PluginBackupPlaylist> _parseSaltPlayerContent(
     songs.add(_createSongFromPath(line, '', '', 0));
   }
   if (songs.isEmpty) {
-    throw   FormatException(tr('文件中未找到有效的歌曲路径'));
+    throw FormatException(tr('文件中未找到有效的歌曲路径'));
   }
   return [
     PluginBackupPlaylist(
-        name: playlistName, songs: songs, originalSongCount: songs.length),
+      name: playlistName,
+      songs: songs,
+      originalSongCount: songs.length,
+    ),
   ];
 }
 
@@ -130,7 +139,13 @@ String _normMeta(String s) {
   // part 文件共享父库导入，故直接 try 调用 simpleNorm。
   try {
     return simpleNorm(text: s);
-  } catch (_) {}
+  } catch (e) {
+    developer.log(
+      'plugin_backup_import.playlist_file 忽略异常',
+      name: 'plugin_backup_import.playlist_file',
+      error: e,
+    );
+  }
   return s.trim().toLowerCase();
 }
 
@@ -190,11 +205,13 @@ PreparedPluginBackupImport preparePlaylistFileImport(
 
   if (localSongs.isNotEmpty) {
     playlists = playlists
-        .map((pl) => PluginBackupPlaylist(
-              name: pl.name,
-              songs: pl.songs.map((s) => _matchLocalSong(s, localSongs)).toList(),
-              originalSongCount: pl.originalSongCount,
-            ))
+        .map(
+          (pl) => PluginBackupPlaylist(
+            name: pl.name,
+            songs: pl.songs.map((s) => _matchLocalSong(s, localSongs)).toList(),
+            originalSongCount: pl.originalSongCount,
+          ),
+        )
         .toList();
   }
 
@@ -221,4 +238,3 @@ PreparedPluginBackupImport preparePlaylistFileImport(
     migratedTrackIdCount: 0,
   );
 }
-

@@ -21,19 +21,19 @@ bool isSongLevelError(String message) {
   final patterns = pluginSongLevelErrorPatterns.isNotEmpty
       ? pluginSongLevelErrorPatterns
       : const [
-    r'歌曲不存在',
-    r'歌曲已下架',
-    r'已?下架',
-    r'版权.{0,4}(限制|保护|原因)',
-    r'需要?登录',
-    r'地区限制',
-    r'需要?\s*(VIP|会员|付费)',
-    r'VIP歌曲',
-    r'会员歌曲',
-    r'付费歌曲',
-    r'无版权',
-    r'暂无版权',
-  ];
+          r'歌曲不存在',
+          r'歌曲已下架',
+          r'已?下架',
+          r'版权.{0,4}(限制|保护|原因)',
+          r'需要?登录',
+          r'地区限制',
+          r'需要?\s*(VIP|会员|付费)',
+          r'VIP歌曲',
+          r'会员歌曲',
+          r'付费歌曲',
+          r'无版权',
+          r'暂无版权',
+        ];
   for (final pattern in patterns) {
     if (RegExp(pattern, caseSensitive: false).hasMatch(message)) return true;
   }
@@ -61,7 +61,10 @@ List<String>? _coreErrorPatterns(String key, List<String> Function() fetch) {
 /// 用正则表匹配报错文案：`patterns` 为空时使用 `fallback` 内置表。
 /// 全部按 caseSensitive:false 编译（与 Core 侧 (?i) 编译一致）。
 bool _matchPatternList(
-    String message, List<String>? patterns, List<String> fallback) {
+  String message,
+  List<String>? patterns,
+  List<String> fallback,
+) {
   final list = (patterns == null || patterns.isEmpty) ? fallback : patterns;
   for (final pattern in list) {
     if (RegExp(pattern, caseSensitive: false).hasMatch(message)) return true;
@@ -73,7 +76,9 @@ bool isUnsupportedQualityError(String message) {
   return _matchPatternList(
     message,
     _coreErrorPatterns(
-        'qualityUnsupported', () => frb.qualityUnsupportedPatterns()),
+      'qualityUnsupported',
+      () => frb.qualityUnsupportedPatterns(),
+    ),
     const [
       r'不支持.*音质',
       r'音质.*不支持',
@@ -98,7 +103,9 @@ Future<List<String>> parseSupportedQualities(String message) async {
     );
     final list = jsonDecode(out);
     if (list is List) return list.cast<String>();
-  } catch (_) {}
+  } catch (e) {
+    AppLog.debug('app', 'plugin_engine_exceptions 忽略异常: $e');
+  }
   // 必须排除「不支持的音质: 192k」这半句——否则被拒绝的档位也会被当成
   // 可用档位（曾实测把 192k 解析进清单）。(?<!不) 只匹配肯定表述。
   final m = RegExp(
@@ -135,12 +142,16 @@ Future<String?> pickSupportedQuality(
       ladderJson: jsonEncode(PluginEngine.qualityLadder),
     );
     return picked.isEmpty ? null : picked;
-  } catch (_) {}
+  } catch (e) {
+    AppLog.debug('app', 'plugin_engine_exceptions 忽略异常: $e');
+  }
   if (supported.isEmpty) return null;
   final byRank = supported.toSet().toList()
-    ..sort((a, b) =>
-        PluginEngine.qualityLadder.indexOf(a) -
-        PluginEngine.qualityLadder.indexOf(b));
+    ..sort(
+      (a, b) =>
+          PluginEngine.qualityLadder.indexOf(a) -
+          PluginEngine.qualityLadder.indexOf(b),
+    );
   final prefRank = PluginEngine.qualityLadder.indexOf(preferred);
   if (prefRank < 0) return byRank.last;
   if (fallback == 'higher') {
