@@ -1,5 +1,4 @@
 part of 'plugin_page.dart';
-// ignore_for_file: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
 
 extension _PluginPageInstall on _PluginPageState {
   void _showInstallSheet() {
@@ -11,8 +10,10 @@ extension _PluginPageInstall on _PluginPageState {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-              Text(tr('安装插件'),
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+            Text(
+              tr('安装插件'),
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+            ),
             const SizedBox(height: 14),
             _InstallOption(
               icon: Icons.folder_open_outlined,
@@ -59,7 +60,10 @@ extension _PluginPageInstall on _PluginPageState {
         await _install(script, f.name.isNotEmpty ? f.name : tr('本地插件'));
       } catch (e) {
         if (!mounted) return;
-        showXianYuToast(context, tr('读取「{name}」失败：{e}', {'name': f.name, 'e': e}));
+        showXianYuToast(
+          context,
+          tr('读取「{name}」失败：{e}', {'name': f.name, 'e': e}),
+        );
       }
     }
   }
@@ -81,7 +85,7 @@ extension _PluginPageInstall on _PluginPageState {
     _urlInstallCancelled = false;
     final progress = showXianYuProgressToast(context, tr('正在导入插件...'));
     _urlInstallProgress = progress;
-    setState(() => _installing = true);
+    _pageSetState(() => _installing = true);
     try {
       final result = await ref
           .read(pluginManagerProvider.notifier)
@@ -93,8 +97,14 @@ extension _PluginPageInstall on _PluginPageState {
       if (!mounted) return null;
       if (result.success) {
         final summary = result.failCount > 0
-            ? tr('成功 {ok} 个，失败 {fail} 个', {'ok': result.names.length, 'fail': result.failCount})
-            : tr('成功 {ok} 个：{names}', {'ok': result.names.length, 'names': result.names.join('、')});
+            ? tr('成功 {ok} 个，失败 {fail} 个', {
+                'ok': result.names.length,
+                'fail': result.failCount,
+              })
+            : tr('成功 {ok} 个：{names}', {
+                'ok': result.names.length,
+                'names': result.names.join('、'),
+              });
         progress.complete(tr('插件安装完成，{summary}', {'summary': summary}));
         return null;
       }
@@ -112,7 +122,7 @@ extension _PluginPageInstall on _PluginPageState {
       progress.fail(text);
       return text;
     } finally {
-      if (mounted) setState(() => _installing = false);
+      if (mounted) _pageSetState(() => _installing = false);
     }
   }
 
@@ -124,7 +134,7 @@ extension _PluginPageInstall on _PluginPageState {
 
   Future<void> _install(String script, String name) async {
     if (script.trim().isEmpty) return;
-    setState(() => _installing = true);
+    _pageSetState(() => _installing = true);
     try {
       final source = await ref
           .read(pluginManagerProvider.notifier)
@@ -136,7 +146,7 @@ extension _PluginPageInstall on _PluginPageState {
       final msg = e is PluginEngineException ? e.message : e.toString();
       showXianYuToast(context, tr('安装失败：{msg}', {'msg': msg}));
     } finally {
-      if (mounted) setState(() => _installing = false);
+      if (mounted) _pageSetState(() => _installing = false);
     }
   }
 }

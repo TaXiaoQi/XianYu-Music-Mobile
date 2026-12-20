@@ -1,5 +1,4 @@
 part of 'plugin_page.dart';
-// ignore_for_file: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
 
 extension _PluginPageUpdates on _PluginPageState {
   Future<PluginUpdateService> _updateService() async {
@@ -13,7 +12,7 @@ extension _PluginPageUpdates on _PluginPageState {
   }
 
   Future<void> _checkAllUpdates() async {
-    setState(() => _checkingUpdates = true);
+    _pageSetState(() => _checkingUpdates = true);
     try {
       final service = await _updateService();
       final manager = ref.read(pluginManagerProvider.notifier);
@@ -39,7 +38,7 @@ extension _PluginPageUpdates on _PluginPageState {
       if (!mounted) return;
       showXianYuToast(context, tr('检查更新失败：{e}', {'e': e}));
     } finally {
-      if (mounted) setState(() => _checkingUpdates = false);
+      if (mounted) _pageSetState(() => _checkingUpdates = false);
     }
   }
 
@@ -68,8 +67,13 @@ extension _PluginPageUpdates on _PluginPageState {
         showXianYuToast(context, tr('无可用更新源'));
       } else if (result.hasUpdate) {
         _updateCheckResults[source.id] = result;
-        showXianYuToast(context, tr('「{name}」发现新版本 v{ver}，再次点击更新',
-            {'name': source.name, 'ver': result.newVersion}));
+        showXianYuToast(
+          context,
+          tr('「{name}」发现新版本 v{ver}，再次点击更新', {
+            'name': source.name,
+            'ver': result.newVersion,
+          }),
+        );
       } else {
         showXianYuToast(context, tr('「{name}」已是最新版本', {'name': source.name}));
       }

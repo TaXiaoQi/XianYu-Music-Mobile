@@ -1,27 +1,28 @@
 part of 'favorites_page.dart';
 
-// ignore_for_file: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
-
 enum _FavSort { none, title, artist, album, addedAt }
 
 String _favSortLabel(_FavSort s) => switch (s) {
-      _FavSort.none => tr('默认排序'),
-      _FavSort.title => tr('按 A-Z'),
-      _FavSort.artist => tr('按歌手'),
-      _FavSort.album => tr('按专辑'),
-      _FavSort.addedAt => tr('按添加时间'),
-    };
+  _FavSort.none => tr('默认排序'),
+  _FavSort.title => tr('按 A-Z'),
+  _FavSort.artist => tr('按歌手'),
+  _FavSort.album => tr('按专辑'),
+  _FavSort.addedAt => tr('按添加时间'),
+};
 
 List<FavoriteEntry> _filterSortFavorites(
-    (List<FavoriteEntry>, String, int, bool) args) {
+  (List<FavoriteEntry>, String, int, bool) args,
+) {
   final (entries, query, sortIdx, asc) = args;
   List<FavoriteEntry> result = entries;
   if (query.isNotEmpty) {
     result = result
-        .where((e) =>
-            e.title.toLowerCase().contains(query) ||
-            e.artist.toLowerCase().contains(query) ||
-            e.album.toLowerCase().contains(query))
+        .where(
+          (e) =>
+              e.title.toLowerCase().contains(query) ||
+              e.artist.toLowerCase().contains(query) ||
+              e.album.toLowerCase().contains(query),
+        )
         .toList();
   }
   final copy = [...result];
@@ -31,8 +32,11 @@ List<FavoriteEntry> _filterSortFavorites(
   final albumKeys = {for (final e in copy) e.path: pinyinSortKey(e.album)};
   switch (_FavSort.values[sortIdx]) {
     case _FavSort.title:
-      copy.sort((a, b) =>
-          asc ? titleKeys[a.path]!.compareTo(titleKeys[b.path]!) : titleKeys[b.path]!.compareTo(titleKeys[a.path]!));
+      copy.sort(
+        (a, b) => asc
+            ? titleKeys[a.path]!.compareTo(titleKeys[b.path]!)
+            : titleKeys[b.path]!.compareTo(titleKeys[a.path]!),
+      );
     case _FavSort.artist:
       copy.sort((a, b) {
         final c = asc
@@ -57,8 +61,11 @@ List<FavoriteEntry> _filterSortFavorites(
       });
     case _FavSort.addedAt:
       // 默认新→旧（desc）；翻转后旧→新
-      copy.sort((a, b) =>
-          asc ? a.addedAt.compareTo(b.addedAt) : b.addedAt.compareTo(a.addedAt));
+      copy.sort(
+        (a, b) => asc
+            ? a.addedAt.compareTo(b.addedAt)
+            : b.addedAt.compareTo(a.addedAt),
+      );
     case _FavSort.none:
       // 默认排序反向：收藏序倒序展示
       if (!asc) {
@@ -75,7 +82,7 @@ List<FavoriteEntry> _filterSortFavorites(
 
 extension _FavoritesPageSearchSort on _FavoritesPageState {
   void _onCriteriaChanged() {
-    setState(() {});
+    _pageSetState(() {});
     _debounce?.cancel();
     _debounce = Timer(const Duration(milliseconds: 160), _runFilter);
   }
@@ -92,22 +99,24 @@ extension _FavoritesPageSearchSort on _FavoritesPageState {
     final entries = ref.read(favoritesProvider).entries;
     // 面板态搜索词来自壳层全局顶栏（竖屏路由态用页内搜索框 _query），
     // 头部排序下拉与壳层搜索词统一走 filter+sort 合并管线
-    final paneMode = widget.paneEmbedded ||
-        ref.read(landscapeLibraryProvider) != null;
+    final paneMode =
+        widget.paneEmbedded || ref.read(landscapeLibraryProvider) != null;
     final q = paneMode
         ? ref.read(landscapeLibraryQueryProvider).trim().toLowerCase()
         : _query;
-    final out = await compute(
-      _filterSortFavorites,
-      (entries, q, _sort.index, _sortAsc),
-    );
+    final out = await compute(_filterSortFavorites, (
+      entries,
+      q,
+      _sort.index,
+      _sortAsc,
+    ));
     if (!mounted || gen != _req) return;
-    setState(() => _result = out);
+    _pageSetState(() => _result = out);
   }
 
   void _clearSearch() {
     _searchCtrl.clear();
-    setState(() => _query = '');
+    _pageSetState(() => _query = '');
     _debounce?.cancel();
     _runFilter();
   }
@@ -127,27 +136,37 @@ extension _FavoritesPageSearchSort on _FavoritesPageState {
         style: TextStyle(fontSize: 14.5, color: scheme.onSurface),
         decoration: InputDecoration(
           hintText: tr('搜索歌曲、歌手、专辑'),
-          hintStyle:
-              TextStyle(fontSize: 14.5, color: scheme.onSurfaceVariant),
-          prefixIcon: Icon(Icons.search, size: 20, color: scheme.onSurfaceVariant),
-          prefixIconConstraints:
-              const BoxConstraints(minWidth: 40, minHeight: 40),
+          hintStyle: TextStyle(fontSize: 14.5, color: scheme.onSurfaceVariant),
+          prefixIcon: Icon(
+            Icons.search,
+            size: 20,
+            color: scheme.onSurfaceVariant,
+          ),
+          prefixIconConstraints: const BoxConstraints(
+            minWidth: 40,
+            minHeight: 40,
+          ),
           suffixIcon: _query.isNotEmpty
               ? InkWell(
                   onTap: _clearSearch,
-                  child: Icon(Icons.close,
-                      size: 18, color: scheme.onSurfaceVariant),
+                  child: Icon(
+                    Icons.close,
+                    size: 18,
+                    color: scheme.onSurfaceVariant,
+                  ),
                 )
               : null,
-          suffixIconConstraints:
-              const BoxConstraints(minWidth: 40, minHeight: 40),
+          suffixIconConstraints: const BoxConstraints(
+            minWidth: 40,
+            minHeight: 40,
+          ),
           isDense: true,
           filled: true,
-          fillColor: isDark
-              ? const Color(0x14FFFFFF)
-              : const Color(0x14000000),
-          contentPadding:
-              const EdgeInsets.symmetric(vertical: 0, horizontal: 8),
+          fillColor: isDark ? const Color(0x14FFFFFF) : const Color(0x14000000),
+          contentPadding: const EdgeInsets.symmetric(
+            vertical: 0,
+            horizontal: 8,
+          ),
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(20),
             borderSide: BorderSide.none,
@@ -166,6 +185,6 @@ bool _favSortDefaultAsc(_FavSort s) => s == _FavSort.addedAt ? false : true;
 
 /// 排序下拉选项（锚定菜单用）
 List<SortOption<_FavSort>> _favSortOptions() => [
-      for (final s in _FavSort.values)
-        SortOption(value: s, label: _favSortLabel(s)),
-    ];
+  for (final s in _FavSort.values)
+    SortOption(value: s, label: _favSortLabel(s)),
+];

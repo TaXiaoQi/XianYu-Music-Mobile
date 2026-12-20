@@ -55,6 +55,7 @@ class LibraryFolderPage extends ConsumerStatefulWidget {
 
 class _LibraryFolderPageState extends ConsumerState<LibraryFolderPage>
     with HideMiniBar {
+  void _pageSetState(VoidCallback fn) => setState(fn);
   final Set<String> _expanded = {};
   bool _scanning = false;
   bool _adding = false;

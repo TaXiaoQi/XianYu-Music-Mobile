@@ -1,7 +1,5 @@
 part of 'library_folder_page.dart';
 
-// ignore_for_file: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
-
 extension _LibraryFolderPageNodes on _LibraryFolderPageState {
   void _buildNodes(
     BuildContext context,
@@ -17,7 +15,7 @@ extension _LibraryFolderPageNodes on _LibraryFolderPageState {
           hasChildren: hasChildren,
           isExpanded: isExpanded,
           onToggle: () {
-            setState(() {
+            _pageSetState(() {
               if (isExpanded) {
                 _expanded.remove(n.path);
               } else {

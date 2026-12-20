@@ -1,7 +1,5 @@
 part of 'library_folder_page.dart';
 
-// ignore_for_file: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
-
 extension _LibraryFolderPageViews on _LibraryFolderPageState {
   /// 列表底部留白：有迷你播放条时给足空间
   double _listBottomPad(BuildContext context) {
@@ -45,7 +43,10 @@ extension _LibraryFolderPageViews on _LibraryFolderPageState {
                       _ScanHero(
                         scanning: _scanning,
                         onScan: _startScan,
-                        onSafFallback: PlatformCaps.libraryCaps.folderAccess == 'saf_tree' && !_adding
+                        onSafFallback:
+                            PlatformCaps.libraryCaps.folderAccess ==
+                                    'saf_tree' &&
+                                !_adding
                             ? _addFolderViaSaf
                             : null,
                       ),
@@ -209,7 +210,10 @@ extension _LibraryFolderPageViews on _LibraryFolderPageState {
                           _ScanHero(
                             scanning: _scanning,
                             onScan: _startScan,
-                            onSafFallback: PlatformCaps.libraryCaps.folderAccess == 'saf_tree' && !_adding
+                            onSafFallback:
+                                PlatformCaps.libraryCaps.folderAccess ==
+                                        'saf_tree' &&
+                                    !_adding
                                 ? _addFolderViaSaf
                                 : null,
                           ),

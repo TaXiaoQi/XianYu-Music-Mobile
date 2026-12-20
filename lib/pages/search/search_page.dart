@@ -73,6 +73,7 @@ class SearchPage extends ConsumerStatefulWidget {
 
 class _SearchPageState extends ConsumerState<SearchPage>
     with HidesShellChrome, HideMiniBar {
+  void _pageSetState(VoidCallback fn) => setState(fn);
   final TextEditingController _ctrl = TextEditingController();
 
   @override
@@ -236,6 +237,7 @@ class SearchResultPage extends ConsumerStatefulWidget {
 
 class _SearchResultPageState extends ConsumerState<SearchResultPage>
     with TickerProviderStateMixin, HidesShellChrome {
+  void _pageSetState(VoidCallback fn) => setState(fn);
   @override
   bool get hidesChrome => !widget.embedded;
 

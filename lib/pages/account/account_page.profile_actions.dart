@@ -1,15 +1,14 @@
 part of 'account_page.dart';
-// ignore_for_file: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
 
 extension _ProfileViewActions on _ProfileViewState {
   Future<void> _refreshStatus() async {
     if (_refreshingStatus) return;
-    setState(() => _refreshingStatus = true);
+    _pageSetState(() => _refreshingStatus = true);
     try {
       final avatarSt = await _notifier.getAvatarStatus();
       final nicknameSt = await _notifier.getNicknameStatus();
       if (!mounted) return;
-      setState(() {
+      _pageSetState(() {
         _avatarStatus = avatarSt;
         _nicknameStatus = nicknameSt;
       });
@@ -19,7 +18,7 @@ extension _ProfileViewActions on _ProfileViewState {
     } catch (e) {
       AppLog.warn('auth', '刷新账号状态失败: $e');
     } finally {
-      if (mounted) setState(() => _refreshingStatus = false);
+      if (mounted) _pageSetState(() => _refreshingStatus = false);
     }
   }
 
@@ -54,22 +53,23 @@ extension _ProfileViewActions on _ProfileViewState {
     );
     if (file == null || !mounted) return;
     final bytes = await file.readAsBytes();
+    if (!mounted) return;
     if (bytes.length > 5 * 1024 * 1024) {
       _toast(tr('头像不能超过 5MB'));
       return;
     }
-    setState(() => _avatarUploading = true);
+    _pageSetState(() => _avatarUploading = true);
     try {
       final dataUrl = await _compressAvatar(bytes);
       await _notifier.uploadAvatar(dataUrl);
       if (!mounted) return;
-      setState(() => _avatarStatus = 'pending');
+      _pageSetState(() => _avatarStatus = 'pending');
       _toast(tr('头像已上传，等待管理员审核'));
     } catch (e) {
       if (!mounted) return;
       _toast(e is AuthException ? e.message : tr('头像上传失败'));
     } finally {
-      if (mounted) setState(() => _avatarUploading = false);
+      if (mounted) _pageSetState(() => _avatarUploading = false);
     }
   }
 
@@ -106,7 +106,7 @@ extension _ProfileViewActions on _ProfileViewState {
     if (!mounted || !proceed) return;
     final result = await showChangeNicknameDialog(context, _notifier);
     if (result != null && mounted) {
-      setState(() => _nicknameStatus = 'pending');
+      _pageSetState(() => _nicknameStatus = 'pending');
       _refreshStatus();
     }
   }

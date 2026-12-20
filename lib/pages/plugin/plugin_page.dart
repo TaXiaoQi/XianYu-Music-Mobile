@@ -78,6 +78,7 @@ class _PageRow {
 }
 
 class _PluginPageState extends ConsumerState<PluginPage> with HidesShellChrome {
+  void _pageSetState(VoidCallback fn) => setState(fn);
   // 分支模式复用壳顶栏/底栏（公共容器），不隐藏壳 chrome
   @override
   bool get hidesChrome => !(widget.embedded && widget.asShellBranch);
@@ -312,11 +313,11 @@ class _PluginPageState extends ConsumerState<PluginPage> with HidesShellChrome {
 
     final floatingSearch =
         ref.watch(
-              settingsProvider.select(
-                (s) => s.valueOrNull?.floatingSearchBar ?? false,
-              ),
-            ) ==
-            true;
+          settingsProvider.select(
+            (s) => s.valueOrNull?.floatingSearchBar ?? false,
+          ),
+        ) ==
+        true;
     final portraitFloating =
         !widget.embedded &&
         MediaQuery.of(context).orientation != Orientation.landscape &&
@@ -335,19 +336,19 @@ class _PluginPageState extends ConsumerState<PluginPage> with HidesShellChrome {
     final topInset = branchMode
         ? (landscape
               ? (portraitFloating
-                  // 悬浮态：shell 悬浮 chrome 贴顶，页面垫 chrome 高 + 呼吸间距
-                  ? FlatTopBar.height(context) + 18
-                  // 固定态：shell 固定带（topInset 8）盖住顶部，垫带高+呼吸
-                  : GlassTopBar.height(context, topInset: 8) + 12)
+                    // 悬浮态：shell 悬浮 chrome 贴顶，页面垫 chrome 高 + 呼吸间距
+                    ? FlatTopBar.height(context) + 18
+                    // 固定态：shell 固定带（topInset 8）盖住顶部，垫带高+呼吸
+                    : GlassTopBar.height(context, topInset: 8) + 12)
               : (floatingSearch
-                  // 悬浮态：shell 悬浮搜索条贴顶，与首页/我的同款让位
-                  // （statusBar+8 顶隙+44 条高+14 呼吸）——曾按固定顶栏
-                  // 口径让位 statusBar+114，多垫 48px 顶栏下方大空隙
-                  ? MediaQuery.paddingOf(context).top + 8 + 44 + 14
-                  : GlassTopBar.height(
-                      context,
-                      bottom: PageSearchBarBottom(onTap: () {}),
-                    )))
+                    // 悬浮态：shell 悬浮搜索条贴顶，与首页/我的同款让位
+                    // （statusBar+8 顶隙+44 条高+14 呼吸）——曾按固定顶栏
+                    // 口径让位 statusBar+114，多垫 48px 顶栏下方大空隙
+                    ? MediaQuery.paddingOf(context).top + 8 + 44 + 14
+                    : GlassTopBar.height(
+                        context,
+                        bottom: PageSearchBarBottom(onTap: () {}),
+                      )))
         : (contentTop ??
               (embeddedPanel ? landscapePanelBand(context, ref) + 8 : 8));
 
@@ -493,7 +494,8 @@ class _PluginPageState extends ConsumerState<PluginPage> with HidesShellChrome {
                                   ),
                                   onPressed: filtered.isEmpty
                                       ? null
-                                      : () => _toggleSelectAllFiltered(filtered),
+                                      : () =>
+                                            _toggleSelectAllFiltered(filtered),
                                   icon: const Icon(
                                     Icons.select_all_outlined,
                                     size: 16,
@@ -501,7 +503,8 @@ class _PluginPageState extends ConsumerState<PluginPage> with HidesShellChrome {
                                   label: Text(
                                     filtered.isNotEmpty &&
                                             filtered.every(
-                                              (p) => _selectedIds.contains(p.id),
+                                              (p) =>
+                                                  _selectedIds.contains(p.id),
                                             )
                                         ? tr('取消全选')
                                         : tr('全选'),
@@ -532,9 +535,7 @@ class _PluginPageState extends ConsumerState<PluginPage> with HidesShellChrome {
                                           size: 16,
                                         ),
                                   label: Text(
-                                    _batchBusy
-                                        ? tr('处理中...')
-                                        : tr('批量操作'),
+                                    _batchBusy ? tr('处理中...') : tr('批量操作'),
                                   ),
                                 ),
                                 const SizedBox(width: 6),
@@ -546,9 +547,7 @@ class _PluginPageState extends ConsumerState<PluginPage> with HidesShellChrome {
                                     ),
                                     textStyle: const TextStyle(fontSize: 12.5),
                                   ),
-                                  onPressed: _batchBusy
-                                      ? null
-                                      : _exitBatchMode,
+                                  onPressed: _batchBusy ? null : _exitBatchMode,
                                   child: Text(tr('完成')),
                                 ),
                               ] else ...[
@@ -560,7 +559,8 @@ class _PluginPageState extends ConsumerState<PluginPage> with HidesShellChrome {
                                     ),
                                     textStyle: const TextStyle(fontSize: 12.5),
                                   ),
-                                  onPressed: (_checkingUpdates || sources.isEmpty)
+                                  onPressed:
+                                      (_checkingUpdates || sources.isEmpty)
                                       ? null
                                       : _checkAllUpdates,
                                   icon: _checkingUpdates

@@ -1,7 +1,5 @@
 part of 'search_page.dart';
 
-// ignore_for_file: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
-
 // ==================== 单曲 tab ====================
 
 class _TrackTab extends ConsumerStatefulWidget {
@@ -32,6 +30,7 @@ class _ContentTopInsetScope extends InheritedWidget {
 
 class _TrackTabState extends ConsumerState<_TrackTab>
     with AutomaticKeepAliveClientMixin {
+  void _pageSetState(VoidCallback fn) => setState(fn);
   List<_TrackEntry> _results = const [];
   bool _loading = false;
   String _searchedHash = '';
@@ -45,7 +44,7 @@ class _TrackTabState extends ConsumerState<_TrackTab>
   String _lastQuery = '';
   late final StaggerWindow _stagger = StaggerWindow(
     onClosed: () {
-      if (mounted) setState(() {});
+      if (mounted) _pageSetState(() {});
     },
   );
 
@@ -110,10 +109,9 @@ class _TrackTabState extends ConsumerState<_TrackTab>
     final rowExtent = m.songCover + 2 * m.vPad;
     // 装有启用的音源插件时不展示「本地」来源后缀（与桌面端对齐：在线歌随时
     // 可播，本地匹配行的来源标记意义不大），插件装卸即时刷新
-    final hideLocalTag =
-        ref.watch(pluginManagerProvider.select(
-          (s) => s.sources.any((p) => p.enabled),
-        ));
+    final hideLocalTag = ref.watch(
+      pluginManagerProvider.select((s) => s.sources.any((p) => p.enabled)),
+    );
     return Stack(
       children: [
         ListView.builder(
@@ -199,9 +197,7 @@ class _TrackTabState extends ConsumerState<_TrackTab>
               // select 收敛到本行 path：任一头部预探写 map 只重建命中行，
               // 不再全列表可见行连坐 rebuild
               final cloudMeta = ref.watch(
-                cloudHeadMetaProvider.select(
-                  (m) => m[cloudItem.path],
-                ),
+                cloudHeadMetaProvider.select((m) => m[cloudItem.path]),
               );
               return _stagger.wrap(
                 i,
@@ -282,10 +278,9 @@ class _TrackTabState extends ConsumerState<_TrackTab>
                               SongTrailingMeta(
                                 path: cloudItem.path,
                                 isOnline: true,
-                                durationText:
-                                    cloudMeta?.durationSecs != null
-                                        ? _fmtDuration(cloudMeta!.durationSecs!)
-                                        : null,
+                                durationText: cloudMeta?.durationSecs != null
+                                    ? _fmtDuration(cloudMeta!.durationSecs!)
+                                    : null,
                                 fontSize: m.subtitleSize,
                               ),
                             ],
@@ -299,7 +294,8 @@ class _TrackTabState extends ConsumerState<_TrackTab>
                               );
                               _play(i);
                               if (from == null) return;
-                              if (!await FlyingCover.instance.waitTargetReady()) {
+                              if (!await FlyingCover.instance
+                                  .waitTargetReady()) {
                                 return;
                               }
                               await FlyingCover.instance.launch(
@@ -475,7 +471,7 @@ extension _TrackTabActions on _TrackTabState {
 
   Future<void> _search(String q, String hash) async {
     final src = widget.source;
-    setState(() {
+    _pageSetState(() {
       _searchedHash = hash;
       _loading = q.isNotEmpty;
       _searchError = '';
@@ -509,7 +505,9 @@ extension _TrackTabActions on _TrackTabState {
             .map((e) => Song.fromJson(e as Map<String, dynamic>))
             .toList();
         out.addAll(list.map((s) => _TrackEntry(isLocal: true, localSong: s)));
-        container.read(accountApiProvider).reportSearch(q, 'local', list.length);
+        container
+            .read(accountApiProvider)
+            .reportSearch(q, 'local', list.length);
       } else if (src.type == _SourceType.cloud) {
         // 网盘来源：取该盘首个账号凭据做文件名搜索，逐个预构造可播放条目。
         // 有已选文件夹的账号只遍历选定范围，避免全盘搜索
@@ -538,7 +536,9 @@ extension _TrackTabActions on _TrackTabState {
             file: f,
           );
           // 列表期头部元数据预探调度（内嵌封面/时长）：去重、限并发、失败静默
-          container.read(cloudHeadMetaProvider.notifier).scheduleCloudContext(ctx);
+          container
+              .read(cloudHeadMetaProvider.notifier)
+              .scheduleCloudContext(ctx);
           final parts = parseCloudFileName(f.name);
           out.add(
             _TrackEntry(
@@ -583,7 +583,7 @@ extension _TrackTabActions on _TrackTabState {
       AppLog.warn('search', '音源搜索失败 source=${src.id} q=$q error=$e');
       if (!mounted) return;
       if (_searchedHash != hash) return;
-      setState(() {
+      _pageSetState(() {
         _searchedHash = '';
         _searchError = e.toString();
         _results = const [];
@@ -594,7 +594,7 @@ extension _TrackTabActions on _TrackTabState {
     if (!mounted) return;
     if (_searchedHash != hash) return;
     final online = !src.isLocal && src.type != _SourceType.cloud;
-    setState(() {
+    _pageSetState(() {
       _results = out;
       _paths = _buildPaths(out);
       _loading = false;
@@ -623,7 +623,7 @@ extension _TrackTabActions on _TrackTabState {
     if (hash != _searchedHash) return;
     final container = ProviderScope.containerOf(context, listen: false);
     final want = _results.length + 90;
-    setState(() => _loadingMore = true);
+    _pageSetState(() => _loadingMore = true);
     try {
       List<PluginSearchResult> items;
       if (src.type == _SourceType.musicfree) {
@@ -645,15 +645,19 @@ extension _TrackTabActions on _TrackTabState {
       if (_searchedHash != hash) return;
       final entries = [
         for (final r in items)
-          _TrackEntry(isLocal: false, pluginSource: src.plugin, pluginResult: r),
+          _TrackEntry(
+            isLocal: false,
+            pluginSource: src.plugin,
+            pluginResult: r,
+          ),
       ];
       if (entries.length <= _results.length) {
-        setState(() {
+        _pageSetState(() {
           _hasMore = false;
           _loadingMore = false;
         });
       } else {
-        setState(() {
+        _pageSetState(() {
           _results = entries;
           _paths = _buildPaths(entries);
           _loadingMore = false;
@@ -663,7 +667,7 @@ extension _TrackTabActions on _TrackTabState {
     } catch (e) {
       AppLog.warn('search', '加载更多失败 source=${src.id} q=$q error=$e');
       if (!mounted) return;
-      setState(() {
+      _pageSetState(() {
         _loadingMore = false;
         _hasMore = false;
       });

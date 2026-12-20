@@ -1,14 +1,12 @@
 part of 'shell.dart';
 
-// ignore_for_file: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
-
 extension _ShellScaffoldLandscape on _ShellScaffoldState {
   void _deferLibPaneMount() {
     _libPaneMountable = false;
     _libPaneMountTimer?.cancel();
     _libPaneMountTimer = Timer(const Duration(milliseconds: 400), () {
       _libPaneMountTimer = null;
-      if (mounted) setState(() => _libPaneMountable = true);
+      if (mounted) _pageSetState(() => _libPaneMountable = true);
     });
   }
 

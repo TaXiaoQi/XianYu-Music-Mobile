@@ -1,5 +1,4 @@
 part of 'settings_category_page.dart';
-// ignore_for_file: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
 
 extension _SettingsCategoryPagePicks on _SettingsCategoryPageState {
   // ============ 各类选择器 ============
@@ -13,20 +12,36 @@ extension _SettingsCategoryPagePicks on _SettingsCategoryPageState {
     final choice = await showModernChoiceSheet<NavBarPosition>(
       context: context,
       title: tr('导航栏位置'),
-      options:   [
-        ModernChoiceOption(label: tr('顶部导航'), value: NavBarPosition.top,
-            iconWidget: _NavBarPosIcon(NavBarPosition.top, selected: cur == NavBarPosition.top)),
-        ModernChoiceOption(label: tr('侧边悬浮'), value: NavBarPosition.side,
-            iconWidget: _NavBarPosIcon(NavBarPosition.side, selected: cur == NavBarPosition.side)),
-        ModernChoiceOption(label: tr('底部导航'), value: NavBarPosition.bottom,
-            iconWidget: _NavBarPosIcon(NavBarPosition.bottom, selected: cur == NavBarPosition.bottom)),
+      options: [
+        ModernChoiceOption(
+          label: tr('顶部导航'),
+          value: NavBarPosition.top,
+          iconWidget: _NavBarPosIcon(
+            NavBarPosition.top,
+            selected: cur == NavBarPosition.top,
+          ),
+        ),
+        ModernChoiceOption(
+          label: tr('侧边悬浮'),
+          value: NavBarPosition.side,
+          iconWidget: _NavBarPosIcon(
+            NavBarPosition.side,
+            selected: cur == NavBarPosition.side,
+          ),
+        ),
+        ModernChoiceOption(
+          label: tr('底部导航'),
+          value: NavBarPosition.bottom,
+          iconWidget: _NavBarPosIcon(
+            NavBarPosition.bottom,
+            selected: cur == NavBarPosition.bottom,
+          ),
+        ),
       ],
       currentValue: cur,
     );
     if (choice != null) {
-      await ref
-          .read(settingsProvider.notifier)
-          .setNavBarPosition(choice);
+      await ref.read(settingsProvider.notifier).setNavBarPosition(choice);
     }
   }
 
@@ -39,17 +54,27 @@ extension _SettingsCategoryPagePicks on _SettingsCategoryPageState {
     final choice = await showModernChoiceSheet<PageTransitionStyle>(
       context: context,
       title: tr('竖屏切换动画'),
-      options:   [
-        ModernChoiceOption(label: tr('覆盖'), value: PageTransitionStyle.cover, icon: Icons.layers_outlined),
-        ModernChoiceOption(label: tr('平滑'), value: PageTransitionStyle.smooth, icon: Icons.sort_outlined),
-        ModernChoiceOption(label: tr('缩放'), value: PageTransitionStyle.zoom, icon: Icons.open_in_full_outlined),
+      options: [
+        ModernChoiceOption(
+          label: tr('覆盖'),
+          value: PageTransitionStyle.cover,
+          icon: Icons.layers_outlined,
+        ),
+        ModernChoiceOption(
+          label: tr('平滑'),
+          value: PageTransitionStyle.smooth,
+          icon: Icons.sort_outlined,
+        ),
+        ModernChoiceOption(
+          label: tr('缩放'),
+          value: PageTransitionStyle.zoom,
+          icon: Icons.open_in_full_outlined,
+        ),
       ],
       currentValue: cur,
     );
     if (choice != null) {
-      await ref
-          .read(settingsProvider.notifier)
-          .setPageTransitionStyle(choice);
+      await ref.read(settingsProvider.notifier).setPageTransitionStyle(choice);
     }
   }
 
@@ -62,9 +87,17 @@ extension _SettingsCategoryPagePicks on _SettingsCategoryPageState {
     final choice = await showModernChoiceSheet<SideBarExpandDirection>(
       context: context,
       title: tr('侧边栏展开方向'),
-      options:   [
-        ModernChoiceOption(label: tr('向下展开'), value: SideBarExpandDirection.down, icon: Icons.arrow_downward),
-        ModernChoiceOption(label: tr('向上展开'), value: SideBarExpandDirection.up, icon: Icons.arrow_upward),
+      options: [
+        ModernChoiceOption(
+          label: tr('向下展开'),
+          value: SideBarExpandDirection.down,
+          icon: Icons.arrow_downward,
+        ),
+        ModernChoiceOption(
+          label: tr('向上展开'),
+          value: SideBarExpandDirection.up,
+          icon: Icons.arrow_upward,
+        ),
       ],
       currentValue: cur,
     );
@@ -84,7 +117,7 @@ extension _SettingsCategoryPagePicks on _SettingsCategoryPageState {
     final choice = await showModernChoiceSheet<AppLanguage>(
       context: context,
       title: tr('语言设置'),
-      options:   [
+      options: [
         ModernChoiceOption(label: tr('跟随系统'), value: AppLanguage.system),
         ModernChoiceOption(label: tr('简体中文'), value: AppLanguage.zhCN),
         ModernChoiceOption(label: tr('繁體中文'), value: AppLanguage.zhTW),
@@ -95,9 +128,7 @@ extension _SettingsCategoryPagePicks on _SettingsCategoryPageState {
     if (choice != null) {
       await Future<void>.delayed(const Duration(milliseconds: 250));
       if (context.mounted) {
-        await ref
-            .read(settingsProvider.notifier)
-            .setLanguage(choice);
+        await ref.read(settingsProvider.notifier).setLanguage(choice);
       }
     }
   }
@@ -111,7 +142,7 @@ extension _SettingsCategoryPagePicks on _SettingsCategoryPageState {
     final choice = await showModernChoiceSheet<int>(
       context: context,
       title: tr('触觉反馈强度'),
-      options:   [
+      options: [
         ModernChoiceOption(label: tr('轻'), value: 0),
         ModernChoiceOption(label: tr('正常'), value: 1),
         ModernChoiceOption(label: tr('重'), value: 2),
@@ -119,9 +150,7 @@ extension _SettingsCategoryPagePicks on _SettingsCategoryPageState {
       currentValue: cur,
     );
     if (choice != null) {
-      await ref
-          .read(settingsProvider.notifier)
-          .setHapticStrength(choice);
+      await ref.read(settingsProvider.notifier).setHapticStrength(choice);
     }
   }
 
@@ -154,18 +183,32 @@ extension _SettingsCategoryPagePicks on _SettingsCategoryPageState {
     final choice = await showModernChoiceSheet<ListSize>(
       context: context,
       title: tr('列表项尺寸'),
-      options:   [
-        ModernChoiceOption(label: tr('跟随系统'), value: ListSize.followSystem, subtitle: tr('随系统字体缩放实时变化')),
-        ModernChoiceOption(label: tr('最小'), value: ListSize.compact, subtitle: tr('紧凑布局，一行多看')),
-        ModernChoiceOption(label: tr('标准'), value: ListSize.medium, subtitle: tr('应用默认高度，不随系统变化')),
-        ModernChoiceOption(label: tr('最大'), value: ListSize.large, subtitle: tr('大图标大字号')),
+      options: [
+        ModernChoiceOption(
+          label: tr('跟随系统'),
+          value: ListSize.followSystem,
+          subtitle: tr('随系统字体缩放实时变化'),
+        ),
+        ModernChoiceOption(
+          label: tr('最小'),
+          value: ListSize.compact,
+          subtitle: tr('紧凑布局，一行多看'),
+        ),
+        ModernChoiceOption(
+          label: tr('标准'),
+          value: ListSize.medium,
+          subtitle: tr('应用默认高度，不随系统变化'),
+        ),
+        ModernChoiceOption(
+          label: tr('最大'),
+          value: ListSize.large,
+          subtitle: tr('大图标大字号'),
+        ),
       ],
       currentValue: cur,
     );
     if (choice != null) {
-      await ref
-          .read(settingsProvider.notifier)
-          .setListSize(choice);
+      await ref.read(settingsProvider.notifier).setListSize(choice);
     }
   }
 
@@ -178,18 +221,20 @@ extension _SettingsCategoryPagePicks on _SettingsCategoryPageState {
     final choice = await showModernChoiceSheet<int>(
       context: context,
       title: tr('横屏播放条大小'),
-      options:   [
+      options: [
         ModernChoiceOption(label: tr('小'), value: 0, subtitle: tr('紧凑低调，少占画面')),
         ModernChoiceOption(label: tr('标准'), value: 1, subtitle: tr('默认高度')),
         ModernChoiceOption(label: tr('大'), value: 2, subtitle: tr('更易点按，封面更大')),
-        ModernChoiceOption(label: tr('更大'), value: 3, subtitle: tr('车机/平板远距离观看')),
+        ModernChoiceOption(
+          label: tr('更大'),
+          value: 3,
+          subtitle: tr('车机/平板远距离观看'),
+        ),
       ],
       currentValue: cur,
     );
     if (choice != null) {
-      await ref
-          .read(settingsProvider.notifier)
-          .setLandscapeBarSize(choice);
+      await ref.read(settingsProvider.notifier).setLandscapeBarSize(choice);
     }
   }
 
@@ -297,16 +342,22 @@ extension _SettingsCategoryPagePicks on _SettingsCategoryPageState {
     final choice = await showModernChoiceSheet<PlayerStyle>(
       context: context,
       title: tr('正在播放页样式'),
-      options:   [
-        ModernChoiceOption(label: tr('传统模式'), value: PlayerStyle.traditional, subtitle: tr('经典平铺高斯模糊样式')),
-        ModernChoiceOption(label: tr('高级模式'), value: PlayerStyle.advanced, subtitle: tr('含唱片光芒、沉浸流光背景与动感频谱')),
+      options: [
+        ModernChoiceOption(
+          label: tr('传统模式'),
+          value: PlayerStyle.traditional,
+          subtitle: tr('经典平铺高斯模糊样式'),
+        ),
+        ModernChoiceOption(
+          label: tr('高级模式'),
+          value: PlayerStyle.advanced,
+          subtitle: tr('含唱片光芒、沉浸流光背景与动感频谱'),
+        ),
       ],
       currentValue: cur,
     );
     if (choice != null) {
-      await ref
-          .read(settingsProvider.notifier)
-          .setPlayerStyle(choice);
+      await ref.read(settingsProvider.notifier).setPlayerStyle(choice);
     }
   }
 
@@ -319,29 +370,30 @@ extension _SettingsCategoryPagePicks on _SettingsCategoryPageState {
     final choice = await showModernChoiceSheet<FrostedGlassLevel>(
       context: context,
       title: tr('毛玻璃效果'),
-      options:   [
+      options: [
         ModernChoiceOption(
-            label: tr('轻度'),
-            subtitle: tr('轻微磨砂，最通透'),
-            value: FrostedGlassLevel.light,
-            icon: Icons.blur_off_outlined),
+          label: tr('轻度'),
+          subtitle: tr('轻微磨砂，最通透'),
+          value: FrostedGlassLevel.light,
+          icon: Icons.blur_off_outlined,
+        ),
         ModernChoiceOption(
-            label: tr('中等'),
-            subtitle: tr('收敛模糊，兼顾辨识度'),
-            value: FrostedGlassLevel.medium,
-            icon: Icons.blur_circular_outlined),
+          label: tr('中等'),
+          subtitle: tr('收敛模糊，兼顾辨识度'),
+          value: FrostedGlassLevel.medium,
+          icon: Icons.blur_circular_outlined,
+        ),
         ModernChoiceOption(
-            label: tr('最强'),
-            subtitle: tr('磨砂感最深，背景最模糊'),
-            value: FrostedGlassLevel.strongest,
-            icon: Icons.blur_on_outlined),
+          label: tr('最强'),
+          subtitle: tr('磨砂感最深，背景最模糊'),
+          value: FrostedGlassLevel.strongest,
+          icon: Icons.blur_on_outlined,
+        ),
       ],
       currentValue: cur,
     );
     if (choice != null) {
-      await ref
-          .read(settingsProvider.notifier)
-          .setFrostedGlassLevel(choice);
+      await ref.read(settingsProvider.notifier).setFrostedGlassLevel(choice);
     }
   }
 
@@ -354,29 +406,30 @@ extension _SettingsCategoryPagePicks on _SettingsCategoryPageState {
     final choice = await showModernChoiceSheet<LiquidGlassQuality>(
       context: context,
       title: tr('液态玻璃效果'),
-      options:   [
+      options: [
         ModernChoiceOption(
-            label: tr('低 · 透亮'),
-            subtitle: tr('轻透微磨，折射最明显'),
-            value: LiquidGlassQuality.low,
-            icon: Icons.battery_saver_outlined),
+          label: tr('低 · 透亮'),
+          subtitle: tr('轻透微磨，折射最明显'),
+          value: LiquidGlassQuality.low,
+          icon: Icons.battery_saver_outlined,
+        ),
         ModernChoiceOption(
-            label: tr('中 · 均衡'),
-            subtitle: tr('轻模糊，默认观感'),
-            value: LiquidGlassQuality.medium,
-            icon: Icons.tune_outlined),
+          label: tr('中 · 均衡'),
+          subtitle: tr('轻模糊，默认观感'),
+          value: LiquidGlassQuality.medium,
+          icon: Icons.tune_outlined,
+        ),
         ModernChoiceOption(
-            label: tr('高 · 磨砂'),
-            subtitle: tr('磨砂最重档，糊度上限'),
-            value: LiquidGlassQuality.high,
-            icon: Icons.blur_on),
+          label: tr('高 · 磨砂'),
+          subtitle: tr('磨砂最重档，糊度上限'),
+          value: LiquidGlassQuality.high,
+          icon: Icons.blur_on,
+        ),
       ],
       currentValue: cur,
     );
     if (choice != null) {
-      await ref
-          .read(settingsProvider.notifier)
-          .setLiquidGlassQuality(choice);
+      await ref.read(settingsProvider.notifier).setLiquidGlassQuality(choice);
     }
   }
 
@@ -389,17 +442,27 @@ extension _SettingsCategoryPagePicks on _SettingsCategoryPageState {
     final choice = await showModernChoiceSheet<ThemeModePreference>(
       context: context,
       title: tr('外观模式'),
-      options:   [
-        ModernChoiceOption(label: tr('跟随系统'), value: ThemeModePreference.system, icon: Icons.brightness_auto),
-        ModernChoiceOption(label: tr('浅色模式'), value: ThemeModePreference.light, icon: Icons.light_mode),
-        ModernChoiceOption(label: tr('深色模式'), value: ThemeModePreference.dark, icon: Icons.dark_mode),
+      options: [
+        ModernChoiceOption(
+          label: tr('跟随系统'),
+          value: ThemeModePreference.system,
+          icon: Icons.brightness_auto,
+        ),
+        ModernChoiceOption(
+          label: tr('浅色模式'),
+          value: ThemeModePreference.light,
+          icon: Icons.light_mode,
+        ),
+        ModernChoiceOption(
+          label: tr('深色模式'),
+          value: ThemeModePreference.dark,
+          icon: Icons.dark_mode,
+        ),
       ],
       currentValue: cur,
     );
     if (choice != null) {
-      await ref
-          .read(settingsProvider.notifier)
-          .setThemeMode(choice);
+      await ref.read(settingsProvider.notifier).setThemeMode(choice);
     }
   }
 
@@ -439,9 +502,7 @@ extension _SettingsCategoryPagePicks on _SettingsCategoryPageState {
       currentValue: cur,
     );
     if (pick != null) {
-      await ref
-          .read(settingsProvider.notifier)
-          .setOnlineDefaultMvQuality(pick);
+      await ref.read(settingsProvider.notifier).setOnlineDefaultMvQuality(pick);
     }
   }
 
@@ -466,9 +527,7 @@ extension _SettingsCategoryPagePicks on _SettingsCategoryPageState {
       currentValue: cur,
     );
     if (pick != null) {
-      await ref
-          .read(settingsProvider.notifier)
-          .setDownloadMvQuality(pick);
+      await ref.read(settingsProvider.notifier).setDownloadMvQuality(pick);
     }
   }
 
@@ -492,28 +551,38 @@ extension _SettingsCategoryPagePicks on _SettingsCategoryPageState {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              for (final c in   [
+              for (final c in [
                 _Choice(tr('低清'), 'mgg', subtitle: tr('96k · 极速云端试听')),
                 _Choice(tr('普通'), '128k', subtitle: '128k'),
                 _Choice(tr('中等'), '192k', subtitle: '192k'),
                 _Choice('HQ', '320k', subtitle: tr('高品质 · 320k')),
                 _Choice('SQ', 'flac', subtitle: tr('无损 · FLAC')),
-                _Choice('Hi-Res', 'flac24bit', subtitle: tr('高解析 · FLAC 24bit')),
+                _Choice(
+                  'Hi-Res',
+                  'flac24bit',
+                  subtitle: tr('高解析 · FLAC 24bit'),
+                ),
                 _Choice(tr('高解析度'), 'hires', subtitle: tr('Hi-Res 高解析无损')),
                 _Choice(tr('黑胶'), 'vinyl', subtitle: tr('黑胶音色 · 无损')),
                 _Choice(tr('杜比全景声'), 'dolby', subtitle: tr('Dolby Atmos 沉浸环绕')),
                 _Choice(tr('DTS音质'), 'dts', subtitle: tr('DTS 沉浸声场')),
                 _Choice(tr('臻品音质'), 'atmos', subtitle: tr('臻品立体空间声场')),
                 _Choice(tr('臻品全景声'), 'atmos_plus', subtitle: tr('臻品全空间沉浸声')),
-                _Choice(tr('臻品全景声 916'), 'atmos_pro', subtitle: tr('臻品全景声 916 声道')),
+                _Choice(
+                  tr('臻品全景声 916'),
+                  'atmos_pro',
+                  subtitle: tr('臻品全景声 916 声道'),
+                ),
                 _Choice(tr('臻品母带'), 'master', subtitle: tr('母带级无损臻品')),
               ])
                 ListTile(
                   title: Text(c.label),
                   subtitle: c.subtitle == null ? null : Text(c.subtitle!),
                   trailing: c.value == cur
-                      ? Icon(Icons.check,
-                          color: Theme.of(dialogContext).colorScheme.primary)
+                      ? Icon(
+                          Icons.check,
+                          color: Theme.of(dialogContext).colorScheme.primary,
+                        )
                       : null,
                   selected: c.value == cur,
                   onTap: () => Navigator.pop(dialogContext, c),
@@ -543,7 +612,7 @@ extension _SettingsCategoryPagePicks on _SettingsCategoryPageState {
       context,
       (_) => _choiceSheet(
         context,
-          [
+        [
           _Choice(tr('自动换源'), 'autoswitch'),
           _Choice(tr('停止播放'), 'stop'),
           _Choice(tr('跳到下一首'), 'skip'),
@@ -571,7 +640,11 @@ extension _SettingsCategoryPagePicks on _SettingsCategoryPageState {
       (_) => _choiceSheet(
         context,
         [
-          _Choice(tr('自动'), '', subtitle: tr('按默认优先级换源（酷我 > QQ音乐 > 网易云 > 酷狗 > 咪咕）')),
+          _Choice(
+            tr('自动'),
+            '',
+            subtitle: tr('按默认优先级换源（酷我 > QQ音乐 > 网易云 > 酷狗 > 咪咕）'),
+          ),
           for (final src in kOnlineSources) _Choice(src.label, src.id),
         ],
         cur,
@@ -595,7 +668,7 @@ extension _SettingsCategoryPagePicks on _SettingsCategoryPageState {
       context,
       (_) => _choiceSheet(
         context,
-          [
+        [
           _Choice(tr('暂停播放'), 'pause', subtitle: tr('分享歌曲起播失败时停止并显示错误')),
           _Choice(tr('替换播放'), 'replace', subtitle: tr('按来源信息走插件换源重播同一首歌')),
         ],
@@ -623,8 +696,7 @@ extension _SettingsCategoryPagePicks on _SettingsCategoryPageState {
         context,
         [
           for (final sec in const [2, 3, 5, 8, 12])
-            _Choice('$sec s', sec,
-                subtitle: sec == 5 ? tr('默认') : null),
+            _Choice('$sec s', sec, subtitle: sec == 5 ? tr('默认') : null),
         ],
         cur,
         labelOf: (v) => '${v as int} s',
@@ -698,7 +770,7 @@ extension _SettingsCategoryPagePicks on _SettingsCategoryPageState {
       context,
       (_) => _choiceSheet(
         context,
-          [
+        [
           _Choice(tr('暂停'), 'pause'),
           _Choice(tr('播放更低音质'), 'lower'),
           _Choice(tr('播放更高音质'), 'higher'),
@@ -765,7 +837,10 @@ extension _SettingsCategoryPagePicks on _SettingsCategoryPageState {
                         ListTile(
                           dense: true,
                           visualDensity: VisualDensity.compact,
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 0),
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 0,
+                          ),
                           selected: current == id,
                           title: Text(label),
                           subtitle: id == -1
@@ -778,7 +853,11 @@ extension _SettingsCategoryPagePicks on _SettingsCategoryPageState {
                                   ),
                                 ),
                           trailing: current == id
-                              ? Icon(Icons.check, color: scheme.primary, size: 20)
+                              ? Icon(
+                                  Icons.check,
+                                  color: scheme.primary,
+                                  size: 20,
+                                )
                               : null,
                           onTap: () => Navigator.pop(dialogContext, id),
                         ),
@@ -833,7 +912,7 @@ extension _SettingsCategoryPagePicks on _SettingsCategoryPageState {
       context,
       (_) => _choiceSheet(
         context,
-          [
+        [
           _Choice(tr('歌手 - 标题'), 'artist-title'),
           _Choice(tr('标题 - 歌手'), 'title-artist'),
           _Choice(tr('标题 - 歌手 - 专辑'), 'title-artist-album'),
@@ -979,10 +1058,7 @@ extension _SettingsCategoryPagePicks on _SettingsCategoryPageState {
           final path = selectedDir.trim();
           if (path.startsWith('content://')) {
             if (context.mounted) {
-              showXianYuToast(
-                context,
-                tr('该位置无法直接访问，请选择本地存储文件夹'),
-              );
+              showXianYuToast(context, tr('该位置无法直接访问，请选择本地存储文件夹'));
             }
             return;
           }
@@ -992,8 +1068,7 @@ extension _SettingsCategoryPagePicks on _SettingsCategoryPageState {
             if (manage.isPermanentlyDenied) await openAppSettings();
             await Permission.notification.request();
             if (!manage.isGranted && context.mounted) {
-              showXianYuToast(
-                  context, tr('未授予所有文件访问权限，将尝试兼容模式写入'));
+              showXianYuToast(context, tr('未授予所有文件访问权限，将尝试兼容模式写入'));
             }
           }
           if (context.mounted) {
@@ -1062,7 +1137,12 @@ class _NavBarPosPainter extends CustomPainter {
       case NavBarPosition.bottom:
         canvas.drawRRect(
           RRect.fromRectAndRadius(
-            Rect.fromLTWH(size.width * 0.31, size.height - 6, size.width * 0.38, 2.4),
+            Rect.fromLTWH(
+              size.width * 0.31,
+              size.height - 6,
+              size.width * 0.38,
+              2.4,
+            ),
             const Radius.circular(1.2),
           ),
           fill,
@@ -1078,6 +1158,5 @@ class _NavBarPosPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_NavBarPosPainter oldDelegate) =>
-      oldDelegate.position != position ||
-      oldDelegate.color != color;
+      oldDelegate.position != position || oldDelegate.color != color;
 }

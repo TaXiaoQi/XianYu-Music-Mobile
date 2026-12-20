@@ -1,7 +1,5 @@
 part of 'settings_category_page.dart';
 
-// ignore_for_file: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
-
 extension _SettingsCategoryPageSections on _SettingsCategoryPageState {
   List<Widget> _buildItems(
     BuildContext context,
@@ -178,8 +176,7 @@ extension _SettingsCategoryPageSections on _SettingsCategoryPageState {
               onChanged: (v) async {
                 if (v) {
                   // 开启前先验证一次：确认生物识别可用，避免开了锁却解不开
-                  final ok =
-                      await AppLock.authenticate(reason: '验证以开启应用锁');
+                  final ok = await AppLock.authenticate(reason: '验证以开启应用锁');
                   if (!ok) {
                     if (context.mounted) {
                       showXianYuToast(context, tr('验证未通过，未开启应用锁'));
@@ -251,8 +248,10 @@ extension _SettingsCategoryPageSections on _SettingsCategoryPageState {
             // 横屏嵌在设置面板里：切面板内容；竖屏路由页：正常 push
             onTap: widget.embedded
                 ? () =>
-                      ref.read(landscapeSettingsCategoryProvider.notifier).state =
-                      '/theme'
+                      ref
+                              .read(landscapeSettingsCategoryProvider.notifier)
+                              .state =
+                          '/theme'
                 : () => context.push('/theme'),
           ),
           _tile(
@@ -263,8 +262,10 @@ extension _SettingsCategoryPageSections on _SettingsCategoryPageState {
             trailing: const SizedBox.shrink(),
             onTap: widget.embedded
                 ? () =>
-                      ref.read(landscapeSettingsCategoryProvider.notifier).state =
-                      '/wallpaper'
+                      ref
+                              .read(landscapeSettingsCategoryProvider.notifier)
+                              .state =
+                          '/wallpaper'
                 : () => context.push('/wallpaper'),
           ),
           _tile(
@@ -412,9 +413,11 @@ extension _SettingsCategoryPageSections on _SettingsCategoryPageState {
             // 横屏嵌在设置面板里：不 push 全屏路由，切面板内容；
             // 竖屏路由页：正常 push
             onTap: widget.embedded
-                ? () => ref
-                      .read(landscapeSettingsCategoryProvider.notifier)
-                      .state = '/nav-manage'
+                ? () =>
+                      ref
+                              .read(landscapeSettingsCategoryProvider.notifier)
+                              .state =
+                          '/nav-manage'
                 : () => context.push('/nav-manage'),
           ),
           if ((s?.navBarPosition ?? NavBarPosition.side) == NavBarPosition.side)
@@ -1011,11 +1014,11 @@ extension _SettingsCategoryPageSections on _SettingsCategoryPageState {
               title: tr('USB 独占输出 (Bit-perfect)'),
               subtitle: PlatformCaps.isOhos
                   ? tr(
-                    '鸿蒙：经 usbManager 独占驱动 DAC（v1 支持 16bit PCM；无 DAC 或格式不支持自动回退）',
-                  )
+                      '鸿蒙：经 usbManager 独占驱动 DAC（v1 支持 16bit PCM；无 DAC 或格式不支持自动回退）',
+                    )
                   : tr(
-                    '绕过系统混音器直达 USB DAC，仅本地音乐生效；均衡器与音效走原生 DSP 管线，无 USB DAC 或启动失败时自动回退',
-                  ),
+                      '绕过系统混音器直达 USB DAC，仅本地音乐生效；均衡器与音效走原生 DSP 管线，无 USB DAC 或启动失败时自动回退',
+                    ),
               value: s?.usbExclusiveOutput ?? false,
               onChanged: (v) => n.setUsbExclusiveOutput(v),
             ),
@@ -1036,8 +1039,8 @@ extension _SettingsCategoryPageSections on _SettingsCategoryPageState {
               subtitle: PlatformCaps.isOhos
                   ? tr('依赖 USB 独占输出（鸿蒙版暂不支持 DoP 直通）')
                   : tr(
-                    'dsf/dff 本地文件按 DoP 打包直送 DSD-DAC，绕过解码与所有音效；需 USB DSD-DAC 支持，失败自动回退普通播放，直出时音量与均衡器自动锁定',
-                  ),
+                      'dsf/dff 本地文件按 DoP 打包直送 DSD-DAC，绕过解码与所有音效；需 USB DSD-DAC 支持，失败自动回退普通播放，直出时音量与均衡器自动锁定',
+                    ),
               value: s?.dsdNativePassthrough ?? false,
               enabled: !PlatformCaps.isOhos,
               onChanged: (v) => n.setDsdNativePassthrough(v),
@@ -1054,9 +1057,8 @@ extension _SettingsCategoryPageSections on _SettingsCategoryPageState {
                   '荣耀 AudioKit：开启后支持 96~192kHz 采样率无损播放；仅荣耀设备生效，断连自动重连',
                 ),
                 value: s?.honorHiResEnabled ?? false,
-                onChanged: (v) => ref
-                    .read(honorHiResProvider.notifier)
-                    .setEnabledFromUi(v),
+                onChanged: (v) =>
+                    ref.read(honorHiResProvider.notifier).setEnabledFromUi(v),
               ),
           ],
           // iOS 说明条：替代安卓/鸿蒙的独占簇，管理用户预期（Apple Music 路线）

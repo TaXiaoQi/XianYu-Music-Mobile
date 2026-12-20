@@ -1,7 +1,5 @@
 part of 'search_page.dart';
 
-// ignore_for_file: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
-
 // ==================== 歌手/专辑/歌单 tab ====================
 
 class _CatalogTab extends ConsumerStatefulWidget {
@@ -21,6 +19,7 @@ class _CatalogTab extends ConsumerStatefulWidget {
 
 class _CatalogTabState extends ConsumerState<_CatalogTab>
     with AutomaticKeepAliveClientMixin {
+  void _pageSetState(VoidCallback fn) => setState(fn);
   List<_CatalogItem> _items = const [];
   bool _loading = false;
   String _searchedHash = '';
@@ -37,7 +36,7 @@ class _CatalogTabState extends ConsumerState<_CatalogTab>
     durationMs: 600,
     maxRows: 7,
     onClosed: () {
-      if (mounted) setState(() {});
+      if (mounted) _pageSetState(() {});
     },
   );
 
@@ -324,7 +323,7 @@ extension _CatalogTabSearch on _CatalogTabState {
 
   Future<void> _search(String q, String hash) async {
     final src = widget.source;
-    setState(() {
+    _pageSetState(() {
       _searchedHash = hash;
       _loading = q.isNotEmpty;
       // 新搜索发起时先清上一轮结果，避免旧关键词/旧源的内容在新搜索期间
@@ -355,7 +354,7 @@ extension _CatalogTabSearch on _CatalogTabState {
       AppLog.warn('plugin', '[search] ${widget.source.name} 搜索异常: $e');
       if (!mounted) return;
       if (_searchedHash != hash) return;
-      setState(() {
+      _pageSetState(() {
         _searchedHash = '';
         _items = const [];
         _loading = false;
@@ -365,7 +364,7 @@ extension _CatalogTabSearch on _CatalogTabState {
     if (!mounted) return;
     if (_searchedHash != hash) return;
     _gridStagger.start();
-    setState(() {
+    _pageSetState(() {
       _items = out;
       _searchedKind = widget.kind;
       _loading = false;
@@ -567,13 +566,13 @@ extension _CatalogTabSearch on _CatalogTabState {
     if (_loading || _loadingMore || !_hasMore) return;
     final q = widget.keyword.trim();
     if (q.isEmpty) return;
-    setState(() => _loadingMore = true);
+    _pageSetState(() => _loadingMore = true);
     final next = _page + 1;
     try {
       final sheets = await _fetchLxSheets(q, next);
       if (!mounted) return;
       final add = _lxSheetsItems(sheets);
-      setState(() {
+      _pageSetState(() {
         if (add.isNotEmpty) {
           _items = [..._items, ...add];
           _page = next;
@@ -583,7 +582,7 @@ extension _CatalogTabSearch on _CatalogTabState {
       });
     } catch (_) {
       if (!mounted) return;
-      setState(() {
+      _pageSetState(() {
         _hasMore = false;
         _loadingMore = false;
       });

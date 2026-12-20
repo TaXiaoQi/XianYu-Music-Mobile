@@ -1,7 +1,5 @@
 part of 'account_page.dart';
 
-// ignore_for_file: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
-
 extension _AccountPageAuthForms on _AccountPageState {
   Widget _buildAuthForm(BuildContext context, AuthState auth) {
     final scheme = Theme.of(context).colorScheme;
@@ -25,7 +23,10 @@ extension _AccountPageAuthForms on _AccountPageState {
                   const SizedBox(height: 2),
                   Text(
                     tr('登录后同步你的音乐与设置'),
-                    style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: scheme.onSurfaceVariant,
+                    ),
                   ),
                 ],
               ),
@@ -59,7 +60,10 @@ extension _AccountPageAuthForms on _AccountPageState {
             Expanded(
               child: TabBarView(
                 controller: _tab,
-                children: [_loginForm(context, auth), _registerForm(context, auth)],
+                children: [
+                  _loginForm(context, auth),
+                  _registerForm(context, auth),
+                ],
               ),
             ),
           ],
@@ -125,7 +129,7 @@ extension _AccountPageAuthForms on _AccountPageState {
         _errorBanner(context, auth),
         UserAgreementCheckbox(
           initialAgreed: _agreed,
-          onChanged: (v) => setState(() => _agreed = v),
+          onChanged: (v) => _pageSetState(() => _agreed = v),
         ),
         _submitButton(context, auth, tr('登录')),
         const SizedBox(height: 8),
@@ -191,19 +195,19 @@ extension _AccountPageAuthForms on _AccountPageState {
             item(tr('密码登录'), _loginMethod == 0, () {
               if (_loginMethod != 0) {
                 ref.read(authProvider.notifier).clearError();
-                setState(() => _loginMethod = 0);
+                _pageSetState(() => _loginMethod = 0);
               }
             }),
             item(tr('邮箱验证码'), _isEmailLogin, () {
               if (!_isEmailLogin) {
                 ref.read(authProvider.notifier).clearError();
-                setState(() => _loginMethod = 1);
+                _pageSetState(() => _loginMethod = 1);
               }
             }),
             item(tr('扫码登录'), _loginMethod == 2, () {
               if (_loginMethod != 2) {
                 ref.read(authProvider.notifier).clearError();
-                setState(() => _loginMethod = 2);
+                _pageSetState(() => _loginMethod = 2);
               }
             }),
           ],
@@ -263,7 +267,9 @@ extension _AccountPageAuthForms on _AccountPageState {
                   pressScale: 0.92,
                   child: OutlinedButton(
                     onPressed: _countdown > 0 ? null : _sendCode,
-                    child: Text(_countdown > 0 ? '${_countdown}s' : tr('发送验证码')),
+                    child: Text(
+                      _countdown > 0 ? '${_countdown}s' : tr('发送验证码'),
+                    ),
                   ),
                 ),
               ),
@@ -273,7 +279,7 @@ extension _AccountPageAuthForms on _AccountPageState {
         _errorBanner(context, auth),
         UserAgreementCheckbox(
           initialAgreed: _agreed,
-          onChanged: (v) => setState(() => _agreed = v),
+          onChanged: (v) => _pageSetState(() => _agreed = v),
         ),
         _submitButton(context, auth, tr('注册')),
       ],
@@ -370,7 +376,8 @@ extension _AccountPageAuthForms on _AccountPageState {
                         icon: Icon(
                           _obscure ? Icons.visibility : Icons.visibility_off,
                         ),
-                        onPressed: () => setState(() => _obscure = !_obscure),
+                        onPressed: () =>
+                            _pageSetState(() => _obscure = !_obscure),
                       ),
                     )
                   : null,
@@ -395,7 +402,9 @@ extension _AccountPageAuthForms on _AccountPageState {
         onPressed: auth.loading ? null : _submit,
         style: FilledButton.styleFrom(
           padding: const EdgeInsets.symmetric(vertical: 16),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
         ),
         child: auth.loading
             ? const SizedBox(
@@ -405,7 +414,10 @@ extension _AccountPageAuthForms on _AccountPageState {
               )
             : Text(
                 label,
-                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
       ),
     );

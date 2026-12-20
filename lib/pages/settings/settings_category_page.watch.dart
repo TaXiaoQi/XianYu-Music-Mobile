@@ -1,5 +1,4 @@
 part of 'settings_category_page.dart';
-// ignore_for_file: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
 
 extension _SettingsCategoryPageWatch on _SettingsCategoryPageState {
   List<Widget> _watch(
@@ -41,8 +40,8 @@ extension _SettingsCategoryPageWatch on _SettingsCategoryPageState {
     final subtitle = !enabled
         ? tr('关闭后手表将无法遥控播放')
         : watchName.isNotEmpty
-            ? tr('已连接：{name}', {'name': watchName})
-            : tr('连接手机时可用手表遥控播放');
+        ? tr('已连接：{name}', {'name': watchName})
+        : tr('连接手机时可用手表遥控播放');
     return _switchTile(
       context,
       icon: Icons.watch_outlined,
@@ -67,9 +66,7 @@ extension _SettingsCategoryPageWatch on _SettingsCategoryPageState {
     SettingsNotifier n,
   ) {
     final enabled = s?.watchLinkCloudEnabled ?? true;
-    final subtitle = !enabled
-        ? tr('关闭后手表仅在蓝牙连接时可用')
-        : tr('蓝牙不可用时经服务器中继保持连接');
+    final subtitle = !enabled ? tr('关闭后手表仅在蓝牙连接时可用') : tr('蓝牙不可用时经服务器中继保持连接');
     return _switchTile(
       context,
       icon: Icons.cloud_sync_outlined,
@@ -115,8 +112,8 @@ extension _SettingsCategoryPageWatch on _SettingsCategoryPageState {
     final bt = !linkOn
         ? tr('联动已关闭')
         : name.isNotEmpty
-            ? tr('已连接 {name}', {'name': name})
-            : tr('未连接');
+        ? tr('已连接 {name}', {'name': name})
+        : tr('未连接');
     final cloud = !cloudEnabled ? tr('未开启') : (cloudOn ? tr('在线') : tr('离线'));
     return _tile(
       context,
@@ -140,9 +137,7 @@ extension _SettingsCategoryPageWatch on _SettingsCategoryPageState {
       context,
       icon: Icons.link_off_outlined,
       title: tr('断开连接'),
-      subtitle: connected
-          ? tr('断开当前手表连接，手表可随时重新连接')
-          : tr('当前无已连接的手表'),
+      subtitle: connected ? tr('断开当前手表连接，手表可随时重新连接') : tr('当前无已连接的手表'),
       trailing: const SizedBox.shrink(),
       showChevron: false,
       enabled: connected,
@@ -150,8 +145,11 @@ extension _SettingsCategoryPageWatch on _SettingsCategoryPageState {
           ? () async {
               await ref.read(watchLinkControllerProvider).disconnectWatch();
               if (context.mounted) {
-                showXianYuToast(context, tr('已断开手表连接'),
-                    duration: const Duration(seconds: 2));
+                showXianYuToast(
+                  context,
+                  tr('已断开手表连接'),
+                  duration: const Duration(seconds: 2),
+                );
               }
             }
           : null,
@@ -191,11 +189,13 @@ extension _SettingsCategoryPageWatch on _SettingsCategoryPageState {
 
     final options = devs
         .where((d) => d.address.isNotEmpty)
-        .map((d) => ModernChoiceOption<WatchBondedDevice>(
-              label: d.name.isEmpty ? d.address : d.name,
-              value: d,
-              subtitle: tr('点击连接，手表端需确认'),
-            ))
+        .map(
+          (d) => ModernChoiceOption<WatchBondedDevice>(
+            label: d.name.isEmpty ? d.address : d.name,
+            value: d,
+            subtitle: tr('点击连接，手表端需确认'),
+          ),
+        )
         .toList();
 
     if (options.isEmpty) {
@@ -203,9 +203,7 @@ extension _SettingsCategoryPageWatch on _SettingsCategoryPageState {
       await showModernConfirmDialog(
         context: context,
         title: tr('未发现可连接的手表'),
-        message: !enabled
-            ? tr('请先开启腕上联动并授予蓝牙权限')
-            : tr('请在蓝牙设置中与手表完成配对后重试'),
+        message: !enabled ? tr('请先开启腕上联动并授予蓝牙权限') : tr('请在蓝牙设置中与手表完成配对后重试'),
         isDanger: false,
       );
       return;
@@ -219,8 +217,11 @@ extension _SettingsCategoryPageWatch on _SettingsCategoryPageState {
     if (picked == null || !context.mounted) return;
     await ref.read(watchLinkControllerProvider).connectToWatch(picked.address);
     if (context.mounted) {
-      showXianYuToast(context, tr('已发起连接，请在手表端确认'),
-          duration: const Duration(seconds: 2));
+      showXianYuToast(
+        context,
+        tr('已发起连接，请在手表端确认'),
+        duration: const Duration(seconds: 2),
+      );
     }
   }
 
@@ -275,7 +276,9 @@ extension _SettingsCategoryPageWatch on _SettingsCategoryPageState {
       await showModernConfirmDialog(
         context: context,
         title: tr('未检测到已绑定的华为手表'),
-        message: tr('远程唤醒仅支持华为手表；Wear OS 手表（三星/OPPO/小米等）请在表上打开弦予音乐，首次打开后将保持常驻，手机播放即可唤起'),
+        message: tr(
+          '远程唤醒仅支持华为手表；Wear OS 手表（三星/OPPO/小米等）请在表上打开弦予音乐，首次打开后将保持常驻，手机播放即可唤起',
+        ),
         confirmText: tr('我知道了'),
         isDanger: false,
         icon: Icons.watch_outlined,
@@ -302,19 +305,22 @@ extension _SettingsCategoryPageWatch on _SettingsCategoryPageState {
       context,
       icon: Icons.restart_alt_outlined,
       title: tr('重置联动授权'),
-      subtitle: hasAuth
-          ? tr('清除记住的选择，恢复每次起播前询问')
-          : tr('当前为每次询问，无需重置'),
+      subtitle: hasAuth ? tr('清除记住的选择，恢复每次起播前询问') : tr('当前为每次询问，无需重置'),
       trailing: const SizedBox.shrink(),
       showChevron: false,
       enabled: hasAuth,
-      onTap: hasAuth ? () async {
-        await n.resetWatchLinkAuthorization();
-        if (context.mounted) {
-          showXianYuToast(context, tr('联动授权已重置'),
-              duration: const Duration(seconds: 2));
-        }
-      } : null,
+      onTap: hasAuth
+          ? () async {
+              await n.resetWatchLinkAuthorization();
+              if (context.mounted) {
+                showXianYuToast(
+                  context,
+                  tr('联动授权已重置'),
+                  duration: const Duration(seconds: 2),
+                );
+              }
+            }
+          : null,
     );
   }
 

@@ -54,6 +54,7 @@ class AccountPage extends ConsumerStatefulWidget {
 
 class _AccountPageState extends ConsumerState<AccountPage>
     with SingleTickerProviderStateMixin, HidesShellChrome, HideMiniBar {
+  void _pageSetState(VoidCallback fn) => setState(fn);
   late final TabController _tab;
   final _nicknameCtrl = TextEditingController();
   final _idCtrl = TextEditingController();
@@ -184,6 +185,7 @@ class _ProfileView extends ConsumerStatefulWidget {
 }
 
 class _ProfileViewState extends ConsumerState<_ProfileView> {
+  void _pageSetState(VoidCallback fn) => setState(fn);
   AuthNotifier get _notifier => ref.read(authProvider.notifier);
 
   bool _avatarUploading = false;
@@ -346,7 +348,11 @@ class _ProfileViewState extends ConsumerState<_ProfileView> {
                   color: scheme.error.withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: Icon(Icons.logout_rounded, size: 20, color: scheme.error),
+                child: Icon(
+                  Icons.logout_rounded,
+                  size: 20,
+                  color: scheme.error,
+                ),
               ),
               title: Text(
                 tr('退出登录'),

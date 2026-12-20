@@ -1,5 +1,4 @@
 part of 'plugin_page.dart';
-// ignore_for_file: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
 
 extension _PluginPageList on _PluginPageState {
   Widget _listHost(bool floating, Widget child) {
@@ -41,9 +40,11 @@ extension _PluginPageList on _PluginPageState {
     }
     unawaited(ref.read(pluginManagerProvider.notifier).reorder(pluginIds));
     for (final e in cloudIndexes.entries) {
-      unawaited(PluginPreferences.setCloudSourcePref(e.key, sortIndex: e.value));
+      unawaited(
+        PluginPreferences.setCloudSourcePref(e.key, sortIndex: e.value),
+      );
     }
-    setState(() {
+    _pageSetState(() {
       for (final e in cloudIndexes.entries) {
         _cloudPrefs[e.key] = CloudSourcePref(
           enabled: _cloudPrefs[e.key]?.enabled ?? true,

@@ -1,9 +1,10 @@
 part of 'playlists_page.dart';
-// ignore_for_file: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
 
 extension _PlaylistsPageActions on PlaylistsPage {
   Future<void> _promptCreate(
-      BuildContext context, PlaylistManager manager) async {
+    BuildContext context,
+    PlaylistManager manager,
+  ) async {
     final name = await _promptName(context, tr('新建歌单'));
     if (name == null || name.trim().isEmpty) return;
     await manager.create(name.trim());
@@ -34,14 +35,14 @@ Future<String?> _promptName(BuildContext context, String title) {
           pressScale: 0.92,
           child: TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child:   Text(tr('取消')),
+            child: Text(tr('取消')),
           ),
         ),
         PressableScale(
           pressScale: 0.92,
           child: FilledButton(
             onPressed: () => Navigator.pop(ctx, controller.text),
-            child:   Text(tr('确定')),
+            child: Text(tr('确定')),
           ),
         ),
       ],
@@ -57,13 +58,16 @@ Future<bool> removePlaylistSongsWithScope(
 ) async {
   if (songs.isEmpty) return false;
   final manager = ref.read(playlistManagerProvider.notifier);
-  final loggedIn =
-      (ref.read(accountApiProvider).ciyuanxiId ?? '').isNotEmpty;
+  final loggedIn = (ref.read(accountApiProvider).ciyuanxiId ?? '').isNotEmpty;
   final synced = loggedIn && (playlist.cloudId ?? '').isNotEmpty;
   String? scope;
   if (synced) {
-    scope = await resolvePlaylistSongDeleteScope(context, ref, playlist,
-        songCount: songs.length);
+    scope = await resolvePlaylistSongDeleteScope(
+      context,
+      ref,
+      playlist,
+      songCount: songs.length,
+    );
     if (scope == null) return false;
     if (!context.mounted) return false;
   }
@@ -92,10 +96,10 @@ extension _PlaylistDetailActions on _PlaylistDetailPageState {
   }
 
   void _onQueryChanged(String v) {
-    setState(() => _query = v.trim());
+    _pageSetState(() => _query = v.trim());
     _debounce?.cancel();
     _debounce = Timer(const Duration(milliseconds: 160), () {
-      if (mounted) setState(() {});
+      if (mounted) _pageSetState(() {});
     });
   }
 
@@ -133,8 +137,7 @@ extension _PlaylistDetailActions on _PlaylistDetailPageState {
       builder: (context, _) {
         final active = _batch.batchMode;
         // 与网盘/本地/收藏页面板批量钮统一（checklist/check 切换）
-        final icon =
-            active ? Icons.check_rounded : Icons.checklist_rounded;
+        final icon = active ? Icons.check_rounded : Icons.checklist_rounded;
         final tip = active ? tr('完成') : tr('批量');
         void onTap() => active ? _batch.exit() : _batch.enter();
         if (floating) {
@@ -200,13 +203,16 @@ extension _PlaylistDetailActions on _PlaylistDetailPageState {
   String _collectionKey(ImportedPlaylist playlist) =>
       'playlist:local:${playlist.id}:${playlist.name}';
 
-  bool _isCollectionFavorite(ImportedPlaylist playlist) =>
-      ref.read(favoritesProvider).isCollectionFavorite(_collectionKey(playlist));
+  bool _isCollectionFavorite(ImportedPlaylist playlist) => ref
+      .read(favoritesProvider)
+      .isCollectionFavorite(_collectionKey(playlist));
 
   Future<void> _toggleCollectionFavorite(ImportedPlaylist playlist) async {
     final wasFav = _isCollectionFavorite(playlist);
     final first = playlist.songs.isNotEmpty ? playlist.songs.first : null;
-    await ref.read(favoritesProvider.notifier).toggleCollection(
+    await ref
+        .read(favoritesProvider.notifier)
+        .toggleCollection(
           kind: 'playlist',
           pluginId: 'local:${playlist.id}',
           title: playlist.name,
@@ -217,17 +223,19 @@ extension _PlaylistDetailActions on _PlaylistDetailPageState {
     if (!mounted) return;
     showXianYuToast(
       context,
-      wasFav ? tr('已取消收藏：{t}', {'t': playlist.name}) : tr('已收藏：{t}', {'t': playlist.name}),
+      wasFav
+          ? tr('已取消收藏：{t}', {'t': playlist.name})
+          : tr('已收藏：{t}', {'t': playlist.name}),
     );
   }
 
   Future<void> _updateFromSource(ImportedPlaylist playlist) async {
     if (_updating) return;
-    setState(() => _updating = true);
+    _pageSetState(() => _updating = true);
     try {
       await updatePlaylistFromSource(context, ref, playlist);
     } finally {
-      if (mounted) setState(() => _updating = false);
+      if (mounted) _pageSetState(() => _updating = false);
     }
   }
 }
