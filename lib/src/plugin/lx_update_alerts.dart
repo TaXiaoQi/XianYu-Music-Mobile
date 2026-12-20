@@ -16,7 +16,9 @@ import 'plugin_provider.dart';
 import 'plugin_updates.dart';
 
 /// LX 插件自报更新事件流（源自引擎 load/call 结果）。
-final lxUpdateAlertEventsProvider = StreamProvider<LxUpdateAlertPayload>((ref) async* {
+final lxUpdateAlertEventsProvider = StreamProvider<LxUpdateAlertPayload>((
+  ref,
+) async* {
   final engine = await ref.watch(pluginEngineProvider.future);
   yield* engine.lxUpdateAlertStream;
 });
@@ -39,15 +41,19 @@ class LxUpdateAlertQueue extends StateNotifier<List<LxUpdateAlertPayload>> {
 }
 
 final lxUpdateAlertQueueProvider =
-    StateNotifierProvider<LxUpdateAlertQueue, List<LxUpdateAlertPayload>>((ref) {
-  final queue = LxUpdateAlertQueue();
-  ref.listen<AsyncValue<LxUpdateAlertPayload>>(
-      lxUpdateAlertEventsProvider, (prev, next) {
-    final payload = next.valueOrNull;
-    if (payload != null) queue.enqueue(payload);
-  });
-  return queue;
-});
+    StateNotifierProvider<LxUpdateAlertQueue, List<LxUpdateAlertPayload>>((
+      ref,
+    ) {
+      final queue = LxUpdateAlertQueue();
+      ref.listen<AsyncValue<LxUpdateAlertPayload>>(
+        lxUpdateAlertEventsProvider,
+        (prev, next) {
+          final payload = next.valueOrNull;
+          if (payload != null) queue.enqueue(payload);
+        },
+      );
+      return queue;
+    });
 
 /// LX 插件自报更新提示宿主：挂在 MaterialApp builder 顶层 Stack，
 /// 队列非空时逐条弹出确认弹窗。
@@ -63,8 +69,10 @@ class _LxUpdateAlertHostState extends ConsumerState<LxUpdateAlertHost> {
 
   @override
   Widget build(BuildContext context) {
-    ref.listen<List<LxUpdateAlertPayload>>(
-        lxUpdateAlertQueueProvider, (prev, next) {
+    ref.listen<List<LxUpdateAlertPayload>>(lxUpdateAlertQueueProvider, (
+      prev,
+      next,
+    ) {
       if (!_showing && next.isNotEmpty) {
         _showing = true;
         _showNext();
@@ -166,8 +174,11 @@ class _LxUpdateAlertDialogState extends ConsumerState<_LxUpdateAlertDialog> {
         } else {
           final newVersion = engine.parseLxScriptInfo(script)['version'] ?? '';
           final manager = ref.read(pluginManagerProvider.notifier);
-          final service = PluginUpdateService(engine, manager,
-              api: ref.read(accountApiProvider));
+          final service = PluginUpdateService(
+            engine,
+            manager,
+            api: ref.read(accountApiProvider),
+          );
           final outcome = await service.performPluginUpdate(
             source,
             PluginUpdateCheckResult(
@@ -179,8 +190,10 @@ class _LxUpdateAlertDialogState extends ConsumerState<_LxUpdateAlertDialog> {
             ),
           );
           toastRoot(outcome.message);
-          AppLog.info('plugin',
-              '[lxUpdateAlert] ${source.name} 更新完成: ${outcome.success}');
+          AppLog.info(
+            'plugin',
+            '[lxUpdateAlert] ${source.name} 更新完成: ${outcome.success}',
+          );
         }
       } else if (url != null) {
         // 非脚本链接：交给浏览器打开（LX 官方行为）
@@ -209,9 +222,7 @@ class _LxUpdateAlertDialogState extends ConsumerState<_LxUpdateAlertDialog> {
     return AlertDialog(
       // 宽屏上钳制在 560dp 居中，避免更新日志被拉满整行
       insetPadding: agreementDialogInsetPadding(context),
-      title: Text(tr('「{name}」有新版本', {
-        'name': name,
-      })),
+      title: Text(tr('「{name}」有新版本', {'name': name})),
       content: SizedBox(
         width: double.maxFinite,
         child: SingleChildScrollView(
@@ -236,24 +247,22 @@ class _LxUpdateAlertDialogState extends ConsumerState<_LxUpdateAlertDialog> {
         PressableScale(
           pressScale: 0.92,
           child: TextButton(
-          onPressed:
-              _updating ? null : () => Navigator.of(context).pop(),
-          child: Text(tr('稍后')),
+            onPressed: _updating ? null : () => Navigator.of(context).pop(),
+            child: Text(tr('稍后')),
           ),
         ),
         if (hasUrl)
           PressableScale(
             pressScale: 0.92,
             child: FilledButton(
-            onPressed:
-                _updating ? null : () => _applyUpdate(widget.alert),
-            child: _updating
-                ? const SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : Text(tr('立即更新')),
+              onPressed: _updating ? null : () => _applyUpdate(widget.alert),
+              child: _updating
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : Text(tr('立即更新')),
             ),
           ),
       ],

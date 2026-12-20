@@ -107,14 +107,20 @@ class CloudDiskCache extends Notifier<Map<String, CloudDiskSourceState>> {
       Object? lastError;
       for (final acc in accounts) {
         if (!force) {
-          final cached = await CloudScanCacheStore.instance
-              .loadFresh(providerId, acc.accountId);
+          final cached = await CloudScanCacheStore.instance.loadFresh(
+            providerId,
+            acc.accountId,
+          );
           if (cached != null) {
             state = {
               ...state,
               providerId: CloudDiskSourceState(
                 loaded: true,
-                items: cached.files.map((f) => _queueItem(providerId, acc.accountId, provider, f)).toList(),
+                items: cached.files
+                    .map(
+                      (f) => _queueItem(providerId, acc.accountId, provider, f),
+                    )
+                    .toList(),
               ),
             };
             return;
@@ -131,12 +137,20 @@ class CloudDiskCache extends Notifier<Map<String, CloudDiskSourceState>> {
             cred: acc.cred,
             selectedRoots: roots,
           );
-          await CloudScanCacheStore.instance.save(providerId, acc.accountId, files);
+          await CloudScanCacheStore.instance.save(
+            providerId,
+            acc.accountId,
+            files,
+          );
           state = {
             ...state,
             providerId: CloudDiskSourceState(
               loaded: true,
-              items: files.map((f) => _queueItem(providerId, acc.accountId, provider, f)).toList(),
+              items: files
+                  .map(
+                    (f) => _queueItem(providerId, acc.accountId, provider, f),
+                  )
+                  .toList(),
             ),
           };
           return;
@@ -582,7 +596,10 @@ class _CloudDiskPageState extends ConsumerState<CloudDiskPage>
                       ? _buildRefreshAction(refreshing, floating: true)
                       : null,
                   tabPill: hasSources
-                      ? FloatingTabPill(controller: _viewTabCtrl, child: viewTabBar)
+                      ? FloatingTabPill(
+                          controller: _viewTabCtrl,
+                          child: viewTabBar,
+                        )
                       : null,
                   bottomPill: hasSources
                       ? _buildSourceBar(horizontalPadding: 2)
@@ -683,10 +700,7 @@ class _CloudDiskPageState extends ConsumerState<CloudDiskPage>
     final loading = SizedBox(
       width: 18,
       height: 18,
-      child: CircularProgressIndicator(
-        strokeWidth: 2,
-        color: scheme.primary,
-      ),
+      child: CircularProgressIndicator(strokeWidth: 2, color: scheme.primary),
     );
     if (floating) {
       return PressableScale(
@@ -743,9 +757,7 @@ class _CloudDiskPageState extends ConsumerState<CloudDiskPage>
           children: [
             if (showSortEntry) ...[
               Tooltip(
-                message: _hideDuplicates
-                    ? tr('已隐藏重复歌曲')
-                    : tr('隐藏重复歌曲'),
+                message: _hideDuplicates ? tr('已隐藏重复歌曲') : tr('隐藏重复歌曲'),
                 child: IconButton(
                   icon: Icon(
                     _hideDuplicates ? Icons.flip_to_front : Icons.flip_to_back,
@@ -782,7 +794,11 @@ class _CloudDiskPageState extends ConsumerState<CloudDiskPage>
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.sort, size: 18, color: scheme.onSurfaceVariant),
+                      Icon(
+                        Icons.sort,
+                        size: 18,
+                        color: scheme.onSurfaceVariant,
+                      ),
                       const SizedBox(width: 2),
                       if (_sort != _CloudSort.none)
                         Icon(
@@ -810,10 +826,9 @@ class _CloudDiskPageState extends ConsumerState<CloudDiskPage>
               ? tabBar
               : Theme(
                   data: Theme.of(context).copyWith(
-                    tabBarTheme:
-                        Theme.of(context).tabBarTheme.copyWith(
-                              dividerColor: Colors.transparent,
-                            ),
+                    tabBarTheme: Theme.of(
+                      context,
+                    ).tabBarTheme.copyWith(dividerColor: Colors.transparent),
                   ),
                   child: tabBar,
                 ),

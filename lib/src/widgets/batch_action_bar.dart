@@ -57,10 +57,7 @@ Widget wrapBatchRow(
           color: selected
               ? scheme.primary.withValues(alpha: 0.07)
               : Colors.transparent,
-          child: Padding(
-            padding: const EdgeInsets.only(left: 34),
-            child: row,
-          ),
+          child: Padding(padding: const EdgeInsets.only(left: 34), child: row),
         ),
       ),
       Positioned(
@@ -244,10 +241,7 @@ class _BatchActionBarState extends ConsumerState<BatchActionBar> {
               children: [
                 Icon(icon, size: 21, color: color),
                 const SizedBox(height: 3),
-                Text(
-                  label,
-                  style: TextStyle(fontSize: 10.5, color: color),
-                ),
+                Text(label, style: TextStyle(fontSize: 10.5, color: color)),
               ],
             ),
           ),
@@ -280,7 +274,9 @@ class _BatchActionBarState extends ConsumerState<BatchActionBar> {
                     style: TextButton.styleFrom(
                       visualDensity: VisualDensity.compact,
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 0),
+                        horizontal: 10,
+                        vertical: 0,
+                      ),
                     ),
                     child: Text(
                       _allSelected ? tr('取消全选') : tr('全选'),
@@ -298,7 +294,9 @@ class _BatchActionBarState extends ConsumerState<BatchActionBar> {
                     style: TextButton.styleFrom(
                       visualDensity: VisualDensity.compact,
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 0),
+                        horizontal: 10,
+                        vertical: 0,
+                      ),
                     ),
                     child: Text(
                       tr('完成'),

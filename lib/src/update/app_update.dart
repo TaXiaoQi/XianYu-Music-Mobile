@@ -39,8 +39,7 @@ bool hasNewVersion(LatestVersion latest) =>
   final dash = s.indexOf('-');
   final main = dash >= 0 ? s.substring(0, dash) : s;
   final preStr = dash >= 0 ? s.substring(dash + 1) : null;
-  final fields =
-      main.split('.').map((p) => int.tryParse(p) ?? 0).toList();
+  final fields = main.split('.').map((p) => int.tryParse(p) ?? 0).toList();
   var preNum = 0;
   if (preStr != null) {
     final m = RegExp(r'(\d+)').firstMatch(preStr);
@@ -88,13 +87,16 @@ Future<void> showUpdateDialog(BuildContext context, LatestVersion latest) {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(tr('最新版本：{v}', {'v': latest.version}),
-                style: const TextStyle(
-                    fontSize: 15, fontWeight: FontWeight.w600)),
+            Text(
+              tr('最新版本：{v}', {'v': latest.version}),
+              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+            ),
             const SizedBox(height: 8),
             if (latest.content.isNotEmpty)
-              Text(latest.content,
-                  style: const TextStyle(fontSize: 13, height: 1.5)),
+              Text(
+                latest.content,
+                style: const TextStyle(fontSize: 13, height: 1.5),
+              ),
           ],
         ),
       ),
@@ -102,19 +104,22 @@ Future<void> showUpdateDialog(BuildContext context, LatestVersion latest) {
         PressableScale(
           pressScale: 0.92,
           child: TextButton(
-          onPressed: () => Navigator.pop(ctx),
-          child: Text(tr('暂不更新')),
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(tr('暂不更新')),
           ),
         ),
         if (latest.downloadUrl.isNotEmpty)
           PressableScale(
             pressScale: 0.92,
             child: FilledButton(
-            onPressed: () async {
-              Navigator.pop(ctx);
-              await openExternalUrl(ctx, absoluteDownloadUrl(latest.downloadUrl));
-            },
-            child: Text(tr('去下载')),
+              onPressed: () async {
+                Navigator.pop(ctx);
+                await openExternalUrl(
+                  ctx,
+                  absoluteDownloadUrl(latest.downloadUrl),
+                );
+              },
+              child: Text(tr('去下载')),
             ),
           ),
       ],
@@ -145,7 +150,8 @@ String absoluteDownloadUrl(String url) {
   if (RegExp(r'^https?://', caseSensitive: false).hasMatch(url)) return url;
   final base = Uri.tryParse(defaultAuthBaseUrl);
   if (base == null || base.host.isEmpty) return url;
-  final origin = '${base.scheme}://${base.host}'
+  final origin =
+      '${base.scheme}://${base.host}'
       '${base.hasPort ? ':${base.port}' : ''}';
   var root = base.path;
   if (root.endsWith('/api')) {
@@ -264,21 +270,23 @@ Future<bool> showBetaUnverifiedDialog(BuildContext context) async {
       canPop: false,
       child: AlertDialog(
         title: Text(tr('无法验证内测资格')),
-        content: Text(tr('请连接网络后重试。若持续失败，请联系管理员。'),
-            style: const TextStyle(fontSize: 14, height: 1.5)),
+        content: Text(
+          tr('请连接网络后重试。若持续失败，请联系管理员。'),
+          style: const TextStyle(fontSize: 14, height: 1.5),
+        ),
         actions: [
           PressableScale(
             pressScale: 0.92,
             child: TextButton(
-            onPressed: () => SystemNavigator.pop(),
-            child: Text(tr('退出软件')),
+              onPressed: () => SystemNavigator.pop(),
+              child: Text(tr('退出软件')),
             ),
           ),
           PressableScale(
             pressScale: 0.92,
             child: FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: Text(tr('重试')),
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: Text(tr('重试')),
             ),
           ),
         ],
@@ -304,26 +312,27 @@ Future<void> showBetaGateDialog(BuildContext context, {required bool pending}) {
       child: AlertDialog(
         title: Text(tr('内测资格提示')),
         content: Text(
-            pending
-                ? tr('该设备的内测申请正在审核中，请耐心等待管理员审核，审核结果将以反馈回复通知。')
-                : tr('当前设备未申请内测资格，无法使用内测版本。\n点击「申请资格」填写申请理由，管理员同意后即可继续使用。'),
-            style: const TextStyle(fontSize: 14, height: 1.5)),
+          pending
+              ? tr('该设备的内测申请正在审核中，请耐心等待管理员审核，审核结果将以反馈回复通知。')
+              : tr('当前设备未申请内测资格，无法使用内测版本。\n点击「申请资格」填写申请理由，管理员同意后即可继续使用。'),
+          style: const TextStyle(fontSize: 14, height: 1.5),
+        ),
         actions: [
           PressableScale(
             pressScale: 0.92,
             child: TextButton(
-            onPressed: () => SystemNavigator.pop(),
-            child: Text(tr('退出软件')),
+              onPressed: () => SystemNavigator.pop(),
+              child: Text(tr('退出软件')),
             ),
           ),
           if (!pending)
             PressableScale(
               pressScale: 0.92,
               child: FilledButton(
-              onPressed: () {
-                GoRouter.of(ctx).push('/feedback?tab=1');
-              },
-              child: Text(tr('申请资格')),
+                onPressed: () {
+                  GoRouter.of(ctx).push('/feedback?tab=1');
+                },
+                child: Text(tr('申请资格')),
               ),
             ),
         ],

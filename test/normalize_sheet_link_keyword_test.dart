@@ -9,7 +9,8 @@ void main() {
   test('QQ n3 页面链接（?id= 开头）规范化为纯 ID', () async {
     expect(
       await PluginCatalogService.normalizeSheetLinkKeyword(
-          'https://i2.y.qq.com/n3/other/pages/details/playlist.html?id=2301168231&hosteuin='),
+        'https://i2.y.qq.com/n3/other/pages/details/playlist.html?id=2301168231&hosteuin=',
+      ),
       '2301168231',
     );
   });
@@ -17,7 +18,8 @@ void main() {
   test('QQ taoge 分享链接', () async {
     expect(
       await PluginCatalogService.normalizeSheetLinkKeyword(
-          'https://i.y.qq.com/n2/m/share/details/taoge.html?hosteuin=xxx&id=8722212590'),
+        'https://i.y.qq.com/n2/m/share/details/taoge.html?hosteuin=xxx&id=8722212590',
+      ),
       '8722212590',
     );
   });
@@ -25,32 +27,40 @@ void main() {
   test('网易/酷我/酷狗链接', () async {
     expect(
       await PluginCatalogService.normalizeSheetLinkKeyword(
-          'https://music.163.com/playlist?id=7268074324&userid=1'),
+        'https://music.163.com/playlist?id=7268074324&userid=1',
+      ),
       '7268074324',
     );
     expect(
       await PluginCatalogService.normalizeSheetLinkKeyword(
-          'https://www.kuwo.cn/playlist_detail/123456'),
+        'https://www.kuwo.cn/playlist_detail/123456',
+      ),
       '123456',
     );
     expect(
       await PluginCatalogService.normalizeSheetLinkKeyword(
-          'https://www.kugou.com/playlist/99.html'),
+        'https://www.kugou.com/playlist/99.html',
+      ),
       '99',
     );
   });
 
   test('纯数字 ID 与非链接输入原样返回', () async {
-    expect(await PluginCatalogService.normalizeSheetLinkKeyword('2301168231'),
-        '2301168231');
-    expect(await PluginCatalogService.normalizeSheetLinkKeyword('周杰伦精选'),
-        '周杰伦精选');
+    expect(
+      await PluginCatalogService.normalizeSheetLinkKeyword('2301168231'),
+      '2301168231',
+    );
+    expect(
+      await PluginCatalogService.normalizeSheetLinkKeyword('周杰伦精选'),
+      '周杰伦精选',
+    );
   });
 
   test('无法识别的链接原样返回（交由插件自行处理）', () async {
     expect(
       await PluginCatalogService.normalizeSheetLinkKeyword(
-          'https://example.com/x'),
+        'https://example.com/x',
+      ),
       'https://example.com/x',
     );
   });
@@ -62,26 +72,36 @@ void main() {
     const feedbackLink =
         'https://i2.y.qq.com/n3/other/pages/details/playlist.html?platform=118&appshare=android_qq&appversion=20090508&hosteuin=oK6kowEAoK4z7eS5NK4F7i-';
     expect(PluginCatalogService.qqShareLinkMissingId(feedbackLink), isTrue);
-    expect(PluginCatalogService.qqShareLinkMissingId('分享歌单 $feedbackLink 快听'),
-        isTrue);
     expect(
-        PluginCatalogService.qqShareLinkMissingId(
-            'https://i.y.qq.com/n2/m/share/details/taoge.html?hosteuin=abc'),
-        isTrue);
+      PluginCatalogService.qqShareLinkMissingId('分享歌单 $feedbackLink 快听'),
+      isTrue,
+    );
+    expect(
+      PluginCatalogService.qqShareLinkMissingId(
+        'https://i.y.qq.com/n2/m/share/details/taoge.html?hosteuin=abc',
+      ),
+      isTrue,
+    );
   });
 
   test('带 id 的 QQ 链接与其它平台链接不算缺 ID', () {
     expect(
-        PluginCatalogService.qqShareLinkMissingId(
-            'https://i2.y.qq.com/n3/other/pages/details/playlist.html?id=2301168231&hosteuin='),
-        isFalse);
+      PluginCatalogService.qqShareLinkMissingId(
+        'https://i2.y.qq.com/n3/other/pages/details/playlist.html?id=2301168231&hosteuin=',
+      ),
+      isFalse,
+    );
     expect(
-        PluginCatalogService.qqShareLinkMissingId(
-            'https://i.y.qq.com/n2/m/share/details/taoge.html?hosteuin=abc&id=8722212590'),
-        isFalse);
+      PluginCatalogService.qqShareLinkMissingId(
+        'https://i.y.qq.com/n2/m/share/details/taoge.html?hosteuin=abc&id=8722212590',
+      ),
+      isFalse,
+    );
     expect(
-        PluginCatalogService.qqShareLinkMissingId(
-            'https://music.163.com/playlist?id=7268074324'),
-        isFalse);
+      PluginCatalogService.qqShareLinkMissingId(
+        'https://music.163.com/playlist?id=7268074324',
+      ),
+      isFalse,
+    );
   });
 }

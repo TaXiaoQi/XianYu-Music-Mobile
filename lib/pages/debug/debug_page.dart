@@ -96,23 +96,25 @@ class DebugPage extends ConsumerWidget {
                 children: [
                   PressableScale(
                     child: ListTile(
-                    title:   Text(tr('开发者模式')),
-                    subtitle: Text(
-                      tr('当前已开启，退出后设置页将隐藏调试入口'),
-                      style: TextStyle(
-                          fontSize: 12, color: scheme.onSurfaceVariant),
-                    ),
-                    trailing: PressableScale(
-                      pressScale: 0.92,
-                      child: FilledButton(
-                      onPressed: () {
-                        ref.read(developerModeProvider.notifier).disable();
-                        showXianYuToast(context, tr('已退出调试模式'));
-                      },
-                      child:   Text(tr('退出')),
+                      title: Text(tr('开发者模式')),
+                      subtitle: Text(
+                        tr('当前已开启，退出后设置页将隐藏调试入口'),
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                      trailing: PressableScale(
+                        pressScale: 0.92,
+                        child: FilledButton(
+                          onPressed: () {
+                            ref.read(developerModeProvider.notifier).disable();
+                            showXianYuToast(context, tr('已退出调试模式'));
+                          },
+                          child: Text(tr('退出')),
+                        ),
                       ),
                     ),
-                  ),
                   ),
                 ],
               ),
@@ -122,8 +124,7 @@ class DebugPage extends ConsumerWidget {
                   _DebugRow(
                     title: tr('检查更新弹窗'),
                     subtitle: tr('测试发现新版本弹窗与去下载跳转（假版本）'),
-                    onTap: () =>
-                        showUpdateDialog(context, _fakeLatestVersion),
+                    onTap: () => showUpdateDialog(context, _fakeLatestVersion),
                   ),
                   _DebugRow(
                     title: tr('内测锁弹窗（模拟）'),
@@ -141,7 +142,9 @@ class DebugPage extends ConsumerWidget {
                     onTap: () => showSettingsConflictDialog(
                       context: context,
                       localTime: DateTime.now(),
-                      cloudTime: DateTime.now().subtract(const Duration(hours: 2)),
+                      cloudTime: DateTime.now().subtract(
+                        const Duration(hours: 2),
+                      ),
                     ),
                   ),
                   _DebugRow(
@@ -169,10 +172,14 @@ class DebugPage extends ConsumerWidget {
                       final notifier = ref.read(notificationServiceProvider);
                       notifier.resetListenResetNoticeForDebug();
                       final prefs = await SharedPreferences.getInstance();
-                      await prefs.setInt('pending_listen_reset_at',
-                          DateTime.now().millisecondsSinceEpoch);
-                      await prefs.setString('pending_listen_reset_reason',
-                          tr('调试：模拟听歌记录因账号异常被重置'));
+                      await prefs.setInt(
+                        'pending_listen_reset_at',
+                        DateTime.now().millisecondsSinceEpoch,
+                      );
+                      await prefs.setString(
+                        'pending_listen_reset_reason',
+                        tr('调试：模拟听歌记录因账号异常被重置'),
+                      );
                       if (context.mounted) {
                         await notifier.showPendingListenResetNotice(context);
                       }
@@ -204,52 +211,61 @@ class DebugPage extends ConsumerWidget {
                         watchName: tr('测试手表'),
                       );
                       if (!context.mounted) return;
-                      showXianYuToast(
-                        context,
-                        switch (result) {
-                          'device' => tr('模拟结果：允许该设备'),
-                          'once' => tr('模拟结果：允许本次'),
-                          'never' => tr('模拟结果：不允许'),
-                          _ => tr('模拟结果：已取消'),
-                        },
-                      );
+                      showXianYuToast(context, switch (result) {
+                        'device' => tr('模拟结果：允许该设备'),
+                        'once' => tr('模拟结果：允许本次'),
+                        'never' => tr('模拟结果：不允许'),
+                        _ => tr('模拟结果：已取消'),
+                      });
                     },
                   ),
                   _DebugRow(
                     title: tr('修改密码弹窗'),
                     subtitle: tr('测试修改密码表单弹窗（提交需登录态）'),
                     onTap: () => showChangePasswordDialog(
-                        context, ref.read(authProvider.notifier)),
+                      context,
+                      ref.read(authProvider.notifier),
+                    ),
                   ),
                   _DebugRow(
                     title: tr('绑定邮箱弹窗'),
                     subtitle: tr('测试绑定邮箱表单弹窗（提交需登录态）'),
                     onTap: () => showBindEmailDialog(
-                        context, ref.read(authProvider.notifier)),
+                      context,
+                      ref.read(authProvider.notifier),
+                    ),
                   ),
                   _DebugRow(
                     title: tr('修改昵称弹窗'),
                     subtitle: tr('测试修改昵称表单弹窗（提交需登录态）'),
                     onTap: () => showChangeNicknameDialog(
-                        context, ref.read(authProvider.notifier)),
+                      context,
+                      ref.read(authProvider.notifier),
+                    ),
                   ),
                   _DebugRow(
                     title: tr('修改弦予号弹窗'),
                     subtitle: tr('测试修改弦予号表单弹窗（提交需登录态）'),
                     onTap: () => showChangeCiyuanxiDialog(
-                        context, ref.read(authProvider.notifier)),
+                      context,
+                      ref.read(authProvider.notifier),
+                    ),
                   ),
                   _DebugRow(
                     title: tr('注销账号弹窗'),
                     subtitle: tr('测试注销账号确认与验证流程弹窗（提交需登录态）'),
                     onTap: () => showDeleteAccountDialog(
-                        context, ref.read(authProvider.notifier)),
+                      context,
+                      ref.read(authProvider.notifier),
+                    ),
                   ),
                   _DebugRow(
                     title: tr('忘记密码弹窗'),
                     subtitle: tr('测试忘记密码找回流程弹窗（提交需服务端）'),
                     onTap: () => showForgotPasswordDialog(
-                        context, ref.read(authProvider.notifier)),
+                      context,
+                      ref.read(authProvider.notifier),
+                    ),
                   ),
                 ],
               ),
@@ -268,27 +284,27 @@ class DebugPage extends ConsumerWidget {
                   _DebugRow(
                     title: tr('添加到歌单弹窗'),
                     subtitle: tr('测试选择歌单并添加歌曲的弹窗（假歌曲）'),
-                    onTap: () => showAddToPlaylistSheet(
-                      context,
-                      ref,
-                      [_fakeImportedSong],
-                    ),
+                    onTap: () => showAddToPlaylistSheet(context, ref, [
+                      _fakeImportedSong,
+                    ]),
                   ),
                   _DebugRow(
                     title: tr('歌曲信息弹窗'),
                     subtitle: tr('测试歌曲信息/标签/歌词查看弹窗（假歌曲）'),
-                    onTap: () => showSongInfoDialog(context, ref, _fakeQueueItem),
+                    onTap: () =>
+                        showSongInfoDialog(context, ref, _fakeQueueItem),
                   ),
                   _DebugRow(
                     title: tr('歌单操作菜单'),
                     subtitle: tr('测试歌单重命名/删除操作菜单（假歌单）'),
-                    onTap: () => showPlaylistActionsSheet(context, ref, _fakePlaylist),
+                    onTap: () =>
+                        showPlaylistActionsSheet(context, ref, _fakePlaylist),
                   ),
                   _DebugRow(
                     title: tr('歌单删除范围选择'),
                     subtitle: tr('测试云端歌单删除范围弹层（假云端 id，删除会失败）'),
-                    onTap: () => confirmRemovePlaylist(
-                        context, ref, _fakeCloudPlaylist),
+                    onTap: () =>
+                        confirmRemovePlaylist(context, ref, _fakeCloudPlaylist),
                   ),
                 ],
               ),
@@ -349,7 +365,7 @@ class DebugPage extends ConsumerWidget {
             right: 0,
             child: GlassTopBar(
               leading: const BackButton(),
-              title:   Text(tr('调试')),
+              title: Text(tr('调试')),
             ),
           ),
         ],
@@ -358,16 +374,16 @@ class DebugPage extends ConsumerWidget {
   }
 
   Widget _sectionHeader(BuildContext context, String title) => Padding(
-        padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
-        child: Text(
-          title,
-          style: TextStyle(
-            fontSize: 13,
-            color: Theme.of(context).colorScheme.primary,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-      );
+    padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
+    child: Text(
+      title,
+      style: TextStyle(
+        fontSize: 13,
+        color: Theme.of(context).colorScheme.primary,
+        fontWeight: FontWeight.w600,
+      ),
+    ),
+  );
 
   void _showBetaGatePreview(BuildContext context) {
     showDialog<void>(
@@ -387,21 +403,21 @@ class DebugPage extends ConsumerWidget {
             PressableScale(
               pressScale: 0.92,
               child: TextButton(
-              onPressed: () {
-                Navigator.of(ctx).pop();
-                showXianYuToast(context, tr('模拟：退出软件'));
-              },
-              child: Text(tr('退出软件')),
+                onPressed: () {
+                  Navigator.of(ctx).pop();
+                  showXianYuToast(context, tr('模拟：退出软件'));
+                },
+                child: Text(tr('退出软件')),
               ),
             ),
             PressableScale(
               pressScale: 0.92,
               child: FilledButton(
-              onPressed: () {
-                Navigator.of(ctx).pop();
-                showXianYuToast(context, tr('模拟：申请资格'));
-              },
-              child: Text(tr('申请资格')),
+                onPressed: () {
+                  Navigator.of(ctx).pop();
+                  showXianYuToast(context, tr('模拟：申请资格'));
+                },
+                child: Text(tr('申请资格')),
               ),
             ),
           ],
@@ -427,27 +443,27 @@ class _DebugRow extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return PressableScale(
       child: ListTile(
-      title: Text(title, style: const TextStyle(fontSize: 15)),
-      subtitle: Text(
-        subtitle,
-        style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
-      ),
-      trailing: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-        decoration: BoxDecoration(
-          color: scheme.primary.withValues(alpha: 0.1),
-          borderRadius: BorderRadius.circular(999),
+        title: Text(title, style: const TextStyle(fontSize: 15)),
+        subtitle: Text(
+          subtitle,
+          style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
         ),
-        child: Text(
-          tr('弹出'),
-          style: TextStyle(
-            fontSize: 12.5,
-            fontWeight: FontWeight.w600,
-            color: scheme.primary,
+        trailing: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+          decoration: BoxDecoration(
+            color: scheme.primary.withValues(alpha: 0.1),
+            borderRadius: BorderRadius.circular(999),
+          ),
+          child: Text(
+            tr('弹出'),
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w600,
+              color: scheme.primary,
+            ),
           ),
         ),
-      ),
-      onTap: onTap,
+        onTap: onTap,
       ),
     );
   }

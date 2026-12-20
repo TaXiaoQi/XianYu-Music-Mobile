@@ -27,8 +27,10 @@ class BluetoothAudioWatcher {
 
   void init() {
     // 蓝牙不可用的设备（平板/模拟器）原生通道照常注册，事件恒 disconnected
-    _sub = _channel.receiveBroadcastStream().listen(_onEvent,
-        onError: (Object e) {});
+    _sub = _channel.receiveBroadcastStream().listen(
+      _onEvent,
+      onError: (Object e) {},
+    );
   }
 
   void _onEvent(dynamic event) {

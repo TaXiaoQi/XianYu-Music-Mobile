@@ -46,14 +46,16 @@ class RecognizeService {
   }) async {
     _cancelled = false;
     if (!await _recorder.hasPermission()) {
-      throw   RecognizeException(tr('需要麦克风权限，请在系统设置中授权'));
+      throw RecognizeException(tr('需要麦克风权限，请在系统设置中授权'));
     }
 
-    final stream = await _recorder.startStream(const RecordConfig(
-      encoder: AudioEncoder.pcm16bits,
-      sampleRate: 8000,
-      numChannels: 1,
-    ));
+    final stream = await _recorder.startStream(
+      const RecordConfig(
+        encoder: AudioEncoder.pcm16bits,
+        sampleRate: 8000,
+        numChannels: 1,
+      ),
+    );
 
     final chunks = <int>[];
     final completer = Completer<void>();
@@ -87,18 +89,20 @@ class RecognizeService {
     _sub = null;
     await _recorder.stop();
 
-    if (_cancelled) throw   RecognizeException(tr('识别已取消'));
+    if (_cancelled) throw RecognizeException(tr('识别已取消'));
 
     onRecorded?.call();
     if (chunks.isEmpty) {
-      throw   RecognizeException(tr('未采集到音频，请靠近音源重试'));
+      throw RecognizeException(tr('未采集到音频，请靠近音源重试'));
     }
 
     final responseJson = await frb.recognizeWithPcm(pcm: chunks);
     final response = jsonDecode(responseJson) as Map<String, dynamic>;
     final status = (response['status'] as num?)?.toInt() ?? 0;
     if (status != 200) {
-      throw RecognizeException(tr('识别请求失败 (HTTP {status})', {'status': status}));
+      throw RecognizeException(
+        tr('识别请求失败 (HTTP {status})', {'status': status}),
+      );
     }
     return _parseResponse(response['body'] as String? ?? '');
   }
@@ -137,7 +141,7 @@ class RecognizeService {
     try {
       parsed = jsonDecode(body);
     } catch (_) {
-      throw   RecognizeException(tr('识别响应解析失败'));
+      throw RecognizeException(tr('识别响应解析失败'));
     }
     if (parsed is! Map) return const [];
     if ((parsed['status'] as num?)?.toInt() != 1) return const [];
@@ -157,16 +161,27 @@ class RecognizeService {
   RecognizeMatch? _mapMatch(Map<String, dynamic> item) {
     final distRaw = double.tryParse(item['dist']?.toString() ?? '0') ?? 0;
     final dist = distRaw.clamp(0.0, 1.0);
-    final name = _pickString(
-        [item['songname'], item['filename'], item['name'], tr('未知歌曲')]);
-    final singer = _pickString(
-        [item['singername'], item['author_name'], item['singer'], tr('未知歌手')]);
+    final name = _pickString([
+      item['songname'],
+      item['filename'],
+      item['name'],
+      tr('未知歌曲'),
+    ]);
+    final singer = _pickString([
+      item['singername'],
+      item['author_name'],
+      item['singer'],
+      tr('未知歌手'),
+    ]);
     if (name == tr('未知歌曲') && singer == tr('未知歌手')) return null;
 
-    final albumRecord = (item['album'] is List && (item['album'] as List).isNotEmpty)
+    final albumRecord =
+        (item['album'] is List && (item['album'] as List).isNotEmpty)
         ? (item['album'] as List).first
         : null;
-    final albumMap = albumRecord is Map ? albumRecord.cast<String, dynamic>() : <String, dynamic>{};
+    final albumMap = albumRecord is Map
+        ? albumRecord.cast<String, dynamic>()
+        : <String, dynamic>{};
     final albumName = _pickString([
       albumMap['albumname'],
       item['album_name'],
@@ -194,7 +209,8 @@ class RecognizeService {
     if (item['hash_320'] is String && (item['hash_320'] as String).isNotEmpty) {
       types['320k'] = {'size': '', 'hash': item['hash_320']};
     }
-    if (item['hash_flac'] is String && (item['hash_flac'] as String).isNotEmpty) {
+    if (item['hash_flac'] is String &&
+        (item['hash_flac'] as String).isNotEmpty) {
       types['flac'] = {'size': '', 'hash': item['hash_flac']};
     }
 
@@ -220,7 +236,12 @@ class RecognizeService {
   }
 
   int _pickDurationSec(Map<String, dynamic> item) {
-    for (final key in ['timelength', 'timelength_128', 'timelength_320', 'duration']) {
+    for (final key in [
+      'timelength',
+      'timelength_128',
+      'timelength_320',
+      'duration',
+    ]) {
       final v = item[key];
       if (v == null) continue;
       final ms = int.tryParse(v.toString()) ?? 0;
@@ -236,7 +257,10 @@ class RecognizeService {
     return '${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}';
   }
 
-  String? _formatCover(Map<String, dynamic> item, Map<String, dynamic> albumMap) {
+  String? _formatCover(
+    Map<String, dynamic> item,
+    Map<String, dynamic> albumMap,
+  ) {
     final raw = _pickString([
       item['union_cover'],
       albumMap['sizable_cover'],

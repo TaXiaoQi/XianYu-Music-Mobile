@@ -22,7 +22,10 @@ class IosSpotlightController {
   String? _prevPath;
 
   void init() {
-    _playerSub = _container.listen(playerProvider, (_, next) => _onPlayback(next));
+    _playerSub = _container.listen(
+      playerProvider,
+      (_, next) => _onPlayback(next),
+    );
   }
 
   void dispose() {

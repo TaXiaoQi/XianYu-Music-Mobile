@@ -40,16 +40,16 @@ CloudProvider? cloudProviderById(String id) {
 
 /// 已绑定账号的网盘 provider 列表（响应式：凭据 store 变更即自动重算）。
 /// 「我的」网盘入口显隐、本地页「下载」tab 显隐、网盘页来源栏共用。
-final boundCloudProvidersProvider = FutureProvider<List<CloudProvider>>(
-  (ref) async {
-    final store = CloudCredentialsStore.instance;
-    void onChanged() => ref.invalidateSelf();
-    store.addListener(onChanged);
-    ref.onDispose(() => store.removeListener(onChanged));
-    final out = <CloudProvider>[];
-    for (final p in cloudProviders) {
-      if ((await store.accountsFor(p.id)).isNotEmpty) out.add(p);
-    }
-    return out;
-  },
-);
+final boundCloudProvidersProvider = FutureProvider<List<CloudProvider>>((
+  ref,
+) async {
+  final store = CloudCredentialsStore.instance;
+  void onChanged() => ref.invalidateSelf();
+  store.addListener(onChanged);
+  ref.onDispose(() => store.removeListener(onChanged));
+  final out = <CloudProvider>[];
+  for (final p in cloudProviders) {
+    if ((await store.accountsFor(p.id)).isNotEmpty) out.add(p);
+  }
+  return out;
+});

@@ -8,13 +8,15 @@ extension WatchLinkControllerSync on WatchLinkController {
     _lastPlaying = st.isPlaying;
     _lastMode = linkPlayModeFromDynamic(st.playMode);
     _lastLiked = _likedOf(item);
-    _send(LinkMessage.state(
-      isPlaying: st.isPlaying,
-      playMode: _lastMode,
-      liked: _lastLiked,
-      volume: _volumeOf(),
-      mvPhase: _mvPhaseText(),
-    ));
+    _send(
+      LinkMessage.state(
+        isPlaying: st.isPlaying,
+        playMode: _lastMode,
+        liked: _lastLiked,
+        volume: _volumeOf(),
+        mvPhase: _mvPhaseText(),
+      ),
+    );
   }
 
   // ---- MV 加载进度同步 ----
@@ -42,13 +44,15 @@ extension WatchLinkControllerSync on WatchLinkController {
   void _pushMvState() {
     if (!_connected && !_cloudWatchOnline) return;
     final st = _container.read(playerProvider);
-    _send(LinkMessage.state(
-      isPlaying: st.isPlaying,
-      playMode: _lastMode,
-      liked: _lastLiked,
-      volume: _volumeOf(),
-      mvPhase: _mvPhaseText(),
-    ));
+    _send(
+      LinkMessage.state(
+        isPlaying: st.isPlaying,
+        playMode: _lastMode,
+        liked: _lastLiked,
+        volume: _volumeOf(),
+        mvPhase: _mvPhaseText(),
+      ),
+    );
   }
 
   // ---- 音效同步 ----
@@ -68,11 +72,11 @@ extension WatchLinkControllerSync on WatchLinkController {
     final arg = msg.payload['arg'];
     if (arg is! Map) return;
     try {
-      final s = SoundEffectSettings.fromJson(
-        Map<String, dynamic>.from(arg),
-      );
+      final s = SoundEffectSettings.fromJson(Map<String, dynamic>.from(arg));
       _container.read(soundEffectProvider.notifier).set(s);
-    } catch (_) { /* 解析失败按默认值处理 */ }
+    } catch (_) {
+      /* 解析失败按默认值处理 */
+    }
   }
 
   void _pushSnapshot({bool cloud = false}) {
@@ -85,26 +89,34 @@ extension WatchLinkControllerSync on WatchLinkController {
     _lastPlaying = st.isPlaying;
     _lastMode = linkPlayModeFromDynamic(st.playMode);
     _lastLiked = _likedOf(item);
-    _send(LinkMessage.nowPlaying(
-      id: item?.path ?? '',
-      title: item?.title ?? '',
-      artist: item?.artist ?? '',
-      album: item?.album ?? '',
-      cover: _coverOf(item),
-      duration: st.duration,
-      daily: item?.fromDailyRecommend ?? false,
-    ), cloud: cloud);
+    _send(
+      LinkMessage.nowPlaying(
+        id: item?.path ?? '',
+        title: item?.title ?? '',
+        artist: item?.artist ?? '',
+        album: item?.album ?? '',
+        cover: _coverOf(item),
+        duration: st.duration,
+        daily: item?.fromDailyRecommend ?? false,
+      ),
+      cloud: cloud,
+    );
     _maybePushCoverData(item, cloud: cloud);
-    _send(LinkMessage.state(
-      isPlaying: st.isPlaying,
-      playMode: _lastMode,
-      liked: _lastLiked,
-      volume: _volumeOf(),
-      mvPhase: _mvPhaseText(),
-    ), cloud: cloud);
+    _send(
+      LinkMessage.state(
+        isPlaying: st.isPlaying,
+        playMode: _lastMode,
+        liked: _lastLiked,
+        volume: _volumeOf(),
+        mvPhase: _mvPhaseText(),
+      ),
+      cloud: cloud,
+    );
     _lastPosPush = DateTime.now();
-    _send(LinkMessage.position(pos: st.position, duration: st.duration),
-        cloud: cloud);
+    _send(
+      LinkMessage.position(pos: st.position, duration: st.duration),
+      cloud: cloud,
+    );
     _lyricSentSongId = null;
     _maybePushLyric(cloud: cloud);
     _maybePrecacheNext(cloud: cloud);
@@ -133,11 +145,15 @@ extension WatchLinkControllerSync on WatchLinkController {
     if (item == null || id.isEmpty || id == _lyricSentSongId) return;
     _lyricSentSongId = id;
     try {
-      final payload =
-          await _container.read(lyricsRepositoryProvider).fetchPayloadJson(item);
+      final payload = await _container
+          .read(lyricsRepositoryProvider)
+          .fetchPayloadJson(item);
       if (payload.isEmpty || payload == 'null') return;
       if ((!_connected && !_cloudWatchOnline) || !_transferActive) return;
-      _send(LinkMessage.lyric(id: id, payload: payload), cloud: cloud);
+      _send(
+        LinkMessage.lyric(id: id, payload: payload),
+        cloud: cloud,
+      );
     } catch (e) {
       AppLog.debug('watch', '拉取歌词失败: $e');
     }
@@ -147,8 +163,9 @@ extension WatchLinkControllerSync on WatchLinkController {
 
   void _maybePrecacheNext({bool cloud = false}) {
     if ((!_connected && !_cloudWatchOnline) || !_snapshotAllowed()) return;
-    final upcoming =
-        _container.read(playerProvider.notifier).peekUpcomingItems(5);
+    final upcoming = _container
+        .read(playerProvider.notifier)
+        .peekUpcomingItems(5);
     if (upcoming.isEmpty) return;
     final todo = upcoming
         .where((e) => !_precachedPaths.contains(e.path))
@@ -183,11 +200,15 @@ extension WatchLinkControllerSync on WatchLinkController {
         }
         if ((!_connected && !_cloudWatchOnline) || !_snapshotAllowed()) return;
         if (coverData == null && lyricPayload == null) continue;
-        _send(LinkMessage.precache(
-          id: next.path,
-          coverData: coverData,
-          lyricPayload: lyricPayload,
-        ), cloud: cloud, low: true);
+        _send(
+          LinkMessage.precache(
+            id: next.path,
+            coverData: coverData,
+            lyricPayload: lyricPayload,
+          ),
+          cloud: cloud,
+          low: true,
+        );
         await Future.delayed(const Duration(milliseconds: 800));
       }
     });
@@ -230,7 +251,10 @@ extension WatchLinkControllerSync on WatchLinkController {
     return null;
   }
 
-  Future<void> _maybePushCoverData(QueueItem? item, {bool cloud = false}) async {
+  Future<void> _maybePushCoverData(
+    QueueItem? item, {
+    bool cloud = false,
+  }) async {
     if (item == null) return;
     final url = item.coverUrl;
     if (url != null && url.isNotEmpty) {
@@ -254,7 +278,8 @@ extension WatchLinkControllerSync on WatchLinkController {
       return;
     }
     var path = item.coverPath;
-    final live = path != null &&
+    final live =
+        path != null &&
         path.isNotEmpty &&
         !path.startsWith('http') &&
         !path.startsWith('lx://') &&
@@ -274,28 +299,32 @@ extension WatchLinkControllerSync on WatchLinkController {
     }
     final target = item;
     final coverPath = path;
-    compute(_encodeLinkCoverData, coverPath).then((data) {
-      if (data == null || data.isEmpty) return;
-      if (_coverDataCache.length > 16) _coverDataCache.clear();
-      _coverDataCache[coverPath] = data;
-      _sendCoverData(target, data, cloud: cloud);
-    }).catchError((_) {});
+    compute(_encodeLinkCoverData, coverPath)
+        .then((data) {
+          if (data == null || data.isEmpty) return;
+          if (_coverDataCache.length > 16) _coverDataCache.clear();
+          _coverDataCache[coverPath] = data;
+          _sendCoverData(target, data, cloud: cloud);
+        })
+        .catchError((_) {});
   }
 
   void _sendCoverData(QueueItem item, String data, {bool cloud = false}) {
     if ((!_connected && !_cloudWatchOnline) || !_snapshotAllowed()) return;
     final st = _container.read(playerProvider);
     if (st.current?.path != item.path) return;
-    _send(LinkMessage.nowPlaying(
-      id: item.path,
-      title: item.title,
-      artist: item.artist,
-      album: item.album,
-      cover: _coverOf(item),
-      coverData: data,
-      duration: st.duration,
-      daily: item.fromDailyRecommend,
-    ), cloud: cloud);
+    _send(
+      LinkMessage.nowPlaying(
+        id: item.path,
+        title: item.title,
+        artist: item.artist,
+        album: item.album,
+        cover: _coverOf(item),
+        coverData: data,
+        duration: st.duration,
+        daily: item.fromDailyRecommend,
+      ),
+      cloud: cloud,
+    );
   }
-
 }

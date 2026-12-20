@@ -19,14 +19,18 @@ class FavoritesSyncService {
         // 覆盖上传（手动「同步至服务器」）：本地收藏全集即云端目标状态，
         // 忽略「仅保留本地」墓碑并清空墓碑缓存；本地为空即清空云端收藏。
         final payload = favEntries.map(_entryToPayload).toList();
-        await FavoritesSyncState
-            .removeLocalOnlyPaths(await FavoritesSyncState.localOnlyPaths());
-        await FavoritesSyncState
-            .removeCloudKeepPaths(await FavoritesSyncState.cloudKeepPaths());
+        await FavoritesSyncState.removeLocalOnlyPaths(
+          await FavoritesSyncState.localOnlyPaths(),
+        );
+        await FavoritesSyncState.removeCloudKeepPaths(
+          await FavoritesSyncState.cloudKeepPaths(),
+        );
         final count = await _api.uploadFavorites(payload, merge: false);
         final prefs = await SharedPreferences.getInstance();
         await prefs.setStringList(
-            'synced_favorites_paths', favEntries.map((e) => e.path).toList());
+          'synced_favorites_paths',
+          favEntries.map((e) => e.path).toList(),
+        );
         _lens.item = _lens.item.copyWith(
           syncing: false,
           lastSummary: tr('已覆盖上传 {n} 首收藏歌曲', {'n': count}),
@@ -46,17 +50,27 @@ class FavoritesSyncService {
       }
       final localOnly = await FavoritesSyncState.localOnlyPaths();
       final cloudKeep = await FavoritesSyncState.cloudKeepPaths();
-      final payload = favEntries.where((e) => !localOnly.contains(e.path)).map(_entryToPayload).toList();
+      final payload = favEntries
+          .where((e) => !localOnly.contains(e.path))
+          .map(_entryToPayload)
+          .toList();
       final prefs = await SharedPreferences.getInstance();
       final currentPaths = favEntries.map((e) => e.path).toSet();
-      await FavoritesSyncState
-          .removeLocalOnlyPaths(localOnly.where((p) => !currentPaths.contains(p)));
+      await FavoritesSyncState.removeLocalOnlyPaths(
+        localOnly.where((p) => !currentPaths.contains(p)),
+      );
       await FavoritesSyncState.removeCloudKeepPaths(currentPaths);
       final deletePaths = (prefs.getStringList('synced_favorites_paths') ?? [])
           .where((p) => !currentPaths.contains(p) && !cloudKeep.contains(p))
           .toList();
-      final count = await _api.uploadFavorites(payload, deletePaths: deletePaths);
-      await prefs.setStringList('synced_favorites_paths', currentPaths.toList());
+      final count = await _api.uploadFavorites(
+        payload,
+        deletePaths: deletePaths,
+      );
+      await prefs.setStringList(
+        'synced_favorites_paths',
+        currentPaths.toList(),
+      );
       _lens.item = _lens.item.copyWith(
         syncing: false,
         lastSummary: tr('已上传 {n} 首收藏歌曲', {'n': count}),
@@ -93,34 +107,40 @@ class FavoritesSyncService {
       if (overwrite) {
         // 覆盖下载（手动「更新至本地」）：云端收藏全集替换本地，墓碑缓存一并清空；
         // 云端为空时结果即本地清空。
-        await FavoritesSyncState
-            .removeLocalOnlyPaths(await FavoritesSyncState.localOnlyPaths());
-        await FavoritesSyncState
-            .removeCloudKeepPaths(await FavoritesSyncState.cloudKeepPaths());
+        await FavoritesSyncState.removeLocalOnlyPaths(
+          await FavoritesSyncState.localOnlyPaths(),
+        );
+        await FavoritesSyncState.removeCloudKeepPaths(
+          await FavoritesSyncState.cloudKeepPaths(),
+        );
         final now = DateTime.now().millisecondsSinceEpoch;
         final entries = <FavoriteEntry>[];
         final seen = <String>{};
         for (final item in favs) {
           final parsed = _parseCloudItem(index, item);
           if (parsed == null || !seen.add(parsed.target)) continue;
-          entries.add(FavoriteEntry(
-            path: parsed.target,
-            title: parsed.title,
-            artist: parsed.artist,
-            album: parsed.album,
-            durationMs: parsed.durationMs,
-            coverUrl: parsed.coverUrl,
-            source: parsed.source,
-            onlineSongJson: parsed.onlineSongJson,
-            onlineQuality: parsed.onlineQuality,
-            onlineInfoJson: parsed.onlineInfoJson,
-            addedAt: now,
-          ));
+          entries.add(
+            FavoriteEntry(
+              path: parsed.target,
+              title: parsed.title,
+              artist: parsed.artist,
+              album: parsed.album,
+              durationMs: parsed.durationMs,
+              coverUrl: parsed.coverUrl,
+              source: parsed.source,
+              onlineSongJson: parsed.onlineSongJson,
+              onlineQuality: parsed.onlineQuality,
+              onlineInfoJson: parsed.onlineInfoJson,
+              addedAt: now,
+            ),
+          );
         }
         await notifier.replaceAll(entries);
         final prefs = await SharedPreferences.getInstance();
         await prefs.setStringList(
-            'synced_favorites_paths', entries.map((e) => e.path).toList());
+          'synced_favorites_paths',
+          entries.map((e) => e.path).toList(),
+        );
         _lens.item = _lens.item.copyWith(
           syncing: false,
           lastSummary: entries.isNotEmpty
@@ -162,9 +182,7 @@ class FavoritesSyncService {
       }
       _lens.item = _lens.item.copyWith(
         syncing: false,
-        lastSummary: added > 0
-            ? tr('已拉取 {n} 首收藏', {'n': added})
-            : tr('收藏已是最新'),
+        lastSummary: added > 0 ? tr('已拉取 {n} 首收藏', {'n': added}) : tr('收藏已是最新'),
         lastTime: DateTime.now(),
         errors: [],
       );
@@ -180,8 +198,9 @@ class FavoritesSyncService {
   Future<void> _trimCloudDeleted(List<String> deletedPaths) async {
     if (deletedPaths.isEmpty) return;
     final localOnly = await FavoritesSyncState.localOnlyPaths();
-    final victims =
-        deletedPaths.where((p) => p.isNotEmpty && !localOnly.contains(p)).toSet();
+    final victims = deletedPaths
+        .where((p) => p.isNotEmpty && !localOnly.contains(p))
+        .toSet();
     if (victims.isEmpty) return;
     final notifier = _ref.read(favoritesProvider.notifier);
     for (final p in victims) {
@@ -216,14 +235,16 @@ class FavoritesSyncService {
     String? onlineSongJson,
     String? onlineQuality,
     String? onlineInfoJson,
-  })? _parseCloudItem(
-      ({Map<String, Song> byPath, Map<String, List<Song>> byMeta}) index,
-      Map<String, dynamic> item) {
+  })?
+  _parseCloudItem(
+    ({Map<String, Song> byPath, Map<String, List<Song>> byMeta}) index,
+    Map<String, dynamic> item,
+  ) {
     final path = item['path'] as String?;
     if (path == null || path.isEmpty) return null;
-    final title = (item['title'] ?? item['name'] ?? path
-        .split(RegExp(r'[\\/]'))
-        .last) as String;
+    final title =
+        (item['title'] ?? item['name'] ?? path.split(RegExp(r'[\\/]')).last)
+            as String;
     final artist = (item['artist'] as String?) ?? '';
     final durationMs = (item['duration'] as num?)?.toInt() ?? 0;
 
@@ -234,17 +255,27 @@ class FavoritesSyncService {
         (item['onlineSongJson'] as String?)?.isNotEmpty == true ||
         onlineInfoJson?.isNotEmpty == true;
     if (!hasMobileJson && musicInfo.isNotEmpty) {
-      source ??= musicInfo['source'] as String? ?? SyncNotifier._lxSourceOf(path);
+      source ??=
+          musicInfo['source'] as String? ?? SyncNotifier._lxSourceOf(path);
       final mi = <String, dynamic>{'source': source, ...musicInfo};
-      if (mi['songmid'] == null) mi['songmid'] = SyncNotifier._lxSongmidOf(path);
+      if (mi['songmid'] == null) {
+        mi['songmid'] = SyncNotifier._lxSongmidOf(path);
+      }
       onlineInfoJson = jsonEncode(mi);
     }
     final coverUrl = (item['coverUrl'] as String?)?.isNotEmpty == true
         ? item['coverUrl'] as String?
-        : SyncNotifier._httpCover(musicInfo['img']) ?? SyncNotifier._httpCover(item['cover_thumb_path']);
+        : SyncNotifier._httpCover(musicInfo['img']) ??
+              SyncNotifier._httpCover(item['cover_thumb_path']);
 
     final matched = SyncNotifier._matchLocalLibrarySong(
-        index.byPath, index.byMeta, path, title, artist, (durationMs / 1000).round());
+      index.byPath,
+      index.byMeta,
+      path,
+      title,
+      artist,
+      (durationMs / 1000).round(),
+    );
     return (
       rawPath: path,
       target: matched?.path ?? path,
@@ -263,24 +294,20 @@ class FavoritesSyncService {
 
   /// 收藏条目 → 云端上传 payload。
   Map<String, dynamic> _entryToPayload(FavoriteEntry e) => {
-        'title': e.title,
-        'name': e.title,
-        'path': e.path,
-        'artist': e.artist,
-        'album': e.album,
-        'duration': e.durationMs,
-        'coverUrl': e.coverUrl,
-        'source': e.source,
-        'onlineSongJson': e.onlineSongJson,
-        'onlineQuality': e.onlineQuality,
-        'onlineInfoJson': e.onlineInfoJson,
-      };
+    'title': e.title,
+    'name': e.title,
+    'path': e.path,
+    'artist': e.artist,
+    'album': e.album,
+    'duration': e.durationMs,
+    'coverUrl': e.coverUrl,
+    'source': e.source,
+    'onlineSongJson': e.onlineSongJson,
+    'onlineQuality': e.onlineQuality,
+    'onlineInfoJson': e.onlineInfoJson,
+  };
 
   void _fail(String err) {
-    _lens.item = _lens.item.copyWith(
-      syncing: false,
-      errors: [err],
-    );
+    _lens.item = _lens.item.copyWith(syncing: false, errors: [err]);
   }
-
 }

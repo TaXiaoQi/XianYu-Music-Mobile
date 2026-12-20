@@ -45,10 +45,10 @@ class CastState {
   bool get isCasting => phase == 'casting' && deviceJson != null;
 
   CastState dropCast() => CastState(
-        rendererRunning: rendererRunning,
-        rendererPort: rendererPort,
-        rendererName: rendererName,
-      );
+    rendererRunning: rendererRunning,
+    rendererPort: rendererPort,
+    rendererName: rendererName,
+  );
 
   CastState copyWith({
     String? phase,
@@ -146,8 +146,9 @@ class CastNotifier extends StateNotifier<CastState> {
     if (!_batteryPromptShown) {
       _batteryPromptShown = true;
       try {
-        final ignored = await _dlnaChannel
-            .invokeMethod<bool>('requestIgnoreBatteryOptimization');
+        final ignored = await _dlnaChannel.invokeMethod<bool>(
+          'requestIgnoreBatteryOptimization',
+        );
         if (ignored != true) {
           AppLog.info('dlna', '已拉起电池优化白名单授权框（灭屏投放必需）');
         }
@@ -368,9 +369,11 @@ class CastNotifier extends StateNotifier<CastState> {
       final rnd = Random();
       String hex4() =>
           (rnd.nextInt(0x10000) | 0x10000).toRadixString(16).substring(1);
-      String hex8() =>
-          (rnd.nextInt(0x100000000) | 0x100000000).toRadixString(16).substring(1);
-      udn = 'uuid:${hex8()}-${hex4()}-4${hex4().substring(1)}'
+      String hex8() => (rnd.nextInt(0x100000000) | 0x100000000)
+          .toRadixString(16)
+          .substring(1);
+      udn =
+          'uuid:${hex8()}-${hex4()}-4${hex4().substring(1)}'
           '-${['8', '9', 'a', 'b'][rnd.nextInt(4)]}${hex4().substring(1)}'
           '-${hex8()}${hex4()}';
       await prefs.setString(_kRendererUdn, udn);
@@ -385,7 +388,9 @@ class CastNotifier extends StateNotifier<CastState> {
         ? tr('弦予音乐-移动端')
         : (s?.dlnaRendererName ?? '').trim();
     AppLog.info(
-        'dlna', 'applyRendererSetting: enabled=$enabled running=${state.rendererRunning} name=$name');
+      'dlna',
+      'applyRendererSetting: enabled=$enabled running=${state.rendererRunning} name=$name',
+    );
     try {
       if (enabled) {
         if (state.rendererRunning) return;
@@ -523,7 +528,9 @@ class CastNotifier extends StateNotifier<CastState> {
             break;
           case 'setVolume':
             final percent = (cmd['percent'] as num? ?? 0).clamp(0, 100).toInt();
-            await _ref.read(settingsProvider.notifier).setVolume(percent / 100.0);
+            await _ref
+                .read(settingsProvider.notifier)
+                .setVolume(percent / 100.0);
             break;
           case 'setMute':
             await _ref
@@ -580,5 +587,6 @@ class CastNotifier extends StateNotifier<CastState> {
   }
 }
 
-final dlnaCastProvider =
-    StateNotifierProvider<CastNotifier, CastState>((ref) => CastNotifier(ref));
+final dlnaCastProvider = StateNotifierProvider<CastNotifier, CastState>(
+  (ref) => CastNotifier(ref),
+);

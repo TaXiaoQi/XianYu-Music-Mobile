@@ -71,10 +71,12 @@ class CoverMaterializer {
       final param = uri.queryParameters['param'];
       if (param != null && RegExp(r'^\d+y\d+$').hasMatch(param)) {
         return uri
-            .replace(queryParameters: <String, String>{
-              ...uri.queryParameters,
-              'param': '1024y1024',
-            })
+            .replace(
+              queryParameters: <String, String>{
+                ...uri.queryParameters,
+                'param': '1024y1024',
+              },
+            )
             .toString();
       }
       return null;
@@ -88,8 +90,10 @@ class CoverMaterializer {
     }
     // 酷狗：stdmusic/{size}/ 换成 480 大图规格
     if (host.endsWith('kugou.com') || host.endsWith('kgimg.com')) {
-      final cleaned =
-          url.replaceFirst(RegExp(r'/stdmusic/\d+/'), '/stdmusic/480/');
+      final cleaned = url.replaceFirst(
+        RegExp(r'/stdmusic/\d+/'),
+        '/stdmusic/480/',
+      );
       return cleaned == url ? null : cleaned;
     }
     return null;

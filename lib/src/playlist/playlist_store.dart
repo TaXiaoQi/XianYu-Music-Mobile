@@ -15,6 +15,7 @@ class ImportedPlaylist {
   final String? sourcePluginId;
   final String? sourceUrl;
   final Map<String, dynamic>? sourceRaw;
+
   /// 最近一次本地改名时间戳（毫秒）：改名 LWW 依据，0 表示从未改名
   final int renamedAt;
 
@@ -316,9 +317,7 @@ class PlaylistStore {
 
   /// 整表替换单歌单（重扫对账/失效条目转在线专用）：不合并不去重，
   /// 直接以给定歌单覆盖同 id 条目
-  Future<List<ImportedPlaylist>> updatePlaylist(
-    ImportedPlaylist updated,
-  ) {
+  Future<List<ImportedPlaylist>> updatePlaylist(ImportedPlaylist updated) {
     return _runSerialized(() async {
       final all = await loadAll();
       final result = [for (final p in all) p.id == updated.id ? updated : p];

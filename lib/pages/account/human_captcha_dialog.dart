@@ -39,8 +39,7 @@ class HumanCaptchaDialog extends ConsumerStatefulWidget {
   final AuthNotifier notifier;
 
   @override
-  ConsumerState<HumanCaptchaDialog> createState() =>
-      _HumanCaptchaDialogState();
+  ConsumerState<HumanCaptchaDialog> createState() => _HumanCaptchaDialogState();
 }
 
 class _HumanCaptchaDialogState extends ConsumerState<HumanCaptchaDialog> {
@@ -158,10 +157,7 @@ class _HumanCaptchaDialogState extends ConsumerState<HumanCaptchaDialog> {
           if (isProvider && !_loading)
             PressableScale(
               pressScale: 0.92,
-              child: TextButton(
-                onPressed: _refresh,
-                child: Text(tr('刷新')),
-              ),
+              child: TextButton(onPressed: _refresh, child: Text(tr('刷新'))),
             ),
         ],
       ),
@@ -172,14 +168,16 @@ class _HumanCaptchaDialogState extends ConsumerState<HumanCaptchaDialog> {
                 padding: const EdgeInsets.symmetric(vertical: 8),
                 child: Text(
                   tr('正在加载验证…'),
-                  style:
-                      TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: scheme.onSurfaceVariant,
+                  ),
                 ),
               ),
             )
           : (isProvider
-              ? _buildProviderBody(context, scheme)
-              : _buildArithmeticBody(context, scheme)),
+                ? _buildProviderBody(context, scheme)
+                : _buildArithmeticBody(context, scheme)),
       actions: [
         PressableScale(
           pressScale: 0.92,
@@ -192,7 +190,9 @@ class _HumanCaptchaDialogState extends ConsumerState<HumanCaptchaDialog> {
           PressableScale(
             pressScale: 0.92,
             child: FilledButton(
-              onPressed: (_loading || _verifying || _captcha == null) ? null : _submit,
+              onPressed: (_loading || _verifying || _captcha == null)
+                  ? null
+                  : _submit,
               child: _verifying
                   ? const SizedBox(
                       width: 18,
@@ -240,10 +240,7 @@ class _HumanCaptchaDialogState extends ConsumerState<HumanCaptchaDialog> {
         ),
         if (_error != null && _error!.isNotEmpty) ...[
           const SizedBox(height: 10),
-          Text(
-            _error!,
-            style: TextStyle(fontSize: 13, color: scheme.error),
-          ),
+          Text(_error!, style: TextStyle(fontSize: 13, color: scheme.error)),
         ],
       ],
     );
@@ -281,7 +278,9 @@ class _HumanCaptchaDialogState extends ConsumerState<HumanCaptchaDialog> {
                       ? _captcha!.question
                       : tr('验证题加载失败'),
                   style: const TextStyle(
-                      fontSize: 18, fontWeight: FontWeight.w700),
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
               PressableScale(
@@ -303,18 +302,13 @@ class _HumanCaptchaDialogState extends ConsumerState<HumanCaptchaDialog> {
           decoration: InputDecoration(
             labelText: tr('验证答案'),
             hintText: tr('请输入答案'),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
           ),
           onSubmitted: (_) => _submit(),
         ),
         if (_error != null && _error!.isNotEmpty) ...[
           const SizedBox(height: 10),
-          Text(
-            _error!,
-            style: TextStyle(fontSize: 13, color: scheme.error),
-          ),
+          Text(_error!, style: TextStyle(fontSize: 13, color: scheme.error)),
         ],
       ],
     );
@@ -352,9 +346,9 @@ class _ProviderCaptchaWebViewState extends State<_ProviderCaptchaWebView> {
         : 'https://js.hcaptcha.com/1/api.js?render=explicit';
     final renderJs = isTurnstile
         ? 'turnstile.render("#box", {sitekey: "$siteKey", callback: onToken, '
-            "'expired-callback': onExpire, 'error-callback': onExpire});"
+              "'expired-callback': onExpire, 'error-callback': onExpire});"
         : 'hcaptcha.render("#box", {sitekey: "$siteKey", callback: onToken, '
-            "'expired-callback': onExpire, 'error-callback': onExpire});";
+              "'expired-callback': onExpire, 'error-callback': onExpire});";
     return '<!doctype html><html><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width, initial-scale=1">'
         '<script src="$scriptSrc" async defer></script>'
@@ -374,12 +368,14 @@ class _ProviderCaptchaWebViewState extends State<_ProviderCaptchaWebView> {
     super.initState();
     _controller = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
-      ..setNavigationDelegate(NavigationDelegate(
-        onPageFinished: (_) {
-          if (mounted) setState(() => _pageLoaded = true);
-        },
-        onWebResourceError: (_) => widget.onError(),
-      ))
+      ..setNavigationDelegate(
+        NavigationDelegate(
+          onPageFinished: (_) {
+            if (mounted) setState(() => _pageLoaded = true);
+          },
+          onWebResourceError: (_) => widget.onError(),
+        ),
+      )
       ..addJavaScriptChannel(
         'FlutterCaptcha',
         onMessageReceived: (m) => widget.onMessage(m.message),

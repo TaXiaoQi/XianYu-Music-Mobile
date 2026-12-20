@@ -84,8 +84,7 @@ class _SortMenuButtonState<T> extends State<SortMenuButton<T>> {
     }
     final box = context.findRenderObject();
     final overlayState = Overlay.of(context);
-    final overlayBox =
-        overlayState.context.findRenderObject() as RenderBox?;
+    final overlayBox = overlayState.context.findRenderObject() as RenderBox?;
     if (box is! RenderBox || !box.hasSize) return;
     if (overlayBox == null || !overlayBox.hasSize) return;
     final topLeft = box.localToGlobal(Offset.zero, ancestor: overlayBox);
@@ -120,7 +119,8 @@ class _SortMenuButtonState<T> extends State<SortMenuButton<T>> {
         AnchoredMenuEntry(
           label: opt.label,
           selected: opt.value == widget.current,
-          showDirectionUp: opt.value == widget.current &&
+          showDirectionUp:
+              opt.value == widget.current &&
                   widget.isDirectional(widget.current)
               ? widget.ascending
               : null,
@@ -128,8 +128,8 @@ class _SortMenuButtonState<T> extends State<SortMenuButton<T>> {
             opt.value,
             opt.value == widget.current
                 ? (widget.isDirectional(opt.value)
-                    ? !widget.ascending
-                    : widget.ascending)
+                      ? !widget.ascending
+                      : widget.ascending)
                 : widget.defaultAscending(opt.value),
           ),
         ),
@@ -153,14 +153,14 @@ class _SortMenuButtonState<T> extends State<SortMenuButton<T>> {
   }
 
   AnchoredMenuEntry _withDivider(AnchoredMenuEntry e) => AnchoredMenuEntry(
-        label: e.label,
-        onTap: e.onTap,
-        selected: e.selected,
-        showDirectionUp: e.showDirectionUp,
-        showCheck: e.showCheck,
-        dividerBefore: true,
-        subtle: e.subtle,
-      );
+    label: e.label,
+    onTap: e.onTap,
+    selected: e.selected,
+    showDirectionUp: e.showDirectionUp,
+    showCheck: e.showCheck,
+    dividerBefore: true,
+    subtle: e.subtle,
+  );
 
   void _select(T value, bool asc) {
     final cb = widget.onChanged;
@@ -246,68 +246,62 @@ class _AnchoredGlassMenuState extends State<AnchoredGlassMenu> {
       child: Material(
         type: MaterialType.transparency,
         child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const SizedBox(height: 6),
-          for (final e in widget.entries) ...[
-            if (e.dividerBefore)
-              Divider(
-                height: 9,
-                thickness: 0.6,
-                indent: 14,
-                endIndent: 14,
-                color: scheme.outlineVariant.withValues(alpha: 0.5),
-              ),
-            InkWell(
-              onTap: e.enabled ? () => _select(e.onTap) : null,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 12,
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const SizedBox(height: 6),
+            for (final e in widget.entries) ...[
+              if (e.dividerBefore)
+                Divider(
+                  height: 9,
+                  thickness: 0.6,
+                  indent: 14,
+                  endIndent: 14,
+                  color: scheme.outlineVariant.withValues(alpha: 0.5),
                 ),
-                child: Row(
-                  children: [
-                    if (e.showDirectionUp != null) ...[
-                      Icon(
-                        e.showDirectionUp!
-                            ? Icons.arrow_upward
-                            : Icons.arrow_downward,
-                        size: 14,
-                        color: e.enabled
-                            ? scheme.primary
-                            : scheme.outline,
-                      ),
-                      const SizedBox(width: 6),
-                    ],
-                    Expanded(
-                      child: Text(
-                        e.label,
-                        style: TextStyle(
-                          fontSize: e.subtle ? 13.5 : 14,
-                          color: !e.enabled
-                              ? scheme.outline
-                              : e.selected
-                                  ? scheme.primary
-                                  : (e.subtle
+              InkWell(
+                onTap: e.enabled ? () => _select(e.onTap) : null,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 12,
+                  ),
+                  child: Row(
+                    children: [
+                      if (e.showDirectionUp != null) ...[
+                        Icon(
+                          e.showDirectionUp!
+                              ? Icons.arrow_upward
+                              : Icons.arrow_downward,
+                          size: 14,
+                          color: e.enabled ? scheme.primary : scheme.outline,
+                        ),
+                        const SizedBox(width: 6),
+                      ],
+                      Expanded(
+                        child: Text(
+                          e.label,
+                          style: TextStyle(
+                            fontSize: e.subtle ? 13.5 : 14,
+                            color: !e.enabled
+                                ? scheme.outline
+                                : e.selected
+                                ? scheme.primary
+                                : (e.subtle
                                       ? scheme.onSurfaceVariant
                                       : scheme.onSurface),
+                          ),
                         ),
                       ),
-                    ),
-                    if (e.selected && e.showCheck)
-                      Icon(
-                        Icons.check,
-                        size: 18,
-                        color: scheme.primary,
-                      ),
-                  ],
+                      if (e.selected && e.showCheck)
+                        Icon(Icons.check, size: 18, color: scheme.primary),
+                    ],
+                  ),
                 ),
               ),
-            ),
+            ],
+            const SizedBox(height: 4),
           ],
-          const SizedBox(height: 4),
-        ],
         ),
       ),
     );

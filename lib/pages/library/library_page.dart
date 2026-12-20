@@ -695,9 +695,9 @@ class _LibraryPageState extends ConsumerState<LibraryPage>
         ? child
         : Theme(
             data: Theme.of(context).copyWith(
-              tabBarTheme: Theme.of(context).tabBarTheme.copyWith(
-                    dividerColor: Colors.transparent,
-                  ),
+              tabBarTheme: Theme.of(
+                context,
+              ).tabBarTheme.copyWith(dividerColor: Colors.transparent),
             ),
             child: child,
           );
@@ -725,7 +725,9 @@ class _LibraryPageState extends ConsumerState<LibraryPage>
           if (!inDownloadTab)
             Row(
               children: [
-                Expanded(child: FloatingTabPill(controller: _tab, child: tabBar)),
+                Expanded(
+                  child: FloatingTabPill(controller: _tab, child: tabBar),
+                ),
                 _buildSongsActions(context),
                 const SizedBox(width: 4),
               ],
@@ -742,7 +744,8 @@ class _LibraryPageState extends ConsumerState<LibraryPage>
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (showSwitch) SizedBox(height: _kPaneHeaderHeight, child: switchRow),
+          if (showSwitch)
+            SizedBox(height: _kPaneHeaderHeight, child: switchRow),
           if (!inDownloadTab)
             SizedBox(height: _kPaneHeaderHeight, child: tabRow),
         ],

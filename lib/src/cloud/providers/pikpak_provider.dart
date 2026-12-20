@@ -37,9 +37,9 @@ class PikpakProvider extends CloudProvider {
 
   @override
   List<CloudLoginField> get loginFields => const [
-        CloudLoginField(key: 'username', label: '邮箱'),
-        CloudLoginField(key: 'password', label: '密码', obscure: true),
-      ];
+    CloudLoginField(key: 'username', label: '邮箱'),
+    CloudLoginField(key: 'password', label: '密码', obscure: true),
+  ];
 
   // ── 登录 ──────────────────────────────────────────────
 
@@ -75,8 +75,9 @@ class PikpakProvider extends CloudProvider {
       if (accessToken.isEmpty) {
         HttpLoginGate.instance.recordFailure(id);
         throw CloudException(
-            (resp.json['error_description'] ?? resp.json['error'] ?? '账号或密码错误')
-                .toString());
+          (resp.json['error_description'] ?? resp.json['error'] ?? '账号或密码错误')
+              .toString(),
+        );
       }
       final userId = (resp.json['sub'] ?? '').toString();
       HttpLoginGate.instance.recordSuccess(id);
@@ -109,8 +110,7 @@ class PikpakProvider extends CloudProvider {
     Map<String, String> cred,
     String path, {
     String? cursor,
-  }) =>
-      rustListDir(id, cred, path, cursor: cursor);
+  }) => rustListDir(id, cred, path, cursor: cursor);
 
   @override
   bool get supportsSearch => true;
@@ -120,8 +120,7 @@ class PikpakProvider extends CloudProvider {
     Map<String, String> cred,
     String keyword, {
     String? cursor,
-  }) =>
-      rustSearchFiles(id, cred, keyword, cursor: cursor);
+  }) => rustSearchFiles(id, cred, keyword, cursor: cursor);
 
   @override
   Future<CloudShareParse> parseShareLink(String url, String? pwd) =>
@@ -131,11 +130,11 @@ class PikpakProvider extends CloudProvider {
   Future<List<CloudFile>> transferShareFiles(
     Map<String, String> cred,
     CloudShareParse share,
-  ) =>
-      rustTransferShare(id, cred, share);
+  ) => rustTransferShare(id, cred, share);
 
   @override
   Future<CloudDirectLink> getDirectLink(
-          Map<String, String> cred, CloudFile file) =>
-      rustDirectLink(id, cred, file);
+    Map<String, String> cred,
+    CloudFile file,
+  ) => rustDirectLink(id, cred, file);
 }

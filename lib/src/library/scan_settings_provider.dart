@@ -11,9 +11,9 @@ class ScanFolder {
   const ScanFolder({required this.path, required this.songCount});
 
   factory ScanFolder.fromJson(Map<String, dynamic> j) => ScanFolder(
-        path: (j['path'] as String?) ?? '',
-        songCount: (j['song_count'] as num?)?.toInt() ?? 0,
-      );
+    path: (j['path'] as String?) ?? '',
+    songCount: (j['song_count'] as num?)?.toInt() ?? 0,
+  );
 }
 
 class ScanFoldersNotifier extends AsyncNotifier<List<ScanFolder>> {
@@ -48,5 +48,5 @@ class ScanFoldersNotifier extends AsyncNotifier<List<ScanFolder>> {
 
 final scanFoldersProvider =
     AsyncNotifierProvider<ScanFoldersNotifier, List<ScanFolder>>(
-  ScanFoldersNotifier.new,
-);
+      ScanFoldersNotifier.new,
+    );

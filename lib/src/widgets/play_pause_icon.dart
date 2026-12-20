@@ -25,8 +25,10 @@ class _PlayPauseMorphIconState extends State<PlayPauseMorphIcon>
     duration: const Duration(milliseconds: 300),
     value: widget.playing ? 1.0 : 0.0,
   );
-  late final CurvedAnimation _progress =
-      CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic);
+  late final CurvedAnimation _progress = CurvedAnimation(
+    parent: _controller,
+    curve: Curves.easeOutCubic,
+  );
 
   @override
   void didUpdateWidget(covariant PlayPauseMorphIcon oldWidget) {

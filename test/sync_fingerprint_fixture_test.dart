@@ -23,11 +23,13 @@ void main() {
     test('内容指纹向量逐条一致（含键排序/unicode/astral 键）', () {
       for (final v in fixture['content_hash_vectors'] as List) {
         final script = v['script'] as String;
-        final userVars =
-            (v['userVars'] as Map).cast<String, String>();
+        final userVars = (v['userVars'] as Map).cast<String, String>();
         final expected = v['expected'] as String;
-        expect(pluginContentHashForTest(script, userVars), expected,
-            reason: 'vector ${v['name']}');
+        expect(
+          pluginContentHashForTest(script, userVars),
+          expected,
+          reason: 'vector ${v['name']}',
+        );
       }
     });
   });
@@ -37,7 +39,9 @@ void main() {
       for (final v in fixture['http_source_vectors'] as List) {
         expect(
           pluginHasHttpSourceForTest(
-              v['sourceUrl'] as String, v['filePath'] as String),
+            v['sourceUrl'] as String,
+            v['filePath'] as String,
+          ),
           v['expected'] as bool,
           reason: 'sourceUrl=${v['sourceUrl']} filePath=${v['filePath']}',
         );

@@ -34,10 +34,13 @@ class Song {
   final int duration;
   final String format;
   final String? coverThumbPath;
+
   /// 源文件采样率（Hz，0=未知）。Rust 扫描时就已入库，直接取自 `sample_rate`。
   final int sampleRate;
+
   /// 源文件位深（bit，null=未知：如 MP3 这类无损压缩容器没有固定位深）。
   final int? bitDepth;
+
   /// 实际编码格式（如 flac / alac / mp3），比容器 format 更精确，可为空。
   final String? codec;
   const Song({
@@ -55,27 +58,27 @@ class Song {
   });
 
   factory Song.fromJson(Map<String, dynamic> j) => Song(
-        path: j['path'] as String? ?? '',
-        title: j['title'] as String? ?? '',
-        artist: j['artist'] as String? ?? '',
-        album: j['album'] as String? ?? '',
-        albumKey: j['album_key'] as String? ?? '',
-        duration: (j['duration'] as num?)?.toInt() ?? 0,
-        format: j['format'] as String? ?? '',
-        coverThumbPath: j['cover_thumb_path'] as String?,
-        sampleRate: (j['sample_rate'] as num?)?.toInt() ?? 0,
-        bitDepth: (j['bit_depth'] as num?)?.toInt(),
-        codec: j['codec'] as String?,
-      );
+    path: j['path'] as String? ?? '',
+    title: j['title'] as String? ?? '',
+    artist: j['artist'] as String? ?? '',
+    album: j['album'] as String? ?? '',
+    albumKey: j['album_key'] as String? ?? '',
+    duration: (j['duration'] as num?)?.toInt() ?? 0,
+    format: j['format'] as String? ?? '',
+    coverThumbPath: j['cover_thumb_path'] as String?,
+    sampleRate: (j['sample_rate'] as num?)?.toInt() ?? 0,
+    bitDepth: (j['bit_depth'] as num?)?.toInt(),
+    codec: j['codec'] as String?,
+  );
 
   QueueItem toQueueItem() => QueueItem(
-        path: path,
-        title: title,
-        artist: artist,
-        album: album,
-        durationMs: duration * 1000,
-        coverPath: coverThumbPath,
-      );
+    path: path,
+    title: title,
+    artist: artist,
+    album: album,
+    durationMs: duration * 1000,
+    coverPath: coverThumbPath,
+  );
 }
 
 class ArtistInfo {
@@ -93,13 +96,13 @@ class ArtistInfo {
   });
 
   factory ArtistInfo.fromJson(Map<String, dynamic> j) => ArtistInfo(
-        id: (j['id'] as num?)?.toInt() ?? 0,
-        name: j['name'] as String? ?? '',
-        count: (j['count'] as num?)?.toInt() ?? 0,
-        avatarPath: (j['avatar_path'] ?? j['avatarPath']) as String?,
-        firstSongPath:
-            ((j['first_song_path'] ?? j['firstSongPath']) as String?) ?? '',
-      );
+    id: (j['id'] as num?)?.toInt() ?? 0,
+    name: j['name'] as String? ?? '',
+    count: (j['count'] as num?)?.toInt() ?? 0,
+    avatarPath: (j['avatar_path'] ?? j['avatarPath']) as String?,
+    firstSongPath:
+        ((j['first_song_path'] ?? j['firstSongPath']) as String?) ?? '',
+  );
 }
 
 class AlbumInfo {
@@ -117,13 +120,13 @@ class AlbumInfo {
   });
 
   factory AlbumInfo.fromJson(Map<String, dynamic> j) => AlbumInfo(
-        key: j['key'] as String? ?? '',
-        name: j['name'] as String? ?? '',
-        count: (j['count'] as num?)?.toInt() ?? 0,
-        artist: j['artist'] as String? ?? '',
-        firstSongPath:
-            ((j['first_song_path'] ?? j['firstSongPath']) as String?) ?? '',
-      );
+    key: j['key'] as String? ?? '',
+    name: j['name'] as String? ?? '',
+    count: (j['count'] as num?)?.toInt() ?? 0,
+    artist: j['artist'] as String? ?? '',
+    firstSongPath:
+        ((j['first_song_path'] ?? j['firstSongPath']) as String?) ?? '',
+  );
 }
 
 class FolderNodeData {
@@ -141,16 +144,14 @@ class FolderNodeData {
   });
 
   factory FolderNodeData.fromJson(Map<String, dynamic> j) => FolderNodeData(
-        name: j['name'] as String? ?? '',
-        path: j['path'] as String? ?? '',
-        children: (j['children'] as List? ?? [])
-            .map((e) => FolderNodeData.fromJson(e as Map<String, dynamic>))
-            .toList(),
-        childCount:
-            ((j['child_count'] ?? j['childCount']) as num?)?.toInt() ?? 0,
-        songCount:
-            ((j['song_count'] ?? j['songCount']) as num?)?.toInt() ?? 0,
-      );
+    name: j['name'] as String? ?? '',
+    path: j['path'] as String? ?? '',
+    children: (j['children'] as List? ?? [])
+        .map((e) => FolderNodeData.fromJson(e as Map<String, dynamic>))
+        .toList(),
+    childCount: ((j['child_count'] ?? j['childCount']) as num?)?.toInt() ?? 0,
+    songCount: ((j['song_count'] ?? j['songCount']) as num?)?.toInt() ?? 0,
+  );
 }
 
 class LibraryState {
@@ -250,8 +251,9 @@ class LibraryNotifier extends StateNotifier<LibraryState> {
   }
 
   Future<void> checkSafFolderAuthorization() async {
-    final safFolders =
-        state.folders.where((f) => SafChannel.isSafTree(f)).toList();
+    final safFolders = state.folders
+        .where((f) => SafChannel.isSafTree(f))
+        .toList();
     if (safFolders.isEmpty) {
       if (state.unauthorizedFolders.isNotEmpty) {
         state = state.copyWith(unauthorizedFolders: const []);
@@ -301,7 +303,9 @@ class LibraryNotifier extends StateNotifier<LibraryState> {
     ];
     final prefs = await SharedPreferences.getInstance();
     await prefs.setStringList(
-        _customOrderKey, reordered.map((s) => s.path).toList());
+      _customOrderKey,
+      reordered.map((s) => s.path).toList(),
+    );
     state = state.copyWith(songs: reordered);
   }
 
@@ -317,7 +321,18 @@ class LibraryNotifier extends StateNotifier<LibraryState> {
     'dsf': ['dsf', 'dff'],
     'ape': ['ape'],
     'wv': ['wv'],
-    'qmc': ['mgg', 'mgg0', 'mggl', 'mflac', 'mflac0', 'qmc0', 'qmc2', 'qmc3', 'qmcflac', 'qmcogg'],
+    'qmc': [
+      'mgg',
+      'mgg0',
+      'mggl',
+      'mflac',
+      'mflac0',
+      'qmc0',
+      'qmc2',
+      'qmc3',
+      'qmcflac',
+      'qmcogg',
+    ],
   };
 
   Future<void> _reloadSongsFromDb() async {
@@ -330,7 +345,9 @@ class LibraryNotifier extends StateNotifier<LibraryState> {
         loading: false,
         error: null,
       );
-    } catch (e) { AppLog.warn('library', '从数据库重载歌曲失败: $e'); }
+    } catch (e) {
+      AppLog.warn('library', '从数据库重载歌曲失败: $e');
+    }
   }
 
   Future<int> scanAllFolders() async {
@@ -459,7 +476,13 @@ class LibraryNotifier extends StateNotifier<LibraryState> {
     if (caps.canEnumerateTree &&
         SafChannel.isSafTree(folder) &&
         caps.scanStrategy == 'enumerate_tree_docs') {
-      return _scanSafTree(dbPath, folder, allowed, minDuration, minFileSizeBytes);
+      return _scanSafTree(
+        dbPath,
+        folder,
+        allowed,
+        minDuration,
+        minFileSizeBytes,
+      );
     }
     // 授权目录（iOS 安全作用域书签）：扫描前拉起访问授权；解析出的真实路径
     // 可能与登记路径不同（iCloud 重新挂载），按解析路径扫描。失败 → 目录失效。
@@ -493,11 +516,13 @@ class LibraryNotifier extends StateNotifier<LibraryState> {
     // 且真实原因被 URI 全文淹没
     if (!SafChannel.canParseUri(treeUri)) {
       throw FolderUnauthorizedException(
-          '${SafChannel.friendlyFolderName(treeUri)}（目录信息异常，请删除后重新添加）');
+        '${SafChannel.friendlyFolderName(treeUri)}（目录信息异常，请删除后重新添加）',
+      );
     }
     if (!await SafChannel.isTreeAvailable(treeUri)) {
       throw FolderUnauthorizedException(
-          await SafChannel.friendlyTreeName(treeUri));
+        await SafChannel.friendlyTreeName(treeUri),
+      );
     }
     final files = await SafChannel.listAudioTree(treeUri, allowed);
     if (files.isEmpty) return 0;
@@ -540,11 +565,16 @@ class LibraryNotifier extends StateNotifier<LibraryState> {
               cacheRoot: cacheRoot,
               path: path,
               fd: fd,
-          );
-          } catch (e) { AppLog.debug('library', '提取歌曲封面失败: $e'); }
+            );
+          } catch (e) {
+            AppLog.debug('library', '提取歌曲封面失败: $e');
+          }
         } else {
           final localCopy = await SafChannel.copyTreeDocToInternal(
-              treeUri, f.docId, scanDir);
+            treeUri,
+            f.docId,
+            scanDir,
+          );
           if (localCopy.isNotEmpty && File(localCopy).existsSync()) {
             try {
               final songJson = await parseAudioFromPathAndroid(
@@ -563,12 +593,18 @@ class LibraryNotifier extends StateNotifier<LibraryState> {
                   sourceKey: path,
                   realPath: localCopy,
                 );
-              } catch (e) { AppLog.debug('library', '提取歌曲封面(本地副本)失败: $e'); }
-            } catch (e) { AppLog.debug('library', '解析本地副本音频失败: $e'); } finally {
+              } catch (e) {
+                AppLog.debug('library', '提取歌曲封面(本地副本)失败: $e');
+              }
+            } catch (e) {
+              AppLog.debug('library', '解析本地副本音频失败: $e');
+            } finally {
               try {
                 final file = File(localCopy);
                 if (file.existsSync()) file.deleteSync();
-              } catch (e) { AppLog.debug('library', '删除临时副本失败: $e'); }
+              } catch (e) {
+                AppLog.debug('library', '删除临时副本失败: $e');
+              }
             }
           }
         }
@@ -597,10 +633,14 @@ class LibraryNotifier extends StateNotifier<LibraryState> {
   Future<List<Song>> songsByArtist(String name) async {
     final dbPath = await _ref.read(dbPathProvider.future);
     final pathsJson = await getLibrarySongPathsByArtist(
-        dbPath: dbPath, artistName: name);
+      dbPath: dbPath,
+      artistName: name,
+    );
     final paths = (jsonDecode(pathsJson) as List).cast<String>();
-    final songsJson =
-        await getLibrarySongsByPaths(dbPath: dbPath, paths: paths);
+    final songsJson = await getLibrarySongsByPaths(
+      dbPath: dbPath,
+      paths: paths,
+    );
     return _parseSongs(songsJson);
   }
 
@@ -610,29 +650,41 @@ class LibraryNotifier extends StateNotifier<LibraryState> {
       if (hit.isNotEmpty) return hit;
     }
     final dbPath = await _ref.read(dbPathProvider.future);
-    final pathsJson =
-        await getLibrarySongPathsByAlbum(dbPath: dbPath, albumKey: key);
+    final pathsJson = await getLibrarySongPathsByAlbum(
+      dbPath: dbPath,
+      albumKey: key,
+    );
     final paths = (jsonDecode(pathsJson) as List).cast<String>();
-    final songsJson =
-        await getLibrarySongsByPaths(dbPath: dbPath, paths: paths);
+    final songsJson = await getLibrarySongsByPaths(
+      dbPath: dbPath,
+      paths: paths,
+    );
     return _parseSongs(songsJson);
   }
 
   Future<List<Song>> songsByFolder(String path) async {
     final dbPath = await _ref.read(dbPathProvider.future);
     final pathsJson = await getLibrarySongPathsForFolderView(
-        dbPath: dbPath, folderPath: path, query: null, sortMode: 'title');
+      dbPath: dbPath,
+      folderPath: path,
+      query: null,
+      sortMode: 'title',
+    );
     final paths = (jsonDecode(pathsJson) as List).cast<String>();
-    final songsJson =
-        await getLibrarySongsByPaths(dbPath: dbPath, paths: paths);
+    final songsJson = await getLibrarySongsByPaths(
+      dbPath: dbPath,
+      paths: paths,
+    );
     return _parseSongs(songsJson);
   }
 
   Future<List<Song>> songsByPaths(List<String> paths) async {
     if (paths.isEmpty) return const [];
     final dbPath = await _ref.read(dbPathProvider.future);
-    final songsJson =
-        await getLibrarySongsByPaths(dbPath: dbPath, paths: paths);
+    final songsJson = await getLibrarySongsByPaths(
+      dbPath: dbPath,
+      paths: paths,
+    );
     return _parseSongs(songsJson);
   }
 
@@ -663,20 +715,21 @@ class LibraryNotifier extends StateNotifier<LibraryState> {
         : name.trim();
     final pm = _ref.read(playlistManagerProvider.notifier);
     await pm.create(playlistName);
-    final created =
-        _ref.read(playlistManagerProvider).playlists;
+    final created = _ref.read(playlistManagerProvider).playlists;
     if (created.isEmpty) return 0;
     final id = created.last.id;
     final imported = songs
-        .map((s) => ImportedSong(
-              title: s.title,
-              artist: s.artist,
-              album: s.album,
-              duration: s.duration,
-              coverThumbPath: s.coverThumbPath,
-              localPath: s.path,
-              path: s.path,
-            ))
+        .map(
+          (s) => ImportedSong(
+            title: s.title,
+            artist: s.artist,
+            album: s.album,
+            duration: s.duration,
+            coverThumbPath: s.coverThumbPath,
+            localPath: s.path,
+            path: s.path,
+          ),
+        )
         .toList();
     await pm.addSongs(id, imported);
     return songs.length;

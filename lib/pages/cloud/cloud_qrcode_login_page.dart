@@ -159,7 +159,9 @@ class _CloudQrcodeLoginPageState extends ConsumerState<CloudQrcodeLoginPage> {
                         _loading ? tr('正在获取二维码...') : tr('扫码后在手机上确认登录'),
                         style: TextStyle(
                           fontSize: 12,
-                          color: scheme.onSurfaceVariant.withValues(alpha: 0.75),
+                          color: scheme.onSurfaceVariant.withValues(
+                            alpha: 0.75,
+                          ),
                         ),
                       ),
                   ],

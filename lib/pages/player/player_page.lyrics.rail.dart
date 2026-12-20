@@ -1,4 +1,4 @@
-﻿part of 'player_page.dart';
+part of 'player_page.dart';
 
 class _LyricSettingsRail extends ConsumerStatefulWidget {
   const _LyricSettingsRail({
@@ -73,28 +73,31 @@ class _LyricSettingsRailState extends ConsumerState<_LyricSettingsRail> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                PressableScale(pressScale: 0.88, child: InkWell(
-                  onTap: () => setState(() => _expanded = !_expanded),
-                  borderRadius: BorderRadius.circular(20),
-                  child: SizedBox(
-                    width: 40,
-                    height: 40,
-                    child: Center(
-                      child: AnimatedRotation(
-                        turns: _expanded ? 0.25 : 0.0,
-                        duration: const Duration(milliseconds: 280),
-                        curve: Curves.easeOutCubic,
-                        child: Icon(
-                          Icons.tune_rounded,
-                          size: 20,
-                          color: _expanded
-                              ? const Color(0xFFEC4141)
-                              : Colors.white.withValues(alpha: 0.9),
+                PressableScale(
+                  pressScale: 0.88,
+                  child: InkWell(
+                    onTap: () => setState(() => _expanded = !_expanded),
+                    borderRadius: BorderRadius.circular(20),
+                    child: SizedBox(
+                      width: 40,
+                      height: 40,
+                      child: Center(
+                        child: AnimatedRotation(
+                          turns: _expanded ? 0.25 : 0.0,
+                          duration: const Duration(milliseconds: 280),
+                          curve: Curves.easeOutCubic,
+                          child: Icon(
+                            Icons.tune_rounded,
+                            size: 20,
+                            color: _expanded
+                                ? const Color(0xFFEC4141)
+                                : Colors.white.withValues(alpha: 0.9),
+                          ),
                         ),
                       ),
                     ),
                   ),
-                )),
+                ),
 
                 AnimatedSize(
                   duration: const Duration(milliseconds: 260),
@@ -167,29 +170,31 @@ class _FontImportAction extends ConsumerWidget {
     final hasFont = fontName.isNotEmpty;
 
     if (!hasFont) {
-      return PressableScale(child: TextButton.icon(
-        onPressed: () async {
-          try {
-            final imported = await LyricFontManager.importCustomFont(
-              onApplied: (name, path) async {
-                final n = ref.read(settingsProvider.notifier);
-                await n.setLyricFontPath(path);
-                await n.setLyricFontName(name);
-              },
-            );
-            if (imported == null) return;
-            if (context.mounted) {
-              showXianYuToast(context, tr('已应用自定义歌词字体'));
+      return PressableScale(
+        child: TextButton.icon(
+          onPressed: () async {
+            try {
+              final imported = await LyricFontManager.importCustomFont(
+                onApplied: (name, path) async {
+                  final n = ref.read(settingsProvider.notifier);
+                  await n.setLyricFontPath(path);
+                  await n.setLyricFontName(name);
+                },
+              );
+              if (imported == null) return;
+              if (context.mounted) {
+                showXianYuToast(context, tr('已应用自定义歌词字体'));
+              }
+            } catch (e) {
+              if (context.mounted) {
+                showXianYuToast(context, tr('字体导入失败：{e}', {'e': e}));
+              }
             }
-          } catch (e) {
-            if (context.mounted) {
-              showXianYuToast(context, tr('字体导入失败：{e}', {'e': e}));
-            }
-          }
-        },
-        icon: const Icon(Icons.file_open_outlined, size: 18),
-        label: Text(tr('选择字体')),
-      ));
+          },
+          icon: const Icon(Icons.file_open_outlined, size: 18),
+          label: Text(tr('选择字体')),
+        ),
+      );
     }
 
     return Row(
@@ -202,15 +207,17 @@ class _FontImportAction extends ConsumerWidget {
             color: Theme.of(context).colorScheme.primary,
           ),
         ),
-        PressableScale(child: TextButton.icon(
-          onPressed: () async {
-            final n = ref.read(settingsProvider.notifier);
-            await n.setLyricFontName('');
-            await n.setLyricFontPath('');
-          },
-          icon: const Icon(Icons.refresh, size: 16),
-          label: Text(tr('恢复默认')),
-        )),
+        PressableScale(
+          child: TextButton.icon(
+            onPressed: () async {
+              final n = ref.read(settingsProvider.notifier);
+              await n.setLyricFontName('');
+              await n.setLyricFontPath('');
+            },
+            icon: const Icon(Icons.refresh, size: 16),
+            label: Text(tr('恢复默认')),
+          ),
+        ),
       ],
     );
   }
@@ -236,25 +243,28 @@ class _RailIconButton extends StatelessWidget {
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 3),
-      child: PressableScale(pressScale: 0.88, child: InkWell(
-        onTap: disabled ? null : onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: Container(
-          width: 36,
-          height: 36,
-          decoration: BoxDecoration(
-            color: active
-                ? activeColor.withValues(alpha: 0.15)
-                : Colors.transparent,
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Icon(
-            icon,
-            size: 19,
-            color: active ? activeColor : inactiveColor,
+      child: PressableScale(
+        pressScale: 0.88,
+        child: InkWell(
+          onTap: disabled ? null : onTap,
+          borderRadius: BorderRadius.circular(12),
+          child: Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: active
+                  ? activeColor.withValues(alpha: 0.15)
+                  : Colors.transparent,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(
+              icon,
+              size: 19,
+              color: active ? activeColor : inactiveColor,
+            ),
           ),
         ),
-      )),
+      ),
     );
   }
 }

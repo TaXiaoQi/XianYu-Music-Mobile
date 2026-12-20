@@ -31,11 +31,16 @@ Future<void> _applyRotatedCred(
   if (accountId.isEmpty || accountId == '_') {
     accountId = await _matchAccountByCred(provider, cred);
   }
-  AppLog.info('cloud',
-      '凭据轮换回写 provider=$provider accountId=$accountId rotatedKeys=${rotated.keys.toList()}');
+  AppLog.info(
+    'cloud',
+    '凭据轮换回写 provider=$provider accountId=$accountId rotatedKeys=${rotated.keys.toList()}',
+  );
   if (accountId.isEmpty) return;
-  await CloudCredentialsStore.instance
-      .updateCred(provider, accountId, rotated.map((k, v) => MapEntry(k, v.toString())));
+  await CloudCredentialsStore.instance.updateCred(
+    provider,
+    accountId,
+    rotated.map((k, v) => MapEntry(k, v.toString())),
+  );
 }
 
 /// 凭据内容匹配账号：逐账号全等比对存储凭据与本次请求凭据。
@@ -123,18 +128,20 @@ CloudDirectLink _directLinkFromJson(Map<String, dynamic> result) {
     headers: headers,
     fileName: result['fileName']?.toString(),
     size: (result['size'] as num?)?.toInt(),
-    expireAt:
-        expireMs == null ? null : DateTime.fromMillisecondsSinceEpoch(expireMs),
+    expireAt: expireMs == null
+        ? null
+        : DateTime.fromMillisecondsSinceEpoch(expireMs),
   );
 }
 
 /// 凭据有效性检查。
-Future<bool> rustValidate(
-  String provider,
-  Map<String, String> cred,
-) async {
-  final data =
-      await _callRust(provider, 'validate', cred, const <String, dynamic>{});
+Future<bool> rustValidate(String provider, Map<String, String> cred) async {
+  final data = await _callRust(
+    provider,
+    'validate',
+    cred,
+    const <String, dynamic>{},
+  );
   final result = data['result'];
   return result is Map<String, dynamic> && result['valid'] == true;
 }
@@ -233,8 +240,10 @@ Future<CloudDirectLink> rustDirectLink(
   // 阿里直链附带 CDN 探测诊断（cdnProbe）：排查封面/歌词预探断流问题。
   final cdnProbe = result['cdnProbe'];
   if (cdnProbe != null) {
-    AppLog.debug('cloud',
-        '[direct-link] cdnProbe=$cdnProbe host=${Uri.tryParse((result['url'] ?? '').toString())?.host}');
+    AppLog.debug(
+      'cloud',
+      '[direct-link] cdnProbe=$cdnProbe host=${Uri.tryParse((result['url'] ?? '').toString())?.host}',
+    );
   }
   return _directLinkFromJson(result);
 }

@@ -136,8 +136,16 @@ class GlassDropletLens {
 
   @override
   int get hashCode => Object.hash(
-      center, radius, depth, band, refract, chroma, iconImage, iconOrigin,
-      iconSize);
+    center,
+    radius,
+    depth,
+    band,
+    refract,
+    chroma,
+    iconImage,
+    iconOrigin,
+    iconSize,
+  );
 }
 
 class XianyuGlass extends StatefulWidget {
@@ -312,8 +320,9 @@ class _XianyuGlassState extends State<XianyuGlass>
     _lastTransitionEnd = DateTime.now();
     // 冷却只需覆盖「转场动画刚结束 backdrop 层短暂重建」的窗口；
     // 700ms 会让转场中挂载的新实例兜底拖太久
-    _captureCooldownUntil =
-        DateTime.now().add(const Duration(milliseconds: 350));
+    _captureCooldownUntil = DateTime.now().add(
+      const Duration(milliseconds: 350),
+    );
     // _onGlobalState 不监听 transitioning 翻转：转场结束时若
     // scrolling/dragging 已归位，手动把 _idle 同步回 true，
     // 否则首烘会被 stale 检查（!_idle）永久拒绝
@@ -347,8 +356,7 @@ class _XianyuGlassState extends State<XianyuGlass>
         _fade.value = 0;
       }
       if (old != null) {
-        SchedulerBinding.instance
-            .addPostFrameCallback((_) => old.dispose());
+        SchedulerBinding.instance.addPostFrameCallback((_) => old.dispose());
       }
     });
     // adopt 交叉淡回兜底：420ms 后 fade 必须归零回实时渲染。异常路径
@@ -386,15 +394,16 @@ class _XianyuGlassState extends State<XianyuGlass>
           final old = _frozen;
           _frozen = frame.image.clone();
           _frozenRegion = frame.region;
-        _frozenDpr = frame.dpr;
+          _frozenDpr = frame.dpr;
           _frozenIsChromeFrame = true;
           _fade.stop();
           _fade.value = 1;
           _onFadeTicked();
           setState(() {});
           if (old != null) {
-            SchedulerBinding.instance
-                .addPostFrameCallback((_) => old.dispose());
+            SchedulerBinding.instance.addPostFrameCallback(
+              (_) => old.dispose(),
+            );
           }
         }
       }
@@ -417,14 +426,15 @@ class _XianyuGlassState extends State<XianyuGlass>
           final old = _frozen;
           _frozen = frame.image.clone();
           _frozenRegion = frame.region;
-        _frozenDpr = frame.dpr;
+          _frozenDpr = frame.dpr;
           _frozenIsChromeFrame = true;
           _fade.stop();
           _fade.value = 1;
           _onFadeTicked();
           if (old != null) {
-            SchedulerBinding.instance
-                .addPostFrameCallback((_) => old.dispose());
+            SchedulerBinding.instance.addPostFrameCallback(
+              (_) => old.dispose(),
+            );
           }
         }
       }
@@ -506,7 +516,8 @@ class _XianyuGlassState extends State<XianyuGlass>
   Future<void> _load() async {
     try {
       _programFuture ??= ui.FragmentProgram.fromAsset(
-          'assets/shaders/xianyu_liquid.frag');
+        'assets/shaders/xianyu_liquid.frag',
+      );
       final program = await _programFuture!;
       _cachedProgram = program;
       if (!mounted) return;
@@ -539,7 +550,8 @@ class _XianyuGlassState extends State<XianyuGlass>
   void _onGlobalState() {
     if (!mounted) return;
     if (widget.alwaysLive) return;
-    final idle = !globalIsScrolling.value &&
+    final idle =
+        !globalIsScrolling.value &&
         !globalIsTransitioning.value &&
         !globalIsDragging.value;
     if (idle == _idle) return;
@@ -624,8 +636,7 @@ class _XianyuGlassState extends State<XianyuGlass>
       // shader 可执行。读回型 toImage（GPU→CPU 整尺寸拷贝，串行 16ms×N
       // 实例）是切页后 jank 串的主源——换 chrome 同款 captureRegionSync：
       // SceneBuilder 直产 GPU 常驻纹理，shader 执行校验语义等价，零读回
-      if (SchedulerBinding.instance.schedulerPhase !=
-          SchedulerPhase.idle) {
+      if (SchedulerBinding.instance.schedulerPhase != SchedulerPhase.idle) {
         // 层树变更（updateSubtreeNeedsAddToScene + 重建 scene）必须在
         // 帧外做：构建/布局阶段直接改 layer 会与当前帧竞态
         WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -635,7 +646,8 @@ class _XianyuGlassState extends State<XianyuGlass>
       }
       final ui.Image image;
       try {
-        image = captureRegionSync(ro, dpr) ?? (await ro.toImage(pixelRatio: dpr));
+        image =
+            captureRegionSync(ro, dpr) ?? (await ro.toImage(pixelRatio: dpr));
       } catch (_) {
         return;
       }
@@ -667,7 +679,7 @@ class _XianyuGlassState extends State<XianyuGlass>
         sinceTransition == null
             ? 'capture inst=${identityHashCode(this).toRadixString(16)}'
             : 'capture inst=${identityHashCode(this).toRadixString(16)} '
-                '@+${DateTime.now().difference(sinceTransition).inMilliseconds}ms',
+                  '@+${DateTime.now().difference(sinceTransition).inMilliseconds}ms',
       );
       // toImage 离屏渲染中 shader 的 backdrop 采样无内容（产物恒黑），
       // 图不保存不展示——capture 仅作为「backdrop 已验证就绪」的一次性

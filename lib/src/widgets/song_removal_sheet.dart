@@ -24,7 +24,8 @@ Future<SongRemovalMode?> chooseSongRemovalMode(
 }) async {
   // 档位可用性来自共享核心的能力矩阵（Android=platform_channel，
   // iOS 鸿蒙=record_only），再叠加用户设置里的显式开关
-  final allowDelete = PlatformCaps.libraryCaps.showsDeleteFileEntry &&
+  final allowDelete =
+      PlatformCaps.libraryCaps.showsDeleteFileEntry &&
       (ref.read(settingsProvider).valueOrNull?.removeFileOnDelete ?? false);
   final scheme = Theme.of(context).colorScheme;
   final picked = await showSheetDialog<SongRemovalMode>(
@@ -73,9 +74,7 @@ Future<SongRemovalMode?> chooseSongRemovalMode(
                   style: TextStyle(color: scheme.error),
                 ),
                 subtitle: Text(
-                  hasSaf
-                      ? tr('不可恢复；系统授权目录中的歌曲会请求系统删除')
-                      : tr('不可恢复，会先弹系统确认'),
+                  hasSaf ? tr('不可恢复；系统授权目录中的歌曲会请求系统删除') : tr('不可恢复，会先弹系统确认'),
                 ),
                 onTap: () => Navigator.pop(ctx, SongRemovalMode.deleteFile),
               ),

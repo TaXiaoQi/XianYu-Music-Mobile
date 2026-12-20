@@ -89,13 +89,16 @@ class _CustomWallpaperEditorState extends ConsumerState<CustomWallpaperEditor> {
     final vp = _draft.motionVideoPath;
     var video = vp;
     if (vp.isNotEmpty && !MediaAssets.isManaged(vp)) {
-      final adoptedVideo =
-          await MediaAssets.adoptWallpaper(vp, stem: 'external_video');
+      final adoptedVideo = await MediaAssets.adoptWallpaper(
+        vp,
+        stem: 'external_video',
+      );
       if (!mounted) return;
       if (adoptedVideo != null) video = adoptedVideo;
     }
     setState(
-      () => _draft = _draft.copyWith(imagePath: adopted, motionVideoPath: video),
+      () =>
+          _draft = _draft.copyWith(imagePath: adopted, motionVideoPath: video),
     );
   }
 
@@ -208,8 +211,7 @@ class _CustomWallpaperEditorState extends ConsumerState<CustomWallpaperEditor> {
     String? alsoKeep,
   }) {
     try {
-      final applied =
-          ref.read(settingsProvider).valueOrNull?.customBackground;
+      final applied = ref.read(settingsProvider).valueOrNull?.customBackground;
       final appliedPath = applied?.imagePath ?? '';
       final appliedMotion = applied?.motionVideoPath ?? '';
       for (final e in dir.listSync()) {
@@ -228,7 +230,9 @@ class _CustomWallpaperEditorState extends ConsumerState<CustomWallpaperEditor> {
           e.deleteSync();
         }
       }
-    } catch (e) { AppLog.debug('wallpaper', '清理旧壁纸文件失败: $e'); }
+    } catch (e) {
+      AppLog.debug('wallpaper', '清理旧壁纸文件失败: $e');
+    }
   }
 
   Future<void> _apply() async {
@@ -255,8 +259,8 @@ class _CustomWallpaperEditorState extends ConsumerState<CustomWallpaperEditor> {
 
   void _onPreviewScaleStart(ScaleStartDetails d) {
     if (_draft.imagePath.isEmpty) return;
-    _gestureBaseScale =
-        (_landscape ? _draft.landscapeScale : _draft.scale).toDouble();
+    _gestureBaseScale = (_landscape ? _draft.landscapeScale : _draft.scale)
+        .toDouble();
     _gestureBaseTx =
         (_landscape ? _draft.landscapeTranslateX : _draft.translateX)
             .toDouble();
@@ -330,8 +334,7 @@ class _CustomWallpaperEditorState extends ConsumerState<CustomWallpaperEditor> {
                       onPressed: _pickImage,
                       icon: const Icon(Icons.photo_library_outlined, size: 18),
                       label: Text(
-                        hasImage &&
-                                _draft.mediaType == WallpaperMediaType.image
+                        hasImage && _draft.mediaType == WallpaperMediaType.image
                             ? tr('更换图片')
                             : tr('选择图片'),
                       ),
@@ -346,8 +349,7 @@ class _CustomWallpaperEditorState extends ConsumerState<CustomWallpaperEditor> {
                       onPressed: _pickVideo,
                       icon: const Icon(Icons.video_library_outlined, size: 18),
                       label: Text(
-                        hasImage &&
-                                _draft.mediaType == WallpaperMediaType.video
+                        hasImage && _draft.mediaType == WallpaperMediaType.video
                             ? tr('更换视频')
                             : tr('选择视频'),
                       ),

@@ -40,19 +40,25 @@ class ShareService {
     if (pending != null) return pending;
 
     final future = resolveCover(song)
-        .then((cover) => _ref
-            .read(authProvider.notifier)
-            .requestAction('create_share', _buildBody(song, cover),
-                fetchTimeoutMs: 15000))
+        .then(
+          (cover) => _ref
+              .read(authProvider.notifier)
+              .requestAction(
+                'create_share',
+                _buildBody(song, cover),
+                fetchTimeoutMs: 15000,
+              ),
+        )
         .then((data) {
-      final url = (data['share_url'] ?? '').toString();
-      _cache[key] = url;
-      _pending.remove(key);
-      return url;
-    }).catchError((Object e) {
-      _pending.remove(key);
-      throw e;
-    });
+          final url = (data['share_url'] ?? '').toString();
+          _cache[key] = url;
+          _pending.remove(key);
+          return url;
+        })
+        .catchError((Object e) {
+          _pending.remove(key);
+          throw e;
+        });
 
     _pending[key] = future;
     return future;
@@ -70,7 +76,9 @@ class ShareService {
     final onlineCover = online?['picture']?.toString() ?? '';
     final coverUrl = song.coverUrl ?? '';
     if (coverUrl.isNotEmpty && _isRemoteHttp(coverUrl)) return coverUrl;
-    if (onlineCover.isNotEmpty && _isRemoteHttp(onlineCover)) return onlineCover;
+    if (onlineCover.isNotEmpty && _isRemoteHttp(onlineCover)) {
+      return onlineCover;
+    }
     try {
       // 播放页 preload 先于分享弹窗触发创建，此时 coverPath 尚未解析或缩略图
       // 缓存已被清理；这里自解析一次，避免把空封面分享链接缓存住
@@ -86,11 +94,13 @@ class ShareService {
       if (!await file.exists()) return '';
       final bytes = await file.readAsBytes();
       if (bytes.isEmpty || bytes.length > 5 * 1024 * 1024) return '';
-      final dataUrl = 'data:${_mimeFromPath(path)};base64,${base64Encode(bytes)}';
-      final data = await _ref
-          .read(authProvider.notifier)
-          .requestAction('upload_cover', {'image_data': dataUrl},
-              fetchTimeoutMs: 20000);
+      final dataUrl =
+          'data:${_mimeFromPath(path)};base64,${base64Encode(bytes)}';
+      final data = await _ref.read(authProvider.notifier).requestAction(
+        'upload_cover',
+        {'image_data': dataUrl},
+        fetchTimeoutMs: 20000,
+      );
       return (data['cover_url'] ?? '').toString();
     } catch (_) {
       return '';
@@ -179,8 +189,8 @@ class ShareService {
         source = (song.source?.isNotEmpty ?? false)
             ? song.source!
             : (onlineSource?.isNotEmpty ?? false)
-                ? onlineSource!
-                : 'local';
+            ? onlineSource!
+            : 'local';
       }
     }
 

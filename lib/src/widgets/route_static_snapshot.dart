@@ -41,7 +41,8 @@ class _RouteStaticSnapshotState extends ConsumerState<RouteStaticSnapshot> {
   }
 
   void _onStatus(AnimationStatus status) {
-    if (status == AnimationStatus.forward || status == AnimationStatus.reverse) {
+    if (status == AnimationStatus.forward ||
+        status == AnimationStatus.reverse) {
       _settleHold = false;
       // 上次转场残留的 _image 必须立即失效：status 翻转瞬间 moving=true，
       // showImg 会先于新抓帧（postFrame + toImage 异步）用旧图顶上——
@@ -115,10 +116,7 @@ class _RouteStaticSnapshotState extends ConsumerState<RouteStaticSnapshot> {
             // 静音停掉持续动画（shimmer/加载态/轮播等重绘源），返回/推入
             // 转场中当前页面不再产生任何更新，恒为最后一帧；恢复时 ticker
             // 原地续跑，配合 settle-hold 无缝接管
-            child: TickerMode(
-              enabled: !showImg,
-              child: widget.child,
-            ),
+            child: TickerMode(enabled: !showImg, child: widget.child),
           ),
           if (img != null && size != null && moving)
             Positioned.fill(

@@ -71,8 +71,11 @@ class _HiddenSongsPageState extends ConsumerState<HiddenSongsPage> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.visibility_off_outlined,
-                        size: 44, color: scheme.outline),
+                    Icon(
+                      Icons.visibility_off_outlined,
+                      size: 44,
+                      color: scheme.outline,
+                    ),
                     const SizedBox(height: 12),
                     Text(
                       tr('没有已隐藏的歌曲'),
@@ -102,7 +105,9 @@ class _HiddenSongsPageState extends ConsumerState<HiddenSongsPage> {
                   color: exists ? scheme.primary : scheme.error,
                 ),
                 title: Text(
-                  s.title.isEmpty ? s.path.split(RegExp(r'[\\/]')).last : s.title,
+                  s.title.isEmpty
+                      ? s.path.split(RegExp(r'[\\/]')).last
+                      : s.title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -111,7 +116,10 @@ class _HiddenSongsPageState extends ConsumerState<HiddenSongsPage> {
                   '${exists ? '' : ' · ${tr('文件已不存在')}'}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant),
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: scheme.onSurfaceVariant,
+                  ),
                 ),
                 trailing: TextButton(
                   onPressed: _busy ? null : () => _restore([s]),

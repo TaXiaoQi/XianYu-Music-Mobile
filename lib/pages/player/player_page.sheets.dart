@@ -360,21 +360,23 @@ class _MvQualitySheetState extends ConsumerState<_MvQualitySheet> {
           width: selected ? 1.4 : 1,
         ),
       ),
-      child: PressableScale(child: InkWell(
-        onTap: onTap,
-        customBorder: const StadiumBorder(),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
-          child: Text(
-            label,
-            style: TextStyle(
-              fontSize: 13.5,
-              fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-              color: selected ? scheme.primary : scheme.onSurfaceVariant,
+      child: PressableScale(
+        child: InkWell(
+          onTap: onTap,
+          customBorder: const StadiumBorder(),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: 13.5,
+                fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                color: selected ? scheme.primary : scheme.onSurfaceVariant,
+              ),
             ),
           ),
         ),
-      )),
+      ),
     );
   }
 
@@ -717,23 +719,29 @@ class _QueueSheetState extends ConsumerState<_QueueSheet> {
                 style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
               ),
               const Spacer(),
-              PressableScale(pressScale: 0.88, swing: true, child: IconButton(
-                icon: Icon(
-                  Icons.delete_outline,
-                  size: 20,
-                  color: scheme.onSurfaceVariant,
+              PressableScale(
+                pressScale: 0.88,
+                swing: true,
+                child: IconButton(
+                  icon: Icon(
+                    Icons.delete_outline,
+                    size: 20,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                  tooltip: tr('清空播放队列'),
+                  onPressed: queue.isEmpty
+                      ? null
+                      : () async {
+                          try {
+                            await ref
+                                .read(playerProvider.notifier)
+                                .clearQueue();
+                          } catch (e) {
+                            AppLog.warn('ui', '清空播放队列失败: $e');
+                          }
+                        },
                 ),
-                tooltip: tr('清空播放队列'),
-                onPressed: queue.isEmpty
-                    ? null
-                    : () async {
-                        try {
-                          await ref.read(playerProvider.notifier).clearQueue();
-                        } catch (e) {
-                          AppLog.warn('ui', '清空播放队列失败: $e');
-                        }
-                      },
-              )),
+              ),
             ],
           ),
         ),
@@ -764,75 +772,81 @@ class _QueueSheetState extends ConsumerState<_QueueSheet> {
                 return ReorderableDelayedDragStartListener(
                   key: ValueKey('${item.path}_$index'),
                   index: index,
-                  child: PressableScale(child: ListTile(
-                    dense: true,
-                    contentPadding: const EdgeInsets.only(
-                      left: 16,
-                      top: 0,
-                      right: 12,
-                      bottom: 0,
-                    ),
-                    leading: isCurrent
-                        ? Icon(
-                            Icons.graphic_eq,
-                            size: 18,
-                            color: const Color(0xFFEC4141),
-                          )
-                        : Icon(
-                            Icons.music_note,
-                            size: 18,
-                            color: scheme.outline,
-                          ),
-                    title: Text(
-                      item.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 14,
-                        color: isCurrent
-                            ? const Color(0xFFEC4141)
-                            : scheme.onSurface,
-                        fontWeight: isCurrent
-                            ? FontWeight.w700
-                            : FontWeight.w500,
+                  child: PressableScale(
+                    child: ListTile(
+                      dense: true,
+                      contentPadding: const EdgeInsets.only(
+                        left: 16,
+                        top: 0,
+                        right: 12,
+                        bottom: 0,
                       ),
-                    ),
-                    subtitle: Text(
-                      item.artist,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: scheme.onSurfaceVariant,
-                      ),
-                    ),
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        SourceTag(
-                          path: item.path,
-                          isOnline: item.isOnline,
-                          source: item.source,
-                          onlineSongJson: item.onlineSongJson,
+                      leading: isCurrent
+                          ? Icon(
+                              Icons.graphic_eq,
+                              size: 18,
+                              color: const Color(0xFFEC4141),
+                            )
+                          : Icon(
+                              Icons.music_note,
+                              size: 18,
+                              color: scheme.outline,
+                            ),
+                      title: Text(
+                        item.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 14,
+                          color: isCurrent
+                              ? const Color(0xFFEC4141)
+                              : scheme.onSurface,
+                          fontWeight: isCurrent
+                              ? FontWeight.w700
+                              : FontWeight.w500,
                         ),
-                        const SizedBox(width: 4),
-                        PressableScale(pressScale: 0.88, swing: true, child: IconButton(
-                          icon: Icon(
-                            Icons.close,
-                            size: 18,
-                            color: scheme.outline,
+                      ),
+                      subtitle: Text(
+                        item.artist,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          SourceTag(
+                            path: item.path,
+                            isOnline: item.isOnline,
+                            source: item.source,
+                            onlineSongJson: item.onlineSongJson,
                           ),
-                          onPressed: () => ref
-                              .read(playerProvider.notifier)
-                              .removeFromQueue(index),
-                        )),
-                      ],
+                          const SizedBox(width: 4),
+                          PressableScale(
+                            pressScale: 0.88,
+                            swing: true,
+                            child: IconButton(
+                              icon: Icon(
+                                Icons.close,
+                                size: 18,
+                                color: scheme.outline,
+                              ),
+                              onPressed: () => ref
+                                  .read(playerProvider.notifier)
+                                  .removeFromQueue(index),
+                            ),
+                          ),
+                        ],
+                      ),
+                      onTap: () {
+                        Navigator.of(context).pop();
+                        ref.read(playerProvider.notifier).playQueueItem(index);
+                      },
                     ),
-                    onTap: () {
-                      Navigator.of(context).pop();
-                      ref.read(playerProvider.notifier).playQueueItem(index);
-                    },
-                  )),
+                  ),
                 );
               },
             ),
@@ -870,25 +884,27 @@ class _SheetSegmentButton extends StatelessWidget {
           ? scheme.primary.withValues(alpha: 0.14)
           : scheme.onSurface.withValues(alpha: 0.05),
       borderRadius: BorderRadius.circular(10),
-      child: PressableScale(child: InkWell(
-        borderRadius: BorderRadius.circular(10),
-        onTap: onTap,
-        child: SizedBox(
-          height: 34,
-          child: Center(
-            child: Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-                color: selected ? scheme.primary : scheme.onSurfaceVariant,
+      child: PressableScale(
+        child: InkWell(
+          borderRadius: BorderRadius.circular(10),
+          onTap: onTap,
+          child: SizedBox(
+            height: 34,
+            child: Center(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                  color: selected ? scheme.primary : scheme.onSurfaceVariant,
+                ),
               ),
             ),
           ),
         ),
-      )),
+      ),
     );
   }
 }

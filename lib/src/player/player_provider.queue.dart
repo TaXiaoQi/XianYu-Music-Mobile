@@ -1,8 +1,11 @@
 part of 'player_provider.dart';
 
 extension PlayerNotifierQueue on PlayerNotifier {
-  Future<void> playQueue(List<QueueItem> items,
-      {int startIndex = 0, bool shareLinkPlayback = false}) async {
+  Future<void> playQueue(
+    List<QueueItem> items, {
+    int startIndex = 0,
+    bool shareLinkPlayback = false,
+  }) async {
     if (items.isEmpty) return;
     // 快速双击同一首歌的防抖：300ms 内同参（首曲 path/长度/起点）重复
     // 调用直接忽略，避免并发两条解析链
@@ -31,8 +34,9 @@ extension PlayerNotifierQueue on PlayerNotifier {
     // 防御钳制：调用方传入越界索引（如收藏页列表换血后 indexOf=-1）
     // 曾在 items[startIndex] 处 RangeError 直接崩 UI 线程（try 只包
     // 到 _playAt）。任何非法索引都回落到 0，保证不崩
-    final start =
-        (startIndex < 0 || startIndex >= items.length) ? 0 : startIndex;
+    final start = (startIndex < 0 || startIndex >= items.length)
+        ? 0
+        : startIndex;
     _shareLinkPlayback = shareLinkPlayback;
     _tempQueue.clear();
     _resetShuffleState();

@@ -9,11 +9,7 @@ import 'package:flutter/material.dart';
 ///
 /// radiusScale<1 用于贴合仍是圆角 SDF 的玻璃填充边缘（rim 侧 0.92），
 /// 内容裁剪默认 1.0。
-Path appSquirclePath(
-  Rect rect,
-  double radius, {
-  double radiusScale = 1.0,
-}) {
+Path appSquirclePath(Rect rect, double radius, {double radiusScale = 1.0}) {
   final shortest = rect.shortestSide;
   final rawR = radius * radiusScale;
   // 指数恒 2.2（胶囊例外）。关键约束：内接于 r 角盒的超椭圆，对角线
@@ -80,10 +76,7 @@ class ClipSquircle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ClipPath(
-      clipper: _SquircleClipper(radius),
-      child: child,
-    );
+    return ClipPath(clipper: _SquircleClipper(radius), child: child);
   }
 }
 
@@ -93,8 +86,7 @@ class _SquircleClipper extends CustomClipper<Path> {
   final double radius;
 
   @override
-  Path getClip(Size size) =>
-      appSquirclePath(Offset.zero & size, radius);
+  Path getClip(Size size) => appSquirclePath(Offset.zero & size, radius);
 
   @override
   bool shouldReclip(_SquircleClipper old) => old.radius != radius;
@@ -112,10 +104,8 @@ class SquircleBorder extends ShapeBorder {
   EdgeInsetsGeometry get dimensions => EdgeInsets.all(side.width);
 
   @override
-  ShapeBorder scale(double t) => SquircleBorder(
-        radius: radius * t,
-        side: side.scale(t),
-      );
+  ShapeBorder scale(double t) =>
+      SquircleBorder(radius: radius * t, side: side.scale(t));
 
   @override
   Path getInnerPath(Rect rect, {TextDirection? textDirection}) =>

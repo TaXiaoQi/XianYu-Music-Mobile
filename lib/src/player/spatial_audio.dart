@@ -23,6 +23,7 @@ class SpatialAudioState {
   final bool supported;
   final bool available;
   final bool enabled;
+
   /// 头部追踪：设备具备头追传感器且系统已开启（API 33+，原生 Spatializer 查询）。
   final bool headTracker;
 
@@ -30,11 +31,11 @@ class SpatialAudioState {
   bool get active => supported && available && enabled;
 
   SpatialAudioState fromMap(Map<dynamic, dynamic> m) => SpatialAudioState(
-        supported: m['supported'] == true,
-        available: m['available'] == true,
-        enabled: m['enabled'] == true,
-        headTracker: m['headTracker'] == true,
-      );
+    supported: m['supported'] == true,
+    available: m['available'] == true,
+    enabled: m['enabled'] == true,
+    headTracker: m['headTracker'] == true,
+  );
 }
 
 class SpatialAudioNotifier extends StateNotifier<SpatialAudioState> {
@@ -43,8 +44,9 @@ class SpatialAudioNotifier extends StateNotifier<SpatialAudioState> {
   }
 
   static const MethodChannel _channel = MethodChannel('xianyu/spatial_audio');
-  static const EventChannel _events =
-      EventChannel('xianyu/spatial_audio_events');
+  static const EventChannel _events = EventChannel(
+    'xianyu/spatial_audio_events',
+  );
 
   StreamSubscription<dynamic>? _sub;
 
@@ -60,8 +62,10 @@ class SpatialAudioNotifier extends StateNotifier<SpatialAudioState> {
       return;
     }
     // 订阅放在快照之后：原生 onListen 也会立即推当前状态，兜底覆盖竞态
-    _sub = _events.receiveBroadcastStream().listen(_onEvent,
-        onError: (Object e) {});
+    _sub = _events.receiveBroadcastStream().listen(
+      _onEvent,
+      onError: (Object e) {},
+    );
   }
 
   void _onEvent(dynamic event) {
@@ -79,5 +83,5 @@ class SpatialAudioNotifier extends StateNotifier<SpatialAudioState> {
 
 final spatialAudioProvider =
     StateNotifierProvider<SpatialAudioNotifier, SpatialAudioState>((ref) {
-  return SpatialAudioNotifier();
-});
+      return SpatialAudioNotifier();
+    });

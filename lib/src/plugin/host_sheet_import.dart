@@ -27,8 +27,9 @@ class HostSheetImportResult {
 }
 
 /// 平台 key → 模块方法后缀（kg→Kg / qishui→Qishui）
-String _methodSuffix(String platform) =>
-    platform.isEmpty ? platform : platform[0].toUpperCase() + platform.substring(1);
+String _methodSuffix(String platform) => platform.isEmpty
+    ? platform
+    : platform[0].toUpperCase() + platform.substring(1);
 
 /// 拉取歌单（Rust playlist_fetcher 固定实现，服务端签名配置可关闭）并映射为
 /// 宿主导入结果；
@@ -72,7 +73,10 @@ Future<HostSheetImportResult?> _importViaRust(
 
 /// PlaylistSong（camelCase）→ 旧宿主条目 Map（songmid/name/singer/
 /// source/interval/artwork 等宿主补充键，兼容 mfItemToSearchResult 与播放链）
-Map<String, dynamic> _rustSongToItem(Map<String, dynamic> song, String platform) {
+Map<String, dynamic> _rustSongToItem(
+  Map<String, dynamic> song,
+  String platform,
+) {
   final id = song['id']?.toString() ?? '';
   final title = song['title']?.toString() ?? '';
   final artist = song['artist']?.toString() ?? '';

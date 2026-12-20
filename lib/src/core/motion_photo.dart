@@ -54,7 +54,9 @@ Future<List<int>> _findFtypCandidates(RandomAccessFile raf, int len) async {
           buf[i + 2] == 0x79 &&
           buf[i + 3] == 0x70) {
         final sizeField =
-            (buf[i - 4] << 24) | (buf[i - 3] << 16) | (buf[i - 2] << 8) |
+            (buf[i - 4] << 24) |
+            (buf[i - 3] << 16) |
+            (buf[i - 2] << 8) |
             buf[i - 1];
         if (sizeField >= 8 && sizeField <= 512) {
           out.add(base + i - 4);
@@ -90,8 +92,7 @@ Future<int?> _walkMp4Boxes(RandomAccessFile raf, int len, int start) async {
     }
     if (!typeOk) break;
     final t = String.fromCharCodes(head.sublist(4, 8));
-    var size =
-        (head[0] << 24) | (head[1] << 16) | (head[2] << 8) | head[3];
+    var size = (head[0] << 24) | (head[1] << 16) | (head[2] << 8) | head[3];
     if (size == 0) {
       pos = len;
       end = len;
@@ -100,10 +101,8 @@ Future<int?> _walkMp4Boxes(RandomAccessFile raf, int len, int start) async {
     if (size == 1) {
       final n2 = await raf.readInto(head);
       if (n2 < 8) break;
-      final hi =
-          (head[0] << 24) | (head[1] << 16) | (head[2] << 8) | head[3];
-      final lo =
-          (head[4] << 24) | (head[5] << 16) | (head[6] << 8) | head[7];
+      final hi = (head[0] << 24) | (head[1] << 16) | (head[2] << 8) | head[3];
+      final lo = (head[4] << 24) | (head[5] << 16) | (head[6] << 8) | head[7];
       if (hi != 0) break;
       size = lo;
     }

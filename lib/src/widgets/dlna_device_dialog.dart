@@ -44,8 +44,7 @@ class _DlnaDeviceDialogState extends ConsumerState<_DlnaDeviceDialog> {
     if (_scanning) return;
     setState(() => _scanning = true);
     try {
-      final devices =
-          await ref.read(dlnaCastProvider.notifier).scanDevices();
+      final devices = await ref.read(dlnaCastProvider.notifier).scanDevices();
       if (mounted) setState(() => _devices = devices);
     } catch (_) {
       if (mounted) {
@@ -69,8 +68,9 @@ class _DlnaDeviceDialogState extends ConsumerState<_DlnaDeviceDialog> {
       final cast = ref.read(dlnaCastProvider.notifier);
       await cast.connect(dev);
       if (current != null) {
-        final media =
-            await ref.read(playerProvider.notifier).resolveForCast(current);
+        final media = await ref
+            .read(playerProvider.notifier)
+            .resolveForCast(current);
         if (media == null) {
           showXianYuToastByOverlay(overlay, tr('无法获取播放链接'));
           return;
@@ -89,7 +89,9 @@ class _DlnaDeviceDialogState extends ConsumerState<_DlnaDeviceDialog> {
       }
     } catch (e) {
       showXianYuToastByOverlay(
-          overlay, tr('连接「{name}」失败', {'name': dev['friendly_name'] ?? ''}));
+        overlay,
+        tr('连接「{name}」失败', {'name': dev['friendly_name'] ?? ''}),
+      );
     } finally {
       if (mounted) setState(() => _connectingUdn = null);
     }
@@ -109,7 +111,11 @@ class _DlnaDeviceDialogState extends ConsumerState<_DlnaDeviceDialog> {
 
   // ---------------- 已连接态 ----------------
 
-  Widget _buildConnected(BuildContext context, CastState cast, ColorScheme scheme) {
+  Widget _buildConnected(
+    BuildContext context,
+    CastState cast,
+    ColorScheme scheme,
+  ) {
     final playing = cast.tvState == 'PLAYING';
     final paused = cast.tvState == 'PAUSED_PLAYBACK';
     return Padding(
@@ -126,7 +132,9 @@ class _DlnaDeviceDialogState extends ConsumerState<_DlnaDeviceDialog> {
                 child: Text(
                   tr('DLNA 投屏'),
                   style: const TextStyle(
-                      fontSize: 16, fontWeight: FontWeight.bold),
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
               ),
             ],
@@ -137,8 +145,7 @@ class _DlnaDeviceDialogState extends ConsumerState<_DlnaDeviceDialog> {
             decoration: BoxDecoration(
               color: scheme.primary.withValues(alpha: 0.06),
               borderRadius: BorderRadius.circular(14),
-              border: Border.all(
-                  color: scheme.primary.withValues(alpha: 0.18)),
+              border: Border.all(color: scheme.primary.withValues(alpha: 0.18)),
             ),
             child: Row(
               children: [
@@ -159,7 +166,9 @@ class _DlnaDeviceDialogState extends ConsumerState<_DlnaDeviceDialog> {
                       Text(
                         cast.deviceName,
                         style: const TextStyle(
-                            fontSize: 14, fontWeight: FontWeight.w600),
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                        ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -171,11 +180,12 @@ class _DlnaDeviceDialogState extends ConsumerState<_DlnaDeviceDialog> {
                             (playing
                                 ? ' · ${tr('播放中')}'
                                 : paused
-                                    ? ' · ${tr('已暂停')}'
-                                    : ''),
+                                ? ' · ${tr('已暂停')}'
+                                : ''),
                         style: TextStyle(
-                            fontSize: 11,
-                            color: scheme.onSurfaceVariant),
+                          fontSize: 11,
+                          color: scheme.onSurfaceVariant,
+                        ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -188,19 +198,20 @@ class _DlnaDeviceDialogState extends ConsumerState<_DlnaDeviceDialog> {
           const SizedBox(height: 10),
           Text(
             tr('本端播放将自动投到设备，播放/暂停/进度/音量即遥控该设备。'),
-            style: TextStyle(
-                fontSize: 11, color: scheme.onSurfaceVariant),
+            style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant),
           ),
           const SizedBox(height: 14),
           SizedBox(
             width: double.infinity,
-            child: PressableScale(child: OutlinedButton(
-              onPressed: () {
-                Navigator.of(context).pop();
-                unawaited(ref.read(dlnaCastProvider.notifier).disconnect());
-              },
-              child: Text(tr('断开投屏')),
-            )),
+            child: PressableScale(
+              child: OutlinedButton(
+                onPressed: () {
+                  Navigator.of(context).pop();
+                  unawaited(ref.read(dlnaCastProvider.notifier).disconnect());
+                },
+                child: Text(tr('断开投屏')),
+              ),
+            ),
           ),
         ],
       ),
@@ -224,28 +235,33 @@ class _DlnaDeviceDialogState extends ConsumerState<_DlnaDeviceDialog> {
                 child: Text(
                   tr('DLNA 投屏'),
                   style: const TextStyle(
-                      fontSize: 16, fontWeight: FontWeight.bold),
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
               ),
-              PressableScale(child: TextButton.icon(
-                onPressed: _scanning ? null : _scan,
-                icon: _scanning
-                    ? SizedBox(
-                        width: 12,
-                        height: 12,
-                        child: CircularProgressIndicator(
-                            strokeWidth: 2, color: scheme.primary))
-                    : const Icon(Icons.refresh, size: 14),
-                label: Text(tr('扫描'), style: const TextStyle(fontSize: 12)),
-              )),
+              PressableScale(
+                child: TextButton.icon(
+                  onPressed: _scanning ? null : _scan,
+                  icon: _scanning
+                      ? SizedBox(
+                          width: 12,
+                          height: 12,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: scheme.primary,
+                          ),
+                        )
+                      : const Icon(Icons.refresh, size: 14),
+                  label: Text(tr('扫描'), style: const TextStyle(fontSize: 12)),
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 6),
           ConstrainedBox(
             constraints: const BoxConstraints(maxHeight: 280),
-            child: SingleChildScrollView(
-              child: _buildDeviceItems(scheme),
-            ),
+            child: SingleChildScrollView(child: _buildDeviceItems(scheme)),
           ),
         ],
       ),
@@ -260,9 +276,10 @@ class _DlnaDeviceDialogState extends ConsumerState<_DlnaDeviceDialog> {
           children: [
             const CircularProgressIndicator(strokeWidth: 2.4),
             const SizedBox(height: 12),
-            Text(tr('正在扫描局域网设备…'),
-                style: TextStyle(
-                    fontSize: 12, color: scheme.onSurfaceVariant)),
+            Text(
+              tr('正在扫描局域网设备…'),
+              style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+            ),
           ],
         ),
       );
@@ -272,13 +289,20 @@ class _DlnaDeviceDialogState extends ConsumerState<_DlnaDeviceDialog> {
         padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 8),
         child: Column(
           children: [
-            Icon(Icons.cast, size: 30, color: scheme.onSurfaceVariant.withValues(alpha: 0.5)),
+            Icon(
+              Icons.cast,
+              size: 30,
+              color: scheme.onSurfaceVariant.withValues(alpha: 0.5),
+            ),
             const SizedBox(height: 10),
             Text(
               tr('未发现设备\n请确认电视/音箱已开启 DLNA 且与本机同一网络'),
               textAlign: TextAlign.center,
               style: TextStyle(
-                  fontSize: 12, color: scheme.onSurfaceVariant, height: 1.5),
+                fontSize: 12,
+                color: scheme.onSurfaceVariant,
+                height: 1.5,
+              ),
             ),
           ],
         ),
@@ -324,58 +348,74 @@ class _DeviceTile extends StatelessWidget {
     final model = device['model_name'] as String? ?? '';
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
-      child: PressableScale(child: Material(
-        color: scheme.onSurface.withValues(alpha: 0.03),
-        borderRadius: BorderRadius.circular(12),
-        child: InkWell(
+      child: PressableScale(
+        child: Material(
+          color: scheme.onSurface.withValues(alpha: 0.03),
           borderRadius: BorderRadius.circular(12),
-          onTap: connecting ? null : onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            child: Row(
-              children: [
-                Container(
-                  width: 36,
-                  height: 36,
-                  decoration: BoxDecoration(
-                    color: scheme.onSurface.withValues(alpha: 0.05),
-                    shape: BoxShape.circle,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: connecting ? null : onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              child: Row(
+                children: [
+                  Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(
+                      color: scheme.onSurface.withValues(alpha: 0.05),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      _icon,
+                      size: 17,
+                      color: scheme.onSurfaceVariant,
+                    ),
                   ),
-                  child: Icon(_icon, size: 17, color: scheme.onSurfaceVariant),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(name,
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          name,
                           style: const TextStyle(
-                              fontSize: 13, fontWeight: FontWeight.w500),
+                            fontSize: 13,
+                            fontWeight: FontWeight.w500,
+                          ),
                           maxLines: 1,
-                          overflow: TextOverflow.ellipsis),
-                      if (model.isNotEmpty) ...[
-                        const SizedBox(height: 1),
-                        Text(model,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        if (model.isNotEmpty) ...[
+                          const SizedBox(height: 1),
+                          Text(
+                            model,
                             style: TextStyle(
-                                fontSize: 10,
-                                color: scheme.onSurfaceVariant),
+                              fontSize: 10,
+                              color: scheme.onSurfaceVariant,
+                            ),
                             maxLines: 1,
-                            overflow: TextOverflow.ellipsis),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
-                ),
-                if (connecting)
-                  SizedBox(
+                  if (connecting)
+                    SizedBox(
                       width: 15,
                       height: 15,
                       child: CircularProgressIndicator(
-                          strokeWidth: 2, color: scheme.primary)),
-              ],
+                        strokeWidth: 2,
+                        color: scheme.primary,
+                      ),
+                    ),
+                ],
+              ),
             ),
           ),
         ),
-      )),
+      ),
     );
   }
 }

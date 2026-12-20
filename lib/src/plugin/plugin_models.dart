@@ -27,7 +27,9 @@ enum PluginFormat {
 extension PluginFormatX on PluginFormat {
   /// MF 兼容格式：走 MusicFree 沙箱加载/搜索/导入等通用能力的格式集合
   bool get usesMfSandbox =>
-      this == PluginFormat.musicfree || this == PluginFormat.baka || this == PluginFormat.anime;
+      this == PluginFormat.musicfree ||
+      this == PluginFormat.baka ||
+      this == PluginFormat.anime;
 }
 
 bool usesMfSandboxValue(String? v) =>
@@ -44,6 +46,7 @@ class PluginSource {
   final String sourceUrl;
   final int importedAt;
   bool enabled;
+
   /// 最近一次 enabled 切换时间戳（毫秒）：跨端同步 enabled LWW 依据，
   /// 0 表示从未切换（旧端快照按缺省 0 处理，不会覆盖本端未同步的开关）
   int enabledUpdatedAt;
@@ -99,40 +102,40 @@ class PluginSource {
   }
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'name': name,
-        'format': format.value,
-        'version': version,
-        'author': author,
-        'description': description,
-        'filePath': filePath,
-        'sourceUrl': sourceUrl,
-        'importedAt': importedAt,
-        'enabled': enabled,
-        'enabledUpdatedAt': enabledUpdatedAt,
-        'updateAvailable': updateAvailable,
-        'sources': sources,
-        'isBuiltin': isBuiltin,
-        'sortOrder': sortOrder,
-      };
+    'id': id,
+    'name': name,
+    'format': format.value,
+    'version': version,
+    'author': author,
+    'description': description,
+    'filePath': filePath,
+    'sourceUrl': sourceUrl,
+    'importedAt': importedAt,
+    'enabled': enabled,
+    'enabledUpdatedAt': enabledUpdatedAt,
+    'updateAvailable': updateAvailable,
+    'sources': sources,
+    'isBuiltin': isBuiltin,
+    'sortOrder': sortOrder,
+  };
 
   factory PluginSource.fromJson(Map<String, dynamic> json) => PluginSource(
-        id: json['id'] as String,
-        name: json['name'] as String? ?? '',
-        format: PluginFormat.fromValue(json['format'] as String?),
-        version: json['version'] as String? ?? '',
-        author: json['author'] as String? ?? '',
-        description: json['description'] as String? ?? '',
-        filePath: json['filePath'] as String? ?? '',
-        sourceUrl: json['sourceUrl'] as String? ?? '',
-        importedAt: (json['importedAt'] as num?)?.toInt() ?? 0,
-        enabled: json['enabled'] as bool? ?? true,
-        enabledUpdatedAt: (json['enabledUpdatedAt'] as num?)?.toInt() ?? 0,
-        updateAvailable: json['updateAvailable'] as bool? ?? false,
-        sources: (json['sources'] as List?)?.cast<String>() ?? const [],
-        isBuiltin: json['isBuiltin'] as bool? ?? false,
-        sortOrder: (json['sortOrder'] as num?)?.toInt(),
-      );
+    id: json['id'] as String,
+    name: json['name'] as String? ?? '',
+    format: PluginFormat.fromValue(json['format'] as String?),
+    version: json['version'] as String? ?? '',
+    author: json['author'] as String? ?? '',
+    description: json['description'] as String? ?? '',
+    filePath: json['filePath'] as String? ?? '',
+    sourceUrl: json['sourceUrl'] as String? ?? '',
+    importedAt: (json['importedAt'] as num?)?.toInt() ?? 0,
+    enabled: json['enabled'] as bool? ?? true,
+    enabledUpdatedAt: (json['enabledUpdatedAt'] as num?)?.toInt() ?? 0,
+    updateAvailable: json['updateAvailable'] as bool? ?? false,
+    sources: (json['sources'] as List?)?.cast<String>() ?? const [],
+    isBuiltin: json['isBuiltin'] as bool? ?? false,
+    sortOrder: (json['sortOrder'] as num?)?.toInt(),
+  );
 }
 
 List<PluginSource> sortPluginSources(List<PluginSource> sources) {
@@ -156,10 +159,10 @@ class EngineLog {
   EngineLog({required this.level, required this.message, required this.callId});
 
   factory EngineLog.fromJson(Map<String, dynamic> json) => EngineLog(
-        level: json['level'] as String? ?? 'log',
-        message: json['message'] as String? ?? '',
-        callId: (json['callId'] as num?)?.toInt() ?? 0,
-      );
+    level: json['level'] as String? ?? 'log',
+    message: json['message'] as String? ?? '',
+    callId: (json['callId'] as num?)?.toInt() ?? 0,
+  );
 }
 
 /// LX 插件自报更新（updateAlert）载荷（Rust 沙箱桥校验后随 load/call 结果送达）。
@@ -215,7 +218,8 @@ class EngineLoadResult {
         metadata: json['metadata'] is Map<String, dynamic>
             ? (json['metadata'] as Map).cast<String, dynamic>()
             : null,
-        logs: (json['logs'] as List?)
+        logs:
+            (json['logs'] as List?)
                 ?.map((e) => EngineLog.fromJson(e as Map<String, dynamic>))
                 .toList() ??
             const [],
@@ -225,7 +229,8 @@ class EngineLoadResult {
   static EngineLoadResult fromJsonString(String json) {
     try {
       return EngineLoadResult.fromJson(
-          jsonDecode(json) as Map<String, dynamic>);
+        jsonDecode(json) as Map<String, dynamic>,
+      );
     } catch (_) {
       return EngineLoadResult(ok: false, error: tr('引擎返回解析失败'));
     }
@@ -252,7 +257,8 @@ class EngineCallResult {
         ok: json['ok'] as bool? ?? false,
         error: json['error'] as String?,
         data: json['data'],
-        logs: (json['logs'] as List?)
+        logs:
+            (json['logs'] as List?)
                 ?.map((e) => EngineLog.fromJson(e as Map<String, dynamic>))
                 .toList() ??
             const [],
@@ -262,7 +268,8 @@ class EngineCallResult {
   static EngineCallResult fromJsonString(String json) {
     try {
       return EngineCallResult.fromJson(
-          jsonDecode(json) as Map<String, dynamic>);
+        jsonDecode(json) as Map<String, dynamic>,
+      );
     } catch (_) {
       return EngineCallResult(ok: false, error: tr('引擎返回解析失败'));
     }
@@ -283,11 +290,11 @@ class LxSourceInfo {
   });
 
   factory LxSourceInfo.fromJson(Map<String, dynamic> json) => LxSourceInfo(
-        type: json['type'] as String? ?? 'music',
-        name: json['name'] as String?,
-        actions: (json['actions'] as List?)?.cast<String>() ?? const [],
-        qualitys: (json['qualitys'] as List?)?.cast<String>() ?? const [],
-      );
+    type: json['type'] as String? ?? 'music',
+    name: json['name'] as String?,
+    actions: (json['actions'] as List?)?.cast<String>() ?? const [],
+    qualitys: (json['qualitys'] as List?)?.cast<String>() ?? const [],
+  );
 }
 
 class LxInitInfo {
@@ -367,23 +374,23 @@ class PluginSearchResult {
       );
 
   Map<String, dynamic> toJson() => {
-        'name': name,
-        'singer': singer,
-        'albumName': albumName,
-        'albumId': albumId,
-        'songmid': songmid,
-        'source': source,
-        'interval': interval,
-        'img': img,
-        'hash': hash,
-        'strMediaMid': strMediaMid,
-        'songId': songId,
-        'albumMid': albumMid,
-        'copyrightId': copyrightId,
-        'types': types,
-        '_types': lxTypes,
-        'rawData': rawData,
-      };
+    'name': name,
+    'singer': singer,
+    'albumName': albumName,
+    'albumId': albumId,
+    'songmid': songmid,
+    'source': source,
+    'interval': interval,
+    'img': img,
+    'hash': hash,
+    'strMediaMid': strMediaMid,
+    'songId': songId,
+    'albumMid': albumMid,
+    'copyrightId': copyrightId,
+    'types': types,
+    '_types': lxTypes,
+    'rawData': rawData,
+  };
 
   factory PluginSearchResult.fromJson(Map<String, dynamic> json) =>
       PluginSearchResult(
@@ -400,7 +407,8 @@ class PluginSearchResult {
         songId: json['songId'],
         albumMid: json['albumMid'] as String?,
         copyrightId: json['copyrightId'] as String?,
-        types: (json['types'] as List?)
+        types:
+            (json['types'] as List?)
                 ?.map((e) => (e as Map).cast<String, dynamic>())
                 .toList() ??
             const [],

@@ -102,13 +102,15 @@ abstract final class PluginSyncState {
   }
 
   static Future<void> recordUploadedScriptHashes(
-      Map<String, String> entries) async {
+    Map<String, String> entries,
+  ) async {
     final valid = <String, String>{
       for (final e in entries.entries)
         if (e.key.isNotEmpty && e.value.isNotEmpty) e.key: e.value,
     };
     if (valid.isEmpty) return;
-    final merged = await uploadedScriptHashes()..addAll(valid);
+    final merged = await uploadedScriptHashes()
+      ..addAll(valid);
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_scriptHashKey, jsonEncode(merged));
   }

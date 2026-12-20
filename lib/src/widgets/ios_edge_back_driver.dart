@@ -103,23 +103,23 @@ class _EdgeBackGestureScopeState extends State<EdgeBackGestureScope> {
             gestures: <Type, GestureRecognizerFactory>{
               _EdgeBackRecognizer:
                   GestureRecognizerFactoryWithHandlers<_EdgeBackRecognizer>(
-                () => _EdgeBackRecognizer(),
-                (_EdgeBackRecognizer instance) {
-                  instance
-                    ..shouldAcceptPointer = (PointerDownEvent event) {
-                      final mq = MediaQuery.of(context);
-                      return mq.orientation == Orientation.portrait;
-                    }
-                    ..onStart = (Offset position) {
-                      _handleStart(position);
-                    }
-                    ..onUpdate = (Offset position, double velocityDx) {
-                      _handleUpdate(position);
-                    }
-                    ..onEnd = _handleEnd
-                    ..onCancel = _handleCancel;
-                },
-              ),
+                    () => _EdgeBackRecognizer(),
+                    (_EdgeBackRecognizer instance) {
+                      instance
+                        ..shouldAcceptPointer = (PointerDownEvent event) {
+                          final mq = MediaQuery.of(context);
+                          return mq.orientation == Orientation.portrait;
+                        }
+                        ..onStart = (Offset position) {
+                          _handleStart(position);
+                        }
+                        ..onUpdate = (Offset position, double velocityDx) {
+                          _handleUpdate(position);
+                        }
+                        ..onEnd = _handleEnd
+                        ..onCancel = _handleCancel;
+                    },
+                  ),
             },
           ),
         ),
@@ -174,8 +174,10 @@ class _EdgeBackRecognizer extends OneSequenceGestureRecognizer {
   void addPointer(PointerDownEvent event) {
     if (_phase != _EdgePhase.idle) return;
     if (!shouldAcceptPointer(event)) return;
-    AppLog.info('backgesture',
-        'recognizer down x=${event.position.dx.toStringAsFixed(1)} y=${event.position.dy.toStringAsFixed(1)}');
+    AppLog.info(
+      'backgesture',
+      'recognizer down x=${event.position.dx.toStringAsFixed(1)} y=${event.position.dy.toStringAsFixed(1)}',
+    );
     _phase = _EdgePhase.possible;
     _pointer = event.pointer;
     _startPos = _lastPos = event.position;
@@ -194,8 +196,10 @@ class _EdgeBackRecognizer extends OneSequenceGestureRecognizer {
           final dx = event.position.dx - _startPos.dx;
           final dy = event.position.dy - _startPos.dy;
           if (dx <= 4 && dy <= 4) break;
-          AppLog.info('backgesture',
-              'possible dx=${dx.toStringAsFixed(1)} dy=${dy.toStringAsFixed(1)}');
+          AppLog.info(
+            'backgesture',
+            'possible dx=${dx.toStringAsFixed(1)} dy=${dy.toStringAsFixed(1)}',
+          );
           if (dy > dx * 2 + 12 && dy > _verticalGiveUpDy) {
             // 纵向滚动起步：弃权，页面照常滚动
             AppLog.info('backgesture', 'give up (vertical)');
@@ -209,8 +213,7 @@ class _EdgeBackRecognizer extends OneSequenceGestureRecognizer {
             AppLog.info('backgesture', 'resolving accept');
             resolve(GestureDisposition.accepted);
           }
-        } else if (event is PointerUpEvent ||
-            event is PointerCancelEvent) {
+        } else if (event is PointerUpEvent || event is PointerCancelEvent) {
           // tap/无位移松手：弃权让贤（tap recognizer 在 sweep 前接管）
           resolve(GestureDisposition.rejected);
           _phase = _EdgePhase.idle;
@@ -241,7 +244,8 @@ class _EdgeBackRecognizer extends OneSequenceGestureRecognizer {
   void _trackVelocity(PointerMoveEvent event) {
     final dtUs = (event.timeStamp - _lastTime).inMicroseconds;
     if (dtUs > 0) {
-      final instant = (event.position.dx - _lastPos.dx) /
+      final instant =
+          (event.position.dx - _lastPos.dx) /
           (dtUs / Duration.microsecondsPerSecond);
       _velocityDx = _velocityDx * 0.6 + instant * 0.4;
     }

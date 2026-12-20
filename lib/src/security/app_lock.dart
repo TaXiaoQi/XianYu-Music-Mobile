@@ -14,10 +14,9 @@ class AppLock {
   /// 返回 true=验证通过（设备无密码时原生兜底直接放行）。
   static Future<bool> authenticate({String reason = '验证身份以解锁弦予音乐'}) async {
     try {
-      final ok = await _channel.invokeMethod<bool>(
-        'authenticate',
-        {'reason': reason},
-      );
+      final ok = await _channel.invokeMethod<bool>('authenticate', {
+        'reason': reason,
+      });
       return ok ?? false;
     } catch (e) {
       AppLog.warn('appLock', '应用锁验证调用失败: $e');

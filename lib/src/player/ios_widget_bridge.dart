@@ -35,7 +35,10 @@ class IosWidgetController {
 
   void init() {
     _channel.setMethodCallHandler(_onNativeCall);
-    _playerSub = _container.listen(playerProvider, (_, next) => _onPlayback(next));
+    _playerSub = _container.listen(
+      playerProvider,
+      (_, next) => _onPlayback(next),
+    );
     _consumePendingCommand();
   }
 
@@ -117,7 +120,9 @@ class IosWidgetController {
   Future<void> _loadLyrics(QueueItem item) async {
     final token = ++_lyricToken;
     try {
-      final lines = await _container.read(lyricsRepositoryProvider).fetchLyrics(item);
+      final lines = await _container
+          .read(lyricsRepositoryProvider)
+          .fetchLyrics(item);
       if (_disposed || token != _lyricToken) return;
       _lyrics = lines;
     } catch (_) {
@@ -138,7 +143,8 @@ class IosWidgetController {
     final item = s.current;
     if (item == null) return;
     final lyric = _currentLyric(s) ?? '';
-    final sig = '${item.path}|${item.title}|${item.artist}|${s.isPlaying}|$lyric';
+    final sig =
+        '${item.path}|${item.title}|${item.artist}|${s.isPlaying}|$lyric';
     if (sig == _lastSignature) return;
     _lastSignature = sig;
     _pushState(s, lyric);
@@ -201,11 +207,22 @@ class IosWidgetController {
     try {
       final dbPath = await _container.read(dbPathProvider.future);
       final cacheRoot = await _container.read(coverCacheRootProvider.future);
-      var path = await getSongCover(dbPath: dbPath, cacheRoot: cacheRoot, path: item.path);
+      var path = await getSongCover(
+        dbPath: dbPath,
+        cacheRoot: cacheRoot,
+        path: item.path,
+      );
       if (path.isEmpty && SafChannel.isSafPath(item.path)) {
-        final healed = await SafChannel.extractCoverToCache(item.path, cacheRoot);
+        final healed = await SafChannel.extractCoverToCache(
+          item.path,
+          cacheRoot,
+        );
         if (healed.isNotEmpty) {
-          path = await getSongCover(dbPath: dbPath, cacheRoot: cacheRoot, path: item.path);
+          path = await getSongCover(
+            dbPath: dbPath,
+            cacheRoot: cacheRoot,
+            path: item.path,
+          );
         }
       }
       if (path.isEmpty) {
@@ -255,12 +272,22 @@ class IosWidgetController {
   String? _imageExt(Uint8List b) {
     if (b.length < 12) return null;
     if (b[0] == 0xFF && b[1] == 0xD8 && b[2] == 0xFF) return '.jpg';
-    if (b[0] == 0x89 && b[1] == 0x50 && b[2] == 0x4E && b[3] == 0x47) return '.png';
-    if (b[0] == 0x52 && b[1] == 0x49 && b[2] == 0x46 && b[3] == 0x46 &&
-        b[8] == 0x57 && b[9] == 0x45 && b[10] == 0x42 && b[11] == 0x50) {
+    if (b[0] == 0x89 && b[1] == 0x50 && b[2] == 0x4E && b[3] == 0x47) {
+      return '.png';
+    }
+    if (b[0] == 0x52 &&
+        b[1] == 0x49 &&
+        b[2] == 0x46 &&
+        b[3] == 0x46 &&
+        b[8] == 0x57 &&
+        b[9] == 0x45 &&
+        b[10] == 0x42 &&
+        b[11] == 0x50) {
       return '.webp';
     }
-    if (b[0] == 0x47 && b[1] == 0x49 && b[2] == 0x46 && b[3] == 0x38) return '.gif';
+    if (b[0] == 0x47 && b[1] == 0x49 && b[2] == 0x46 && b[3] == 0x38) {
+      return '.gif';
+    }
     return null;
   }
 }

@@ -68,9 +68,12 @@ _PlatformDescriptor _describePlatform(Object? value) {
         .map((a) => _normalizePlatformLabel(a))
         .toList();
     for (final alias in aliases) {
-      if (normalized == alias || (alias.length >= 2 && normalized.contains(alias))) {
+      if (normalized == alias ||
+          (alias.length >= 2 && normalized.contains(alias))) {
         return _PlatformDescriptor(
-          displayName: original.isEmpty ? definition['displayName'] as String : original,
+          displayName: original.isEmpty
+              ? definition['displayName'] as String
+              : original,
           normalized: normalized,
           canonical: definition['canonical'] as String,
           lxSource: definition['lxSource'] as String?,
@@ -189,4 +192,3 @@ String lxSourceKeyForPlatform(String platformLabel) {
   final desc = _describePlatform(platformLabel);
   return desc.lxSource ?? '';
 }
-

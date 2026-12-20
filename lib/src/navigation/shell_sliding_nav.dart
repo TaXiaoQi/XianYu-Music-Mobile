@@ -126,11 +126,7 @@ class _SlidingNavBottomState extends State<_SlidingNavBottom>
       dt,
     );
 
-    final settled =
-        !_dragging &&
-        !_pageDrag &&
-        _defX.settled &&
-        _defY.settled;
+    final settled = !_dragging && !_pageDrag && _defX.settled && _defY.settled;
     if (settled) {
       _defX.settle();
       _defY.settle();
@@ -625,10 +621,9 @@ class _SlidingNavBottomState extends State<_SlidingNavBottom>
           // 端点 0、相邻页签之间绽放一次峰值 1。配 _startFlightSpring 的
           // press 回撤，「静态→完全体→移动」的旧分相改为「边移边绽」
           final flightBloom = (_flight && !_dragging && !_pageDrag)
-              ? math.sin(
-                  math.pi *
-                      (_move.value - _move.value.floorToDouble()),
-                ).clamp(0.0, 1.0)
+              ? math
+                    .sin(math.pi * (_move.value - _move.value.floorToDouble()))
+                    .clamp(0.0, 1.0)
               : 0.0;
           // 页面横拖没有 _press 按压量（那是页签自身的按下动画），水滴
           // 只有速度分量、胀大和高光都弱于点击态。补等效按压分量 1.0，
@@ -645,7 +640,8 @@ class _SlidingNavBottomState extends State<_SlidingNavBottom>
           // ——按压/速度增益与上限在库内配方（kDropletPressGain 0.39、
           // kDropletVelocityGain 0.22、上限 1.39 = LiquidIndicator 56dp→78dp
           // bloom），纵向鼓出 ×kDropletBulge 不变
-          double k = 1 + dragMf * kDropletVelocityGain + effPress * kDropletPressGain;
+          double k =
+              1 + dragMf * kDropletVelocityGain + effPress * kDropletPressGain;
           if (!overlayDroplet) {
             // 树内水滴（玻璃引擎降级路径）嵌入玻璃内部，按住胀大被玻璃裁剪，
             // 上限钳到栏高防硬切边。overlay 顶层水滴不钳——它画在 mini 播放条
@@ -685,7 +681,8 @@ class _SlidingNavBottomState extends State<_SlidingNavBottom>
             // 10dp 只弯贴边细环，栏缘穿过内部 1:1 区纹丝不动（用户对比
             // 截图否决）
             final band = dropletBand(d, mf, edgeBoost: widget.edgeBoost);
-            final amount = dropletRefractBase(d, lensBoost: widget.lensBoost) * mf;
+            final amount =
+                dropletRefractBase(d, lensBoost: widget.lensBoost) * mf;
             final press = pressG.clamp(0.0, 1.0);
             indicator = ClipOval(
               clipBehavior: Clip.antiAlias,
@@ -773,7 +770,11 @@ class _SlidingNavBottomState extends State<_SlidingNavBottom>
                         // 此前的 coverage 渐变/边界二值方案均被用户否决。
                         // solidGray：半透明灰会冲淡透镜 accent（见 _NavTab）
                         // 非液态保持静态选中色
-                        selection: widget.lens ? 0.0 : (items[i].branchIndex == widget.index ? 1.0 : 0.0),
+                        selection: widget.lens
+                            ? 0.0
+                            : (items[i].branchIndex == widget.index
+                                  ? 1.0
+                                  : 0.0),
                         solidGray: widget.lens,
                         anchorKey: _anchorKeys.length == items.length
                             ? _anchorKeys[i]
@@ -881,8 +882,11 @@ class _SlidingNavBottomState extends State<_SlidingNavBottom>
                           child: IgnorePointer(
                             child: Transform(
                               alignment: Alignment.center,
-                              transform: Matrix4.diagonal3Values(sx, sy, 1)
-                                ..setEntry(0, 1, _dragVel.sign * _defX.x * 0.15),
+                              transform: Matrix4.diagonal3Values(
+                                sx,
+                                sy,
+                                1,
+                              )..setEntry(0, 1, _dragVel.sign * _defX.x * 0.15),
                               child: indicator,
                             ),
                           ),

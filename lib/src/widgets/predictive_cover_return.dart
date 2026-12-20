@@ -171,20 +171,15 @@ class _CoverReturnSourceState extends State<CoverReturnSource> {
       key: _key,
       child: ValueListenableBuilder<bool>(
         valueListenable: PredictiveCoverReturn.instance.returning,
-        builder: (context, returning, _) => Opacity(
-          opacity: returning ? 0.0 : 1.0,
-          child: widget.child,
-        ),
+        builder: (context, returning, _) =>
+            Opacity(opacity: returning ? 0.0 : 1.0, child: widget.child),
       ),
     );
   }
 }
 
 class PredictiveCoverReturnView extends StatefulWidget {
-  const PredictiveCoverReturnView({
-    super.key,
-    required this.animation,
-  });
+  const PredictiveCoverReturnView({super.key, required this.animation});
 
   final Animation<double> animation;
 
@@ -227,8 +222,9 @@ class _PredictiveCoverReturnViewState extends State<PredictiveCoverReturnView> {
     _anchoredSource = null;
     // 复位推迟到帧末：unmount 发生在 finalizeTree 锁定期，此刻写 notifier
     // 会触发监听者 setState 直接 fatal；postFrame 后再复位是安全的
-    WidgetsBinding.instance
-        .addPostFrameCallback((_) => PredictiveCoverReturn.instance.returning.value = false);
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => PredictiveCoverReturn.instance.returning.value = false,
+    );
     super.dispose();
   }
 
@@ -264,7 +260,8 @@ class _PredictiveCoverReturnViewState extends State<PredictiveCoverReturnView> {
             final s1 = target.width;
             // 源圆角：锚点上报优先（沉浸式全宽直角 = 0）；未上报按
             // min(32, 宽×0.08) 估算（传统列表卡片圆角）
-            final srcRadius = PredictiveCoverReturn.instance.sourceRadius ??
+            final srcRadius =
+                PredictiveCoverReturn.instance.sourceRadius ??
                 math.min(32.0, s0 * 0.08);
             final dstRadius = s1 / 2;
 

@@ -13,11 +13,14 @@ class QueueItem {
   final String? source;
   final String? onlineInfoJson;
   final bool fromDailyRecommend;
+
   /// DLNA 直传歌词地址（桌面端经 httpd 伺服的 xianyu:lyric），仅被投曲目携带
   final String? lyricUrl;
+
   /// 本地导入曲目内嵌歌词原文（歌单导入期提取，SAF content URI 播放期
   /// 无法按路径直读内嵌标签，随队列兜底展示）
   final String? localLyricsRaw;
+
   /// 网盘播放上下文（CloudPlayContext JSON），仅网盘曲目携带
   final String? cloudInfoJson;
   const QueueItem({
@@ -51,70 +54,70 @@ class QueueItem {
   /// 保留标题/歌手/专辑/封面等展示元数据；队列里的播链原样保留，
   /// 本地文件被清理后重新播放会回退在线。
   QueueItem withLocalFile(String filePath) => QueueItem(
-        path: filePath,
-        title: title,
-        artist: artist,
-        album: album,
-        durationMs: durationMs,
-        coverUrl: coverUrl,
-        coverPath: coverPath,
-        fromDailyRecommend: fromDailyRecommend,
-        lyricUrl: lyricUrl,
-        cloudInfoJson: cloudInfoJson,
-      );
+    path: filePath,
+    title: title,
+    artist: artist,
+    album: album,
+    durationMs: durationMs,
+    coverUrl: coverUrl,
+    coverPath: coverPath,
+    fromDailyRecommend: fromDailyRecommend,
+    lyricUrl: lyricUrl,
+    cloudInfoJson: cloudInfoJson,
+  );
 
   QueueItem copyWith({String? coverPath}) => QueueItem(
-        path: path,
-        title: title,
-        artist: artist,
-        album: album,
-        durationMs: durationMs,
-        onlineSongJson: onlineSongJson,
-        onlineQuality: onlineQuality,
-        coverUrl: coverUrl,
-        coverPath: coverPath ?? this.coverPath,
-        source: source,
-        onlineInfoJson: onlineInfoJson,
-        fromDailyRecommend: fromDailyRecommend,
-        lyricUrl: lyricUrl,
-        localLyricsRaw: localLyricsRaw,
-        cloudInfoJson: cloudInfoJson,
-      );
+    path: path,
+    title: title,
+    artist: artist,
+    album: album,
+    durationMs: durationMs,
+    onlineSongJson: onlineSongJson,
+    onlineQuality: onlineQuality,
+    coverUrl: coverUrl,
+    coverPath: coverPath ?? this.coverPath,
+    source: source,
+    onlineInfoJson: onlineInfoJson,
+    fromDailyRecommend: fromDailyRecommend,
+    lyricUrl: lyricUrl,
+    localLyricsRaw: localLyricsRaw,
+    cloudInfoJson: cloudInfoJson,
+  );
 
   /// 网盘曲目元数据补齐：回填在线封面 URL（仅播放展示，不落队列外存储）。
   QueueItem copyWithCloudCover(String coverUrl) => QueueItem(
-        path: path,
-        title: title,
-        artist: artist,
-        album: album,
-        durationMs: durationMs,
-        onlineSongJson: onlineSongJson,
-        onlineQuality: onlineQuality,
-        coverUrl: coverUrl,
-        coverPath: coverPath,
-        source: source,
-        onlineInfoJson: onlineInfoJson,
-        fromDailyRecommend: fromDailyRecommend,
-        lyricUrl: lyricUrl,
-        cloudInfoJson: cloudInfoJson,
-      );
+    path: path,
+    title: title,
+    artist: artist,
+    album: album,
+    durationMs: durationMs,
+    onlineSongJson: onlineSongJson,
+    onlineQuality: onlineQuality,
+    coverUrl: coverUrl,
+    coverPath: coverPath,
+    source: source,
+    onlineInfoJson: onlineInfoJson,
+    fromDailyRecommend: fromDailyRecommend,
+    lyricUrl: lyricUrl,
+    cloudInfoJson: cloudInfoJson,
+  );
 
   QueueItem copyWithQuality(String quality) => QueueItem(
-        path: path,
-        title: title,
-        artist: artist,
-        album: album,
-        durationMs: durationMs,
-        onlineSongJson: onlineSongJson,
-        onlineQuality: quality,
-        coverUrl: coverUrl,
-        coverPath: coverPath,
-        source: source,
-        onlineInfoJson: onlineInfoJson,
-        fromDailyRecommend: fromDailyRecommend,
-        lyricUrl: lyricUrl,
-        cloudInfoJson: cloudInfoJson,
-      );
+    path: path,
+    title: title,
+    artist: artist,
+    album: album,
+    durationMs: durationMs,
+    onlineSongJson: onlineSongJson,
+    onlineQuality: quality,
+    coverUrl: coverUrl,
+    coverPath: coverPath,
+    source: source,
+    onlineInfoJson: onlineInfoJson,
+    fromDailyRecommend: fromDailyRecommend,
+    lyricUrl: lyricUrl,
+    cloudInfoJson: cloudInfoJson,
+  );
 
   QueueItem copyWithOnlineSource({
     String? onlineSongJson,
@@ -122,21 +125,21 @@ class QueueItem {
     String? onlineInfoJson,
     String? onlineQuality,
   }) => QueueItem(
-        path: path,
-        title: title,
-        artist: artist,
-        album: album,
-        durationMs: durationMs,
-        onlineSongJson: onlineSongJson ?? this.onlineSongJson,
-        onlineQuality: onlineQuality ?? this.onlineQuality,
-        coverUrl: coverUrl,
-        coverPath: coverPath,
-        source: source ?? this.source,
-        onlineInfoJson: onlineInfoJson ?? this.onlineInfoJson,
-        fromDailyRecommend: fromDailyRecommend,
-        lyricUrl: lyricUrl,
-        cloudInfoJson: cloudInfoJson,
-      );
+    path: path,
+    title: title,
+    artist: artist,
+    album: album,
+    durationMs: durationMs,
+    onlineSongJson: onlineSongJson ?? this.onlineSongJson,
+    onlineQuality: onlineQuality ?? this.onlineQuality,
+    coverUrl: coverUrl,
+    coverPath: coverPath,
+    source: source ?? this.source,
+    onlineInfoJson: onlineInfoJson ?? this.onlineInfoJson,
+    fromDailyRecommend: fromDailyRecommend,
+    lyricUrl: lyricUrl,
+    cloudInfoJson: cloudInfoJson,
+  );
 }
 
 class PlaybackState {
@@ -154,18 +157,23 @@ class PlaybackState {
   final String? currentQuality;
   final List<String> availableQualities;
   final bool qualityMenuProbing;
+
   /// 当前 Rust 管线的**输出**采样率/声道数（0=未知）；来自 AAudio 流实际参数。
   final int outSampleRate;
   final int outChannels;
+
   /// 管线内**源文件**声道数（0=未知/非管线播放）：>2 即多声道源（5.1/7.1），
   /// 无论输出是直出还是下混，供播放页声道徽标展示。
   final int sourceChannels;
+
   /// 当前是否 bit-perfect 直出（输出与源一致、未经响度/EQ/音效/音量）。
   final bool outBitPerfect;
+
   /// 网盘曲目的**源**流格式（0=未知）：起播后探测直链响应头所得，
   /// 语义对齐本地曲库的 sampleRate/bitDepth，用于格式徽标完整显示。
   final int cloudSourceRate;
   final int cloudSourceBits;
+
   /// 网盘有损流（MP3 等）码率 kbps（0=未知），本地无损流为 0。
   final int cloudSourceKbps;
   const PlaybackState({
@@ -229,8 +237,7 @@ class PlaybackState {
       dspActive: dspActive ?? this.dspActive,
       currentQuality: currentQuality ?? this.currentQuality,
       availableQualities: availableQualities ?? this.availableQualities,
-      qualityMenuProbing:
-          qualityMenuProbing ?? this.qualityMenuProbing,
+      qualityMenuProbing: qualityMenuProbing ?? this.qualityMenuProbing,
       outSampleRate: outSampleRate ?? this.outSampleRate,
       outChannels: outChannels ?? this.outChannels,
       sourceChannels: sourceChannels ?? this.sourceChannels,

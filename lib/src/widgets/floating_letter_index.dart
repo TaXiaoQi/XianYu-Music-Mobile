@@ -66,9 +66,8 @@ class _FloatingLetterIndexState extends State<FloatingLetterIndex> {
   void _updateCurrent() {
     final c = widget.controller;
     if (!c.hasClients || widget.letters.isEmpty) return;
-    final idx =
-        (((c.offset - widget.topInset) / widget.itemExtent).floor())
-            .clamp(0, widget.letters.length - 1);
+    final idx = (((c.offset - widget.topInset) / widget.itemExtent).floor())
+        .clamp(0, widget.letters.length - 1);
     final l = widget.letters[idx];
     if (l != _current) setState(() => _current = l);
   }
@@ -86,8 +85,7 @@ class _FloatingLetterIndexState extends State<FloatingLetterIndex> {
   /// 拖拽/点按字母条：按纵向位置定位字母
   void _letterAt(Offset localPos, double height, int count) {
     if (count == 0) return;
-    final i =
-        (localPos.dy / height * count).floor().clamp(0, count - 1);
+    final i = (localPos.dy / height * count).floor().clamp(0, count - 1);
     _jumpToLetter(_alphabet[i]);
   }
 
@@ -103,8 +101,7 @@ class _FloatingLetterIndexState extends State<FloatingLetterIndex> {
     return NotificationListener<ScrollNotification>(
       onNotification: (n) {
         if (n.depth == 0 &&
-            (n is ScrollUpdateNotification ||
-                n is UserScrollNotification)) {
+            (n is ScrollUpdateNotification || n is UserScrollNotification)) {
           _poke();
         }
         return false;
@@ -158,13 +155,14 @@ class _LetterStrip extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, box) {
         // 字母间距自适应：屏高富余时 14，紧张时最小 11
-        final itemH =
-            (((box.maxHeight - 24) / alphabet.length).clamp(11.0, 14.0));
+        final itemH = (((box.maxHeight - 24) / alphabet.length).clamp(
+          11.0,
+          14.0,
+        ));
         final stripH = itemH * alphabet.length + 12;
         return GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onTapUp: (d) =>
-              onLetter(d.localPosition, stripH, alphabet.length),
+          onTapUp: (d) => onLetter(d.localPosition, stripH, alphabet.length),
           onVerticalDragUpdate: (d) =>
               onLetter(d.localPosition, stripH, alphabet.length),
           onVerticalDragStart: (d) =>

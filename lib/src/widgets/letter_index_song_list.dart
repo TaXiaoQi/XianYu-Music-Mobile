@@ -38,7 +38,8 @@ String _initialOf(String text) {
   return (c.codeUnitAt(0) >= 0x41 && c.codeUnitAt(0) <= 0x5A) ? c : '#';
 }
 
-int _groupRank(String letter) => letter == '#' ? 27 : letter.codeUnitAt(0) - 0x41;
+int _groupRank(String letter) =>
+    letter == '#' ? 27 : letter.codeUnitAt(0) - 0x41;
 
 /// 首字母结果缓存：PinyinHelper 查询是分组重算的最重一步（O(n) 次/build），
 /// 曲名首词高度重复，按字段原值缓存后任意触发源的重算只剩 Map 查找。
@@ -115,9 +116,11 @@ class _LetterIndexSongListState extends ConsumerState<LetterIndexSongList> {
   List<_IndexGroup>? _groups;
   double _rowExtent = 0;
   double _padTop = 0;
-  late final StaggerWindow _stagger = StaggerWindow(onClosed: () {
-    if (mounted) setState(() {});
-  });
+  late final StaggerWindow _stagger = StaggerWindow(
+    onClosed: () {
+      if (mounted) setState(() {});
+    },
+  );
 
   @override
   void initState() {
@@ -174,7 +177,8 @@ class _LetterIndexSongListState extends ConsumerState<LetterIndexSongList> {
         final g = groups[i];
         final target = i * _headerExtent + g.startIndex * _rowExtent + _padTop;
         _controller.jumpTo(
-            target.clamp(0.0, _controller.position.maxScrollExtent));
+          target.clamp(0.0, _controller.position.maxScrollExtent),
+        );
         _active.value = letter;
         return;
       }
@@ -188,7 +192,7 @@ class _LetterIndexSongListState extends ConsumerState<LetterIndexSongList> {
   @override
   Widget build(BuildContext context) {
     final songs = widget.songs;
-    if (songs.isEmpty) return   Center(child: Text(tr('暂无歌曲')));
+    if (songs.isEmpty) return Center(child: Text(tr('暂无歌曲')));
     final field = widget.indexField;
     final batch = widget.batch;
     if (field == null) {
@@ -247,7 +251,9 @@ class _LetterIndexSongListState extends ConsumerState<LetterIndexSongList> {
                   child: _stagger.wrap(
                     i,
                     _HeaderTile(
-                        letter: groups[gIdx].letter, cou: groups[gIdx].cou),
+                      letter: groups[gIdx].letter,
+                      cou: groups[gIdx].cou,
+                    ),
                   ),
                 );
               }
@@ -417,14 +423,12 @@ class _SongRowItem extends ConsumerWidget {
             : null;
         final openActions = enableActions
             ? () => showSongActionsSheet(
-                  rowContext,
-                  ref: ref,
-                  item: s.toQueueItem(),
-                  onPlay: play,
-                  onRemove: onRemoveSong == null
-                      ? null
-                      : () => onRemoveSong!(s),
-                )
+                rowContext,
+                ref: ref,
+                item: s.toQueueItem(),
+                onPlay: play,
+                onRemove: onRemoveSong == null ? null : () => onRemoveSong!(s),
+              )
             : null;
         final row = CoverRow(
           cover: Builder(
@@ -438,7 +442,9 @@ class _SongRowItem extends ConsumerWidget {
             highlight,
             hlColor,
             style: TextStyle(
-                fontSize: m.titleSize, fontWeight: FontWeight.w600),
+              fontSize: m.titleSize,
+              fontWeight: FontWeight.w600,
+            ),
             maxLines: 1,
           ),
           subtitle: highlightedText(
@@ -458,8 +464,9 @@ class _SongRowItem extends ConsumerWidget {
               Text(
                 _fmt(s.duration),
                 style: TextStyle(
-                    fontSize: m.subtitleSize,
-                    color: Theme.of(rowContext).colorScheme.onSurfaceVariant),
+                  fontSize: m.subtitleSize,
+                  color: Theme.of(rowContext).colorScheme.onSurfaceVariant,
+                ),
               ),
               if (openActions != null)
                 IconButton(
@@ -488,10 +495,7 @@ class _SongRowItem extends ConsumerWidget {
           bottom: 0,
           width: 36,
           child: Center(
-            child: SongRowLeading(
-              index: displayRank,
-              songPath: s.path,
-            ),
+            child: SongRowLeading(index: displayRank, songPath: s.path),
           ),
         ),
       ],
@@ -542,8 +546,9 @@ class _AlphabetIndexBar extends StatelessWidget {
                         k,
                         style: TextStyle(
                           fontSize: k == cur ? 12 : 10,
-                          fontWeight:
-                              k == cur ? FontWeight.w800 : FontWeight.w500,
+                          fontWeight: k == cur
+                              ? FontWeight.w800
+                              : FontWeight.w500,
                           color: k == cur
                               ? scheme.primary
                               : scheme.onSurfaceVariant,

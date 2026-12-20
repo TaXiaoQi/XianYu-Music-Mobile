@@ -65,12 +65,13 @@ Future<CloudHttpResponse> cloudRequest(
     h.putIfAbsent('Content-Type', () => 'application/json');
     bodyStr = jsonEncode(jsonBody);
   } else if (form != null) {
-    h.putIfAbsent(
-        'Content-Type', () => 'application/x-www-form-urlencoded');
+    h.putIfAbsent('Content-Type', () => 'application/x-www-form-urlencoded');
     bodyStr = form.entries
-        .map((e) =>
-            '${Uri.encodeQueryComponent(e.key)}='
-            '${Uri.encodeQueryComponent(e.value)}')
+        .map(
+          (e) =>
+              '${Uri.encodeQueryComponent(e.key)}='
+              '${Uri.encodeQueryComponent(e.value)}',
+        )
         .join('&');
   } else if (rawBody != null) {
     bodyStr = rawBody;
@@ -96,7 +97,12 @@ Future<CloudHttpResponse> cloudRequest(
       }
     });
     final respBody = await utf8.decodeStream(resp);
-    return CloudHttpResponse._(resp.statusCode, headerMap, respBody, setCookies);
+    return CloudHttpResponse._(
+      resp.statusCode,
+      headerMap,
+      respBody,
+      setCookies,
+    );
   } on CloudException {
     rethrow;
   } on TimeoutException {
@@ -110,25 +116,27 @@ Future<CloudHttpResponse> cloudGet(
   String url, {
   Map<String, String>? headers,
   Duration timeout = const Duration(seconds: 15),
-}) =>
-    cloudRequest('GET', url, headers: headers, timeout: timeout);
+}) => cloudRequest('GET', url, headers: headers, timeout: timeout);
 
 Future<CloudHttpResponse> cloudPostJson(
   String url, {
   Map<String, dynamic>? body,
   Map<String, String>? headers,
   Duration timeout = const Duration(seconds: 15),
-}) =>
-    cloudRequest('POST', url,
-        jsonBody: body, headers: headers, timeout: timeout);
+}) => cloudRequest(
+  'POST',
+  url,
+  jsonBody: body,
+  headers: headers,
+  timeout: timeout,
+);
 
 Future<CloudHttpResponse> cloudPostForm(
   String url,
   Map<String, String> form, {
   Map<String, String>? headers,
   Duration timeout = const Duration(seconds: 15),
-}) =>
-    cloudRequest('POST', url, form: form, headers: headers, timeout: timeout);
+}) => cloudRequest('POST', url, form: form, headers: headers, timeout: timeout);
 
 /// 凭据 Cookie 键值拼请求头（各盘 cred 存 'cookie' 单键整串时用另一形态）。
 String cookieHeader(Map<String, String> pairs) =>

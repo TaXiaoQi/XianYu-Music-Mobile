@@ -66,7 +66,8 @@ String md5Hex(String input) => md5.convert(utf8.encode(input)).toString();
 /// 随机 UUID v4（小写，带连字符）。多盘设备指纹/请求 id 用。
 String uuidV4() {
   final r = Random.secure();
-  String hex(int n) => List.generate(n, (_) => r.nextInt(16).toRadixString(16)).join();
+  String hex(int n) =>
+      List.generate(n, (_) => r.nextInt(16).toRadixString(16)).join();
   return '${hex(8)}-${hex(4)}-4${hex(3)}-'
       '${['8', '9', 'a', 'b'][r.nextInt(4)]}${hex(3)}-${hex(12)}';
 }
@@ -77,27 +78,41 @@ String uuidV4() {
 String rsaPkcs1Hex(String plain, String modulusHex, String exponentHex) {
   try {
     return rust.rsaPkcs1EncryptHex(
-        plain: plain, modulusHex: modulusHex, exponentHex: exponentHex);
+      plain: plain,
+      modulusHex: modulusHex,
+      exponentHex: exponentHex,
+    );
   } catch (_) {
     // native 库未加载 / Core 报错：走本地实现
   }
-  return _rsaPkcs1(plain, modulusHex, exponentHex,
-      (b) => b.map((x) => x.toRadixString(16).padLeft(2, '0')).join());
+  return _rsaPkcs1(
+    plain,
+    modulusHex,
+    exponentHex,
+    (b) => b.map((x) => x.toRadixString(16).padLeft(2, '0')).join(),
+  );
 }
 
 /// RSA 公钥加密（PKCS#1 v1.5，base64 输出。139 mcloud-skey 用）。
 String rsaPkcs1B64(String plain, String modulusHex, String exponentHex) {
   try {
     return rust.rsaPkcs1EncryptB64(
-        plain: plain, modulusHex: modulusHex, exponentHex: exponentHex);
+      plain: plain,
+      modulusHex: modulusHex,
+      exponentHex: exponentHex,
+    );
   } catch (_) {
     // native 库未加载 / Core 报错：走本地实现
   }
   return _rsaPkcs1(plain, modulusHex, exponentHex, base64Encode);
 }
 
-String _rsaPkcs1(String plain, String modulusHex, String exponentHex,
-    String Function(List<int> bytes) encode) {
+String _rsaPkcs1(
+  String plain,
+  String modulusHex,
+  String exponentHex,
+  String Function(List<int> bytes) encode,
+) {
   final n = BigInt.parse(modulusHex, radix: 16);
   final e = BigInt.parse(exponentHex, radix: 16);
   final cipher = PKCS1Encoding(RSAEngine())
@@ -113,14 +128,14 @@ String aesEcbPkcs7B64(String plain, String key) {
   } catch (_) {
     // native 库未加载 / Core 报错：走本地实现
   }
-  final cipher = PaddedBlockCipherImpl(PKCS7Padding(), ECBBlockCipher(AESEngine()))
-    ..init(
-      true,
-      PaddedBlockCipherParameters<KeyParameter, Null>(
-        KeyParameter(utf8.encode(key)),
-        null,
-      ),
-    );
+  final cipher =
+      PaddedBlockCipherImpl(PKCS7Padding(), ECBBlockCipher(AESEngine()))..init(
+        true,
+        PaddedBlockCipherParameters<KeyParameter, Null>(
+          KeyParameter(utf8.encode(key)),
+          null,
+        ),
+      );
   return base64Encode(cipher.process(Uint8List.fromList(utf8.encode(plain))));
 }
 
@@ -165,7 +180,13 @@ String aesEcbPkcs7B64(String plain, String key) {
   final n = item();
   final e = item();
   return (
-    d.sublist(n.$2, n.$3).map((b) => b.toRadixString(16).padLeft(2, '0')).join(),
-    d.sublist(e.$2, e.$3).map((b) => b.toRadixString(16).padLeft(2, '0')).join(),
+    d
+        .sublist(n.$2, n.$3)
+        .map((b) => b.toRadixString(16).padLeft(2, '0'))
+        .join(),
+    d
+        .sublist(e.$2, e.$3)
+        .map((b) => b.toRadixString(16).padLeft(2, '0'))
+        .join(),
   );
 }

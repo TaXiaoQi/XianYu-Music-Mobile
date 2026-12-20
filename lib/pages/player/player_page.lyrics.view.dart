@@ -950,9 +950,8 @@ class _LyricsViewState extends ConsumerState<_LyricsView>
                     ? 0.28
                     : 0.16;
                 final passed = idx < activeIndex;
-                final blurSigma = (_blurEnabled &&
-                        !_userInteracted &&
-                        !isActive)
+                final blurSigma =
+                    (_blurEnabled && !_userInteracted && !isActive)
                     ? math.min(1.0 + dist + (passed ? 1.0 : 0.0), 8.0)
                     : 0.0;
 
@@ -1237,39 +1236,41 @@ class _LyricsViewState extends ConsumerState<_LyricsView>
                     ...List.generate(4, (i) {
                       final labels = [tr('小'), tr('标准'), tr('大'), tr('特大')];
                       return Expanded(
-                        child: PressableScale(child: InkWell(
-                          onTap: () {
-                            setSheetState(() => current = i);
-                            notifier.setLyricFontSize(i);
-                          },
-                          child: Container(
-                            alignment: Alignment.center,
-                            padding: const EdgeInsets.symmetric(vertical: 10),
-                            margin: const EdgeInsets.only(right: 8),
-                            decoration: BoxDecoration(
-                              color: current == i
-                                  ? const Color(
-                                      0xFFEC4141,
-                                    ).withValues(alpha: 0.14)
-                                  : Colors.transparent,
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            child: Text(
-                              labels[i],
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: current == i
-                                    ? FontWeight.w700
-                                    : FontWeight.w500,
+                        child: PressableScale(
+                          child: InkWell(
+                            onTap: () {
+                              setSheetState(() => current = i);
+                              notifier.setLyricFontSize(i);
+                            },
+                            child: Container(
+                              alignment: Alignment.center,
+                              padding: const EdgeInsets.symmetric(vertical: 10),
+                              margin: const EdgeInsets.only(right: 8),
+                              decoration: BoxDecoration(
                                 color: current == i
-                                    ? const Color(0xFFEC4141)
-                                    : Theme.of(
-                                        ctx,
-                                      ).colorScheme.onSurfaceVariant,
+                                    ? const Color(
+                                        0xFFEC4141,
+                                      ).withValues(alpha: 0.14)
+                                    : Colors.transparent,
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: Text(
+                                labels[i],
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: current == i
+                                      ? FontWeight.w700
+                                      : FontWeight.w500,
+                                  color: current == i
+                                      ? const Color(0xFFEC4141)
+                                      : Theme.of(
+                                          ctx,
+                                        ).colorScheme.onSurfaceVariant,
+                                ),
                               ),
                             ),
                           ),
-                        )),
+                        ),
                       );
                     }),
                   ],
@@ -1331,13 +1332,15 @@ class _LyricsViewState extends ConsumerState<_LyricsView>
                   tr('歌词偏移'),
                   style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
                 ),
-                PressableScale(child: TextButton(
-                  onPressed: () {
-                    notifier.setLyricOffsetMs(0);
-                    Navigator.of(sheetCtx).pop();
-                  },
-                  child: Text(tr('重置')),
-                )),
+                PressableScale(
+                  child: TextButton(
+                    onPressed: () {
+                      notifier.setLyricOffsetMs(0);
+                      Navigator.of(sheetCtx).pop();
+                    },
+                    child: Text(tr('重置')),
+                  ),
+                ),
               ],
             ),
             StatefulBuilder(
@@ -1441,24 +1444,26 @@ class _LyricsViewState extends ConsumerState<_LyricsView>
     ColorScheme scheme,
     VoidCallback onTap,
   ) {
-    return PressableScale(child: InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(8),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        decoration: BoxDecoration(
-          color: scheme.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 12.5,
-            fontWeight: FontWeight.w600,
-            color: scheme.onSurface,
+    return PressableScale(
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(8),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          decoration: BoxDecoration(
+            color: scheme.surfaceContainerHighest,
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w600,
+              color: scheme.onSurface,
+            ),
           ),
         ),
-      )),
+      ),
     );
   }
 }
@@ -1470,11 +1475,11 @@ class _LyricsViewState extends ConsumerState<_LyricsView>
 final _karaokeStyleCache = <(double, String?, Color, Color), List<TextStyle>>{};
 
 TextStyle _karaokeBaseStyle(double fontSize, String? fontFamily) => TextStyle(
-      fontSize: fontSize,
-      fontWeight: FontWeight.w700,
-      height: 1.35,
-      fontFamily: fontFamily,
-    );
+  fontSize: fontSize,
+  fontWeight: FontWeight.w700,
+  height: 1.35,
+  fontFamily: fontFamily,
+);
 
 List<TextStyle> _karaokeStyleSetFor(
   double fontSize,
@@ -1488,9 +1493,7 @@ List<TextStyle> _karaokeStyleSetFor(
   if (_karaokeStyleCache.length > 32) _karaokeStyleCache.clear();
   final base = _karaokeBaseStyle(fontSize, fontFamily);
   final set = [
-    base.copyWith(
-      color: unplayedColor.withValues(alpha: 0.28),
-    ), // 0: 未播放暗态
+    base.copyWith(color: unplayedColor.withValues(alpha: 0.28)), // 0: 未播放暗态
     base.copyWith(color: playedColor), // 1: 已播放纯色
     base.copyWith(
       color: playedColor,
@@ -1518,8 +1521,12 @@ Widget _buildKaraokeWord(
   final progress = (rawProgress * 64).roundToDouble() / 64.0;
 
   final highlightColor = playedColor;
-  final styles =
-      _karaokeStyleSetFor(fontSize, fontFamily, playedColor, unplayedColor);
+  final styles = _karaokeStyleSetFor(
+    fontSize,
+    fontFamily,
+    playedColor,
+    unplayedColor,
+  );
   final dimColor = styles[0].color!;
 
   if (progress <= 0) {
@@ -1623,19 +1630,22 @@ class _DraggingPlayButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return PressableScale(pressScale: 0.88, child: Material(
-      color: const Color(0xFFEC4141),
-      shape: const CircleBorder(),
-      elevation: 3,
-      child: InkWell(
-        onTap: onPressed,
-        customBorder: const CircleBorder(),
-        child: const SizedBox(
-          width: 32,
-          height: 32,
-          child: Icon(Icons.play_arrow, size: 20, color: Colors.white),
+    return PressableScale(
+      pressScale: 0.88,
+      child: Material(
+        color: const Color(0xFFEC4141),
+        shape: const CircleBorder(),
+        elevation: 3,
+        child: InkWell(
+          onTap: onPressed,
+          customBorder: const CircleBorder(),
+          child: const SizedBox(
+            width: 32,
+            height: 32,
+            child: Icon(Icons.play_arrow, size: 20, color: Colors.white),
+          ),
         ),
       ),
-    ));
+    );
   }
 }

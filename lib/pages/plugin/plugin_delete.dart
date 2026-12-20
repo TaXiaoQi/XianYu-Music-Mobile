@@ -11,7 +11,10 @@ import '../../src/widgets/predictive_dialog_route.dart';
 import '../../src/widgets/sheet_dialog.dart';
 
 Future<void> confirmRemovePlugin(
-    BuildContext context, WidgetRef ref, PluginSource source) async {
+  BuildContext context,
+  WidgetRef ref,
+  PluginSource source,
+) async {
   final api = ref.read(accountApiProvider);
   final loggedIn = (api.ciyuanxiId ?? '').isNotEmpty;
   final hasCloud = loggedIn && await PluginSyncState.isSynced(source.id);
@@ -60,41 +63,60 @@ Future<void> confirmRemovePlugin(
                     tr('该插件已同步到云端'),
                     textAlign: TextAlign.center,
                     style: const TextStyle(
-                        fontSize: 17, fontWeight: FontWeight.w700),
+                      fontSize: 17,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                   const SizedBox(height: 2),
                   Text(
                     tr('请选择删除范围'),
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                        fontSize: 12.5, color: scheme.onSurfaceVariant),
+                      fontSize: 12.5,
+                      color: scheme.onSurfaceVariant,
+                    ),
                   ),
                 ],
               ),
             ),
             const Divider(height: 1),
             ListTile(
-              leading: Icon(Icons.devices_other_outlined,
-                  color: scheme.onSurfaceVariant, size: 22),
+              leading: Icon(
+                Icons.devices_other_outlined,
+                color: scheme.onSurfaceVariant,
+                size: 22,
+              ),
               title: Text(tr('删除本地（云端保留）')),
-              subtitle: Text(tr('仅删除本机，云端与其他设备保留'),
-                  style: const TextStyle(fontSize: 12)),
+              subtitle: Text(
+                tr('仅删除本机，云端与其他设备保留'),
+                style: const TextStyle(fontSize: 12),
+              ),
               onTap: () => Navigator.pop(ctx, 'local'),
             ),
             ListTile(
-              leading: Icon(Icons.delete_forever_outlined,
-                  color: scheme.error, size: 22),
+              leading: Icon(
+                Icons.delete_forever_outlined,
+                color: scheme.error,
+                size: 22,
+              ),
               title: Text(tr('删除全部')),
-              subtitle: Text(tr('本机、云端、其他设备一起删除'),
-                  style: const TextStyle(fontSize: 12)),
+              subtitle: Text(
+                tr('本机、云端、其他设备一起删除'),
+                style: const TextStyle(fontSize: 12),
+              ),
               onTap: () => Navigator.pop(ctx, 'all'),
             ),
             ListTile(
-              leading: Icon(Icons.cloud_off_outlined,
-                  color: scheme.error, size: 22),
+              leading: Icon(
+                Icons.cloud_off_outlined,
+                color: scheme.error,
+                size: 22,
+              ),
               title: Text(tr('仅保留本地')),
-              subtitle: Text(tr('云端与其他设备删除，本机保留'),
-                  style: const TextStyle(fontSize: 12)),
+              subtitle: Text(
+                tr('云端与其他设备删除，本机保留'),
+                style: const TextStyle(fontSize: 12),
+              ),
               onTap: () => Navigator.pop(ctx, 'cloud'),
             ),
           ],
@@ -118,7 +140,10 @@ Future<void> confirmRemovePlugin(
 }
 
 Future<bool> _deleteCloud(
-    BuildContext context, WidgetRef ref, String pluginId) async {
+  BuildContext context,
+  WidgetRef ref,
+  String pluginId,
+) async {
   try {
     await ref.read(accountApiProvider).deleteCloudPlugins([pluginId]);
     await PluginSyncState.removeSyncedIds([pluginId]);

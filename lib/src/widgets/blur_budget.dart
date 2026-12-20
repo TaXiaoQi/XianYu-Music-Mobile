@@ -133,36 +133,19 @@ class _ValueNotifierState extends Notifier<bool> {
   }
 }
 
-final isScrollingProvider =
-    NotifierProvider<_ValueNotifierState, bool>(
-      () => _ValueNotifierState(globalIsScrolling),
-    );
-final isTransitioningProvider =
-    NotifierProvider<_ValueNotifierState, bool>(
-      () => _ValueNotifierState(globalIsTransitioning),
-    );
-final isTabSwitchingProvider =
-    NotifierProvider<_ValueNotifierState, bool>(
-      () => _ValueNotifierState(globalIsTabSwitching),
-    );
+final isScrollingProvider = NotifierProvider<_ValueNotifierState, bool>(
+  () => _ValueNotifierState(globalIsScrolling),
+);
+final isTransitioningProvider = NotifierProvider<_ValueNotifierState, bool>(
+  () => _ValueNotifierState(globalIsTransitioning),
+);
+final isTabSwitchingProvider = NotifierProvider<_ValueNotifierState, bool>(
+  () => _ValueNotifierState(globalIsTabSwitching),
+);
 
-enum BlurSurfaceType {
-  header,
+enum BlurSurfaceType { header, bottomBar, drawerOrSheet, overlay, generic }
 
-  bottomBar,
-
-  drawerOrSheet,
-
-  overlay,
-
-  generic,
-}
-
-enum MotionTier {
-  reduced,
-  normal,
-  enhanced,
-}
+enum MotionTier { reduced, normal, enhanced }
 
 class BlurBudget {
   const BlurBudget({
@@ -209,8 +192,7 @@ BlurBudget resolveBlurBudget({
   }
 
   if (isScrolling || isTransitionRunning) {
-    if (type != BlurSurfaceType.header &&
-        type != BlurSurfaceType.bottomBar) {
+    if (type != BlurSurfaceType.header && type != BlurSurfaceType.bottomBar) {
       maxBlurLevel = math.min(maxBlurLevel, 0);
       alphaMul *= 0.92;
     }
@@ -277,8 +259,11 @@ Color surfaceFillWithBudget(Color baseFill, BlurBudget budget) => baseFill;
 /// flags 的 NotifierProvider：flags 变更在 microtask 里同步 notify，
 /// 消费者标记发生在 build 期之外，结构上消除中途 flush。
 BlurBudget watchBlurBudget(WidgetRef ref, BlurSurfaceType type) {
-  final lowPerf = ref.watch(settingsProvider.select(
-      (s) => performancePriority(s.valueOrNull ?? const AppSettings())));
+  final lowPerf = ref.watch(
+    settingsProvider.select(
+      (s) => performancePriority(s.valueOrNull ?? const AppSettings()),
+    ),
+  );
   // 换页横移降载仅 iOS 激活（用户决策 2026-11）：安卓/鸿蒙不监听该
   // 信号，观感与重建行为零变化
   final iosMotion = !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;

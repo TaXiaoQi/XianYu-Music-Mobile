@@ -21,9 +21,7 @@ class _StatusBadge extends StatelessWidget {
     }
     final isPending = status == 'pending';
     final color = isPending ? const Color(0xFFB45309) : const Color(0xFFE11D48);
-    final bg = isPending
-        ? const Color(0x1AB45309)
-        : const Color(0x1AE11D48);
+    final bg = isPending ? const Color(0x1AB45309) : const Color(0x1AE11D48);
     return Center(
       child: Container(
         margin: const EdgeInsets.only(top: 6),
@@ -35,8 +33,11 @@ class _StatusBadge extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(isPending ? Icons.hourglass_top : Icons.close,
-                size: 13, color: color),
+            Icon(
+              isPending ? Icons.hourglass_top : Icons.close,
+              size: 13,
+              color: color,
+            ),
             const SizedBox(width: 4),
             Text(
               isPending ? pendingText : rejectedText,
@@ -53,7 +54,9 @@ class _StatusBadge extends StatelessWidget {
                           width: 12,
                           height: 12,
                           child: CircularProgressIndicator(
-                              strokeWidth: 1.5, color: color),
+                            strokeWidth: 1.5,
+                            color: color,
+                          ),
                         )
                       : Icon(Icons.refresh, size: 13, color: color),
                 ),
@@ -117,11 +120,15 @@ class _ProfileHeaderCard extends ConsumerWidget {
                             ? Padding(
                                 padding: const EdgeInsets.all(6),
                                 child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    color: scheme.onPrimary),
+                                  strokeWidth: 2,
+                                  color: scheme.onPrimary,
+                                ),
                               )
-                            : Icon(Icons.photo_camera,
-                                size: 15, color: scheme.onPrimary),
+                            : Icon(
+                                Icons.photo_camera,
+                                size: 15,
+                                color: scheme.onPrimary,
+                              ),
                       ),
                     ),
                 ],
@@ -152,7 +159,11 @@ class _ProfileHeaderCard extends ConsumerWidget {
                     ),
                     if (onNicknameTap != null) ...[
                       const SizedBox(width: 6),
-                      Icon(Icons.edit, size: 16, color: scheme.onSurfaceVariant),
+                      Icon(
+                        Icons.edit,
+                        size: 16,
+                        color: scheme.onSurfaceVariant,
+                      ),
                     ],
                   ],
                 ),
@@ -164,8 +175,10 @@ class _ProfileHeaderCard extends ConsumerWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 5,
+                ),
                 decoration: BoxDecoration(
                   color: scheme.primary.withValues(alpha: 0.14),
                   borderRadius: BorderRadius.circular(999),
@@ -202,7 +215,9 @@ class _ProfileHeaderCard extends ConsumerWidget {
                     borderRadius: BorderRadius.circular(999),
                     child: Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 5),
+                        horizontal: 10,
+                        vertical: 5,
+                      ),
                       decoration: BoxDecoration(
                         color: scheme.onSurface.withValues(alpha: 0.06),
                         borderRadius: BorderRadius.circular(999),
@@ -256,10 +271,7 @@ class _Avatar extends StatelessWidget {
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         gradient: LinearGradient(
-          colors: [
-            scheme.primary,
-            scheme.primary.withValues(alpha: 0.6),
-          ],
+          colors: [scheme.primary, scheme.primary.withValues(alpha: 0.6)],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
@@ -281,7 +293,11 @@ class _Avatar extends StatelessWidget {
         child: hasAvatar
             ? UserAvatarImage(
                 avatar: avatar,
-                fallback: _fallback(fallbackChar, scheme.primary, scheme.onPrimary),
+                fallback: _fallback(
+                  fallbackChar,
+                  scheme.primary,
+                  scheme.onPrimary,
+                ),
                 size: 87,
               )
             : _fallback(fallbackChar, scheme.primary, scheme.onPrimary),

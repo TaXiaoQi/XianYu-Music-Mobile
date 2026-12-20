@@ -93,14 +93,17 @@ extension PlayerNotifierCast on PlayerNotifier {
         final songJson = jsonDecode(json) as Map<String, dynamic>;
         final s0 = _ref.read(settingsProvider).valueOrNull;
         final fb0 = s0?.onlineQualityFallbackBehavior ?? 'lower';
-        final preferred = _sessionQualityOverride ??
+        final preferred =
+            _sessionQualityOverride ??
             s0?.onlineDefaultQuality ??
             item.onlineQuality ??
             '320k';
         final candidates = PlayerNotifier._qualityCandidates(preferred, fb0);
         final key = _songProbeKey(songJson, item);
         final probe = onlineQualityProbeRegistry.ensure(
-            key, _buildResolveCallback(songJson, item));
+          key,
+          _buildResolveCallback(songJson, item),
+        );
         _activeProbeKey = key;
         final start = await probe
             .startBest(preferred, candidates)
@@ -110,7 +113,8 @@ extension PlayerNotifierCast on PlayerNotifier {
         if (clean.isEmpty) return null;
         return CastMediaResolution(
           url: clean,
-          headers: await withBilibiliStreamCookie(
+          headers:
+              await withBilibiliStreamCookie(
                 clean,
                 normalizeMediaRequestHeaders(clean, start.headers),
                 dataDir: _ref.read(appDataDirProvider.future),
@@ -125,7 +129,8 @@ extension PlayerNotifierCast on PlayerNotifier {
       if (clean.isEmpty) return null;
       return CastMediaResolution(
         url: clean,
-        headers: await withBilibiliStreamCookie(
+        headers:
+            await withBilibiliStreamCookie(
               clean,
               normalizeMediaRequestHeaders(clean, url.headers),
               dataDir: _ref.read(appDataDirProvider.future),
@@ -138,7 +143,10 @@ extension PlayerNotifierCast on PlayerNotifier {
       final plan = await RemoteLibraryService(_ref).playbackSource(item.path);
       if (plan.isCached) {
         return CastMediaResolution(
-            url: plan.cachedPath!, headers: const {}, isRemote: false);
+          url: plan.cachedPath!,
+          headers: const {},
+          isRemote: false,
+        );
       }
       if (plan.url.isEmpty) return null;
       return CastMediaResolution(
@@ -151,7 +159,9 @@ extension PlayerNotifierCast on PlayerNotifier {
     if (SafChannel.isSafPath(target)) {
       final tmp = await getTemporaryDirectory();
       target = await SafChannel.ensureLocalPlaybackCopy(
-          target, p.join(tmp.path, 'saf_playback'));
+        target,
+        p.join(tmp.path, 'saf_playback'),
+      );
     }
     if (!File(target).existsSync()) return null;
     return CastMediaResolution(url: target, headers: const {}, isRemote: false);
@@ -171,7 +181,9 @@ extension PlayerNotifierCast on PlayerNotifier {
     } catch (e) {
       AppLog.warn('player', '播放器停止失败: $e');
     }
-    await _ref.read(dlnaCastProvider.notifier).castMedia(
+    await _ref
+        .read(dlnaCastProvider.notifier)
+        .castMedia(
           title: item.title,
           artist: item.artist,
           album: item.album,

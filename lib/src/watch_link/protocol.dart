@@ -5,8 +5,7 @@ import 'dart:typed_data';
 
 const int kLinkProtocolVersion = 2;
 
-const String kWatchLinkServiceUuid =
-    'f7a24b6c-9d3e-4f8a-b1c2-2e5d8a7f6b3a';
+const String kWatchLinkServiceUuid = 'f7a24b6c-9d3e-4f8a-b1c2-2e5d8a7f6b3a';
 
 final Uint8List kFrameMagic = Uint8List.fromList([0x58, 0x59, 0x57, 0x31]);
 
@@ -132,14 +131,15 @@ class LinkMessage {
 
   String? action() => payload['action'] as String?;
 
-  static LinkMessage hello({required int ver, required String role, String name = ''}) =>
+  static LinkMessage hello({
+    required int ver,
+    required String role,
+    String name = '',
+  }) =>
       LinkMessage(LinkMsgType.hello, {'ver': ver, 'role': role, 'name': name});
 
   static LinkMessage authChallenge({required String nonce, String? grant}) =>
-      LinkMessage(LinkMsgType.authChallenge, {
-        'nonce': nonce,
-        'grant': ?grant,
-      });
+      LinkMessage(LinkMsgType.authChallenge, {'nonce': nonce, 'grant': ?grant});
 
   static LinkMessage authProof({required String proof, bool request = false}) =>
       LinkMessage(LinkMsgType.authProof, {
@@ -153,14 +153,13 @@ class LinkMessage {
     required bool liked,
     double? volume,
     String? mvPhase,
-  }) =>
-      LinkMessage(LinkMsgType.state, {
-        'isPlaying': isPlaying,
-        'playMode': linkPlayModeToString(playMode),
-        'liked': liked,
-        'volume': ?volume,
-        'mvPhase': ?mvPhase,
-      });
+  }) => LinkMessage(LinkMsgType.state, {
+    'isPlaying': isPlaying,
+    'playMode': linkPlayModeToString(playMode),
+    'liked': liked,
+    'volume': ?volume,
+    'mvPhase': ?mvPhase,
+  });
 
   static LinkMessage nowPlaying({
     required String id,
@@ -171,41 +170,34 @@ class LinkMessage {
     String? coverData,
     required double duration,
     bool daily = false,
-  }) =>
-      LinkMessage(LinkMsgType.nowPlaying, {
-        'id': id,
-        'title': title,
-        'artist': artist,
-        'album': album,
-        'cover': cover,
-        'coverData': ?coverData,
-        'duration': duration,
-        'daily': daily,
-      });
+  }) => LinkMessage(LinkMsgType.nowPlaying, {
+    'id': id,
+    'title': title,
+    'artist': artist,
+    'album': album,
+    'cover': cover,
+    'coverData': ?coverData,
+    'duration': duration,
+    'daily': daily,
+  });
 
-  static LinkMessage position({required double pos, required double duration}) =>
-      LinkMessage(LinkMsgType.position, {'pos': pos, 'duration': duration});
+  static LinkMessage position({
+    required double pos,
+    required double duration,
+  }) => LinkMessage(LinkMsgType.position, {'pos': pos, 'duration': duration});
 
   static LinkMessage lyric({required String id, required String payload}) =>
       LinkMessage(LinkMsgType.lyric, {
-        'lyric': {
-          'id': id,
-          'payload': payload,
-        },
+        'lyric': {'id': id, 'payload': payload},
       });
 
   static LinkMessage precache({
     required String id,
     String? coverData,
     String? lyricPayload,
-  }) =>
-      LinkMessage(LinkMsgType.precache, {
-        'precache': {
-          'id': id,
-          'cover': ?coverData,
-          'lyric': ?lyricPayload,
-        },
-      });
+  }) => LinkMessage(LinkMsgType.precache, {
+    'precache': {'id': id, 'cover': ?coverData, 'lyric': ?lyricPayload},
+  });
 
   static LinkMessage cmd(String action, [Map<String, dynamic>? arg]) =>
       LinkMessage(LinkMsgType.cmd, {'action': action, 'arg': ?arg});
@@ -236,16 +228,14 @@ class LinkMessage {
 
   static LinkMessage cloudBind({required String key, String? url}) =>
       LinkMessage(LinkMsgType.cloudBind, {
-        'cloud_bind': {
-          'key': key,
-          'url': ?url,
-        },
+        'cloud_bind': {'key': key, 'url': ?url},
       });
 
   Map<String, dynamic> toJson() => {'type': type, 'payload': payload};
 
   @override
-  String toString() => 'LinkMessage(type=0x${type.toRadixString(16)}, payload=$payload)';
+  String toString() =>
+      'LinkMessage(type=0x${type.toRadixString(16)}, payload=$payload)';
 }
 
 int crc16CcittFalse(List<int> bytes) {
@@ -253,7 +243,9 @@ int crc16CcittFalse(List<int> bytes) {
   for (final b in bytes) {
     crc ^= b << 8;
     for (var i = 0; i < 8; i++) {
-      crc = (crc & 0x8000) != 0 ? ((crc << 1) ^ 0x1021) & 0xFFFF : (crc << 1) & 0xFFFF;
+      crc = (crc & 0x8000) != 0
+          ? ((crc << 1) ^ 0x1021) & 0xFFFF
+          : (crc << 1) & 0xFFFF;
     }
   }
   return crc;
@@ -276,7 +268,10 @@ void _writeU32(Uint8List b, int o, int v) {
   b[o + 3] = v & 0xFF;
 }
 
-List<Uint8List> encodeFrames(LinkMessage msg, {required int Function() nextSeq}) {
+List<Uint8List> encodeFrames(
+  LinkMessage msg, {
+  required int Function() nextSeq,
+}) {
   final jsonBytes = utf8.encode(jsonEncode(msg.payload));
 
   if (jsonBytes.length <= kMaxPayloadBytes) {
@@ -293,27 +288,38 @@ List<Uint8List> encodeFrames(LinkMessage msg, {required int Function() nextSeq})
   final frames = <Uint8List>[];
   final seqBase = nextSeq();
   for (var i = 0; i < chunks.length; i++) {
-    frames.add(_encodeOne(
-      LinkMsgType.chunk,
-      (seqBase + i) & 0xFFFF,
-      utf8.encode(_chunkPayloadJson(chunks[i], cid, chunks.length, i, msg.type)),
-    ));
+    frames.add(
+      _encodeOne(
+        LinkMsgType.chunk,
+        (seqBase + i) & 0xFFFF,
+        utf8.encode(
+          _chunkPayloadJson(chunks[i], cid, chunks.length, i, msg.type),
+        ),
+      ),
+    );
   }
   return frames;
 }
 
-String _chunkPayloadJson(Uint8List chunk, int cid, int total, int idx, int type) =>
-    jsonEncode({
-      'cid': cid,
-      'total': total,
-      'idx': idx,
-      'type': type,
-      'data': utf8.decode(chunk, allowMalformed: false),
-    });
+String _chunkPayloadJson(
+  Uint8List chunk,
+  int cid,
+  int total,
+  int idx,
+  int type,
+) => jsonEncode({
+  'cid': cid,
+  'total': total,
+  'idx': idx,
+  'type': type,
+  'data': utf8.decode(chunk, allowMalformed: false),
+});
 
-bool _chunkFramesOverflow(List<Uint8List> chunks) => chunks.any((c) =>
-    utf8.encode(_chunkPayloadJson(c, 0, chunks.length, 0, 0)).length >
-    kMaxPayloadBytes);
+bool _chunkFramesOverflow(List<Uint8List> chunks) => chunks.any(
+  (c) =>
+      utf8.encode(_chunkPayloadJson(c, 0, chunks.length, 0, 0)).length >
+      kMaxPayloadBytes,
+);
 
 Uint8List _encodeOne(int type, int seq, List<int> jsonBytes) {
   if (jsonBytes.length > kMaxPayloadBytes) {
@@ -432,9 +438,7 @@ class FrameDecoder {
     session.parts[idx] = data;
     if (session.parts.length == total) {
       _chunks.remove(cid);
-      final joined = session.parts.keys
-          .toList()
-        ..sort();
+      final joined = session.parts.keys.toList()..sort();
       final full = joined.map((i) => session.parts[i]!).join();
       return LinkMessage(
         session.innerType,

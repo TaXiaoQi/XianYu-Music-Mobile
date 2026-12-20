@@ -60,8 +60,11 @@ class _DeleteAccountDialogState extends State<DeleteAccountDialog> {
     if (captcha == null || !mounted) return;
     setState(() => _codeLoading = true);
     try {
-      final msg = await widget.notifier.sendCode(email, 'delete_account',
-          captcha: captcha);
+      final msg = await widget.notifier.sendCode(
+        email,
+        'delete_account',
+        captcha: captcha,
+      );
       if (!mounted) return;
       _toast(msg);
       if (msg.toLowerCase().contains('失败') || msg.contains('错误')) return;
@@ -87,15 +90,16 @@ class _DeleteAccountDialogState extends State<DeleteAccountDialog> {
     }
     setState(() => _loading = true);
     try {
-      await widget.notifier
-          .preVerifyDeleteAccount(verifyCode: code, password: password);
+      await widget.notifier.preVerifyDeleteAccount(
+        verifyCode: code,
+        password: password,
+      );
       if (!mounted) return;
       setState(() => _loading = false);
       final confirmed = await _showConfirm();
       if (confirmed != true || !mounted) return;
       setState(() => _loading = true);
-      await widget.notifier
-          .deleteAccount(verifyCode: code, password: password);
+      await widget.notifier.deleteAccount(verifyCode: code, password: password);
       if (!mounted) return;
       _toast(tr('账号已注销'));
       Navigator.pop(context, true);
@@ -112,14 +116,14 @@ class _DeleteAccountDialogState extends State<DeleteAccountDialog> {
       context: context,
       barrierDismissible: false,
       builder: (ctx) => AlertDialog(
-        title:   Text(tr('确认注销账号')),
-        content:   Text(tr('注销后账号数据将被清除且无法恢复，确定要注销当前账号吗？')),
+        title: Text(tr('确认注销账号')),
+        content: Text(tr('注销后账号数据将被清除且无法恢复，确定要注销当前账号吗？')),
         actions: [
           PressableScale(
             pressScale: 0.92,
             child: TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child:   Text(tr('取消')),
+              child: Text(tr('取消')),
             ),
           ),
           PressableScale(
@@ -129,7 +133,7 @@ class _DeleteAccountDialogState extends State<DeleteAccountDialog> {
                 backgroundColor: Theme.of(ctx).colorScheme.error,
               ),
               onPressed: () => Navigator.pop(ctx, true),
-              child:   Text(tr('确认注销')),
+              child: Text(tr('确认注销')),
             ),
           ),
         ],
@@ -145,7 +149,7 @@ class _DeleteAccountDialogState extends State<DeleteAccountDialog> {
     final scheme = Theme.of(context).colorScheme;
     final email = widget.notifier.currentState.user?.email ?? tr('未知邮箱');
     return AlertDialog(
-      title:   Text(tr('注销账号')),
+      title: Text(tr('注销账号')),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -164,11 +168,14 @@ class _DeleteAccountDialogState extends State<DeleteAccountDialog> {
                 labelText: tr('登录密码'),
                 hintText: tr('请输入当前登录密码'),
                 border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12)),
+                  borderRadius: BorderRadius.circular(12),
+                ),
                 suffixIcon: PressableScale(
                   pressScale: 0.88,
                   child: IconButton(
-                    icon: Icon(_obscure ? Icons.visibility : Icons.visibility_off),
+                    icon: Icon(
+                      _obscure ? Icons.visibility : Icons.visibility_off,
+                    ),
                     onPressed: () => setState(() => _obscure = !_obscure),
                   ),
                 ),
@@ -185,7 +192,8 @@ class _DeleteAccountDialogState extends State<DeleteAccountDialog> {
                       labelText: tr('邮箱验证码'),
                       hintText: tr('请输入验证码'),
                       border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12)),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
                     ),
                   ),
                 ),
@@ -197,15 +205,16 @@ class _DeleteAccountDialogState extends State<DeleteAccountDialog> {
                     child: PressableScale(
                       pressScale: 0.92,
                       child: OutlinedButton(
-                        onPressed:
-                            (_codeLoading || _loading || _countdown > 0)
-                                ? null
-                                : _sendCode,
-                        child: Text(_codeLoading
-                            ? tr('发送中…')
-                            : _countdown > 0
-                                ? tr('重新发送({n}s)', {'n': _countdown})
-                                : tr('发送验证码')),
+                        onPressed: (_codeLoading || _loading || _countdown > 0)
+                            ? null
+                            : _sendCode,
+                        child: Text(
+                          _codeLoading
+                              ? tr('发送中…')
+                              : _countdown > 0
+                              ? tr('重新发送({n}s)', {'n': _countdown})
+                              : tr('发送验证码'),
+                        ),
                       ),
                     ),
                   ),
@@ -220,15 +229,13 @@ class _DeleteAccountDialogState extends State<DeleteAccountDialog> {
           pressScale: 0.92,
           child: TextButton(
             onPressed: _loading ? null : () => Navigator.pop(context, false),
-            child:   Text(tr('取消')),
+            child: Text(tr('取消')),
           ),
         ),
         PressableScale(
           pressScale: 0.92,
           child: FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: scheme.error,
-            ),
+            style: FilledButton.styleFrom(backgroundColor: scheme.error),
             onPressed: _loading ? null : _submit,
             child: _loading
                 ? const SizedBox(
@@ -236,11 +243,10 @@ class _DeleteAccountDialogState extends State<DeleteAccountDialog> {
                     height: 18,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
-                :   Text(tr('注销账号')),
+                : Text(tr('注销账号')),
           ),
         ),
       ],
     );
   }
 }
-

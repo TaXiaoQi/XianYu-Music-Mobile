@@ -87,8 +87,9 @@ class _LiquidWaveState extends State<LiquidWave> {
 
   Future<void> _loadShader() async {
     try {
-      final program =
-          await ui.FragmentProgram.fromAsset('assets/shaders/liquid_wave.frag');
+      final program = await ui.FragmentProgram.fromAsset(
+        'assets/shaders/liquid_wave.frag',
+      );
       if (!mounted) return;
       setState(() => _shader = program.fragmentShader());
       WidgetsBinding.instance.addPostFrameCallback((_) => _capture());

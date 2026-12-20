@@ -63,8 +63,7 @@ int _compareVersionsFallback(String a, String b) {
 /// 数值 token 标记前缀（数值段走数值比较，其余段按小写字符串比较）。
 const String _numMark = '\u0000';
 
-String _numToken(String digits) =>
-    _numMark + BigInt.parse(digits).toString();
+String _numToken(String digits) => _numMark + BigInt.parse(digits).toString();
 
 List<String> _parseVersionTokens(String v) {
   var s = v.trim();
@@ -88,13 +87,11 @@ List<String> _parseVersionTokens(String v) {
       .toString()
       .split(RegExp(r'[.\-_+]'))
       .where((p) => p.isNotEmpty)
-      .map((p) =>
-          RegExp(r'^\d+$').hasMatch(p) ? _numToken(p) : p.toLowerCase())
+      .map((p) => RegExp(r'^\d+$').hasMatch(p) ? _numToken(p) : p.toLowerCase())
       .toList();
 }
 
-bool _isDigit(String c) =>
-    c.codeUnitAt(0) >= 0x30 && c.codeUnitAt(0) <= 0x39;
+bool _isDigit(String c) => c.codeUnitAt(0) >= 0x30 && c.codeUnitAt(0) <= 0x39;
 
 /// 供测试使用：直接走 Dart fallback 比较（绕过 Rust 桥），配合
 /// test/fixtures/core/version_vectors.json 防 Core 漂移。
@@ -129,14 +126,14 @@ String? _extractMusicFreeVersion(String script) {
     // native 库未加载：走本地 fallback
   }
   final propMatches = RegExp(
-          r'[{,]\s*version\s*:\s*[\x27\x22]([^\x27\x22]+)[\x27\x22]')
-      .allMatches(script);
+    r'[{,]\s*version\s*:\s*[\x27\x22]([^\x27\x22]+)[\x27\x22]',
+  ).allMatches(script);
   if (propMatches.isNotEmpty) {
     return propMatches.last.group(1);
   }
   final match = RegExp(
-          r'version\s*[=:]\s*[\x27\x22]([^\x27\x22]+)[\x27\x22]')
-      .firstMatch(script);
+    r'version\s*[=:]\s*[\x27\x22]([^\x27\x22]+)[\x27\x22]',
+  ).firstMatch(script);
   return match?.group(1);
 }
 
@@ -147,14 +144,14 @@ String? _extractMusicFreeSrcUrl(String script) {
     // native 库未加载：走本地 fallback
   }
   final propMatches = RegExp(
-          r'[{,]\s*srcUrl\s*:\s*[\x27\x22]([^\x27\x22]+)[\x27\x22]')
-      .allMatches(script);
+    r'[{,]\s*srcUrl\s*:\s*[\x27\x22]([^\x27\x22]+)[\x27\x22]',
+  ).allMatches(script);
   if (propMatches.isNotEmpty) {
     return propMatches.last.group(1);
   }
   final match = RegExp(
-          r'srcUrl\s*[=:]\s*[\x27\x22]([^\x27\x22]+)[\x27\x22]')
-      .firstMatch(script);
+    r'srcUrl\s*[=:]\s*[\x27\x22]([^\x27\x22]+)[\x27\x22]',
+  ).firstMatch(script);
   return match?.group(1);
 }
 
@@ -164,33 +161,55 @@ class PluginUpdateService {
   final List<PluginSubscription> Function()? subscriptionsReader;
   final AccountApi? api;
 
-  PluginUpdateService(this.engine, this.manager,
-      {this.subscriptionsReader, this.api});
+  PluginUpdateService(
+    this.engine,
+    this.manager, {
+    this.subscriptionsReader,
+    this.api,
+  });
 
-  final Map<String,
-          ({int at, List<({String url, String? version, String? name})> items, bool isBakav2})>
-      _subCache = {};
-  final Map<String,
-          Future<({int at, List<({String url, String? version, String? name})> items, bool isBakav2})>>
-      _subFetchInFlight = {};
+  final Map<
+    String,
+    ({
+      int at,
+      List<({String url, String? version, String? name})> items,
+      bool isBakav2,
+    })
+  >
+  _subCache = {};
+  final Map<
+    String,
+    Future<
+      ({
+        int at,
+        List<({String url, String? version, String? name})> items,
+        bool isBakav2,
+      })
+    >
+  >
+  _subFetchInFlight = {};
   static const int _subCacheTtlMs = 5 * 60 * 1000;
 
   List<({String url, String? version, String? name})> _parseSubscriptionItems(
-      String content, String? subUrl) {
+    String content,
+    String? subUrl,
+  ) {
     try {
       final json = jsonDecode(content);
       final list = json is List
           ? json
           : (json is Map
-              ? (json['plugins'] ??
-                  json['plugin'] ??
-                  json['packages'] ??
-                  json['items'] ??
-                  json['providers'] ??
-                  json['platforms'] ??
-                  json['sources'])
-              : null);
-      if (list is! List) return <({String url, String? version, String? name})>[];
+                ? (json['plugins'] ??
+                      json['plugin'] ??
+                      json['packages'] ??
+                      json['items'] ??
+                      json['providers'] ??
+                      json['platforms'] ??
+                      json['sources'])
+                : null);
+      if (list is! List) {
+        return <({String url, String? version, String? name})>[];
+      }
       // Baka V2 订阅清单（/bakav2?key=...）：包项可能无 url 只有平台参数，
       // 按 <订阅URL>&p=<平台> 拼出各平台包地址
       final isBakav2Url =
@@ -204,8 +223,7 @@ class PluginUpdateService {
       return [
         for (final it in list)
           if (it is Map)
-            if (it['url'] is String &&
-                (it['url'] as String).trim().isNotEmpty)
+            if (it['url'] is String && (it['url'] as String).trim().isNotEmpty)
               (
                 url: (it['url'] as String).trim(),
                 version: it['version'] is String
@@ -214,17 +232,22 @@ class PluginUpdateService {
                 name: it['name'] is String ? it['name'] as String : null,
               )
             else if (isBakav2Url &&
-                (it['p'] ?? it['platform'] ?? it['platformKey'] ?? it['package'])
-                    .toString()
-                    .trim()
-                    .isNotEmpty)
-              (
-                url: joinP((it['p'] ??
+                (it['p'] ??
                         it['platform'] ??
                         it['platformKey'] ??
                         it['package'])
                     .toString()
-                    .trim())!,
+                    .trim()
+                    .isNotEmpty)
+              (
+                url: joinP(
+                  (it['p'] ??
+                          it['platform'] ??
+                          it['platformKey'] ??
+                          it['package'])
+                      .toString()
+                      .trim(),
+                )!,
                 version: it['version'] is String
                     ? (it['version'] as String).trim()
                     : null,
@@ -238,8 +261,13 @@ class PluginUpdateService {
 
   /// 服务端订阅解析（plugin_subscription_resolve）优先：bakav2 拼包与格式
   /// 采样判定由服务端完成。失败返回 null（回退本地实现）。
-  Future<({List<({String url, String? version, String? name})> items, bool isBakav2})?>
-      _resolveSubscriptionServer(String subUrl) async {
+  Future<
+    ({
+      List<({String url, String? version, String? name})> items,
+      bool isBakav2,
+    })?
+  >
+  _resolveSubscriptionServer(String subUrl) async {
     final a = api;
     if (a == null) return null;
     try {
@@ -264,15 +292,27 @@ class PluginUpdateService {
     }
   }
 
-  Future<({int at, List<({String url, String? version, String? name})> items, bool isBakav2})>
-      _getSubscriptionItems(String subUrl) async {
+  Future<
+    ({
+      int at,
+      List<({String url, String? version, String? name})> items,
+      bool isBakav2,
+    })
+  >
+  _getSubscriptionItems(String subUrl) async {
     final cached = _subCache[subUrl];
     if (cached != null &&
         DateTime.now().millisecondsSinceEpoch - cached.at <= _subCacheTtlMs) {
       return cached;
     }
-    Future<({int at, List<({String url, String? version, String? name})> items, bool isBakav2})>?
-        inFlight = _subFetchInFlight[subUrl];
+    Future<
+      ({
+        int at,
+        List<({String url, String? version, String? name})> items,
+        bool isBakav2,
+      })
+    >?
+    inFlight = _subFetchInFlight[subUrl];
     if (inFlight == null) {
       inFlight = (() async {
         // 优先服务端解析（bakav2 拼包/格式判定信任服务端结果）
@@ -336,8 +376,16 @@ class PluginUpdateService {
     return false;
   }
 
-  Future<({String url, String? version, String? name, String subscriptionUrl, bool subscriptionIsBakav2})?>
-      _findSubscriptionPlugin(String filePath, String pluginName) async {
+  Future<
+    ({
+      String url,
+      String? version,
+      String? name,
+      String subscriptionUrl,
+      bool subscriptionIsBakav2,
+    })?
+  >
+  _findSubscriptionPlugin(String filePath, String pluginName) async {
     final subs = subscriptionsReader?.call() ?? const [];
     if (filePath.isEmpty || !filePath.startsWith('http')) return null;
     for (final sub in subs) {
@@ -363,14 +411,22 @@ class PluginUpdateService {
   /// 服务端批量更新检查（plugin_update_check）单插件入口。
   /// 迁移豁免与版本比较信任服务端结果；服务端不可达/结果不完整时返回
   /// null 回退本地实现。有更新时本端再拉取新脚本（服务端不回传脚本）。
-  Future<PluginUpdateCheckResult?> _serverCheckUpdate(PluginSource source) async {
+  Future<PluginUpdateCheckResult?> _serverCheckUpdate(
+    PluginSource source,
+  ) async {
     final a = api;
     if (a == null) return null;
     try {
       final subs = subscriptionsReader?.call() ?? const [];
-      final subPlugin = await _findSubscriptionPlugin(source.sourceUrl, source.name);
-      final subUrl = subPlugin?.subscriptionUrl ??
-          (subs.isNotEmpty && subs.first.url.isNotEmpty ? subs.first.url : null);
+      final subPlugin = await _findSubscriptionPlugin(
+        source.sourceUrl,
+        source.name,
+      );
+      final subUrl =
+          subPlugin?.subscriptionUrl ??
+          (subs.isNotEmpty && subs.first.url.isNotEmpty
+              ? subs.first.url
+              : null);
       final data = await a.pluginUpdateCheck([
         {
           'id': source.id,
@@ -379,7 +435,7 @@ class PluginUpdateService {
           'format': source.format.value,
           'subscriptionUrl': ?subUrl,
           if (source.sourceUrl.startsWith('http')) 'srcUrl': source.sourceUrl,
-        }
+        },
       ]);
       final results = data['results'];
       if (results is! List || results.isEmpty) return null;
@@ -390,7 +446,9 @@ class PluginUpdateService {
       final updateUrl = (r['updateUrl'] ?? '').toString();
       // 单条失败（hasUpdate=false 且 newVersion/newFormat 为空）：服务端
       // 结果不可信，回退本地实现
-      if (!hasUpdate && newVersion.isEmpty && (r['newFormat'] ?? '').toString().isEmpty) {
+      if (!hasUpdate &&
+          newVersion.isEmpty &&
+          (r['newFormat'] ?? '').toString().isEmpty) {
         return null;
       }
       if (!hasUpdate) {
@@ -419,7 +477,8 @@ class PluginUpdateService {
   }
 
   Future<PluginUpdateCheckResult?> checkPluginUpdate(
-      PluginSource source) async {
+    PluginSource source,
+  ) async {
     if (await PluginPreferences.getSkipUpdateCheck(source.id)) {
       return null;
     }
@@ -429,7 +488,9 @@ class PluginUpdateService {
     if (serverResult != null) return serverResult;
 
     final subPlugin = await _findSubscriptionPlugin(
-        source.sourceUrl, source.name);
+      source.sourceUrl,
+      source.name,
+    );
     if (subPlugin != null && subPlugin.version != null) {
       // bakav2 订阅 ↔ 非 baka 已装插件：mf→baka 格式迁移。版本号在两套
       // 格式体系间不可比（服务端 v2 重置到 1.0.x，旧 mf 脚本可能更高），
@@ -468,8 +529,7 @@ class PluginUpdateService {
       if (script != null) {
         updateUrl = _extractMusicFreeSrcUrl(script);
       }
-      if (updateUrl == null &&
-          source.sourceUrl.startsWith('http')) {
+      if (updateUrl == null && source.sourceUrl.startsWith('http')) {
         updateUrl = source.sourceUrl;
       }
     } else {
@@ -516,7 +576,8 @@ class PluginUpdateService {
         ? engine.isBakaV2PluginScript(newScript)
         : false;
     final formatMigrated = targetIsBakav2 && source.format != PluginFormat.baka;
-    final hasUpdate = formatMigrated ||
+    final hasUpdate =
+        formatMigrated ||
         await compareVersionsWithCore(newVersion, source.version) > 0;
     return PluginUpdateCheckResult(
       hasUpdate: hasUpdate,
@@ -528,8 +589,10 @@ class PluginUpdateService {
   }
 
   Future<({bool success, PluginSource? newSource, String message})>
-      performPluginUpdate(
-          PluginSource source, PluginUpdateCheckResult checkResult) async {
+  performPluginUpdate(
+    PluginSource source,
+    PluginUpdateCheckResult checkResult,
+  ) async {
     if (checkResult.newScript == null) {
       return (success: false, newSource: null, message: tr('无新脚本可更新'));
     }
@@ -545,8 +608,9 @@ class PluginUpdateService {
         // 当前列表位置兜底），再移除旧插件并让新插件继承该位置。
         final oldSources = manager.sources;
         final oldIndex = oldSources.indexWhere((s) => s.id == source.id);
-        final oldOrder =
-            oldIndex >= 0 ? (oldSources[oldIndex].sortOrder ?? oldIndex) : null;
+        final oldOrder = oldIndex >= 0
+            ? (oldSources[oldIndex].sortOrder ?? oldIndex)
+            : null;
         await manager.remove(source.id);
         await manager.linkPluginAlias(source.id, newSource.id);
         if (oldOrder != null) {
@@ -571,11 +635,18 @@ class PluginUpdateService {
       return (
         success: true,
         newSource: newSource,
-        message: tr('{name} 已更新到 {version}', {'name': source.name, 'version': newSource.version}),
+        message: tr('{name} 已更新到 {version}', {
+          'name': source.name,
+          'version': newSource.version,
+        }),
       );
     } catch (e) {
       final msg = e is PluginEngineException ? e.message : e.toString();
-      return (success: false, newSource: null, message: tr('更新失败: {msg}', {'msg': msg}));
+      return (
+        success: false,
+        newSource: null,
+        message: tr('更新失败: {msg}', {'msg': msg}),
+      );
     }
   }
 
@@ -610,15 +681,17 @@ class PluginUpdateService {
   }
 
   Future<String?> _fetchScript(String url) => fetchPluginScriptWithRetry(
-        url,
-        connectionTimeout: const Duration(seconds: 10),
-        responseTimeout: const Duration(seconds: 15),
-        userAgent: 'Mozilla/5.0 (Linux; Android 12) AppleWebKit/537.36',
-      );
+    url,
+    connectionTimeout: const Duration(seconds: 10),
+    responseTimeout: const Duration(seconds: 15),
+    userAgent: 'Mozilla/5.0 (Linux; Android 12) AppleWebKit/537.36',
+  );
 }
 
 Future<void> runPluginAutoUpdateOnStartup(
-    ProviderContainer container, void Function(String message)? log) async {
+  ProviderContainer container,
+  void Function(String message)? log,
+) async {
   try {
     if (!await PluginPreferences.getAutoUpdateOnStartup()) return;
     final engine = await container.read(pluginEngineProvider.future);
@@ -627,8 +700,7 @@ Future<void> runPluginAutoUpdateOnStartup(
     final service = PluginUpdateService(
       engine,
       manager,
-      subscriptionsReader: () =>
-          container.read(pluginSubscriptionsProvider),
+      subscriptionsReader: () => container.read(pluginSubscriptionsProvider),
       api: container.read(accountApiProvider),
     );
     final installed = await service.checkAndInstallAll();

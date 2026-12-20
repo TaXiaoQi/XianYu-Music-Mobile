@@ -30,7 +30,8 @@ extension PlayerNotifierSession on PlayerNotifier {
         item = cur.copyWith(coverPath: hd);
       } else {
         final cp = cur.coverPath;
-        final coverPathLive = cp != null &&
+        final coverPathLive =
+            cp != null &&
             cp.isNotEmpty &&
             !cp.startsWith('http') &&
             File(cp).existsSync();
@@ -149,8 +150,10 @@ extension PlayerNotifierSession on PlayerNotifier {
         path: item.path,
       );
       if (p.isEmpty && SafChannel.isSafPath(item.path)) {
-        final healed =
-            await SafChannel.extractCoverToCache(item.path, cacheRoot);
+        final healed = await SafChannel.extractCoverToCache(
+          item.path,
+          cacheRoot,
+        );
         if (healed.isNotEmpty) {
           p = await getSongCoverThumbnail(
             dbPath: dbPath,
@@ -186,7 +189,9 @@ extension PlayerNotifierSession on PlayerNotifier {
     for (final item in targets) {
       if (!coverMaterializer.preloadedCovers.add(item.path)) continue;
       if (coverMaterializer.preloadedCovers.length > 64) {
-        coverMaterializer.preloadedCovers.remove(coverMaterializer.preloadedCovers.first);
+        coverMaterializer.preloadedCovers.remove(
+          coverMaterializer.preloadedCovers.first,
+        );
       }
       Future(() => _preloadOneCover(item));
     }
@@ -237,8 +242,10 @@ extension PlayerNotifierSession on PlayerNotifier {
       final double pos = (data['currentPositionSecs'] as num?)?.toDouble() ?? 0;
 
       if (rawQueue.isEmpty || curPath.isEmpty) {
-        AppLog.info('session',
-            'restore skip: queue=${rawQueue.length} curPath=$curPath');
+        AppLog.info(
+          'session',
+          'restore skip: queue=${rawQueue.length} curPath=$curPath',
+        );
         return;
       }
 
@@ -247,28 +254,32 @@ extension PlayerNotifierSession on PlayerNotifier {
         final pathStr = p as String;
         final meta = rawMeta[pathStr] as Map<String, dynamic>?;
         if (meta != null) {
-          queue.add(QueueItem(
-            path: pathStr,
-            title: meta['title'] as String? ?? _titleFromPath(pathStr),
-            artist: meta['artist'] as String? ?? '',
-            album: meta['album'] as String? ?? '',
-            durationMs: (meta['durationMs'] as num?)?.toInt() ?? 0,
-            coverUrl: meta['coverUrl'] as String?,
-            coverPath: meta['coverPath'] as String?,
-            source: meta['source'] as String?,
-            onlineSongJson: meta['onlineSongJson'] as String?,
-            onlineQuality: meta['onlineQuality'] as String?,
-            onlineInfoJson: meta['onlineInfoJson'] as String?,
-            cloudInfoJson: meta['cloudInfoJson'] as String?,
-            fromDailyRecommend: meta['fromDailyRecommend'] as bool? ?? false,
-          ));
+          queue.add(
+            QueueItem(
+              path: pathStr,
+              title: meta['title'] as String? ?? _titleFromPath(pathStr),
+              artist: meta['artist'] as String? ?? '',
+              album: meta['album'] as String? ?? '',
+              durationMs: (meta['durationMs'] as num?)?.toInt() ?? 0,
+              coverUrl: meta['coverUrl'] as String?,
+              coverPath: meta['coverPath'] as String?,
+              source: meta['source'] as String?,
+              onlineSongJson: meta['onlineSongJson'] as String?,
+              onlineQuality: meta['onlineQuality'] as String?,
+              onlineInfoJson: meta['onlineInfoJson'] as String?,
+              cloudInfoJson: meta['cloudInfoJson'] as String?,
+              fromDailyRecommend: meta['fromDailyRecommend'] as bool? ?? false,
+            ),
+          );
         } else {
-          queue.add(QueueItem(
-            path: pathStr,
-            title: _titleFromPath(pathStr),
-            artist: '',
-            album: '',
-          ));
+          queue.add(
+            QueueItem(
+              path: pathStr,
+              title: _titleFromPath(pathStr),
+              artist: '',
+              album: '',
+            ),
+          );
         }
       }
 
@@ -321,11 +332,15 @@ extension PlayerNotifierSession on PlayerNotifier {
         } else {
           await _updateRgGain(currentItem.path);
           final useExclusive =
-              _ref.read(settingsProvider).valueOrNull?.usbExclusiveOutput ?? false;
+              _ref.read(settingsProvider).valueOrNull?.usbExclusiveOutput ??
+              false;
           var restored = false;
           if (useExclusive) {
-            restored = await _tryStartExclusive(currentItem.path,
-                startAtSecs: pos, isPlaying: false);
+            restored = await _tryStartExclusive(
+              currentItem.path,
+              startAtSecs: pos,
+              isPlaying: false,
+            );
           }
           if (!restored) {
             var path = currentItem.path;
@@ -333,16 +348,20 @@ extension PlayerNotifierSession on PlayerNotifier {
                 path.startsWith('http://') || path.startsWith('https://');
             if (PlayerNotifier._isTranscodePath(path) && !isHttpSource) {
               try {
-                path =
-                    (await RemoteLibraryService(_ref).transcodeToWav(path)).path;
+                path = (await RemoteLibraryService(
+                  _ref,
+                ).transcodeToWav(path)).path;
                 await _updateRgGain(path);
               } catch (e) {
                 AppLog.warn('session', '转码预载失败: $e');
               }
             }
             if (!isHttpSource) {
-              restored = await _tryStartDspPipeline(path,
-                  startAtSecs: pos, isPlaying: false);
+              restored = await _tryStartDspPipeline(
+                path,
+                startAtSecs: pos,
+                isPlaying: false,
+              );
             }
             if (!restored) {
               try {
@@ -358,11 +377,13 @@ extension PlayerNotifierSession on PlayerNotifier {
       } else {
         _restoredOnlinePending = pos;
       }
-      AppLog.info('session',
-          'restored queue=${queue.length} cur="${currentItem.title}" '
-          'pos=${pos.toStringAsFixed(1)} '
-          'dur=${state.duration.toStringAsFixed(1)} '
-          'online=${currentItem.isOnline}');
+      AppLog.info(
+        'session',
+        'restored queue=${queue.length} cur="${currentItem.title}" '
+            'pos=${pos.toStringAsFixed(1)} '
+            'dur=${state.duration.toStringAsFixed(1)} '
+            'online=${currentItem.isOnline}',
+      );
       // 「自动播放」：恢复完成后自动续播。经 toggle 走 pending 恢复链
       // （在线/SAF/网盘重载源，本地已预载直接 play），origin 归入自动
       // 续播类，与蓝牙自动续播互斥防双触发。

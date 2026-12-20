@@ -1,7 +1,5 @@
-
 import 'package:xianyu_music_mobile/src/widgets/predictive_dialog_route.dart';
 import 'package:flutter/material.dart';
-
 
 import '../../src/auth/auth_provider.dart';
 import '../../src/rust/api.dart';
@@ -14,4 +12,3 @@ part 'account_dialogs.password.dart';
 part 'account_dialogs.email.dart';
 part 'account_dialogs.profile.dart';
 part 'account_dialogs.delete.dart';
-

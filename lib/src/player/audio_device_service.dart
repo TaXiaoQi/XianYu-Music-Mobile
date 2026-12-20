@@ -24,12 +24,12 @@ class AudioDeviceInfoX {
   final bool isBt;
 
   static AudioDeviceInfoX fromMap(Map<dynamic, dynamic> m) => AudioDeviceInfoX(
-        id: (m['id'] as num?)?.toInt() ?? 0,
-        type: (m['type'] as num?)?.toInt() ?? 0,
-        name: (m['name'] as String?) ?? '',
-        isLeAudio: m['isLeAudio'] == true,
-        isBt: m['isBt'] == true,
-      );
+    id: (m['id'] as num?)?.toInt() ?? 0,
+    type: (m['type'] as num?)?.toInt() ?? 0,
+    name: (m['name'] as String?) ?? '',
+    isLeAudio: m['isLeAudio'] == true,
+    isBt: m['isBt'] == true,
+  );
 }
 
 class AudioDevicesState {
@@ -47,20 +47,17 @@ class AudioDevicesState {
   final int? codecSampleRate;
 
   AudioDevicesState fromList(List<dynamic> list) => AudioDevicesState(
-        outputs: list
-            .whereType<Map>()
-            .map(AudioDeviceInfoX.fromMap)
-            .toList(),
-        codecName: codecName,
-        codecSampleRate: codecSampleRate,
-      );
+    outputs: list.whereType<Map>().map(AudioDeviceInfoX.fromMap).toList(),
+    codecName: codecName,
+    codecSampleRate: codecSampleRate,
+  );
 
   /// codec 事件合并：只更新 codec 字段，保留设备列表快照。
   AudioDevicesState withCodec(Map<dynamic, dynamic> m) => AudioDevicesState(
-        outputs: outputs,
-        codecName: m['codecName'] as String?,
-        codecSampleRate: (m['codecSampleRate'] as num?)?.toInt(),
-      );
+    outputs: outputs,
+    codecName: m['codecName'] as String?,
+    codecSampleRate: (m['codecSampleRate'] as num?)?.toInt(),
+  );
 
   AudioDeviceInfoX? _firstWhere(bool Function(AudioDeviceInfoX) test) {
     for (final d in outputs) {
@@ -113,8 +110,9 @@ class AudioDevicesNotifier extends StateNotifier<AudioDevicesState> {
   }
 
   static const MethodChannel _channel = MethodChannel('xianyu/audio_devices');
-  static const EventChannel _events =
-      EventChannel('xianyu/audio_devices_events');
+  static const EventChannel _events = EventChannel(
+    'xianyu/audio_devices_events',
+  );
 
   StreamSubscription<dynamic>? _sub;
 
@@ -129,8 +127,10 @@ class AudioDevicesNotifier extends StateNotifier<AudioDevicesState> {
       return;
     }
     // 订阅放在快照之后：原生 onListen 也会立即推当前状态，兜底覆盖竞态
-    _sub = _events.receiveBroadcastStream().listen(_onEvent,
-        onError: (Object e) {});
+    _sub = _events.receiveBroadcastStream().listen(
+      _onEvent,
+      onError: (Object e) {},
+    );
   }
 
   void _onEvent(dynamic event) {
@@ -164,11 +164,14 @@ class AudioDevicesNotifier extends StateNotifier<AudioDevicesState> {
     required int channels,
   }) async {
     try {
-      return await _channel.invokeMethod<bool>('directSupport', <String, Object?>{
-        'encoding': encoding,
-        'sampleRate': sampleRate,
-        'channels': channels,
-      });
+      return await _channel.invokeMethod<bool>(
+        'directSupport',
+        <String, Object?>{
+          'encoding': encoding,
+          'sampleRate': sampleRate,
+          'channels': channels,
+        },
+      );
     } catch (e) {
       AppLog.warn('audio-dev', '[audio-dev] 直通支持查询失败: $e');
       return null;
@@ -185,5 +188,5 @@ class AudioDevicesNotifier extends StateNotifier<AudioDevicesState> {
 
 final audioDevicesProvider =
     StateNotifierProvider<AudioDevicesNotifier, AudioDevicesState>((ref) {
-  return AudioDevicesNotifier();
-});
+      return AudioDevicesNotifier();
+    });

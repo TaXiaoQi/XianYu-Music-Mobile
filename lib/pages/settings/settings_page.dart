@@ -143,9 +143,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> with HideMiniBar {
           alignment = 1.0;
         } else {
           final denom = vpBox.size.height - tileBox.size.height;
-          alignment = denom <= 0
-              ? 0.0
-              : (topInset / denom).clamp(0.0, 1.0);
+          alignment = denom <= 0 ? 0.0 : (topInset / denom).clamp(0.0, 1.0);
         }
       }
       Scrollable.ensureVisible(
@@ -523,16 +521,12 @@ class _SettingsPageState extends ConsumerState<SettingsPage> with HideMiniBar {
       '/audio-trim' => tr('音频剪辑'),
       '/qmc-decrypt' => tr('QMC 文件解密'),
       '/batch-rename' => tr('批量重命名'),
-      _ => _prefixTitle(sel) ??
-          _titleOf(groups, sel) ??
-          tr('设置'),
+      _ => _prefixTitle(sel) ?? _titleOf(groups, sel) ?? tr('设置'),
     };
     _scheduleCenterSelected(
       sel,
       // 与下方 _navListView 的 topInset 同源：tile 对齐带下内容区顶
-      topInset: floating
-          ? 100
-          : GlassTopBar.height(context, topInset: 8) + 54,
+      topInset: floating ? 100 : GlassTopBar.height(context, topInset: 8) + 54,
     );
 
     // 固定态整幅统一顶栏（主页同构）：一条玻璃带贯通左列+分割条+右
@@ -553,50 +547,58 @@ class _SettingsPageState extends ConsumerState<SettingsPage> with HideMiniBar {
           Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-          Material(
-            color:
-                themeTintOrNull(ref, 'ls-settings.nav') ?? Colors.transparent,
-            child: SizedBox(
-              width: _navWidth,
-              child: SafeArea(
-                // 固定态顶栏自带挖孔区垫高（GlassTopBar 内部 statusBar
-                // spacer），SafeArea 只在悬浮态吃 top；左缘挖孔两态都吃
-                top: floating,
-                bottom: false,
-                left: true,
-                right: false,
-                child: Column(
-                  children: [
-                    Expanded(
-                      // 两态同构（主页悬浮 chrome 同款）：列表全屏铺、
-                      // 头部悬浮其上，内容从头部下穿过被实时模糊
-                      child: Stack(
-                        children: [
-                          Positioned.fill(
-                            child: _navListView(
-                              context,
-                              groups,
-                              sel,
-                              // 悬浮态垫头部两行(4+44+6+40)+间距；固定态
-                              // 垫玻璃顶栏(贴顶 8)+搜索槽高
-                              // 固定态垫统一带高 + 搜索胶囊行(6+40+8)，
-                              // 列表视口全高从两者下穿过被实时模糊
-                              topInset: floating
-                                  ? 100
-                                  : GlassTopBar.height(context, topInset: 8) +
-                                        54,
-                            ),
-                          ),
-                          // 固定态头部撤掉：统一带（页面级）承载 ←设置 与
-                          // 搜索（带下胶囊），这里只剩悬浮态两行胶囊头部
-                          if (floating)
-                            Positioned(
-                              top: 0,
-                              left: 0,
-                              right: 0,
-                              child: Padding(
-                                    padding:
-                                        const EdgeInsets.fromLTRB(8, 4, 8, 0),
+              Material(
+                color:
+                    themeTintOrNull(ref, 'ls-settings.nav') ??
+                    Colors.transparent,
+                child: SizedBox(
+                  width: _navWidth,
+                  child: SafeArea(
+                    // 固定态顶栏自带挖孔区垫高（GlassTopBar 内部 statusBar
+                    // spacer），SafeArea 只在悬浮态吃 top；左缘挖孔两态都吃
+                    top: floating,
+                    bottom: false,
+                    left: true,
+                    right: false,
+                    child: Column(
+                      children: [
+                        Expanded(
+                          // 两态同构（主页悬浮 chrome 同款）：列表全屏铺、
+                          // 头部悬浮其上，内容从头部下穿过被实时模糊
+                          child: Stack(
+                            children: [
+                              Positioned.fill(
+                                child: _navListView(
+                                  context,
+                                  groups,
+                                  sel,
+                                  // 悬浮态垫头部两行(4+44+6+40)+间距；固定态
+                                  // 垫玻璃顶栏(贴顶 8)+搜索槽高
+                                  // 固定态垫统一带高 + 搜索胶囊行(6+40+8)，
+                                  // 列表视口全高从两者下穿过被实时模糊
+                                  topInset: floating
+                                      ? 100
+                                      : GlassTopBar.height(
+                                              context,
+                                              topInset: 8,
+                                            ) +
+                                            54,
+                                ),
+                              ),
+                              // 固定态头部撤掉：统一带（页面级）承载 ←设置 与
+                              // 搜索（带下胶囊），这里只剩悬浮态两行胶囊头部
+                              if (floating)
+                                Positioned(
+                                  top: 0,
+                                  left: 0,
+                                  right: 0,
+                                  child: Padding(
+                                    padding: const EdgeInsets.fromLTRB(
+                                      8,
+                                      4,
+                                      8,
+                                      0,
+                                    ),
                                     child: Column(
                                       mainAxisSize: MainAxisSize.min,
                                       crossAxisAlignment:
@@ -609,18 +611,18 @@ class _SettingsPageState extends ConsumerState<SettingsPage> with HideMiniBar {
                                               child: XianyuIconButton(
                                                 icon: Icons.arrow_back,
                                                 onTap: () => Navigator.of(
-                                                        context)
-                                                    .maybePop(),
+                                                  context,
+                                                ).maybePop(),
                                               ),
                                             ),
                                             const SizedBox(width: 8),
                                             XianyuPill(
                                               radius: 20,
                                               child: Padding(
-                                                padding: const EdgeInsets
-                                                    .symmetric(
-                                                  horizontal: 12,
-                                                ),
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                      horizontal: 12,
+                                                    ),
                                                 child: SizedBox(
                                                   height: 40,
                                                   child: Align(
@@ -660,72 +662,72 @@ class _SettingsPageState extends ConsumerState<SettingsPage> with HideMiniBar {
                                       ],
                                     ),
                                   ),
-                            ),
-                        ],
+                                ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              _SettingsDivider(
+                onDragUpdate: (dx) {
+                  final screenW = MediaQuery.sizeOf(context).width;
+                  final maxW = screenW * 0.5;
+                  setState(() {
+                    // 窄屏（分屏/极窄横屏）下 maxW 可能 < 210，clamp 下限取
+                    // min 防止 ArgumentError(210.0)（同 _restoreNavWidth）。
+                    _navWidth = (_navWidth + dx)
+                        .clamp(min(210.0, maxW), maxW)
+                        .toDouble();
+                  });
+                  _scheduleNavWidthPersist();
+                },
+              ),
+              Expanded(
+                // 两态同构（主页悬浮 chrome 同款）：面板内容全屏铺、标题悬浮
+                // 其上，内容从标题下穿过被实时模糊；Clip.none 让顶栏带向左
+                // 越过分割条与左列顶栏相接（不留壁纸缝）
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Positioned.fill(
+                      child: LandscapePageFade(
+                        open: detail != null,
+                        trigger: sel,
+                        child: detail,
                       ),
                     ),
+                    // 固定态右带撤掉：统一带（页面级）已盖住本面板，标题挂
+                    // 其 head 位；悬浮态标题胶囊仍收在挖孔区下缘与左列对齐
+                    if (floating && sel != '/plugin-manage')
+                      Positioned(
+                        top: 0,
+                        left: -kLandscapeSettingsDividerWidth,
+                        right: 0,
+                        child: Container(
+                          height: GlassTopBar.height(context),
+                          alignment: Alignment.centerLeft,
+                          padding: EdgeInsets.only(
+                            left: 12 + kLandscapeSettingsDividerWidth,
+                            top: MediaQuery.paddingOf(context).top + 8,
+                          ),
+                          child: Align(
+                            alignment: Alignment.topLeft,
+                            child: _panelTitle(
+                              context,
+                              sel,
+                              selTitle,
+                              pill: true,
+                            ),
+                          ),
+                        ),
+                      ),
                   ],
                 ),
               ),
-            ),
-          ),
-          _SettingsDivider(
-            onDragUpdate: (dx) {
-              final screenW = MediaQuery.sizeOf(context).width;
-              final maxW = screenW * 0.5;
-              setState(() {
-                // 窄屏（分屏/极窄横屏）下 maxW 可能 < 210，clamp 下限取
-                // min 防止 ArgumentError(210.0)（同 _restoreNavWidth）。
-                _navWidth = (_navWidth + dx)
-                    .clamp(min(210.0, maxW), maxW)
-                    .toDouble();
-              });
-              _scheduleNavWidthPersist();
-            },
-          ),
-          Expanded(
-            // 两态同构（主页悬浮 chrome 同款）：面板内容全屏铺、标题悬浮
-            // 其上，内容从标题下穿过被实时模糊；Clip.none 让顶栏带向左
-            // 越过分割条与左列顶栏相接（不留壁纸缝）
-            child: Stack(
-              clipBehavior: Clip.none,
-              children: [
-                Positioned.fill(
-                  child: LandscapePageFade(
-                    open: detail != null,
-                    trigger: sel,
-                    child: detail,
-                  ),
-                ),
-                // 固定态右带撤掉：统一带（页面级）已盖住本面板，标题挂
-                // 其 head 位；悬浮态标题胶囊仍收在挖孔区下缘与左列对齐
-                if (floating && sel != '/plugin-manage')
-                  Positioned(
-                    top: 0,
-                    left: -kLandscapeSettingsDividerWidth,
-                    right: 0,
-                    child: Container(
-                      height: GlassTopBar.height(context),
-                      alignment: Alignment.centerLeft,
-                      padding: EdgeInsets.only(
-                        left: 12 + kLandscapeSettingsDividerWidth,
-                        top: MediaQuery.paddingOf(context).top + 8,
-                      ),
-                      child: Align(
-                        alignment: Alignment.topLeft,
-                        child: _panelTitle(
-                          context,
-                          sel,
-                          selTitle,
-                          pill: true,
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          ],
+            ],
           ),
           // 统一固定顶栏：一条玻璃带贯通左列+分割条+右面板，左段 ←设置，
           // 面板标题挂 head 位对齐右面板内容；插件面板自带带 actions 的
@@ -799,10 +801,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> with HideMiniBar {
               children: [
                 for (var i = 0; i < entries.length; i++)
                   KeyedSubtree(
-                    key: _tileKeys.putIfAbsent(
-                      entries[i].path,
-                      GlobalKey.new,
-                    ),
+                    key: _tileKeys.putIfAbsent(entries[i].path, GlobalKey.new),
                     child: _CategoryTile(
                       entry: entries[i],
                       compact: true,
@@ -812,11 +811,12 @@ class _SettingsPageState extends ConsumerState<SettingsPage> with HideMiniBar {
                       onTapOverride: _isEmbeddable(entries[i].path)
                           ? () =>
                                 ref
-                                    .read(
-                                      landscapeSettingsCategoryProvider
-                                          .notifier,
-                                    )
-                                    .state = entries[i].path
+                                        .read(
+                                          landscapeSettingsCategoryProvider
+                                              .notifier,
+                                        )
+                                        .state =
+                                    entries[i].path
                           : null,
                     ),
                   ),
@@ -829,11 +829,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> with HideMiniBar {
             compact: true,
             onTapOverride: (r) {
               if (_isEmbeddable(r.path)) {
-                ref
-                        .read(
-                          landscapeSettingsCategoryProvider.notifier,
-                        )
-                        .state =
+                ref.read(landscapeSettingsCategoryProvider.notifier).state =
                     r.path;
               } else {
                 context.push(r.path);
@@ -896,9 +892,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> with HideMiniBar {
             pressScale: 0.88,
             child: XianyuIconButton(
               icon: Icons.arrow_back,
-              onTap: () => ref
-                  .read(landscapeSettingsCategoryProvider.notifier)
-                  .state = _parentOf(sel),
+              onTap: () =>
+                  ref.read(landscapeSettingsCategoryProvider.notifier).state =
+                      _parentOf(sel),
             ),
           )
         : null;
@@ -947,8 +943,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> with HideMiniBar {
   String? _parentOf(String sel) {
     final exact = _panelParent[sel];
     if (exact != null) return exact;
-    if (sel.startsWith('/cloud-login/') ||
-        sel.startsWith('/cloud-folders/')) {
+    if (sel.startsWith('/cloud-login/') || sel.startsWith('/cloud-folders/')) {
       return '/cloud';
     }
     return null;
@@ -967,10 +962,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> with HideMiniBar {
           embedded: true,
         );
       }
-      return CloudPasswordLoginPage(
-        providerId: providerId,
-        embedded: true,
-      );
+      return CloudPasswordLoginPage(providerId: providerId, embedded: true);
     }
     if (path.startsWith('/cloud-folders/')) {
       final uri = Uri.parse(path);
@@ -1040,6 +1032,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> with HideMiniBar {
       _ => null,
     };
   }
+
   bool _isEmbeddable(String path) => _detailFor(path) != null;
 
   String? _titleOf(List<(String, List<_CategoryEntry>)> groups, String path) {

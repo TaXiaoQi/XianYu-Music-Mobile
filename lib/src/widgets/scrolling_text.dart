@@ -160,11 +160,7 @@ class _ScrollingTextState extends State<ScrollingText>
                       return Stack(
                         clipBehavior: Clip.none,
                         children: [
-                          Positioned(
-                            left: d,
-                            top: 0,
-                            child: marqueeText,
-                          ),
+                          Positioned(left: d, top: 0, child: marqueeText),
                           Positioned(
                             left: d + _textWidth + _gap,
                             top: 0,

@@ -10,7 +10,8 @@ import 'package:xianyu_music_mobile/src/rust/frb_generated.dart' show RustLib;
 // Core cloud/parser parse_share_url 接入抽查：优先 Rust（DLL 存在时），
 // 各盘 provider id / shareId / 提取码形态与 Dart fallback 一致。
 void main() {
-  final dllPath = Platform.environment['XIANYU_DLL'] ??
+  final dllPath =
+      Platform.environment['XIANYU_DLL'] ??
       p.join('rust', 'target', 'debug', 'xianyu_core.dll');
   final hasDll = File(dllPath).existsSync();
 
@@ -23,7 +24,8 @@ void main() {
 
   test('百度：?pwd= 提取码', () async {
     final i = await parseUrlToProvider(
-        'https://pan.baidu.com/s/1AbC_d-9?pwd=xy12');
+      'https://pan.baidu.com/s/1AbC_d-9?pwd=xy12',
+    );
     expect(i, isNotNull);
     expect(i!.providerId, 'baidu');
     expect(i.shareId, 'AbC_d-9');
@@ -32,18 +34,19 @@ void main() {
 
   test('百度短链：#/s/1xxx', () async {
     final i = await parseUrlToProvider(
-        'https://pan.baidu.com/share/init?surl=AbC_d-9');
+      'https://pan.baidu.com/share/init?surl=AbC_d-9',
+    );
     expect(i!.providerId, 'baidu');
     expect(i.shareId, 'AbC_d-9');
   });
 
   test('阿里：alipan/aliyundrive', () async {
-    final i =
-        await parseUrlToProvider('https://www.alipan.com/s/abcDEF123');
+    final i = await parseUrlToProvider('https://www.alipan.com/s/abcDEF123');
     expect(i!.providerId, 'aliyun');
     expect(i.shareId, 'abcDEF123');
     final j = await parseUrlToProvider(
-        'https://www.aliyundrive.com/s/abcDEF123?pwd=99');
+      'https://www.aliyundrive.com/s/abcDEF123?pwd=99',
+    );
     expect(j!.providerId, 'aliyun');
     expect(j.passcode, '99');
   });
@@ -63,19 +66,22 @@ void main() {
 
   test('天翼：/t/ 与 web/share?code=', () async {
     final i = await parseUrlToProvider(
-        'https://cloud.189.cn/t/AbCdEf0?accessCode=5678');
+      'https://cloud.189.cn/t/AbCdEf0?accessCode=5678',
+    );
     expect(i!.providerId, 'ecloud189');
     expect(i.shareId, 'AbCdEf0');
     expect(i.passcode, '5678');
-    final j =
-        await parseUrlToProvider('https://cloud.189.cn/web/share?code=z9y8');
+    final j = await parseUrlToProvider(
+      'https://cloud.189.cn/web/share?code=z9y8',
+    );
     expect(j!.providerId, 'ecloud189');
     expect(j.shareId, 'z9y8');
   });
 
   test('139：shareweb/#/w/i/xxx', () async {
     final i = await parseUrlToProvider(
-        'https://yun.139.com/shareweb/#/w/i/abcDEF123');
+      'https://yun.139.com/shareweb/#/w/i/abcDEF123',
+    );
     expect(i!.providerId, 'mobile139');
     expect(i.shareId, 'abcDEF123');
   });
@@ -89,10 +95,13 @@ void main() {
 
   test('123 盘：新域名连字符 key 与经典域名', () async {
     final i = await parseUrlToProvider(
-        'https://vip.share.123pan.cn/123pan/aaa-bbb-ccc');
+      'https://vip.share.123pan.cn/123pan/aaa-bbb-ccc',
+    );
     expect(i!.providerId, 'pan123');
     expect(i.shareId, 'aaa-bbb-ccc');
-    final j = await parseUrlToProvider('https://www.123pan.com/s/abcDEF?pwd=xy');
+    final j = await parseUrlToProvider(
+      'https://www.123pan.com/s/abcDEF?pwd=xy',
+    );
     expect(j!.providerId, 'pan123');
     expect(j.shareId, 'abcDEF');
     expect(j.passcode, 'xy');

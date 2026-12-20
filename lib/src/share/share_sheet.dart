@@ -45,7 +45,7 @@ Future<void> showSongShareSheet(
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 18, 20, 14),
-            child:   Text(
+            child: Text(
               tr('分享'),
               style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
             ),
@@ -55,63 +55,82 @@ Future<void> showSongShareSheet(
           if (PlatformCaps.supportsQQShare) ...[
             PressableScale(
               child: ListTile(
-              leading: _qqBadge('assets/icon/share_qq.png', fit: BoxFit.contain),
-              title:   Text(tr('分享到 QQ 好友')),
-              onTap: () {
-                Navigator.pop(ctx);
-                _shareViaQQ(overlay, ref, song, scene: TencentScene.kScene_QQ);
-              },
+                leading: _qqBadge(
+                  'assets/icon/share_qq.png',
+                  fit: BoxFit.contain,
+                ),
+                title: Text(tr('分享到 QQ 好友')),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _shareViaQQ(
+                    overlay,
+                    ref,
+                    song,
+                    scene: TencentScene.kScene_QQ,
+                  );
+                },
               ),
             ),
             PressableScale(
               child: ListTile(
-              leading: _qqBadge('assets/icon/share_qzone.jpg'),
-              title:   Text(tr('分享到 QQ 空间')),
-              subtitle:   Text(tr('QQ 空间支持网页分享，不支持音乐卡片')),
-              onTap: () {
-                Navigator.pop(ctx);
-                _shareViaQQ(overlay, ref, song, scene: TencentScene.kScene_QZone);
-              },
+                leading: _qqBadge('assets/icon/share_qzone.jpg'),
+                title: Text(tr('分享到 QQ 空间')),
+                subtitle: Text(tr('QQ 空间支持网页分享，不支持音乐卡片')),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _shareViaQQ(
+                    overlay,
+                    ref,
+                    song,
+                    scene: TencentScene.kScene_QZone,
+                  );
+                },
               ),
             ),
           ],
           PressableScale(
             child: ListTile(
-            leading: _customBadge(
-                context, _Share2Painter(Theme.of(context).colorScheme.primary)),
-            title:   Text(tr('分享到更多应用')),
-            subtitle:   Text(tr('调用手机系统原生分享，可发到微信/钉钉/短信等任意平台')),
-            onTap: () async {
-              Navigator.pop(ctx);
-              await _shareToOtherApps(overlay, ref, song);
-            },
+              leading: _customBadge(
+                context,
+                _Share2Painter(Theme.of(context).colorScheme.primary),
+              ),
+              title: Text(tr('分享到更多应用')),
+              subtitle: Text(tr('调用手机系统原生分享，可发到微信/钉钉/短信等任意平台')),
+              onTap: () async {
+                Navigator.pop(ctx);
+                await _shareToOtherApps(overlay, ref, song);
+              },
             ),
           ),
           PressableScale(
             child: ListTile(
-            leading: _customBadge(
-                context, _LinkPainter(Theme.of(context).colorScheme.primary)),
-            title:   Text(tr('复制分享链接')),
-            onTap: () async {
-              Navigator.pop(ctx);
-              await _copyLink(overlay, ref, song);
-            },
+              leading: _customBadge(
+                context,
+                _LinkPainter(Theme.of(context).colorScheme.primary),
+              ),
+              title: Text(tr('复制分享链接')),
+              onTap: () async {
+                Navigator.pop(ctx);
+                await _copyLink(overlay, ref, song);
+              },
             ),
           ),
           PressableScale(
             child: ListTile(
-            leading: _customBadge(
-                context, _CastPainter(Theme.of(context).colorScheme.primary)),
-            title:   Text(tr('投屏到 DLNA 设备')),
-            subtitle:   Text(tr('在局域网电视/音箱上播放这首歌')),
-            onTap: () {
-              Navigator.pop(ctx);
-              final current = ref.read(playerProvider).current;
-              if (current == null || current.path != song.path) {
-                ref.read(playerProvider.notifier).playQueue([song]);
-              }
-              showDlnaDeviceDialog(context, ref);
-            },
+              leading: _customBadge(
+                context,
+                _CastPainter(Theme.of(context).colorScheme.primary),
+              ),
+              title: Text(tr('投屏到 DLNA 设备')),
+              subtitle: Text(tr('在局域网电视/音箱上播放这首歌')),
+              onTap: () {
+                Navigator.pop(ctx);
+                final current = ref.read(playerProvider).current;
+                if (current == null || current.path != song.path) {
+                  ref.read(playerProvider.notifier).playQueue([song]);
+                }
+                showDlnaDeviceDialog(context, ref);
+              },
             ),
           ),
           const SizedBox(height: 8),
@@ -122,15 +141,12 @@ Future<void> showSongShareSheet(
 }
 
 Widget _qqBadge(String asset, {BoxFit fit = BoxFit.cover}) => Container(
-      width: 34,
-      height: 34,
-      decoration: const BoxDecoration(
-        shape: BoxShape.circle,
-        color: Colors.white,
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Image.asset(asset, width: 34, height: 34, fit: fit),
-    );
+  width: 34,
+  height: 34,
+  decoration: const BoxDecoration(shape: BoxShape.circle, color: Colors.white),
+  clipBehavior: Clip.antiAlias,
+  child: Image.asset(asset, width: 34, height: 34, fit: fit),
+);
 
 Widget _customBadge(BuildContext context, CustomPainter painter) {
   final scheme = Theme.of(context).colorScheme;
@@ -142,7 +158,11 @@ Widget _customBadge(BuildContext context, CustomPainter painter) {
       color: scheme.surfaceContainerHighest,
     ),
     alignment: Alignment.center,
-    child: SizedBox(width: 22, height: 22, child: CustomPaint(painter: painter)),
+    child: SizedBox(
+      width: 22,
+      height: 22,
+      child: CustomPaint(painter: painter),
+    ),
   );
 }
 
@@ -164,9 +184,15 @@ class _Share2Painter extends CustomPainter {
     canvas.drawCircle(Offset(6 * u, 12 * u), r, stroke);
     canvas.drawCircle(Offset(18 * u, 19 * u), r, stroke);
     canvas.drawLine(
-        Offset(8.59 * u, 13.51 * u), Offset(15.42 * u, 17.49 * u), stroke);
+      Offset(8.59 * u, 13.51 * u),
+      Offset(15.42 * u, 17.49 * u),
+      stroke,
+    );
     canvas.drawLine(
-        Offset(15.41 * u, 6.51 * u), Offset(8.59 * u, 10.49 * u), stroke);
+      Offset(15.41 * u, 6.51 * u),
+      Offset(8.59 * u, 10.49 * u),
+      stroke,
+    );
   }
 
   @override
@@ -189,20 +215,36 @@ class _LinkPainter extends CustomPainter {
 
     final p1 = Path()
       ..moveTo(10 * u, 13 * u)
-      ..arcToPoint(Offset(17.54 * u, 13.54 * u),
-          radius: Radius.circular(5 * u), largeArc: false, clockwise: false)
+      ..arcToPoint(
+        Offset(17.54 * u, 13.54 * u),
+        radius: Radius.circular(5 * u),
+        largeArc: false,
+        clockwise: false,
+      )
       ..lineTo(20.54 * u, 10.54 * u)
-      ..arcToPoint(Offset(13.47 * u, 3.47 * u),
-          radius: Radius.circular(5 * u), largeArc: false, clockwise: false)
+      ..arcToPoint(
+        Offset(13.47 * u, 3.47 * u),
+        radius: Radius.circular(5 * u),
+        largeArc: false,
+        clockwise: false,
+      )
       ..lineTo(11.75 * u, 5.18 * u);
 
     final p2 = Path()
       ..moveTo(14 * u, 11 * u)
-      ..arcToPoint(Offset(6.46 * u, 10.46 * u),
-          radius: Radius.circular(5 * u), largeArc: false, clockwise: false)
+      ..arcToPoint(
+        Offset(6.46 * u, 10.46 * u),
+        radius: Radius.circular(5 * u),
+        largeArc: false,
+        clockwise: false,
+      )
       ..lineTo(3.46 * u, 13.46 * u)
-      ..arcToPoint(Offset(10.53 * u, 20.53 * u),
-          radius: Radius.circular(5 * u), largeArc: false, clockwise: false)
+      ..arcToPoint(
+        Offset(10.53 * u, 20.53 * u),
+        radius: Radius.circular(5 * u),
+        largeArc: false,
+        clockwise: false,
+      )
       ..lineTo(12.24 * u, 18.82 * u);
 
     canvas.drawPath(p1, stroke);
@@ -230,33 +272,49 @@ class _CastPainter extends CustomPainter {
     final screen = Path()
       ..moveTo(2 * u, 8 * u)
       ..lineTo(2 * u, 6 * u)
-      ..arcToPoint(Offset(4 * u, 4 * u),
-          radius: Radius.circular(2 * u), clockwise: true)
+      ..arcToPoint(
+        Offset(4 * u, 4 * u),
+        radius: Radius.circular(2 * u),
+        clockwise: true,
+      )
       ..lineTo(20 * u, 4 * u)
-      ..arcToPoint(Offset(22 * u, 6 * u),
-          radius: Radius.circular(2 * u), clockwise: true)
+      ..arcToPoint(
+        Offset(22 * u, 6 * u),
+        radius: Radius.circular(2 * u),
+        clockwise: true,
+      )
       ..lineTo(22 * u, 18 * u)
-      ..arcToPoint(Offset(20 * u, 20 * u),
-          radius: Radius.circular(2 * u), clockwise: true)
+      ..arcToPoint(
+        Offset(20 * u, 20 * u),
+        radius: Radius.circular(2 * u),
+        clockwise: true,
+      )
       ..lineTo(16 * u, 20 * u);
     canvas.drawPath(screen, stroke);
 
     final wave1 = Path()
       ..moveTo(2 * u, 12 * u)
-      ..arcToPoint(Offset(10 * u, 20 * u),
-          radius: Radius.circular(9 * u), clockwise: true);
+      ..arcToPoint(
+        Offset(10 * u, 20 * u),
+        radius: Radius.circular(9 * u),
+        clockwise: true,
+      );
     canvas.drawPath(wave1, stroke);
     final wave2 = Path()
       ..moveTo(2 * u, 16 * u)
-      ..arcToPoint(Offset(6 * u, 20 * u),
-          radius: Radius.circular(5 * u), clockwise: true);
+      ..arcToPoint(
+        Offset(6 * u, 20 * u),
+        radius: Radius.circular(5 * u),
+        clockwise: true,
+      );
     canvas.drawPath(wave2, stroke);
     canvas.drawCircle(
-        Offset(2 * u, 20 * u),
-        u * 0.9,
-        Paint()
-          ..color = color
-          ..style = PaintingStyle.fill);
+      Offset(2 * u, 20 * u),
+      u * 0.9,
+      Paint()
+        ..color = color
+        ..style = PaintingStyle.fill,
+    );
   }
 
   @override
@@ -275,7 +333,9 @@ Future<String> _ensureUrl(WidgetRef ref, QueueItem song) async {
 }
 
 Future<(QueueItem, File?)> _resolveLocalCover(
-    WidgetRef ref, QueueItem song) async {
+  WidgetRef ref,
+  QueueItem song,
+) async {
   var updated = song;
   if (!song.isOnline && (song.coverPath == null || song.coverPath!.isEmpty)) {
     try {
@@ -287,8 +347,10 @@ Future<(QueueItem, File?)> _resolveLocalCover(
         path: song.path,
       );
       if (p.isEmpty && SafChannel.isSafPath(song.path)) {
-        final healed =
-            await SafChannel.extractCoverToCache(song.path, cacheRoot);
+        final healed = await SafChannel.extractCoverToCache(
+          song.path,
+          cacheRoot,
+        );
         if (healed.isNotEmpty) {
           p = await getSongCoverThumbnail(
             dbPath: dbPath,
@@ -316,7 +378,11 @@ String _buildShareText(WidgetRef ref, QueueItem song, String url) {
   return '$firstLine\n$url';
 }
 
-Future<void> _copyLink(OverlayState overlay, WidgetRef ref, QueueItem song) async {
+Future<void> _copyLink(
+  OverlayState overlay,
+  WidgetRef ref,
+  QueueItem song,
+) async {
   final (song2, _) = await _resolveLocalCover(ref, song);
   final url = await _ensureUrl(ref, song2);
   if (url.isEmpty) {
@@ -345,7 +411,9 @@ Future<void> _shareViaQQ(
 
   final qq = ref.read(qqShareServiceProvider);
   if (!await qq.isQQInstalled()) {
-    await Clipboard.setData(ClipboardData(text: _buildShareText(ref, song2, url)));
+    await Clipboard.setData(
+      ClipboardData(text: _buildShareText(ref, song2, url)),
+    );
     showXianYuToastByOverlay(overlay, tr('未安装 QQ，分享链接已复制'));
     return;
   }
@@ -396,7 +464,9 @@ Future<void> _shareViaQQ(
     case QqShareResult.canceled:
       showXianYuToastByOverlay(overlay, tr('已取消分享'));
     default:
-      await Clipboard.setData(ClipboardData(text: _buildShareText(ref, song, url)));
+      await Clipboard.setData(
+        ClipboardData(text: _buildShareText(ref, song, url)),
+      );
       showXianYuToastByOverlay(overlay, tr('分享失败，链接已复制'));
   }
 }
@@ -415,24 +485,33 @@ Future<void> _shareToOtherApps(
   ref.read(shareServiceProvider).reportShareAction();
 
   final artist = song.artist.isEmpty ? tr('未知歌手') : song.artist;
-  final shareText =
-      tr('{title} · {artist}\n来自弦予音乐\n{url}', {'title': song.title, 'artist': artist, 'url': url});
+  final shareText = tr('{title} · {artist}\n来自弦予音乐\n{url}', {
+    'title': song.title,
+    'artist': artist,
+    'url': url,
+  });
 
   try {
     final sent = await shareViaSystem(text: shareText, filePath: cover?.path);
     if (sent != null) {
       if (!sent) {
-        await Clipboard.setData(ClipboardData(text: _buildShareText(ref, song2, url)));
+        await Clipboard.setData(
+          ClipboardData(text: _buildShareText(ref, song2, url)),
+        );
         showXianYuToastByOverlay(overlay, tr('分享失败，链接已复制'));
       }
       return;
     }
-    await SharePlus.instance.share(ShareParams(
-      files: cover == null ? null : [XFile(cover.path)],
-      text: shareText,
-    ));
+    await SharePlus.instance.share(
+      ShareParams(
+        files: cover == null ? null : [XFile(cover.path)],
+        text: shareText,
+      ),
+    );
   } catch (_) {
-    await Clipboard.setData(ClipboardData(text: _buildShareText(ref, song2, url)));
+    await Clipboard.setData(
+      ClipboardData(text: _buildShareText(ref, song2, url)),
+    );
     showXianYuToastByOverlay(overlay, tr('分享失败，链接已复制'));
   }
 }
@@ -449,10 +528,7 @@ Future<File?> _localCoverFile(QueueItem song) async {
   }
 
   final online = _decodeMap(song.onlineSongJson);
-  final candidates = <String?>[
-    song.coverUrl,
-    online?['picture']?.toString(),
-  ];
+  final candidates = <String?>[song.coverUrl, online?['picture']?.toString()];
   for (final c in candidates) {
     if (c != null && c.isNotEmpty && _isRemoteHttp(c)) {
       final f = await _downloadCoverToTemp(c);
@@ -468,7 +544,8 @@ Future<File?> _downloadCoverToTemp(String url) async {
     if (bytes != null && bytes.isNotEmpty) {
       final dir = await getTemporaryDirectory();
       final file = File(
-          '${dir.path}/xiuxwe_share_${DateTime.now().millisecondsSinceEpoch}.jpg');
+        '${dir.path}/xiuxwe_share_${DateTime.now().millisecondsSinceEpoch}.jpg',
+      );
       await file.writeAsBytes(bytes);
       return file;
     }
@@ -482,8 +559,9 @@ Future<File?> _resizeCoverForShare(File src) async {
   try {
     final decoded = img.decodeImage(await src.readAsBytes());
     if (decoded == null) return null;
-    final longer =
-        decoded.width > decoded.height ? decoded.width : decoded.height;
+    final longer = decoded.width > decoded.height
+        ? decoded.width
+        : decoded.height;
     img.Image out = decoded;
     if (longer > 256) {
       final scale = 256 / longer;
@@ -495,7 +573,8 @@ Future<File?> _resizeCoverForShare(File src) async {
     }
     final dir = await getTemporaryDirectory();
     final file = File(
-        '${dir.path}/xiuxwe_qq_${DateTime.now().millisecondsSinceEpoch}.jpg');
+      '${dir.path}/xiuxwe_qq_${DateTime.now().millisecondsSinceEpoch}.jpg',
+    );
     await file.writeAsBytes(img.encodeJpg(out, quality: 85));
     return file;
   } catch (_) {
@@ -517,7 +596,8 @@ Future<File?> _downloadToTemp(String url) async {
     if (bytes.isEmpty) return null;
     final dir = await getTemporaryDirectory();
     final file = File(
-        '${dir.path}/xiuxwe_share_${DateTime.now().millisecondsSinceEpoch}.jpg');
+      '${dir.path}/xiuxwe_share_${DateTime.now().millisecondsSinceEpoch}.jpg',
+    );
     await file.writeAsBytes(bytes);
     return file;
   } catch (_) {

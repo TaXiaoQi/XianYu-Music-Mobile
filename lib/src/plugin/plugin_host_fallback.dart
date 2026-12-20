@@ -4,7 +4,10 @@ import '../core/application_logger.dart';
 import '../rust/api.dart' as frb;
 import 'fallback_modules/registry.dart';
 import 'fallback_modules/types.dart'
-    show kFallbackModuleLxRecommendSheets, kFallbackModuleLxToplist, kFallbackModulePluginFallback;
+    show
+        kFallbackModuleLxRecommendSheets,
+        kFallbackModuleLxToplist,
+        kFallbackModulePluginFallback;
 import 'plugin_models.dart';
 
 final RegExp _qqPattern = RegExp(r'qq', caseSensitive: false);
@@ -47,10 +50,16 @@ Map<String, dynamic> _lxItemToQqMusicFreeItem(Map<String, dynamic> item) {
 }
 
 Future<List<Map<String, dynamic>>> _qqHostSearchBuiltinItems(
-    PluginSource source, String keyword,
-    {int limit = 30}) async {
+  PluginSource source,
+  String keyword, {
+  int limit = 30,
+}) async {
   try {
-    final json = await frb.lxSearch(source: 'tx', keyword: keyword, limit: limit);
+    final json = await frb.lxSearch(
+      source: 'tx',
+      keyword: keyword,
+      limit: limit,
+    );
     final list = jsonDecode(json);
     if (list is! List || list.isEmpty) return const [];
     return list
@@ -65,12 +74,15 @@ Future<List<Map<String, dynamic>>> _qqHostSearchBuiltinItems(
 }
 
 Future<List<PluginSearchResult>> qqHostSearchFallback(
-    PluginSource source,
-    String keyword, {
-    int limit = 30,
-  }) async {
+  PluginSource source,
+  String keyword, {
+  int limit = 30,
+}) async {
   // 服务端配置可整体关闭该链路（配置化下发，无可执行代码）
-  if (fallbackMethodDisabled(kFallbackModulePluginFallback, 'hostSearchFallback')) {
+  if (fallbackMethodDisabled(
+    kFallbackModulePluginFallback,
+    'hostSearchFallback',
+  )) {
     return const [];
   }
   final items = await _qqHostSearchBuiltinItems(source, keyword, limit: limit);
@@ -79,7 +91,10 @@ Future<List<PluginSearchResult>> qqHostSearchFallback(
 
 /// 内置 QQ 条目（MusicFree item 形状）→ PluginSearchResult
 /// （rawData 保留 lx 原始字段，播放链 getMusicFreeUrl 依赖）
-PluginSearchResult _qqItemToResult(Map<String, dynamic> m, PluginSource source) {
+PluginSearchResult _qqItemToResult(
+  Map<String, dynamic> m,
+  PluginSource source,
+) {
   return PluginSearchResult(
     name: (m['title'] ?? '').toString(),
     singer: (m['artist'] ?? '').toString(),
@@ -102,7 +117,8 @@ Map<String, dynamic> qqRawAlbumToMusicFreeItem(Map<String, dynamic> album) {
     'albumMID': albumMid,
     'title': albumName,
     'name': albumName,
-    'artwork': album['albumPic'] ??
+    'artwork':
+        album['albumPic'] ??
         (albumMid.isNotEmpty
             ? 'https://y.gtimg.cn/music/photo_new/T002R800x800M000$albumMid.jpg'
             : null),
@@ -115,11 +131,17 @@ Map<String, dynamic> qqRawAlbumToMusicFreeItem(Map<String, dynamic> album) {
 }
 
 Future<List<Map<String, dynamic>>> _qqHostAlbumSearchBuiltinItems(
-    PluginSource source, String keyword,
-    {int page = 1, int limit = 30}) async {
+  PluginSource source,
+  String keyword, {
+  int page = 1,
+  int limit = 30,
+}) async {
   try {
-    final json =
-        await frb.txSearchAlbums(keyword: keyword, page: page, limit: limit);
+    final json = await frb.txSearchAlbums(
+      keyword: keyword,
+      page: page,
+      limit: limit,
+    );
     final list = jsonDecode(json);
     if (list is! List || list.isEmpty) return const [];
     return list
@@ -133,23 +155,37 @@ Future<List<Map<String, dynamic>>> _qqHostAlbumSearchBuiltinItems(
 }
 
 Future<List<Map<String, dynamic>>> qqHostAlbumSearchFallback(
-    PluginSource source,
-    String keyword, {
-    int page = 1,
-    int limit = 30,
-  }) async {
-  if (fallbackMethodDisabled(kFallbackModulePluginFallback, 'hostAlbumSearchFallback')) {
+  PluginSource source,
+  String keyword, {
+  int page = 1,
+  int limit = 30,
+}) async {
+  if (fallbackMethodDisabled(
+    kFallbackModulePluginFallback,
+    'hostAlbumSearchFallback',
+  )) {
     return const [];
   }
-  return _qqHostAlbumSearchBuiltinItems(source, keyword, page: page, limit: limit);
+  return _qqHostAlbumSearchBuiltinItems(
+    source,
+    keyword,
+    page: page,
+    limit: limit,
+  );
 }
 
 Future<List<Map<String, dynamic>>> _qqHostAlbumSongsBuiltinItems(
-    PluginSource source, String albumMid,
-    {int page = 1, int limit = 30}) async {
+  PluginSource source,
+  String albumMid, {
+  int page = 1,
+  int limit = 30,
+}) async {
   try {
-    final json =
-        await frb.txAlbumSongs(albumMid: albumMid, page: page, limit: limit);
+    final json = await frb.txAlbumSongs(
+      albumMid: albumMid,
+      page: page,
+      limit: limit,
+    );
     final list = jsonDecode(json);
     if (list is! List || list.isEmpty) return const [];
     return list
@@ -164,16 +200,23 @@ Future<List<Map<String, dynamic>>> _qqHostAlbumSongsBuiltinItems(
 }
 
 Future<List<PluginSearchResult>> qqHostAlbumSongsFallback(
-    PluginSource source,
-    String albumMid, {
-    int page = 1,
-    int limit = 30,
-  }) async {
-  if (fallbackMethodDisabled(kFallbackModulePluginFallback, 'hostAlbumSongsFallback')) {
+  PluginSource source,
+  String albumMid, {
+  int page = 1,
+  int limit = 30,
+}) async {
+  if (fallbackMethodDisabled(
+    kFallbackModulePluginFallback,
+    'hostAlbumSongsFallback',
+  )) {
     return const [];
   }
-  final items =
-      await _qqHostAlbumSongsBuiltinItems(source, albumMid, page: page, limit: limit);
+  final items = await _qqHostAlbumSongsBuiltinItems(
+    source,
+    albumMid,
+    page: page,
+    limit: limit,
+  );
   return items.map((m) => _qqItemToResult(m, source)).toList();
 }
 
@@ -184,7 +227,10 @@ Future<List<PluginSearchResult>> qqFillSongDurations(
 ) async {
   if (!isQqMusicPluginSource(source, platform)) return results;
   if (results.isEmpty) return results;
-  if (fallbackMethodDisabled(kFallbackModulePluginFallback, 'fillSongDurations')) {
+  if (fallbackMethodDisabled(
+    kFallbackModulePluginFallback,
+    'fillSongDurations',
+  )) {
     return results;
   }
   return _fillSongDurationsBuiltin(source, results);
@@ -195,17 +241,20 @@ Future<List<PluginSearchResult>> _fillSongDurationsBuiltin(
   List<PluginSearchResult> results,
 ) async {
   final missing = results
-      .where((r) =>
-          r.interval.trim().isEmpty &&
-          r.rawData != null &&
-          r.rawData!['id'] != null &&
-          (r.rawData!['id'] as String?)?.isNotEmpty != false)
+      .where(
+        (r) =>
+            r.interval.trim().isEmpty &&
+            r.rawData != null &&
+            r.rawData!['id'] != null &&
+            (r.rawData!['id'] as String?)?.isNotEmpty != false,
+      )
       .toList();
   if (missing.isEmpty) return results;
   try {
     final ids = missing.map((r) => r.rawData!['id'].toString()).toList();
-    final mapJson =
-        await frb.txBatchTrackInterval(songIdsJson: jsonEncode(ids));
+    final mapJson = await frb.txBatchTrackInterval(
+      songIdsJson: jsonEncode(ids),
+    );
     final map = jsonDecode(mapJson);
     if (map is! Map || map.isEmpty) return results;
     return results.map((r) {
@@ -228,12 +277,17 @@ String _formatSeconds(int secs) {
   return '$m:$s';
 }
 
-final RegExp _qqTrialUrlRe =
-    RegExp(r'/RS0\d[A-Za-z0-9]{8,}\.(mp3|m4a|flac)(?:[?#]|$)', caseSensitive: false);
+final RegExp _qqTrialUrlRe = RegExp(
+  r'/RS0\d[A-Za-z0-9]{8,}\.(mp3|m4a|flac)(?:[?#]|$)',
+  caseSensitive: false,
+);
 bool isQqTrialMediaUrl(String? url) =>
     url != null && _qqTrialUrlRe.hasMatch(url);
 
-PluginSearchResult lxSearchItemToResult(String sourceKey, Map<String, dynamic> m) {
+PluginSearchResult lxSearchItemToResult(
+  String sourceKey,
+  Map<String, dynamic> m,
+) {
   final raw = Map<String, dynamic>.from(m)
     ..['source'] = sourceKey
     ..['_hostLxFallback'] = true;
@@ -276,11 +330,17 @@ Future<List<PluginSearchResult>> lxHostSearchFallback(
   int limit = 30,
 }) async {
   try {
-    final json =
-        await frb.lxSearch(source: sourceKey, keyword: keyword, limit: limit);
+    final json = await frb.lxSearch(
+      source: sourceKey,
+      keyword: keyword,
+      limit: limit,
+    );
     final list = jsonDecode(json);
-    AppLog.debug('plugin', '[lxHostSearch] source=$sourceKey keyword=$keyword '
-        'list=${(list is List) ? list.length : 'nonList'}');
+    AppLog.debug(
+      'plugin',
+      '[lxHostSearch] source=$sourceKey keyword=$keyword '
+          'list=${(list is List) ? list.length : 'nonList'}',
+    );
     if (list is! List || list.isEmpty) return const [];
     return list
         .whereType<Map>()
@@ -289,7 +349,10 @@ Future<List<PluginSearchResult>> lxHostSearchFallback(
         .map((m) => lxSearchItemToResult(sourceKey, m))
         .toList();
   } catch (e, st) {
-    AppLog.warn('plugin', '[lxHostSearch] source=$sourceKey EXCEPTION: $e\n$st');
+    AppLog.warn(
+      'plugin',
+      '[lxHostSearch] source=$sourceKey EXCEPTION: $e\n$st',
+    );
     return const [];
   }
 }
@@ -309,8 +372,11 @@ Future<List<Map<String, dynamic>>> lxHostPlaylistSearchFallback(
       limit: limit,
     );
     final list = jsonDecode(json);
-    AppLog.debug('plugin', '[lxHostPlaylistSearch] source=$sourceKey keyword=$keyword '
-        'list=${(list is List) ? list.length : 'nonList'}');
+    AppLog.debug(
+      'plugin',
+      '[lxHostPlaylistSearch] source=$sourceKey keyword=$keyword '
+          'list=${(list is List) ? list.length : 'nonList'}',
+    );
     if (list is! List || list.isEmpty) return const [];
     return list
         .whereType<Map>()
@@ -334,7 +400,9 @@ Future<List<Map<String, dynamic>>> lxHostPlaylistSearchFallback(
         .toList();
   } catch (e, st) {
     AppLog.warn(
-        'plugin', '[lxHostPlaylistSearch] source=$sourceKey EXCEPTION: $e\n$st');
+      'plugin',
+      '[lxHostPlaylistSearch] source=$sourceKey EXCEPTION: $e\n$st',
+    );
     return const [];
   }
 }
@@ -356,9 +424,12 @@ Future<List<PluginSearchResult>> lxHostPlaylistTracksFallback(
     final result = jsonDecode(json);
     if (result is! Map) return const [];
     final list = result['list'];
-    AppLog.debug('plugin', '[lxHostPlaylistTracks] source=$sourceKey '
-        'playlistId=$playlistId page=$page '
-        'list=${(list is List) ? list.length : 'nonList'}');
+    AppLog.debug(
+      'plugin',
+      '[lxHostPlaylistTracks] source=$sourceKey '
+          'playlistId=$playlistId page=$page '
+          'list=${(list is List) ? list.length : 'nonList'}',
+    );
     if (list is! List || list.isEmpty) return const [];
     return list
         .whereType<Map>()
@@ -367,8 +438,10 @@ Future<List<PluginSearchResult>> lxHostPlaylistTracksFallback(
         .map((m) => lxSearchItemToResult(sourceKey, m))
         .toList();
   } catch (e, st) {
-    AppLog.warn('plugin',
-        '[lxHostPlaylistTracks] source=$sourceKey EXCEPTION: $e\n$st');
+    AppLog.warn(
+      'plugin',
+      '[lxHostPlaylistTracks] source=$sourceKey EXCEPTION: $e\n$st',
+    );
     return const [];
   }
 }
@@ -384,8 +457,10 @@ Future<List<dynamic>> lxToplistBoardsFallback(List<String> sourceKeys) async {
   // 永不返回，列表页会永久转圈；异常上抛，由页面 catch 转「失败点击重试」态
   AppLog.info('plugin', '[lxToplistBoards] 开始: sources=$sourceKeys');
   final sources =
-      fallbackModuleSourceOrder(kFallbackModuleLxToplist, sourceKeys) ?? sourceKeys;
-  final json = await frb.lxToplistBoards(sources: sources)
+      fallbackModuleSourceOrder(kFallbackModuleLxToplist, sourceKeys) ??
+      sourceKeys;
+  final json = await frb
+      .lxToplistBoards(sources: sources)
       .timeout(const Duration(seconds: 12));
   AppLog.info('plugin', '[lxToplistBoards] 返回 ${json.length} 字节');
   final boards = jsonDecode(json);
@@ -408,12 +483,14 @@ Future<List<Map<String, dynamic>>> lxToplistBoardSongsFallback(
   }
   try {
     // Dart 层超时兜底：Rust 内部有 8s+5s 封面上界，桥传输层挂起时 await 永不返回
-    final json = await frb.lxToplistBoardSongs(
-      source: sourceKey,
-      boardId: boardId,
-      page: page,
-      limit: limit,
-    ).timeout(const Duration(seconds: 15));
+    final json = await frb
+        .lxToplistBoardSongs(
+          source: sourceKey,
+          boardId: boardId,
+          page: page,
+          limit: limit,
+        )
+        .timeout(const Duration(seconds: 15));
     final result = jsonDecode(json);
     final list = result is Map ? result['list'] : null;
     if (list is! List) return const [];
@@ -423,8 +500,10 @@ Future<List<Map<String, dynamic>>> lxToplistBoardSongsFallback(
         .where((m) => (m['songmid'] ?? '').toString().isNotEmpty)
         .toList();
   } catch (e, st) {
-    AppLog.warn('plugin',
-        '[lxToplistBoardSongs] source=$sourceKey board=$boardId EXCEPTION: $e\n$st');
+    AppLog.warn(
+      'plugin',
+      '[lxToplistBoardSongs] source=$sourceKey board=$boardId EXCEPTION: $e\n$st',
+    );
     return const [];
   }
 }
@@ -436,21 +515,28 @@ Future<Map<String, dynamic>?> lxRecommendSheetTagsFallback(
   List<String> sourceKeys,
 ) async {
   if (sourceKeys.isEmpty) return null;
-  if (fallbackMethodDisabled(kFallbackModuleLxRecommendSheets, 'getRecommendSheetTags')) {
+  if (fallbackMethodDisabled(
+    kFallbackModuleLxRecommendSheets,
+    'getRecommendSheetTags',
+  )) {
     return null;
   }
   // 服务端签名配置可调整平台来源（顺序即配置顺序）
-  final ordered = fallbackModuleSourceOrder(kFallbackModuleLxRecommendSheets, sourceKeys) ??
+  final ordered =
+      fallbackModuleSourceOrder(kFallbackModuleLxRecommendSheets, sourceKeys) ??
       sourceKeys;
   try {
     // Dart 层超时兜底：Rust 四平台并发有 6s 上界，桥传输层挂起时 await 永不返回
-    final json = await frb.lxRecommendSheetTags(sources: ordered)
+    final json = await frb
+        .lxRecommendSheetTags(sources: ordered)
         .timeout(const Duration(seconds: 12));
     final result = jsonDecode(json);
     return result is Map ? result.cast<String, dynamic>() : null;
   } catch (e, st) {
-    AppLog.warn('plugin',
-        '[lxRecommendSheetTags] sources=$ordered EXCEPTION: $e\n$st');
+    AppLog.warn(
+      'plugin',
+      '[lxRecommendSheetTags] sources=$ordered EXCEPTION: $e\n$st',
+    );
     return null;
   }
 }
@@ -462,22 +548,29 @@ Future<Map<String, dynamic>?> lxRecommendSheetsByTagFallback(
   Map<String, dynamic>? tag,
   int page,
 ) async {
-  if (fallbackMethodDisabled(kFallbackModuleLxRecommendSheets, 'getRecommendSheetsByTag')) {
+  if (fallbackMethodDisabled(
+    kFallbackModuleLxRecommendSheets,
+    'getRecommendSheetsByTag',
+  )) {
     return null;
   }
   try {
     // Dart 层超时兜底：Rust 内部有 8s 上界，桥传输层挂起时 await 永不返回
-    final json = await frb.lxRecommendSheetsByTag(
-      source: sourceKey,
-      tagId: (tag?['id'] ?? '').toString(),
-      digest: (tag?['digest'] ?? '').toString(),
-      page: page,
-    ).timeout(const Duration(seconds: 15));
+    final json = await frb
+        .lxRecommendSheetsByTag(
+          source: sourceKey,
+          tagId: (tag?['id'] ?? '').toString(),
+          digest: (tag?['digest'] ?? '').toString(),
+          page: page,
+        )
+        .timeout(const Duration(seconds: 15));
     final result = jsonDecode(json);
     return result is Map ? result.cast<String, dynamic>() : null;
   } catch (e, st) {
-    AppLog.warn('plugin',
-        '[lxRecommendSheetsByTag] source=$sourceKey tag=${tag?['id']} page=$page EXCEPTION: $e\n$st');
+    AppLog.warn(
+      'plugin',
+      '[lxRecommendSheetsByTag] source=$sourceKey tag=${tag?['id']} page=$page EXCEPTION: $e\n$st',
+    );
     return null;
   }
 }

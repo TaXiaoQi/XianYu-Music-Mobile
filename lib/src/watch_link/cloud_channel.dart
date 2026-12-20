@@ -46,9 +46,9 @@ class WatchCloudChannel {
     _closed = false;
     try {
       final ws = await WebSocket.connect(url).timeout(
-            const Duration(seconds: 8),
-            onTimeout: () => throw TimeoutException('relay connect timeout'),
-          );
+        const Duration(seconds: 8),
+        onTimeout: () => throw TimeoutException('relay connect timeout'),
+      );
       // close() 可能在 WebSocket.connect 等待期间被调用（设置开关/断开）：
       // 此时绝不能再接管新 socket，否则会留一个无人管理的连接
       if (gen != _connectGen || _closed) {
@@ -92,10 +92,12 @@ class WatchCloudChannel {
       final map = jsonDecode(text) as Map<String, dynamic>;
       switch (map['op']) {
         case 'ready':
-          _eventCtrl.add(CloudLinkEvent._(
-            CloudLinkEvent.ready,
-            peerName: (map['peer'] as String?) ?? '',
-          ));
+          _eventCtrl.add(
+            CloudLinkEvent._(
+              CloudLinkEvent.ready,
+              peerName: (map['peer'] as String?) ?? '',
+            ),
+          );
         case 'peer_lost':
           _eventCtrl.add(const CloudLinkEvent._(CloudLinkEvent.peerLost));
         case 'replaced':
@@ -104,7 +106,9 @@ class WatchCloudChannel {
         default:
           break;
       }
-    } catch (_) { /* 解析失败按默认值处理 */ }
+    } catch (_) {
+      /* 解析失败按默认值处理 */
+    }
   }
 
   Future<void> send(Uint8List bytes) async {

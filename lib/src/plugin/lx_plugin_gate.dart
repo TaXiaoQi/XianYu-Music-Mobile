@@ -12,11 +12,13 @@ import 'plugin_models.dart';
 bool hasEnabledLxPluginFor(List<PluginSource> plugins, String platform) {
   final enabled = plugins.where((p) => p.enabled);
   if (platform == 'qishui') {
-    return enabled.any((p) =>
-        p.format == PluginFormat.lx
-            ? p.sources.contains('qs')
-            : QishuiSheetImport.isQishuiSource(p.name, p.sources));
+    return enabled.any(
+      (p) => p.format == PluginFormat.lx
+          ? p.sources.contains('qs')
+          : QishuiSheetImport.isQishuiSource(p.name, p.sources),
+    );
   }
-  return enabled
-      .any((p) => p.format == PluginFormat.lx && p.sources.contains(platform));
+  return enabled.any(
+    (p) => p.format == PluginFormat.lx && p.sources.contains(platform),
+  );
 }

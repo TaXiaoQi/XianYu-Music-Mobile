@@ -39,43 +39,45 @@ class _AboutPageState extends ConsumerState<AboutPage> {
     ('@TaXiaoQi', 'https://github.com/TaXiaoQi'),
   ];
 
-  static List<AcknowledgementItem> get _defaultAcknowledgements =>
-      const <AcknowledgementItem>[
-        AcknowledgementItem(
-            name: '@Zencok', url: 'https://github.com/Zencok'),
-        AcknowledgementItem(
-            name: '@jay3-yy', url: 'https://github.com/jay3-yy'),
-        AcknowledgementItem(
-            name: '@QFDY-GZC', url: 'https://github.com/QFDY-GZC'),
-      ];
+  static List<AcknowledgementItem>
+  get _defaultAcknowledgements => const <AcknowledgementItem>[
+    AcknowledgementItem(name: '@Zencok', url: 'https://github.com/Zencok'),
+    AcknowledgementItem(name: '@jay3-yy', url: 'https://github.com/jay3-yy'),
+    AcknowledgementItem(name: '@QFDY-GZC', url: 'https://github.com/QFDY-GZC'),
+  ];
 
   List<AcknowledgementItem> get _allAcknowledgements {
     final base = _config.acknowledgements.isNotEmpty
         ? _config.acknowledgements
         : _defaultAcknowledgements;
     final seen = <String>{};
-    return base
-        .where((it) => seen.add(it.name))
-        .toList(growable: false);
+    return base.where((it) => seen.add(it.name)).toList(growable: false);
   }
 
   static List<AcknowledgementItem> get _defaultReferenceProjects =>
       const <AcknowledgementItem>[
         AcknowledgementItem(
-            name: '弦予音乐桌面端',
-            url: 'https://github.com/TaXiaoQi/XianYu-Music-Desktop'),
+          name: '弦予音乐桌面端',
+          url: 'https://github.com/TaXiaoQi/XianYu-Music-Desktop',
+        ),
         AcknowledgementItem(
-            name: 'BakaMusic', url: 'https://github.com/Zencok/BakaMusic'),
+          name: 'BakaMusic',
+          url: 'https://github.com/Zencok/BakaMusic',
+        ),
         AcknowledgementItem(
-            name: 'Xianyu', url: 'https://github.com/jay3-yy/Xianyu/releases'),
+          name: 'Xianyu',
+          url: 'https://github.com/jay3-yy/Xianyu/releases',
+        ),
         AcknowledgementItem(
-            name: 'RawS', url: 'https://github.com/QFDY-GZC/RawS-Music'),
+          name: 'RawS',
+          url: 'https://github.com/QFDY-GZC/RawS-Music',
+        ),
       ];
 
   List<AcknowledgementItem> get _allReferenceProjects =>
       _config.referenceProjects.isNotEmpty
-          ? _config.referenceProjects
-          : _defaultReferenceProjects;
+      ? _config.referenceProjects
+      : _defaultReferenceProjects;
 
   @override
   void initState() {
@@ -99,7 +101,9 @@ class _AboutPageState extends ConsumerState<AboutPage> {
     }
     if (_debugTapCount >= _debugTapHintStart) {
       showXianYuToast(
-          context, tr('再点击 {n} 次即可进入调试模式', {'n': _debugTapTarget - _debugTapCount}));
+        context,
+        tr('再点击 {n} 次即可进入调试模式', {'n': _debugTapTarget - _debugTapCount}),
+      );
     }
   }
 
@@ -136,15 +140,15 @@ class _AboutPageState extends ConsumerState<AboutPage> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(title,
-                style: const TextStyle(
-                    fontSize: 17, fontWeight: FontWeight.bold)),
+            Text(
+              title,
+              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+            ),
             const SizedBox(height: 6),
             Text(
               subtitle,
               textAlign: TextAlign.center,
-              style:
-                  TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+              style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
             ),
             const SizedBox(height: 16),
             if (chipItems.isEmpty)
@@ -163,7 +167,10 @@ class _AboutPageState extends ConsumerState<AboutPage> {
                 children: [
                   for (final it in chipItems)
                     _DeveloperChip(
-                        name: it.name, url: it.url, onOpen: _openUrl),
+                      name: it.name,
+                      url: it.url,
+                      onOpen: _openUrl,
+                    ),
                 ],
               ),
             const SizedBox(height: 18),
@@ -173,7 +180,9 @@ class _AboutPageState extends ConsumerState<AboutPage> {
                 onPressed: () => Navigator.of(ctx).pop(),
                 style: FilledButton.styleFrom(
                   padding: const EdgeInsets.symmetric(
-                      horizontal: 32, vertical: 10),
+                    horizontal: 32,
+                    vertical: 10,
+                  ),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
                   ),
@@ -214,10 +223,14 @@ class _AboutPageState extends ConsumerState<AboutPage> {
       if (_config.projectUrl.isNotEmpty)
         (icon: Icons.code, label: tr('开源地址'), url: _config.projectUrl),
     ];
-    final portraitFloating = !widget.embedded &&
+    final portraitFloating =
+        !widget.embedded &&
         MediaQuery.of(context).orientation != Orientation.landscape &&
-        (ref.watch(settingsProvider
-                .select((s) => s.valueOrNull?.floatingSearchBar ?? false)) ==
+        (ref.watch(
+              settingsProvider.select(
+                (s) => s.valueOrNull?.floatingSearchBar ?? false,
+              ),
+            ) ==
             true);
     return Scaffold(
       backgroundColor: appScaffoldBackground(context, ref),
@@ -226,169 +239,207 @@ class _AboutPageState extends ConsumerState<AboutPage> {
           _floatHost(
             portraitFloating || widget.embedded,
             ListView(
-        padding: EdgeInsets.fromLTRB(
-            24,
-            widget.embedded
-                // 横屏面板宿主顶栏覆盖式（悬浮/固定同构）：顶距自垫栏高，
-                // 内容从宿主顶栏下穿过被实时模糊
-                ? landscapePanelBand(context, ref) + 24
-                : portraitFloating
+              padding: EdgeInsets.fromLTRB(
+                24,
+                widget.embedded
+                    // 横屏面板宿主顶栏覆盖式（悬浮/固定同构）：顶距自垫栏高，
+                    // 内容从宿主顶栏下穿过被实时模糊
+                    ? landscapePanelBand(context, ref) + 24
+                    : portraitFloating
                     ? GlassTopBar.height(context) + 6
                     : 24,
-            24, 24),
-        children: [
-          Center(
-            child: const AppLogo(size: 96, radius: 24),
-          ),
-          const SizedBox(height: 14),
-            Center(
-            child: Text(tr('弦予音乐'),
-                style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-          ),
-          const SizedBox(height: 4),
-          Center(
-            // 连点彩蛋入口：走全局弹簧按压缩放（渲染层动画，连点不卡）
-            child: PressableScale(
-              pressScale: 0.92,
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: _handleVersionTap,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 14, vertical: 6),
+                24,
+                24,
+              ),
+              children: [
+                Center(child: const AppLogo(size: 96, radius: 24)),
+                const SizedBox(height: 14),
+                Center(
                   child: Text(
-                    tr('版本 {v}', {'v': appVersion}),
+                    tr('弦予音乐'),
+                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Center(
+                  // 连点彩蛋入口：走全局弹簧按压缩放（渲染层动画，连点不卡）
+                  child: PressableScale(
+                    pressScale: 0.92,
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: _handleVersionTap,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 6,
+                        ),
+                        child: Text(
+                          tr('版本 {v}', {'v': appVersion}),
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Center(
+                  child: Text(
+                    tr('将音乐给予你'),
                     style: TextStyle(
-                        fontSize: 13, color: scheme.onSurfaceVariant),
-                  ),
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 8),
-          Center(
-            child: Text(
-              tr('将音乐给予你'),
-              style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
-            ),
-          ),
-          const SizedBox(height: 20),
-          // 横屏面板按桌面端排布：一排实心钮 + 一排浅色钮，居中自适应；
-          // 竖屏保持全宽检查更新 + 「更多信息」列表卡片
-          if (widget.embedded) ..._landscapeActionButtons()
-          else ...[
-            if (_config.updateEnabled && PlatformCaps.supportsInAppUpdate)
-              PressableScale(
-                pressScale: 0.92,
-                child: FilledButton.icon(
-                  onPressed: _checkingUpdate ? null : _checkUpdate,
-                  icon: _checkingUpdate
-                      ? const SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.system_update_alt, size: 18),
-                  label: Text(_checkingUpdate ? tr('检查中…') : tr('检查更新')),
-                  style: FilledButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
+                      fontSize: 13,
+                      color: scheme.onSurfaceVariant,
                     ),
                   ),
                 ),
-              ),
-            if (links.isNotEmpty) ...[
-            const SizedBox(height: 28),
-            Text(tr('更多信息'),
-                style: TextStyle(
-                    fontSize: 13,
-                    color: scheme.primary,
-                    fontWeight: FontWeight.w600)),
-            const SizedBox(height: 8),
-            Container(
-              decoration: BoxDecoration(
-                color: appCardFill(context, ref),
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Column(
-                children: [
-                  for (final item in links) ...[
+                const SizedBox(height: 20),
+                // 横屏面板按桌面端排布：一排实心钮 + 一排浅色钮，居中自适应；
+                // 竖屏保持全宽检查更新 + 「更多信息」列表卡片
+                if (widget.embedded)
+                  ..._landscapeActionButtons()
+                else ...[
+                  if (_config.updateEnabled && PlatformCaps.supportsInAppUpdate)
                     PressableScale(
-                      child: ListTile(
-                        leading: Icon(item.icon, color: scheme.primary),
-                        title: Text(item.label),
-                        trailing: Icon(Icons.open_in_new,
-                            size: 16, color: scheme.outline),
-                        onTap: () => _openUrl(item.url),
+                      pressScale: 0.92,
+                      child: FilledButton.icon(
+                        onPressed: _checkingUpdate ? null : _checkUpdate,
+                        icon: _checkingUpdate
+                            ? const SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Icon(Icons.system_update_alt, size: 18),
+                        label: Text(_checkingUpdate ? tr('检查中…') : tr('检查更新')),
+                        style: FilledButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
                       ),
                     ),
-                    Divider(height: 1, indent: 52, color: scheme.outlineVariant),
+                  if (links.isNotEmpty) ...[
+                    const SizedBox(height: 28),
+                    Text(
+                      tr('更多信息'),
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: scheme.primary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Container(
+                      decoration: BoxDecoration(
+                        color: appCardFill(context, ref),
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Column(
+                        children: [
+                          for (final item in links) ...[
+                            PressableScale(
+                              child: ListTile(
+                                leading: Icon(item.icon, color: scheme.primary),
+                                title: Text(item.label),
+                                trailing: Icon(
+                                  Icons.open_in_new,
+                                  size: 16,
+                                  color: scheme.outline,
+                                ),
+                                onTap: () => _openUrl(item.url),
+                              ),
+                            ),
+                            Divider(
+                              height: 1,
+                              indent: 52,
+                              color: scheme.outlineVariant,
+                            ),
+                          ],
+                          PressableScale(
+                            child: ListTile(
+                              leading: Icon(
+                                Icons.book_outlined,
+                                color: scheme.primary,
+                              ),
+                              title: Text(tr('参考项目')),
+                              trailing: Icon(
+                                Icons.chevron_right,
+                                size: 18,
+                                color: scheme.outline,
+                              ),
+                              onTap: () =>
+                                  _showReferenceProjects(_allReferenceProjects),
+                            ),
+                          ),
+                          if (_allAcknowledgements.isNotEmpty)
+                            PressableScale(
+                              child: ListTile(
+                                leading: Icon(
+                                  Icons.favorite_outline,
+                                  color: scheme.primary,
+                                ),
+                                title: Text(tr('致谢名单')),
+                                trailing: Icon(
+                                  Icons.chevron_right,
+                                  size: 18,
+                                  color: scheme.outline,
+                                ),
+                                onTap: () =>
+                                    _showAcknowledgements(_allAcknowledgements),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
                   ],
-                  PressableScale(
-                    child: ListTile(
-                      leading: Icon(Icons.book_outlined, color: scheme.primary),
-                      title: Text(tr('参考项目')),
-                      trailing: Icon(Icons.chevron_right,
-                          size: 18, color: scheme.outline),
-                      onTap: () => _showReferenceProjects(_allReferenceProjects),
+                ],
+                const SizedBox(height: 28),
+                Center(
+                  child: Text(
+                    tr('开发者名单（排名不分先后）'),
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      color: scheme.onSurfaceVariant,
                     ),
                   ),
-                  if (_allAcknowledgements.isNotEmpty)
-                    PressableScale(
-                      child: ListTile(
-                        leading: Icon(Icons.favorite_outline, color: scheme.primary),
-                        title: Text(tr('致谢名单')),
-                        trailing: Icon(Icons.chevron_right,
-                            size: 18, color: scheme.outline),
-                        onTap: () => _showAcknowledgements(_allAcknowledgements),
-                      ),
+                ),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  alignment: WrapAlignment.center,
+                  children: [
+                    for (final d in _developers)
+                      _DeveloperChip(name: d.$1, url: d.$2, onOpen: _openUrl),
+                  ],
+                ),
+                const SizedBox(height: 20),
+                Center(
+                  child: Text(
+                    tr('© 2026 弦予音乐 · 源码可见协议 XSAL-1.0'),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 12, color: scheme.outline),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Center(
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => _openUrl('https://beian.miit.gov.cn/'),
+                    child: Text(
+                      tr('粤ICP备2026149270号-2A'),
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 12, color: scheme.outline),
                     ),
-                ],
-              ),
+                  ),
+                ),
+              ],
             ),
-            ],
-          ],
-          const SizedBox(height: 28),
-          Center(
-            child: Text(
-              tr('开发者名单（排名不分先后）'),
-              style: TextStyle(
-                  fontSize: 12.5, color: scheme.onSurfaceVariant),
-            ),
-          ),
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            alignment: WrapAlignment.center,
-            children: [
-              for (final d in _developers)
-                _DeveloperChip(name: d.$1, url: d.$2, onOpen: _openUrl),
-            ],
-          ),
-          const SizedBox(height: 20),
-          Center(
-            child: Text(
-              tr('© 2026 弦予音乐 · 源码可见协议 XSAL-1.0'),
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 12, color: scheme.outline),
-            ),
-          ),
-          const SizedBox(height: 6),
-          Center(
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () => _openUrl('https://beian.miit.gov.cn/'),
-              child: Text(
-                tr('粤ICP备2026149270号-2A'),
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 12, color: scheme.outline),
-              ),
-            ),
-          ),
-        ],
-      ),
           ),
           if (!widget.embedded)
             Positioned(
@@ -397,7 +448,7 @@ class _AboutPageState extends ConsumerState<AboutPage> {
               right: 0,
               child: GlassTopBar(
                 leading: const BackButton(),
-                title:   Text(tr('关于')),
+                title: Text(tr('关于')),
               ),
             ),
         ],
@@ -409,7 +460,8 @@ class _AboutPageState extends ConsumerState<AboutPage> {
     if (floating) return Positioned.fill(child: RepaintBoundary(child: child));
     return Padding(
       padding: EdgeInsets.only(
-          top: widget.embedded ? 0 : GlassTopBar.height(context)),
+        top: widget.embedded ? 0 : GlassTopBar.height(context),
+      ),
       child: child,
     );
   }
@@ -555,8 +607,7 @@ class _DeveloperChipState extends ConsumerState<_DeveloperChip> {
         duration: const Duration(milliseconds: 120),
         curve: Curves.easeOut,
         child: Container(
-          padding:
-              const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
           decoration: BoxDecoration(
             color: _pressed
                 ? scheme.primary.withValues(alpha: 0.14)

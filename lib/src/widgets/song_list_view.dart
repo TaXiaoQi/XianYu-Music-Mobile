@@ -35,10 +35,8 @@ SongRowPlay songRowPlay(WidgetRef ref, {VoidCallback? onPlay}) {
   if (onPlay == null) return const SongRowPlay._(null, null);
   final single =
       (ref.read(settingsProvider).valueOrNull?.songClickAction ?? 'single') ==
-          'single';
-  return single
-      ? SongRowPlay._(onPlay, null)
-      : SongRowPlay._(() {}, onPlay);
+      'single';
+  return single ? SongRowPlay._(onPlay, null) : SongRowPlay._(() {}, onPlay);
 }
 
 class CoverRow extends StatelessWidget {
@@ -96,10 +94,7 @@ class CoverRow extends StatelessWidget {
                 ],
               ),
             ),
-            if (trailing != null) ...[
-              const SizedBox(width: 8),
-              trailing!,
-            ],
+            if (trailing != null) ...[const SizedBox(width: 8), trailing!],
           ],
         ),
       ),
@@ -169,9 +164,11 @@ class _SongsListViewState extends ConsumerState<SongsListView> {
   late final ScrollController _controller;
   bool _ownsController = false;
   final ScrollController _batchController = ScrollController();
-  late final StaggerWindow _stagger = StaggerWindow(onClosed: () {
-    if (mounted) setState(() {});
-  });
+  late final StaggerWindow _stagger = StaggerWindow(
+    onClosed: () {
+      if (mounted) setState(() {});
+    },
+  );
 
   @override
   void initState() {
@@ -193,19 +190,20 @@ class _SongsListViewState extends ConsumerState<SongsListView> {
   Widget build(BuildContext context) {
     final songs = widget.songs;
     if (songs.isEmpty) {
-      return   Center(child: Text(tr('暂无歌曲')));
+      return Center(child: Text(tr('暂无歌曲')));
     }
     final batch = widget.batch;
     final single =
-        (ref.watch(settingsProvider.select(
-              (s) => s.valueOrNull?.songClickAction,
-            )) ??
+        (ref.watch(
+              settingsProvider.select((s) => s.valueOrNull?.songClickAction),
+            ) ??
             'single') ==
         'single';
     final m = ListMetrics.ofRef(ref);
     final themeSlot = widget.themeSlot;
-    final rowBackground =
-        themeSlot == null ? null : themeTintOrNull(ref, themeSlot);
+    final rowBackground = themeSlot == null
+        ? null
+        : themeTintOrNull(ref, themeSlot);
 
     final onPlay = widget.onPlay;
     final enableActions = widget.enableActions;
@@ -221,7 +219,10 @@ class _SongsListViewState extends ConsumerState<SongsListView> {
             s.title,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: m.titleSize, fontWeight: FontWeight.w600),
+            style: TextStyle(
+              fontSize: m.titleSize,
+              fontWeight: FontWeight.w600,
+            ),
           ),
           subtitle: Text(
             '${s.artist} · ${s.album}',
@@ -266,14 +267,14 @@ class _SongsListViewState extends ConsumerState<SongsListView> {
                     : null;
                 final openActions = enableActions
                     ? () => showSongActionsSheet(
-                          rowContext,
-                          ref: ref,
-                          item: s.toQueueItem(),
-                          onPlay: play,
-                          onRemove: widget.onRemoveSong == null
-                              ? null
-                              : () => widget.onRemoveSong!(s),
-                        )
+                        rowContext,
+                        ref: ref,
+                        item: s.toQueueItem(),
+                        onPlay: play,
+                        onRemove: widget.onRemoveSong == null
+                            ? null
+                            : () => widget.onRemoveSong!(s),
+                      )
                     : null;
                 final scheme = Theme.of(rowContext).colorScheme;
                 // 搜索高亮时用富文本省略号；其余走跑马灯（收藏页同款）
@@ -292,15 +293,17 @@ class _SongsListViewState extends ConsumerState<SongsListView> {
                           highlight,
                           hlColor,
                           style: TextStyle(
-                              fontSize: m.titleSize,
-                              fontWeight: FontWeight.w600),
+                            fontSize: m.titleSize,
+                            fontWeight: FontWeight.w600,
+                          ),
                           maxLines: 1,
                         )
                       : ScrollingText(
                           text: s.title,
                           style: TextStyle(
-                              fontSize: m.titleSize,
-                              fontWeight: FontWeight.w600),
+                            fontSize: m.titleSize,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                   subtitle: hasKw
                       ? highlightedText(
@@ -343,7 +346,9 @@ class _SongsListViewState extends ConsumerState<SongsListView> {
                             tooltip: tr('收藏'),
                             padding: EdgeInsets.zero,
                             constraints: const BoxConstraints(
-                                minWidth: 28, minHeight: 28),
+                              minWidth: 28,
+                              minHeight: 28,
+                            ),
                             visualDensity: VisualDensity.compact,
                             onPressed: () => rowRef
                                 .read(favoritesProvider.notifier)
@@ -358,7 +363,9 @@ class _SongsListViewState extends ConsumerState<SongsListView> {
                           tooltip: tr('更多'),
                           padding: EdgeInsets.zero,
                           constraints: const BoxConstraints(
-                              minWidth: 28, minHeight: 28),
+                            minWidth: 28,
+                            minHeight: 28,
+                          ),
                           visualDensity: VisualDensity.compact,
                           onPressed: openActions,
                         ),
@@ -481,15 +488,13 @@ Widget highlightedText(
 }) {
   final kw = keyword?.trim() ?? '';
   if (kw.isEmpty || source.isEmpty) {
-    return Text(source,
-        style: style, maxLines: maxLines, overflow: overflow);
+    return Text(source, style: style, maxLines: maxLines, overflow: overflow);
   }
 
   final lowerSource = source.toLowerCase();
   final lowerKw = kw.toLowerCase();
   if (!lowerSource.contains(lowerKw)) {
-    return Text(source,
-        style: style, maxLines: maxLines, overflow: overflow);
+    return Text(source, style: style, maxLines: maxLines, overflow: overflow);
   }
 
   final spans = <TextSpan>[];
@@ -505,10 +510,12 @@ Widget highlightedText(
     if (idx > start) {
       spans.add(TextSpan(text: source.substring(start, idx)));
     }
-    spans.add(TextSpan(
-      text: source.substring(idx, idx + kw.length),
-      style: TextStyle(color: highlightColor, fontWeight: FontWeight.w700),
-    ));
+    spans.add(
+      TextSpan(
+        text: source.substring(idx, idx + kw.length),
+        style: TextStyle(color: highlightColor, fontWeight: FontWeight.w700),
+      ),
+    );
     start = idx + kw.length;
   }
 

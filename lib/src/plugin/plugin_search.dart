@@ -22,7 +22,11 @@ class PluginSearchService {
     for (final source in enabled) {
       if (source.format.usesMfSandbox) {
         try {
-          final items = await catalog.searchMusic(source, keyword, limit: limit);
+          final items = await catalog.searchMusic(
+            source,
+            keyword,
+            limit: limit,
+          );
           if (items.isNotEmpty) results.add((source, items));
         } catch (e) {
           AppLog.debug('plugin', '插件搜索失败(${source.name}): $e');
@@ -35,8 +39,12 @@ class PluginSearchService {
       final merged = <PluginSearchResult>[];
       for (final key in sourceKeys) {
         try {
-          final items =
-              await engine.searchInPlugin(source, key, keyword, limit: limit);
+          final items = await engine.searchInPlugin(
+            source,
+            key,
+            keyword,
+            limit: limit,
+          );
           merged.addAll(items);
         } catch (e) {
           AppLog.debug('plugin', '插件搜索失败(${source.name}/$key): $e');

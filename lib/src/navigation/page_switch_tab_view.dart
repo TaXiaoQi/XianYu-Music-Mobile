@@ -105,8 +105,10 @@ class _PageSwitchTabViewState extends State<PageSwitchTabView> {
         page += 0.5;
       }
     }
-    tabSwipeReleasePage.value = math
-        .min(math.max(page.round(), 0), widget.children.length - 1);
+    tabSwipeReleasePage.value = math.min(
+      math.max(page.round(), 0),
+      widget.children.length - 1,
+    );
     tabSwipePageFraction.value = -1;
   }
 
@@ -179,9 +181,9 @@ class _PageSwitchTabViewState extends State<PageSwitchTabView> {
   late List<ValueNotifier<bool>> _tabVisible;
 
   List<ValueNotifier<bool>> _buildTabVisible() => List.generate(
-        widget.children.length,
-        (i) => ValueNotifier<bool>(i == widget.currentIndex),
-      );
+    widget.children.length,
+    (i) => ValueNotifier<bool>(i == widget.currentIndex),
+  );
 
   void _syncVisibleNotifier() {
     for (var i = 0; i < _tabVisible.length; i++) {
@@ -216,11 +218,7 @@ class _PageSwitchTabViewState extends State<PageSwitchTabView> {
 }
 
 class TabKeepAlivePage extends StatefulWidget {
-  const TabKeepAlivePage({
-    super.key,
-    required this.child,
-    this.visible,
-  });
+  const TabKeepAlivePage({super.key, required this.child, this.visible});
 
   final Widget child;
 

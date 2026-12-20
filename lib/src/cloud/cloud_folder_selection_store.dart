@@ -118,9 +118,14 @@ class CloudFolderNameCache {
               if (f.key.isNotEmpty && f.value.isNotEmpty) f.key: f.value,
           },
     }..removeWhere((k, v) => v.isEmpty);
-    final same = map.length == normalized.length &&
-        map.entries.every((e) => const MapEquality<String, String>()
-            .equals(normalized[e.key] ?? const {}, e.value));
+    final same =
+        map.length == normalized.length &&
+        map.entries.every(
+          (e) => const MapEquality<String, String>().equals(
+            normalized[e.key] ?? const {},
+            e.value,
+          ),
+        );
     if (same) return false;
     _cache = normalized;
     await _persist();
@@ -239,11 +244,16 @@ class CloudFolderSelectionStore {
       for (final e in incoming.entries)
         if (e.key.isNotEmpty) e.key: e.value.toSet().toList(),
     }..removeWhere((k, v) => v.isEmpty);
-    final same = map.length == normalized.length &&
-        map.entries.every((e) =>
-            normalized.containsKey(e.key) &&
-            const ListEquality<String>()
-                .equals(normalized[e.key] ?? const [], e.value));
+    final same =
+        map.length == normalized.length &&
+        map.entries.every(
+          (e) =>
+              normalized.containsKey(e.key) &&
+              const ListEquality<String>().equals(
+                normalized[e.key] ?? const [],
+                e.value,
+              ),
+        );
     if (same) return false;
     _cache = normalized;
     await _persist();
@@ -277,7 +287,10 @@ class CloudFolderSelectionStore {
     }
     await _persist();
     // 扫描范围变了：该账号的网盘页全量扫描缓存作废，下次进入重扫
-    await CloudScanCacheStore.instance.invalidate(providerId, accountId: accountId);
+    await CloudScanCacheStore.instance.invalidate(
+      providerId,
+      accountId: accountId,
+    );
     // 用户勾选变更并入共享同步时钟（凭据与目录选择同载荷上传）
     await CloudCredentialsStore.instance.noteLocalChange();
     onPersisted?.call();

@@ -106,9 +106,10 @@ class _SequentialFadeGateState extends State<_SequentialFadeGate>
   @override
   Widget build(BuildContext context) {
     return FadeTransition(
-      opacity: Tween<double>(begin: 1, end: 0).animate(
-        CurvedAnimation(parent: _c, curve: Curves.easeInOut),
-      ),
+      opacity: Tween<double>(
+        begin: 1,
+        end: 0,
+      ).animate(CurvedAnimation(parent: _c, curve: Curves.easeInOut)),
       child: _showLandscape ? widget.landscape : widget.portrait,
     );
   }

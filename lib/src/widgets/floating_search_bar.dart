@@ -32,8 +32,9 @@ class FloatingSearchBar extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = Theme.of(context).colorScheme;
-    final hasPlugin = ref.watch(pluginManagerProvider
-        .select((s) => s.sources.any((p) => p.enabled)));
+    final hasPlugin = ref.watch(
+      pluginManagerProvider.select((s) => s.sources.any((p) => p.enabled)),
+    );
 
     final content = Material(
       color: Colors.transparent,
@@ -80,10 +81,13 @@ class FloatingSearchBar extends ConsumerWidget {
                             behavior: HitTestBehavior.opaque,
                             child: Container(
                               padding: const EdgeInsets.symmetric(
-                                  horizontal: 7, vertical: 5),
+                                horizontal: 7,
+                                vertical: 5,
+                              ),
                               decoration: BoxDecoration(
-                                color:
-                                    const Color(0xFFEC4141).withValues(alpha: 0.12),
+                                color: const Color(
+                                  0xFFEC4141,
+                                ).withValues(alpha: 0.12),
                                 borderRadius: BorderRadius.circular(16),
                               ),
                               child: const Icon(
@@ -130,13 +134,16 @@ class FloatingGlassSurface extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final lowPerf = ref.watch(
       settingsProvider.select(
-          (s) => performancePriority(s.valueOrNull ?? const AppSettings())),
+        (s) => performancePriority(s.valueOrNull ?? const AppSettings()),
+      ),
     );
     final budget = watchBlurBudget(ref, BlurSurfaceType.header);
     final liquid =
-        (ref.watch(settingsProvider.select((s) => s.valueOrNull?.liquidGlass)) ??
+        (ref.watch(
+              settingsProvider.select((s) => s.valueOrNull?.liquidGlass),
+            ) ??
             false) &&
-            !lowPerf;
+        !lowPerf;
 
     if (liquid) {
       final quality = liquidGlassQualitySetting(ref);
@@ -202,13 +209,16 @@ class XianyuPill extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final lowPerf = ref.watch(
       settingsProvider.select(
-          (s) => performancePriority(s.valueOrNull ?? const AppSettings())),
+        (s) => performancePriority(s.valueOrNull ?? const AppSettings()),
+      ),
     );
     final budget = watchBlurBudget(ref, BlurSurfaceType.header);
     final liquid =
-        (ref.watch(settingsProvider.select((s) => s.valueOrNull?.liquidGlass)) ??
+        (ref.watch(
+              settingsProvider.select((s) => s.valueOrNull?.liquidGlass),
+            ) ??
             false) &&
-            !lowPerf;
+        !lowPerf;
 
     final content = Material(
       color: Colors.transparent,
@@ -290,9 +300,7 @@ class FloatingSourcePill extends ConsumerWidget {
       freshBackdrop: true,
       child: Container(
         height: height,
-        constraints: BoxConstraints(
-          minWidth: height + 12,
-        ),
+        constraints: BoxConstraints(minWidth: height + 12),
         padding: EdgeInsets.symmetric(horizontal: 14),
         alignment: Alignment.center,
         // sr.pill 的底色画在这层内层 Container 上，不必改公共玻璃原语 XianyuPill。
@@ -309,9 +317,7 @@ class FloatingSourcePill extends ConsumerWidget {
           style: TextStyle(
             fontSize: 13,
             fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-            color: selected
-                ? scheme.primary
-                : scheme.onSurfaceVariant,
+            color: selected ? scheme.primary : scheme.onSurfaceVariant,
           ),
         ),
       ),
@@ -344,7 +350,8 @@ class XianyuIconButton extends StatelessWidget {
         data: const IconThemeData(size: 20).copyWith(
           color: color ?? Theme.of(context).colorScheme.onSurfaceVariant,
         ),
-        child: iconChild ??
+        child:
+            iconChild ??
             Icon(
               icon,
               size: 20,
@@ -405,10 +412,7 @@ class FloatingTopBar extends StatelessWidget {
             chromeFrame: chromeFrame,
           ),
         ),
-        for (final action in actions) ...[
-          const SizedBox(width: 10),
-          action,
-        ],
+        for (final action in actions) ...[const SizedBox(width: 10), action],
       ],
     );
   }
@@ -454,10 +458,7 @@ class FloatingGlassSearchField extends ConsumerWidget {
           readOnly: readOnly,
           autofocus: autofocus,
           textInputAction: TextInputAction.search,
-          style: TextStyle(
-            fontSize: 14.5,
-            color: scheme.onSurface,
-          ),
+          style: TextStyle(fontSize: 14.5, color: scheme.onSurface),
           textAlignVertical: TextAlignVertical.center,
           cursorColor: scheme.primary,
           onChanged: onChanged,
@@ -472,9 +473,15 @@ class FloatingGlassSearchField extends ConsumerWidget {
             isDense: isDense,
             contentPadding: const EdgeInsets.symmetric(horizontal: 15),
             border: InputBorder.none,
-            prefixIcon: Icon(Icons.search, size: 19, color: scheme.onSurfaceVariant),
-            prefixIconConstraints:
-                const BoxConstraints(minWidth: 40, minHeight: 44),
+            prefixIcon: Icon(
+              Icons.search,
+              size: 19,
+              color: scheme.onSurfaceVariant,
+            ),
+            prefixIconConstraints: const BoxConstraints(
+              minWidth: 40,
+              minHeight: 44,
+            ),
             suffixIcon: showClear
                 ? PressableScale(
                     pressScale: 0.88,
@@ -482,7 +489,9 @@ class FloatingGlassSearchField extends ConsumerWidget {
                       icon: const Icon(Icons.clear, size: 19),
                       padding: EdgeInsets.zero,
                       constraints: const BoxConstraints.tightFor(
-                          width: 32, height: 44),
+                        width: 32,
+                        height: 44,
+                      ),
                       onPressed: onClear,
                     ),
                   )
@@ -529,8 +538,9 @@ class FloatingTabPill extends ConsumerWidget {
           child: Container(
             decoration: BoxDecoration(
               color: themeTintOrNull(ref, 'sr.chips'),
-              borderRadius:
-                  BorderRadius.circular((height / 2 - 6).clamp(0.0, 999.0)),
+              borderRadius: BorderRadius.circular(
+                (height / 2 - 6).clamp(0.0, 999.0),
+              ),
             ),
             child: singleTab
                 ? Theme(
@@ -540,10 +550,10 @@ class FloatingTabPill extends ConsumerWidget {
                         // 单 tab 不画任何指示块,透明即可
                         indicator: const BoxDecoration(),
                         // hover/按压高亮一并关掉,避免第二指示块观感
-                        overlayColor:
-                            const WidgetStatePropertyAll(Colors.transparent),
-                        labelPadding:
-                            const EdgeInsets.symmetric(horizontal: 8),
+                        overlayColor: const WidgetStatePropertyAll(
+                          Colors.transparent,
+                        ),
+                        labelPadding: const EdgeInsets.symmetric(horizontal: 8),
                       ),
                     ),
                     child: child,
@@ -556,21 +566,20 @@ class FloatingTabPill extends ConsumerWidget {
                         // 选中器与悬浮底栏选择器同口径:胶囊指示块(primary@12%),
                         // 去掉 Material 默认下划线
                         indicator: BoxDecoration(
-                          color: Theme.of(context)
-                              .colorScheme
-                              .primary
-                              .withValues(alpha: 0.12),
+                          color: Theme.of(
+                            context,
+                          ).colorScheme.primary.withValues(alpha: 0.12),
                           borderRadius: BorderRadius.circular(999),
                         ),
                         indicatorSize: TabBarIndicatorSize.tab,
                         // hover/按压高亮一并关掉:镜像窗口里鼠标悬停会被当成
                         // 第二颗指示块,且底栏选择器本身无水波纹
-                        overlayColor:
-                            const WidgetStatePropertyAll(Colors.transparent),
+                        overlayColor: const WidgetStatePropertyAll(
+                          Colors.transparent,
+                        ),
                         // 等分后单 tab 宽度有限,收窄标签内边距,
                         // 避免「自定义壁纸」等长标签被裁
-                        labelPadding:
-                            const EdgeInsets.symmetric(horizontal: 8),
+                        labelPadding: const EdgeInsets.symmetric(horizontal: 8),
                       ),
                     ),
                     child: child,
@@ -635,8 +644,9 @@ class _TabDropletStackState extends State<_TabDropletStack> {
                   indicator: const BoxDecoration(),
                   indicatorSize: TabBarIndicatorSize.tab,
                   // 同上:关掉 hover/按压高亮,避免第二指示块观感
-                  overlayColor:
-                      const WidgetStatePropertyAll(Colors.transparent),
+                  overlayColor: const WidgetStatePropertyAll(
+                    Colors.transparent,
+                  ),
                   labelPadding: const EdgeInsets.symmetric(horizontal: 8),
                 ),
               ),
@@ -690,20 +700,11 @@ class FloatingSearchTopBar extends StatelessWidget {
               const SizedBox(width: 10),
             ],
             Expanded(child: field),
-            if (action != null) ...[
-              const SizedBox(width: 10),
-              action!,
-            ],
+            if (action != null) ...[const SizedBox(width: 10), action!],
           ],
         ),
-        if (tabPill != null) ...[
-          const SizedBox(height: 10),
-          tabPill!,
-        ],
-        if (bottomPill != null) ...[
-          const SizedBox(height: 10),
-          bottomPill!,
-        ],
+        if (tabPill != null) ...[const SizedBox(height: 10), tabPill!],
+        if (bottomPill != null) ...[const SizedBox(height: 10), bottomPill!],
       ],
     );
   }
@@ -716,12 +717,15 @@ Widget floatingChromeBar(
   List<Widget> actions = const [],
   PreferredSizeWidget? bottom,
   TabController? bottomTabController,
+
   /// true：title 自带胶囊形态（横屏悬浮搜索条），直接 Expanded 撑满，
   /// 不再包 XianyuPill（防双层胶囊）；默认 false 走竖屏页签标题胶囊
   bool expandedTitle = false,
+
   /// 顶距覆盖：横屏延伸进摄像头区时 statusBar 是挖孔高度（60+），
   /// 悬浮 chrome 要贴顶，由调用方传 8 绕开
   double? topInset,
+
   /// 品牌胶囊：贴左独立悬浮（横屏悬浮态左缘「弦予音乐」，Rail 上方），
   /// 调用方自带胶囊形态与挖孔避让；工具行不从它续排
   Widget? brand,
@@ -729,17 +733,14 @@ Widget floatingChromeBar(
   /// 工具行（leading/title/actions）左缩进：横屏悬浮态传 rail 宽-12，
   /// 工具行从 rail 中线起排跟手分隔线；默认 0 紧贴左缘（竖屏）
   double leadIndent = 0,
-  }) {
+}) {
   final statusBar = topInset ?? MediaQuery.paddingOf(context).top;
   final bottomH = bottom?.preferredSize.height ?? 0;
   // leadIndent > 0（横屏首页 chrome）：品牌贴左独立悬浮、工具行从缩进处
   // 起排；leadIndent == 0（pane 内 chrome/竖屏）：品牌在流内续排不遮返回
   final brandInFlow = leadIndent <= 0 && brand != null;
   final lead = <Widget>[
-    if (brandInFlow) ...[
-      brand,
-      const SizedBox(width: 10),
-    ],
+    if (brandInFlow) ...[brand, const SizedBox(width: 10)],
     if (leading != null) ...[
       _chromeGlassAction(context, leading),
       const SizedBox(width: 10),
@@ -799,8 +800,9 @@ Widget floatingChromeBar(
                                     fontSize: 17,
                                     fontWeight: FontWeight.w800,
                                     letterSpacing: 0.3,
-                                    color:
-                                        Theme.of(context).colorScheme.onSurface,
+                                    color: Theme.of(
+                                      context,
+                                    ).colorScheme.onSurface,
                                   ),
                                   child: title,
                                 ),
@@ -852,8 +854,9 @@ Widget _chromeGlassAction(BuildContext context, Widget w) {
   return XianyuPill(
     radius: 20,
     child: IconTheme(
-      data: const IconThemeData(size: 20)
-          .copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+      data: const IconThemeData(
+        size: 20,
+      ).copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
       child: w,
     ),
   );

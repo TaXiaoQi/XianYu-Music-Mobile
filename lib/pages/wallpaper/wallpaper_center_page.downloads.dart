@@ -42,7 +42,9 @@ class _MyDownloadsTabState extends ConsumerState<_MyDownloadsTab>
                 )
                 .toList();
       if (mounted) setState(() => _downloads = list);
-    } catch (e) { AppLog.warn('wallpaper', '读取下载列表失败: $e'); }
+    } catch (e) {
+      AppLog.warn('wallpaper', '读取下载列表失败: $e');
+    }
   }
 
   /// 删除下载记录：同时删掉数据目录里的副本。
@@ -63,9 +65,12 @@ class _MyDownloadsTabState extends ConsumerState<_MyDownloadsTab>
       );
       final localPath = removed['localPath'] as String?;
       if (localPath != null && localPath.isNotEmpty) {
-        final applied =
-            ref.read(settingsProvider).valueOrNull?.customBackground;
-        final inUse = applied != null &&
+        final applied = ref
+            .read(settingsProvider)
+            .valueOrNull
+            ?.customBackground;
+        final inUse =
+            applied != null &&
             (applied.imagePath == localPath ||
                 applied.motionVideoPath == localPath);
         final f = File(localPath);
@@ -79,7 +84,9 @@ class _MyDownloadsTabState extends ConsumerState<_MyDownloadsTab>
           }
         }
       }
-    } catch (e) { AppLog.warn('wallpaper', '删除下载记录失败: $e'); }
+    } catch (e) {
+      AppLog.warn('wallpaper', '删除下载记录失败: $e');
+    }
   }
 
   @override
@@ -106,50 +113,50 @@ class _MyDownloadsTabState extends ConsumerState<_MyDownloadsTab>
         final exists = File(path).existsSync();
         return PressableScale(
           child: ListTile(
-          leading: ClipRRect(
-            borderRadius: BorderRadius.circular(8),
-            child: thumb.isNotEmpty
-                ? CachedNetworkImage(
-                    imageUrl: thumb,
-                    width: 48,
-                    height: 48,
-                    fit: BoxFit.cover,
-                    errorWidget: (_, _, _) => const SizedBox(
+            leading: ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: thumb.isNotEmpty
+                  ? CachedNetworkImage(
+                      imageUrl: thumb,
+                      width: 48,
+                      height: 48,
+                      fit: BoxFit.cover,
+                      errorWidget: (_, _, _) => const SizedBox(
+                        width: 48,
+                        height: 48,
+                        child: Icon(Icons.image_outlined),
+                      ),
+                    )
+                  : const SizedBox(
                       width: 48,
                       height: 48,
                       child: Icon(Icons.image_outlined),
                     ),
-                  )
-                : const SizedBox(
-                    width: 48,
-                    height: 48,
-                    child: Icon(Icons.image_outlined),
-                  ),
-          ),
-          title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
-          subtitle: Text(
-            exists ? path : tr('本地文件已不存在'),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant),
-          ),
-          trailing: PressableScale(
-            pressScale: 0.88,
-            child: IconButton(
-              icon: Icon(Icons.delete_outline, color: scheme.error),
-              onPressed: () => _remove(w),
             ),
-          ),
-          onTap: () {
-            if (exists) {
-              Navigator.of(context).push(
-                coverPageRoute<void>(
-                  context,
-                  (_) => _WallpaperPreviewPage(wallpaper: w),
-                ),
-              );
-            }
-          },
+            title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
+            subtitle: Text(
+              exists ? path : tr('本地文件已不存在'),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant),
+            ),
+            trailing: PressableScale(
+              pressScale: 0.88,
+              child: IconButton(
+                icon: Icon(Icons.delete_outline, color: scheme.error),
+                onPressed: () => _remove(w),
+              ),
+            ),
+            onTap: () {
+              if (exists) {
+                Navigator.of(context).push(
+                  coverPageRoute<void>(
+                    context,
+                    (_) => _WallpaperPreviewPage(wallpaper: w),
+                  ),
+                );
+              }
+            },
           ),
         );
       },

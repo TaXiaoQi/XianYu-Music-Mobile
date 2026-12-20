@@ -74,7 +74,8 @@ class OnlineTrack {
 
     final dynamic songId =
         raw['song_id'] ?? raw['songId'] ?? raw['id'] ?? songmid;
-    final dynamic hash = raw['hash'] ??
+    final dynamic hash =
+        raw['hash'] ??
         raw['FileHash'] ??
         raw['hash_flac'] ??
         raw['hash_high'] ??
@@ -179,11 +180,7 @@ class OnlineSearchNotifier extends StateNotifier<OnlineSearchState> {
     state = state.copyWith(keyword: q, loading: true, error: null);
 
     try {
-      final json = await lxSearch(
-        source: state.source,
-        keyword: q,
-        limit: 30,
-      );
+      final json = await lxSearch(source: state.source, keyword: q, limit: 30);
       if (!mounted || token != _token) return;
       final list = (jsonDecode(json) as List)
           .map((e) => OnlineTrack.fromJson(e as Map<String, dynamic>))
@@ -215,5 +212,5 @@ class OnlineSearchNotifier extends StateNotifier<OnlineSearchState> {
 
 final onlineSearchProvider =
     StateNotifierProvider<OnlineSearchNotifier, OnlineSearchState>((ref) {
-  return OnlineSearchNotifier(ref);
-});
+      return OnlineSearchNotifier(ref);
+    });

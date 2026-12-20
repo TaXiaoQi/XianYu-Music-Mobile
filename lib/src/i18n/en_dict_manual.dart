@@ -1419,8 +1419,7 @@ const Map<String, String> enDictManual = {
   '请选择 GIF 动图': 'Please choose a GIF image',
   'GIF 超过 8MB，请换一张': 'GIF exceeds 8MB; please choose another',
   '仅支持 MP4 视频': 'Only MP4 videos are supported',
-  '视频超过 16MB，请压缩后再试':
-      'Video exceeds 16MB; please compress it first',
+  '视频超过 16MB，请压缩后再试': 'Video exceeds 16MB; please compress it first',
   '{h}小时': '{h} h',
   '{h}小时{m}分': '{h} h {m} min',
   '{m}分钟': '{m} min',
@@ -1882,10 +1881,8 @@ const Map<String, String> enDictManual = {
   '账号默认记住，勾选后密码也保存在本机':
       'Account is always remembered; checking this also saves the password on this device',
   '网盘': 'Cloud drive',
-  '已绑定 {n} 个账号，搜索时可拉取该网盘音乐':
-      '{n} account(s) bound; cloud music is searchable',
-  '已关闭，搜索不再拉取该网盘':
-      'Disabled; this cloud drive is excluded from search',
+  '已绑定 {n} 个账号，搜索时可拉取该网盘音乐': '{n} account(s) bound; cloud music is searchable',
+  '已关闭，搜索不再拉取该网盘': 'Disabled; this cloud drive is excluded from search',
   '删除网盘音源「{name}」': 'Delete cloud source "{name}"',
   '将同时解绑其下 {n} 个已绑定的网盘账号，绑定信息将无法恢复。':
       'Its {n} bound cloud account(s) will also be unbound. This cannot be undone.',

@@ -37,16 +37,16 @@ class RemoteSourceInfo {
   });
 
   factory RemoteSourceInfo.fromJson(Map<String, dynamic> j) => RemoteSourceInfo(
-        id: j['id'] as String? ?? '',
-        name: j['name'] as String? ?? '',
-        provider: j['provider'] as String? ?? 'webdav',
-        baseUrl: j['baseUrl'] as String? ?? '',
-        username: j['username'] as String?,
-        rootPath: j['rootPath'] as String? ?? '/',
-        enabled: j['enabled'] as bool? ?? true,
-        lastSyncAt: (j['lastSyncAt'] as num?)?.toInt(),
-        lastSyncError: j['lastSyncError'] as String?,
-      );
+    id: j['id'] as String? ?? '',
+    name: j['name'] as String? ?? '',
+    provider: j['provider'] as String? ?? 'webdav',
+    baseUrl: j['baseUrl'] as String? ?? '',
+    username: j['username'] as String?,
+    rootPath: j['rootPath'] as String? ?? '/',
+    enabled: j['enabled'] as bool? ?? true,
+    lastSyncAt: (j['lastSyncAt'] as num?)?.toInt(),
+    lastSyncError: j['lastSyncError'] as String?,
+  );
 
   String get lastSyncText {
     final ts = lastSyncAt;
@@ -57,7 +57,10 @@ class RemoteSourceInfo {
     if (diff.inHours < 1) return tr('{n} 分钟前同步', {'n': diff.inMinutes});
     if (diff.inDays < 1) return tr('{n} 小时前同步', {'n': diff.inHours});
     if (diff.inDays < 30) return tr('{n} 天前同步', {'n': diff.inDays});
-    return tr('{date} 同步', {'date': '${dt.year}-${dt.month.toString().padLeft(2, '0')}-${dt.day.toString().padLeft(2, '0')}'});
+    return tr('{date} 同步', {
+      'date':
+          '${dt.year}-${dt.month.toString().padLeft(2, '0')}-${dt.day.toString().padLeft(2, '0')}',
+    });
   }
 }
 
@@ -157,7 +160,9 @@ class RemoteLibraryService {
     final json = await frb.listRemoteSources(dbPath: await _dbPath());
     final list = jsonDecode(json) as List;
     return list
-        .map((e) => RemoteSourceInfo.fromJson((e as Map).cast<String, dynamic>()))
+        .map(
+          (e) => RemoteSourceInfo.fromJson((e as Map).cast<String, dynamic>()),
+        )
         .toList();
   }
 
@@ -179,9 +184,12 @@ class RemoteLibraryService {
       'rootPath': rootPath.isEmpty ? '/' : rootPath,
     };
     final json = await frb.saveRemoteSource(
-        dbPath: await _dbPath(), sourceJson: jsonEncode(input));
+      dbPath: await _dbPath(),
+      sourceJson: jsonEncode(input),
+    );
     return RemoteSourceInfo.fromJson(
-        (jsonDecode(json) as Map).cast<String, dynamic>());
+      (jsonDecode(json) as Map).cast<String, dynamic>(),
+    );
   }
 
   Future<void> removeSource(String sourceId) async {
@@ -233,25 +241,30 @@ class RemoteLibraryService {
       sourceId: sourceId,
     );
     return RemoteSyncResultInfo.fromJson(
-        (jsonDecode(json) as Map).cast<String, dynamic>());
+      (jsonDecode(json) as Map).cast<String, dynamic>(),
+    );
   }
 
   Future<RemoteCacheUsageInfo> cacheUsage() async {
     final json = await frb.getRemoteCacheUsage(cacheRoot: await _cacheRoot());
     return RemoteCacheUsageInfo.fromJson(
-        (jsonDecode(json) as Map).cast<String, dynamic>());
+      (jsonDecode(json) as Map).cast<String, dynamic>(),
+    );
   }
 
   Future<RemoteCacheUsageInfo> clearCache() async {
     final json = await frb.clearRemoteCache(cacheRoot: await _cacheRoot());
     return RemoteCacheUsageInfo.fromJson(
-        (jsonDecode(json) as Map).cast<String, dynamic>());
+      (jsonDecode(json) as Map).cast<String, dynamic>(),
+    );
   }
 
   Future<RemotePlaybackPlan> playbackSource(String remoteUri) async {
     final dbPath = await _dbPath();
-    final json =
-        await frb.remotePlaybackSource(dbPath: dbPath, remoteUri: remoteUri);
+    final json = await frb.remotePlaybackSource(
+      dbPath: dbPath,
+      remoteUri: remoteUri,
+    );
     final map = (jsonDecode(json) as Map).cast<String, dynamic>();
     final kind = map['kind'] as String? ?? '';
     if (kind == 'cached') {
@@ -273,7 +286,9 @@ class RemoteLibraryService {
   }
 
   Future<List<RemoteDirEntryInfo>> listDirectory(
-      String sourceId, String path) async {
+    String sourceId,
+    String path,
+  ) async {
     final json = await frb.listRemoteDirectory(
       dbPath: await _dbPath(),
       sourceId: sourceId,
@@ -281,8 +296,10 @@ class RemoteLibraryService {
     );
     final list = jsonDecode(json) as List;
     return list
-        .map((e) =>
-            RemoteDirEntryInfo.fromJson((e as Map).cast<String, dynamic>()))
+        .map(
+          (e) =>
+              RemoteDirEntryInfo.fromJson((e as Map).cast<String, dynamic>()),
+        )
         .toList();
   }
 
@@ -305,8 +322,10 @@ class RemoteLibraryService {
     );
     final list = jsonDecode(json) as List;
     return list
-        .map((e) =>
-            RemoteDirEntryInfo.fromJson((e as Map).cast<String, dynamic>()))
+        .map(
+          (e) =>
+              RemoteDirEntryInfo.fromJson((e as Map).cast<String, dynamic>()),
+        )
         .toList();
   }
 
@@ -317,7 +336,8 @@ class RemoteLibraryService {
       srcPath: srcPath,
     );
     return TranscodeResultInfo.fromJson(
-        (jsonDecode(json) as Map).cast<String, dynamic>());
+      (jsonDecode(json) as Map).cast<String, dynamic>(),
+    );
   }
 }
 
@@ -335,10 +355,10 @@ class RemotePlaybackPlan {
   });
 
   const RemotePlaybackPlan.cached(String path)
-      : cachedPath = path,
-        url = '',
-        username = null,
-        password = null;
+    : cachedPath = path,
+      url = '',
+      username = null,
+      password = null;
 
   const RemotePlaybackPlan.stream({
     required this.url,
@@ -377,14 +397,14 @@ class RemoteLibraryState {
     bool? loading,
     String? syncingSourceId,
     bool clearSyncing = false,
-  }) =>
-      RemoteLibraryState(
-        sources: sources ?? this.sources,
-        cacheUsage: cacheUsage ?? this.cacheUsage,
-        loading: loading ?? this.loading,
-        syncingSourceId:
-            clearSyncing ? null : (syncingSourceId ?? this.syncingSourceId),
-      );
+  }) => RemoteLibraryState(
+    sources: sources ?? this.sources,
+    cacheUsage: cacheUsage ?? this.cacheUsage,
+    loading: loading ?? this.loading,
+    syncingSourceId: clearSyncing
+        ? null
+        : (syncingSourceId ?? this.syncingSourceId),
+  );
 }
 
 class RemoteLibraryNotifier extends StateNotifier<RemoteLibraryState> {
@@ -416,7 +436,10 @@ class RemoteLibraryNotifier extends StateNotifier<RemoteLibraryState> {
     try {
       final result = await _service.syncSource(sourceId);
       await refresh();
-      return tr('同步完成：解析 {parsed} 首（共 {total} 个音频文件）', {'parsed': result.parsedSongs, 'total': result.audioFiles});
+      return tr('同步完成：解析 {parsed} 首（共 {total} 个音频文件）', {
+        'parsed': result.parsedSongs,
+        'total': result.audioFiles,
+      });
     } finally {
       state = state.copyWith(clearSyncing: true);
     }
@@ -435,8 +458,8 @@ class RemoteLibraryNotifier extends StateNotifier<RemoteLibraryState> {
 
 final remoteLibraryProvider =
     StateNotifierProvider<RemoteLibraryNotifier, RemoteLibraryState>(
-  (ref) => RemoteLibraryNotifier(ref.read(remoteLibraryServiceProvider)),
-);
+      (ref) => RemoteLibraryNotifier(ref.read(remoteLibraryServiceProvider)),
+    );
 
 class RemoteAutoSyncService {
   static const _interval = Duration(hours: 24);
@@ -458,7 +481,9 @@ class RemoteAutoSyncService {
     _running = true;
     var synced = false;
     try {
-      final sources = await _ref.read(remoteLibraryServiceProvider).listSources();
+      final sources = await _ref
+          .read(remoteLibraryServiceProvider)
+          .listSources();
       final prefs = await SharedPreferences.getInstance();
       final now = DateTime.now().millisecondsSinceEpoch;
       for (final source in sources) {
@@ -468,8 +493,10 @@ class RemoteAutoSyncService {
         try {
           if (_ref.read(remoteLibraryProvider).syncingSourceId != null) break;
           await _ref.read(remoteLibraryServiceProvider).syncSource(source.id);
-          await prefs.setInt('$_keyPrefix${source.id}',
-              DateTime.now().millisecondsSinceEpoch);
+          await prefs.setInt(
+            '$_keyPrefix${source.id}',
+            DateTime.now().millisecondsSinceEpoch,
+          );
           synced = true;
         } catch (e) {
           AppLog.warn('remote', '自动同步远程音源失败: $e');

@@ -34,9 +34,9 @@ class Pan123Provider extends CloudProvider {
 
   @override
   List<CloudLoginField> get loginFields => const [
-        CloudLoginField(key: 'passport', label: '手机号 / 邮箱'),
-        CloudLoginField(key: 'password', label: '密码', obscure: true),
-      ];
+    CloudLoginField(key: 'passport', label: '手机号 / 邮箱'),
+    CloudLoginField(key: 'password', label: '密码', obscure: true),
+  ];
 
   // ── 登录（账密）─────────────────────────────────────────
 
@@ -52,11 +52,7 @@ class Pan123Provider extends CloudProvider {
     try {
       final resp = await cloudPostJson(
         'https://user.123pan.cn/api/user/sign_in',
-        body: {
-          'passport': passport,
-          'password': password,
-          'remember': true,
-        },
+        body: {'passport': passport, 'password': password, 'remember': true},
         headers: {'User-Agent': _ua, 'Content-Type': 'application/json'},
       );
       final code = (resp.json['code'] as num?)?.toInt() ?? -1;
@@ -64,9 +60,8 @@ class Pan123Provider extends CloudProvider {
         HttpLoginGate.instance.recordFailure(id);
         throw CloudException((resp.json['message'] ?? '账号或密码错误').toString());
       }
-      final token =
-          ((resp.json['data'] as Map<String, dynamic>)['token'] ?? '')
-              .toString();
+      final token = ((resp.json['data'] as Map<String, dynamic>)['token'] ?? '')
+          .toString();
       if (token.isEmpty) {
         HttpLoginGate.instance.recordFailure(id);
         throw const CloudException('登录失败');
@@ -97,8 +92,7 @@ class Pan123Provider extends CloudProvider {
     Map<String, String> cred,
     String path, {
     String? cursor,
-  }) =>
-      rustListDir(id, cred, path, cursor: cursor);
+  }) => rustListDir(id, cred, path, cursor: cursor);
 
   @override
   bool get supportsSearch => true;
@@ -108,8 +102,7 @@ class Pan123Provider extends CloudProvider {
     Map<String, String> cred,
     String keyword, {
     String? cursor,
-  }) =>
-      rustSearchFiles(id, cred, keyword, cursor: cursor);
+  }) => rustSearchFiles(id, cred, keyword, cursor: cursor);
 
   @override
   Future<CloudShareParse> parseShareLink(String url, String? pwd) =>
@@ -120,18 +113,17 @@ class Pan123Provider extends CloudProvider {
     Map<String, String>? cred,
     CloudShareParse share,
     CloudFile file,
-  ) =>
-      rustShareDirectLink(id, cred, share, file);
+  ) => rustShareDirectLink(id, cred, share, file);
 
   @override
   Future<List<CloudFile>> transferShareFiles(
     Map<String, String> cred,
     CloudShareParse share,
-  ) =>
-      rustTransferShare(id, cred, share);
+  ) => rustTransferShare(id, cred, share);
 
   @override
   Future<CloudDirectLink> getDirectLink(
-          Map<String, String> cred, CloudFile file) =>
-      rustDirectLink(id, cred, file);
+    Map<String, String> cred,
+    CloudFile file,
+  ) => rustDirectLink(id, cred, file);
 }

@@ -26,15 +26,17 @@ class EffectsPage extends ConsumerWidget {
     final notifier = ref.read(soundEffectProvider.notifier);
     final scheme = Theme.of(context).colorScheme;
     final locked = ref.watch(playerProvider.select((s) => s.usbExclusive));
-    final dspActive =
-        ref.watch(playerProvider.select((s) => s.dspActive));
+    final dspActive = ref.watch(playerProvider.select((s) => s.dspActive));
     final dspEnabled = ref.watch(
-        settingsProvider.select((s) => s.valueOrNull?.dspEngineEnabled ?? true));
+      settingsProvider.select((s) => s.valueOrNull?.dspEngineEnabled ?? true),
+    );
     // 厂商空间音频（系统 Spatializer）：与 Rust DSP 音效叠加处理，音效页提示
-    final spatialActive =
-        ref.watch(spatialAudioProvider.select((s) => s.active));
-    final hasCurrent =
-        ref.watch(playerProvider.select((s) => s.current != null));
+    final spatialActive = ref.watch(
+      spatialAudioProvider.select((s) => s.active),
+    );
+    final hasCurrent = ref.watch(
+      playerProvider.select((s) => s.current != null),
+    );
 
     final mq = MediaQuery.of(context);
     final isLandscape = mq.size.width >= mq.size.height * 1.05;
@@ -49,244 +51,281 @@ class EffectsPage extends ConsumerWidget {
           ? appScaffoldBackground(context, ref)
           : appSurfaceBg(context),
       resizeToAvoidBottomInset: false,
-      body: RepaintBoundary(child: Stack(
-        children: [
-          IgnorePointer(
-            ignoring: locked,
-            child: Opacity(
-              opacity: locked ? 0.5 : 1.0,
-              child: ListView(
-                padding: EdgeInsets.only(
+      body: RepaintBoundary(
+        child: Stack(
+          children: [
+            IgnorePointer(
+              ignoring: locked,
+              child: Opacity(
+                opacity: locked ? 0.5 : 1.0,
+                child: ListView(
+                  padding: EdgeInsets.only(
                     top: GlassTopBar.height(context),
                     left: 16 + cutLeft,
                     right: 16 + cutRight,
-                    bottom: 150),
-                children: [
-                  if (locked)
-                    Container(
-                      width: double.infinity,
-                      margin:
-                          const EdgeInsets.fromLTRB(16, 12, 16, 0),
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 14, vertical: 10),
-                      decoration: BoxDecoration(
-                        color: scheme.primary.withValues(alpha: 0.10),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                            color: scheme.primary.withValues(alpha: 0.35)),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.lock_outline,
-                              size: 16, color: scheme.primary),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              tr('Bit-perfect / DSD 直出中，音效已锁定'),
-                              style: TextStyle(
-                                  fontSize: 13, color: scheme.primary),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  if (!locked && dspActive)
-                    Container(
-                      width: double.infinity,
-                      margin:
-                          const EdgeInsets.fromLTRB(16, 12, 16, 0),
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 14, vertical: 10),
-                      decoration: BoxDecoration(
-                        color: scheme.primary.withValues(alpha: 0.08),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                            color: scheme.primary.withValues(alpha: 0.25)),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.graphic_eq,
-                              size: 16, color: scheme.primary),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              tr('音效引擎处理中（Rust DSP 管线）'),
-                              style: TextStyle(
-                                  fontSize: 13, color: scheme.primary),
-                            ),
-                          ),
-                          // 总开关：点击横幅或开关即可旁通整个 DSP 管线
-                          //（响度/EQ/音效/变速变调/混响全部停用，走系统播放器）
-                          SizedBox(
-                            height: 28,
-                            child: Switch(
-                              value: true,
-                              onChanged: (v) => ref
-                                  .read(settingsProvider.notifier)
-                                  .setDspEngineEnabled(v),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  if (!locked && spatialActive)
-                    Container(
-                      width: double.infinity,
-                      margin:
-                          const EdgeInsets.fromLTRB(16, 12, 16, 0),
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 14, vertical: 10),
-                      decoration: BoxDecoration(
-                        color: Colors.orange.withValues(alpha: 0.10),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                            color: Colors.orange.withValues(alpha: 0.35)),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.surround_sound_rounded,
-                              size: 16, color: Colors.orange),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              tr('厂商空间音频开启中，与本引擎音效叠加处理（耳机输出建议二选一）'),
-                              style: TextStyle(
-                                  fontSize: 13,
-                                  color: Colors.orange.shade700),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  if (!locked && !dspActive && !dspEnabled && hasCurrent)
-                    InkWell(
-                      borderRadius: BorderRadius.circular(12),
-                      onTap: () => ref
-                          .read(settingsProvider.notifier)
-                          .setDspEngineEnabled(true),
-                      child: Container(
+                    bottom: 150,
+                  ),
+                  children: [
+                    if (locked)
+                      Container(
                         width: double.infinity,
-                        margin:
-                            const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                        margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 14, vertical: 10),
+                          horizontal: 14,
+                          vertical: 10,
+                        ),
                         decoration: BoxDecoration(
-                          color: scheme.outline.withValues(alpha: 0.08),
+                          color: scheme.primary.withValues(alpha: 0.10),
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(
-                              color: scheme.outline.withValues(alpha: 0.30)),
+                            color: scheme.primary.withValues(alpha: 0.35),
+                          ),
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(Icons.power_settings_new,
-                                size: 16, color: scheme.outline),
+                            Icon(
+                              Icons.lock_outline,
+                              size: 16,
+                              color: scheme.primary,
+                            ),
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
-                                tr('音效引擎已关闭，点击开启（下一首或当前曲目立即接管）'),
+                                tr('Bit-perfect / DSD 直出中，音效已锁定'),
                                 style: TextStyle(
-                                    fontSize: 13,
-                                    color: scheme.onSurfaceVariant),
+                                  fontSize: 13,
+                                  color: scheme.primary,
+                                ),
                               ),
                             ),
                           ],
                         ),
                       ),
-                    ),
-                  if (!locked && !dspActive && dspEnabled && hasCurrent)
-                    Container(
-                      width: double.infinity,
-                      margin:
-                          const EdgeInsets.fromLTRB(16, 12, 16, 0),
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 14, vertical: 10),
-                      decoration: BoxDecoration(
-                        color: scheme.outline.withValues(alpha: 0.08),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                            color: scheme.outline.withValues(alpha: 0.30)),
+                    if (!locked && dspActive)
+                      Container(
+                        width: double.infinity,
+                        margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 10,
+                        ),
+                        decoration: BoxDecoration(
+                          color: scheme.primary.withValues(alpha: 0.08),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: scheme.primary.withValues(alpha: 0.25),
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.graphic_eq,
+                              size: 16,
+                              color: scheme.primary,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                tr('音效引擎处理中（Rust DSP 管线）'),
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  color: scheme.primary,
+                                ),
+                              ),
+                            ),
+                            // 总开关：点击横幅或开关即可旁通整个 DSP 管线
+                            //（响度/EQ/音效/变速变调/混响全部停用，走系统播放器）
+                            SizedBox(
+                              height: 28,
+                              child: Switch(
+                                value: true,
+                                onChanged: (v) => ref
+                                    .read(settingsProvider.notifier)
+                                    .setDspEngineEnabled(v),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.info_outline,
-                              size: 16, color: scheme.outline),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              tr('当前播放未经过音效引擎，音效不生效'),
-                              style: TextStyle(
-                                  fontSize: 13, color: scheme.outline),
+                    if (!locked && spatialActive)
+                      Container(
+                        width: double.infinity,
+                        margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 10,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.orange.withValues(alpha: 0.10),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: Colors.orange.withValues(alpha: 0.35),
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.surround_sound_rounded,
+                              size: 16,
+                              color: Colors.orange,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                tr('厂商空间音频开启中，与本引擎音效叠加处理（耳机输出建议二选一）'),
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  color: Colors.orange.shade700,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    if (!locked && !dspActive && !dspEnabled && hasCurrent)
+                      InkWell(
+                        borderRadius: BorderRadius.circular(12),
+                        onTap: () => ref
+                            .read(settingsProvider.notifier)
+                            .setDspEngineEnabled(true),
+                        child: Container(
+                          width: double.infinity,
+                          margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 10,
+                          ),
+                          decoration: BoxDecoration(
+                            color: scheme.outline.withValues(alpha: 0.08),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: scheme.outline.withValues(alpha: 0.30),
                             ),
                           ),
-                        ],
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.power_settings_new,
+                                size: 16,
+                                color: scheme.outline,
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  tr('音效引擎已关闭，点击开启（下一首或当前曲目立即接管）'),
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    color: scheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    if (!locked && !dspActive && dspEnabled && hasCurrent)
+                      Container(
+                        width: double.infinity,
+                        margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 10,
+                        ),
+                        decoration: BoxDecoration(
+                          color: scheme.outline.withValues(alpha: 0.08),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: scheme.outline.withValues(alpha: 0.30),
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.info_outline,
+                              size: 16,
+                              color: scheme.outline,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                tr('当前播放未经过音效引擎，音效不生效'),
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  color: scheme.outline,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    _sectionHeader(context, tr('均衡器')),
+                    _EqSection(settings: settings, notifier: notifier),
+                    _sectionHeader(context, tr('变速变调')),
+                    _PitchRateSection(settings: settings, notifier: notifier),
+                    _sectionHeader(context, tr('混响')),
+                    _ReverbSection(settings: settings, notifier: notifier),
+                    _sectionHeader(context, tr('空间音效')),
+                    _SpatialSection(settings: settings, notifier: notifier),
+                    _sectionHeader(context, tr('高级音效')),
+                    _AdvancedSection(settings: settings, notifier: notifier),
+                    const SizedBox(height: 24),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: Text(
+                        tr('音效由 Rust DSP 引擎实时处理；变速变调即时生效，其余效果在播放时同步到引擎。'),
+                        style: TextStyle(fontSize: 12, color: scheme.outline),
                       ),
                     ),
-                  _sectionHeader(context, tr('均衡器')),
-                  _EqSection(settings: settings, notifier: notifier),
-                  _sectionHeader(context, tr('变速变调')),
-                  _PitchRateSection(settings: settings, notifier: notifier),
-                  _sectionHeader(context, tr('混响')),
-                  _ReverbSection(settings: settings, notifier: notifier),
-                  _sectionHeader(context, tr('空间音效')),
-                  _SpatialSection(settings: settings, notifier: notifier),
-                  _sectionHeader(context, tr('高级音效')),
-                  _AdvancedSection(settings: settings, notifier: notifier),
-                  const SizedBox(height: 24),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: Text(
-                      tr('音效由 Rust DSP 引擎实时处理；变速变调即时生效，其余效果在播放时同步到引擎。'),
-                      style: TextStyle(fontSize: 12, color: scheme.outline),
-                    ),
+                  ],
+                ),
+              ),
+            ),
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              child: GlassTopBar(
+                title: Text(tr('音效')),
+                // 该页原先 leading 传 null，没有任何返回入口。能从上层推入时给返回按钮，
+                // 顶层时仍留空，避免出现点了没反应的按钮。
+                leading: cutLeft > 0
+                    ? SizedBox(width: cutLeft)
+                    : (Navigator.canPop(context)
+                          ? BackButton(
+                              onPressed: () => Navigator.maybePop(context),
+                            )
+                          : null),
+                titleSpacing: 16,
+                actions: [
+                  TextButton.icon(
+                    onPressed: locked ? null : () => notifier.resetAll(),
+                    icon: const Icon(Icons.restart_alt, size: 18),
+                    label: Text(tr('重置')),
                   ),
+                  if (cutRight > 0) SizedBox(width: cutRight),
                 ],
               ),
             ),
-          ),
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            child: GlassTopBar(
-              title:   Text(tr('音效')),
-              // 该页原先 leading 传 null，没有任何返回入口。能从上层推入时给返回按钮，
-              // 顶层时仍留空，避免出现点了没反应的按钮。
-              leading: cutLeft > 0
-                  ? SizedBox(width: cutLeft)
-                  : (Navigator.canPop(context)
-                      ? BackButton(onPressed: () => Navigator.maybePop(context))
-                      : null),
-              titleSpacing: 16,
-              actions: [
-                TextButton.icon(
-                  onPressed: locked ? null : () => notifier.resetAll(),
-                  icon: const Icon(Icons.restart_alt, size: 18),
-                  label:   Text(tr('重置')),
-                ),
-                if (cutRight > 0) SizedBox(width: cutRight),
-              ],
-            ),
-          ),
-        ],
+          ],
         ),
       ),
     );
   }
 
   Widget _sectionHeader(BuildContext context, String title) => Padding(
-        padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
-        child: Text(
-          title,
-          style: TextStyle(
-            fontSize: 13,
-            color: Theme.of(context).colorScheme.primary,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-      );
+    padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
+    child: Text(
+      title,
+      style: TextStyle(
+        fontSize: 13,
+        color: Theme.of(context).colorScheme.primary,
+        fontWeight: FontWeight.w600,
+      ),
+    ),
+  );
 }

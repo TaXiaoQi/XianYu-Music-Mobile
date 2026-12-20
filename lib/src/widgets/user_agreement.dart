@@ -37,8 +37,12 @@ Future<UserAgreement> fetchUserAgreement(WidgetRef ref) async {
   try {
     final a = await ref.read(accountApiProvider).getUserAgreement();
     return UserAgreement(
-      title: a.title.trim().isNotEmpty ? a.title.trim() : kUserAgreementDefaultTitle,
-      content: a.content.trim().isNotEmpty ? a.content.trim() : kUserAgreementDefaultContent,
+      title: a.title.trim().isNotEmpty
+          ? a.title.trim()
+          : kUserAgreementDefaultTitle,
+      content: a.content.trim().isNotEmpty
+          ? a.content.trim()
+          : kUserAgreementDefaultContent,
     );
   } catch (_) {
     return const UserAgreement(
@@ -135,21 +139,29 @@ class _UserAgreementCheckboxState extends ConsumerState<UserAgreementCheckbox> {
                   WidgetSpan(
                     alignment: PlaceholderAlignment.baseline,
                     baseline: TextBaseline.alphabetic,
-                    child: PressableScale(child: GestureDetector(
-                      onTap: _openModal,
-                      child: Text('《${tr(kUserAgreementDefaultTitle)}》',
-                          style: linkStyle),
-                    )),
+                    child: PressableScale(
+                      child: GestureDetector(
+                        onTap: _openModal,
+                        child: Text(
+                          '《${tr(kUserAgreementDefaultTitle)}》',
+                          style: linkStyle,
+                        ),
+                      ),
+                    ),
                   ),
                   TextSpan(text: ' ${tr('和')} '),
                   WidgetSpan(
                     alignment: PlaceholderAlignment.baseline,
                     baseline: TextBaseline.alphabetic,
-                    child: PressableScale(child: GestureDetector(
-                      onTap: _openPrivacyModal,
-                      child: Text('《${tr(kPrivacyPolicyDefaultTitle)}》',
-                          style: linkStyle),
-                    )),
+                    child: PressableScale(
+                      child: GestureDetector(
+                        onTap: _openPrivacyModal,
+                        child: Text(
+                          '《${tr(kPrivacyPolicyDefaultTitle)}》',
+                          style: linkStyle,
+                        ),
+                      ),
+                    ),
                   ),
                 ],
               ),
@@ -165,8 +177,10 @@ class _UserAgreementCheckboxState extends ConsumerState<UserAgreementCheckbox> {
 
 /// 协议类弹窗的 insetPadding：大屏（平板横屏）上限制弹窗最大宽度，
 /// 避免内容被拉满整屏；小屏尺寸不超过默认的 40 边距，表现不变。
-EdgeInsets agreementDialogInsetPadding(BuildContext context,
-    {double maxWidth = 560}) {
+EdgeInsets agreementDialogInsetPadding(
+  BuildContext context, {
+  double maxWidth = 560,
+}) {
   final screenW = MediaQuery.of(context).size.width;
   return EdgeInsets.symmetric(
     horizontal: math.max(40.0, (screenW - maxWidth) / 2),
@@ -240,8 +254,10 @@ class _AgreementDialogState extends State<_AgreementDialog> {
         setState(() => _atEnd = true);
         return;
       }
-      setState(() => _atEnd =
-          el.maxScrollExtent <= 0 || el.pixels >= el.maxScrollExtent - 6);
+      setState(
+        () => _atEnd =
+            el.maxScrollExtent <= 0 || el.pixels >= el.maxScrollExtent - 6,
+      );
     });
   }
 
@@ -276,22 +292,30 @@ class _AgreementDialogState extends State<_AgreementDialog> {
             padding: const EdgeInsets.symmetric(vertical: 8),
             child: Text(
               widget.agreement.content,
-              style: TextStyle(fontSize: 13.5, height: 1.6, color: scheme.onSurfaceVariant),
+              style: TextStyle(
+                fontSize: 13.5,
+                height: 1.6,
+                color: scheme.onSurfaceVariant,
+              ),
             ),
           ),
         ),
       ),
       actions: [
-        PressableScale(child: TextButton(
-          onPressed: () => Navigator.of(context).pop(false),
-          child: Text(tr('取消')),
-        )),
-        PressableScale(child: FilledButton(
-          onPressed: enable ? () => Navigator.of(context).pop(true) : null,
-          child: Text(widget.requireScrollToBottom && !_atEnd
-              ? tr('请滚动至底部')
-              : tr('同意')),
-        )),
+        PressableScale(
+          child: TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text(tr('取消')),
+          ),
+        ),
+        PressableScale(
+          child: FilledButton(
+            onPressed: enable ? () => Navigator.of(context).pop(true) : null,
+            child: Text(
+              widget.requireScrollToBottom && !_atEnd ? tr('请滚动至底部') : tr('同意'),
+            ),
+          ),
+        ),
       ],
     );
   }

@@ -20,10 +20,10 @@ Map<String, dynamic> loadFixture(String name) {
 final fixture = loadFixture('scoped_query_vectors.json');
 
 CloudFile fileOf(Map<String, dynamic> j) => CloudFile(
-      id: j['id'] as String,
-      name: j['name'] as String,
-      isDir: j['isDir'] == true,
-    );
+  id: j['id'] as String,
+  name: j['name'] as String,
+  isDir: j['isDir'] == true,
+);
 
 void main() {
   group('移动端 audioExts 与 Core fixture 一致（scoped_query_vectors.json）', () {
@@ -51,8 +51,11 @@ void main() {
       for (final v in fixture['filter_vectors'] as List) {
         final kw = (v as Map)['keyword'] as String;
         final got = filterCachedAudio(files, kw).map((f) => f.id).toList();
-        expect(got, (v['expected_ids'] as List).cast<String>(),
-            reason: 'keyword $kw');
+        expect(
+          got,
+          (v['expected_ids'] as List).cast<String>(),
+          reason: 'keyword $kw',
+        );
       }
     });
   });

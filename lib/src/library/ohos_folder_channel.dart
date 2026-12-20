@@ -15,16 +15,17 @@ class OhosFolderFile {
   final String rel;
 
   factory OhosFolderFile._fromMap(Map<dynamic, dynamic> map) => OhosFolderFile(
-        name: map['name'] as String? ?? '',
-        rel: map['rel'] as String? ?? '',
-      );
+    name: map['name'] as String? ?? '',
+    rel: map['rel'] as String? ?? '',
+  );
 }
 
 abstract final class OhosFolderChannel {
   static const MethodChannel _channel = MethodChannel('xianyu/ohos_folder');
 
   /// 拉起系统文件夹选择器。取消/不支持/失败均返回 null。
-  static Future<String?> pickFolder() => _channel.invokeMethod<String>('pickFolder');
+  static Future<String?> pickFolder() =>
+      _channel.invokeMethod<String>('pickFolder');
 
   /// 递归列出 [folderUri] 下扩展名命中 [exts] 的音频（不含目录）。
   static Future<List<OhosFolderFile>> listAudioFiles(

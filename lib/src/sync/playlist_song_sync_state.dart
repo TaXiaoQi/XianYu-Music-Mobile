@@ -39,35 +39,41 @@ abstract final class PlaylistSongSyncState {
     final bucket = (await _readMap(_cloudKeepKey))[cloudId];
     if (bucket is! Map) return const {};
     return bucket.cast<String, dynamic>().map(
-          (k, v) => MapEntry(k, v is String ? v : jsonEncode(v)),
-        );
+      (k, v) => MapEntry(k, v is String ? v : jsonEncode(v)),
+    );
   }
 
   /// 批量读取全部 cloudId 的仅删本地墓碑（v2 下载 ops 应用前预载，
   /// 避免逐歌查询反复 jsonDecode）。
   static Future<Map<String, Map<String, String>>> allCloudKeepSongs() async {
     final map = await _readMap(_cloudKeepKey);
-    return map.map((cloudId, bucket) => MapEntry(
-          cloudId,
-          bucket is Map
-              ? bucket.cast<String, dynamic>().map(
-                    (k, v) => MapEntry(k, v is String ? v : jsonEncode(v)),
-                  )
-              : const <String, String>{},
-        ));
+    return map.map(
+      (cloudId, bucket) => MapEntry(
+        cloudId,
+        bucket is Map
+            ? bucket.cast<String, dynamic>().map(
+                (k, v) => MapEntry(k, v is String ? v : jsonEncode(v)),
+              )
+            : const <String, String>{},
+      ),
+    );
   }
 
   /// 批量读取全部 cloudId 的待上报删除墓碑。
   static Future<Map<String, Set<String>>> allPendingDeletedSongs() async {
     final map = await _readMap(_pendingDeletedKey);
-    return map.map((cloudId, list) => MapEntry(
-          cloudId,
-          list is List ? list.whereType<String>().toSet() : const <String>{},
-        ));
+    return map.map(
+      (cloudId, list) => MapEntry(
+        cloudId,
+        list is List ? list.whereType<String>().toSet() : const <String>{},
+      ),
+    );
   }
 
   static Future<void> addCloudKeepSongs(
-      String cloudId, Map<String, String> payloadByPath) async {
+    String cloudId,
+    Map<String, String> payloadByPath,
+  ) async {
     if (cloudId.isEmpty || payloadByPath.isEmpty) return;
     final map = await _readMap(_cloudKeepKey);
     final bucket =
@@ -78,7 +84,9 @@ abstract final class PlaylistSongSyncState {
   }
 
   static Future<void> pruneCloudKeepSongs(
-      String cloudId, Set<String> localPaths) async {
+    String cloudId,
+    Set<String> localPaths,
+  ) async {
     if (cloudId.isEmpty) return;
     final map = await _readMap(_cloudKeepKey);
     final bucket = (map[cloudId] as Map?)?.cast<String, dynamic>();
@@ -102,7 +110,9 @@ abstract final class PlaylistSongSyncState {
   }
 
   static Future<void> addLocalOnlySongs(
-      String cloudId, Iterable<String> paths) async {
+    String cloudId,
+    Iterable<String> paths,
+  ) async {
     if (cloudId.isEmpty) return;
     final set = await localOnlySongs(cloudId);
     final before = set.length;
@@ -114,7 +124,9 @@ abstract final class PlaylistSongSyncState {
   }
 
   static Future<void> pruneLocalOnlySongs(
-      String cloudId, Set<String> localPaths) async {
+    String cloudId,
+    Set<String> localPaths,
+  ) async {
     if (cloudId.isEmpty) return;
     final list = (await _readMap(_localOnlyKey))[cloudId];
     if (list is! List) return;
@@ -138,7 +150,9 @@ abstract final class PlaylistSongSyncState {
   }
 
   static Future<void> addPendingDeletedSongs(
-      String cloudId, Iterable<String> paths) async {
+    String cloudId,
+    Iterable<String> paths,
+  ) async {
     if (cloudId.isEmpty) return;
     final set = await pendingDeletedSongs(cloudId);
     final before = set.length;
@@ -150,13 +164,17 @@ abstract final class PlaylistSongSyncState {
   }
 
   static Future<void> prunePendingDeletedSongs(
-      String cloudId, Iterable<String> paths) async {
+    String cloudId,
+    Iterable<String> paths,
+  ) async {
     if (cloudId.isEmpty) return;
     final list = (await _readMap(_pendingDeletedKey))[cloudId];
     if (list is! List) return;
     final remove = paths.toSet();
-    final next =
-        list.whereType<String>().where((p) => !remove.contains(p)).toList();
+    final next = list
+        .whereType<String>()
+        .where((p) => !remove.contains(p))
+        .toList();
     final map = await _readMap(_pendingDeletedKey);
     if (next.isEmpty) {
       map.remove(cloudId);
@@ -196,7 +214,8 @@ abstract final class PlaylistSongSyncState {
   }
 
   static Future<void> removeDownloadSkipPlaylistIds(
-      Iterable<String> ids) async {
+    Iterable<String> ids,
+  ) async {
     final remove = ids.toSet();
     if (remove.isEmpty) return;
     final set = await downloadSkipPlaylistIds();

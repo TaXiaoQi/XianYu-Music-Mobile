@@ -26,7 +26,8 @@ import '../../src/core/motion_photo.dart';
 import '../../src/core/settings.dart';
 import '../../src/navigation/routes.dart' show coverPageRoute;
 import '../../src/navigation/shell.dart';
-import '../../src/theme/page_wallpaper.dart' show PageWallpaper, themeLibraryProvider;
+import '../../src/theme/page_wallpaper.dart'
+    show PageWallpaper, themeLibraryProvider;
 import '../../src/widgets/custom_background.dart';
 import '../../src/widgets/glass_appbar.dart';
 import '../../src/widgets/sheet_dialog.dart';

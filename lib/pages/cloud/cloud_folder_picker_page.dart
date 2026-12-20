@@ -245,9 +245,7 @@ class _CloudFolderPickerPageState extends ConsumerState<CloudFolderPickerPage> {
     if (_saving) return;
     // 选取模式：不写播放范围 store，带 (key, 可读名) 与账号出栈返回
     if (widget.returnSelection) {
-      final picked = [
-        for (final k in _selected) (k, _dirNameOf(k)),
-      ];
+      final picked = [for (final k in _selected) (k, _dirNameOf(k))];
       context.pop((accountId: _accountId, folders: picked));
       return;
     }

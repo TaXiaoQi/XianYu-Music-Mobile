@@ -8,12 +8,9 @@ import '../theme/theme_icon.dart';
 import 'glass_settings.dart';
 import 'press_scale.dart';
 
-class PageSearchBarBottom extends StatelessWidget implements PreferredSizeWidget {
-  const PageSearchBarBottom({
-    super.key,
-    required this.onTap,
-    this.onRecognize,
-  });
+class PageSearchBarBottom extends StatelessWidget
+    implements PreferredSizeWidget {
+  const PageSearchBarBottom({super.key, required this.onTap, this.onRecognize});
 
   final VoidCallback onTap;
 
@@ -41,8 +38,9 @@ class PageSearchBar extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = Theme.of(context).colorScheme;
-    final hasPlugin = ref.watch(pluginManagerProvider
-        .select((s) => s.sources.any((p) => p.enabled)));
+    final hasPlugin = ref.watch(
+      pluginManagerProvider.select((s) => s.sources.any((p) => p.enabled)),
+    );
     return PressableScale(
       pressScale: 0.92,
       child: Material(
@@ -56,10 +54,13 @@ class PageSearchBar extends ConsumerWidget {
             padding: const EdgeInsets.fromLTRB(18, 0, 6, 0),
             child: Row(
               children: [
-                themeSlotIcon(ref, 'entry.search',
-                    fallback: Icons.search,
-                    size: 18,
-                    color: scheme.onSurfaceVariant),
+                themeSlotIcon(
+                  ref,
+                  'entry.search',
+                  fallback: Icons.search,
+                  size: 18,
+                  color: scheme.onSurfaceVariant,
+                ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
@@ -91,16 +92,22 @@ class PageSearchBar extends ConsumerWidget {
                               behavior: HitTestBehavior.opaque,
                               child: Container(
                                 padding: const EdgeInsets.symmetric(
-                                    horizontal: 7, vertical: 5),
+                                  horizontal: 7,
+                                  vertical: 5,
+                                ),
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFFEC4141)
-                                      .withValues(alpha: 0.12),
+                                  color: const Color(
+                                    0xFFEC4141,
+                                  ).withValues(alpha: 0.12),
                                   borderRadius: BorderRadius.circular(16),
                                 ),
-                                child: themeSlotIcon(ref, 'entry.mic',
-                                    fallback: Icons.mic_none,
-                                    size: 17,
-                                    color: const Color(0xFFEC4141)),
+                                child: themeSlotIcon(
+                                  ref,
+                                  'entry.mic',
+                                  fallback: Icons.mic_none,
+                                  size: 17,
+                                  color: const Color(0xFFEC4141),
+                                ),
                               ),
                             ),
                           ),

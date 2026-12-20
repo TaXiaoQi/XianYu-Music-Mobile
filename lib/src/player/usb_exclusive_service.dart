@@ -44,16 +44,18 @@ class UsbExclusiveService {
     try {
       final lib = ffi.DynamicLibrary.open('libxianyu_core.so');
       _ringRead = lib
-          .lookupFunction<ffi.IntPtr Function(ffi.Pointer<ffi.Uint8>, ffi.IntPtr),
-              int Function(ffi.Pointer<ffi.Uint8>, int)>(
-              'xianyu_ohos_usb_ring_read');
-      _ringLevel = lib
-          .lookupFunction<ffi.IntPtr Function(), int Function()>(
-              'xianyu_ohos_usb_ring_level');
+          .lookupFunction<
+            ffi.IntPtr Function(ffi.Pointer<ffi.Uint8>, ffi.IntPtr),
+            int Function(ffi.Pointer<ffi.Uint8>, int)
+          >('xianyu_ohos_usb_ring_read');
+      _ringLevel = lib.lookupFunction<ffi.IntPtr Function(), int Function()>(
+        'xianyu_ohos_usb_ring_level',
+      );
       _formatJson = lib
-          .lookupFunction<ffi.IntPtr Function(ffi.Pointer<ffi.Uint8>, ffi.IntPtr),
-              int Function(ffi.Pointer<ffi.Uint8>, int)>(
-              'xianyu_ohos_usb_format_json');
+          .lookupFunction<
+            ffi.IntPtr Function(ffi.Pointer<ffi.Uint8>, ffi.IntPtr),
+            int Function(ffi.Pointer<ffi.Uint8>, int)
+          >('xianyu_ohos_usb_format_json');
       _pullBuf = malloc<ffi.Uint8>(_pullBufSize);
       _ffiReady = true;
     } catch (e) {
@@ -102,8 +104,9 @@ class UsbExclusiveService {
       while (DateTime.now().isBefore(deadline)) {
         final n = _formatJson(buf, 256);
         if (n > 0) {
-          final map = jsonDecode(
-                  utf8.decode(buf.asTypedList(n))) as Map<String, dynamic>;
+          final map =
+              jsonDecode(utf8.decode(buf.asTypedList(n)))
+                  as Map<String, dynamic>;
           final rate = (map['sampleRate'] as num?)?.toInt() ?? 0;
           final ch = (map['channels'] as num?)?.toInt() ?? 0;
           final bps = (map['bytesPerSample'] as num?)?.toInt() ?? 0;
@@ -132,8 +135,7 @@ class UsbExclusiveService {
     required int bytesPerSample,
   }) async {
     if (!_ohos) {
-      throw PlatformException(
-          code: 'unavailable', message: 'USB 独占仅在鸿蒙可用');
+      throw PlatformException(code: 'unavailable', message: 'USB 独占仅在鸿蒙可用');
     }
     final r = await _channel.invokeMethod<Object>('start', <String, Object?>{
       'sampleRate': sampleRate,
@@ -181,9 +183,13 @@ class UsbExclusiveService {
       final got = _ringRead(_pullBuf, want);
       if (got <= 0) return;
       final bytes = Uint8List.sublistView(
-          _pullBuf.asTypedList(_pullBufSize), 0, got);
-      await _channel.invokeMethod<void>(
-          'push', <String, Object?>{'pcm': bytes});
+        _pullBuf.asTypedList(_pullBufSize),
+        0,
+        got,
+      );
+      await _channel.invokeMethod<void>('push', <String, Object?>{
+        'pcm': bytes,
+      });
     } catch (e) {
       // ArkTS 未就绪/设备丢失等：静默，等 deviceLost 或 stopDevice 收尾
       assert(() {
@@ -204,9 +210,7 @@ class UsbExclusiveService {
       case 'deviceLost':
         final cb = onDeviceLost;
         if (cb != null) {
-          cb(call.arguments is String
-              ? call.arguments as String
-              : 'unknown');
+          cb(call.arguments is String ? call.arguments as String : 'unknown');
         }
         return null;
       case 'log':

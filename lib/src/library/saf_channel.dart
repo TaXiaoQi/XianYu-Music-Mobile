@@ -19,11 +19,11 @@ class SafAudioFile {
   });
 
   factory SafAudioFile.fromJson(Map<String, dynamic> j) => SafAudioFile(
-        docId: j['docId'] as String? ?? '',
-        name: j['name'] as String? ?? '',
-        ext: j['ext'] as String? ?? '',
-        size: (j['size'] as num?)?.toInt() ?? 0,
-      );
+    docId: j['docId'] as String? ?? '',
+    name: j['name'] as String? ?? '',
+    ext: j['ext'] as String? ?? '',
+    size: (j['size'] as num?)?.toInt() ?? 0,
+  );
 }
 
 class MediaFolderInfo {
@@ -32,9 +32,9 @@ class MediaFolderInfo {
   const MediaFolderInfo({required this.path, required this.count});
 
   factory MediaFolderInfo.fromJson(Map<String, dynamic> j) => MediaFolderInfo(
-        path: j['path'] as String? ?? '',
-        count: (j['count'] as num?)?.toInt() ?? 0,
-      );
+    path: j['path'] as String? ?? '',
+    count: (j['count'] as num?)?.toInt() ?? 0,
+  );
 }
 
 class SafChannel {
@@ -62,15 +62,17 @@ class SafChannel {
 
   static Future<bool> isTreePersisted(String treeUri) async {
     if (!isSupported) return false;
-    return await _channel.invokeMethod<bool>('isTreePersisted',
-            {'uri': treeUri}) ??
+    return await _channel.invokeMethod<bool>('isTreePersisted', {
+          'uri': treeUri,
+        }) ??
         false;
   }
 
   static Future<bool> isTreeAvailable(String treeUri) async {
     if (!isSupported) return false;
-    return await _channel.invokeMethod<bool>('isTreeAvailable',
-            {'uri': treeUri}) ??
+    return await _channel.invokeMethod<bool>('isTreeAvailable', {
+          'uri': treeUri,
+        }) ??
         false;
   }
 
@@ -81,8 +83,9 @@ class SafChannel {
 
   static Future<String> friendlyTreeName(String treeUri) async {
     if (!isSupported) return treeUri;
-    return await _channel.invokeMethod<String>('friendlyTreeName',
-            {'uri': treeUri}) ??
+    return await _channel.invokeMethod<String>('friendlyTreeName', {
+          'uri': treeUri,
+        }) ??
         treeUri;
   }
 
@@ -100,8 +103,8 @@ class SafChannel {
     List<String> extensions,
   ) async {
     if (!isSupported) return const [];
-    final raw = await _channel
-            .invokeMethod<String>('listAudioTree', {
+    final raw =
+        await _channel.invokeMethod<String>('listAudioTree', {
           'uri': treeUri,
           'extensions': extensions,
         }) ??
@@ -114,8 +117,10 @@ class SafChannel {
 
   static Future<int> openFd(String treeUri, String docId) async {
     if (!isSupported) return -1;
-    return await _channel
-            .invokeMethod<int>('openFd', {'uri': treeUri, 'docId': docId}) ??
+    return await _channel.invokeMethod<int>('openFd', {
+          'uri': treeUri,
+          'docId': docId,
+        }) ??
         -1;
   }
 
@@ -168,7 +173,10 @@ class SafChannel {
     const marker = '/document/';
     final idx = songPath.indexOf(marker);
     if (idx < 0) return null;
-    return (songPath.substring(0, idx), songPath.substring(idx + marker.length));
+    return (
+      songPath.substring(0, idx),
+      songPath.substring(idx + marker.length),
+    );
   }
 
   static final Map<String, String> _playbackCopies = {};
@@ -181,7 +189,9 @@ class SafChannel {
       for (final e in dir.listSync()) {
         if (e is File) e.deleteSync();
       }
-    } catch (e) { AppLog.debug('library', '清理扫描临时文件失败: $e'); }
+    } catch (e) {
+      AppLog.debug('library', '清理扫描临时文件失败: $e');
+    }
   }
 
   static Future<String> ensureLocalPlaybackCopy(
@@ -209,7 +219,9 @@ class SafChannel {
         for (final e in dir.listSync()) {
           if (e is File) e.deleteSync();
         }
-      } catch (e) { AppLog.debug('library', '清理播放缓存失败: $e'); }
+      } catch (e) {
+        AppLog.debug('library', '清理播放缓存失败: $e');
+      }
     }
     final copied = await copyTreeDocToInternal(treeUri, docId, dir.path);
     if (copied.isEmpty) return songPath;
@@ -222,7 +234,9 @@ class SafChannel {
         try {
           final f = File(oldest);
           if (f.existsSync()) f.deleteSync();
-        } catch (e) { AppLog.debug('library', '删除旧播放副本失败: $e'); }
+        } catch (e) {
+          AppLog.debug('library', '删除旧播放副本失败: $e');
+        }
       }
     }
     return copied;
@@ -285,8 +299,7 @@ class SafChannel {
   static bool canParseUri(String uriStr) {
     try {
       final uri = Uri.parse(uriStr);
-      final seg =
-          uri.pathSegments.isNotEmpty ? uri.pathSegments.last : '';
+      final seg = uri.pathSegments.isNotEmpty ? uri.pathSegments.last : '';
       Uri.decodeComponent(seg);
       return true;
     } catch (_) {
@@ -304,8 +317,7 @@ class SafChannel {
     if (idx < 0) return docId;
     final volume = docId.substring(0, idx);
     final path = docId.substring(idx + 1);
-    final label =
-        (volume == 'primary' || volume == 'home') ? '内部存储' : '存储卡';
+    final label = (volume == 'primary' || volume == 'home') ? '内部存储' : '存储卡';
     return path.isEmpty ? label : '$label/$path';
   }
 }

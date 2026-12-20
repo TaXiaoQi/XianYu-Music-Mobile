@@ -417,7 +417,10 @@ class _TopListsBody extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            ClipSquircle(radius: 14, child: OnlineCover(url: b.coverUrl, size: 92, radius: 14)),
+            ClipSquircle(
+              radius: 14,
+              child: OnlineCover(url: b.coverUrl, size: 92, radius: 14),
+            ),
             const SizedBox(height: 5),
             Text(
               b.title,
@@ -498,7 +501,10 @@ class _RecommendSheetsBody extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            ClipSquircle(radius: 14, child: OnlineCover(url: s.coverUrl, size: 92, radius: 14)),
+            ClipSquircle(
+              radius: 14,
+              child: OnlineCover(url: s.coverUrl, size: 92, radius: 14),
+            ),
             const SizedBox(height: 5),
             Text(
               s.title,

@@ -29,11 +29,11 @@ class HonorHiResState {
   bool get available => deviceSupported;
 
   HonorHiResState fromMap(Map<dynamic, dynamic> m) => HonorHiResState(
-        deviceSupported: m['deviceSupported'] == true,
-        serviceSupported: m['serviceSupported'] == true,
-        playConnected: m['playConnected'] == true,
-        enabled: m['enabled'] == true,
-      );
+    deviceSupported: m['deviceSupported'] == true,
+    serviceSupported: m['serviceSupported'] == true,
+    playConnected: m['playConnected'] == true,
+    enabled: m['enabled'] == true,
+  );
 }
 
 class HonorHiResController extends StateNotifier<HonorHiResState> {
@@ -106,7 +106,7 @@ class HonorHiResController extends StateNotifier<HonorHiResState> {
 
 final honorHiResProvider =
     StateNotifierProvider<HonorHiResController, HonorHiResState>((ref) {
-  final controller = HonorHiResController(ref.container);
-  ref.onDispose(controller.dispose);
-  return controller;
-});
+      final controller = HonorHiResController(ref.container);
+      ref.onDispose(controller.dispose);
+      return controller;
+    });

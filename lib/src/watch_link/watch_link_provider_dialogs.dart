@@ -57,17 +57,17 @@ class _TransferConfirmDialog extends StatelessWidget {
               child: PressableScale(
                 pressScale: 0.92,
                 child: FilledButton.icon(
-                onPressed: () => Navigator.of(context).pop('device'),
-                icon: const Icon(Icons.check_circle_outline, size: 18),
-                label: Text(tr('允许该设备')),
-                style: FilledButton.styleFrom(
-                  backgroundColor: accent,
-                  foregroundColor: scheme.onPrimary,
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
+                  onPressed: () => Navigator.of(context).pop('device'),
+                  icon: const Icon(Icons.check_circle_outline, size: 18),
+                  label: Text(tr('允许该设备')),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: accent,
+                    foregroundColor: scheme.onPrimary,
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
                   ),
-                ),
                 ),
               ),
             ),
@@ -77,17 +77,17 @@ class _TransferConfirmDialog extends StatelessWidget {
               child: PressableScale(
                 pressScale: 0.92,
                 child: OutlinedButton.icon(
-                onPressed: () => Navigator.of(context).pop('once'),
-                icon: const Icon(Icons.schedule, size: 18),
-                label: Text(tr('允许本次')),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: accent,
-                  side: BorderSide(color: accent.withValues(alpha: 0.45)),
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
+                  onPressed: () => Navigator.of(context).pop('once'),
+                  icon: const Icon(Icons.schedule, size: 18),
+                  label: Text(tr('允许本次')),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: accent,
+                    side: BorderSide(color: accent.withValues(alpha: 0.45)),
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
                   ),
-                ),
                 ),
               ),
             ),
@@ -97,15 +97,15 @@ class _TransferConfirmDialog extends StatelessWidget {
               child: PressableScale(
                 pressScale: 0.92,
                 child: TextButton(
-                onPressed: () => Navigator.of(context).pop('never'),
-                style: TextButton.styleFrom(
-                  foregroundColor: scheme.onSurfaceVariant,
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
+                  onPressed: () => Navigator.of(context).pop('never'),
+                  style: TextButton.styleFrom(
+                    foregroundColor: scheme.onSurfaceVariant,
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
                   ),
-                ),
-                child: Text(tr('不允许')),
+                  child: Text(tr('不允许')),
                 ),
               ),
             ),
@@ -117,10 +117,7 @@ class _TransferConfirmDialog extends StatelessWidget {
 }
 
 class _IncomingBackupDialog extends StatefulWidget {
-  const _IncomingBackupDialog({
-    required this.fileName,
-    required this.content,
-  });
+  const _IncomingBackupDialog({required this.fileName, required this.content});
 
   final String fileName;
   final String content;
@@ -151,7 +148,10 @@ class _IncomingBackupDialogState extends State<_IncomingBackupDialog> {
         final treeUri = await SafChannel.chooseFolderTree(persist: false);
         if (treeUri == null) return;
         final docId = await SafChannel.createTreeFile(
-            treeUri, widget.fileName, widget.content);
+          treeUri,
+          widget.fileName,
+          widget.content,
+        );
         saved = docId.isEmpty ? null : widget.fileName;
       } else {
         final docs = await getApplicationDocumentsDirectory();
@@ -181,8 +181,9 @@ class _IncomingBackupDialogState extends State<_IncomingBackupDialog> {
     });
     try {
       final docs = await getApplicationDocumentsDirectory();
-      final file =
-          File('${docs.path}${Platform.pathSeparator}${widget.fileName}');
+      final file = File(
+        '${docs.path}${Platform.pathSeparator}${widget.fileName}',
+      );
       await file.writeAsString(widget.content, flush: true);
       await SharePlus.instance.share(
         ShareParams(files: [XFile(file.path)], text: tr('弦予音乐腕上端备份')),
@@ -218,8 +219,11 @@ class _IncomingBackupDialogState extends State<_IncomingBackupDialog> {
                     color: accent.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: Icon(Icons.settings_backup_restore_rounded,
-                      color: accent, size: 22),
+                  child: Icon(
+                    Icons.settings_backup_restore_rounded,
+                    color: accent,
+                    size: 22,
+                  ),
                 ),
                 const SizedBox(width: 14),
                 Expanded(
@@ -252,8 +256,11 @@ class _IncomingBackupDialogState extends State<_IncomingBackupDialog> {
               ),
               child: Row(
                 children: [
-                  Icon(Icons.insert_drive_file_outlined,
-                      size: 18, color: scheme.onSurfaceVariant),
+                  Icon(
+                    Icons.insert_drive_file_outlined,
+                    size: 18,
+                    color: scheme.onSurfaceVariant,
+                  ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
@@ -290,23 +297,26 @@ class _IncomingBackupDialogState extends State<_IncomingBackupDialog> {
                   child: PressableScale(
                     pressScale: 0.92,
                     child: FilledButton.icon(
-                    onPressed: _busy ? null : _save,
-                    icon: _saving
-                        ? SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(
-                                strokeWidth: 2, color: scheme.onPrimary))
-                        : const Icon(Icons.save_alt, size: 18),
-                    label: Text(_saving ? tr('保存中…') : tr('保存文件')),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: accent,
-                      foregroundColor: scheme.onPrimary,
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
+                      onPressed: _busy ? null : _save,
+                      icon: _saving
+                          ? SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: scheme.onPrimary,
+                              ),
+                            )
+                          : const Icon(Icons.save_alt, size: 18),
+                      label: Text(_saving ? tr('保存中…') : tr('保存文件')),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: accent,
+                        foregroundColor: scheme.onPrimary,
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
                       ),
-                    ),
                     ),
                   ),
                 ),
@@ -315,22 +325,23 @@ class _IncomingBackupDialogState extends State<_IncomingBackupDialog> {
                   child: PressableScale(
                     pressScale: 0.92,
                     child: OutlinedButton.icon(
-                    onPressed: _busy ? null : _share,
-                    icon: _sharing
-                        ? SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2))
-                        : const Icon(Icons.share_outlined, size: 18),
-                    label: Text(_sharing ? tr('分享中…') : tr('一键分享')),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: accent,
-                      side: BorderSide(color: accent.withValues(alpha: 0.5)),
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
+                      onPressed: _busy ? null : _share,
+                      icon: _sharing
+                          ? SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.share_outlined, size: 18),
+                      label: Text(_sharing ? tr('分享中…') : tr('一键分享')),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: accent,
+                        side: BorderSide(color: accent.withValues(alpha: 0.5)),
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
                       ),
-                    ),
                     ),
                   ),
                 ),
@@ -342,15 +353,15 @@ class _IncomingBackupDialogState extends State<_IncomingBackupDialog> {
               child: PressableScale(
                 pressScale: 0.92,
                 child: TextButton(
-                onPressed: _busy ? null : _cancel,
-                style: TextButton.styleFrom(
-                  foregroundColor: scheme.onSurfaceVariant,
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
+                  onPressed: _busy ? null : _cancel,
+                  style: TextButton.styleFrom(
+                    foregroundColor: scheme.onSurfaceVariant,
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
                   ),
-                ),
-                child: Text(tr('取消')),
+                  child: Text(tr('取消')),
                 ),
               ),
             ),
@@ -362,10 +373,7 @@ class _IncomingBackupDialogState extends State<_IncomingBackupDialog> {
 }
 
 class _IncomingLogDialog extends StatefulWidget {
-  const _IncomingLogDialog({
-    required this.fileName,
-    required this.content,
-  });
+  const _IncomingLogDialog({required this.fileName, required this.content});
 
   final String fileName;
 
@@ -388,8 +396,9 @@ class _IncomingLogDialogState extends State<_IncomingLogDialog> {
     });
     try {
       final docs = await getApplicationDocumentsDirectory();
-      final file =
-          File('${docs.path}${Platform.pathSeparator}${widget.fileName}');
+      final file = File(
+        '${docs.path}${Platform.pathSeparator}${widget.fileName}',
+      );
       await file.writeAsString(widget.content, flush: true);
       await SharePlus.instance.share(
         ShareParams(files: [XFile(file.path)], text: tr('弦予音乐腕上端日志')),
@@ -458,8 +467,11 @@ class _IncomingLogDialogState extends State<_IncomingLogDialog> {
               ),
               child: Row(
                 children: [
-                  Icon(Icons.insert_drive_file_outlined,
-                      size: 18, color: scheme.onSurfaceVariant),
+                  Icon(
+                    Icons.insert_drive_file_outlined,
+                    size: 18,
+                    color: scheme.onSurfaceVariant,
+                  ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
@@ -495,23 +507,26 @@ class _IncomingLogDialogState extends State<_IncomingLogDialog> {
               child: PressableScale(
                 pressScale: 0.92,
                 child: FilledButton.icon(
-                onPressed: _sharing ? null : _share,
-                icon: _sharing
-                    ? SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(
-                            strokeWidth: 2, color: scheme.onPrimary))
-                    : const Icon(Icons.share_outlined, size: 18),
-                label: Text(_sharing ? tr('分享中…') : tr('分享日志')),
-                style: FilledButton.styleFrom(
-                  backgroundColor: accent,
-                  foregroundColor: scheme.onPrimary,
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
+                  onPressed: _sharing ? null : _share,
+                  icon: _sharing
+                      ? SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: scheme.onPrimary,
+                          ),
+                        )
+                      : const Icon(Icons.share_outlined, size: 18),
+                  label: Text(_sharing ? tr('分享中…') : tr('分享日志')),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: accent,
+                    foregroundColor: scheme.onPrimary,
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
                   ),
-                ),
                 ),
               ),
             ),
@@ -521,15 +536,15 @@ class _IncomingLogDialogState extends State<_IncomingLogDialog> {
               child: PressableScale(
                 pressScale: 0.92,
                 child: TextButton(
-                onPressed: _sharing ? null : _cancel,
-                style: TextButton.styleFrom(
-                  foregroundColor: scheme.onSurfaceVariant,
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
+                  onPressed: _sharing ? null : _cancel,
+                  style: TextButton.styleFrom(
+                    foregroundColor: scheme.onSurfaceVariant,
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
                   ),
-                ),
-                child: Text(tr('取消')),
+                  child: Text(tr('取消')),
                 ),
               ),
             ),

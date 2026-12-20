@@ -19,7 +19,8 @@ const kPrivacyConsentFingerprintKey = 'privacy_policy_agreed_fp';
 
 const kPrivacyPolicyDefaultUpdatedAt = '2026-09-04';
 
-const kPrivacyPolicyDefaultContent = '''
+const kPrivacyPolicyDefaultContent =
+    '''
 弦予音乐（以下简称"本软件"）由个人开发者维护。我们深知个人信息对你的重要性，并会按照本政策收集、使用和保护你的信息。请在使用前仔细阅读本政策。
 
 一、我们收集的信息
@@ -79,13 +80,10 @@ Future<bool> ensurePrivacyConsent(BuildContext context) async {
   final prefs = await SharedPreferences.getInstance();
   final agreedV1 = prefs.getBool(kPrivacyConsentPrefKey) ?? false;
   final remote = await container.read(accountApiProvider).fetchPrivacyPolicy();
-  final remoteFp =
-      remote == null ? '' : '${remote.id}_${remote.updatedAt}';
+  final remoteFp = remote == null ? '' : '${remote.id}_${remote.updatedAt}';
   final confirmedFp = prefs.getString(kPrivacyConsentFingerprintKey) ?? '';
   if (agreedV1 &&
-      (remote == null ||
-          remoteFp.isEmpty ||
-          remoteFp == confirmedFp)) {
+      (remote == null || remoteFp.isEmpty || remoteFp == confirmedFp)) {
     return true;
   }
   if (!context.mounted) return false;
@@ -144,8 +142,10 @@ class _PrivacyConsentDialogState extends State<_PrivacyConsentDialog> {
         setState(() => _atEnd = true);
         return;
       }
-      setState(() => _atEnd =
-          el.maxScrollExtent <= 0 || el.pixels >= el.maxScrollExtent - 6);
+      setState(
+        () => _atEnd =
+            el.maxScrollExtent <= 0 || el.pixels >= el.maxScrollExtent - 6,
+      );
     });
   }
 
@@ -155,7 +155,9 @@ class _PrivacyConsentDialogState extends State<_PrivacyConsentDialog> {
     final remote = widget.remote;
     if (remote != null) {
       await prefs.setString(
-          kPrivacyConsentFingerprintKey, '${remote.id}_${remote.updatedAt}');
+        kPrivacyConsentFingerprintKey,
+        '${remote.id}_${remote.updatedAt}',
+      );
       unawaitedConfirm(remote);
     }
     if (!mounted) return;
@@ -163,9 +165,10 @@ class _PrivacyConsentDialogState extends State<_PrivacyConsentDialog> {
   }
 
   void unawaitedConfirm(PrivacyPolicyRemote remote) {
-    ProviderScope.containerOf(context, listen: false)
-        .read(accountApiProvider)
-        .confirmPrivacyPolicy(remote);
+    ProviderScope.containerOf(
+      context,
+      listen: false,
+    ).read(accountApiProvider).confirmPrivacyPolicy(remote);
   }
 
   @override
@@ -188,8 +191,10 @@ class _PrivacyConsentDialogState extends State<_PrivacyConsentDialog> {
             Expanded(
               child: Text(
                 tr(kPrivacyPolicyDefaultTitle),
-                style:
-                    const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+                style: const TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ),
           ],
@@ -208,9 +213,10 @@ class _PrivacyConsentDialogState extends State<_PrivacyConsentDialog> {
                   Text(
                     content,
                     style: TextStyle(
-                        fontSize: 13.5,
-                        height: 1.6,
-                        color: scheme.onSurfaceVariant),
+                      fontSize: 13.5,
+                      height: 1.6,
+                      color: scheme.onSurfaceVariant,
+                    ),
                   ),
                   const SizedBox(height: 16),
                   Text(
@@ -228,20 +234,24 @@ class _PrivacyConsentDialogState extends State<_PrivacyConsentDialog> {
             spacing: 8,
             overflowSpacing: 4,
             children: [
-              PressableScale(child: TextButton(
-                onPressed: () => SystemNavigator.pop(),
-                child: Text(
-                  tr('不同意并退出'),
-                  style: const TextStyle(fontSize: 13),
+              PressableScale(
+                child: TextButton(
+                  onPressed: () => SystemNavigator.pop(),
+                  child: Text(
+                    tr('不同意并退出'),
+                    style: const TextStyle(fontSize: 13),
+                  ),
                 ),
-              )),
-              PressableScale(child: FilledButton(
-                onPressed: _atEnd ? _agree : null,
-                child: Text(
-                  _atEnd ? tr('同意并继续') : tr('请滚动至底部'),
-                  style: const TextStyle(fontSize: 13),
+              ),
+              PressableScale(
+                child: FilledButton(
+                  onPressed: _atEnd ? _agree : null,
+                  child: Text(
+                    _atEnd ? tr('同意并继续') : tr('请滚动至底部'),
+                    style: const TextStyle(fontSize: 13),
+                  ),
                 ),
-              )),
+              ),
             ],
           ),
         ],

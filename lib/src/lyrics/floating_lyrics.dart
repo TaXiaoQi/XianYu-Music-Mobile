@@ -19,8 +19,9 @@ class FloatingLyricsController with WidgetsBindingObserver {
   final ProviderContainer _container;
 
   static const MethodChannel _channel = MethodChannel('xianyu/floating_lyrics');
-  static const MethodChannel _events =
-      MethodChannel('xianyu/floating_lyrics_events');
+  static const MethodChannel _events = MethodChannel(
+    'xianyu/floating_lyrics_events',
+  );
 
   ProviderSubscription<AsyncValue<AppSettings>>? _settingsSub;
   ProviderSubscription<PlaybackState>? _playerSub;
@@ -128,7 +129,9 @@ class FloatingLyricsController with WidgetsBindingObserver {
       _pushLyricsJson('');
       return;
     }
-    final lines = await _container.read(lyricsRepositoryProvider).fetchLyrics(item);
+    final lines = await _container
+        .read(lyricsRepositoryProvider)
+        .fetchLyrics(item);
     if (token != _fetchToken) return;
     _lyrics = lines;
     _pushLyricsJson(serializeLyricsForOverlay(lines));
@@ -215,7 +218,9 @@ class FloatingLyricsController with WidgetsBindingObserver {
   Future<dynamic> _onEvent(MethodCall call) async {
     switch (call.method) {
       case 'onTogglePlayback':
-        _container.read(playerProvider.notifier).toggle(origin: 'lyricsOverlay');
+        _container
+            .read(playerProvider.notifier)
+            .toggle(origin: 'lyricsOverlay');
       case 'onClosed':
         // iOS PiP：用户在悬浮窗上点了关闭，跟随关闭设置开关
         // （Android 悬浮窗关闭走系统停止服务，同理回写）
@@ -235,8 +240,10 @@ class FloatingLyricsController with WidgetsBindingObserver {
             .read(settingsProvider.notifier)
             .setFloatingLyricsLocked(false);
       case 'onPositionChanged':
-        final x = (call.arguments as Map?)?.cast<String, dynamic>()['x'] as int?;
-        final y = (call.arguments as Map?)?.cast<String, dynamic>()['y'] as int?;
+        final x =
+            (call.arguments as Map?)?.cast<String, dynamic>()['x'] as int?;
+        final y =
+            (call.arguments as Map?)?.cast<String, dynamic>()['y'] as int?;
         if (x != null && y != null) {
           await _container
               .read(settingsProvider.notifier)
@@ -298,8 +305,9 @@ class FloatingLyricsController with WidgetsBindingObserver {
   }
 }
 
-final floatingLyricsControllerProvider =
-    Provider<FloatingLyricsController>((ref) {
+final floatingLyricsControllerProvider = Provider<FloatingLyricsController>((
+  ref,
+) {
   final controller = FloatingLyricsController(ref.container);
   ref.onDispose(controller.dispose);
   return controller;

@@ -231,8 +231,7 @@ class _CustomBackgroundLayerState extends ConsumerState<CustomBackgroundLayer>
     final v = _videoController;
     if (v == null || !_videoReady) return;
     final tickerOn = _tickerMode?.value.enabled ?? true;
-    final shouldPlay =
-        _videoShouldAutoPlay && tickerOn && _lifecycleResumed;
+    final shouldPlay = _videoShouldAutoPlay && tickerOn && _lifecycleResumed;
     if (shouldPlay) {
       unawaited(v.play());
     } else {
@@ -303,8 +302,9 @@ class _CustomBackgroundLayerState extends ConsumerState<CustomBackgroundLayer>
         cb != null && cb.mediaType == WallpaperMediaType.video && cb.active;
     // 动态图片：视频源取内嵌提取的 mp4（imagePath 是静帧）；
     // 普通视频壁纸：视频源即 imagePath 本身
-    final videoPath =
-        isVideo && cb.motionVideoPath.isNotEmpty ? cb.motionVideoPath : cb?.imagePath ?? '';
+    final videoPath = isVideo && cb.motionVideoPath.isNotEmpty
+        ? cb.motionVideoPath
+        : cb?.imagePath ?? '';
     final key = isVideo ? videoPath : null;
     if (_videoKey == key) return;
     _videoKey = key;
@@ -385,8 +385,12 @@ class _CustomBackgroundLayerState extends ConsumerState<CustomBackgroundLayer>
         n++;
       }
       if (n == 0) return;
-      ref.read(videoWallpaperColorProvider.notifier).state =
-          Color.fromARGB(255, r ~/ n, g ~/ n, b ~/ n);
+      ref.read(videoWallpaperColorProvider.notifier).state = Color.fromARGB(
+        255,
+        r ~/ n,
+        g ~/ n,
+        b ~/ n,
+      );
     } catch (_) {
       // 边界已销毁/纹理未就绪等场景静默放弃，下一轮再采
     }
@@ -414,9 +418,7 @@ class _CustomBackgroundLayerState extends ConsumerState<CustomBackgroundLayer>
     WallpaperMediaAspect.markMissing(path);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      unawaited(
-        ref.read(settingsProvider.notifier).dropMissingWallpaper(path),
-      );
+      unawaited(ref.read(settingsProvider.notifier).dropMissingWallpaper(path));
     });
     return true;
   }
@@ -615,9 +617,7 @@ class _FallbackAmbientGlow extends StatelessWidget {
       height: size,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        gradient: RadialGradient(
-          colors: [color, color.withValues(alpha: 0)],
-        ),
+        gradient: RadialGradient(colors: [color, color.withValues(alpha: 0)]),
       ),
     );
   }
@@ -642,8 +642,9 @@ class PageWallpaperScope extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final wp = pageId == null
         ? null
-        : ref.watch(themeLibraryProvider
-            .select((s) => s.active?.wallpapers[pageId!]));
+        : ref.watch(
+            themeLibraryProvider.select((s) => s.active?.wallpapers[pageId!]),
+          );
     Widget inner = child;
     if (wp != null) {
       // 垫不透明页面底色：根层（app.dart）恒画全局用户壁纸，主题壁纸层
@@ -704,7 +705,8 @@ class RoutePageBackdrop extends ConsumerWidget {
     final pageWp = pageId == null
         ? null
         : ref.watch(
-            themeLibraryProvider.select((s) => s.active?.wallpapers[pageId]));
+            themeLibraryProvider.select((s) => s.active?.wallpapers[pageId]),
+          );
     Widget core = _buildCore(context, ref, pageWp);
     if (pageId == null) return core;
     // 页面内容（脚手架底色/组件色块等）按本页 id 解析壁纸状态
@@ -715,7 +717,10 @@ class RoutePageBackdrop extends ConsumerWidget {
   }
 
   Widget _buildCore(
-      BuildContext context, WidgetRef ref, PageWallpaper? pageWp) {
+    BuildContext context,
+    WidgetRef ref,
+    PageWallpaper? pageWp,
+  ) {
     // 实底垫：兜底光斑只给壳层一级页（透明 Scaffold 直接透根层
     // _FallbackAmbientGlow）；覆盖路由二级页垫实底遮住根层，保持纯色
     final plain = ColoredBox(color: appSurfaceBg(context), child: child);

@@ -19,8 +19,10 @@ mixin HidesShellChrome<T extends ConsumerStatefulWidget> on ConsumerState<T> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !hidesChrome) return;
       if (EmbeddedShellScope.of(context)) return;
-      _navBarHidden = ProviderScope.containerOf(context, listen: false)
-          .read(navBarHiddenProvider.notifier);
+      _navBarHidden = ProviderScope.containerOf(
+        context,
+        listen: false,
+      ).read(navBarHiddenProvider.notifier);
       _counted = true;
       _navBarHidden!.state++;
     });
@@ -40,7 +42,6 @@ mixin HidesShellChrome<T extends ConsumerStatefulWidget> on ConsumerState<T> {
     super.dispose();
   }
 }
-
 
 /// 页面级 mini 播放条黑名单：混入的页面（设置、搜索等）持有期间
 /// miniBarHiddenProvider >0，全局播放条在该页面落定后隐藏、离开后恢复；
@@ -66,8 +67,10 @@ mixin HideMiniBar<T extends ConsumerStatefulWidget> on ConsumerState<T> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       if (EmbeddedShellScope.of(context)) return;
-      _miniBarHidden = ProviderScope.containerOf(context, listen: false)
-          .read(miniBarHiddenProvider.notifier);
+      _miniBarHidden = ProviderScope.containerOf(
+        context,
+        listen: false,
+      ).read(miniBarHiddenProvider.notifier);
       _miniBarCounted = true;
       _miniBarHidden!.state++;
       if (hideMiniBarWhenCovered) return;

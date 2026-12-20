@@ -23,9 +23,9 @@ const int _dirConcurrency = 4;
 /// path 是否落在任一 root 子树内（目录边界：路径前缀 + '/'）。
 /// root 本身也命中（filesearch 对目录本身不返回，防御性兜住）。
 bool _isUnderRoots(String path, List<String> roots) => roots.any((r) {
-      final base = r.endsWith('/') ? r : '$r/';
-      return path == r || path.startsWith(base);
-    });
+  final base = r.endsWith('/') ? r : '$r/';
+  return path == r || path.startsWith(base);
+});
 
 /// 范围搜索结果：[authoritative] 表示结果已等价于全盘权威搜索（百度
 /// filesearch 服务端一次拉全，含按 roots 过滤后的空结果）——调用方据此
@@ -59,12 +59,14 @@ Future<ScopedSearchOutcome?> _scopedSearchAudioBaidu({
     final kw = keyword.trim().toLowerCase();
     return ScopedSearchOutcome(
       all.files
-          .where((f) =>
-              !f.isDir &&
-              f.isAudio &&
-              f.name.toLowerCase().contains(kw) &&
-              f.path != null &&
-              _isUnderRoots(f.path!, roots))
+          .where(
+            (f) =>
+                !f.isDir &&
+                f.isAudio &&
+                f.name.toLowerCase().contains(kw) &&
+                f.path != null &&
+                _isUnderRoots(f.path!, roots),
+          )
           .toList(),
       true,
     );
@@ -74,12 +76,16 @@ Future<ScopedSearchOutcome?> _scopedSearchAudioBaidu({
     // 风控（实测连播同域名播放直链一起打到 403/连接重置），风控期返回
     // 空结果；仅业务不支持（OAuth 轨无搜索接口）回落通用遍历。
     if (!msg.contains('OAuth') && !msg.contains('不支持')) {
-      AppLog.warn('cloud',
-          '[scopedSearch] ${provider.id} filesearch 失败(网络/风控?)，返回空: $msg');
+      AppLog.warn(
+        'cloud',
+        '[scopedSearch] ${provider.id} filesearch 失败(网络/风控?)，返回空: $msg',
+      );
       return ScopedSearchOutcome(const [], true);
     }
     AppLog.debug(
-        'cloud', '[scopedSearch] ${provider.id} filesearch 不支持，回落遍历: $msg');
+      'cloud',
+      '[scopedSearch] ${provider.id} filesearch 不支持，回落遍历: $msg',
+    );
     return null;
   }
 }
@@ -90,8 +96,7 @@ List<CloudFile> filterCachedAudio(List<CloudFile> files, String keyword) {
   final kw = keyword.trim().toLowerCase();
   if (kw.isEmpty) return const [];
   return files
-      .where((f) =>
-          !f.isDir && f.isAudio && f.name.toLowerCase().contains(kw))
+      .where((f) => !f.isDir && f.isAudio && f.name.toLowerCase().contains(kw))
       .toList();
 }
 
@@ -108,14 +113,22 @@ Future<ScopedSearchOutcome> scopedSearchAudioDetailed({
   }
   if (provider.id == 'baidu') {
     final viaApi = await _scopedSearchAudioBaidu(
-        provider: provider, cred: cred, roots: roots, keyword: keyword);
+      provider: provider,
+      cred: cred,
+      roots: roots,
+      keyword: keyword,
+    );
     if (viaApi != null) return viaApi;
     // 回落通用遍历
   }
   // 回落 BFS 无关键词全量收集（遍历网络成本与关键词过滤相同），本地
   // 过滤出命中；全量结果经 walkedFiles 带回给调用方建立扫描索引。
   final outcome = await _walkAudioDirs(
-      provider: provider, cred: cred, roots: roots, keyword: null);
+    provider: provider,
+    cred: cred,
+    roots: roots,
+    keyword: null,
+  );
   return ScopedSearchOutcome(
     filterCachedAudio(outcome.files, keyword),
     false,
@@ -129,10 +142,12 @@ Future<List<CloudFile>> scopedSearchAudio({
   required Map<String, String> cred,
   required List<String> roots,
   required String keyword,
-}) async =>
-    (await scopedSearchAudioDetailed(
-        provider: provider, cred: cred, roots: roots, keyword: keyword))
-        .files;
+}) async => (await scopedSearchAudioDetailed(
+  provider: provider,
+  cred: cred,
+  roots: roots,
+  keyword: keyword,
+)).files;
 
 /// 网盘页全量音频列举：遍历 [selectedRoots]（空 = 从全盘根目录起）收集
 /// 全部音频文件，无关键词过滤；BFS/并发/容错语义与 scopedSearchAudio 一致。
@@ -208,18 +223,19 @@ Future<WalkOutcome> _walkAudioDirs({
           // 与桌面端 walkAudio 日志对齐：失败目录留痕便于诊断遍历断链
           failedDirs += 1;
           lastError = '$e2';
-          AppLog.warn('cloud',
-              '[walkAudio] ${provider.id} 列目录失败 dir=$cur cursor=$cursor: $e2');
+          AppLog.warn(
+            'cloud',
+            '[walkAudio] ${provider.id} 列目录失败 dir=$cur cursor=$cursor: $e2',
+          );
           return false;
         }
       }
       var hits = 0;
       for (final f in r.files) {
         if (f.isDir) {
-          final next =
-              (f.path != null && f.path!.isNotEmpty && f.path != cur)
-                  ? f.path!
-                  : f.id;
+          final next = (f.path != null && f.path!.isNotEmpty && f.path != cur)
+              ? f.path!
+              : f.id;
           if (seenDirs.add(next)) queue.add(next);
         } else if (f.isAudio &&
             (kw.isEmpty || f.name.toLowerCase().contains(kw)) &&
@@ -228,8 +244,10 @@ Future<WalkOutcome> _walkAudioDirs({
           hits++;
         }
       }
-      AppLog.debug('cloud',
-          '[walkAudio] ${provider.id} dir=$cur cursor=$cursor files=${r.files.length} hits=$hits next=${r.nextCursor}');
+      AppLog.debug(
+        'cloud',
+        '[walkAudio] ${provider.id} dir=$cur cursor=$cursor files=${r.files.length} hits=$hits next=${r.nextCursor}',
+      );
       cursor = r.nextCursor;
       if (cursor == null || cursor.isEmpty) break;
     }
@@ -245,23 +263,25 @@ Future<WalkOutcome> _walkAudioDirs({
     while (active < currentLimit && queue.isNotEmpty) {
       final dir = queue.removeAt(0);
       active++;
-      scanDir(dir).then((ok) {
-        if (ok) {
-          successStreak++;
-          // 连续成功 4 个目录提一档并发，直到该盘上限
-          if (successStreak >= 4 && currentLimit < dirConcurrency) {
-            successStreak = 0;
-            currentLimit += 1;
-          }
-        } else {
-          // 一失败立即退回串行节奏（文件夹浏览同款），成功后再逐步恢复
-          successStreak = 0;
-          currentLimit = 1;
-        }
-      }).whenComplete(() {
-        active--;
-        pump();
-      });
+      scanDir(dir)
+          .then((ok) {
+            if (ok) {
+              successStreak++;
+              // 连续成功 4 个目录提一档并发，直到该盘上限
+              if (successStreak >= 4 && currentLimit < dirConcurrency) {
+                successStreak = 0;
+                currentLimit += 1;
+              }
+            } else {
+              // 一失败立即退回串行节奏（文件夹浏览同款），成功后再逐步恢复
+              successStreak = 0;
+              currentLimit = 1;
+            }
+          })
+          .whenComplete(() {
+            active--;
+            pump();
+          });
     }
   }
 
@@ -288,11 +308,15 @@ Future<List<CloudFile>> cloudKeywordSearchAudio({
 }) async {
   final kw = keyword.trim();
   if (kw.isEmpty) return const [];
-  AppLog.debug('cloud',
-      '[scopedSearch] ${provider.id} kw=$kw selectedRoots=$selectedRoots');
+  AppLog.debug(
+    'cloud',
+    '[scopedSearch] ${provider.id} kw=$kw selectedRoots=$selectedRoots',
+  );
   // cache-first：索引命中 ≥1 条直接返回
-  final cached = await CloudScanCacheStore.instance
-      .loadFresh(provider.id, accountId);
+  final cached = await CloudScanCacheStore.instance.loadFresh(
+    provider.id,
+    accountId,
+  );
   if (cached != null) {
     final hits = filterCachedAudio(cached.files, kw);
     if (hits.isNotEmpty) return hits;
@@ -300,7 +324,11 @@ Future<List<CloudFile>> cloudKeywordSearchAudio({
   var authoritative = false;
   if (selectedRoots.isNotEmpty) {
     final scoped = await scopedSearchAudioDetailed(
-        provider: provider, cred: cred, roots: selectedRoots, keyword: kw);
+      provider: provider,
+      cred: cred,
+      roots: selectedRoots,
+      keyword: kw,
+    );
     authoritative = scoped.authoritative;
     // 范围 BFS 遍历（authoritative=false 即发生了遍历）：无既有索引时把
     // 全量收集结果 save 进扫描索引——本次遍历的网络成本已经花掉，存下
@@ -314,8 +342,7 @@ Future<List<CloudFile>> cloudKeywordSearchAudio({
       await CloudScanCacheStore.instance.save(provider.id, accountId, walked);
     }
     if (scoped.files.isNotEmpty) return scoped.files;
-    AppLog.debug('cloud',
-        '[scopedSearch] ${provider.id} 范围内无命中，扩大到全盘遍历');
+    AppLog.debug('cloud', '[scopedSearch] ${provider.id} 范围内无命中，扩大到全盘遍历');
   }
   // authoritative（百度 filesearch 已一次拉全）0 命中时全盘结果同样为
   // 空，跳过重复的盘侧搜索请求。
@@ -330,7 +357,10 @@ Future<List<CloudFile>> cloudKeywordSearchAudio({
   }
   // 全盘遍历改无关键词全量收集：同样慢一次，但结果反哺 24h 扫描索引。
   final full = await cloudListAllAudio(
-      provider: provider, cred: cred, selectedRoots: const []);
+    provider: provider,
+    cred: cred,
+    selectedRoots: const [],
+  );
   await CloudScanCacheStore.instance.save(provider.id, accountId, full);
   return filterCachedAudio(full, kw);
 }

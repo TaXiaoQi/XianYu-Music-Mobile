@@ -7,10 +7,10 @@ Page<void> _coverBackPage(
   String? location,
 }) {
   final predictiveBack =
-      ProviderScope.containerOf(context, listen: false)
-          .read(settingsProvider)
-          .valueOrNull
-          ?.enablePredictiveBack ??
+      ProviderScope.containerOf(
+        context,
+        listen: false,
+      ).read(settingsProvider).valueOrNull?.enablePredictiveBack ??
       true;
   return _CoverBackPage(
     key: key,
@@ -21,18 +21,18 @@ Page<void> _coverBackPage(
 }
 
 bool _enablePredictiveBack(BuildContext context) =>
-    ProviderScope.containerOf(context, listen: false)
-        .read(settingsProvider)
-        .valueOrNull
-        ?.enablePredictiveBack ??
+    ProviderScope.containerOf(
+      context,
+      listen: false,
+    ).read(settingsProvider).valueOrNull?.enablePredictiveBack ??
     true;
 
 bool _livePredictiveBack(BuildContext? context, bool fallback) {
   if (context == null) return fallback;
-  return ProviderScope.containerOf(context, listen: false)
-          .read(settingsProvider)
-          .valueOrNull
-          ?.enablePredictiveBack ??
+  return ProviderScope.containerOf(
+        context,
+        listen: false,
+      ).read(settingsProvider).valueOrNull?.enablePredictiveBack ??
       true;
 }
 
@@ -43,10 +43,10 @@ bool get _edgeBackAlwaysOn =>
     !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
 
 PageTransitionStyle _pageTransitionStyle(BuildContext context) =>
-    ProviderScope.containerOf(context, listen: false)
-        .read(settingsProvider)
-        .valueOrNull
-        ?.pageTransitionStyle ??
+    ProviderScope.containerOf(
+      context,
+      listen: false,
+    ).read(settingsProvider).valueOrNull?.pageTransitionStyle ??
     PageTransitionStyle.cover;
 
 bool _isSmooth(BuildContext context) =>
@@ -101,8 +101,7 @@ class _ZoomOriginRecorderState extends State<ZoomOriginRecorder> {
       if (target is RenderBox && target.hasSize) {
         final size = target.size;
         if (size.width >= 48 && size.height >= 32) {
-          zoomTransitionRect.value =
-              target.localToGlobal(Offset.zero) & size;
+          zoomTransitionRect.value = target.localToGlobal(Offset.zero) & size;
           break;
         }
       }
@@ -151,10 +150,10 @@ class _CurvedCacheState extends State<_CurvedCache> {
   late CurvedAnimation _curved;
 
   CurvedAnimation _buildCurved() => CurvedAnimation(
-        parent: widget.parent,
-        curve: widget.curve,
-        reverseCurve: widget.reverseCurve,
-      );
+    parent: widget.parent,
+    curve: widget.curve,
+    reverseCurve: widget.reverseCurve,
+  );
 
   @override
   void initState() {
@@ -217,11 +216,13 @@ class _ZoomExpandForwards extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     // 目标矩形缺失（键盘/系统触发导航等）回退屏幕中心 56dp 小方块
     const fallbackEdge = 56.0;
-    final raw = bounds ?? Rect.fromCenter(
-      center: screen.center(Offset.zero),
-      width: fallbackEdge,
-      height: fallbackEdge * 1.4,
-    );
+    final raw =
+        bounds ??
+        Rect.fromCenter(
+          center: screen.center(Offset.zero),
+          width: fallbackEdge,
+          height: fallbackEdge * 1.4,
+        );
     // 钳制进屏幕并轻微外扩 6px（控件紧贴内容时展开更从容）
     final source = Rect.fromLTWH(
       (raw.left - 6).clamp(0.0, screen.width),
@@ -230,8 +231,9 @@ class _ZoomExpandForwards extends StatelessWidget {
       math.min(raw.height + 12, screen.height),
     );
     // 源卡片圆角：设置行卡片 ~16dp，钳到短边一半
-    final sourceRadius =
-        math.min(source.shortestSide / 2, 20.0).clamp(4.0, 24.0);
+    final sourceRadius = math
+        .min(source.shortestSide / 2, 20.0)
+        .clamp(4.0, 24.0);
     return _CurvedCache(
       parent: animation,
       curve: Curves.easeInOutCubicEmphasized,
@@ -239,67 +241,71 @@ class _ZoomExpandForwards extends StatelessWidget {
       builder: (context, curved) => AnimatedBuilder(
         animation: Listenable.merge([animation, secondaryAnimation]),
         builder: (context, child) {
-        final open = curved.value.clamp(0.0, 1.0);
-        // 返回方向（pop/手势收回）：alpha 窗口与底色节奏换返回档
-        final returning = animation.status == AnimationStatus.reverse ||
-            animation.value > open + 0.001;
-        final radius = (sourceRadius * (1 - open)).clamp(0.0, 44.0);
-        final contentAlpha =
-            _contentAlpha(open, returning).clamp(0.0, 1.0);
-        // 容器几何插值（BiliPai resolveSettingsContainerFrame 同构）：
-        // 被点控件矩形 → 全屏；页面恒按最终尺寸布局，随容器左上角平移，
-        // 只动视口不做形变。此前漏掉位移——裁剪恒全屏只剩圆角+淡入，
-        // 观感即「闪一下切换」
-        final frame = Rect.lerp(source, Offset.zero & screen, open)!;
-        return _ZoomRecede(
-          secondaryAnimation: secondaryAnimation,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              Positioned.fromRect(
-                rect: frame,
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(radius),
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      // 容器底色：卡片色 → 页面色（BiliPai lerp(source.color,
-                      // pageColor) 同构）——小视口阶段是卡片延续而非黑洞
-                      ColoredBox(
-                        color: Color.lerp(
-                          isDark ? const Color(0xFF2A2A2E) : const Color(0xFFF6F6F8),
-                          isDark ? const Color(0xFF121212) : const Color(0xFFFAFAFA),
-                          open,
-                        )!,
-                      ),
-                      // 页面按全屏原始尺寸渲染，左上角对齐当前视口（平移进裁剪，
-                      // 无缩放形变）；内容 alpha 与容器共用一个透明度时钟
-                      if (contentAlpha > 0)
-                        IgnorePointer(
-                          ignoring: contentAlpha < 1,
-                          child: Opacity(
-                            opacity: contentAlpha,
-                            child: OverflowBox(
-                              alignment: Alignment.topLeft,
-                              minWidth: screen.width,
-                              maxWidth: screen.width,
-                              minHeight: screen.height,
-                              maxHeight: screen.height,
-                              child: SizedBox(
-                                width: screen.width,
-                                height: screen.height,
-                                child: child,
+          final open = curved.value.clamp(0.0, 1.0);
+          // 返回方向（pop/手势收回）：alpha 窗口与底色节奏换返回档
+          final returning =
+              animation.status == AnimationStatus.reverse ||
+              animation.value > open + 0.001;
+          final radius = (sourceRadius * (1 - open)).clamp(0.0, 44.0);
+          final contentAlpha = _contentAlpha(open, returning).clamp(0.0, 1.0);
+          // 容器几何插值（BiliPai resolveSettingsContainerFrame 同构）：
+          // 被点控件矩形 → 全屏；页面恒按最终尺寸布局，随容器左上角平移，
+          // 只动视口不做形变。此前漏掉位移——裁剪恒全屏只剩圆角+淡入，
+          // 观感即「闪一下切换」
+          final frame = Rect.lerp(source, Offset.zero & screen, open)!;
+          return _ZoomRecede(
+            secondaryAnimation: secondaryAnimation,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                Positioned.fromRect(
+                  rect: frame,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(radius),
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        // 容器底色：卡片色 → 页面色（BiliPai lerp(source.color,
+                        // pageColor) 同构）——小视口阶段是卡片延续而非黑洞
+                        ColoredBox(
+                          color: Color.lerp(
+                            isDark
+                                ? const Color(0xFF2A2A2E)
+                                : const Color(0xFFF6F6F8),
+                            isDark
+                                ? const Color(0xFF121212)
+                                : const Color(0xFFFAFAFA),
+                            open,
+                          )!,
+                        ),
+                        // 页面按全屏原始尺寸渲染，左上角对齐当前视口（平移进裁剪，
+                        // 无缩放形变）；内容 alpha 与容器共用一个透明度时钟
+                        if (contentAlpha > 0)
+                          IgnorePointer(
+                            ignoring: contentAlpha < 1,
+                            child: Opacity(
+                              opacity: contentAlpha,
+                              child: OverflowBox(
+                                alignment: Alignment.topLeft,
+                                minWidth: screen.width,
+                                maxWidth: screen.width,
+                                minHeight: screen.height,
+                                maxHeight: screen.height,
+                                child: SizedBox(
+                                  width: screen.width,
+                                  height: screen.height,
+                                  child: child,
+                                ),
                               ),
                             ),
                           ),
-                        ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
-              ),
-            ],
-          ),
-        );
+              ],
+            ),
+          );
         },
         child: child,
       ),
@@ -310,10 +316,7 @@ class _ZoomExpandForwards extends StatelessWidget {
 /// 缩放样式的「被覆盖」次级过渡：本页被新路由盖上时缩小退后（iOS 分层
 /// 纵深感），pop 回来自动还原。cover/smooth 不套此层，行为零变化。
 class _ZoomRecede extends StatelessWidget {
-  const _ZoomRecede({
-    required this.secondaryAnimation,
-    required this.child,
-  });
+  const _ZoomRecede({required this.secondaryAnimation, required this.child});
 
   final Animation<double> secondaryAnimation;
   final Widget child;
@@ -456,7 +459,7 @@ class _CoverRoute<T> extends PageRoute<T> with _CoverGestureCommit<T> {
     AppLog.debug(
       'nav',
       'cover didPush t=${DateTime.now().millisecondsSinceEpoch % 1000000} '
-      'status=${c?.status} v=${c?.value.toStringAsFixed(2)}',
+          'status=${c?.status} v=${c?.value.toStringAsFixed(2)}',
     );
     return super.didPush();
   }
@@ -467,7 +470,8 @@ class _CoverRoute<T> extends PageRoute<T> with _CoverGestureCommit<T> {
     zoomBounds = zoomTransitionRect.value;
     super.install();
     final ctx = navigator?.context;
-    _zoomStyle = ctx != null && _pageTransitionStyle(ctx) == PageTransitionStyle.zoom;
+    _zoomStyle =
+        ctx != null && _pageTransitionStyle(ctx) == PageTransitionStyle.zoom;
     // 缩放样式入场即非 opaque（下层可见）；其余样式维持原全 opaque。
     // 落定/退出后由 _onZoomTick 按动画值同步，保证静止态下层零绘制开销
     overlayEntries.first.opaque = !_zoomStyle;
@@ -534,7 +538,8 @@ class _CoverRoute<T> extends PageRoute<T> with _CoverGestureCommit<T> {
     // 页面观感完整，性能由 stagger 推迟/液态垫降级/信号静默承担）。
     // _RouteDeferredBody 恒即时落定，仅保留时间戳打点作诊断。
     return AppPageBackground(
-        child: _RouteDeferredBody(builder: builder, animation: animation));
+      child: _RouteDeferredBody(builder: builder, animation: animation),
+    );
   }
 
   @override
@@ -598,77 +603,85 @@ class _CoverRoute<T> extends PageRoute<T> with _CoverGestureCommit<T> {
                 child: RoutePageBackdrop(
                   completion: animation,
                   location: location,
-                  child: RouteStaticSnapshot(animation: animation, child: child),
+                  child: RouteStaticSnapshot(
+                    animation: animation,
+                    child: child,
+                  ),
                 ),
               ),
             );
           }
-        final isPortrait =
-            MediaQuery.orientationOf(context) == Orientation.portrait;
-        final page = isPortrait
-            ? RouteStaticSnapshot(animation: animation, child: child)
-            : _CurvedCache(
-                parent: animation,
-                curve: const Interval(0, 0.45, curve: Curves.easeOutCubic),
-                reverseCurve:
-                    const Interval(0, 0.45, curve: Curves.easeOutCubic),
-                builder: (context, curved) => FadeTransition(
-                  opacity: curved,
-                  child: child,
-                ),
-              );
-        final content = RoutePageBackdrop(
-          completion: animation,
-          location: location,
-          child: page,
-        );
-        if (isPortrait &&
-            phase != PredictiveBackPhase.idle &&
-            !_edgeBackAlwaysOn) {
-          // 预测返回手势期（含 commit/cancel 收尾）：Android 16 同款整页
-          // 缩小卡片（缩放+贴边位移+圆角+纵向跟随），下层页面从缩小露出
-          // 的区域透出。此前手势期沿用平移基线，观感是「整页盖走」而非
-          // 官方缩小返回。
-          // iOS 例外：触摸驱动的边缘返回（ios_edge_back_driver）按 iOS
-          // 原生习惯走基线滑动——整页 1:1 跟手平移、下层透出，缩卡是
-          // Android 转场语言，iOS 用户从未见过、手感怪异。
-          return PredictiveBackSharedElementPageTransition(
-            animation: animation,
-            secondaryAnimation: secondaryAnimation,
-            phase: phase,
-            startBackEvent: startBackEvent,
-            currentBackEvent: currentBackEvent,
-            child: content,
+          final isPortrait =
+              MediaQuery.orientationOf(context) == Orientation.portrait;
+          final page = isPortrait
+              ? RouteStaticSnapshot(animation: animation, child: child)
+              : _CurvedCache(
+                  parent: animation,
+                  curve: const Interval(0, 0.45, curve: Curves.easeOutCubic),
+                  reverseCurve: const Interval(
+                    0,
+                    0.45,
+                    curve: Curves.easeOutCubic,
+                  ),
+                  builder: (context, curved) =>
+                      FadeTransition(opacity: curved, child: child),
+                );
+          final content = RoutePageBackdrop(
+            completion: animation,
+            location: location,
+            child: page,
           );
-        }
-        final begin = isPortrait ? const Offset(1, 0) : const Offset(0.25, 0);
-        final iosGestureSlide =
-            isPortrait && _edgeBackAlwaysOn && phase != PredictiveBackPhase.idle;
-        return _CurvedCache(
-          parent: animation,
-          curve: isPortrait ? Curves.linear : Curves.easeOut,
-          reverseCurve: isPortrait ? Curves.linear : Curves.easeOut.flipped,
-          builder: (context, curved) => SlideTransition(
-            position: Tween<Offset>(begin: begin, end: Offset.zero)
-                .animate(curved),
-            child: iosGestureSlide
-                // iOS 手势期左缘动态阴影：强化两页叠放的层次（原生观感）
-                ? DecoratedBox(
-                    decoration: BoxDecoration(
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.18),
-                          blurRadius: 12,
-                          spreadRadius: -2,
-                          offset: const Offset(-5, 0),
-                        ),
-                      ],
-                    ),
-                    child: content,
-                  )
-                : content,
-          ),
-        );
+          if (isPortrait &&
+              phase != PredictiveBackPhase.idle &&
+              !_edgeBackAlwaysOn) {
+            // 预测返回手势期（含 commit/cancel 收尾）：Android 16 同款整页
+            // 缩小卡片（缩放+贴边位移+圆角+纵向跟随），下层页面从缩小露出
+            // 的区域透出。此前手势期沿用平移基线，观感是「整页盖走」而非
+            // 官方缩小返回。
+            // iOS 例外：触摸驱动的边缘返回（ios_edge_back_driver）按 iOS
+            // 原生习惯走基线滑动——整页 1:1 跟手平移、下层透出，缩卡是
+            // Android 转场语言，iOS 用户从未见过、手感怪异。
+            return PredictiveBackSharedElementPageTransition(
+              animation: animation,
+              secondaryAnimation: secondaryAnimation,
+              phase: phase,
+              startBackEvent: startBackEvent,
+              currentBackEvent: currentBackEvent,
+              child: content,
+            );
+          }
+          final begin = isPortrait ? const Offset(1, 0) : const Offset(0.25, 0);
+          final iosGestureSlide =
+              isPortrait &&
+              _edgeBackAlwaysOn &&
+              phase != PredictiveBackPhase.idle;
+          return _CurvedCache(
+            parent: animation,
+            curve: isPortrait ? Curves.linear : Curves.easeOut,
+            reverseCurve: isPortrait ? Curves.linear : Curves.easeOut.flipped,
+            builder: (context, curved) => SlideTransition(
+              position: Tween<Offset>(
+                begin: begin,
+                end: Offset.zero,
+              ).animate(curved),
+              child: iosGestureSlide
+                  // iOS 手势期左缘动态阴影：强化两页叠放的层次（原生观感）
+                  ? DecoratedBox(
+                      decoration: BoxDecoration(
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.18),
+                            blurRadius: 12,
+                            spreadRadius: -2,
+                            offset: const Offset(-5, 0),
+                          ),
+                        ],
+                      ),
+                      child: content,
+                    )
+                  : content,
+            ),
+          );
         },
       ),
     );
@@ -738,7 +751,7 @@ class _CoverBackRoute extends PageRoute<void> with _CoverGestureCommit<void> {
     AppLog.debug(
       'nav',
       'coverBack didPush t=${DateTime.now().millisecondsSinceEpoch % 1000000} '
-      'status=${c?.status} v=${c?.value.toStringAsFixed(2)}',
+          'status=${c?.status} v=${c?.value.toStringAsFixed(2)}',
     );
     return super.didPush();
   }
@@ -749,7 +762,8 @@ class _CoverBackRoute extends PageRoute<void> with _CoverGestureCommit<void> {
     zoomBounds = zoomTransitionRect.value;
     super.install();
     final ctx = navigator?.context;
-    _zoomStyle = ctx != null && _pageTransitionStyle(ctx) == PageTransitionStyle.zoom;
+    _zoomStyle =
+        ctx != null && _pageTransitionStyle(ctx) == PageTransitionStyle.zoom;
     overlayEntries.first.opaque = !_zoomStyle;
     if (_zoomStyle) {
       controller?.addListener(_onZoomTick);
@@ -808,7 +822,8 @@ class _CoverBackRoute extends PageRoute<void> with _CoverGestureCommit<void> {
   ) {
     // 同 _CoverRoute：转场期间维持内容渲染，_RouteDeferredBody 仅作诊断
     return AppPageBackground(
-        child: _RouteDeferredBody(builder: builder, animation: animation));
+      child: _RouteDeferredBody(builder: builder, animation: animation),
+    );
   }
 
   @override
@@ -843,7 +858,10 @@ class _CoverBackRoute extends PageRoute<void> with _CoverGestureCommit<void> {
             );
             if (phase != PredictiveBackPhase.idle) {
               return Stack(
-                children: [zoom, PredictiveCoverReturnView(animation: animation)],
+                children: [
+                  zoom,
+                  PredictiveCoverReturnView(animation: animation),
+                ],
               );
             }
             return zoom;
@@ -869,7 +887,10 @@ class _CoverBackRoute extends PageRoute<void> with _CoverGestureCommit<void> {
                 child: RoutePageBackdrop(
                   completion: animation,
                   location: location,
-                  child: RouteStaticSnapshot(animation: animation, child: child),
+                  child: RouteStaticSnapshot(
+                    animation: animation,
+                    child: child,
+                  ),
                 ),
               ),
             );
@@ -880,14 +901,14 @@ class _CoverBackRoute extends PageRoute<void> with _CoverGestureCommit<void> {
               ? RouteStaticSnapshot(animation: animation, child: child)
               : _CurvedCache(
                   parent: animation,
-                  curve:
-                      const Interval(0, 0.45, curve: Curves.easeOutCubic),
-                  reverseCurve:
-                      const Interval(0, 0.45, curve: Curves.easeOutCubic),
-                  builder: (context, curved) => FadeTransition(
-                    opacity: curved,
-                    child: child,
+                  curve: const Interval(0, 0.45, curve: Curves.easeOutCubic),
+                  reverseCurve: const Interval(
+                    0,
+                    0.45,
+                    curve: Curves.easeOutCubic,
                   ),
+                  builder: (context, curved) =>
+                      FadeTransition(opacity: curved, child: child),
                 );
           final content = RoutePageBackdrop(
             completion: animation,
@@ -910,19 +931,22 @@ class _CoverBackRoute extends PageRoute<void> with _CoverGestureCommit<void> {
               child: content,
             );
           } else {
-            final begin =
-                isPortrait ? const Offset(1, 0) : const Offset(0.25, 0);
-            final iosGestureSlide = isPortrait &&
+            final begin = isPortrait
+                ? const Offset(1, 0)
+                : const Offset(0.25, 0);
+            final iosGestureSlide =
+                isPortrait &&
                 _edgeBackAlwaysOn &&
                 phase != PredictiveBackPhase.idle;
             transition = _CurvedCache(
               parent: animation,
               curve: isPortrait ? Curves.linear : Curves.easeOut,
-              reverseCurve:
-                  isPortrait ? Curves.linear : Curves.easeOut.flipped,
+              reverseCurve: isPortrait ? Curves.linear : Curves.easeOut.flipped,
               builder: (context, curved) => SlideTransition(
-                position: Tween<Offset>(begin: begin, end: Offset.zero)
-                    .animate(curved),
+                position: Tween<Offset>(
+                  begin: begin,
+                  end: Offset.zero,
+                ).animate(curved),
                 child: iosGestureSlide
                     // iOS 手势期左缘动态阴影：同 _CoverRoute
                     ? DecoratedBox(
@@ -987,8 +1011,8 @@ class _RouteDeferredBodyState extends State<_RouteDeferredBody> {
     AppLog.debug(
       'nav',
       'defer init t=${DateTime.now().millisecondsSinceEpoch % 1000000} '
-      'status=${widget.animation.status} '
-      'value=${widget.animation.value.toStringAsFixed(2)}',
+          'status=${widget.animation.status} '
+          'value=${widget.animation.value.toStringAsFixed(2)}',
     );
     if (_settled) return;
     _listener = _onTick;

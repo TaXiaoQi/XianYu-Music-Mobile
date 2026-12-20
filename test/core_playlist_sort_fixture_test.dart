@@ -28,12 +28,12 @@ class VecSong {
   VecSong(this.title, this.name, this.artist, this.path, this.addedAtMs);
 
   factory VecSong.fromJson(Map<String, dynamic> j) => VecSong(
-        j['title'] as String,
-        j['name'] as String,
-        j['artist'] as String,
-        j['path'] as String,
-        j['added_at_ms'] as int?,
-      );
+    j['title'] as String,
+    j['name'] as String,
+    j['artist'] as String,
+    j['path'] as String,
+    j['added_at_ms'] as int?,
+  );
 }
 
 // —— _playlistSortCompare 本地镜像（与 lib/pages/playlist/
@@ -45,17 +45,20 @@ String _baseName(String path) {
 }
 
 bool _isDesc(String mode) =>
-    mode == 'titleDesc' || mode == 'nameDesc' || mode == 'artistDesc' || mode == 'addedAtDesc';
+    mode == 'titleDesc' ||
+    mode == 'nameDesc' ||
+    mode == 'artistDesc' ||
+    mode == 'addedAtDesc';
 
 String _dim(String mode) => mode.startsWith('title')
     ? 'title'
     : mode.startsWith('name')
-        ? 'name'
-        : mode.startsWith('artist')
-            ? 'artist'
-            : mode.startsWith('addedAt')
-                ? 'addedAt'
-                : 'custom';
+    ? 'name'
+    : mode.startsWith('artist')
+    ? 'artist'
+    : mode.startsWith('addedAt')
+    ? 'addedAt'
+    : 'custom';
 
 int compareSongs(String mode, VecSong a, VecSong b) {
   final desc = _isDesc(mode);
@@ -67,8 +70,9 @@ int compareSongs(String mode, VecSong a, VecSong b) {
       final c = a.artist.toLowerCase().compareTo(b.artist.toLowerCase());
       return desc ? -c : c;
     case 'name':
-      final c =
-          _baseName(a.path).toLowerCase().compareTo(_baseName(b.path).toLowerCase());
+      final c = _baseName(
+        a.path,
+      ).toLowerCase().compareTo(_baseName(b.path).toLowerCase());
       return desc ? -c : c;
     case 'addedAt':
       final aa = a.addedAtMs;
@@ -93,12 +97,22 @@ void main() {
   group('移动端歌单排序与 Core fixture 一致（playlist_sort_vectors.json）', () {
     test('持久化档位名解析一致（player_playlist_sort_mode）', () {
       final modes = [
-        'custom', 'titleAsc', 'titleDesc', 'nameAsc', 'nameDesc',
-        'artistAsc', 'artistDesc', 'addedAtAsc', 'addedAtDesc',
+        'custom',
+        'titleAsc',
+        'titleDesc',
+        'nameAsc',
+        'nameDesc',
+        'artistAsc',
+        'artistDesc',
+        'addedAtAsc',
+        'addedAtDesc',
       ];
       for (final v in fixture['vectors'] as List) {
-        expect(modes.contains(v['mode'] as String), isTrue,
-            reason: 'mode ${v['mode']} 应为 Mobile 枚举 name');
+        expect(
+          modes.contains(v['mode'] as String),
+          isTrue,
+          reason: 'mode ${v['mode']} 应为 Mobile 枚举 name',
+        );
       }
     });
 
@@ -106,19 +120,25 @@ void main() {
       final songs = (fixture['songs'] as List)
           .map((s) => VecSong.fromJson(s as Map<String, dynamic>))
           .toList();
-      final ids =
-          (fixture['songs'] as List).map((s) => s['id'] as String).toList();
+      final ids = (fixture['songs'] as List)
+          .map((s) => s['id'] as String)
+          .toList();
       for (final v in fixture['vectors'] as List) {
-        expect(orderLocal(songs, ids, v['mode'] as String),
-            (v['expected_order'] as List).cast<String>(),
-            reason: 'mode ${v['mode']}');
+        expect(
+          orderLocal(songs, ids, v['mode'] as String),
+          (v['expected_order'] as List).cast<String>(),
+          reason: 'mode ${v['mode']}',
+        );
       }
     });
 
     test('基名向量一致', () {
       for (final v in fixture['base_name_vectors'] as List) {
-        expect(_baseName(v['path'] as String), v['expected'] as String,
-            reason: 'path ${v['path']}');
+        expect(
+          _baseName(v['path'] as String),
+          v['expected'] as String,
+          reason: 'path ${v['path']}',
+        );
       }
     });
 
@@ -127,28 +147,42 @@ void main() {
           .map((s) => Map<String, dynamic>.from(s as Map<String, dynamic>))
           .toList();
       songsJson.add({
-        'id': 's5', 'title': 'NoStamp', 'name': 'nostamp.mp3', 'artist': 'ada',
-        'path': 'lib/5/nostamp.mp3', 'added_at_ms': null,
+        'id': 's5',
+        'title': 'NoStamp',
+        'name': 'nostamp.mp3',
+        'artist': 'ada',
+        'path': 'lib/5/nostamp.mp3',
+        'added_at_ms': null,
       });
       final songs = songsJson.map((s) => VecSong.fromJson(s)).toList();
       final ids = songsJson.map((s) => s['id'] as String).toList();
       for (final v in fixture['mobile_only_vectors'] as List) {
-        expect(orderLocal(songs, ids, v['mode'] as String),
-            (v['expected_order'] as List).cast<String>(),
-            reason: 'mode ${v['mode']}');
+        expect(
+          orderLocal(songs, ids, v['mode'] as String),
+          (v['expected_order'] as List).cast<String>(),
+          reason: 'mode ${v['mode']}',
+        );
       }
     });
 
     test('locale 分歧样本：移动端码点序独立断言（桌面 zh-CN 拼音序相反）', () {
       final d = fixture['locale_divergence'] as Map<String, dynamic>;
       final songs = (d['songs'] as List)
-          .map((s) => VecSong.fromJson(Map<String, dynamic>.from(s as Map<String, dynamic>)))
+          .map(
+            (s) => VecSong.fromJson(
+              Map<String, dynamic>.from(s as Map<String, dynamic>),
+            ),
+          )
           .toList();
       final ids = (d['songs'] as List).map((s) => s['id'] as String).toList();
-      expect(orderLocal(songs, ids, d['mode'] as String),
-          (d['core_and_mobile_expected_order'] as List).cast<String>());
-      expect(d['core_and_mobile_expected_order'],
-          isNot(d['desktop_zh_cn_expected_order']));
+      expect(
+        orderLocal(songs, ids, d['mode'] as String),
+        (d['core_and_mobile_expected_order'] as List).cast<String>(),
+      );
+      expect(
+        d['core_and_mobile_expected_order'],
+        isNot(d['desktop_zh_cn_expected_order']),
+      );
     });
   });
 }

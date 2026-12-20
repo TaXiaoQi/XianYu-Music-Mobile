@@ -42,7 +42,8 @@ final mostPlayedProvider = FutureProvider<List<MostPlayedEntry>>((ref) async {
   final onlinePaths = [
     for (final e in top)
       if (isOnlineSongPath(
-          (e as Map<String, dynamic>)['song_path'] as String? ?? ''))
+        (e as Map<String, dynamic>)['song_path'] as String? ?? '',
+      ))
         e['song_path'] as String,
   ];
   final onlineMeta = onlinePaths.isEmpty
@@ -54,19 +55,23 @@ final mostPlayedProvider = FutureProvider<List<MostPlayedEntry>>((ref) async {
     final path = m['song_path'] as String? ?? '';
     final song = songsByPath[path];
     if (song != null) {
-      entries.add(MostPlayedEntry(
-        song: song,
-        playCount: (m['play_count'] as num?)?.toInt() ?? 0,
-      ));
+      entries.add(
+        MostPlayedEntry(
+          song: song,
+          playCount: (m['play_count'] as num?)?.toInt() ?? 0,
+        ),
+      );
       continue;
     }
     if (isOnlineSongPath(path)) {
       final item = onlineMeta[path];
       if (item != null) {
-        entries.add(MostPlayedEntry(
-          onlineItem: item,
-          playCount: (m['play_count'] as num?)?.toInt() ?? 0,
-        ));
+        entries.add(
+          MostPlayedEntry(
+            onlineItem: item,
+            playCount: (m['play_count'] as num?)?.toInt() ?? 0,
+          ),
+        );
       }
     }
   }
@@ -109,8 +114,10 @@ class ListenServerSnapshot {
   final int total;
   final int daily;
   final int weekly;
+
   /// 快照归属账号：防止切换账号后读到别人的账
   final String uid;
+
   /// 队列未入账余额（离线/弱网期间产生的真实播放，还没被服务端确认）。
   /// 显示 = 快照 + 余额：离线时数字照常涨；联网回执成功那一刻余额被
   /// 新快照覆盖归零，数值连续且与排行榜最终一致。
@@ -125,15 +132,17 @@ class ListenServerSnapshot {
     this.pendingDaily = 0,
   });
 
-  ListenServerSnapshot copyWith({required int pendingTotal, required int pendingDaily}) =>
-      ListenServerSnapshot(
-        total: total,
-        daily: daily,
-        weekly: weekly,
-        uid: uid,
-        pendingTotal: pendingTotal,
-        pendingDaily: pendingDaily,
-      );
+  ListenServerSnapshot copyWith({
+    required int pendingTotal,
+    required int pendingDaily,
+  }) => ListenServerSnapshot(
+    total: total,
+    daily: daily,
+    weekly: weekly,
+    uid: uid,
+    pendingTotal: pendingTotal,
+    pendingDaily: pendingDaily,
+  );
 }
 
 // ==================== v2：事件流水 + 云端唯一账本 ====================
@@ -238,7 +247,9 @@ class ListenStatsSyncNotifier extends StateNotifier<ListenServerSnapshot?> {
       (endedAtSecs + 8 * 3600) * 1000,
       isUtc: true,
     );
-    return ev.year == local.year && ev.month == local.month && ev.day == local.day;
+    return ev.year == local.year &&
+        ev.month == local.month &&
+        ev.day == local.day;
   }
 
   /// 重算队列未入账余额并写入 state（不触发网络）。从队列现算，
@@ -256,7 +267,10 @@ class ListenStatsSyncNotifier extends StateNotifier<ListenServerSnapshot?> {
       if (_isToday(endedAt)) pendingDaily += secs;
     }
     if (pendingTotal != s.pendingTotal || pendingDaily != s.pendingDaily) {
-      state = s.copyWith(pendingTotal: pendingTotal, pendingDaily: pendingDaily);
+      state = s.copyWith(
+        pendingTotal: pendingTotal,
+        pendingDaily: pendingDaily,
+      );
     }
   }
 
@@ -315,7 +329,9 @@ class ListenStatsSyncNotifier extends StateNotifier<ListenServerSnapshot?> {
     _lastPullAt = nowMs;
     _busy = true;
     try {
-      final resp = await _ref.read(accountApiProvider).fetchListenStatsSummary();
+      final resp = await _ref
+          .read(accountApiProvider)
+          .fetchListenStatsSummary();
       if (resp.isEmpty) return;
       if (resp['resetAt'] is String && (resp['resetAt'] as String).isNotEmpty) {
         await _applyReset(
@@ -394,53 +410,53 @@ Future<void> pullListenServerSnapshot(Ref ref, {bool skipIfFresh = false}) {
 
 final FutureProvider<ListenStatsData> listenStatsProvider =
     FutureProvider<ListenStatsData>((ref) async {
-  final dbPath = await ref.read(dbPathProvider.future);
+      final dbPath = await ref.read(dbPathProvider.future);
 
-  Future<ListenStatsData> readLocal() async {
-    int totalSecs = 0;
-    int todaySecs = 0;
-    int todayCount = 0;
-    try {
-      final durationsJson = await statsGetListenDurations(dbPath: dbPath);
-      final dj = jsonDecode(durationsJson) as Map<String, dynamic>;
-      totalSecs = (dj['total'] as num?)?.toInt() ?? 0;
-      todaySecs = (dj['daily'] as num?)?.toInt() ?? 0;
-      todayCount = (dj['today_play_count'] as num?)?.toInt() ?? 0;
-    } catch (e) {
-      AppLog.warn('home', '读取本地听歌统计失败: $e');
-    }
-    return ListenStatsData(
-      totalSeconds: totalSecs,
-      todaySeconds: todaySecs,
-      todayPlayCount: todayCount,
-    );
-  }
+      Future<ListenStatsData> readLocal() async {
+        int totalSecs = 0;
+        int todaySecs = 0;
+        int todayCount = 0;
+        try {
+          final durationsJson = await statsGetListenDurations(dbPath: dbPath);
+          final dj = jsonDecode(durationsJson) as Map<String, dynamic>;
+          totalSecs = (dj['total'] as num?)?.toInt() ?? 0;
+          todaySecs = (dj['daily'] as num?)?.toInt() ?? 0;
+          todayCount = (dj['today_play_count'] as num?)?.toInt() ?? 0;
+        } catch (e) {
+          AppLog.warn('home', '读取本地听歌统计失败: $e');
+        }
+        return ListenStatsData(
+          totalSeconds: totalSecs,
+          todaySeconds: todaySecs,
+          todayPlayCount: todayCount,
+        );
+      }
 
-  final auth = ref.watch(authProvider);
-  if (!auth.isLoggedIn) {
-    // 未登录：没有云端账本，只能显示本地口径
-    return readLocal();
-  }
+      final auth = ref.watch(authProvider);
+      if (!auth.isLoggedIn) {
+        // 未登录：没有云端账本，只能显示本地口径
+        return readLocal();
+      }
 
-  // 登录：显示一律 = 云端现算快照（服务端唯一账本），与排行榜同源。
-  // watch 快照 provider，flush/心跳拿到新回执时本页自动重建刷新。
-  final local = await readLocal();
-  final snap = ref.watch(listenStatsSyncProvider);
-  // 挂载即驱动一次同步：有积压事件先上报（回执自带最新快照），
-  // 无事件则纯拉快照；notifier 内部有网络节流与并发闸
-  unawaited(ref.read(listenStatsSyncProvider.notifier).flush());
+      // 登录：显示一律 = 云端现算快照（服务端唯一账本），与排行榜同源。
+      // watch 快照 provider，flush/心跳拿到新回执时本页自动重建刷新。
+      final local = await readLocal();
+      final snap = ref.watch(listenStatsSyncProvider);
+      // 挂载即驱动一次同步：有积压事件先上报（回执自带最新快照），
+      // 无事件则纯拉快照；notifier 内部有网络节流与并发闸
+      unawaited(ref.read(listenStatsSyncProvider.notifier).flush());
 
-  if (snap == null || snap.uid != _currentUid(ref)) {
-    // 云端账本还没到手（刚登录/断网）：先显示本地口径兜底，
-    // 快照一到 watch 会触发重建
-    return local;
-  }
-  return ListenStatsData(
-    totalSeconds: snap.total + snap.pendingTotal,
-    todaySeconds: snap.daily + snap.pendingDaily,
-    todayPlayCount: local.todayPlayCount,
-  );
-});
+      if (snap == null || snap.uid != _currentUid(ref)) {
+        // 云端账本还没到手（刚登录/断网）：先显示本地口径兜底，
+        // 快照一到 watch 会触发重建
+        return local;
+      }
+      return ListenStatsData(
+        totalSeconds: snap.total + snap.pendingTotal,
+        todaySeconds: snap.daily + snap.pendingDaily,
+        todayPlayCount: local.todayPlayCount,
+      );
+    });
 
 String _currentUid(Ref ref) =>
     ref.read(authProvider.notifier).currentState.user?.ciyuanxiId ??

@@ -206,7 +206,9 @@ class _WallpaperUploadSheetState extends ConsumerState<_WallpaperUploadSheet> {
     if (mounted) setState(() {});
     try {
       await old.dispose();
-    } catch (e) { AppLog.debug('wallpaper', '释放视频控制器失败: $e'); }
+    } catch (e) {
+      AppLog.debug('wallpaper', '释放视频控制器失败: $e');
+    }
   }
 
   Future<void> _setupUploadVideo(String path, {XFile? still}) async {
@@ -230,13 +232,17 @@ class _WallpaperUploadSheetState extends ConsumerState<_WallpaperUploadSheet> {
       }
       try {
         await c.dispose();
-      } catch (e) { AppLog.debug('wallpaper', '释放视频控制器失败: $e'); }
+      } catch (e) {
+        AppLog.debug('wallpaper', '释放视频控制器失败: $e');
+      }
       return;
     }
     if (!mounted || token != _videoToken) {
       try {
         await c.dispose();
-      } catch (e) { AppLog.debug('wallpaper', '释放视频控制器失败: $e'); }
+      } catch (e) {
+        AppLog.debug('wallpaper', '释放视频控制器失败: $e');
+      }
       return;
     }
     setState(() {
@@ -244,7 +250,9 @@ class _WallpaperUploadSheetState extends ConsumerState<_WallpaperUploadSheet> {
       _videoDuration = c.value.duration.inSeconds;
     });
     // 与自定义编辑器一致：自动循环静音播放，可直接预览动态效果
-    c..setLooping(true)..setVolume(0);
+    c
+      ..setLooping(true)
+      ..setVolume(0);
     unawaited(c.play());
   }
 
@@ -278,7 +286,9 @@ class _WallpaperUploadSheetState extends ConsumerState<_WallpaperUploadSheet> {
         _videoPath = null;
         _error = null;
       });
-    } catch (e) { AppLog.warn('wallpaper', '选择图片失败: $e'); }
+    } catch (e) {
+      AppLog.warn('wallpaper', '选择图片失败: $e');
+    }
   }
 
   Future<void> _pickVideo() async {
@@ -286,7 +296,9 @@ class _WallpaperUploadSheetState extends ConsumerState<_WallpaperUploadSheet> {
       final picked = await ImagePicker().pickVideo(source: ImageSource.gallery);
       if (picked == null || !mounted) return;
       await _setupUploadVideo(picked.path);
-    } catch (e) { AppLog.warn('wallpaper', '选择视频失败: $e'); }
+    } catch (e) {
+      AppLog.warn('wallpaper', '选择视频失败: $e');
+    }
   }
 
   /// 从预览 RepaintBoundary 抓当前视频帧作为封面
@@ -407,8 +419,9 @@ class _WallpaperUploadSheetState extends ConsumerState<_WallpaperUploadSheet> {
     if (videoReady && !showStill) {
       final raw = _upVideo!.value.size;
       final rot = _upVideo!.value.rotationCorrection;
-      final display =
-          (rot == 90 || rot == 270) ? Size(raw.height, raw.width) : raw;
+      final display = (rot == 90 || rot == 270)
+          ? Size(raw.height, raw.width)
+          : raw;
       final ar = display.width <= 0 || display.height <= 0
           ? 16 / 9
           : display.width / display.height;
@@ -480,46 +493,46 @@ class _WallpaperUploadSheetState extends ConsumerState<_WallpaperUploadSheet> {
     return PressableScale(
       pressScale: 0.92,
       child: GestureDetector(
-      onTap: _uploading ? null : _pickImage,
-      child: Container(
-        height: videoReady ? 200 : 160,
-        decoration: BoxDecoration(
-          color: appCardFill(context, ref),
-          borderRadius: BorderRadius.circular(14),
-        ),
-        child: _picked == null
-            ? Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(
-                      Icons.add_photo_alternate_outlined,
-                      size: 40,
-                      color: scheme.onSurfaceVariant,
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      tr('点击选择图片或视频\n(JPG / PNG / WEBP / MP4)'),
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 12,
-                        height: 1.4,
+        onTap: _uploading ? null : _pickImage,
+        child: Container(
+          height: videoReady ? 200 : 160,
+          decoration: BoxDecoration(
+            color: appCardFill(context, ref),
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: _picked == null
+              ? Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        Icons.add_photo_alternate_outlined,
+                        size: 40,
                         color: scheme.onSurfaceVariant,
                       ),
-                    ),
-                  ],
+                      const SizedBox(height: 8),
+                      Text(
+                        tr('点击选择图片或视频\n(JPG / PNG / WEBP / MP4)'),
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 12,
+                          height: 1.4,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                )
+              : ClipRRect(
+                  borderRadius: BorderRadius.circular(14),
+                  child: Image.file(
+                    File(_picked!.path),
+                    fit: BoxFit.cover,
+                    width: double.infinity,
+                  ),
                 ),
-              )
-            : ClipRRect(
-                borderRadius: BorderRadius.circular(14),
-                child: Image.file(
-                  File(_picked!.path),
-                  fit: BoxFit.cover,
-                  width: double.infinity,
-                ),
-              ),
-      ),
+        ),
       ),
     );
   }
@@ -631,17 +644,17 @@ class _WallpaperUploadSheetState extends ConsumerState<_WallpaperUploadSheet> {
           PressableScale(
             pressScale: 0.92,
             child: FilledButton(
-            onPressed: _uploading ? null : _submit,
-            child: _uploading
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: Colors.white,
-                    ),
-                  )
-                : Text(tr('提交审核')),
+              onPressed: _uploading ? null : _submit,
+              child: _uploading
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : Text(tr('提交审核')),
             ),
           ),
         ],

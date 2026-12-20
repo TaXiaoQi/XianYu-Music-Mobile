@@ -5,7 +5,18 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../core/application_logger.dart';
 import '../i18n/i18n.dart';
 
-const eqFreqLabels = ['31', '62', '125', '250', '500', '1k', '2k', '4k', '8k', '16k'];
+const eqFreqLabels = [
+  '31',
+  '62',
+  '125',
+  '250',
+  '500',
+  '1k',
+  '2k',
+  '4k',
+  '8k',
+  '16k',
+];
 
 class EqPreset {
   final String name;
@@ -278,7 +289,8 @@ class SoundEffectSettings {
       spatialRadius: spatialRadius ?? this.spatialRadius,
       spatialIntensity: spatialIntensity ?? this.spatialIntensity,
       virtualSurroundMode: virtualSurroundMode ?? this.virtualSurroundMode,
-      virtualSurroundSpread: virtualSurroundSpread ?? this.virtualSurroundSpread,
+      virtualSurroundSpread:
+          virtualSurroundSpread ?? this.virtualSurroundSpread,
       vocalRemoval: vocalRemoval ?? this.vocalRemoval,
       vibratoEnabled: vibratoEnabled ?? this.vibratoEnabled,
       vibratoRate: vibratoRate ?? this.vibratoRate,
@@ -340,105 +352,93 @@ class SoundEffectSettings {
   }
 
   Map<String, dynamic> toRustJson() => {
-        'pitchShift': pitchShift,
-        'playbackRate': playbackRate,
-        'preservesPitch': preservesPitch,
-        'reverbKind': reverbKind,
-        'reverbPreset': reverbPreset,
-        'reverbDry': _clamp01(reverbDry),
-        'reverbWet': _clamp01(reverbWet),
-        'spatialMode': spatialMode,
-        'spatialSpeed': spatialSpeed,
-        'spatialRadius': spatialRadius,
-        'spatialIntensity': spatialIntensity,
-        'virtualSurroundMode': virtualSurroundMode,
-        'virtualSurroundSpread': virtualSurroundSpread,
-        'vocalRemoval': vocalRemoval,
-        'vibrato': {
-          'enabled': vibratoEnabled,
-          'rate': vibratoRate,
-          'depth': vibratoDepth,
-        },
-        'tremolo': {
-          'enabled': tremoloEnabled,
-          'rate': tremoloRate,
-          'depth': tremoloDepth,
-        },
-        'bassBoost': {
-          'enabled': bassBoostEnabled,
-          'gain': bassBoostGain,
-          'dynamic': bassBoostDynamic,
-        },
-        'treble': {
-          'enabled': trebleEnabled,
-          'gain': trebleGain,
-        },
-        'distortion': {
-          'enabled': distortionEnabled,
-          'amount': distortionAmount,
-          'distortionType': distortionType,
-        },
-        'delay': {
-          'enabled': delayEnabled,
-          'timeMs': delayTime,
-          'feedback': delayFeedback,
-          'mix': delayMix,
-          'delayType': delayType,
-        },
-        'flanger': {
-          'enabled': flangerEnabled,
-          'rate': flangerRate,
-          'depth': flangerDepth,
-          'feedback': flangerFeedback,
-          'mix': flangerMix,
-        },
-        'phaser': {
-          'enabled': phaserEnabled,
-          'rate': phaserRate,
-          'depth': phaserDepth,
-          'feedback': phaserFeedback,
-          'mix': phaserMix,
-        },
-        'compressor': {
-          'enabled': compressorEnabled,
-          'threshold': compressorThreshold,
-          'ratio': compressorRatio,
-          'attack': compressorAttack,
-          'release': compressorRelease,
-        },
-        'noiseGate': {
-          'enabled': noiseGateEnabled,
-          'threshold': noiseGateThreshold,
-        },
-        'limiter': {
-          'enabled': limiterEnabled,
-          'threshold': limiterThreshold,
-        },
-        'exciter': {
-          'enabled': exciterEnabled,
-          'amount': exciterAmount,
-          'frequency': exciterFrequency,
-        },
-        'subBass': {
-          'enabled': subBassEnabled,
-          'amount': subBassAmount,
-          'frequency': subBassFrequency,
-        },
-        'loFi': {
-          'enabled': loFiEnabled,
-          'sampleRate': loFiSampleRate,
-          'bitDepth': loFiBitDepth,
-        },
-        'stereoWiden': {
-          'enabled': stereoWidenEnabled,
-          'amount': stereoWidenAmount,
-        },
-        'monoMerge': monoMerge,
-        'channelSwap': channelSwap,
-        'v4aEnabled': v4aEnabled,
-        'bypass': bypass,
-        'audioBoost': audioBoost,
-      };
+    'pitchShift': pitchShift,
+    'playbackRate': playbackRate,
+    'preservesPitch': preservesPitch,
+    'reverbKind': reverbKind,
+    'reverbPreset': reverbPreset,
+    'reverbDry': _clamp01(reverbDry),
+    'reverbWet': _clamp01(reverbWet),
+    'spatialMode': spatialMode,
+    'spatialSpeed': spatialSpeed,
+    'spatialRadius': spatialRadius,
+    'spatialIntensity': spatialIntensity,
+    'virtualSurroundMode': virtualSurroundMode,
+    'virtualSurroundSpread': virtualSurroundSpread,
+    'vocalRemoval': vocalRemoval,
+    'vibrato': {
+      'enabled': vibratoEnabled,
+      'rate': vibratoRate,
+      'depth': vibratoDepth,
+    },
+    'tremolo': {
+      'enabled': tremoloEnabled,
+      'rate': tremoloRate,
+      'depth': tremoloDepth,
+    },
+    'bassBoost': {
+      'enabled': bassBoostEnabled,
+      'gain': bassBoostGain,
+      'dynamic': bassBoostDynamic,
+    },
+    'treble': {'enabled': trebleEnabled, 'gain': trebleGain},
+    'distortion': {
+      'enabled': distortionEnabled,
+      'amount': distortionAmount,
+      'distortionType': distortionType,
+    },
+    'delay': {
+      'enabled': delayEnabled,
+      'timeMs': delayTime,
+      'feedback': delayFeedback,
+      'mix': delayMix,
+      'delayType': delayType,
+    },
+    'flanger': {
+      'enabled': flangerEnabled,
+      'rate': flangerRate,
+      'depth': flangerDepth,
+      'feedback': flangerFeedback,
+      'mix': flangerMix,
+    },
+    'phaser': {
+      'enabled': phaserEnabled,
+      'rate': phaserRate,
+      'depth': phaserDepth,
+      'feedback': phaserFeedback,
+      'mix': phaserMix,
+    },
+    'compressor': {
+      'enabled': compressorEnabled,
+      'threshold': compressorThreshold,
+      'ratio': compressorRatio,
+      'attack': compressorAttack,
+      'release': compressorRelease,
+    },
+    'noiseGate': {'enabled': noiseGateEnabled, 'threshold': noiseGateThreshold},
+    'limiter': {'enabled': limiterEnabled, 'threshold': limiterThreshold},
+    'exciter': {
+      'enabled': exciterEnabled,
+      'amount': exciterAmount,
+      'frequency': exciterFrequency,
+    },
+    'subBass': {
+      'enabled': subBassEnabled,
+      'amount': subBassAmount,
+      'frequency': subBassFrequency,
+    },
+    'loFi': {
+      'enabled': loFiEnabled,
+      'sampleRate': loFiSampleRate,
+      'bitDepth': loFiBitDepth,
+    },
+    'stereoWiden': {'enabled': stereoWidenEnabled, 'amount': stereoWidenAmount},
+    'monoMerge': monoMerge,
+    'channelSwap': channelSwap,
+    'v4aEnabled': v4aEnabled,
+    'bypass': bypass,
+    'audioBoost': audioBoost,
+  };
 
   static double _clamp01(double v) => v.clamp(0.0, 1.0).toDouble();
 
@@ -468,83 +468,83 @@ class SoundEffectSettings {
       v4aEnabled;
 
   Map<String, dynamic> toJson() => {
-        'pitchShift': pitchShift,
-        'playbackRate': playbackRate,
-        'preservesPitch': preservesPitch,
-        'reverbKind': reverbKind,
-        'reverbPreset': reverbPreset,
-        'reverbDry': reverbDry,
-        'reverbWet': reverbWet,
-        'spatialMode': spatialMode,
-        'spatialSpeed': spatialSpeed,
-        'spatialRadius': spatialRadius,
-        'spatialIntensity': spatialIntensity,
-        'virtualSurroundMode': virtualSurroundMode,
-        'virtualSurroundSpread': virtualSurroundSpread,
-        'vocalRemoval': vocalRemoval,
-        'vibratoEnabled': vibratoEnabled,
-        'vibratoRate': vibratoRate,
-        'vibratoDepth': vibratoDepth,
-        'tremoloEnabled': tremoloEnabled,
-        'tremoloRate': tremoloRate,
-        'tremoloDepth': tremoloDepth,
-        'bassBoostEnabled': bassBoostEnabled,
-        'bassBoostGain': bassBoostGain,
-        'bassBoostDynamic': bassBoostDynamic,
-        'trebleEnabled': trebleEnabled,
-        'trebleGain': trebleGain,
-        'distortionEnabled': distortionEnabled,
-        'distortionAmount': distortionAmount,
-        'distortionType': distortionType,
-        'delayEnabled': delayEnabled,
-        'delayTime': delayTime,
-        'delayFeedback': delayFeedback,
-        'delayMix': delayMix,
-        'delayType': delayType,
-        'flangerEnabled': flangerEnabled,
-        'flangerRate': flangerRate,
-        'flangerDepth': flangerDepth,
-        'flangerFeedback': flangerFeedback,
-        'flangerMix': flangerMix,
-        'phaserEnabled': phaserEnabled,
-        'phaserRate': phaserRate,
-        'phaserDepth': phaserDepth,
-        'phaserFeedback': phaserFeedback,
-        'phaserMix': phaserMix,
-        'compressorEnabled': compressorEnabled,
-        'compressorThreshold': compressorThreshold,
-        'compressorRatio': compressorRatio,
-        'compressorAttack': compressorAttack,
-        'compressorRelease': compressorRelease,
-        'noiseGateEnabled': noiseGateEnabled,
-        'noiseGateThreshold': noiseGateThreshold,
-        'limiterEnabled': limiterEnabled,
-        'limiterThreshold': limiterThreshold,
-        'exciterEnabled': exciterEnabled,
-        'exciterAmount': exciterAmount,
-        'exciterFrequency': exciterFrequency,
-        'subBassEnabled': subBassEnabled,
-        'subBassAmount': subBassAmount,
-        'subBassFrequency': subBassFrequency,
-        'loFiEnabled': loFiEnabled,
-        'loFiSampleRate': loFiSampleRate,
-        'loFiBitDepth': loFiBitDepth,
-        'stereoWidenEnabled': stereoWidenEnabled,
-        'stereoWidenAmount': stereoWidenAmount,
-        'monoMerge': monoMerge,
-        'channelSwap': channelSwap,
-        'v4aEnabled': v4aEnabled,
-        'bypass': bypass,
-        'audioBoost': audioBoost,
-        'eqEnabled': eqEnabled,
-        'eqGains': eqGains,
-      };
+    'pitchShift': pitchShift,
+    'playbackRate': playbackRate,
+    'preservesPitch': preservesPitch,
+    'reverbKind': reverbKind,
+    'reverbPreset': reverbPreset,
+    'reverbDry': reverbDry,
+    'reverbWet': reverbWet,
+    'spatialMode': spatialMode,
+    'spatialSpeed': spatialSpeed,
+    'spatialRadius': spatialRadius,
+    'spatialIntensity': spatialIntensity,
+    'virtualSurroundMode': virtualSurroundMode,
+    'virtualSurroundSpread': virtualSurroundSpread,
+    'vocalRemoval': vocalRemoval,
+    'vibratoEnabled': vibratoEnabled,
+    'vibratoRate': vibratoRate,
+    'vibratoDepth': vibratoDepth,
+    'tremoloEnabled': tremoloEnabled,
+    'tremoloRate': tremoloRate,
+    'tremoloDepth': tremoloDepth,
+    'bassBoostEnabled': bassBoostEnabled,
+    'bassBoostGain': bassBoostGain,
+    'bassBoostDynamic': bassBoostDynamic,
+    'trebleEnabled': trebleEnabled,
+    'trebleGain': trebleGain,
+    'distortionEnabled': distortionEnabled,
+    'distortionAmount': distortionAmount,
+    'distortionType': distortionType,
+    'delayEnabled': delayEnabled,
+    'delayTime': delayTime,
+    'delayFeedback': delayFeedback,
+    'delayMix': delayMix,
+    'delayType': delayType,
+    'flangerEnabled': flangerEnabled,
+    'flangerRate': flangerRate,
+    'flangerDepth': flangerDepth,
+    'flangerFeedback': flangerFeedback,
+    'flangerMix': flangerMix,
+    'phaserEnabled': phaserEnabled,
+    'phaserRate': phaserRate,
+    'phaserDepth': phaserDepth,
+    'phaserFeedback': phaserFeedback,
+    'phaserMix': phaserMix,
+    'compressorEnabled': compressorEnabled,
+    'compressorThreshold': compressorThreshold,
+    'compressorRatio': compressorRatio,
+    'compressorAttack': compressorAttack,
+    'compressorRelease': compressorRelease,
+    'noiseGateEnabled': noiseGateEnabled,
+    'noiseGateThreshold': noiseGateThreshold,
+    'limiterEnabled': limiterEnabled,
+    'limiterThreshold': limiterThreshold,
+    'exciterEnabled': exciterEnabled,
+    'exciterAmount': exciterAmount,
+    'exciterFrequency': exciterFrequency,
+    'subBassEnabled': subBassEnabled,
+    'subBassAmount': subBassAmount,
+    'subBassFrequency': subBassFrequency,
+    'loFiEnabled': loFiEnabled,
+    'loFiSampleRate': loFiSampleRate,
+    'loFiBitDepth': loFiBitDepth,
+    'stereoWidenEnabled': stereoWidenEnabled,
+    'stereoWidenAmount': stereoWidenAmount,
+    'monoMerge': monoMerge,
+    'channelSwap': channelSwap,
+    'v4aEnabled': v4aEnabled,
+    'bypass': bypass,
+    'audioBoost': audioBoost,
+    'eqEnabled': eqEnabled,
+    'eqGains': eqGains,
+  };
 
   Map<String, dynamic> toEqualizerRustJson() => {
-        'enabled': eqEnabled && eqGains.any((g) => g != 0),
-        'preamp': 0.0,
-        'gains': eqGains,
-      };
+    'enabled': eqEnabled && eqGains.any((g) => g != 0),
+    'preamp': 0.0,
+    'gains': eqGains,
+  };
 
   factory SoundEffectSettings.fromJson(Map<String, dynamic> j) {
     final s = SoundEffectSettings(
@@ -560,7 +560,8 @@ class SoundEffectSettings {
       spatialRadius: (j['spatialRadius'] as num?)?.toDouble() ?? 5,
       spatialIntensity: (j['spatialIntensity'] as num?)?.toDouble() ?? 9,
       virtualSurroundMode: j['virtualSurroundMode'] as String? ?? '7.1',
-      virtualSurroundSpread: (j['virtualSurroundSpread'] as num?)?.toDouble() ?? 10,
+      virtualSurroundSpread:
+          (j['virtualSurroundSpread'] as num?)?.toDouble() ?? 10,
       vocalRemoval: j['vocalRemoval'] as bool? ?? false,
       vibratoEnabled: j['vibratoEnabled'] as bool? ?? false,
       vibratoRate: (j['vibratoRate'] as num?)?.toDouble() ?? 5,
@@ -592,7 +593,8 @@ class SoundEffectSettings {
       phaserFeedback: (j['phaserFeedback'] as num?)?.toDouble() ?? 30,
       phaserMix: (j['phaserMix'] as num?)?.toDouble() ?? 50,
       compressorEnabled: j['compressorEnabled'] as bool? ?? false,
-      compressorThreshold: (j['compressorThreshold'] as num?)?.toDouble() ?? -18,
+      compressorThreshold:
+          (j['compressorThreshold'] as num?)?.toDouble() ?? -18,
       compressorRatio: (j['compressorRatio'] as num?)?.toDouble() ?? 4,
       compressorAttack: (j['compressorAttack'] as num?)?.toDouble() ?? 8,
       compressorRelease: (j['compressorRelease'] as num?)?.toDouble() ?? 400,
@@ -636,11 +638,11 @@ class CustomEqPreset {
   Map<String, dynamic> toJson() => {'name': name, 'gains': gains};
 
   factory CustomEqPreset.fromJson(Map<String, dynamic> j) => CustomEqPreset(
-        j['name'] as String? ?? tr('未命名'),
-        (j['gains'] as List? ?? const [])
-            .map((e) => (e as num).toDouble())
-            .toList(),
-      );
+    j['name'] as String? ?? tr('未命名'),
+    (j['gains'] as List? ?? const [])
+        .map((e) => (e as num).toDouble())
+        .toList(),
+  );
 }
 
 class SoundEffectState {
@@ -653,7 +655,8 @@ class SoundEffectState {
 }
 
 class SoundEffectManager extends StateNotifier<SoundEffectState> {
-  SoundEffectManager() : super(SoundEffectState(settings: const SoundEffectSettings())) {
+  SoundEffectManager()
+    : super(SoundEffectState(settings: const SoundEffectSettings())) {
     _load();
   }
 
@@ -697,8 +700,9 @@ class SoundEffectManager extends StateNotifier<SoundEffectState> {
         _key,
         jsonEncode({
           'settings': state.settings.toJson(),
-          'customEqPresets':
-              state.customEqPresets.map((p) => p.toJson()).toList(),
+          'customEqPresets': state.customEqPresets
+              .map((p) => p.toJson())
+              .toList(),
         }),
       );
     } catch (e) {
@@ -755,19 +759,20 @@ class SoundEffectManager extends StateNotifier<SoundEffectState> {
 
   Future<void> deleteCustomEqPreset(String name) async {
     await _mutateCustom(
-        state.customEqPresets.where((p) => p.name != name).toList());
+      state.customEqPresets.where((p) => p.name != name).toList(),
+    );
   }
 
   Future<void> applyCustomEqPreset(String name) async {
-    final preset =
-        state.customEqPresets.where((p) => p.name == name).toList();
+    final preset = state.customEqPresets.where((p) => p.name == name).toList();
     if (preset.isEmpty) return;
     await _update(state.settings.copyWith(eqGains: [...preset.first.gains]));
   }
 
   Future<void> resetEq() async {
-    await _update(state.settings.copyWith(
-        eqGains: const [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]));
+    await _update(
+      state.settings.copyWith(eqGains: const [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]),
+    );
   }
 
   Future<void> setPitchShift(double v) async {
@@ -782,30 +787,41 @@ class SoundEffectManager extends StateNotifier<SoundEffectState> {
     await _update(state.settings.copyWith(preservesPitch: v));
   }
 
-  Future<void> setReverb(String kind, String preset, double dry, double wet) async {
-    await _update(state.settings.copyWith(
-      reverbKind: kind,
-      reverbPreset: preset,
-      reverbDry: dry,
-      reverbWet: wet,
-    ));
+  Future<void> setReverb(
+    String kind,
+    String preset,
+    double dry,
+    double wet,
+  ) async {
+    await _update(
+      state.settings.copyWith(
+        reverbKind: kind,
+        reverbPreset: preset,
+        reverbDry: dry,
+        reverbWet: wet,
+      ),
+    );
   }
 
   Future<void> clearReverb() async {
-    await _update(state.settings.copyWith(
-      reverbKind: 'none',
-      reverbPreset: '',
-      reverbDry: 0,
-      reverbWet: 0,
-    ));
+    await _update(
+      state.settings.copyWith(
+        reverbKind: 'none',
+        reverbPreset: '',
+        reverbDry: 0,
+        reverbWet: 0,
+      ),
+    );
   }
 
   Future<void> setSpatial(String mode, {double? speed, double? radius}) async {
-    await _update(state.settings.copyWith(
-      spatialMode: mode,
-      spatialSpeed: speed ?? state.settings.spatialSpeed,
-      spatialRadius: radius ?? state.settings.spatialRadius,
-    ));
+    await _update(
+      state.settings.copyWith(
+        spatialMode: mode,
+        spatialSpeed: speed ?? state.settings.spatialSpeed,
+        spatialRadius: radius ?? state.settings.spatialRadius,
+      ),
+    );
   }
 
   Future<void> setBypass(bool v) async {
@@ -819,5 +835,5 @@ class SoundEffectManager extends StateNotifier<SoundEffectState> {
 
 final soundEffectProvider =
     StateNotifierProvider<SoundEffectManager, SoundEffectState>((ref) {
-  return SoundEffectManager();
-});
+      return SoundEffectManager();
+    });

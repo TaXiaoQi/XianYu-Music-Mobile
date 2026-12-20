@@ -23,17 +23,19 @@ class _MiniBarProbe extends ConsumerStatefulWidget {
   ConsumerState<_MiniBarProbe> createState() => _MiniBarProbeState();
 }
 
-class _MiniBarProbeState extends ConsumerState<_MiniBarProbe>
-    with HideMiniBar {
+class _MiniBarProbeState extends ConsumerState<_MiniBarProbe> with HideMiniBar {
   @override
-  Widget build(BuildContext context) => const Scaffold(body: Text('mini probe'));
+  Widget build(BuildContext context) =>
+      const Scaffold(body: Text('mini probe'));
 }
 
 void main() {
   int count(WidgetTester tester) {
     final ctx = tester.element(find.byType(Navigator).first);
-    return ProviderScope.containerOf(ctx, listen: false)
-        .read(navBarHiddenProvider);
+    return ProviderScope.containerOf(
+      ctx,
+      listen: false,
+    ).read(navBarHiddenProvider);
   }
 
   testWidgets('进入二级页面时计数加一，退出后归零', (tester) async {
@@ -53,9 +55,9 @@ void main() {
     );
     expect(count(tester), 0, reason: '初始应为 0');
 
-    Navigator.of(navContext).push(
-      MaterialPageRoute(builder: (_) => const _Probe()),
-    );
+    Navigator.of(
+      navContext,
+    ).push(MaterialPageRoute(builder: (_) => const _Probe()));
     await tester.pumpAndSettle();
     expect(count(tester), 1, reason: '进入后应为 1');
 
@@ -80,13 +82,13 @@ void main() {
       ),
     );
 
-    Navigator.of(navContext).push(
-      MaterialPageRoute(builder: (_) => const _Probe()),
-    );
+    Navigator.of(
+      navContext,
+    ).push(MaterialPageRoute(builder: (_) => const _Probe()));
     await tester.pumpAndSettle();
-    Navigator.of(navContext).push(
-      MaterialPageRoute(builder: (_) => const _Probe()),
-    );
+    Navigator.of(
+      navContext,
+    ).push(MaterialPageRoute(builder: (_) => const _Probe()));
     await tester.pumpAndSettle();
     expect(count(tester), 2, reason: '两层页面应为 2');
 
@@ -117,9 +119,8 @@ void main() {
 
     Navigator.of(navContext).push(
       MaterialPageRoute(
-        builder: (_) => const HideShellChrome(
-          child: Scaffold(body: Text('wrapped')),
-        ),
+        builder: (_) =>
+            const HideShellChrome(child: Scaffold(body: Text('wrapped'))),
       ),
     );
     await tester.pumpAndSettle();
@@ -132,16 +133,17 @@ void main() {
 
   int miniCount(WidgetTester tester) {
     final ctx = tester.element(find.byType(Navigator).first);
-    return ProviderScope.containerOf(ctx, listen: false)
-        .read(miniBarHiddenProvider);
+    return ProviderScope.containerOf(
+      ctx,
+      listen: false,
+    ).read(miniBarHiddenProvider);
   }
 
   // 回归：线上 1.0.3-beta1 "播放歌曲下面没有播放器"——/search、/settings 等
   // 页面被每页壁纸的嵌套 ProviderScope 包住，mixin 捕获子 container 后在
   // pop 的 postFrame 里读取已销毁的 container（fatal 日志可见），减量丢失
   // 导致根计数泄漏 >0，全局 mini 播放条被永久隐藏
-  testWidgets('嵌套 ProviderScope 包住的页面 pop 后 miniBar 计数正确归零',
-      (tester) async {
+  testWidgets('嵌套 ProviderScope 包住的页面 pop 后 miniBar 计数正确归零', (tester) async {
     late BuildContext navContext;
 
     await tester.pumpWidget(
@@ -175,8 +177,7 @@ void main() {
     expect(miniCount(tester), 0, reason: 'pop 后必须归零，否则播放条永久消失');
   });
 
-  testWidgets('嵌套 ProviderScope 包住的页面 pop 后 navBar 计数正确归零',
-      (tester) async {
+  testWidgets('嵌套 ProviderScope 包住的页面 pop 后 navBar 计数正确归零', (tester) async {
     late BuildContext navContext;
 
     await tester.pumpWidget(

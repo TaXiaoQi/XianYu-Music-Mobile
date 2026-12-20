@@ -92,7 +92,9 @@ class _StaggerInState extends State<StaggerIn>
         _arm();
         return;
       }
-      WidgetsBinding.instance.addPostFrameCallback((_) => _verifyRouteSettled());
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _verifyRouteSettled(),
+      );
       return;
     }
     _routeChecking = false;

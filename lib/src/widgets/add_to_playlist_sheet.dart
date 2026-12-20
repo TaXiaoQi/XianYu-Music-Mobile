@@ -41,8 +41,7 @@ ImportedSong importedSongFromQueueItem(QueueItem item) {
   // 网盘条目：path 是 cloud:// 播放标识，不能当本地文件存（isLocal 会让
   // 播放走本地管线失败）；localPath 置空，歌单重建时按 cloud:// 分支还原
   final isCloudPath = item.path.startsWith('cloud://');
-  final isLocal =
-      !isCloudPath && (infoJson == null || infoJson.isEmpty);
+  final isLocal = !isCloudPath && (infoJson == null || infoJson.isEmpty);
   return ImportedSong(
     title: item.title,
     artist: item.artist,

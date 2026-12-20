@@ -94,11 +94,14 @@ class _ConflictOverallDialog extends StatelessWidget {
                     color: scheme.error.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: Icon(Icons.sync_problem_rounded,
-                      color: scheme.error, size: 22),
+                  child: Icon(
+                    Icons.sync_problem_rounded,
+                    color: scheme.error,
+                    size: 22,
+                  ),
                 ),
                 const SizedBox(width: 14),
-                  Expanded(
+                Expanded(
                   child: Text(
                     tr('设置同步冲突'),
                     style: TextStyle(
@@ -166,7 +169,9 @@ class _ConflictOverallDialog extends StatelessWidget {
                         for (final label in diffLabels.take(6))
                           _DiffChip(label: label),
                         if (diffLabels.length > 6)
-                          _DiffChip(label: tr('等 {n} 项', {'n': diffLabels.length})),
+                          _DiffChip(
+                            label: tr('等 {n} 项', {'n': diffLabels.length}),
+                          ),
                       ],
                     ),
                   ],
@@ -180,54 +185,54 @@ class _ConflictOverallDialog extends StatelessWidget {
                 PressableScale(
                   pressScale: 0.92,
                   child: TextButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  style: TextButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 11,
+                    onPressed: () => Navigator.of(context).pop(),
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 11,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
                     ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                  child:   Text(tr('取消')),
+                    child: Text(tr('取消')),
                   ),
                 ),
                 const SizedBox(width: 8),
                 PressableScale(
                   pressScale: 0.92,
                   child: OutlinedButton(
-                  onPressed: () =>
-                      Navigator.of(context).pop(SyncDirection.cloud),
-                  style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 11,
+                    onPressed: () =>
+                        Navigator.of(context).pop(SyncDirection.cloud),
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 11,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
                     ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                  child:   Text(tr('保留云端')),
+                    child: Text(tr('保留云端')),
                   ),
                 ),
                 const SizedBox(width: 8),
                 PressableScale(
                   pressScale: 0.92,
                   child: FilledButton(
-                  onPressed: () =>
-                      Navigator.of(context).pop(SyncDirection.local),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: scheme.primary,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 18,
-                      vertical: 11,
+                    onPressed: () =>
+                        Navigator.of(context).pop(SyncDirection.local),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: scheme.primary,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 18,
+                        vertical: 11,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
                     ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                  child:   Text(tr('保留本地')),
+                    child: Text(tr('保留本地')),
                   ),
                 ),
               ],
@@ -240,11 +245,7 @@ class _ConflictOverallDialog extends StatelessWidget {
 }
 
 class _TimeRow extends StatelessWidget {
-  const _TimeRow({
-    required this.icon,
-    required this.label,
-    required this.time,
-  });
+  const _TimeRow({required this.icon, required this.label, required this.time});
 
   final IconData icon;
   final String label;
@@ -274,10 +275,7 @@ class _TimeRow extends StatelessWidget {
           const Spacer(),
           Text(
             time,
-            style: TextStyle(
-              fontSize: 12,
-              color: scheme.onSurfaceVariant,
-            ),
+            style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
           ),
         ],
       ),
@@ -299,10 +297,7 @@ class _DiffChip extends StatelessWidget {
         color: scheme.error.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(999),
       ),
-      child: Text(
-        label,
-        style: TextStyle(fontSize: 11, color: scheme.error),
-      ),
+      child: Text(label, style: TextStyle(fontSize: 11, color: scheme.error)),
     );
   }
 }
@@ -343,11 +338,14 @@ class _ConflictCategoryDialogState extends State<_ConflictCategoryDialog> {
                     color: scheme.primary.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: Icon(Icons.tune_rounded,
-                      color: scheme.primary, size: 22),
+                  child: Icon(
+                    Icons.tune_rounded,
+                    color: scheme.primary,
+                    size: 22,
+                  ),
                 ),
                 const SizedBox(width: 14),
-                  Expanded(
+                Expanded(
                   child: Text(
                     tr('按类别选择'),
                     style: TextStyle(
@@ -374,7 +372,8 @@ class _ConflictCategoryDialogState extends State<_ConflictCategoryDialog> {
               label: tr('设置'),
               desc: tr('播放、歌词、外观等偏好配置'),
               direction: _choices.settings,
-              onChanged: (d) => setState(() => _choices = _choices.copyWith(settings: d)),
+              onChanged: (d) =>
+                  setState(() => _choices = _choices.copyWith(settings: d)),
             ),
             const SizedBox(height: 10),
             _CategoryRow(
@@ -382,7 +381,8 @@ class _ConflictCategoryDialogState extends State<_ConflictCategoryDialog> {
               label: tr('歌单'),
               desc: tr('本地创建与编辑的歌单'),
               direction: _choices.playlists,
-              onChanged: (d) => setState(() => _choices = _choices.copyWith(playlists: d)),
+              onChanged: (d) =>
+                  setState(() => _choices = _choices.copyWith(playlists: d)),
             ),
             const SizedBox(height: 10),
             _CategoryRow(
@@ -390,7 +390,8 @@ class _ConflictCategoryDialogState extends State<_ConflictCategoryDialog> {
               label: tr('插件'),
               desc: tr('已安装的插件配置'),
               direction: _choices.plugins,
-              onChanged: (d) => setState(() => _choices = _choices.copyWith(plugins: d)),
+              onChanged: (d) =>
+                  setState(() => _choices = _choices.copyWith(plugins: d)),
             ),
             const SizedBox(height: 22),
             Row(
@@ -399,35 +400,35 @@ class _ConflictCategoryDialogState extends State<_ConflictCategoryDialog> {
                 PressableScale(
                   pressScale: 0.92,
                   child: TextButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  style: TextButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 11,
+                    onPressed: () => Navigator.of(context).pop(),
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 11,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
                     ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                  child:   Text(tr('取消')),
+                    child: Text(tr('取消')),
                   ),
                 ),
                 const SizedBox(width: 8),
                 PressableScale(
                   pressScale: 0.92,
                   child: FilledButton(
-                  onPressed: () => Navigator.of(context).pop(_choices),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: scheme.primary,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 20,
-                      vertical: 11,
+                    onPressed: () => Navigator.of(context).pop(_choices),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: scheme.primary,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 20,
+                        vertical: 11,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
                     ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                  child:   Text(tr('确认同步')),
+                    child: Text(tr('确认同步')),
                   ),
                 ),
               ],
@@ -496,10 +497,7 @@ class _CategoryRow extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 10),
-          _DirectionToggle(
-            direction: direction,
-            onChanged: onChanged,
-          ),
+          _DirectionToggle(direction: direction, onChanged: onChanged),
         ],
       ),
     );
@@ -507,10 +505,7 @@ class _CategoryRow extends StatelessWidget {
 }
 
 class _DirectionToggle extends StatelessWidget {
-  const _DirectionToggle({
-    required this.direction,
-    required this.onChanged,
-  });
+  const _DirectionToggle({required this.direction, required this.onChanged});
 
   final SyncDirection direction;
   final ValueChanged<SyncDirection> onChanged;
@@ -559,25 +554,25 @@ class _ToggleChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return PressableScale(
-        pressScale: 0.92,
-        child: Material(
+      pressScale: 0.92,
+      child: Material(
         color: selected ? scheme.primary : Colors.transparent,
         borderRadius: BorderRadius.circular(8),
         child: InkWell(
           onTap: onTap,
-        borderRadius: BorderRadius.circular(8),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-          child: Text(
-            label,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-              color: selected ? scheme.onPrimary : scheme.onSurfaceVariant,
+          borderRadius: BorderRadius.circular(8),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                color: selected ? scheme.onPrimary : scheme.onSurfaceVariant,
+              ),
             ),
           ),
         ),
-      ),
       ),
     );
   }

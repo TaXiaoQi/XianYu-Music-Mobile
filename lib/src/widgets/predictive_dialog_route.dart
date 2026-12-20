@@ -48,8 +48,9 @@ class PredictiveBackDialogRoute<T> extends PageRoute<T> {
     Animation<double> secondaryAnimation,
   ) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final scrim =
-        (isDark ? Colors.black : Colors.black).withValues(alpha: isDark ? 0.54 : 0.32);
+    final scrim = (isDark ? Colors.black : Colors.black).withValues(
+      alpha: isDark ? 0.54 : 0.32,
+    );
     return PopScope(
       canPop: closableByBack,
       child: Material(

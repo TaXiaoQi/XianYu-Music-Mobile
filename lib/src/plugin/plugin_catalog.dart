@@ -41,8 +41,8 @@ class PluginCatalogService {
     if (t.isEmpty) return false;
     if (RegExp(r'^\d{6,}$').hasMatch(t)) return true;
     return RegExp(
-            r'https?://|\.com|\.cn|\.cc|netease|kugou|kuwo|qishui|douyin|qq\.com|gcid_|global_collection_id')
-        .hasMatch(t);
+      r'https?://|\.com|\.cn|\.cc|netease|kugou|kuwo|qishui|douyin|qq\.com|gcid_|global_collection_id',
+    ).hasMatch(t);
   }
 
   /// 链接类输入规范化成纯歌单 ID 再传给插件 importMusicSheet。
@@ -131,7 +131,9 @@ class PluginCatalogService {
   }
 
   Future<List<MfSheetItem>> searchSheets(
-      PluginSource source, String keyword) async {
+    PluginSource source,
+    String keyword,
+  ) async {
     // 链接/歌单 ID 优先走 importMusicSheet 精确导入：公开搜索会把链接当
     // 关键词，搜出来的全是别人的同名歌单。
     final linkLike = await looksLikeSheetLinkOrId(keyword);
@@ -142,15 +144,19 @@ class PluginCatalogService {
     for (final type in ['sheet', 'playlist', 'album']) {
       final list = await _tryCallRawList(source, 'search', [keyword, 1, type]);
       if (list.isEmpty) continue;
-      final sheets = list.map((m) {
-        if (type == 'album') m['_isAlbum'] = true;
-        return _toSheet(m, source);
-      }).where((s) => s.title.isNotEmpty).toList();
+      final sheets = list
+          .map((m) {
+            if (type == 'album') m['_isAlbum'] = true;
+            return _toSheet(m, source);
+          })
+          .where((s) => s.title.isNotEmpty)
+          .toList();
       if (sheets.isNotEmpty) return sheets;
     }
     if (!linkLike) {
-      final rawTracks =
-          await _tryCallRawList(source, 'importMusicSheet', [keyword]);
+      final rawTracks = await _tryCallRawList(source, 'importMusicSheet', [
+        keyword,
+      ]);
       if (rawTracks.isNotEmpty) {
         return _sheetFromImportedTracks(source, keyword, rawTracks);
       }
@@ -161,8 +167,11 @@ class PluginCatalogService {
   /// 酷狗歌单宿主兜底：插件 importMusicSheet 失败后调用。
   /// 链接类输入直接尝试；纯数字 ID 仅在酷狗系插件下尝试。
   Future<MfSheetItem?> _kgFallbackSheet(
-      PluginSource source, String keyword) async {
-    final applicable = KgSheetImport.isKgKeyword(keyword) ||
+    PluginSource source,
+    String keyword,
+  ) async {
+    final applicable =
+        KgSheetImport.isKgKeyword(keyword) ||
         (await looksLikeSheetLinkOrId(keyword) &&
             KgSheetImport.isKgSource(source.name, source.sources));
     // 内置 lx 兜底仅在对应平台有启用插件时可用
@@ -174,8 +183,11 @@ class PluginCatalogService {
 
   /// 汽水歌单宿主兜底：插件 importMusicSheet 返回空后调用。
   Future<MfSheetItem?> _qsFallbackSheet(
-      PluginSource source, String keyword) async {
-    final applicable = QishuiSheetImport.isQishuiKeyword(keyword) ||
+    PluginSource source,
+    String keyword,
+  ) async {
+    final applicable =
+        QishuiSheetImport.isQishuiKeyword(keyword) ||
         (await looksLikeSheetLinkOrId(keyword) &&
             QishuiSheetImport.isQishuiSource(source.name, source.sources));
     // 内置兜底仅在存在启用的汽水相关插件时可用
@@ -187,8 +199,11 @@ class PluginCatalogService {
 
   /// 网易云歌单宿主兜底：插件 importMusicSheet 返回空后调用。
   Future<MfSheetItem?> _wyFallbackSheet(
-      PluginSource source, String keyword) async {
-    final applicable = WySheetImport.isWyKeyword(keyword) ||
+    PluginSource source,
+    String keyword,
+  ) async {
+    final applicable =
+        WySheetImport.isWyKeyword(keyword) ||
         (await looksLikeSheetLinkOrId(keyword) &&
             WySheetImport.isWySource(source.name, source.sources));
     // 内置 lx 兜底仅在对应平台有启用插件时可用
@@ -200,8 +215,11 @@ class PluginCatalogService {
 
   /// QQ 音乐歌单宿主兜底：插件 importMusicSheet 返回空后调用。
   Future<MfSheetItem?> _txFallbackSheet(
-      PluginSource source, String keyword) async {
-    final applicable = TxSheetImport.isTxKeyword(keyword) ||
+    PluginSource source,
+    String keyword,
+  ) async {
+    final applicable =
+        TxSheetImport.isTxKeyword(keyword) ||
         (await looksLikeSheetLinkOrId(keyword) &&
             TxSheetImport.isTxSource(source.name, source.sources));
     // 内置 lx 兜底仅在对应平台有启用插件时可用
@@ -213,8 +231,11 @@ class PluginCatalogService {
 
   /// 酷我歌单宿主兜底：插件 importMusicSheet 返回空后调用。
   Future<MfSheetItem?> _kwFallbackSheet(
-      PluginSource source, String keyword) async {
-    final applicable = KwSheetImport.isKwKeyword(keyword) ||
+    PluginSource source,
+    String keyword,
+  ) async {
+    final applicable =
+        KwSheetImport.isKwKeyword(keyword) ||
         (await looksLikeSheetLinkOrId(keyword) &&
             KwSheetImport.isKwSource(source.name, source.sources));
     // 内置 lx 兜底仅在对应平台有启用插件时可用
@@ -226,8 +247,11 @@ class PluginCatalogService {
 
   /// 咪咕歌单宿主兜底：插件 importMusicSheet 返回空后调用。
   Future<MfSheetItem?> _mgFallbackSheet(
-      PluginSource source, String keyword) async {
-    final applicable = MgSheetImport.isMgKeyword(keyword) ||
+    PluginSource source,
+    String keyword,
+  ) async {
+    final applicable =
+        MgSheetImport.isMgKeyword(keyword) ||
         (await looksLikeSheetLinkOrId(keyword) &&
             MgSheetImport.isMgSource(source.name, source.sources));
     // 内置 lx 兜底仅在对应平台有启用插件时可用

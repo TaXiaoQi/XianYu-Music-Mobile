@@ -147,7 +147,8 @@ class AutoSyncService {
   Future<void> _attemptSync(AutoSyncConfig config) async {
     final now = DateTime.now().millisecondsSinceEpoch;
     final intervalMinutes =
-        (config.syncIntervalSeconds <= 0 ? 60 : config.syncIntervalSeconds) ~/ 60;
+        (config.syncIntervalSeconds <= 0 ? 60 : config.syncIntervalSeconds) ~/
+        60;
     final maxIntervalMinutes = intervalMinutes < 1 ? 1 : intervalMinutes;
     if (_delayedCount * maxIntervalMinutes >= config.maxDelayMinutes) {
       _delayedCount = 0;

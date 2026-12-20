@@ -44,12 +44,7 @@ void main() {
 
   test('多次命中全部着色', () {
     final segs = _segments(highlightedText('一天到晚游泳的天', '天', hl));
-    expect(segs, [
-      ('一', false),
-      ('天', true),
-      ('到晚游泳的', false),
-      ('天', true),
-    ]);
+    expect(segs, [('一', false), ('天', true), ('到晚游泳的', false), ('天', true)]);
   });
 
   test('大小写不敏感匹配，但保留原文大小写', () {

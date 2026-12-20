@@ -48,14 +48,8 @@ void main() {
             final dx = maxT.dx * signX;
             final dy = maxT.dy * signY;
             // 极限位移的绝对值恰为 cover 框溢出量的一半，任何符号组合都不会露底
-            expect(
-              dx.abs() - (box.width * scale - w) / 2,
-              closeTo(0, 0.001),
-            );
-            expect(
-              dy.abs() - (box.height * scale - h) / 2,
-              closeTo(0, 0.001),
-            );
+            expect(dx.abs() - (box.width * scale - w) / 2, closeTo(0, 0.001));
+            expect(dy.abs() - (box.height * scale - h) / 2, closeTo(0, 0.001));
           }
         }
       }

@@ -50,10 +50,12 @@ class WatchLinkChannel {
           if (bytes != null && bytes.isNotEmpty) _rawCtrl.add(bytes);
         case 'onConnection':
           final args = call.arguments as Map?;
-          _connCtrl.add(WatchLinkConnection(
-            connected: args?['connected'] == true,
-            name: (args?['name'] as String?) ?? '',
-          ));
+          _connCtrl.add(
+            WatchLinkConnection(
+              connected: args?['connected'] == true,
+              name: (args?['name'] as String?) ?? '',
+            ),
+          );
         case 'onPermission':
           _permCtrl.add(call.arguments == true);
       }

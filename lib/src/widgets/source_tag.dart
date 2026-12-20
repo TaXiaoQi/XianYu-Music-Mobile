@@ -42,9 +42,7 @@ String truncateSource(String label) {
 
 /// 付费订阅来源品牌：订阅/插件安装 URL 的 query 带 source=（聆澜/ikun 等）时，
 /// 标签直接显示来源品牌名；仅带 key= 无来源名时回落显示「付费」。
-const Map<String, String> kSubSourceBrandAlias = {
-  'linglan': '聆澜',
-};
+const Map<String, String> kSubSourceBrandAlias = {'linglan': '聆澜'};
 
 /// baka 免费聚合音源品牌（全豆要/次合代等）：同样按 source=/名称识别，
 /// 标签用 baka 配色渲染，与付费金色区分
@@ -92,8 +90,11 @@ const List<(String, String)> kFreeSubSourceBrandKeywords = [
   ('次合代', '次合代'),
 ];
 
-String? _brandFromIdentity(String name, String author,
-    List<(String, String)> keywords) {
+String? _brandFromIdentity(
+  String name,
+  String author,
+  List<(String, String)> keywords,
+) {
   final hay = '${name.trim()} ${author.trim()}'.toLowerCase();
   if (hay.trim().isEmpty) return null;
   for (final (kw, brand) in keywords) {
@@ -110,7 +111,8 @@ String? _brandFromIdentity(String name, String author,
   PluginSource p,
   List<PluginSubscription> subs,
 ) {
-  final own = _brandFromUrl(p.sourceUrl, kSubSourceBrandAlias) ??
+  final own =
+      _brandFromUrl(p.sourceUrl, kSubSourceBrandAlias) ??
       _brandFromUrl(p.filePath, kSubSourceBrandAlias);
   if (own != null) return (label: own, paid: true);
   final named = _brandFromIdentity(p.name, p.author, kSubSourceBrandKeywords);
@@ -119,11 +121,15 @@ String? _brandFromIdentity(String name, String author,
     return (label: tr('付费'), paid: true);
   }
   // baka 免费聚合音源（全豆要/次合代）：同样按 source=/名称识别，普通配色渲染
-  final freeOwn = _brandFromUrl(p.sourceUrl, kFreeSubSourceBrandAlias) ??
+  final freeOwn =
+      _brandFromUrl(p.sourceUrl, kFreeSubSourceBrandAlias) ??
       _brandFromUrl(p.filePath, kFreeSubSourceBrandAlias);
   if (freeOwn != null) return (label: freeOwn, paid: false);
-  final freeNamed =
-      _brandFromIdentity(p.name, p.author, kFreeSubSourceBrandKeywords);
+  final freeNamed = _brandFromIdentity(
+    p.name,
+    p.author,
+    kFreeSubSourceBrandKeywords,
+  );
   if (freeNamed != null) return (label: freeNamed, paid: false);
   final ownSrc = _sourceValue(p.filePath) ?? _sourceValue(p.sourceUrl);
   if (ownSrc == null) return null;
@@ -198,8 +204,8 @@ String songSourceLabel(
   final src0 = (source != null && source.trim().isNotEmpty)
       ? source
       : (path.startsWith('cloud://')
-          ? 'cloud:${path.substring(7).split('/').first}'
-          : '');
+            ? 'cloud:${path.substring(7).split('/').first}'
+            : '');
   if (src0.startsWith('cloud:')) {
     final pid = src0.substring(6);
     if (pid.isNotEmpty) {
@@ -210,8 +216,9 @@ String songSourceLabel(
 
   if (!isOnline) return tr('本地');
 
-  final showReal = ref.watch(settingsProvider
-          .select((s) => s.valueOrNull?.showRealSourceName ?? false));
+  final showReal = ref.watch(
+    settingsProvider.select((s) => s.valueOrNull?.showRealSourceName ?? false),
+  );
 
   final pid = pluginId ?? _pluginIdFromJson(onlineSongJson);
   if (pid != null && pid.isNotEmpty) {
@@ -246,7 +253,10 @@ String songSourceLabel(
   if (path.startsWith('lx://')) {
     final parts = path.substring(5).split('/');
     if (parts.isNotEmpty && parts.first.isNotEmpty) {
-      final short = _shortSourceName(parts.first.toLowerCase(), showReal: showReal);
+      final short = _shortSourceName(
+        parts.first.toLowerCase(),
+        showReal: showReal,
+      );
       if (short != null) return short;
       return parts.first.toUpperCase();
     }

@@ -6,24 +6,24 @@ import 'package:xianyu_music_mobile/src/player/player_provider.dart';
 
 void main() {
   Map<String, dynamic> sample() => {
-        'name': '晴天',
-        'singer': '周杰伦',
-        'album_name': '叶惠美',
-        'album_id': 1234,
-        'songmid': '228908',
-        'source': 'kw',
-        'interval': '04:29',
-        'img': 'https://img3.kuwo.cn/star/albumcover/x.jpg',
-        'hash': null,
-        'str_media_mid': null,
-        'song_id': null,
-        'album_mid': null,
-        'copyright_id': null,
-        'types': [],
-        'lx_types': {
-          '320k': {'size': '10MB', 'hash': 'abc'},
-        },
-      };
+    'name': '晴天',
+    'singer': '周杰伦',
+    'album_name': '叶惠美',
+    'album_id': 1234,
+    'songmid': '228908',
+    'source': 'kw',
+    'interval': '04:29',
+    'img': 'https://img3.kuwo.cn/star/albumcover/x.jpg',
+    'hash': null,
+    'str_media_mid': null,
+    'song_id': null,
+    'album_mid': null,
+    'copyright_id': null,
+    'types': [],
+    'lx_types': {
+      '320k': {'size': '10MB', 'hash': 'abc'},
+    },
+  };
 
   group('OnlineTrack.fromJson', () {
     test('解析基础字段', () {

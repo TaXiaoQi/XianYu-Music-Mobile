@@ -148,7 +148,8 @@ class _ScanPageState extends ConsumerState<ScanPage>
     if (_handling || _picking || image.planes.isEmpty) return;
     final now = DateTime.now();
     final last = _lastDecodeAt;
-    if (last != null && now.difference(last) < const Duration(milliseconds: 250)) {
+    if (last != null &&
+        now.difference(last) < const Duration(milliseconds: 250)) {
       return;
     }
     _lastDecodeAt = now;
@@ -160,12 +161,16 @@ class _ScanPageState extends ConsumerState<ScanPage>
         image.height,
         plane.bytesPerRow,
       );
-      final result = QRCodeReader().decode(BinaryBitmap(HybridBinarizer(source)));
+      final result = QRCodeReader().decode(
+        BinaryBitmap(HybridBinarizer(source)),
+      );
       final code = _extractCode(result.text);
       if (code == null || code == _lastCode) return;
       _lastCode = code;
       _handleCode(code);
-    } catch (_) { /* 当前帧无二维码，解码失败属正常情况 */ }
+    } catch (_) {
+      /* 当前帧无二维码，解码失败属正常情况 */
+    }
   }
 
   /// 相册识码：从本地图片解码二维码（拍摄/截图均可），无需相机权限。
@@ -198,7 +203,8 @@ class _ScanPageState extends ConsumerState<ScanPage>
       final data = im.getBytes(order: img.ChannelOrder.argb);
       final pixels = Int32List(im.width * im.height);
       for (var i = 0, j = 0; i < pixels.length; i++, j += 4) {
-        pixels[i] = (data[j] << 24) |
+        pixels[i] =
+            (data[j] << 24) |
             (data[j + 1] << 16) |
             (data[j + 2] << 8) |
             data[j + 3];
@@ -207,8 +213,11 @@ class _ScanPageState extends ConsumerState<ScanPage>
       String? code;
       try {
         code = _extractCode(
-            QRCodeReader().decode(BinaryBitmap(HybridBinarizer(source))).text);
-      } catch (_) { /* 图片中无二维码，解码失败属正常情况 */ }
+          QRCodeReader().decode(BinaryBitmap(HybridBinarizer(source))).text,
+        );
+      } catch (_) {
+        /* 图片中无二维码，解码失败属正常情况 */
+      }
       if (!mounted) return;
       if (code == null) {
         showXianYuToast(context, tr('未在图片中识别到二维码'));
@@ -228,7 +237,9 @@ class _ScanPageState extends ConsumerState<ScanPage>
     final c = _controller;
     if (c != null && c.value.isInitialized) {
       try {
-        if (!c.value.isStreamingImages) await c.startImageStream(_onImageStream);
+        if (!c.value.isStreamingImages) {
+          await c.startImageStream(_onImageStream);
+        }
       } catch (e) {
         AppLog.debug('scan', '恢复相机预览流失败: $e');
       }
@@ -248,7 +259,13 @@ class _ScanPageState extends ConsumerState<ScanPage>
     }
   }
 
-  Future<bool> _confirm(String title, String content, {String ok = '确定', String cancel = '取消', bool danger = false}) async {
+  Future<bool> _confirm(
+    String title,
+    String content, {
+    String ok = '确定',
+    String cancel = '取消',
+    bool danger = false,
+  }) async {
     return await showPredictiveDialog<bool>(
           context: context,
           barrierDismissible: false,
@@ -368,10 +385,10 @@ class _ScanPageState extends ConsumerState<ScanPage>
       return;
     }
 
-    final confirmed = await context.push<bool>('/tv-login-confirm', extra: {
-      'code': code,
-      'info': info,
-    });
+    final confirmed = await context.push<bool>(
+      '/tv-login-confirm',
+      extra: {'code': code, 'info': info},
+    );
     if (!mounted) {
       _handling = false;
       return;
@@ -428,10 +445,10 @@ class _ScanPageState extends ConsumerState<ScanPage>
             child: !loggedIn
                 ? _loginRequiredView(context)
                 : _permissionDenied
-                    ? _permissionView(context)
-                    : _initFailed
-                        ? _genericErrorView(context)
-                        : _cameraPreview(context),
+                ? _permissionView(context)
+                : _initFailed
+                ? _genericErrorView(context)
+                : _cameraPreview(context),
           ),
           Positioned(
             top: 0,
@@ -444,7 +461,10 @@ class _ScanPageState extends ConsumerState<ScanPage>
                     pressScale: 0.88,
                     child: IconButton(
                       onPressed: () => context.pop(),
-                      icon: const Icon(Icons.arrow_back_ios_new, color: Colors.white),
+                      icon: const Icon(
+                        Icons.arrow_back_ios_new,
+                        color: Colors.white,
+                      ),
                       tooltip: tr('返回'),
                     ),
                   ),
@@ -478,7 +498,11 @@ class _ScanPageState extends ConsumerState<ScanPage>
             ),
           ),
           if (loggedIn)
-            Positioned.fill(child: IgnorePointer(child: CustomPaint(painter: _ScanMaskPainter()))),
+            Positioned.fill(
+              child: IgnorePointer(
+                child: CustomPaint(painter: _ScanMaskPainter()),
+              ),
+            ),
           if (loggedIn)
             Positioned(
               left: 0,
@@ -490,14 +514,21 @@ class _ScanPageState extends ConsumerState<ScanPage>
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(Icons.qr_code_2, color: Colors.white70, size: 28),
+                      const Icon(
+                        Icons.qr_code_2,
+                        color: Colors.white70,
+                        size: 28,
+                      ),
                       const SizedBox(height: 10),
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 48),
                         child: Text(
                           tr('将待登录设备的二维码对准取景框'),
                           textAlign: TextAlign.center,
-                          style: const TextStyle(color: Colors.white70, fontSize: 14),
+                          style: const TextStyle(
+                            color: Colors.white70,
+                            fontSize: 14,
+                          ),
                         ),
                       ),
                       const SizedBox(height: 6),
@@ -557,7 +588,10 @@ class _ScanPageState extends ConsumerState<ScanPage>
           Text(
             tr('请先登录'),
             style: const TextStyle(
-                color: Colors.white, fontSize: 18, fontWeight: FontWeight.w600),
+              color: Colors.white,
+              fontSize: 18,
+              fontWeight: FontWeight.w600,
+            ),
           ),
           const SizedBox(height: 8),
           Text(
@@ -570,7 +604,10 @@ class _ScanPageState extends ConsumerState<ScanPage>
             pressScale: 0.92,
             child: FilledButton(
               style: FilledButton.styleFrom(
-                padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 12),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 40,
+                  vertical: 12,
+                ),
               ),
               onPressed: () {
                 context.pop();
@@ -592,11 +629,19 @@ class _ScanPageState extends ConsumerState<ScanPage>
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(Icons.no_photography_outlined, color: Colors.white54, size: 48),
+          const Icon(
+            Icons.no_photography_outlined,
+            color: Colors.white54,
+            size: 48,
+          ),
           const SizedBox(height: 16),
           Text(
             tr('需要相机权限才能扫码'),
-            style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600),
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 16,
+              fontWeight: FontWeight.w600,
+            ),
           ),
           const SizedBox(height: 8),
           Text(
@@ -609,7 +654,11 @@ class _ScanPageState extends ConsumerState<ScanPage>
             pressScale: 0.92,
             child: FilledButton(
               onPressed: () async {
-                final ok = await _confirm(tr('重新授权'), tr('前往系统设置开启相机权限？'), ok: tr('去设置'));
+                final ok = await _confirm(
+                  tr('重新授权'),
+                  tr('前往系统设置开启相机权限？'),
+                  ok: tr('去设置'),
+                );
                 if (!mounted) return;
                 if (ok) {
                   await openAppSettings();
@@ -632,11 +681,19 @@ class _ScanPageState extends ConsumerState<ScanPage>
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(Icons.videocam_off_outlined, color: Colors.white54, size: 48),
+          const Icon(
+            Icons.videocam_off_outlined,
+            color: Colors.white54,
+            size: 48,
+          ),
           const SizedBox(height: 16),
           Text(
             tr('无法启动相机'),
-            style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600),
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 16,
+              fontWeight: FontWeight.w600,
+            ),
           ),
           const SizedBox(height: 8),
           Text(
@@ -671,8 +728,12 @@ class _YPlaneLuminanceSource extends LuminanceSource {
   final Int8List _data;
   final int _rowStride;
 
-  _YPlaneLuminanceSource(Uint8List data, super.width, super.height, this._rowStride)
-      : _data = Int8List.fromList(data);
+  _YPlaneLuminanceSource(
+    Uint8List data,
+    super.width,
+    super.height,
+    this._rowStride,
+  ) : _data = Int8List.fromList(data);
 
   @override
   Int8List getRow(int y, Int8List? row) {
@@ -728,7 +789,12 @@ class _ScanMaskPainter extends CustomPainter {
       ..strokeWidth = 4
       ..strokeCap = StrokeCap.square;
     const cornerLen = 28.0;
-    final corners = [rect.topLeft, rect.topRight, rect.bottomRight, rect.bottomLeft];
+    final corners = [
+      rect.topLeft,
+      rect.topRight,
+      rect.bottomRight,
+      rect.bottomLeft,
+    ];
     for (final c in corners) {
       final right = c.dx >= centerX;
       final bottom = c.dy >= centerY;

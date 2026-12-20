@@ -102,4 +102,3 @@ class _CatalogItem {
       localArtist != null || localAlbum != null || localPlaylist != null;
   bool get isDirectPlay => directSource != null && directSongs.isNotEmpty;
 }
-

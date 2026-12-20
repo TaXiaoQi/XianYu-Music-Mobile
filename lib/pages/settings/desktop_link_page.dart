@@ -27,11 +27,9 @@ class _DesktopLinkSectionState extends ConsumerState<DesktopLinkSection> {
     final code = await _askPairingCode();
     if (code == null || code.isEmpty) return;
     if (!mounted) return;
-    await ref.read(desktopLinkProvider.notifier).connect(
-          host: host,
-          port: port,
-          pairingCode: code,
-        );
+    await ref
+        .read(desktopLinkProvider.notifier)
+        .connect(host: host, port: port, pairingCode: code);
   }
 
   Future<String?> _askPairingCode() async {
@@ -126,8 +124,11 @@ class _DesktopLinkSectionState extends ConsumerState<DesktopLinkSection> {
     final port = parts.length > 1 ? int.tryParse(parts[1].trim()) : null;
     if (host.isEmpty || port == null || port <= 0 || port > 65535) {
       if (mounted) {
-        showXianYuToast(context, tr('地址格式不正确'),
-            duration: const Duration(seconds: 2));
+        showXianYuToast(
+          context,
+          tr('地址格式不正确'),
+          duration: const Duration(seconds: 2),
+        );
       }
       return;
     }
@@ -135,15 +136,15 @@ class _DesktopLinkSectionState extends ConsumerState<DesktopLinkSection> {
   }
 
   String _phaseLabel(DesktopLinkState s) => switch (s.phase) {
-        DesktopLinkPhase.idle => s.hasSavedTarget
-            ? tr('未连接')
-            : tr('未连接，扫描或手动添加电脑端'),
-        DesktopLinkPhase.connecting => tr('连接中…'),
-        DesktopLinkPhase.pairing => tr('需要配对'),
-        DesktopLinkPhase.reconnecting => tr('重连中…'),
-        DesktopLinkPhase.connected =>
-          tr('已连接 {name}', {'name': s.desktopName.isEmpty ? '${s.host}:${s.port}' : s.desktopName}),
-      };
+    DesktopLinkPhase.idle =>
+      s.hasSavedTarget ? tr('未连接') : tr('未连接，扫描或手动添加电脑端'),
+    DesktopLinkPhase.connecting => tr('连接中…'),
+    DesktopLinkPhase.pairing => tr('需要配对'),
+    DesktopLinkPhase.reconnecting => tr('重连中…'),
+    DesktopLinkPhase.connected => tr('已连接 {name}', {
+      'name': s.desktopName.isEmpty ? '${s.host}:${s.port}' : s.desktopName,
+    }),
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -227,8 +228,11 @@ class _DesktopLinkSectionState extends ConsumerState<DesktopLinkSection> {
                         final ctx = context;
                         await notifier.forgetTarget();
                         if (!ctx.mounted) return;
-                        showXianYuToast(ctx, tr('已清除配对'),
-                            duration: const Duration(seconds: 2));
+                        showXianYuToast(
+                          ctx,
+                          tr('已清除配对'),
+                          duration: const Duration(seconds: 2),
+                        );
                       },
                     ),
                   ],
@@ -261,11 +265,15 @@ class _DesktopLinkSectionState extends ConsumerState<DesktopLinkSection> {
                         title: link.scanResults[i].name,
                         subtitle:
                             '${link.scanResults[i].host}:${link.scanResults[i].port}',
-                        trailing: connected &&
+                        trailing:
+                            connected &&
                                 link.scanResults[i].host == link.host &&
                                 link.scanResults[i].port == link.port
-                            ? Icon(Icons.check_circle_outline,
-                                size: 20, color: scheme.primary)
+                            ? Icon(
+                                Icons.check_circle_outline,
+                                size: 20,
+                                color: scheme.primary,
+                              )
                             : const SizedBox.shrink(),
                         onTap: () => _pairWithCode(
                           link.scanResults[i].host,
@@ -337,12 +345,14 @@ class _DesktopLinkSectionState extends ConsumerState<DesktopLinkSection> {
                         const SizedBox(width: 8),
                         FilledButton.tonalIcon(
                           onPressed: () => notifier.sendCmd('toggle'),
-                          icon: Icon(link.remotePlaying
-                              ? Icons.pause_outlined
-                              : Icons.play_arrow_outlined),
-                          label: Text(link.remotePlaying
-                              ? tr('暂停')
-                              : tr('开始播放')),
+                          icon: Icon(
+                            link.remotePlaying
+                                ? Icons.pause_outlined
+                                : Icons.play_arrow_outlined,
+                          ),
+                          label: Text(
+                            link.remotePlaying ? tr('暂停') : tr('开始播放'),
+                          ),
                         ),
                         const SizedBox(width: 8),
                         IconButton(
@@ -355,8 +365,10 @@ class _DesktopLinkSectionState extends ConsumerState<DesktopLinkSection> {
                     // 进度
                     if (link.remoteDuration > 0)
                       Slider(
-                        value: link.remotePosition
-                            .clamp(0, link.remoteDuration),
+                        value: link.remotePosition.clamp(
+                          0,
+                          link.remoteDuration,
+                        ),
                         max: link.remoteDuration,
                         onChanged: (v) => {},
                         onChangeEnd: (v) =>
@@ -367,8 +379,11 @@ class _DesktopLinkSectionState extends ConsumerState<DesktopLinkSection> {
                       padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
                       child: Row(
                         children: [
-                          Icon(Icons.volume_down_outlined,
-                              size: 20, color: scheme.onSurfaceVariant),
+                          Icon(
+                            Icons.volume_down_outlined,
+                            size: 20,
+                            color: scheme.onSurfaceVariant,
+                          ),
                           Expanded(
                             child: Slider(
                               value: link.remoteVolume.clamp(0.0, 1.0),
@@ -376,8 +391,11 @@ class _DesktopLinkSectionState extends ConsumerState<DesktopLinkSection> {
                                   notifier.sendCmd('volume', {'v': v}),
                             ),
                           ),
-                          Icon(Icons.volume_up_outlined,
-                              size: 20, color: scheme.onSurfaceVariant),
+                          Icon(
+                            Icons.volume_up_outlined,
+                            size: 20,
+                            color: scheme.onSurfaceVariant,
+                          ),
                         ],
                       ),
                     ),
@@ -416,16 +434,16 @@ class _DesktopLinkSectionState extends ConsumerState<DesktopLinkSection> {
                 children: [
                   Text(
                     title,
-                    style: Theme.of(context)
-                        .textTheme
-                        .bodyLarge
-                        ?.copyWith(fontSize: 15),
+                    style: Theme.of(
+                      context,
+                    ).textTheme.bodyLarge?.copyWith(fontSize: 15),
                   ),
                   const SizedBox(height: 2),
                   Text(
                     subtitle,
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: scheme.onSurfaceVariant),
+                      color: scheme.onSurfaceVariant,
+                    ),
                   ),
                 ],
               ),
@@ -434,8 +452,7 @@ class _DesktopLinkSectionState extends ConsumerState<DesktopLinkSection> {
             trailing,
             if (showChevron && onTap != null) ...[
               const SizedBox(width: 4),
-              Icon(Icons.chevron_right,
-                  size: 18, color: scheme.outline),
+              Icon(Icons.chevron_right, size: 18, color: scheme.outline),
             ],
           ],
         ),
@@ -444,13 +461,10 @@ class _DesktopLinkSectionState extends ConsumerState<DesktopLinkSection> {
   }
 
   Widget _divider() => Divider(
-        height: 1,
-        indent: 52,
-        endIndent: 16,
-        thickness: 0.5,
-        color: Theme.of(context)
-            .colorScheme
-            .onSurface
-            .withValues(alpha: 0.08),
-      );
+    height: 1,
+    indent: 52,
+    endIndent: 16,
+    thickness: 0.5,
+    color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.08),
+  );
 }

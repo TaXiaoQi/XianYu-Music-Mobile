@@ -68,7 +68,8 @@ final themedPageWallpaperProvider = Provider<CustomBackground?>((ref) {
   final pageId = ref.watch(pageIdProvider);
   if (pageId == null) return null;
   final wp = ref.watch(
-      themeLibraryProvider.select((s) => s.active?.wallpapers[pageId]));
+    themeLibraryProvider.select((s) => s.active?.wallpapers[pageId]),
+  );
   if (wp == null) return null;
   return pageWallpaperToCustomBackground(wp);
 }, dependencies: [pageIdProvider]);
@@ -77,8 +78,9 @@ final themedPageWallpaperProvider = Provider<CustomBackground?>((ref) {
 final pageWallpaperProvider = Provider<CustomBackground?>((ref) {
   final themed = ref.watch(themedPageWallpaperProvider);
   if (themed != null) return themed;
-  final cb = ref
-      .watch(settingsProvider.select((s) => s.valueOrNull?.customBackground));
+  final cb = ref.watch(
+    settingsProvider.select((s) => s.valueOrNull?.customBackground),
+  );
   return (cb != null && cb.active) ? cb : null;
 }, dependencies: [themedPageWallpaperProvider]);
 
@@ -93,6 +95,9 @@ final pageWallpaperActiveProvider = Provider<bool>((ref) {
 /// 主题壁纸页上落实底白；主题包壁纸通常整包配置，误差仅出现在
 /// 「只配部分页」的包在未配壁纸页 chrome 变半透明，观感仍成立。
 final themeWallpaperAnyProvider = Provider<bool>((ref) {
-  return ref.watch(themeLibraryProvider
-      .select((s) => s.active?.wallpapers.isNotEmpty ?? false));
+  return ref.watch(
+    themeLibraryProvider.select(
+      (s) => s.active?.wallpapers.isNotEmpty ?? false,
+    ),
+  );
 });

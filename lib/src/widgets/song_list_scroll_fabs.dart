@@ -42,24 +42,33 @@ class SongListScrollFabs extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final current = ref.watch(playerProvider.select((s) => s.current));
     final enableScrollToTop = ref.watch(
-        settingsProvider.select((s) => s.valueOrNull?.enableScrollToTopButton ?? true));
+      settingsProvider.select(
+        (s) => s.valueOrNull?.enableScrollToTopButton ?? true,
+      ),
+    );
     final wallpaper = wallpaperGlassActive(ref);
     // 渲显分离只为液态 shader 面服务（兜底磨砂窗口防黑底）：非液态的
     // 实时 blur 面无需等采样就绪，直接上屏
-    final needsReveal = (ref.watch(settingsProvider.select(
-            (s) => s.valueOrNull?.liquidGlass)) ??
-        true) &&
-        !ref.watch(settingsProvider.select(
-            (s) => performancePriority(s.valueOrNull ?? const AppSettings())));
+    final needsReveal =
+        (ref.watch(
+              settingsProvider.select((s) => s.valueOrNull?.liquidGlass),
+            ) ??
+            true) &&
+        !ref.watch(
+          settingsProvider.select(
+            (s) => performancePriority(s.valueOrNull ?? const AppSettings()),
+          ),
+        );
     final currentIndex = current == null || current.path.isEmpty
         ? -1
         : paths.indexWhere((p) => p == current.path);
 
     // 诊断：定位按钮不出现的现场（path 匹配 / 列表规模）。
     AppLog.debug(
-        'locate',
-        'fabs cur=${_tail24(current?.path ?? '')} paths=${paths.length} '
-        'idx=$currentIndex');
+      'locate',
+      'fabs cur=${_tail24(current?.path ?? '')} paths=${paths.length} '
+          'idx=$currentIndex',
+    );
 
     return ListenableBuilder(
       listenable: controller,
@@ -72,9 +81,10 @@ class SongListScrollFabs extends ConsumerWidget {
         final offset = hasClients ? controller.offset : 0.0;
         final hasViewport =
             hasClients && controller.position.hasViewportDimension;
-        final viewportH = hasViewport ? controller.position.viewportDimension : 0.0;
-        final showTop =
-            enableScrollToTop && hasClients && offset > itemExtent;
+        final viewportH = hasViewport
+            ? controller.position.viewportDimension
+            : 0.0;
+        final showTop = enableScrollToTop && hasClients && offset > itemExtent;
         var showLocate = false;
         if (currentIndex >= 0 && hasClients && viewportH > 0) {
           final rowTop = rowTopOf(currentIndex);
@@ -83,23 +93,26 @@ class SongListScrollFabs extends ConsumerWidget {
         }
 
         void onTop() => controller.animateTo(
-              0,
-              duration: const Duration(milliseconds: 320),
-              curve: Curves.easeOutCubic,
-            );
+          0,
+          duration: const Duration(milliseconds: 320),
+          curve: Curves.easeOutCubic,
+        );
 
         void onLocate() {
           AppLog.debug(
-              'locate',
-              'tap cur=${_tail24(current?.path ?? '')} hasClients=$hasClients '
-              'idx=$currentIndex offset=${hasClients ? offset.toStringAsFixed(0) : '-'}');
+            'locate',
+            'tap cur=${_tail24(current?.path ?? '')} hasClients=$hasClients '
+                'idx=$currentIndex offset=${hasClients ? offset.toStringAsFixed(0) : '-'}',
+          );
           if (!hasClients || currentIndex < 0) return;
-          final target = rowTopOf(currentIndex)
-              .clamp(0.0, controller.position.maxScrollExtent);
+          final target = rowTopOf(
+            currentIndex,
+          ).clamp(0.0, controller.position.maxScrollExtent);
           AppLog.debug(
-              'locate',
-              'tap animate target=${target.toStringAsFixed(0)} '
-              'max=${controller.position.maxScrollExtent.toStringAsFixed(0)}');
+            'locate',
+            'tap animate target=${target.toStringAsFixed(0)} '
+                'max=${controller.position.maxScrollExtent.toStringAsFixed(0)}',
+          );
           controller.animateTo(
             target,
             duration: const Duration(milliseconds: 360),
@@ -299,25 +312,34 @@ class _ScrollFabState extends ConsumerState<_ScrollFab> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final iconWidget = Icon(widget.icon, size: 20, color: scheme.onSurfaceVariant);
+    final iconWidget = Icon(
+      widget.icon,
+      size: 20,
+      color: scheme.onSurfaceVariant,
+    );
     final onTap = widget.onTap;
 
     final lowPerf = ref.watch(
-        settingsProvider.select((s) => performancePriority(s.valueOrNull ?? const AppSettings())));
-    final liquid = (ref.watch(settingsProvider.select(
-            (s) => s.valueOrNull?.liquidGlass)) ??
-        true) &&
+      settingsProvider.select(
+        (s) => performancePriority(s.valueOrNull ?? const AppSettings()),
+      ),
+    );
+    final liquid =
+        (ref.watch(
+              settingsProvider.select((s) => s.valueOrNull?.liquidGlass),
+            ) ??
+            true) &&
         !lowPerf;
 
     Widget button(Widget child) => Material(
-          color: Colors.transparent,
-          shape: const CircleBorder(),
-          child: InkWell(
-            onTap: onTap,
-            customBorder: const CircleBorder(),
-            child: child,
-          ),
-        );
+      color: Colors.transparent,
+      shape: const CircleBorder(),
+      child: InkWell(
+        onTap: onTap,
+        customBorder: const CircleBorder(),
+        child: child,
+      ),
+    );
 
     Widget surface;
     if (liquid) {
@@ -336,10 +358,7 @@ class _ScrollFabState extends ConsumerState<_ScrollFab> {
                 width: 40,
                 height: 40,
                 alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: tint,
-                ),
+                decoration: BoxDecoration(shape: BoxShape.circle, color: tint),
                 child: iconWidget,
               ),
             ),
@@ -384,8 +403,8 @@ class _ScrollFabState extends ConsumerState<_ScrollFab> {
                   color: widget.wallpaper
                       ? wallpaperGlassFill(context, ref)
                       : (isDark
-                          ? const Color(0x99000000)
-                          : const Color(0xE6FFFFFF)),
+                            ? const Color(0x99000000)
+                            : const Color(0xE6FFFFFF)),
                   border: Border.all(
                     color: scheme.outlineVariant.withValues(alpha: 0.35),
                   ),
@@ -393,8 +412,9 @@ class _ScrollFabState extends ConsumerState<_ScrollFab> {
                       ? const []
                       : [
                           BoxShadow(
-                            color: Colors.black
-                                .withValues(alpha: isDark ? 0.30 : 0.10),
+                            color: Colors.black.withValues(
+                              alpha: isDark ? 0.30 : 0.10,
+                            ),
                             blurRadius: 10,
                             offset: const Offset(0, 3),
                           ),

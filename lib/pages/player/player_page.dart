@@ -271,9 +271,7 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
     final settings = ref.watch(settingsProvider).valueOrNull;
     // 「歌词界面常亮」开关变化即时生效（歌词页正显示时切换亮/熄）
     ref.listen(
-      settingsProvider.select(
-        (s) => s.valueOrNull?.lyricsKeepScreenOn ?? true,
-      ),
+      settingsProvider.select((s) => s.valueOrNull?.lyricsKeepScreenOn ?? true),
       (_, _) => _applyLyricsKeepAwake(),
     );
     final fontSizeIdx = settings?.lyricFontSize ?? 1;

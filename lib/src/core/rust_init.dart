@@ -15,7 +15,8 @@ final rustInitProvider = FutureProvider<void>((ref) async {
   final sw = Stopwatch()..start();
   AppLog.info('startup', 'Rust 初始化开始');
   try {
-    final knownPlatform = !kIsWeb &&
+    final knownPlatform =
+        !kIsWeb &&
         (Platform.isAndroid ||
             Platform.isWindows ||
             Platform.isIOS ||
@@ -40,9 +41,11 @@ final rustInitProvider = FutureProvider<void>((ref) async {
     await frb.setStreamCacheMaxSizeBytes(
       bytes: BigInt.from(settings.streamCacheSizeMB * 1024 * 1024),
     );
-    AppLog.info('startup',
-        '流缓存初始化: dir=${p.join(dataDir, 'stream_cache')} '
-        'max=${settings.streamCacheSizeMB}MB');
+    AppLog.info(
+      'startup',
+      '流缓存初始化: dir=${p.join(dataDir, 'stream_cache')} '
+          'max=${settings.streamCacheSizeMB}MB',
+    );
   } catch (e) {
     AppLog.warn('startup', '流缓存初始化失败: $e');
   }

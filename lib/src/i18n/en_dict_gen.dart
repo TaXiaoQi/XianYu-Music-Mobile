@@ -1,4 +1,3 @@
-
 const Map<String, String> enDictGen = {
   '6-20 位，支持纯数字、纯字母或组合': '6–20 characters; letters, numbers, or both',
   'API 签名密钥': 'API signing key',
@@ -8,7 +7,8 @@ const Map<String, String> enDictGen = {
   '安装': 'Install',
   '版本': 'Version',
   '绑定邮箱': 'Link email',
-  '绑定邮箱后可用于登录与找回密码，请填写常用且可接收邮件的地址。': 'A linked email can be used to sign in and recover your password.',
+  '绑定邮箱后可用于登录与找回密码，请填写常用且可接收邮件的地址。':
+      'A linked email can be used to sign in and recover your password.',
   '保存': 'Save',
   '保存中…': 'Saving…',
   '保留本地': 'Keep local version',
@@ -233,7 +233,8 @@ const Map<String, String> enDictGen = {
   '下载': 'Downloads',
   '下载音质': 'Download quality',
   '弦予号': 'XianYu ID',
-  '弦予号是登录账号的唯一标识（参考微信号），每月仅可修改一次，请谨慎设置。': 'Your XianYu ID uniquely identifies your account and can only be changed once per month.',
+  '弦予号是登录账号的唯一标识（参考微信号），每月仅可修改一次，请谨慎设置。':
+      'Your XianYu ID uniquely identifies your account and can only be changed once per month.',
   '弦予音乐': 'XianYu Music',
   '弦予音乐用户协议': 'XianYu Music User Agreement',
   '显示翻译': 'Show translation',

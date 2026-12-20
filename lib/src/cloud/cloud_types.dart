@@ -170,25 +170,26 @@ class CloudAccount {
   final DateTime boundAt;
 
   Map<String, dynamic> toJson() => {
-        'provider': provider,
-        'accountId': accountId,
-        'nickname': nickname,
-        'cred': cred,
-        'boundAt': boundAt.millisecondsSinceEpoch,
-      };
+    'provider': provider,
+    'accountId': accountId,
+    'nickname': nickname,
+    'cred': cred,
+    'boundAt': boundAt.millisecondsSinceEpoch,
+  };
 
   static CloudAccount fromJson(Map<String, dynamic> j) => CloudAccount(
-        provider: (j['provider'] ?? '').toString(),
-        accountId: (j['accountId'] ?? '').toString(),
-        nickname: (j['nickname'] ?? '').toString(),
-        cred: (j['cred'] as Map<String, dynamic>?)?.map(
-              (k, v) => MapEntry(k, v.toString()),
-            ) ??
-            const {},
-        boundAt: DateTime.fromMillisecondsSinceEpoch(
-          (j['boundAt'] as num?)?.toInt() ?? 0,
-        ),
-      );
+    provider: (j['provider'] ?? '').toString(),
+    accountId: (j['accountId'] ?? '').toString(),
+    nickname: (j['nickname'] ?? '').toString(),
+    cred:
+        (j['cred'] as Map<String, dynamic>?)?.map(
+          (k, v) => MapEntry(k, v.toString()),
+        ) ??
+        const {},
+    boundAt: DateTime.fromMillisecondsSinceEpoch(
+      (j['boundAt'] as num?)?.toInt() ?? 0,
+    ),
+  );
 }
 
 /// 网盘文件条目。id/path 语义由各盘自定义（供 getDirectLink 复原）。
@@ -216,8 +217,25 @@ class CloudFile {
 
   /// 常见音频扩展名（浏览页识别可播条目用）。
   static const audioExts = {
-    'mp3', 'flac', 'wav', 'm4a', 'aac', 'ogg', 'ape', 'dsf', 'dff',
-    'wma', 'opus', 'aiff', 'aif', 'alac', 'wv', 'tak', 'tta', 'ac3', 'dts',
+    'mp3',
+    'flac',
+    'wav',
+    'm4a',
+    'aac',
+    'ogg',
+    'ape',
+    'dsf',
+    'dff',
+    'wma',
+    'opus',
+    'aiff',
+    'aif',
+    'alac',
+    'wv',
+    'tak',
+    'tta',
+    'ac3',
+    'dts',
   };
 
   bool get isAudio {
@@ -228,24 +246,24 @@ class CloudFile {
   }
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'name': name,
-        'isDir': isDir,
-        'size': size,
-        if (parentId != null) 'parentId': parentId,
-        if (path != null) 'path': path,
-        if (token != null) 'token': token,
-      };
+    'id': id,
+    'name': name,
+    'isDir': isDir,
+    'size': size,
+    if (parentId != null) 'parentId': parentId,
+    if (path != null) 'path': path,
+    if (token != null) 'token': token,
+  };
 
   static CloudFile fromJson(Map<String, dynamic> j) => CloudFile(
-        id: (j['id'] ?? '').toString(),
-        name: (j['name'] ?? '').toString(),
-        isDir: j['isDir'] == true,
-        size: (j['size'] as num?)?.toInt() ?? 0,
-        parentId: j['parentId']?.toString(),
-        path: j['path']?.toString(),
-        token: j['token']?.toString(),
-      );
+    id: (j['id'] ?? '').toString(),
+    name: (j['name'] ?? '').toString(),
+    isDir: j['isDir'] == true,
+    size: (j['size'] as num?)?.toInt() ?? 0,
+    parentId: j['parentId']?.toString(),
+    path: j['path']?.toString(),
+    token: j['token']?.toString(),
+  );
 }
 
 /// 目录列表结果。
@@ -319,8 +337,7 @@ class CloudException implements Exception {
 /// provider 发码并暂存会话，UI 弹窗收码后调 [CloudProvider.submitSmsCode]
 /// 完成绑定。[hint] 为弹窗说明文案（不传用「新设备登录」默认文案）。
 class CloudSmsRequiredException extends CloudException {
-  const CloudSmsRequiredException(this.username, {this.hint})
-      : super('需要短信验证');
+  const CloudSmsRequiredException(this.username, {this.hint}) : super('需要短信验证');
   final String username;
 
   /// 弹窗说明行（部分盘语义不同，如 139 是主动短信登录）。
