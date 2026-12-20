@@ -106,29 +106,33 @@ class DailyRecommendAlgorithm {
     // 本地 fallback：与 Core parse_dsl 语义对齐的原始实现。
     final strategies = (j['strategies'] as List? ?? const [])
         .map((e) => e as Map<String, dynamic>)
-        .map((e) => DailyRecommendStrategy(
-              id: (e['id'] as String?) ?? '',
-              type: (e['type'] as String?) ?? '',
-              weight: (e['weight'] as num?)?.toDouble() ?? 0,
-              queries: (e['queries'] as List? ?? const [])
-                  .map((q) => q.toString().trim())
-                  .where((q) => q.isNotEmpty)
-                  .toList(),
-              reason: (e['reason'] as String?) ?? '',
-            ))
+        .map(
+          (e) => DailyRecommendStrategy(
+            id: (e['id'] as String?) ?? '',
+            type: (e['type'] as String?) ?? '',
+            weight: (e['weight'] as num?)?.toDouble() ?? 0,
+            queries: (e['queries'] as List? ?? const [])
+                .map((q) => q.toString().trim())
+                .where((q) => q.isNotEmpty)
+                .toList(),
+            reason: (e['reason'] as String?) ?? '',
+          ),
+        )
         .where((s) => s.queries.isNotEmpty && s.weight > 0)
         .toList();
     if (strategies.isEmpty) {
-      throw   FormatException(tr('算法数据无效'));
+      throw FormatException(tr('算法数据无效'));
     }
     final exclusions =
         (((j['exclusions'] as Map<String, dynamic>?)?['songs']) as List? ??
                 const [])
             .map((e) => e as Map<String, dynamic>)
-            .map((e) => (
-                  title: (e['title'] as String?) ?? '',
-                  artist: (e['artist'] as String?) ?? '',
-                ))
+            .map(
+              (e) => (
+                title: (e['title'] as String?) ?? '',
+                artist: (e['artist'] as String?) ?? '',
+              ),
+            )
             .toList();
     final profile = j['profile'] as Map<String, dynamic>?;
     final topArtists = (profile?['top_artists'] as List? ?? const [])
@@ -188,7 +192,9 @@ class DailyRecommendItem {
     // Core 优先（music/recommend::recommend_dedup_key，7202283）；桥异常回退 Dart 原实现
     try {
       return recommendDedupKey(title: title, artist: artist);
-    } catch (_) {}
+    } catch (e) {
+      AppLog.debug('app', 'daily_recommend 忽略异常: $e');
+    }
     final normTitle = _normalizeText(title);
     final normArtist = _normalizeText(_firstArtist(artist));
     if (normTitle.isEmpty || normArtist.isEmpty) return null;
@@ -286,7 +292,9 @@ String _normalizeText(String input) {
   // Core 优先（music/match_norm::strong_norm，7202283）；桥异常回退 Dart 原实现
   try {
     return strongNorm(text: input);
-  } catch (_) {}
+  } catch (e) {
+    AppLog.debug('app', 'daily_recommend 忽略异常: $e');
+  }
   var s = input.toLowerCase();
   s = s.replaceAll(RegExp(r'[（(【\[][^）)】\]]*[）)】\]]'), '');
   s = s.replaceAll(RegExp(r"[\s'’`·・~～!！?？.。,，、]"), '');
@@ -297,7 +305,9 @@ String _firstArtist(String artist) {
   // Core 优先（music/match_norm::first_artist）
   try {
     return firstArtist(artist: artist);
-  } catch (_) {}
+  } catch (e) {
+    AppLog.debug('app', 'daily_recommend 忽略异常: $e');
+  }
   final parts = artist.split(RegExp(r'[/、,&]'));
   return parts.isEmpty ? '' : parts.first.trim();
 }
@@ -306,7 +316,9 @@ int _intervalToMs(String interval) {
   // Core 优先（music/recommend::interval_to_ms，7202283）；桥异常回退 Dart 原实现
   try {
     return intervalToMs(interval: interval);
-  } catch (_) {}
+  } catch (e) {
+    AppLog.debug('app', 'daily_recommend 忽略异常: $e');
+  }
   final m = RegExp(r'^(\d+):(\d+)$').firstMatch(interval.trim());
   if (m == null) return 0;
   return (int.parse(m.group(1)!) * 60 + int.parse(m.group(2)!)) * 1000;
@@ -316,7 +328,9 @@ String _localDateKey() {
   // Core 优先（music/recommend::local_date_key）；桥异常回退 Dart 原实现
   try {
     return localDateKey();
-  } catch (_) {}
+  } catch (e) {
+    AppLog.debug('app', 'daily_recommend 忽略异常: $e');
+  }
   final now = DateTime.now();
   return '${now.year.toString().padLeft(4, '0')}-'
       '${now.month.toString().padLeft(2, '0')}-'
@@ -333,10 +347,11 @@ class _PluginSearchTask {
 typedef _Collected = ({DailyRecommendItem item, double score});
 
 Future<List<DailyRecommendItem>> _executeAlgorithm(
-    DailyRecommendAlgorithm algorithm,
-    PluginEngine engine,
-    List<PluginSource> pluginSources,
-    List<Song> localSongs) async {
+  DailyRecommendAlgorithm algorithm,
+  PluginEngine engine,
+  List<PluginSource> pluginSources,
+  List<Song> localSongs,
+) async {
   final exclusionSet = <String>{};
   for (final e in algorithm.exclusions) {
     if (e.title.isEmpty) continue;
@@ -345,7 +360,8 @@ Future<List<DailyRecommendItem>> _executeAlgorithm(
       exclusionSet.add(recommendExclusionKey(title: e.title, artist: e.artist));
     } catch (_) {
       exclusionSet.add(
-          '${_normalizeText(e.title)}|${_normalizeText(_firstArtist(e.artist))}');
+        '${_normalizeText(e.title)}|${_normalizeText(_firstArtist(e.artist))}',
+      );
     }
   }
 
@@ -362,7 +378,8 @@ Future<List<DailyRecommendItem>> _executeAlgorithm(
     }
   }
   final probes = await Future.wait(
-      playable.map((p) => _probePluginAlive(engine, p, probeKeyword)));
+    playable.map((p) => _probePluginAlive(engine, p, probeKeyword)),
+  );
   final alivePlugins = <PluginSource>[
     for (var i = 0; i < playable.length; i++)
       if (probes[i]) playable[i],
@@ -388,17 +405,22 @@ Future<List<DailyRecommendItem>> _executeAlgorithm(
   // Core 优先（music/recommend::shuffle_picked，7202283）：mulberry32(dailySeed)
   // 洗牌；桥异常回退 Dart mulberry32 原实现。
   try {
-    final shuffled = jsonDecode(recommendShufflePicked(
-          itemsJson: jsonEncode([for (final c in candidates) _itemJson(c)]),
-          seed: algorithm.dailySeed,
-          count: _maxCandidates,
-        )!);
+    final shuffled = jsonDecode(
+      recommendShufflePicked(
+        itemsJson: jsonEncode([for (final c in candidates) _itemJson(c)]),
+        seed: algorithm.dailySeed,
+        count: _maxCandidates,
+      )!,
+    );
     if (shuffled is List) {
       return [
-        for (final m in shuffled) _itemFromJson((m as Map).cast<String, dynamic>()),
+        for (final m in shuffled)
+          _itemFromJson((m as Map).cast<String, dynamic>()),
       ];
     }
-  } catch (_) {}
+  } catch (e) {
+    AppLog.debug('app', 'daily_recommend 忽略异常: $e');
+  }
   final rand = _mulberry32(algorithm.dailySeed);
   for (var i = candidates.length - 1; i > 0; i--) {
     final j = (rand() * (i + 1)).floor();
@@ -413,24 +435,24 @@ Future<List<DailyRecommendItem>> _executeAlgorithm(
 
 /// DailyRecommendItem ↔ JSON（与 _DailyCache 候选序列化同构）。
 Map<String, dynamic> _itemJson(DailyRecommendItem c) => {
-      'song': c.song,
-      'reason': c.reason,
-      'strategyId': c.strategyId,
-      'pluginId': c.pluginId,
-      'pluginFormat': c.pluginFormat,
-      if (c.cloud != null) 'cloud': c.cloud,
-      if (c.local != null) 'local': c.local,
-    };
+  'song': c.song,
+  'reason': c.reason,
+  'strategyId': c.strategyId,
+  'pluginId': c.pluginId,
+  'pluginFormat': c.pluginFormat,
+  if (c.cloud != null) 'cloud': c.cloud,
+  if (c.local != null) 'local': c.local,
+};
 
 DailyRecommendItem _itemFromJson(Map<String, dynamic> e) => DailyRecommendItem(
-      song: (e['song'] as Map?)?.cast<String, dynamic>() ?? const {},
-      reason: (e['reason'] as String?) ?? '',
-      strategyId: (e['strategyId'] as String?) ?? '',
-      pluginId: (e['pluginId'] as String?) ?? '',
-      pluginFormat: e['pluginFormat'] as String? ?? 'musicfree',
-      cloud: (e['cloud'] as Map?)?.cast<String, dynamic>(),
-      local: (e['local'] as Map?)?.cast<String, dynamic>(),
-    );
+  song: (e['song'] as Map?)?.cast<String, dynamic>() ?? const {},
+  reason: (e['reason'] as String?) ?? '',
+  strategyId: (e['strategyId'] as String?) ?? '',
+  pluginId: (e['pluginId'] as String?) ?? '',
+  pluginFormat: e['pluginFormat'] as String? ?? 'musicfree',
+  cloud: (e['cloud'] as Map?)?.cast<String, dynamic>(),
+  local: (e['local'] as Map?)?.cast<String, dynamic>(),
+);
 
 Future<void> _searchAll(
   PluginEngine engine,
@@ -443,11 +465,9 @@ Future<void> _searchAll(
   var slot = 0;
   for (final strategy in algorithm.strategies) {
     for (final q in strategy.queries) {
-      tasks.add(_PluginSearchTask(
-        strategy,
-        q,
-        plugins[(slot++) % plugins.length],
-      ));
+      tasks.add(
+        _PluginSearchTask(strategy, q, plugins[(slot++) % plugins.length]),
+      );
     }
   }
 
@@ -460,9 +480,11 @@ Future<void> _searchAll(
         for (var rank = 0; rank < results.length; rank++) {
           final r = results[rank];
           final item = _fromPluginResult(task.plugin, r, task.strategy);
-          if (!_accept(item,
-              durationMs: item.durationMs,
-              exclusionSet: exclusionSet)) {
+          if (!_accept(
+            item,
+            durationMs: item.durationMs,
+            exclusionSet: exclusionSet,
+          )) {
             continue;
           }
           collected.add((
@@ -486,10 +508,17 @@ class _CloudSearchTask {
   final String providerName;
   final Map<String, String> cred;
   final String keyword;
+
   /// 已选文件夹范围；非空时只遍历这些文件夹（不调全盘 searchFiles）。
   final List<String> roots;
-  const _CloudSearchTask(this.providerId, this.accountId, this.providerName,
-      this.cred, this.keyword, {this.roots = const []});
+  const _CloudSearchTask(
+    this.providerId,
+    this.accountId,
+    this.providerName,
+    this.cred,
+    this.keyword, {
+    this.roots = const [],
+  });
 }
 
 /// 网盘候选收集：推荐歌手名作关键词对各支持搜索的绑定盘并发 searchFiles
@@ -513,13 +542,25 @@ Future<void> _collectCloudCandidates(
       if (accounts.isEmpty) continue;
       final acc = accounts.first; // 同盘多账号取首个
       // 已选文件夹范围：非空则只遍历这些文件夹；没选目录默认全部目录
-      final roots =
-          await CloudFolderSelectionStore.instance.pathsFor(p.id, acc.accountId);
+      final roots = await CloudFolderSelectionStore.instance.pathsFor(
+        p.id,
+        acc.accountId,
+      );
       for (final kw in keywords) {
-        tasks.add(_CloudSearchTask(p.id, acc.accountId, p.displayName, acc.cred, kw,
-            roots: roots));
+        tasks.add(
+          _CloudSearchTask(
+            p.id,
+            acc.accountId,
+            p.displayName,
+            acc.cred,
+            kw,
+            roots: roots,
+          ),
+        );
       }
-    } catch (_) {}
+    } catch (e) {
+      AppLog.debug('app', 'daily_recommend 忽略异常: $e');
+    }
   }
   if (tasks.isEmpty) return;
 
@@ -541,13 +582,18 @@ Future<void> _collectCloudCandidates(
           keyword: task.keyword,
         );
         final total = hits.length;
-        for (var rank = 0; rank < total && cloudCount < _maxCloudCandidates; rank++) {
+        for (
+          var rank = 0;
+          rank < total && cloudCount < _maxCloudCandidates;
+          rank++
+        ) {
           final f = hits[rank];
           if (f.isDir || !f.isAudio) continue;
           final nk = _normalizeText(task.keyword);
           final parts = parseCloudFileName(f.name);
           final hitArtist =
-              parts.artist != null && _normalizeText(_firstArtist(parts.artist!)) == nk;
+              parts.artist != null &&
+              _normalizeText(_firstArtist(parts.artist!)) == nk;
           final hitTitle = _normalizeText(parts.title) == nk;
           if (!hitArtist && !hitTitle) continue;
           final item = DailyRecommendItem(
@@ -610,8 +656,10 @@ void _collectLocalCandidates(
     if (normTitle.isEmpty) continue;
     // 与插件候选一致：短于 45s 的曲目不参与
     if (s.duration > 0 && s.duration * 1000 < _minDurationMs) continue;
-    final artistSegs =
-        s.artist.split(RegExp(r'[/、,&]')).map(_normalizeText).toList();
+    final artistSegs = s.artist
+        .split(RegExp(r'[/、,&]'))
+        .map(_normalizeText)
+        .toList();
     if (!artistSegs.any(keywords.contains) && !keywords.contains(normTitle)) {
       continue;
     }
@@ -646,18 +694,24 @@ void _collectLocalCandidates(
 }
 
 Future<List<PluginSearchResult>> _searchPlugin(
-    PluginEngine engine, PluginSource plugin, String keyword) async {
+  PluginEngine engine,
+  PluginSource plugin,
+  String keyword,
+) async {
   if (plugin.format.usesMfSandbox) {
-    return PluginCatalogService(engine, [plugin])
-        .searchMusic(plugin, keyword, limit: _searchLimit);
+    return PluginCatalogService(engine, [
+      plugin,
+    ]).searchMusic(plugin, keyword, limit: _searchLimit);
   }
-  final sourceKeys =
-      plugin.sources.isEmpty ? <String>['default'] : plugin.sources;
+  final sourceKeys = plugin.sources.isEmpty
+      ? <String>['default']
+      : plugin.sources;
   final merged = <PluginSearchResult>[];
   for (final key in sourceKeys) {
     try {
       merged.addAll(
-          await engine.searchInPlugin(plugin, key, keyword, limit: _searchLimit));
+        await engine.searchInPlugin(plugin, key, keyword, limit: _searchLimit),
+      );
     } catch (e) {
       AppLog.debug('home', '插件源搜索失败: $e');
     }
@@ -670,7 +724,10 @@ const Duration _aliveProbeTimeout = Duration(seconds: 4);
 final Map<String, ({bool alive, DateTime at})> _aliveProbes = {};
 
 Future<bool> _probePluginAlive(
-    PluginEngine engine, PluginSource p, String keyword) async {
+  PluginEngine engine,
+  PluginSource p,
+  String keyword,
+) async {
   final cached = _aliveProbes[p.id];
   if (cached != null && DateTime.now().difference(cached.at) < _aliveProbeTtl) {
     return cached.alive;
@@ -678,8 +735,11 @@ Future<bool> _probePluginAlive(
   bool alive = false;
   try {
     if (!await engine.canPlayMusic(p)) throw StateError('not playable');
-    final hits = await _probeSearchOne(engine, p, keyword)
-        .timeout(_aliveProbeTimeout);
+    final hits = await _probeSearchOne(
+      engine,
+      p,
+      keyword,
+    ).timeout(_aliveProbeTimeout);
     if (hits.isEmpty) {
       alive = true;
     } else if (p.format == PluginFormat.lx) {
@@ -710,7 +770,10 @@ Future<bool> _probePluginAlive(
 }
 
 Future<List<PluginSearchResult>> _probeSearchOne(
-    PluginEngine engine, PluginSource p, String keyword) async {
+  PluginEngine engine,
+  PluginSource p,
+  String keyword,
+) async {
   if (p.format.usesMfSandbox) {
     return PluginCatalogService(engine, [p]).searchMusic(p, keyword, limit: 1);
   }
@@ -726,7 +789,10 @@ Future<List<PluginSearchResult>> _probeSearchOne(
 }
 
 DailyRecommendItem _fromPluginResult(
-    PluginSource plugin, PluginSearchResult r, DailyRecommendStrategy strategy) {
+  PluginSource plugin,
+  PluginSearchResult r,
+  DailyRecommendStrategy strategy,
+) {
   return DailyRecommendItem(
     song: r.toJson(),
     reason: strategy.reason,
@@ -736,8 +802,11 @@ DailyRecommendItem _fromPluginResult(
   );
 }
 
-bool _accept(DailyRecommendItem item,
-    {required int durationMs, required Set<String> exclusionSet}) {
+bool _accept(
+  DailyRecommendItem item, {
+  required int durationMs,
+  required Set<String> exclusionSet,
+}) {
   if (item.title.isEmpty || item.artist.isEmpty) return false;
   if (durationMs > 0 && durationMs < _minDurationMs) return false;
   final key = item.dedupKey;
@@ -746,22 +815,30 @@ bool _accept(DailyRecommendItem item,
   return true;
 }
 
-List<DailyRecommendItem> _pickBatch(List<DailyRecommendItem> candidates,
-    DailyRecommendAlgorithm algorithm, int batch) {
+List<DailyRecommendItem> _pickBatch(
+  List<DailyRecommendItem> candidates,
+  DailyRecommendAlgorithm algorithm,
+  int batch,
+) {
   // Core 优先（music/recommend::pick_batch_seed + shuffle_picked，7202283）；
   // 桥异常回退 Dart mulberry32 原实现。
   try {
-    final shuffled = jsonDecode(recommendShufflePicked(
-          itemsJson: jsonEncode([for (final c in candidates) _itemJson(c)]),
-          seed: pickBatchSeed(dailySeed: algorithm.dailySeed, batch: batch),
-          count: algorithm.targetCount,
-        )!);
+    final shuffled = jsonDecode(
+      recommendShufflePicked(
+        itemsJson: jsonEncode([for (final c in candidates) _itemJson(c)]),
+        seed: pickBatchSeed(dailySeed: algorithm.dailySeed, batch: batch),
+        count: algorithm.targetCount,
+      )!,
+    );
     if (shuffled is List) {
       return [
-        for (final m in shuffled) _itemFromJson((m as Map).cast<String, dynamic>()),
+        for (final m in shuffled)
+          _itemFromJson((m as Map).cast<String, dynamic>()),
       ];
     }
-  } catch (_) {}
+  } catch (e) {
+    AppLog.debug('app', 'daily_recommend 忽略异常: $e');
+  }
   final seed = algorithm.dailySeed + batch * 7919;
   final rand = _mulberry32(seed);
   final pool = List<DailyRecommendItem>.from(candidates);
@@ -771,7 +848,10 @@ List<DailyRecommendItem> _pickBatch(List<DailyRecommendItem> candidates,
     pool[i] = pool[j];
     pool[j] = tmp;
   }
-  return pool.sublist(0, math.min(math.max(1, algorithm.targetCount), pool.length));
+  return pool.sublist(
+    0,
+    math.min(math.max(1, algorithm.targetCount), pool.length),
+  );
 }
 
 class _DailyCache {
@@ -789,23 +869,23 @@ class _DailyCache {
   });
 
   Map<String, dynamic> toJson() => {
-        'ciyuanxiId': ciyuanxiId,
-        'date': date,
-        'batch': batch,
-        'algorithm': algorithm.raw,
-        'candidates': [
-          for (final c in candidates)
-            {
-              'song': c.song,
-              'reason': c.reason,
-              'strategyId': c.strategyId,
-              'pluginId': c.pluginId,
-              'pluginFormat': c.pluginFormat,
-              if (c.cloud != null) 'cloud': c.cloud,
-              if (c.local != null) 'local': c.local,
-            },
-        ],
-      };
+    'ciyuanxiId': ciyuanxiId,
+    'date': date,
+    'batch': batch,
+    'algorithm': algorithm.raw,
+    'candidates': [
+      for (final c in candidates)
+        {
+          'song': c.song,
+          'reason': c.reason,
+          'strategyId': c.strategyId,
+          'pluginId': c.pluginId,
+          'pluginFormat': c.pluginFormat,
+          if (c.cloud != null) 'cloud': c.cloud,
+          if (c.local != null) 'local': c.local,
+        },
+    ],
+  };
 
   static _DailyCache? fromJson(Map<String, dynamic> j) {
     final algoRaw = j['algorithm'];
@@ -818,18 +898,22 @@ class _DailyCache {
     }
     final candidates = (j['candidates'] as List? ?? const [])
         .map((e) => e as Map<String, dynamic>)
-        .map((e) => DailyRecommendItem(
-              song: (e['song'] as Map?)?.cast<String, dynamic>() ?? const {},
-              reason: (e['reason'] as String?) ?? '',
-              strategyId: (e['strategyId'] as String?) ?? '',
-              pluginId: (e['pluginId'] as String?) ?? '',
-              pluginFormat: e['pluginFormat'] as String? ?? 'musicfree',
-              cloud: (e['cloud'] as Map?)?.cast<String, dynamic>(),
-              local: (e['local'] as Map?)?.cast<String, dynamic>(),
-            ))
-        .where((c) =>
-            c.song.isNotEmpty &&
-            (c.pluginId.isNotEmpty || c.cloud != null || c.local != null))
+        .map(
+          (e) => DailyRecommendItem(
+            song: (e['song'] as Map?)?.cast<String, dynamic>() ?? const {},
+            reason: (e['reason'] as String?) ?? '',
+            strategyId: (e['strategyId'] as String?) ?? '',
+            pluginId: (e['pluginId'] as String?) ?? '',
+            pluginFormat: e['pluginFormat'] as String? ?? 'musicfree',
+            cloud: (e['cloud'] as Map?)?.cast<String, dynamic>(),
+            local: (e['local'] as Map?)?.cast<String, dynamic>(),
+          ),
+        )
+        .where(
+          (c) =>
+              c.song.isNotEmpty &&
+              (c.pluginId.isNotEmpty || c.cloud != null || c.local != null),
+        )
         .toList();
     if (candidates.isEmpty) return null;
     return _DailyCache(
@@ -872,7 +956,9 @@ Future<void> clearDailyRecommendCache() async {
 }
 
 String? _wySongId(Map<String, dynamic> song) {
-  final id = (song['songmid'] ?? song['songId'] ?? song['id'] ?? '').toString().trim();
+  final id = (song['songmid'] ?? song['songId'] ?? song['id'] ?? '')
+      .toString()
+      .trim();
   if (RegExp(r'^\d+$').hasMatch(id) && id != '0') return id;
   return null;
 }
@@ -903,7 +989,8 @@ Future<Map<String, _WyTrackPatch>> _fetchWyTrackMeta(List<String> ids) async {
       Uri.parse('https://music.163.com/weapi/v3/song/detail'),
       headers: {
         'Content-Type': 'application/x-www-form-urlencoded',
-        'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 '
+        'User-Agent':
+            'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 '
             '(KHTML, like Gecko) Chrome/60.0.3112.90 Safari/537.36',
         'Origin': 'https://music.163.com',
         'Referer': 'https://music.163.com/',
@@ -920,10 +1007,14 @@ Future<Map<String, _WyTrackPatch>> _fetchWyTrackMeta(List<String> ids) async {
       if (s is! Map) continue;
       final id = (s['id'] ?? '').toString();
       if (!RegExp(r'^\d+$').hasMatch(id)) continue;
-      final al = s['al'] is Map ? (s['al'] as Map).cast<String, dynamic>() : null;
-      final album =
-          s['album'] is Map ? (s['album'] as Map).cast<String, dynamic>() : null;
-      final img = (al?['picUrl'] as String?) ?? (album?['picUrl'] as String?) ?? '';
+      final al = s['al'] is Map
+          ? (s['al'] as Map).cast<String, dynamic>()
+          : null;
+      final album = s['album'] is Map
+          ? (s['album'] as Map).cast<String, dynamic>()
+          : null;
+      final img =
+          (al?['picUrl'] as String?) ?? (album?['picUrl'] as String?) ?? '';
       if (img.isEmpty) continue;
       final dtRaw = s['dt'] ?? s['duration'];
       final dur = dtRaw is num && dtRaw > 0 ? dtRaw.toInt() : 0;
@@ -937,7 +1028,8 @@ Future<Map<String, _WyTrackPatch>> _fetchWyTrackMeta(List<String> ids) async {
 
 final dailyRecommendProvider =
     AsyncNotifierProvider<DailyRecommendNotifier, DailyRecommendState>(
-        DailyRecommendNotifier.new);
+      DailyRecommendNotifier.new,
+    );
 
 class DailyRecommendNotifier extends AsyncNotifier<DailyRecommendState> {
   @override
@@ -957,7 +1049,11 @@ class DailyRecommendNotifier extends AsyncNotifier<DailyRecommendState> {
     if (cached != null &&
         cached.ciyuanxiId == ciyuanxiId &&
         cached.date == today) {
-      final items = _pickBatch(cached.candidates, cached.algorithm, cached.batch);
+      final items = _pickBatch(
+        cached.candidates,
+        cached.algorithm,
+        cached.batch,
+      );
       unawaited(_backfillWyCovers(items));
       return DailyRecommendState(
         items: items,
@@ -972,36 +1068,41 @@ class DailyRecommendNotifier extends AsyncNotifier<DailyRecommendState> {
       try {
         await ref.read(libraryProvider.notifier).load();
         localSongs = ref.read(libraryProvider).songs;
-      } catch (_) {}
+      } catch (e) {
+        AppLog.debug('app', 'daily_recommend 忽略异常: $e');
+      }
     }
 
     // 登录即生成：插件/网盘/本地任一来源都能出候选（全部缺失时候选为空，
     // 由页面空态提示补充来源），不再把插件作为前置门槛
     final pluginSources = ref.watch(pluginManagerProvider).sources;
 
-    final data = await ref
-        .read(authProvider.notifier)
-        .requestAction('get_daily_recommend', {'ciyuanxi_id': ciyuanxiId});
+    final data = await ref.read(authProvider.notifier).requestAction(
+      'get_daily_recommend',
+      {'ciyuanxi_id': ciyuanxiId},
+    );
     final algorithm = DailyRecommendAlgorithm.fromJson(data);
     final engine = await ref.read(pluginEngineProvider.future);
-    final candidates =
-        await _executeAlgorithm(algorithm, engine, pluginSources, localSongs);
+    final candidates = await _executeAlgorithm(
+      algorithm,
+      engine,
+      pluginSources,
+      localSongs,
+    );
     if (candidates.isNotEmpty) {
-      await _saveCache(_DailyCache(
-        ciyuanxiId: ciyuanxiId,
-        date: today,
-        batch: 0,
-        algorithm: algorithm,
-        candidates: candidates,
-      ));
+      await _saveCache(
+        _DailyCache(
+          ciyuanxiId: ciyuanxiId,
+          date: today,
+          batch: 0,
+          algorithm: algorithm,
+          candidates: candidates,
+        ),
+      );
     }
     final items = _pickBatch(candidates, algorithm, 0);
     unawaited(_backfillWyCovers(items));
-    return DailyRecommendState(
-      items: items,
-      algorithm: algorithm,
-      batch: 0,
-    );
+    return DailyRecommendState(items: items, algorithm: algorithm, batch: 0);
   }
 
   Future<void> _backfillWyCovers(List<DailyRecommendItem> items) async {
@@ -1056,12 +1157,14 @@ class DailyRecommendNotifier extends AsyncNotifier<DailyRecommendState> {
       if (!changed || state is! AsyncData) return;
       final cur = state.valueOrNull;
       if (cur == null) return;
-      state = AsyncData(DailyRecommendState(
-        items: cur.items,
-        algorithm: cur.algorithm,
-        batch: cur.batch,
-        loggedIn: cur.loggedIn,
-      ));
+      state = AsyncData(
+        DailyRecommendState(
+          items: cur.items,
+          algorithm: cur.algorithm,
+          batch: cur.batch,
+          loggedIn: cur.loggedIn,
+        ),
+      );
     } catch (e) {
       AppLog.debug('home', '回填网易云封面失败: $e');
     }
@@ -1072,24 +1175,30 @@ class DailyRecommendNotifier extends AsyncNotifier<DailyRecommendState> {
     if (ciyuanxiId.isEmpty) return;
     final today = _localDateKey();
     final cached = await _loadCache();
-    if (cached == null || cached.ciyuanxiId != ciyuanxiId || cached.date != today) {
+    if (cached == null ||
+        cached.ciyuanxiId != ciyuanxiId ||
+        cached.date != today) {
       state = const AsyncLoading();
       state = await AsyncValue.guard(build);
       return;
     }
     final nextBatch = cached.batch + 1;
-    await _saveCache(_DailyCache(
-      ciyuanxiId: ciyuanxiId,
-      date: today,
-      batch: nextBatch,
-      algorithm: cached.algorithm,
-      candidates: cached.candidates,
-    ));
-    state = AsyncData(DailyRecommendState(
-      items: _pickBatch(cached.candidates, cached.algorithm, nextBatch),
-      algorithm: cached.algorithm,
-      batch: nextBatch,
-    ));
+    await _saveCache(
+      _DailyCache(
+        ciyuanxiId: ciyuanxiId,
+        date: today,
+        batch: nextBatch,
+        algorithm: cached.algorithm,
+        candidates: cached.candidates,
+      ),
+    );
+    state = AsyncData(
+      DailyRecommendState(
+        items: _pickBatch(cached.candidates, cached.algorithm, nextBatch),
+        algorithm: cached.algorithm,
+        batch: nextBatch,
+      ),
+    );
   }
 
   Future<void> play(int index) async {
@@ -1097,11 +1206,8 @@ class DailyRecommendNotifier extends AsyncNotifier<DailyRecommendState> {
     if (st == null || index < 0 || index >= st.items.length) return;
     final quality =
         ref.read(settingsProvider).valueOrNull?.onlineDefaultQuality ?? '320k';
-    final queue =
-        st.items.map((it) => it.toQueueItem(quality)).toList();
-    await ref
-        .read(playerProvider.notifier)
-        .playQueue(queue, startIndex: index);
+    final queue = st.items.map((it) => it.toQueueItem(quality)).toList();
+    await ref.read(playerProvider.notifier).playQueue(queue, startIndex: index);
   }
 }
 

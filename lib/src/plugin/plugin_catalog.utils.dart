@@ -32,13 +32,29 @@ bool? extractMfIsEnd(dynamic result) {
 
 List<Map<String, dynamic>> extractMfResultList(dynamic result) {
   if (result is List) {
-    return result.whereType<Map>().map((e) => e.cast<String, dynamic>()).toList();
+    return result
+        .whereType<Map>()
+        .map((e) => e.cast<String, dynamic>())
+        .toList();
   }
   if (result is! Map) return const [];
   const fields = [
-    'musicList', 'musiclist', 'songList', 'songlist', 'song_list',
-    'songs', 'tracks', 'dataList', 'list', 'items', 'data', 'resData',
-    'sheetList', 'sheetlist', 'playlists', 'playlist',
+    'musicList',
+    'musiclist',
+    'songList',
+    'songlist',
+    'song_list',
+    'songs',
+    'tracks',
+    'dataList',
+    'list',
+    'items',
+    'data',
+    'resData',
+    'sheetList',
+    'sheetlist',
+    'playlists',
+    'playlist',
   ];
   for (final f in fields) {
     final v = result[f];
@@ -109,11 +125,15 @@ String _encryptNeteasePicId(String id) {
   // 桥异常回退 Dart 原实现。
   try {
     return rust.encryptNeteasePicId(picId: id);
-  } catch (_) {}
+  } catch (e) {
+    AppLog.debug('app', 'plugin_catalog.utils 忽略异常: $e');
+  }
   const magic = '3go8&\$8*3*3h0k(2)2';
   final m = magic.codeUnits;
   final xored = List<int>.generate(
-      id.length, (i) => id.codeUnitAt(i) ^ m[i % m.length]);
+    id.length,
+    (i) => id.codeUnitAt(i) ^ m[i % m.length],
+  );
   final digest = md5.convert(xored);
   return base64.encode(digest.bytes).replaceAll('/', '_').replaceAll('+', '-');
 }
@@ -135,8 +155,12 @@ String? _neteaseCoverUrl(Map<String, dynamic> node) {
   final album = node['album'] is Map ? node['album'] as Map : null;
   final candidates = <dynamic>[
     if (al != null) ...[al['picId_str'], al['pic_str'], al['picId'], al['pic']],
-    if (album != null)
-      ...[album['picId_str'], album['pic_str'], album['picId'], album['pic']],
+    if (album != null) ...[
+      album['picId_str'],
+      album['pic_str'],
+      album['picId'],
+      album['pic'],
+    ],
     node['picId_str'],
     node['pic_str'],
     node['picId'],
@@ -155,7 +179,9 @@ String _normalizeKuwoCoverUrl(String url) {
   try {
     final out = rust.normalizeKuwoCoverUrl(url: url);
     if (out != null && out.isNotEmpty) return out;
-  } catch (_) {}
+  } catch (e) {
+    AppLog.debug('app', 'plugin_catalog.utils 忽略异常: $e');
+  }
   var out = url.trim().replaceFirst(RegExp(r'^http://'), 'https://');
   if (RegExp(r'^https://zimg\.kuwo\.cn/', caseSensitive: false).hasMatch(out)) {
     return out;
@@ -174,7 +200,9 @@ String? _buildKuwoShortCover(dynamic shortPath) {
   if (short.isEmpty || !short.contains('/')) return null;
   try {
     return rust.buildKuwoAlbumCoverUrl(webAlbumpicShort: short, size: 500);
-  } catch (_) {}
+  } catch (e) {
+    AppLog.debug('app', 'plugin_catalog.utils 忽略异常: $e');
+  }
   short = short.replaceFirstMapped(RegExp(r'^\d+/'), (m) => '500/');
   return 'https://img3.kuwo.cn/star/albumcover/$short';
 }
@@ -186,15 +214,26 @@ bool _looksLikeCoverUrl(dynamic v) {
 }
 
 String? _extractCoverFromNode(Map<String, dynamic> node) {
-  final raw = (node['rawData'] is Map
+  final raw =
+      (node['rawData'] is Map
           ? node['rawData'] as Map
           : node['raw'] is Map
-              ? node['raw'] as Map
-              : null) ??
+          ? node['raw'] as Map
+          : null) ??
       node;
   final direct = [
-    'artwork', 'cover', 'coverImg', 'coverUrl', 'cover_url', 'pic',
-    'picurl', 'img', 'imgurl', 'imgUrl', 'albumPic', 'picture',
+    'artwork',
+    'cover',
+    'coverImg',
+    'coverUrl',
+    'cover_url',
+    'pic',
+    'picurl',
+    'img',
+    'imgurl',
+    'imgUrl',
+    'albumPic',
+    'picture',
   ];
   for (final k in direct) {
     final v = node[k];
@@ -203,8 +242,11 @@ String? _extractCoverFromNode(Map<String, dynamic> node) {
     if (_looksLikeCoverUrl(rv)) return rv;
   }
   const kwShortKeys = [
-    'web_albumpic_short', 'web_album_pic', 'album_pic',
-    'albumpic_short', 'albumpic',
+    'web_albumpic_short',
+    'web_album_pic',
+    'album_pic',
+    'albumpic_short',
+    'albumpic',
   ];
   for (final k in kwShortKeys) {
     final built = _buildKuwoShortCover(node[k]) ?? _buildKuwoShortCover(raw[k]);
@@ -266,8 +308,18 @@ String? resolveSongCoverUrl(Map<String, dynamic> item) => _extractCover(item);
 
 String? _extractAvatar(Map<String, dynamic> item) {
   const candidates = [
-    'avatarUrl', 'avatar', 'avatar_url', 'picUrl', 'pic_url', 'pic',
-    'img1v1Url', 'headUrl', 'face', 'artistPic', 'coverUrl', 'img',
+    'avatarUrl',
+    'avatar',
+    'avatar_url',
+    'picUrl',
+    'pic_url',
+    'pic',
+    'img1v1Url',
+    'headUrl',
+    'face',
+    'artistPic',
+    'coverUrl',
+    'img',
   ];
   for (final k in candidates) {
     final v = item[k];
@@ -278,8 +330,15 @@ String? _extractAvatar(Map<String, dynamic> item) {
 
 String _extractDescription(Map<String, dynamic> raw) {
   const candidates = [
-    'artistDesc', 'artistIntro', 'briefDesc', 'intro', 'desc',
-    'description', 'profile', 'bio', 'biography',
+    'artistDesc',
+    'artistIntro',
+    'briefDesc',
+    'intro',
+    'desc',
+    'description',
+    'profile',
+    'bio',
+    'biography',
   ];
   for (final k in candidates) {
     final v = raw[k];
@@ -317,8 +376,16 @@ int _parseDurationValue(dynamic v) {
 
 int extractMfDurationMs(Map<String, dynamic> item) {
   const keys = [
-    'duration', 'durationMs', 'interval', 'dt', 'time', 'length', 'dur',
-    'len', 'timelength', 'songTime',
+    'duration',
+    'durationMs',
+    'interval',
+    'dt',
+    'time',
+    'length',
+    'dur',
+    'len',
+    'timelength',
+    'songTime',
   ];
   for (final k in keys) {
     final ms = _parseDurationValue(item[k]);
@@ -337,12 +404,14 @@ int extractMfDurationMs(Map<String, dynamic> item) {
 }
 
 PluginSearchResult mfItemToSearchResult(
-    Map<String, dynamic> item, PluginSource source) {
+  Map<String, dynamic> item,
+  PluginSource source,
+) {
   final id = (item['id'] ?? item['songId'] ?? item['musicId'] ?? '').toString();
   final durationMs = extractMfDurationMs(item);
   final interval = durationMs > 0
       ? '${(durationMs ~/ 60000).toString().padLeft(2, '0')}:'
-          '${((durationMs ~/ 1000) % 60).toString().padLeft(2, '0')}'
+            '${((durationMs ~/ 1000) % 60).toString().padLeft(2, '0')}'
       : '';
   return PluginSearchResult(
     name: _stripHtml(item['title'] ?? item['name'] ?? item['songname'] ?? ''),
@@ -350,7 +419,9 @@ PluginSearchResult mfItemToSearchResult(
     albumName: _extractAlbumText(item),
     albumId: _extractAlbumId(item),
     songmid: id,
-    source: item['platform'] is String ? item['platform'] as String : source.name,
+    source: item['platform'] is String
+        ? item['platform'] as String
+        : source.name,
     interval: interval,
     img: _extractCover(item),
     songId: item['id'],
@@ -391,13 +462,13 @@ String? lxPlatformCodeOf(PluginSource source) {
 /// LX 内部平台显示名（榜单页与搜索页共用）。
 /// tr() 每次调用求值，支持运行时切换语言。
 Map<String, String> lxPlatformDisplayNames() => <String, String>{
-      'kw': tr('小蜗音乐'),
-      'kg': tr('小枸音乐'),
-      'tx': tr('小秋音乐'),
-      'wy': tr('小芸音乐'),
-      'mg': tr('小蜜音乐'),
-      'qs': tr('汽水音乐'),
-    };
+  'kw': tr('小蜗音乐'),
+  'kg': tr('小枸音乐'),
+  'tx': tr('小秋音乐'),
+  'wy': tr('小芸音乐'),
+  'mg': tr('小蜜音乐'),
+  'qs': tr('汽水音乐'),
+};
 
 String lxPlatformDisplayName(String key) =>
     lxPlatformDisplayNames()[key] ?? key;
@@ -415,29 +486,35 @@ String? _decodeLxCoverResult(String raw) {
 }
 
 Future<String?> fetchLxCoverForSong(
-    PluginSource source, PluginSearchResult r) async {
+  PluginSource source,
+  PluginSearchResult r,
+) async {
   var platform = r.source.trim().toLowerCase();
   if (!const {'kw', 'kg', 'tx', 'wy', 'mg'}.contains(platform)) {
     platform = lxPlatformCodeOf(source) ?? '';
   }
   if (platform.isEmpty || r.songmid.isEmpty) return null;
-  final rid =
-      r.songmid.replaceFirst(RegExp(r'^MUSIC_', caseSensitive: false), '');
+  final rid = r.songmid.replaceFirst(
+    RegExp(r'^MUSIC_', caseSensitive: false),
+    '',
+  );
   if (rid.isEmpty) return null;
   try {
-    final raw = await rust.getLxCover(songInfoJson: jsonEncode({
-      'songmid': rid,
-      'source': platform,
-      'name': r.name,
-      'singer': r.singer,
-      'albumName': r.albumName,
-      'albumId': r.albumId,
-      'albumMid': r.albumMid,
-      'hash': r.hash,
-      'strMediaMid': r.strMediaMid,
-      'songId': r.songId,
-      '_types': r.lxTypes,
-    }));
+    final raw = await rust.getLxCover(
+      songInfoJson: jsonEncode({
+        'songmid': rid,
+        'source': platform,
+        'name': r.name,
+        'singer': r.singer,
+        'albumName': r.albumName,
+        'albumId': r.albumId,
+        'albumMid': r.albumMid,
+        'hash': r.hash,
+        'strMediaMid': r.strMediaMid,
+        'songId': r.songId,
+        '_types': r.lxTypes,
+      }),
+    );
     final cover = _decodeLxCoverResult(raw);
     if (cover == null || cover.isEmpty) return null;
     var out = cover;

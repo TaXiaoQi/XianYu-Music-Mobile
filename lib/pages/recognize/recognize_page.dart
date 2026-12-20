@@ -48,10 +48,10 @@ class _RecognizePageState extends ConsumerState<RecognizePage>
   String? _error;
 
   AnimationController? _pulseC;
-  AnimationController get _pulse =>
-      _pulseC ??=
-      AnimationController(vsync: this, duration: const Duration(milliseconds: 1200))
-        ..repeat(reverse: true);
+  AnimationController get _pulse => _pulseC ??= AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1200),
+  )..repeat(reverse: true);
 
   // CurvedAnimation 只建一次：_MicView 在 active 切换时可能反复重建，
   // 每次 build 都新建会向 pulse 控制器累积监听器
@@ -163,14 +163,20 @@ class _RecognizePageState extends ConsumerState<RecognizePage>
     if (local != null) {
       await ref.read(libraryProvider.notifier).playList([local], 0);
       if (mounted) {
-        showXianYuToast(context, tr('已匹配本地歌曲'),
-            duration: const Duration(seconds: 1));
+        showXianYuToast(
+          context,
+          tr('已匹配本地歌曲'),
+          duration: const Duration(seconds: 1),
+        );
       }
       return;
     }
     if (mounted) {
-      showXianYuToast(context, tr('正在搜索可播放音源…'),
-          duration: const Duration(seconds: 2));
+      showXianYuToast(
+        context,
+        tr('正在搜索可播放音源…'),
+        duration: const Duration(seconds: 2),
+      );
     }
     final online = await _findOnlineMatch(m);
     QueueItem? toPlay = online;
@@ -198,8 +204,11 @@ class _RecognizePageState extends ConsumerState<RecognizePage>
       return;
     }
     if (mounted) {
-      showXianYuToast(context, tr('正在解析播放链接…'),
-          duration: const Duration(seconds: 1));
+      showXianYuToast(
+        context,
+        tr('正在解析播放链接…'),
+        duration: const Duration(seconds: 1),
+      );
     }
   }
 
@@ -207,17 +216,22 @@ class _RecognizePageState extends ConsumerState<RecognizePage>
     // Core 优先（music/match_norm::loose_norm，7202283）；桥异常回退 Dart 原实现
     try {
       return looseNorm(text: s);
-    } catch (_) {}
-    return s
-        .toLowerCase()
-        .replaceAll(RegExp(r'[\s\-_（）()【】\[\].、，,·/\\+&]'), '');
+    } catch (e) {
+      AppLog.debug('app', 'recognize_page 忽略异常: $e');
+    }
+    return s.toLowerCase().replaceAll(
+      RegExp(r'[\s\-_（）()【】\[\].、，,·/\\+&]'),
+      '',
+    );
   }
 
   static bool _titleMatches(String a, String b) {
     // Core 优先（music/match_norm::loose_contains：归一后为空 → false、双方 ≥3 字互含）
     try {
       return looseContains(a: a, b: b);
-    } catch (_) {}
+    } catch (e) {
+      AppLog.debug('app', 'recognize_page 忽略异常: $e');
+    }
     final na = _normTitle(a);
     final nb = _normTitle(b);
     if (na.isEmpty || nb.isEmpty) return false;
@@ -240,7 +254,10 @@ class _RecognizePageState extends ConsumerState<RecognizePage>
     try {
       final dbPath = await ref.read(dbPathProvider.future);
       final json = await searchLibrarySongs(
-          dbPath: dbPath, query: m.name, limit: BigInt.from(50));
+        dbPath: dbPath,
+        query: m.name,
+        limit: BigInt.from(50),
+      );
       final list = (jsonDecode(json) as List)
           .map((e) => Song.fromJson(e as Map<String, dynamic>))
           .toList();
@@ -290,26 +307,36 @@ class _RecognizePageState extends ConsumerState<RecognizePage>
         try {
           if (isMusicFree) {
             final r = await pluginGetMediaUrl(
-              engine, plugin, musicInfo, preferred: q, fallback: 'pause',
+              engine,
+              plugin,
+              musicInfo,
+              preferred: q,
+              fallback: 'pause',
             ).timeout(const Duration(seconds: 4));
             if (r != null) {
               return _toQueueItem(m).copyWithOnlineSource(
-                onlineSongJson: jsonEncode(songJson), source: 'kg',
+                onlineSongJson: jsonEncode(songJson),
+                source: 'kg',
               );
             }
           } else {
-            final r = await engine.getMusicUrl(
-              plugin, 'kg', musicInfo, q,
-            ).timeout(const Duration(seconds: 4));
+            final r = await engine
+                .getMusicUrl(plugin, 'kg', musicInfo, q)
+                .timeout(const Duration(seconds: 4));
             if (r != null && r['url'] != null) {
               return _toQueueItem(m).copyWithOnlineSource(
-                onlineSongJson: jsonEncode(songJson), source: 'kg',
+                onlineSongJson: jsonEncode(songJson),
+                source: 'kg',
               );
             }
           }
-        } catch (e) { AppLog.debug('recognize', 'kg 取链失败: $e'); }
+        } catch (e) {
+          AppLog.debug('recognize', 'kg 取链失败: $e');
+        }
       }
-    } catch (e) { AppLog.warn('recognize', 'kg 兜底匹配失败: $e'); }
+    } catch (e) {
+      AppLog.warn('recognize', 'kg 兜底匹配失败: $e');
+    }
     return null;
   }
 
@@ -346,9 +373,7 @@ class _RecognizePageState extends ConsumerState<RecognizePage>
           }
         }
         for (final hit in matches.take(3)) {
-          final item = await _buildPlayableItem(
-            engine, plugin, src.id, hit,
-          );
+          final item = await _buildPlayableItem(engine, plugin, src.id, hit);
           if (item != null) return item;
         }
       } catch (e) {
@@ -377,15 +402,19 @@ class _RecognizePageState extends ConsumerState<RecognizePage>
       try {
         if (isMusicFree) {
           final r = await pluginGetMediaUrl(
-            engine, plugin, raw, preferred: q, fallback: 'pause',
+            engine,
+            plugin,
+            raw,
+            preferred: q,
+            fallback: 'pause',
           ).timeout(const Duration(seconds: 4));
           if (r != null) {
             return _queueItemFromTrack(track, songJson, sourceKey);
           }
         } else {
-          final r = await engine.getMusicUrl(
-            plugin, sourceKey, raw, q,
-          ).timeout(const Duration(seconds: 4));
+          final r = await engine
+              .getMusicUrl(plugin, sourceKey, raw, q)
+              .timeout(const Duration(seconds: 4));
           if (r != null && r['url'] != null) {
             return _queueItemFromTrack(track, songJson, sourceKey);
           }
@@ -402,16 +431,16 @@ class _RecognizePageState extends ConsumerState<RecognizePage>
     Map<String, dynamic> songJson,
     String sourceKey,
   ) => QueueItem(
-        path: 'lx://$sourceKey/${track.songmid}',
-        title: track.title,
-        artist: track.artist,
-        album: track.album,
-        durationMs: track.durationSeconds * 1000,
-        coverUrl: track.coverUrl,
-        source: sourceKey,
-        onlineSongJson: jsonEncode(songJson),
-        onlineQuality: '320k',
-      );
+    path: 'lx://$sourceKey/${track.songmid}',
+    title: track.title,
+    artist: track.artist,
+    album: track.album,
+    durationMs: track.durationSeconds * 1000,
+    coverUrl: track.coverUrl,
+    source: sourceKey,
+    onlineSongJson: jsonEncode(songJson),
+    onlineQuality: '320k',
+  );
 
   void _toggleFavorite(RecognizeMatch m) {
     final item = _toQueueItem(m);
@@ -430,12 +459,15 @@ class _RecognizePageState extends ConsumerState<RecognizePage>
   }
 
   String get _statusText => switch (_phase) {
-        _Phase.recording =>
-          tr('正在聆听 {cur}s / {max}s', {'cur': (RecognizeService.maxSeconds * _progress).round(), 'max': RecognizeService.maxSeconds}),
-        _Phase.recognizing => tr('识别中…'),
-        _Phase.done => _matches.isEmpty ? tr('识别失败') : tr('识别到 {n} 首匹配', {'n': _matches.length}),
-        _Phase.idle => tr('点击麦克风开始识别'),
-      };
+    _Phase.recording => tr('正在聆听 {cur}s / {max}s', {
+      'cur': (RecognizeService.maxSeconds * _progress).round(),
+      'max': RecognizeService.maxSeconds,
+    }),
+    _Phase.recognizing => tr('识别中…'),
+    _Phase.done =>
+      _matches.isEmpty ? tr('识别失败') : tr('识别到 {n} 首匹配', {'n': _matches.length}),
+    _Phase.idle => tr('点击麦克风开始识别'),
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -471,8 +503,9 @@ class _RecognizePageState extends ConsumerState<RecognizePage>
                       matches: _matches,
                       onPlay: _play,
                       onFavorite: _toggleFavorite,
-                      isFavorite: (m) =>
-                          ref.read(favoritesProvider).contains(_toQueueItem(m).path),
+                      isFavorite: (m) => ref
+                          .read(favoritesProvider)
+                          .contains(_toQueueItem(m).path),
                       onAddToPlaylist: _addToPlaylist,
                       onRestart: () => setState(() => _phase = _Phase.idle),
                       onStart: _start,
@@ -492,7 +525,9 @@ class _RecognizePageState extends ConsumerState<RecognizePage>
             ),
           ),
           Positioned(
-            top: 0, left: 0, right: 0,
+            top: 0,
+            left: 0,
+            right: 0,
             child: GlassTopBar(
               leading: const BackButton(),
               title: Row(
@@ -500,7 +535,10 @@ class _RecognizePageState extends ConsumerState<RecognizePage>
                 children: [
                   Icon(Icons.mic, size: 18, color: const Color(0xFFEC4141)),
                   const SizedBox(width: 8),
-                  Text(tr('听歌识曲'), style: TextStyle(fontWeight: FontWeight.w700)),
+                  Text(
+                    tr('听歌识曲'),
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
                 ],
               ),
             ),
@@ -591,8 +629,9 @@ class _MicView extends ConsumerWidget {
                         shape: BoxShape.circle,
                         boxShadow: [
                           BoxShadow(
-                            color: primary
-                                .withValues(alpha: active ? 0.32 : 0.18),
+                            color: primary.withValues(
+                              alpha: active ? 0.32 : 0.18,
+                            ),
                             blurRadius: 22,
                             spreadRadius: 1,
                           ),
@@ -600,11 +639,12 @@ class _MicView extends ConsumerWidget {
                       ),
                       child: Material(
                         color: themeTint(
-                            ref,
-                            'recognize.btn',
-                            active && !recognizing
-                                ? primary
-                                : primary.withValues(alpha: 0.16)),
+                          ref,
+                          'recognize.btn',
+                          active && !recognizing
+                              ? primary
+                              : primary.withValues(alpha: 0.16),
+                        ),
                         shape: const CircleBorder(),
                         child: InkWell(
                           customBorder: const CircleBorder(),
@@ -618,8 +658,8 @@ class _MicView extends ConsumerWidget {
                               fallback: recognizing
                                   ? Icons.mic_off
                                   : active
-                                      ? Icons.mic
-                                      : Icons.mic_none_rounded,
+                                  ? Icons.mic
+                                  : Icons.mic_none_rounded,
                               color: active && !recognizing
                                   ? Colors.white
                                   : primary,
@@ -682,8 +722,11 @@ class _MicView extends ConsumerWidget {
             margin: const EdgeInsets.only(top: 2),
             padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
             decoration: BoxDecoration(
-              color: themeTint(ref, 'recognize.hint',
-                  scheme.surfaceContainerHighest.withValues(alpha: 0.45)),
+              color: themeTint(
+                ref,
+                'recognize.hint',
+                scheme.surfaceContainerHighest.withValues(alpha: 0.45),
+              ),
               borderRadius: BorderRadius.circular(14),
             ),
             child: Column(
@@ -693,14 +736,8 @@ class _MicView extends ConsumerWidget {
                     (Icons.stop_circle_outlined, tr('再次点击麦克风即停止识别'))
                   else
                     (Icons.volume_up_outlined, tr('请先让音乐外放，再点上面的麦克风')),
-                  (
-                    Icons.library_music_outlined,
-                    tr('优先匹配本地曲库，本地没有的走在线音源解析')
-                  ),
-                  (
-                    Icons.play_circle_outline,
-                    tr('识别成功后可直接播放、收藏或加入歌单')
-                  ),
+                  (Icons.library_music_outlined, tr('优先匹配本地曲库，本地没有的走在线音源解析')),
+                  (Icons.play_circle_outline, tr('识别成功后可直接播放、收藏或加入歌单')),
                 ])
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 6),
@@ -728,9 +765,7 @@ class _MicView extends ConsumerWidget {
 
         if (failed && !active) ...[
           const SizedBox(height: 24),
-          Center(
-            child: _ReRecognizeButton(onTap: onRestart),
-          ),
+          Center(child: _ReRecognizeButton(onTap: onRestart)),
         ],
       ],
     );
@@ -749,10 +784,10 @@ class _Waveform extends StatefulWidget {
 class _WaveformState extends State<_Waveform>
     with SingleTickerProviderStateMixin {
   AnimationController? _cC;
-  AnimationController get _c =>
-      _cC ??=
-      AnimationController(vsync: this, duration: const Duration(milliseconds: 850))
-        ..repeat();
+  AnimationController get _c => _cC ??= AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 850),
+  )..repeat();
 
   @override
   void dispose() {
@@ -776,7 +811,8 @@ class _WaveformState extends State<_Waveform>
                   child: AnimatedContainer(
                     duration: const Duration(milliseconds: 120),
                     width: 4,
-                    height: 8 +
+                    height:
+                        8 +
                         20 *
                             (0.5 +
                                 0.5 *
@@ -915,8 +951,7 @@ class _MatchRowState extends State<_MatchRow> {
                 ),
                 Text(
                   tr('匹配度'),
-                  style: TextStyle(
-                      fontSize: 9, color: scheme.onSurfaceVariant),
+                  style: TextStyle(fontSize: 9, color: scheme.onSurfaceVariant),
                 ),
               ],
             ),
@@ -945,17 +980,22 @@ class _MatchRowState extends State<_MatchRow> {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                      fontSize: 14, fontWeight: FontWeight.w600),
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
                 const SizedBox(height: 3),
                 Text(
-                  [widget.match.singer, widget.match.albumName]
-                      .where((e) => e.isNotEmpty)
-                      .join(' · '),
+                  [
+                    widget.match.singer,
+                    widget.match.albumName,
+                  ].where((e) => e.isNotEmpty).join(' · '),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                      fontSize: 11.5, color: scheme.onSurfaceVariant),
+                    fontSize: 11.5,
+                    color: scheme.onSurfaceVariant,
+                  ),
                 ),
               ],
             ),
@@ -987,8 +1027,11 @@ class _MatchRowState extends State<_MatchRow> {
               PressableScale(
                 pressScale: 0.88,
                 child: IconButton(
-                  icon: Icon(Icons.playlist_add,
-                      size: 22, color: scheme.onSurfaceVariant),
+                  icon: Icon(
+                    Icons.playlist_add,
+                    size: 22,
+                    color: scheme.onSurfaceVariant,
+                  ),
                   tooltip: tr('添加到歌单'),
                   onPressed: widget.onAddToPlaylist,
                 ),
@@ -1021,7 +1064,7 @@ class _ReRecognizeButton extends StatelessWidget {
             borderRadius: BorderRadius.circular(10),
           ),
           alignment: Alignment.center,
-          child:   Row(
+          child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(Icons.refresh, size: 18, color: Color(0xFFEC4141)),

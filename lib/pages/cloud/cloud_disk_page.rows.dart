@@ -170,7 +170,8 @@ class _CloudSourceList extends ConsumerWidget {
       final m = ListMetrics.ofRef(ref);
       final rowExtent = m.songCover + 2 * m.vPad;
       // A-Z 排序且非搜索态：右侧悬浮字母索引（滑动滑入，停 2s 滑出）
-      final azSort = q.isEmpty &&
+      final azSort =
+          q.isEmpty &&
           (sort == _CloudSort.title ||
               sort == _CloudSort.artist ||
               sort == _CloudSort.album);
@@ -199,78 +200,80 @@ class _CloudSourceList extends ConsumerWidget {
         },
       );
       return Stack(
-      children: [
-        if (azSort)
-          _CloudScrollHost(
-            builder: (context, ctrl) => FloatingLetterIndex(
-              controller: ctrl,
-              itemExtent: rowExtent,
-              topInset: 44,
-              letters: [
-                for (final it in items)
-                  letterOfPinyinKey(
-                    sort == _CloudSort.artist
-                        ? it.artist
-                        : sort == _CloudSort.album
-                            ? it.album
-                            : it.title,
-                  ),
-              ],
-              child: list,
-            ),
-          )
-        else
-          list,
-        if (batch != null && batchMode)
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: BatchActionBar(
-              selectedCount: batch!.selectedCount,
-              totalCount: items.length,
-              showPlay: true,
-              showDownload: true,
-              showRemove: false,
-              onSelectAll: () =>
-                  batch!.toggleSelectAll(items.map((e) => e.path).toSet()),
-              onPlay: () {
-                final picked = [
+        children: [
+          if (azSort)
+            _CloudScrollHost(
+              builder: (context, ctrl) => FloatingLetterIndex(
+                controller: ctrl,
+                itemExtent: rowExtent,
+                topInset: 44,
+                letters: [
                   for (final it in items)
-                    if (batch!.isSelected(it.path)) it,
-                ];
-                ref
-                    .read(playerProvider.notifier)
-                    .playQueue(picked, startIndex: 0);
-                batch!.exit();
-              },
-              onDownload: () async {
-                final dn = ref.read(downloadProvider.notifier);
-                if (!await dn.requireDownloadDir(context)) return;
-                final picked = [
-                  for (final it in items)
-                    if (batch!.isSelected(it.path)) it,
-                ];
-                var queued = 0;
-                for (final it in picked) {
-                  try {
-                    await dn.downloadCloud(it);
-                    queued++;
-                  } catch (_) {}
-                }
-                batch!.exit();
-                if (context.mounted && queued > 0) {
-                  showXianYuToast(
-                    context,
-                    tr('已加入下载队列 {n} 首', {'n': queued}),
-                  );
-                }
-              },
-              onRemove: () {},
-              onDone: batch!.exit,
+                    letterOfPinyinKey(
+                      sort == _CloudSort.artist
+                          ? it.artist
+                          : sort == _CloudSort.album
+                          ? it.album
+                          : it.title,
+                    ),
+                ],
+                child: list,
+              ),
+            )
+          else
+            list,
+          if (batch != null && batchMode)
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: BatchActionBar(
+                selectedCount: batch!.selectedCount,
+                totalCount: items.length,
+                showPlay: true,
+                showDownload: true,
+                showRemove: false,
+                onSelectAll: () =>
+                    batch!.toggleSelectAll(items.map((e) => e.path).toSet()),
+                onPlay: () {
+                  final picked = [
+                    for (final it in items)
+                      if (batch!.isSelected(it.path)) it,
+                  ];
+                  ref
+                      .read(playerProvider.notifier)
+                      .playQueue(picked, startIndex: 0);
+                  batch!.exit();
+                },
+                onDownload: () async {
+                  final dn = ref.read(downloadProvider.notifier);
+                  if (!await dn.requireDownloadDir(context)) return;
+                  final picked = [
+                    for (final it in items)
+                      if (batch!.isSelected(it.path)) it,
+                  ];
+                  var queued = 0;
+                  for (final it in picked) {
+                    try {
+                      await dn.downloadCloud(it);
+                      queued++;
+                    } catch (e) {
+                      AppLog.debug('app', 'cloud_disk_page.rows 忽略异常: $e');
+                    }
+                  }
+                  batch!.exit();
+                  if (context.mounted && queued > 0) {
+                    showXianYuToast(
+                      context,
+                      tr('已加入下载队列 {n} 首', {'n': queued}),
+                    );
+                  }
+                },
+                onRemove: () {},
+                onDone: batch!.exit,
+              ),
             ),
-          ),
-      ],
+        ],
       );
     }
 
@@ -290,7 +293,7 @@ class _CloudScrollHost extends StatefulWidget {
   const _CloudScrollHost({required this.builder});
 
   final Widget Function(BuildContext context, ScrollController controller)
-      builder;
+  builder;
 
   @override
   State<_CloudScrollHost> createState() => _CloudScrollHostState();
@@ -310,11 +313,7 @@ class _CloudScrollHostState extends State<_CloudScrollHost> {
 }
 
 class _CloudTrackRow extends ConsumerWidget {
-  const _CloudTrackRow({
-    required this.items,
-    required this.index,
-    this.batch,
-  });
+  const _CloudTrackRow({required this.items, required this.index, this.batch});
 
   final List<QueueItem> items;
   final int index;
@@ -327,8 +326,7 @@ class _CloudTrackRow extends ConsumerWidget {
     final item = items[index];
     final scheme = Theme.of(context).colorScheme;
     final m = ListMetrics.ofRef(ref);
-    final meta =
-        ref.watch(cloudHeadMetaProvider.select((m) => m[item.path]));
+    final meta = ref.watch(cloudHeadMetaProvider.select((m) => m[item.path]));
     final batchMode = batch != null && batch!.batchMode;
     if (meta == null) {
       // 懒调度头部元数据探测（幂等/限并发）：滚动进视口才排队，避免全量
@@ -396,9 +394,7 @@ class _CloudTrackRow extends ConsumerWidget {
           radius: m.songRadius,
         );
         if (ok && context.mounted) {
-          ref
-              .read(playerProvider.notifier)
-              .playQueue(items, startIndex: index);
+          ref.read(playerProvider.notifier).playQueue(items, startIndex: index);
         }
       },
     );

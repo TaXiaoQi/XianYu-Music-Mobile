@@ -97,15 +97,15 @@ class ApplicationLogManager extends StateNotifier<List<AppLogEntry>> {
       final now = DateTime.now().millisecondsSinceEpoch;
       if (last != null && now - last.$1 < _fatalDedupWindowMs) {
         _fatalDedup[key] = (last.$1, last.$2 + 1);
-        debugPrint('[AppLog:fatal] [$category] $message (×${last.$2 + 1} suppressed)');
+        debugPrint(
+          '[AppLog:fatal] [$category] $message (×${last.$2 + 1} suppressed)',
+        );
         return;
       }
       final suppressed = last?.$2 ?? 0;
       _fatalDedup[key] = (now, 0);
       if (_fatalDedup.length > 32) {
-        _fatalDedup.removeWhere(
-          (_, v) => now - v.$1 >= _fatalDedupWindowMs,
-        );
+        _fatalDedup.removeWhere((_, v) => now - v.$1 >= _fatalDedupWindowMs);
       }
       if (suppressed > 0) {
         message = '$message（前一窗口已抑制 $suppressed 条同源日志）';
@@ -124,8 +124,15 @@ class ApplicationLogManager extends StateNotifier<List<AppLogEntry>> {
     // 触发 Riverpod「widget tree 构建中修改 provider」断言红屏——三键导航
     // 的预测返回链路在构建/导航同步段经 didPush/didPop 等打点即命中。
     // 推迟到帧末补记：条目时序不变，仅落盘与通知延后半帧。
-    if (SchedulerBinding.instance.schedulerPhase ==
-        SchedulerPhase.persistentCallbacks) {
+    // 测试/纯 Dart 环境可能尚未初始化 WidgetsBinding：此时不访问
+    // SchedulerBinding.instance（会抛 Binding 未初始化），直接更新内存日志。
+    SchedulerPhase? schedulerPhase;
+    try {
+      schedulerPhase = SchedulerBinding.instance.schedulerPhase;
+    } catch (_) {
+      schedulerPhase = null;
+    }
+    if (schedulerPhase == SchedulerPhase.persistentCallbacks) {
       debugPrint('[AppLog:${level.value}] [$category] $message (deferred)');
       WidgetsBinding.instance.addPostFrameCallback((_) {
         state = _appendAndTrim(state, entry);
@@ -167,8 +174,7 @@ class ApplicationLogManager extends StateNotifier<List<AppLogEntry>> {
     _schedulePersist();
   }
 
-  bool get _inFlutterTest =>
-      Platform.environment.containsKey('FLUTTER_TEST');
+  bool get _inFlutterTest => Platform.environment.containsKey('FLUTTER_TEST');
 
   /// 800ms debounce 落盘。flutter test 环境下直接落盘且不起 Timer：
   /// 单例 ApplicationLogManager 跨测试存活，遗留的 debounce Timer 会
@@ -221,7 +227,9 @@ class ApplicationLogManager extends StateNotifier<List<AppLogEntry>> {
       if (entries.isEmpty) return;
       state = _retain([...entries, ...state]);
       _schedulePersist();
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('application_logger 忽略异常: $e');
+    }
   }
 
   Future<void> _persist() async {
@@ -231,14 +239,14 @@ class ApplicationLogManager extends StateNotifier<List<AppLogEntry>> {
         jsonEncode(state.map((e) => e.toJson()).toList()),
         flush: true,
       );
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('application_logger 忽略异常: $e');
+    }
   }
 
   String formatExport({required bool onlyErrors}) {
     final selected = onlyErrors
-        ? state
-            .where((e) => e.level.index >= LogLevel.error.index)
-            .toList()
+        ? state.where((e) => e.level.index >= LogLevel.error.index).toList()
         : state;
     final counts = <LogLevel, int>{for (final l in LogLevel.values) l: 0};
     for (final e in state) {
@@ -248,7 +256,7 @@ class ApplicationLogManager extends StateNotifier<List<AppLogEntry>> {
     final errorCount = counts[LogLevel.error]!;
     final headline = fatalCount > 0
         ? '检测到 $fatalCount 条致命崩溃'
-            '${errorCount > 0 ? '、$errorCount 条错误日志' : ''}'
+              '${errorCount > 0 ? '、$errorCount 条错误日志' : ''}'
         : errorCount > 0
         ? '检测到 $errorCount 条错误日志'
         : counts[LogLevel.warn]! > 0
@@ -345,8 +353,8 @@ class PerfFrameMonitor {
         AppLog.debug(
           'perf',
           '[$scene] jank total=${total}ms '
-          'build=${build.toStringAsFixed(1)} '
-          'raster=${raster.toStringAsFixed(1)}',
+              'build=${build.toStringAsFixed(1)} '
+              'raster=${raster.toStringAsFixed(1)}',
         );
       }
     }
@@ -358,8 +366,8 @@ class PerfFrameMonitor {
     AppLog.debug(
       'perf',
       '[$scene] window=${_windowMs}ms frames=$_frames jank=$_jank '
-      'maxBuild=${_maxBuild.toStringAsFixed(1)}ms '
-      'maxRaster=${_maxRaster.toStringAsFixed(1)}ms',
+          'maxBuild=${_maxBuild.toStringAsFixed(1)}ms '
+          'maxRaster=${_maxRaster.toStringAsFixed(1)}ms',
     );
     _scene = null;
   }

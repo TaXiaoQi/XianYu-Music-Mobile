@@ -28,7 +28,9 @@ Future<Map<String, Map<String, dynamic>>> _loadTopListCoverCache() async {
         );
       }
     }
-  } catch (_) {}
+  } catch (e) {
+    AppLog.debug('app', 'plugin_catalog.service 忽略异常: $e');
+  }
   return _topListCoverCache ??= {};
 }
 
@@ -54,7 +56,9 @@ Future<void> _saveTopListCoverCache(
     }
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_kTopListCoverCacheKey, jsonEncode(cache));
-  } catch (_) {}
+  } catch (e) {
+    AppLog.debug('app', 'plugin_catalog.service 忽略异常: $e');
+  }
 }
 
 extension PluginCatalogServiceMethods on PluginCatalogService {
@@ -708,8 +712,9 @@ extension PluginCatalogServiceMethods on PluginCatalogService {
     }
     // 先规范化成纯歌单 ID 再传插件（部分插件 URL 正则有缺陷，见
     // normalizeSheetLinkKeyword 注释）；对象返回（带真实歌单名）优先用其名
-    final importKeyword =
-        await PluginCatalogService.normalizeSheetLinkKeyword(keyword);
+    final importKeyword = await PluginCatalogService.normalizeSheetLinkKeyword(
+      keyword,
+    );
     // QQ 分享页缺歌单 id（实测：n3/taoge 页无 id 参数时 hosteuin 换不出
     // disstid）：跳过插件直传，避免插件把 URL 当搜索词导入到无关歌单；
     // 先试宿主 QQ 抓取（taoge 短链 302 后带 id 的形态可命中），仍失败
@@ -719,7 +724,9 @@ extension PluginCatalogServiceMethods on PluginCatalogService {
       if (txSheet != null) return txSheet;
       return null;
     }
-    final directRaw = await _tryCallRaw(source, 'importMusicSheet', [importKeyword]);
+    final directRaw = await _tryCallRaw(source, 'importMusicSheet', [
+      importKeyword,
+    ]);
     final directTracks = <Map<String, dynamic>>[];
     var directTitle = '';
     if (directRaw is List) {
@@ -732,7 +739,11 @@ extension PluginCatalogServiceMethods on PluginCatalogService {
       }
     }
     if (directTracks.isNotEmpty) {
-      final sheet = _sheetFromImportedTracks(source, importKeyword, directTracks).first;
+      final sheet = _sheetFromImportedTracks(
+        source,
+        importKeyword,
+        directTracks,
+      ).first;
       if (directTitle.trim().isEmpty) return sheet;
       return MfSheetItem(
         id: sheet.id,

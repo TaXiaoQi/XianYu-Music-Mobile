@@ -52,16 +52,16 @@ class ThunderProvider extends CloudProvider {
 
   @override
   List<CloudLoginField> get loginFields => const [
-        CloudLoginField(key: 'phone', label: '手机号', isPhone: true),
-        CloudLoginField(
-          key: 'password',
-          label: '密码',
-          obscure: true,
-          optional: true,
-          switchLabel: '使用账号密码登录',
-          collapseLabel: '使用短信验证码登录',
-        ),
-      ];
+    CloudLoginField(key: 'phone', label: '手机号', isPhone: true),
+    CloudLoginField(
+      key: 'password',
+      label: '密码',
+      obscure: true,
+      optional: true,
+      switchLabel: '使用账号密码登录',
+      collapseLabel: '使用短信验证码登录',
+    ),
+  ];
 
   /// 官方独立登录页（手机验证登录 / 账号密码登录双 tab，与主站同域
   /// 故脚本可直接填表；登录成功回主站由 pollScript 收尾）。
@@ -203,10 +203,11 @@ class ThunderProvider extends CloudProvider {
   /// 由 completeLogin 回退 md5(refresh_token)。
   @override
   CloudCaptureRule? get captureRule => CloudCaptureRule(
-        // 自绘通道登录成功回主站后按此判定落地并轮询收尾（webviewToken
-        // 网页兜底通道不读此字段，不受影响）。
-        postLoginUrl: 'https://pan.xunlei.com/',
-        pollScript: '''
+    // 自绘通道登录成功回主站后按此判定落地并轮询收尾（webviewToken
+    // 网页兜底通道不读此字段，不受影响）。
+    postLoginUrl: 'https://pan.xunlei.com/',
+    pollScript:
+        '''
 (() => {
   try {
     var raw = window.localStorage.getItem('credentials_$_clientId');
@@ -276,8 +277,8 @@ class ThunderProvider extends CloudProvider {
     });
   } catch (e) { return ""; }
 })()''',
-        pollIntervalMs: 500,
-      );
+    pollIntervalMs: 500,
+  );
 
   // ── 登录 ──────────────────────────────────────────────
 
@@ -299,7 +300,9 @@ class ThunderProvider extends CloudProvider {
           if (dec is String) {
             retry = jsonDecode(dec) as Map<String, dynamic>;
           }
-        } catch (_) {}
+        } catch (e) {
+          AppLog.debug('app', 'thunder_provider 忽略异常: $e');
+        }
       }
       if (retry == null) {
         throw const CloudException('登录凭据解析失败，请重新登录');
@@ -319,7 +322,9 @@ class ThunderProvider extends CloudProvider {
     if (dev.length != 32 || !RegExp(r'^[0-9a-f]{32}$').hasMatch(dev)) {
       dev = md5Hex(refreshToken);
     }
-    final accountId = uid.isNotEmpty ? uid : md5Hex(refreshToken).substring(0, 12);
+    final accountId = uid.isNotEmpty
+        ? uid
+        : md5Hex(refreshToken).substring(0, 12);
     final dbg = (parsed['dbg'] ?? '').toString();
     AppLog.debug('cloud', '迅雷昵称捕获 nick=$nick dbg=$dbg');
     return CloudAccount(
@@ -347,8 +352,7 @@ class ThunderProvider extends CloudProvider {
     Map<String, String> cred,
     String path, {
     String? cursor,
-  }) =>
-      rustListDir(id, cred, path, cursor: cursor);
+  }) => rustListDir(id, cred, path, cursor: cursor);
 
   @override
   bool get supportsSearch => true;
@@ -358,8 +362,7 @@ class ThunderProvider extends CloudProvider {
     Map<String, String> cred,
     String keyword, {
     String? cursor,
-  }) =>
-      rustSearchFiles(id, cred, keyword, cursor: cursor);
+  }) => rustSearchFiles(id, cred, keyword, cursor: cursor);
 
   @override
   Future<CloudShareParse> parseShareLink(String url, String? pwd) =>
@@ -369,11 +372,11 @@ class ThunderProvider extends CloudProvider {
   Future<List<CloudFile>> transferShareFiles(
     Map<String, String> cred,
     CloudShareParse share,
-  ) =>
-      rustTransferShare(id, cred, share);
+  ) => rustTransferShare(id, cred, share);
 
   @override
   Future<CloudDirectLink> getDirectLink(
-          Map<String, String> cred, CloudFile file) =>
-      rustDirectLink(id, cred, file);
+    Map<String, String> cred,
+    CloudFile file,
+  ) => rustDirectLink(id, cred, file);
 }

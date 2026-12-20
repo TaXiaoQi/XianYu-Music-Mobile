@@ -84,42 +84,43 @@ class _CloudWebviewLoginPageState extends State<CloudWebviewLoginPage> {
     );
     _controller = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
-      ..setNavigationDelegate(NavigationDelegate(
-        onPageFinished: (url) {
-          if (mounted) setState(() => _pageLoaded = true);
-          _controller.runJavaScript(_unlockZoomJs).catchError((_) {});
-          // 首页加载即清 storage 残留（此后不再清），再注入轮询脚本——
-          // 保证 pollScript 从干净状态开始轮询。
-          if (!_storageCleared) {
-            _storageCleared = true;
-            _controller.runJavaScript(_clearStorageJs).catchError((_) {});
-          }
-          final inject = _provider.webviewInjectJs;
-          if (inject != null) {
-            _controller.runJavaScript(inject).catchError((_) {});
-          }
-          // postLoginUrl 补跳完成：等页面 JS 种完 Cookie 再捕获，
-          // 此期间不做 URL 自动判定（SPA 路由会误触发）。
-          if (_pendingPostLogin) {
-            _pendingPostLogin = false;
-            _postLoginCapture();
-            return;
-          }
-          // postLoginUrl 范式：URL 落到主站即启动稳定性轮询收尾——
-          // 登录跳转链中间态的 Cookie 未落定，不能按 URL 命中直接完成。
-          final post = _provider.captureRule?.postLoginUrl;
-          if (post != null) {
-            final postHost = Uri.tryParse(post)?.host ?? '';
-            if (postHost.isNotEmpty &&
-                Uri.tryParse(url)?.host == postHost) {
+      ..setNavigationDelegate(
+        NavigationDelegate(
+          onPageFinished: (url) {
+            if (mounted) setState(() => _pageLoaded = true);
+            _controller.runJavaScript(_unlockZoomJs).catchError((_) {});
+            // 首页加载即清 storage 残留（此后不再清），再注入轮询脚本——
+            // 保证 pollScript 从干净状态开始轮询。
+            if (!_storageCleared) {
+              _storageCleared = true;
+              _controller.runJavaScript(_clearStorageJs).catchError((_) {});
+            }
+            final inject = _provider.webviewInjectJs;
+            if (inject != null) {
+              _controller.runJavaScript(inject).catchError((_) {});
+            }
+            // postLoginUrl 补跳完成：等页面 JS 种完 Cookie 再捕获，
+            // 此期间不做 URL 自动判定（SPA 路由会误触发）。
+            if (_pendingPostLogin) {
+              _pendingPostLogin = false;
               _postLoginCapture();
               return;
             }
-          }
-          _onUrl(url);
-        },
-        onWebResourceError: (_) {},
-      ));
+            // postLoginUrl 范式：URL 落到主站即启动稳定性轮询收尾——
+            // 登录跳转链中间态的 Cookie 未落定，不能按 URL 命中直接完成。
+            final post = _provider.captureRule?.postLoginUrl;
+            if (post != null) {
+              final postHost = Uri.tryParse(post)?.host ?? '';
+              if (postHost.isNotEmpty && Uri.tryParse(url)?.host == postHost) {
+                _postLoginCapture();
+                return;
+              }
+            }
+            _onUrl(url);
+          },
+          onWebResourceError: (_) {},
+        ),
+      );
     _bootstrap();
     _startWatch();
   }
@@ -141,19 +142,23 @@ class _CloudWebviewLoginPageState extends State<CloudWebviewLoginPage> {
     if (ua != null) {
       try {
         await _controller.setUserAgent(ua);
-      } catch (_) {}
+      } catch (e) {
+        AppLog.debug('app', 'cloud_webview_login_page 忽略异常: $e');
+      }
     }
     final shell = _provider.webviewShellHtml;
     if (shell != null) {
       try {
-        await _controller.loadHtmlString(shell, baseUrl: _provider.webviewShellBaseUrl);
+        await _controller.loadHtmlString(
+          shell,
+          baseUrl: _provider.webviewShellBaseUrl,
+        );
         return;
       } catch (_) {
         // 壳页加载失败兜底直开 OAuth 页（捕获走旧 localStorage 通道）。
       }
     }
-    await _controller
-        .loadRequest(Uri.parse(_provider.webviewLoginUrl));
+    await _controller.loadRequest(Uri.parse(_provider.webviewLoginUrl));
   }
 
   @override
@@ -206,8 +211,7 @@ class _CloudWebviewLoginPageState extends State<CloudWebviewLoginPage> {
       // postLoginUrl 范式：自动重入稳定性轮询（脏 jar 场景首次捕获早于
       // 真登录完成，用户此刻正在输账密/刚提交——等新会话 Cookie 落定再
       // 过闸），轮次用尽才提示回落手动兜底。
-      if (_provider.captureRule?.postLoginUrl != null &&
-          _finalizeRetries < 3) {
+      if (_provider.captureRule?.postLoginUrl != null && _finalizeRetries < 3) {
         _finalizeRetries++;
         _postLoginCapture();
         return;
@@ -241,13 +245,15 @@ class _CloudWebviewLoginPageState extends State<CloudWebviewLoginPage> {
             Text(
               _provider.manualInputHint ??
                   (isTokenKind
-                      ? tr('粘贴网页版的 refresh_token（浏览器 F12 → Application → '
-                          'Local Storage 里找 refresh_token 字段），或完整 tokenInfo JSON')
+                      ? tr(
+                          '粘贴网页版的 refresh_token（浏览器 F12 → Application → '
+                          'Local Storage 里找 refresh_token 字段），或完整 tokenInfo JSON',
+                        )
                       : (names.isEmpty
-                          ? tr('粘贴已登录账号的 Cookie')
-                          : tr('粘贴已登录账号的 Cookie，需包含 {names}', {
-                              'names': names.join('、'),
-                            }))),
+                            ? tr('粘贴已登录账号的 Cookie')
+                            : tr('粘贴已登录账号的 Cookie，需包含 {names}', {
+                                'names': names.join('、'),
+                              }))),
               style: const TextStyle(fontSize: 13),
             ),
             const SizedBox(height: 12),
@@ -264,8 +270,8 @@ class _CloudWebviewLoginPageState extends State<CloudWebviewLoginPage> {
                 hintText: isTokenKind
                     ? 'refresh_token'
                     : (names.isEmpty
-                        ? 'BDUSS=xxx; STOKEN=xxx'
-                        : 'kps=xxx; sign=xxx'),
+                          ? 'BDUSS=xxx; STOKEN=xxx'
+                          : 'kps=xxx; sign=xxx'),
               ),
             ),
           ],
@@ -310,8 +316,10 @@ class _CloudWebviewLoginPageState extends State<CloudWebviewLoginPage> {
     }
     final cookies = parseCookieText(raw);
     AppLog.info(
-        'cloud', '手填 Cookie 解析: ${cookies.length} 键 ${cookies.keys.take(8).join(',')}'
-        '${cookies.isEmpty ? '（原始长度 ${raw.length}，开头: ${raw.trim().substring(0, raw.trim().length > 30 ? 30 : raw.trim().length)}）' : ''}');
+      'cloud',
+      '手填 Cookie 解析: ${cookies.length} 键 ${cookies.keys.take(8).join(',')}'
+          '${cookies.isEmpty ? '（原始长度 ${raw.length}，开头: ${raw.trim().substring(0, raw.trim().length > 30 ? 30 : raw.trim().length)}）' : ''}',
+    );
     if (cookies.isEmpty) {
       showXianYuToast(context, tr('未识别到 Cookie'));
       return;
@@ -357,7 +365,8 @@ class _CloudWebviewLoginPageState extends State<CloudWebviewLoginPage> {
       var lastSig = '';
       for (var round = 0; round < 6; round++) {
         await Future<void>.delayed(
-            Duration(milliseconds: round == 0 ? 3000 : 2500));
+          Duration(milliseconds: round == 0 ? 3000 : 2500),
+        );
         if (!mounted || _finishing) return;
         final sig = await _session.cookieSignature(_controller);
         if (sig.isEmpty) continue;
@@ -399,9 +408,9 @@ class _CloudWebviewLoginPageState extends State<CloudWebviewLoginPage> {
                   pressScale: 0.92,
                   child: TextButton(
                     onPressed: _finishing ? null : _manualCookie,
-                    child: Text(tr(_provider.manualTokenInput
-                        ? '填 Token'
-                        : '填 Cookie')),
+                    child: Text(
+                      tr(_provider.manualTokenInput ? '填 Token' : '填 Cookie'),
+                    ),
                   ),
                 ),
                 PressableScale(
@@ -422,7 +431,8 @@ class _CloudWebviewLoginPageState extends State<CloudWebviewLoginPage> {
                       ? WebViewWidget.fromPlatformCreationParams(
                           params: AndroidWebViewWidgetCreationParams(
                             controller:
-                                _controller.platform as AndroidWebViewController,
+                                _controller.platform
+                                    as AndroidWebViewController,
                             displayWithHybridComposition: true,
                           ),
                         )
@@ -433,9 +443,7 @@ class _CloudWebviewLoginPageState extends State<CloudWebviewLoginPage> {
                     Positioned.fill(
                       child: ColoredBox(
                         color: Colors.black.withValues(alpha: 0.35),
-                        child: const Center(
-                          child: CircularProgressIndicator(),
-                        ),
+                        child: const Center(child: CircularProgressIndicator()),
                       ),
                     ),
                 ],

@@ -18,6 +18,7 @@ import 'dart:convert';
 import '../cloud_provider.dart';
 import '../cloud_remote.dart';
 import '../cloud_types.dart';
+import 'dart:developer' as developer;
 
 class AliyunProvider extends CloudProvider {
   AliyunProvider();
@@ -66,7 +67,8 @@ class AliyunProvider extends CloudProvider {
   String? get webviewShellBaseUrl => _shellOrigin;
 
   @override
-  String? get webviewShellHtml => '''
+  String? get webviewShellHtml =>
+      '''
 <!DOCTYPE html>
 <html>
 <head>
@@ -99,7 +101,7 @@ window.addEventListener('message', function (e) {
   /// localStorage/sessionStorage 找 refresh_token（键名兼容多种）。
   @override
   CloudCaptureRule? get captureRule => const CloudCaptureRule(
-        pollScript: '''
+    pollScript: '''
 (() => {
   try {
     var s = window.__XYM_ALI_TOKEN__;
@@ -135,8 +137,8 @@ window.addEventListener('message', function (e) {
   }
   return "";
 })()''',
-        pollIntervalMs: 500,
-      );
+    pollIntervalMs: 500,
+  );
 
   // ── 登录 ──────────────────────────────────────────────
 
@@ -159,7 +161,13 @@ window.addEventListener('message', function (e) {
           if (dec is String) {
             retry = jsonDecode(dec) as Map<String, dynamic>;
           }
-        } catch (_) {}
+        } catch (e) {
+          developer.log(
+            'aliyun_provider 忽略异常',
+            name: 'aliyun_provider',
+            error: e,
+          );
+        }
       }
       if (retry != null) {
         parsed = retry;
@@ -220,8 +228,7 @@ window.addEventListener('message', function (e) {
     Map<String, String> cred,
     String path, {
     String? cursor,
-  }) =>
-      rustListDir(id, cred, path, cursor: cursor);
+  }) => rustListDir(id, cred, path, cursor: cursor);
 
   @override
   bool get supportsSearch => true;
@@ -231,8 +238,7 @@ window.addEventListener('message', function (e) {
     Map<String, String> cred,
     String keyword, {
     String? cursor,
-  }) =>
-      rustSearchFiles(id, cred, keyword, cursor: cursor);
+  }) => rustSearchFiles(id, cred, keyword, cursor: cursor);
 
   @override
   Future<CloudShareParse> parseShareLink(String url, String? pwd) =>
@@ -242,11 +248,11 @@ window.addEventListener('message', function (e) {
   Future<List<CloudFile>> transferShareFiles(
     Map<String, String> cred,
     CloudShareParse share,
-  ) =>
-      rustTransferShare(id, cred, share);
+  ) => rustTransferShare(id, cred, share);
 
   @override
   Future<CloudDirectLink> getDirectLink(
-          Map<String, String> cred, CloudFile file) =>
-      rustDirectLink(id, cred, file);
+    Map<String, String> cred,
+    CloudFile file,
+  ) => rustDirectLink(id, cred, file);
 }

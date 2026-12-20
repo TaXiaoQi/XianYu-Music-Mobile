@@ -11,6 +11,7 @@ import '../cloud_provider.dart';
 import '../cloud_remote.dart';
 import '../cloud_types.dart';
 import 'http_login_support.dart';
+import 'dart:developer' as developer;
 
 class LanzouProvider extends CloudProvider {
   const LanzouProvider();
@@ -37,17 +38,16 @@ class LanzouProvider extends CloudProvider {
 
   @override
   List<CloudLoginField> get loginFields => const [
-        CloudLoginField(key: 'username', label: '用户名'),
-        CloudLoginField(key: 'password', label: '密码', obscure: true),
-      ];
+    CloudLoginField(key: 'username', label: '用户名'),
+    CloudLoginField(key: 'password', label: '密码', obscure: true),
+  ];
 
   // ── 登录 ──────────────────────────────────────────────
 
   /// up.woozooo.com 前置阿里云盾 acw_sc__v2 挑战：无 Cookie 的请求一律
   /// 返回混淆 JS（含 arg1），算出 Cookie 重放才是真实接口。算法公开：
   /// arg1 按固定重排表换位，再与固定 key 逐字节异或。2026-10 实测。
-  static const _acwKey =
-      '3000176000856006061501533003690027800375';
+  static const _acwKey = '3000176000856006061501533003690027800375';
   static const _acwOrder = [
     0x0f, 0x23, 0x1d, 0x18, 0x21, 0x10, 0x01, 0x26, 0x0a, 0x09, //
     0x13, 0x1f, 0x28, 0x1b, 0x16, 0x17, 0x19, 0x0d, 0x06, 0x0b, //
@@ -118,7 +118,13 @@ class LanzouProvider extends CloudProvider {
         try {
           final j = jsonDecode(resp.body);
           if (j is Map<String, dynamic>) return j['id']?.toString() ?? '';
-        } catch (_) {}
+        } catch (e) {
+          developer.log(
+            'lanzou_provider 忽略异常',
+            name: 'lanzou_provider',
+            error: e,
+          );
+        }
         return '';
       }();
       final failMsg = () {
@@ -128,7 +134,13 @@ class LanzouProvider extends CloudProvider {
             final info = j['info']?.toString() ?? '';
             return info.isEmpty ? '登录失败' : info;
           }
-        } catch (_) {}
+        } catch (e) {
+          developer.log(
+            'lanzou_provider 忽略异常',
+            name: 'lanzou_provider',
+            error: e,
+          );
+        }
         return null;
       }();
       if (!resp.isOk || failMsg != null) {
@@ -143,8 +155,7 @@ class LanzouProvider extends CloudProvider {
       HttpLoginGate.instance.recordSuccess(id);
       return CloudAccount(
         provider: id,
-        accountId:
-            uid.isNotEmpty ? uid : md5Hex(session).substring(0, 12),
+        accountId: uid.isNotEmpty ? uid : md5Hex(session).substring(0, 12),
         nickname: username,
         cred: {'cookie': 'phpdisk_info=$session'},
         boundAt: DateTime.now(),
@@ -167,8 +178,7 @@ class LanzouProvider extends CloudProvider {
     Map<String, String> cred,
     String path, {
     String? cursor,
-  }) =>
-      rustListDir(id, cred, path, cursor: cursor);
+  }) => rustListDir(id, cred, path, cursor: cursor);
 
   @override
   Future<CloudShareParse> parseShareLink(String url, String? pwd) =>
@@ -179,18 +189,17 @@ class LanzouProvider extends CloudProvider {
     Map<String, String>? cred,
     CloudShareParse share,
     CloudFile file,
-  ) =>
-      rustShareDirectLink(id, cred, share, file);
+  ) => rustShareDirectLink(id, cred, share, file);
 
   @override
   Future<List<CloudFile>> transferShareFiles(
     Map<String, String> cred,
     CloudShareParse share,
-  ) =>
-      rustTransferShare(id, cred, share);
+  ) => rustTransferShare(id, cred, share);
 
   @override
   Future<CloudDirectLink> getDirectLink(
-          Map<String, String> cred, CloudFile file) =>
-      rustDirectLink(id, cred, file);
+    Map<String, String> cred,
+    CloudFile file,
+  ) => rustDirectLink(id, cred, file);
 }

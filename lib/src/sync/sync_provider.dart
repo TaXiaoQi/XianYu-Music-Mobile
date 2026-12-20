@@ -74,20 +74,20 @@ class UploadConfig {
   }
 
   Map<String, dynamic> toJson() => {
-        'playlists': playlists,
-        'favorites': favorites,
-        'plugins': plugins,
-        'settings': settings,
-        'history': history,
-      };
+    'playlists': playlists,
+    'favorites': favorites,
+    'plugins': plugins,
+    'settings': settings,
+    'history': history,
+  };
 
   factory UploadConfig.fromJson(Map<String, dynamic> j) => UploadConfig(
-        playlists: j['playlists'] as bool? ?? true,
-        favorites: j['favorites'] as bool? ?? true,
-        plugins: j['plugins'] as bool? ?? true,
-        settings: j['settings'] as bool? ?? true,
-        history: false,
-      );
+    playlists: j['playlists'] as bool? ?? true,
+    favorites: j['favorites'] as bool? ?? true,
+    plugins: j['plugins'] as bool? ?? true,
+    settings: j['settings'] as bool? ?? true,
+    history: false,
+  );
 }
 
 class AutoSyncConfig {
@@ -198,8 +198,8 @@ class SyncDomainLens {
   SyncDomainLens({
     required SyncItemState Function() read,
     required void Function(SyncItemState) write,
-  })  : _read = read,
-        _write = write;
+  }) : _read = read,
+       _write = write;
 
   final SyncItemState Function() _read;
   final void Function(SyncItemState) _write;
@@ -226,12 +226,9 @@ class SyncManualCtx {
 class SyncNotifier extends StateNotifier<SyncState> {
   SyncNotifier(this._ref) : super(const SyncState()) {
     _init();
-    _ref.listen<bool>(
-      authProvider.select((s) => s.user != null),
-      (prev, next) {
-        if (prev == true && next == false) _resetLoginSyncFlag();
-      },
-    );
+    _ref.listen<bool>(authProvider.select((s) => s.user != null), (prev, next) {
+      if (prev == true && next == false) _resetLoginSyncFlag();
+    });
     // 网盘凭据变更（绑定/解绑/轮换）→ 防抖后自动上传
     CloudCredentialsStore.onPersisted = _scheduleCloudCredsUpload;
     // 网盘目录选择变更（勾选/取消勾选/同步合并）→ 随凭据密封串一并上传
@@ -263,36 +260,43 @@ class SyncNotifier extends StateNotifier<SyncState> {
   SyncDomainLens _lens(
     SyncItemState Function(SyncState) pick,
     SyncState Function(SyncState, SyncItemState) place,
-  ) =>
-      SyncDomainLens(
-        read: () => pick(state),
-        write: (v) => state = place(state, v),
-      );
+  ) => SyncDomainLens(
+    read: () => pick(state),
+    write: (v) => state = place(state, v),
+  );
 
   PlaylistSyncService get _playlistSyncSvc => PlaylistSyncService(
-      _ref,
-      _lens((s) => s.playlistSync, (s, v) => s.copyWith(playlistSync: v)));
+    _ref,
+    _lens((s) => s.playlistSync, (s, v) => s.copyWith(playlistSync: v)),
+  );
 
-  FavoritesSyncService get _favoritesSyncSvc => FavoritesSyncService(_ref,
-      _lens((s) => s.favoritesSync, (s, v) => s.copyWith(favoritesSync: v)));
+  FavoritesSyncService get _favoritesSyncSvc => FavoritesSyncService(
+    _ref,
+    _lens((s) => s.favoritesSync, (s, v) => s.copyWith(favoritesSync: v)),
+  );
 
-  PluginsSyncService get _pluginsSyncSvc => PluginsSyncService(_ref,
-      _lens((s) => s.pluginSync, (s, v) => s.copyWith(pluginSync: v)));
+  PluginsSyncService get _pluginsSyncSvc => PluginsSyncService(
+    _ref,
+    _lens((s) => s.pluginSync, (s, v) => s.copyWith(pluginSync: v)),
+  );
 
   SettingsSyncService get _settingsSyncSvc => SettingsSyncService(
-        _ref,
-        _lens((s) => s.settingsSync, (s, v) => s.copyWith(settingsSync: v)),
-        uploadConfig: () => state.uploadConfig,
-        playlists: _playlistSyncSvc,
-        plugins: _pluginsSyncSvc,
-      );
+    _ref,
+    _lens((s) => s.settingsSync, (s, v) => s.copyWith(settingsSync: v)),
+    uploadConfig: () => state.uploadConfig,
+    playlists: _playlistSyncSvc,
+    plugins: _pluginsSyncSvc,
+  );
 
   HistorySyncService get _historySyncSvc => HistorySyncService(
-      _ref, _lens((s) => s.historySync, (s, v) => s.copyWith(historySync: v)));
+    _ref,
+    _lens((s) => s.historySync, (s, v) => s.copyWith(historySync: v)),
+  );
 
   CloudCredsSyncService get _cloudCredsSyncSvc => CloudCredsSyncService(
-      _ref,
-      _lens((s) => s.cloudCredsSync, (s, v) => s.copyWith(cloudCredsSync: v)));
+    _ref,
+    _lens((s) => s.cloudCredsSync, (s, v) => s.copyWith(cloudCredsSync: v)),
+  );
 
   // ---- 对外同步入口（薄委托，公共 API 不变）----
   // overwrite=true 为手动覆盖语义：上传覆盖服务端、下载覆盖本地；
@@ -310,11 +314,15 @@ class SyncNotifier extends StateNotifier<SyncState> {
   Future<void> syncFavoritesDownload({bool overwrite = false}) =>
       _favoritesSyncSvc.download(overwrite: overwrite);
 
-  Future<void> syncPluginsUpload({bool overwrite = false, SyncManualCtx? manual}) =>
-      _pluginsSyncSvc.upload(overwrite: overwrite, manual: manual);
+  Future<void> syncPluginsUpload({
+    bool overwrite = false,
+    SyncManualCtx? manual,
+  }) => _pluginsSyncSvc.upload(overwrite: overwrite, manual: manual);
 
-  Future<void> syncPluginsDownload({bool overwrite = false, SyncManualCtx? manual}) =>
-      _pluginsSyncSvc.download(overwrite: overwrite, manual: manual);
+  Future<void> syncPluginsDownload({
+    bool overwrite = false,
+    SyncManualCtx? manual,
+  }) => _pluginsSyncSvc.download(overwrite: overwrite, manual: manual);
 
   Future<void> syncSettingsUpload() => _settingsSyncSvc.upload();
 
@@ -344,11 +352,14 @@ class SyncNotifier extends StateNotifier<SyncState> {
       try {
         final j = jsonDecode(uploadJsonStr) as Map<String, dynamic>;
         state = state.copyWith(uploadConfig: UploadConfig.fromJson(j));
-      } catch (_) { /* 解析失败按默认值处理 */ }
+      } catch (_) {
+        /* 解析失败按默认值处理 */
+      }
     }
 
     final autoEnabled = prefs.getBool('${_autoSyncKey}_enabled') ?? true;
-    final autoInterval = prefs.getInt('${_autoSyncKey}_interval_seconds') ?? 3600;
+    final autoInterval =
+        prefs.getInt('${_autoSyncKey}_interval_seconds') ?? 3600;
     final autoMaxDelay = prefs.getInt('${_autoSyncKey}_max_delay') ?? 30;
     _loginSyncCompleted = prefs.getBool(_loginSyncKey) ?? false;
     state = state.copyWith(
@@ -393,6 +404,7 @@ class SyncNotifier extends StateNotifier<SyncState> {
           AppLog.warn('sync', '登录同步域执行失败: $e');
         }
       }
+
       await Future.wait([
         if (upload.playlists)
           guard(() async {
@@ -420,7 +432,9 @@ class SyncNotifier extends StateNotifier<SyncState> {
       // UI 段并发结束后串行：通知弹窗与设置冲突对话框需要独占交互，
       // 且设置同步内部可能联动歌单/插件域，须等对应域空闲后执行。
       if (context.mounted) {
-        await _ref.read(notificationServiceProvider).showPendingListenResetNotice(context);
+        await _ref
+            .read(notificationServiceProvider)
+            .showPendingListenResetNotice(context);
       }
       if (upload.settings) {
         if (context.mounted) {
@@ -444,7 +458,10 @@ class SyncNotifier extends StateNotifier<SyncState> {
     state = state.copyWith(autoSyncConfig: next);
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool('${_autoSyncKey}_enabled', next.enabled);
-    await prefs.setInt('${_autoSyncKey}_interval_seconds', next.syncIntervalSeconds);
+    await prefs.setInt(
+      '${_autoSyncKey}_interval_seconds',
+      next.syncIntervalSeconds,
+    );
     await prefs.setInt('${_autoSyncKey}_max_delay', next.maxDelayMinutes);
   }
 
@@ -479,14 +496,16 @@ class SyncNotifier extends StateNotifier<SyncState> {
           final p = item is Map ? item['path'] as String? : null;
           final title = item is Map ? item['title'] as String? : null;
           if (p != null && p.isNotEmpty) {
-            await _ref.read(favoritesProvider.notifier).add(
-              QueueItem(
-                path: p,
-                title: title ?? p.split(RegExp(r'[\\/]')).last,
-                artist: item is Map ? item['artist'] as String? ?? '' : '',
-                album: item is Map ? item['album'] as String? ?? '' : '',
-              ),
-            );
+            await _ref
+                .read(favoritesProvider.notifier)
+                .add(
+                  QueueItem(
+                    path: p,
+                    title: title ?? p.split(RegExp(r'[\\/]')).last,
+                    artist: item is Map ? item['artist'] as String? ?? '' : '',
+                    album: item is Map ? item['album'] as String? ?? '' : '',
+                  ),
+                );
             importedFavs++;
           }
         }
@@ -500,7 +519,11 @@ class SyncNotifier extends StateNotifier<SyncState> {
           .addFromBackup(prepared);
 
       final versionNote = describeBackupVersion(prepared);
-      return tr('导入成功（{note}）：共新增 {pcount} 个歌单，包含 {scount} 首歌曲', {'note': versionNote, 'pcount': importedPlaylists.length, 'scount': prepared.importedSongCount});
+      return tr('导入成功（{note}）：共新增 {pcount} 个歌单，包含 {scount} 首歌曲', {
+        'note': versionNote,
+        'pcount': importedPlaylists.length,
+        'scount': prepared.importedSongCount,
+      });
     } on FormatException catch (e) {
       return tr('文件格式不匹配或无法解析: {msg}', {'msg': e.message});
     } catch (e) {
@@ -530,7 +553,9 @@ class SyncNotifier extends StateNotifier<SyncState> {
     // Core 优先（music/match_norm::simple_norm，7202283）；桥异常回退 Dart 原实现
     try {
       return rust.simpleNorm(text: s);
-    } catch (_) {}
+    } catch (e) {
+      AppLog.debug('app', 'sync_provider 忽略异常: $e');
+    }
     return s.trim().toLowerCase();
   }
 
@@ -567,7 +592,7 @@ class SyncNotifier extends StateNotifier<SyncState> {
       !path.startsWith('https://');
 
   static ({Map<String, Song> byPath, Map<String, List<Song>> byMeta})
-      _buildLibraryIndex(Ref ref) {
+  _buildLibraryIndex(Ref ref) {
     final library = ref.read(libraryProvider);
     final byPath = <String, Song>{};
     final byMeta = <String, List<Song>>{};
@@ -613,7 +638,6 @@ class SyncNotifier extends StateNotifier<SyncState> {
 
   static String _decodeRevBase64(String s) =>
       utf8.decode(base64Decode(String.fromCharCodes(s.codeUnits.reversed)));
-
 }
 
 final syncProvider = StateNotifierProvider<SyncNotifier, SyncState>(

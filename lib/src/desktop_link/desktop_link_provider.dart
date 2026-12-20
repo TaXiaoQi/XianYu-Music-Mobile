@@ -35,7 +35,11 @@ enum DesktopLinkPhase { idle, connecting, pairing, connected, reconnecting }
 
 /// SSDP 扫描发现的桌面端候选。
 class DesktopCandidate {
-  const DesktopCandidate({required this.host, required this.port, required this.name});
+  const DesktopCandidate({
+    required this.host,
+    required this.port,
+    required this.name,
+  });
 
   final String host;
   final int port;
@@ -67,6 +71,7 @@ class DesktopLinkState {
   final String host;
   final int port;
   final bool hasSavedTarget;
+
   /// 用户可读的最近一次错误/提示（已 tr 本地化）。
   final String message;
 
@@ -93,23 +98,22 @@ class DesktopLinkState {
     String? remoteArtist,
     double? remotePosition,
     double? remoteDuration,
-  }) =>
-      DesktopLinkState(
-        phase: phase ?? this.phase,
-        scanning: scanning ?? this.scanning,
-        scanResults: scanResults ?? this.scanResults,
-        desktopName: desktopName ?? this.desktopName,
-        host: host ?? this.host,
-        port: port ?? this.port,
-        hasSavedTarget: hasSavedTarget ?? this.hasSavedTarget,
-        message: message ?? this.message,
-        remotePlaying: remotePlaying ?? this.remotePlaying,
-        remoteVolume: remoteVolume ?? this.remoteVolume,
-        remoteTitle: remoteTitle ?? this.remoteTitle,
-        remoteArtist: remoteArtist ?? this.remoteArtist,
-        remotePosition: remotePosition ?? this.remotePosition,
-        remoteDuration: remoteDuration ?? this.remoteDuration,
-      );
+  }) => DesktopLinkState(
+    phase: phase ?? this.phase,
+    scanning: scanning ?? this.scanning,
+    scanResults: scanResults ?? this.scanResults,
+    desktopName: desktopName ?? this.desktopName,
+    host: host ?? this.host,
+    port: port ?? this.port,
+    hasSavedTarget: hasSavedTarget ?? this.hasSavedTarget,
+    message: message ?? this.message,
+    remotePlaying: remotePlaying ?? this.remotePlaying,
+    remoteVolume: remoteVolume ?? this.remoteVolume,
+    remoteTitle: remoteTitle ?? this.remoteTitle,
+    remoteArtist: remoteArtist ?? this.remoteArtist,
+    remotePosition: remotePosition ?? this.remotePosition,
+    remoteDuration: remoteDuration ?? this.remoteDuration,
+  );
 }
 
 class DesktopLinkNotifier extends StateNotifier<DesktopLinkState> {
@@ -154,7 +158,9 @@ class DesktopLinkNotifier extends StateNotifier<DesktopLinkState> {
     String? pairingCode,
     bool silent = false,
   }) async {
-    if (state.phase == DesktopLinkPhase.connected && host == state.host && port == state.port) {
+    if (state.phase == DesktopLinkPhase.connected &&
+        host == state.host &&
+        port == state.port) {
       return;
     }
     final gen = ++_connectGen;
@@ -173,11 +179,7 @@ class DesktopLinkNotifier extends StateNotifier<DesktopLinkState> {
     if (gen != _connectGen) return;
 
     try {
-      final socket = await Socket.connect(
-        host,
-        port,
-        timeout: _connectTimeout,
-      );
+      final socket = await Socket.connect(host, port, timeout: _connectTimeout);
       if (gen != _connectGen ||
           _suppressReconnect ||
           state.phase == DesktopLinkPhase.idle) {
@@ -299,8 +301,11 @@ class DesktopLinkNotifier extends StateNotifier<DesktopLinkState> {
   void _startHeartbeat() {
     _heartbeat?.cancel();
     _heartbeat = Timer.periodic(_heartbeatInterval, (_) {
-      _send(LinkMessage(LinkMsgType.ping,
-          {'t': DateTime.now().millisecondsSinceEpoch}));
+      _send(
+        LinkMessage(LinkMsgType.ping, {
+          't': DateTime.now().millisecondsSinceEpoch,
+        }),
+      );
     });
   }
 
@@ -331,11 +336,7 @@ class DesktopLinkNotifier extends StateNotifier<DesktopLinkState> {
     _backoffStep += 1;
     _reconnectTimer = Timer(delay, () {
       if (_suppressReconnect || !mounted) return;
-      unawaited(connect(
-        host: state.host,
-        port: state.port,
-        silent: true,
-      ));
+      unawaited(connect(host: state.host, port: state.port, silent: true));
     });
   }
 
@@ -392,7 +393,9 @@ class DesktopLinkNotifier extends StateNotifier<DesktopLinkState> {
         if (event != RawSocketEvent.read) return;
         final dg = socket!.receive();
         if (dg == null) return;
-        final candidate = _parseSsdpReply(utf8.decode(dg.data, allowMalformed: true));
+        final candidate = _parseSsdpReply(
+          utf8.decode(dg.data, allowMalformed: true),
+        );
         if (candidate != null) {
           found['${candidate.host}:${candidate.port}'] = candidate;
         }
@@ -443,12 +446,15 @@ class DesktopLinkNotifier extends StateNotifier<DesktopLinkState> {
         if (o.length != 4) continue;
         final a = int.tryParse(o[0]) ?? 0;
         final b = int.tryParse(o[1]) ?? -1;
-        final priv = a == 10 ||
+        final priv =
+            a == 10 ||
             (a == 172 && b >= 16 && b <= 31) ||
             (a == 192 && b == 168);
         if (priv) return addr.address;
       }
-    } catch (_) {}
+    } catch (e) {
+      AppLog.debug('app', 'desktop_link_provider 忽略异常: $e');
+    }
     return null;
   }
 
@@ -481,27 +487,37 @@ class DesktopLinkNotifier extends StateNotifier<DesktopLinkState> {
       );
       final decoder = FrameDecoder();
       final reply = Completer<LinkMessage?>();
-      final sub = sock.listen((data) {
-        if (reply.isCompleted) return;
-        for (final msg in decoder.feed(data)) {
-          if (msg.type == LinkMsgType.hello && !reply.isCompleted) {
-            reply.complete(msg);
+      final sub = sock.listen(
+        (data) {
+          if (reply.isCompleted) return;
+          for (final msg in decoder.feed(data)) {
+            if (msg.type == LinkMsgType.hello && !reply.isCompleted) {
+              reply.complete(msg);
+            }
           }
-        }
-      }, onDone: () {
-        if (!reply.isCompleted) reply.complete(null);
-      }, onError: (_) {
-        if (!reply.isCompleted) reply.complete(null);
-      });
+        },
+        onDone: () {
+          if (!reply.isCompleted) reply.complete(null);
+        },
+        onError: (_) {
+          if (!reply.isCompleted) reply.complete(null);
+        },
+      );
       final gen = makeSeqGenerator();
       for (final frame in encodeFrames(
-        LinkMessage.hello(ver: kLinkProtocolVersion, role: 'remote', name: '弦予音乐'),
+        LinkMessage.hello(
+          ver: kLinkProtocolVersion,
+          role: 'remote',
+          name: '弦予音乐',
+        ),
         nextSeq: gen,
       )) {
         sock.add(frame);
       }
-      final msg = await reply.future
-          .timeout(const Duration(milliseconds: 800), onTimeout: () => null);
+      final msg = await reply.future.timeout(
+        const Duration(milliseconds: 800),
+        onTimeout: () => null,
+      );
       sub.cancel();
       if (msg == null) return null;
       final name = (msg.payload['name'] as String?) ?? '';
@@ -633,8 +649,7 @@ class DesktopLinkNotifier extends StateNotifier<DesktopLinkState> {
     }
   }
 
-  double _asDouble(Object? v) =>
-      v is num ? v.toDouble() : 0;
+  double _asDouble(Object? v) => v is num ? v.toDouble() : 0;
 
   @override
   void dispose() {
@@ -647,5 +662,5 @@ class DesktopLinkNotifier extends StateNotifier<DesktopLinkState> {
 
 final desktopLinkProvider =
     StateNotifierProvider<DesktopLinkNotifier, DesktopLinkState>((ref) {
-  return DesktopLinkNotifier();
-});
+      return DesktopLinkNotifier();
+    });

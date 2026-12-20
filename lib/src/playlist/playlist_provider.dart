@@ -138,7 +138,9 @@ class PlaylistManager extends StateNotifier<ImportedPlaylistState> {
 
   Future<void> play(ImportedPlaylist playlist, int index) async {
     final items = playlist.songs.map((s) => _toQueueItem(s)).toList();
-    await _ref.read(playerProvider.notifier).playQueue(items, startIndex: index);
+    await _ref
+        .read(playerProvider.notifier)
+        .playQueue(items, startIndex: index);
   }
 
   /// 点播歌单曲目，返回是否已开始播放。已标失效的本地条目（文件丢失）先
@@ -167,7 +169,9 @@ class PlaylistManager extends StateNotifier<ImportedPlaylistState> {
       playSongs = nextSongs;
     }
     final items = playSongs.map((s) => _toQueueItem(s)).toList();
-    await _ref.read(playerProvider.notifier).playQueue(items, startIndex: index);
+    await _ref
+        .read(playerProvider.notifier)
+        .playQueue(items, startIndex: index);
     return true;
   }
 
@@ -188,9 +192,12 @@ class PlaylistManager extends StateNotifier<ImportedPlaylistState> {
       String norm(String s) {
         try {
           return rust.simpleNorm(text: s);
-        } catch (_) {}
+        } catch (e) {
+          AppLog.debug('app', 'playlist_provider 忽略异常: $e');
+        }
         return s.trim().toLowerCase();
       }
+
       final title = norm(song.title);
       for (final (source, items) in all) {
         for (final r in items) {
@@ -200,14 +207,15 @@ class PlaylistManager extends StateNotifier<ImportedPlaylistState> {
           try {
             final decoded = jsonDecode(qi.onlineSongJson ?? '{}');
             if (decoded is Map) info = decoded.cast<String, dynamic>();
-          } catch (_) {}
+          } catch (e) {
+            AppLog.debug('app', 'playlist_provider 忽略异常: $e');
+          }
           final musicInfo = info['musicInfo'];
           return ImportedSong(
             title: song.title,
             artist: song.artist,
             album: qi.album.isNotEmpty ? qi.album : song.album,
-            duration:
-                qi.durationMs > 0 ? qi.durationMs ~/ 1000 : song.duration,
+            duration: qi.durationMs > 0 ? qi.durationMs ~/ 1000 : song.duration,
             coverUrl: qi.coverUrl ?? song.coverUrl,
             coverThumbPath: song.coverThumbPath,
             lyricsRaw: song.lyricsRaw,
@@ -239,16 +247,18 @@ class PlaylistManager extends StateNotifier<ImportedPlaylistState> {
   ///   匹配或点播时插件转在线。
   /// 在线/网盘条目不参与（path 不是本地文件系统概念）。返回是否变更。
   Future<bool> reconcileWithLibrary(
-    List<({String path, String title, String artist, int durationMs})>
-        library,
+    List<({String path, String title, String artist, int durationMs})> library,
   ) async {
     // Core 优先（music/match_norm::simple_norm，7202283）；桥异常回退 Dart 原实现
     String norm(String s) {
       try {
         return rust.simpleNorm(text: s);
-      } catch (_) {}
+      } catch (e) {
+        AppLog.debug('app', 'playlist_provider 忽略异常: $e');
+      }
       return s.trim().toLowerCase();
     }
+
     final byPath = {for (final s in library) s.path: true};
     // 曲库候选快照 JSON 化一次，整批重绑定共用（避免逐条重复序列化）。
     // 匹配核心在 Rust core（rebind_match::rebind_pick），失败/未加载时回退
@@ -301,8 +311,7 @@ class PlaylistManager extends StateNotifier<ImportedPlaylistState> {
         }
         // path 已不在库中：曲名一致 + 时长门槛内找替身
         ImportedSong? best;
-        final picked =
-            corePick(s.title, s.artist, (s.duration * 1000).round());
+        final picked = corePick(s.title, s.artist, (s.duration * 1000).round());
         if (picked != null) {
           final cand = library[picked];
           best = ImportedSong(
@@ -334,7 +343,8 @@ class PlaylistManager extends StateNotifier<ImportedPlaylistState> {
             final durOk =
                 s.duration <= 0 || cand.durationMs <= 0 || diff <= 2000;
             if (!durOk) continue;
-            final artistHit = s.artist.trim().isEmpty ||
+            final artistHit =
+                s.artist.trim().isEmpty ||
                 cand.artist.trim().isEmpty ||
                 norm(cand.artist).contains(norm(s.artist)) ||
                 norm(s.artist).contains(norm(cand.artist));
@@ -390,29 +400,29 @@ class PlaylistManager extends StateNotifier<ImportedPlaylistState> {
     AppLog.info(
       'playlist',
       '重扫歌单对账：重绑定 $rebound 条，标失效 $staled 条（保留条目，'
-      '等重扫匹配或插件转在线恢复）',
+          '等重扫匹配或插件转在线恢复）',
     );
     return true;
   }
 
   ImportedSong _copyWithStale(ImportedSong s, bool stale) => ImportedSong(
-        title: s.title,
-        artist: s.artist,
-        album: s.album,
-        duration: s.duration,
-        coverUrl: s.coverUrl,
-        coverThumbPath: s.coverThumbPath,
-        lyricsRaw: s.lyricsRaw,
-        localPath: s.localPath,
-        pluginId: s.pluginId,
-        source: s.source,
-        format: s.format,
-        musicInfo: s.musicInfo,
-        addedInApp: s.addedInApp,
-        addedAt: s.addedAt,
-        path: s.path,
-        stale: stale,
-      );
+    title: s.title,
+    artist: s.artist,
+    album: s.album,
+    duration: s.duration,
+    coverUrl: s.coverUrl,
+    coverThumbPath: s.coverThumbPath,
+    lyricsRaw: s.lyricsRaw,
+    localPath: s.localPath,
+    pluginId: s.pluginId,
+    source: s.source,
+    format: s.format,
+    musicInfo: s.musicInfo,
+    addedInApp: s.addedInApp,
+    addedAt: s.addedAt,
+    path: s.path,
+    stale: stale,
+  );
 
   QueueItem _toQueueItem(ImportedSong song) => importedSongToQueueItem(song);
 }
@@ -477,5 +487,5 @@ String jsonEncodeSafe(Map<String, dynamic> map) {
 
 final playlistManagerProvider =
     StateNotifierProvider<PlaylistManager, ImportedPlaylistState>((ref) {
-  return PlaylistManager(ref);
-});
+      return PlaylistManager(ref);
+    });

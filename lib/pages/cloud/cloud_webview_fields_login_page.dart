@@ -15,8 +15,7 @@ import '../../src/cloud/cloud_types.dart';
 import '../../src/cloud/providers/webview_login_support.dart';
 import '../../src/core/application_logger.dart';
 import '../../src/i18n/i18n.dart';
-import '../../src/navigation/shell.dart'
-    show landscapeSettingsCategoryProvider;
+import '../../src/navigation/shell.dart' show landscapeSettingsCategoryProvider;
 import '../../src/widgets/app_toast.dart';
 import '../../src/widgets/press_scale.dart';
 import 'cloud_login_form_kit.dart';
@@ -170,15 +169,14 @@ class _CloudWebviewFieldsLoginPageState
   /// WebView 视图（Android 用 Hybrid Composition 承载：默认 TLHC
   /// 纹理模式拖动滑块渲染滞后（抬手才刷新），HC 实时）。页面与二次
   /// 验证弹窗小窗共用同一 controller。
-  Widget _webviewView(WebViewController controller) =>
-      Platform.isAndroid
-          ? WebViewWidget.fromPlatformCreationParams(
-              params: AndroidWebViewWidgetCreationParams(
-                controller: controller.platform as AndroidWebViewController,
-                displayWithHybridComposition: true,
-              ),
-            )
-          : WebViewWidget(controller: controller);
+  Widget _webviewView(WebViewController controller) => Platform.isAndroid
+      ? WebViewWidget.fromPlatformCreationParams(
+          params: AndroidWebViewWidgetCreationParams(
+            controller: controller.platform as AndroidWebViewController,
+            displayWithHybridComposition: true,
+          ),
+        )
+      : WebViewWidget(controller: controller);
 
   void _startWebviewFlow() {
     setState(() {
@@ -192,10 +190,12 @@ class _CloudWebviewFieldsLoginPageState
         'XianYuLogin',
         onMessageReceived: _onChannelMessage,
       )
-      ..setNavigationDelegate(NavigationDelegate(
-        onPageFinished: (url) => _onPageFinished(url),
-        onWebResourceError: (_) {},
-      ));
+      ..setNavigationDelegate(
+        NavigationDelegate(
+          onPageFinished: (url) => _onPageFinished(url),
+          onWebResourceError: (_) {},
+        ),
+      );
     setState(() => _controller = controller);
     _bootstrap(controller);
   }
@@ -205,7 +205,9 @@ class _CloudWebviewFieldsLoginPageState
     if (ua != null) {
       try {
         await controller.setUserAgent(ua);
-      } catch (_) {}
+      } catch (e) {
+        AppLog.debug('app', 'cloud_webview_fields_login_page 忽略异常: $e');
+      }
     }
     try {
       await controller.loadRequest(Uri.parse(_provider.webviewFieldsLoginUrl));
@@ -237,11 +239,11 @@ class _CloudWebviewFieldsLoginPageState
       return;
     }
     final post = _provider.captureRule?.postLoginUrl;
-    final postHost =
-        post == null ? null : Uri.tryParse(post)?.host;
+    final postHost = post == null ? null : Uri.tryParse(post)?.host;
     // 排除执行页自身（同 host 不同 path 的盘，如迅雷 /login/ = 主站域）。
     final loginUri = Uri.tryParse(_provider.webviewFieldsLoginUrl);
-    final isExecPage = loginUri != null &&
+    final isExecPage =
+        loginUri != null &&
         u != null &&
         u.host == loginUri.host &&
         u.path == loginUri.path;
@@ -273,7 +275,8 @@ class _CloudWebviewFieldsLoginPageState
       var lastSig = '';
       for (var round = 0; round < 6; round++) {
         await Future<void>.delayed(
-            Duration(milliseconds: round == 0 ? 3000 : 2500));
+          Duration(milliseconds: round == 0 ? 3000 : 2500),
+        );
         if (!mounted || _finishing) return;
         final sig = await _session.cookieSignature(controller);
         if (sig.isEmpty) continue;
@@ -310,8 +313,9 @@ class _CloudWebviewFieldsLoginPageState
       if (controller == null) return;
       if (mounted) setState(() => _hint = tr('登录成功，正在写入登录态…'));
       try {
-        await controller
-            .loadRequest(Uri.parse(_provider.ticketExchangeUrl(ticket)));
+        await controller.loadRequest(
+          Uri.parse(_provider.ticketExchangeUrl(ticket)),
+        );
       } catch (e) {
         AppLog.warn('cloud', '${_provider.id} ticket 兑换失败: $e');
         if (mounted) _backToForm(tr('登录票据兑换失败，请重试'));
@@ -362,8 +366,7 @@ class _CloudWebviewFieldsLoginPageState
     } catch (e) {
       _smsDialogShown = false;
       if (!mounted) return;
-      _backToForm(
-          e is CloudException ? e.message : tr('安全验证页打开失败，请重试'));
+      _backToForm(e is CloudException ? e.message : tr('安全验证页打开失败，请重试'));
       return;
     }
     if (!mounted) {
@@ -381,7 +384,8 @@ class _CloudWebviewFieldsLoginPageState
       }),
       onSend: () async {
         await controller!.runJavaScript(
-            'window.__xyResendSms && window.__xyResendSms()');
+          'window.__xyResendSms && window.__xyResendSms()',
+        );
       },
     );
     _smsDialogShown = false;
@@ -395,7 +399,8 @@ class _CloudWebviewFieldsLoginPageState
       if (!mounted) return;
       setState(() => _hint = tr('正在提交验证码…'));
       await controller.runJavaScript(
-          'window.__xyFillSms && window.__xyFillSms(${jsonEncode(code)})');
+        'window.__xyFillSms && window.__xyFillSms(${jsonEncode(code)})',
+      );
     } catch (e) {
       AppLog.warn('cloud', '${_provider.id} 验证码注入失败: $e');
       if (!mounted) return;
@@ -417,9 +422,12 @@ class _CloudWebviewFieldsLoginPageState
     for (var i = 0; i < 40; i++) {
       try {
         final r = await controller.runJavaScriptReturningResult(
-            '!!(window.__xyFillSms || window.__xyXlFillSms)');
+          '!!(window.__xyFillSms || window.__xyXlFillSms)',
+        );
         if (r.toString() == 'true') return controller;
-      } catch (_) {}
+      } catch (e) {
+        AppLog.debug('app', 'cloud_webview_fields_login_page 忽略异常: $e');
+      }
       await Future<void>.delayed(const Duration(milliseconds: 250));
     }
     throw const CloudException('登录页加载失败，请重试');
@@ -438,7 +446,9 @@ class _CloudWebviewFieldsLoginPageState
             if (v is String && v.trim().isNotEmpty) return v.trim();
           }
         }
-      } catch (_) {}
+      } catch (e) {
+        AppLog.debug('app', 'cloud_webview_fields_login_page 忽略异常: $e');
+      }
     }
     return t;
   }
@@ -502,8 +512,7 @@ class _CloudWebviewFieldsLoginPageState
       showXianYuToast(context, tr('请填写完整'));
       return;
     }
-    final usingPassword =
-        (_ctrls['password']?.text.trim() ?? '').isNotEmpty;
+    final usingPassword = (_ctrls['password']?.text.trim() ?? '').isNotEmpty;
     if (_provider.webviewFieldsIsSms && !usingPassword) {
       // 短信辅助模式（天翼同款交互）：表单提交直接弹二次验证弹窗，弹窗
       // 内点「发送验证码」才走官方页发码（首次发码也由弹窗触发），确认
@@ -548,9 +557,7 @@ class _CloudWebviewFieldsLoginPageState
 
   /// 主体：表单阶段 = 说明文案 + 账密表单；执行阶段 = WebView 盾执行器。
   Widget _buildBody(ColorScheme scheme) {
-    return _stage == _Stage.running
-        ? _buildRunner()
-        : _buildFieldsForm(scheme);
+    return _stage == _Stage.running ? _buildRunner() : _buildFieldsForm(scheme);
   }
 
   /// 账密表单（天翼同款公共 kit，字段按 provider.loginFields 泛化）：
@@ -561,9 +568,9 @@ class _CloudWebviewFieldsLoginPageState
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         CloudLoginHintText(
-          text: _provider.webviewFieldsSmsHint ??
-              tr('登录{name}后即可播放网盘内的音乐',
-                  {'name': _provider.displayName}),
+          text:
+              _provider.webviewFieldsSmsHint ??
+              tr('登录{name}后即可播放网盘内的音乐', {'name': _provider.displayName}),
         ),
         const SizedBox(height: 20),
         for (final f in _provider.loginFields)
@@ -586,16 +593,15 @@ class _CloudWebviewFieldsLoginPageState
               keyboard: f.isPhone
                   ? TextInputType.phone
                   : (f.obscure
-                      ? TextInputType.visiblePassword
-                      : TextInputType.emailAddress),
+                        ? TextInputType.visiblePassword
+                        : TextInputType.emailAddress),
               suffixIcon: f.obscure
                   ? CloudLoginEyeToggle(
                       obscured: _obscure,
                       onToggle: () => setState(() => _obscure = !_obscure),
                     )
                   : null,
-              onSubmitted:
-                  f.obscure && _obscure ? (_) => _submit() : null,
+              onSubmitted: f.obscure && _obscure ? (_) => _submit() : null,
             ),
             if (f.collapseLabel != null)
               Padding(
@@ -677,12 +683,14 @@ class _CloudWebviewFieldsLoginPageState
           child: controller == null
               ? const Center(child: CircularProgressIndicator())
               : _webviewInDialog
-                  // WebView 已挂进二次验证弹窗小窗：页面只留进度占位。
-                  ? const Center(
-                      child: Text('请在弹窗中完成安全验证',
-                          style: TextStyle(color: Colors.white54)),
-                    )
-                  : Stack(
+              // WebView 已挂进二次验证弹窗小窗：页面只留进度占位。
+              ? const Center(
+                  child: Text(
+                    '请在弹窗中完成安全验证',
+                    style: TextStyle(color: Colors.white54),
+                  ),
+                )
+              : Stack(
                   children: [
                     ClipRRect(
                       borderRadius: BorderRadius.circular(16),
