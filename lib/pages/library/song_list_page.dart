@@ -120,7 +120,7 @@ class _SongListPageState extends ConsumerState<SongListPage> {
       );
     }
     final floating =
-        MediaQuery.of(context).orientation != Orientation.landscape &&
+        MediaQuery.orientationOf(context) != Orientation.landscape &&
         (ref.watch(
               settingsProvider.select(
                 (s) => s.valueOrNull?.floatingSearchBar ?? false,

@@ -114,7 +114,7 @@ class _ImportDialogState extends ConsumerState<_ImportDialog>
       child: Container(
         constraints: BoxConstraints(
           maxWidth: 560,
-          maxHeight: MediaQuery.of(context).size.height * 0.8,
+          maxHeight: MediaQuery.sizeOf(context).height * 0.8,
         ),
         // 桌面端同款玻璃弹窗：材质开启时整窗毛玻璃透底（无按钮区）
         child: GlassDialogShell(

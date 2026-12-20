@@ -139,7 +139,7 @@ class _PluginDetailSheetState extends ConsumerState<_PluginDetailSheet> {
         padding: const EdgeInsets.fromLTRB(18, 16, 18, 10),
         child: ConstrainedBox(
           constraints: BoxConstraints(
-            maxHeight: MediaQuery.of(context).size.height * 0.72,
+            maxHeight: MediaQuery.sizeOf(context).height * 0.72,
           ),
           child: ListView(
             shrinkWrap: true,

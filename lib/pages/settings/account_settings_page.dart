@@ -28,7 +28,7 @@ import '../../src/settings/settings_native_service.dart';
 /// 子页入口：横屏改挂设置右面板容器（/cloud、/account 已注册为嵌入
 /// 面板，导航栏管理同款），竖屏维持全屏路由推送
 void _openSubPanel(BuildContext context, WidgetRef ref, String path) {
-  if (MediaQuery.of(context).orientation == Orientation.landscape) {
+  if (MediaQuery.orientationOf(context) == Orientation.landscape) {
     ref.read(landscapeSettingsCategoryProvider.notifier).state = path;
   } else {
     context.push(path);
@@ -119,7 +119,7 @@ class _AccountSettingsPageState extends ConsumerState<AccountSettingsPage> {
                 16,
                 GlassTopBar.height(context),
                 16,
-                40 + MediaQuery.of(context).padding.bottom,
+                40 + MediaQuery.paddingOf(context).bottom,
               ),
               children: items,
             ),

@@ -170,8 +170,8 @@ class _SideNavRailState extends ConsumerState<_SideNavRail>
 
   @override
   Widget build(BuildContext context) {
-    final screenSize = MediaQuery.of(context).size;
-    final padding = MediaQuery.of(context).padding;
+    final screenSize = MediaQuery.sizeOf(context);
+    final padding = MediaQuery.paddingOf(context);
 
     final floatingSearchBar = ref.watch(
       settingsProvider.select((s) => s.valueOrNull?.floatingSearchBar ?? false),

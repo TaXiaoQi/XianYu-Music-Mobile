@@ -544,7 +544,7 @@ extension _SettingsCategoryPagePicks on _SettingsCategoryPageState {
       context,
       (dialogContext) => ConstrainedBox(
         constraints: BoxConstraints(
-          maxHeight: MediaQuery.of(dialogContext).size.height * 0.6,
+          maxHeight: MediaQuery.sizeOf(dialogContext).height * 0.6,
         ),
         child: SingleChildScrollView(
           padding: const EdgeInsets.symmetric(vertical: 8),

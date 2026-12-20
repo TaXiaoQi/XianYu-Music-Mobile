@@ -18,7 +18,7 @@ class _SuggestionView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final bottomInset = MediaQuery.of(context).padding.bottom + 24;
+    final bottomInset = MediaQuery.paddingOf(context).bottom + 24;
 
     return ListView(
       padding: EdgeInsets.fromLTRB(16, topPadding, 16, bottomInset),
@@ -105,7 +105,7 @@ class SearchIdleView extends ConsumerWidget {
     final scheme = Theme.of(context).colorScheme;
     final history = ref.watch(searchHistoryProvider);
     final hotAsync = ref.watch(_hotSearchProvider);
-    final bottomInset = MediaQuery.of(context).padding.bottom + 24;
+    final bottomInset = MediaQuery.paddingOf(context).bottom + 24;
 
     return ListView(
       padding: EdgeInsets.fromLTRB(16, topPadding, 16, bottomInset),

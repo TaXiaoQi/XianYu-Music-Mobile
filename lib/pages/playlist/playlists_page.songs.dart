@@ -541,7 +541,7 @@ class _PlaylistSongsState extends ConsumerState<_PlaylistSongs> {
         final rowExtent = m.songCover + 2 * m.vPad;
         final bottomPad =
             (hasSong ? 92.0 : 150.0) +
-            MediaQuery.of(context).padding.bottom +
+            MediaQuery.paddingOf(context).bottom +
             (inBatch ? 140 : 0);
 
         Widget batchRow(int display) {

@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/application_logger.dart';
+import '../core/bounded_cache.dart';
 import '../core/db_path.dart';
 import '../library/saf_channel.dart';
 import '../online/cover_proxy.dart';
@@ -82,13 +83,15 @@ class CoverImage extends ConsumerStatefulWidget {
 }
 
 class _CoverImageState extends ConsumerState<CoverImage> {
-  static final Map<String, String> _cache = {};
-  static final Set<String> _prewarmed = {};
+  static final BoundedCache<String, String> _cache = BoundedCache(512);
+  static final BoundedSet<String> _prewarmed = BoundedSet(512);
   String? _path;
+  bool _pathExists = false;
 
   Uint8List? _proxied;
 
   String? _thumbPath;
+  bool _thumbExists = false;
 
   int? _loadedCacheWidth;
 
@@ -107,8 +110,10 @@ class _CoverImageState extends ConsumerState<CoverImage> {
         oldWidget.thumbPath != widget.thumbPath ||
         oldWidget.highQuality != widget.highQuality) {
       _path = null;
+      _pathExists = false;
       _proxied = null;
       _thumbPath = null;
+      _thumbExists = false;
       _loadedCacheWidth = null;
       _load();
       _maybeProxy();
@@ -141,7 +146,7 @@ class _CoverImageState extends ConsumerState<CoverImage> {
     if (!widget.highQuality &&
         direct != null &&
         direct.isNotEmpty &&
-        File(direct).existsSync()) {
+        await File(direct).exists()) {
       _cache[widget.songPath] = direct;
       _setPath(direct);
       return;
@@ -152,8 +157,15 @@ class _CoverImageState extends ConsumerState<CoverImage> {
     if (widget.highQuality) unawaited(_ensureThumbPath());
     final cached = _cache[cacheKey];
     if (cached != null) {
-      _setPath(cached.isEmpty ? null : cached);
-      return;
+      if (cached.isEmpty) {
+        _setPath(null);
+        return;
+      }
+      if (await File(cached).exists()) {
+        _setPath(cached);
+        return;
+      }
+      _cache.remove(cacheKey);
     }
     try {
       final dbPath = await ref.read(dbPathProvider.future);
@@ -182,9 +194,11 @@ class _CoverImageState extends ConsumerState<CoverImage> {
           );
         }
       }
-      _cache[cacheKey] = p;
-      _setPath(p.isEmpty ? null : p);
-    } catch (_) {
+      final exists = p.isNotEmpty && await File(p).exists();
+      _cache[cacheKey] = exists ? p : '';
+      _setPath(exists ? p : null);
+    } catch (e) {
+      AppLog.debug('ui', '读取封面失败: $e');
       _cache[cacheKey] = '';
       _setPath(null);
     }
@@ -192,18 +206,25 @@ class _CoverImageState extends ConsumerState<CoverImage> {
 
   Future<void> _ensureThumbPath() async {
     if (_thumbPath != null) return;
-    // 缓存命中但无效（如 hq=false 实例在本地 DB 无封面时写入的空串）
-    // 不能短路：必须继续尝试 widget.thumbPath（网盘内嵌封面路径），
-    // 否则后续实例永远占位
     final cached = _cache[widget.songPath];
-    if (cached != null && cached.isNotEmpty && File(cached).existsSync()) {
-      if (mounted) setState(() => _thumbPath = cached);
+    if (cached != null && cached.isNotEmpty && await File(cached).exists()) {
+      if (mounted) {
+        setState(() {
+          _thumbPath = cached;
+          _thumbExists = true;
+        });
+      }
       return;
     }
     final direct = widget.thumbPath;
-    if (direct != null && direct.isNotEmpty && File(direct).existsSync()) {
+    if (direct != null && direct.isNotEmpty && await File(direct).exists()) {
       _cache[widget.songPath] = direct;
-      if (mounted) setState(() => _thumbPath = direct);
+      if (mounted) {
+        setState(() {
+          _thumbPath = direct;
+          _thumbExists = true;
+        });
+      }
       return;
     }
     try {
@@ -216,24 +237,36 @@ class _CoverImageState extends ConsumerState<CoverImage> {
       );
       if (p.isEmpty) return;
       _cache[widget.songPath] = p;
-      if (mounted && File(p).existsSync()) setState(() => _thumbPath = p);
+      final exists = await File(p).exists();
+      if (mounted && exists) {
+        setState(() {
+          _thumbPath = p;
+          _thumbExists = true;
+        });
+      }
     } catch (e) {
-      AppLog.debug('ui', '读取封面缩略图缓存失败: $e');
+      AppLog.debug('ui', '读取封面缩略图失败: $e');
     }
   }
 
   void _setPath(String? p) {
     if (!mounted) return;
-    setState(() => _path = p);
-    if (p == null || p.isEmpty || widget.highQuality) return;
+    final valid = p != null && p.isNotEmpty;
+    setState(() {
+      _path = p;
+      _pathExists = valid;
+    });
+    if (!valid || widget.highQuality) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || _path == null || _path!.isEmpty) return;
+      if (!mounted || _path == null || !_pathExists) return;
       final provider = ResizeImage.resizeIfNeeded(
         _cacheWidth,
         null,
         FileImage(File(_path!)),
       );
-      precacheImage(provider, context).catchError((_) => <void>[]);
+      precacheImage(provider, context).catchError((Object e) {
+        AppLog.debug('ui', '封面预缓存失败: $e');
+      });
     });
   }
 
@@ -277,9 +310,9 @@ class _CoverImageState extends ConsumerState<CoverImage> {
 
   Widget _localImage() {
     final path = _path;
-    if (path == null || !File(path).existsSync()) {
+    if (path == null || !_pathExists) {
       final thumb = _thumbPath;
-      if (thumb != null && File(thumb).existsSync()) {
+      if (thumb != null && _thumbExists) {
         return Image.file(
           File(thumb),
           fit: BoxFit.cover,
@@ -304,7 +337,7 @@ class _CoverImageState extends ConsumerState<CoverImage> {
 
   Widget _thumbOrPlaceholder() {
     final thumb = _thumbPath;
-    if (thumb != null && File(thumb).existsSync()) {
+    if (thumb != null && _thumbExists) {
       return Image.file(File(thumb), fit: BoxFit.cover, gaplessPlayback: true);
     }
     return _placeholder();
@@ -320,7 +353,7 @@ class _CoverImageState extends ConsumerState<CoverImage> {
   int? _computeCacheWidth() {
     final w = widget.width;
     if (!w.isFinite || w <= 0) return null;
-    final px = w * MediaQuery.of(context).devicePixelRatio;
+    final px = w * MediaQuery.devicePixelRatioOf(context);
     if (!px.isFinite) return null;
     if (widget.highQuality) return px.round();
     int slot = px.round().clamp(1, 256);

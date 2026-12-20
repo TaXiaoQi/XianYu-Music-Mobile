@@ -119,7 +119,7 @@ class _LiquidWaveState extends State<LiquidWave> {
     }
     _capturing = true;
     try {
-      final dpr = MediaQuery.of(context).devicePixelRatio;
+      final dpr = MediaQuery.devicePixelRatioOf(context);
       final image = captureRegionSync(renderObject, dpr);
       if (image == null || !mounted) {
         image?.dispose();
@@ -159,7 +159,7 @@ class _LiquidWaveState extends State<LiquidWave> {
               rects: widget.rects,
               refract: widget.refract,
               chroma: widget.chroma,
-              dpr: MediaQuery.of(context).devicePixelRatio,
+              dpr: MediaQuery.devicePixelRatioOf(context),
               scrollOffset: globalScrollOffset.value,
             ),
           ),

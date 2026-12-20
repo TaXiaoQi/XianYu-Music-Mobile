@@ -73,13 +73,13 @@ class PlaylistsPage extends ConsumerWidget {
     const headerH = 48.0;
     final portraitFloating =
         !inMusicPane &&
-        MediaQuery.of(context).orientation != Orientation.landscape &&
+        MediaQuery.orientationOf(context) != Orientation.landscape &&
         floating;
     // 横屏固定态：shell 固定带盖住顶部（带内全局 chrome），页面标题/动作
     // 收进玻璃胶囊整体下移到带下，不另画贴顶顶栏
     final landscapeFixed =
         !inMusicPane &&
-        MediaQuery.of(context).orientation == Orientation.landscape &&
+        MediaQuery.orientationOf(context) == Orientation.landscape &&
         !floating;
 
     return HideShellChrome(
@@ -377,7 +377,7 @@ class _PlaylistDetailPageState extends ConsumerState<PlaylistDetailPage>
     final statusBar = MediaQuery.paddingOf(context).top;
     final portraitFloating =
         !widget.embedded &&
-        MediaQuery.of(context).orientation == Orientation.portrait &&
+        MediaQuery.orientationOf(context) == Orientation.portrait &&
         floating;
 
     return HideShellChrome(

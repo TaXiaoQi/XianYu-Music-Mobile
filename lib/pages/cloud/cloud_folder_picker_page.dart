@@ -289,7 +289,7 @@ class _CloudFolderPickerPageState extends ConsumerState<CloudFolderPickerPage> {
     final currentSelected =
         _stack.isNotEmpty && _selected.contains(_stack.last.path);
     final landscape =
-        MediaQuery.of(context).orientation == Orientation.landscape;
+        MediaQuery.orientationOf(context) == Orientation.landscape;
     if (widget.embedded) {
       // 与 CloudBindPage.embedded 同款：裸内容列，标题由面板宿主统一带
       // head 位绘制；顶距自垫栏高，面包屑/工具行/列表/底条结构不变
@@ -689,7 +689,7 @@ class _CloudFolderPickerPageState extends ConsumerState<CloudFolderPickerPage> {
         16,
         10,
         16,
-        12 + MediaQuery.of(context).padding.bottom,
+        12 + MediaQuery.paddingOf(context).bottom,
       ),
       child: Text(
         tr('已选 {n} 个文件夹', {'n': '${_selected.length}'}),

@@ -64,7 +64,7 @@ class _LeaderboardPageState extends ConsumerState<LeaderboardPage>
     final scheme = Theme.of(context).colorScheme;
     final portraitFloating =
         !widget.embedded &&
-        MediaQuery.of(context).orientation != Orientation.landscape &&
+        MediaQuery.orientationOf(context) != Orientation.landscape &&
         (ref.watch(
               settingsProvider.select(
                 (s) => s.valueOrNull?.floatingSearchBar ?? false,

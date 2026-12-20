@@ -108,7 +108,7 @@ class _OnlineCoverState extends ConsumerState<OnlineCover> {
 
   @override
   Widget build(BuildContext context) {
-    final cw = (widget.size * MediaQuery.of(context).devicePixelRatio).round();
+    final cw = (widget.size * MediaQuery.devicePixelRatioOf(context)).round();
 
     // 本地封面优先（网盘内嵌封面提取结果）；文件失效降级网络图/占位图
     final fp = widget.filePath;

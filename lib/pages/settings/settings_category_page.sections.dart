@@ -1373,7 +1373,7 @@ extension _SettingsCategoryPageSections on _SettingsCategoryPageState {
   /// 工具子页入口：横屏改挂设置右面板容器（/audio-convert 等已注册为
   /// 嵌入面板，导航栏管理同款），竖屏维持全屏路由推送
   void _openToolPanel(BuildContext context, String path) {
-    if (MediaQuery.of(context).orientation == Orientation.landscape) {
+    if (MediaQuery.orientationOf(context) == Orientation.landscape) {
       ref.read(landscapeSettingsCategoryProvider.notifier).state = path;
     } else {
       context.push(path);

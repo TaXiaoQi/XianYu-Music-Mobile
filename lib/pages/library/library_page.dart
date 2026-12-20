@@ -441,7 +441,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage>
             (ref.watch(playerProvider.select((s) => s.current != null))
                 ? 92.0
                 : 16.0) +
-            MediaQuery.of(context).padding.bottom,
+            MediaQuery.paddingOf(context).bottom,
       ),
       onPlay: (list, i) => ref.read(libraryProvider.notifier).playList(list, i),
     );
@@ -464,7 +464,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage>
     );
     final statusBar = MediaQuery.paddingOf(context).top;
     final landscape =
-        MediaQuery.of(context).orientation == Orientation.landscape;
+        MediaQuery.orientationOf(context) == Orientation.landscape;
     // paneEmbedded 短路时不订阅 landscapeLibraryProvider：面板态布局与
     // 该状态解耦（见 paneEmbedded 注释）
     final inMusicPane =

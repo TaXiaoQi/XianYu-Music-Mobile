@@ -288,11 +288,11 @@ class _WallpaperPreviewPageState extends ConsumerState<_WallpaperPreviewPage> {
   bool get _hasVideo =>
       ((widget.wallpaper['videoUrl'] as String?) ?? '').isNotEmpty;
 
-  bool get _hasLocal => _localPath != null && File(_localPath!).existsSync();
+  bool get _hasLocal => _localPath != null;
 
   Future<void> _initPreviewVideo() async {
     final lp = _localPath;
-    if (lp == null || !File(lp).existsSync()) return;
+    if (lp == null || !await File(lp).exists()) return;
     await _disposePreviewVideo();
     final controller = VideoPlayerController.file(File(lp))
       ..setLooping(true)
@@ -334,13 +334,21 @@ class _WallpaperPreviewPageState extends ConsumerState<_WallpaperPreviewPage> {
   @override
   void initState() {
     super.initState();
+    unawaited(_resolveInitialLocalPath());
+  }
+
+  Future<void> _resolveInitialLocalPath() async {
     final lp = (widget.wallpaper['localPath'] as String?) ?? '';
-    if (lp.isNotEmpty && File(lp).existsSync()) {
-      _localPath = lp;
+    if (lp.isEmpty) return;
+    try {
+      if (!await File(lp).exists()) return;
+    } catch (e) {
+      AppLog.debug('wallpaper', '检查本地壁纸失败: $e');
+      return;
     }
-    if (_isVideo && _hasLocal) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _initPreviewVideo());
-    }
+    if (!mounted) return;
+    setState(() => _localPath = lp);
+    if (_isVideo) await _initPreviewVideo();
   }
 
   @override
@@ -377,9 +385,14 @@ class _WallpaperPreviewPageState extends ConsumerState<_WallpaperPreviewPage> {
         'wallpaper_$id${cacheKey.isEmpty ? '' : '_$cacheKey'}_${_safeName(widget.wallpaper)}.$ext',
       ),
     );
-    if (file.existsSync() &&
-        file.lengthSync() > 0 &&
-        (isVideo ? cacheKey.isNotEmpty : true)) {
+    var cachedFileReady = false;
+    try {
+      final stat = await file.stat();
+      cachedFileReady = stat.type == FileSystemEntityType.file && stat.size > 0;
+    } catch (e) {
+      AppLog.debug('wallpaper', '检查壁纸缓存文件失败: $e');
+    }
+    if (cachedFileReady && (isVideo ? cacheKey.isNotEmpty : true)) {
       if (!silent) {
         await _recordDownload(widget.wallpaper, file.path);
         _downloadsRevision.value++;
@@ -420,8 +433,13 @@ class _WallpaperPreviewPageState extends ConsumerState<_WallpaperPreviewPage> {
       final dir = await MediaAssets.wallpaperDir();
       final id = widget.wallpaper['id'];
       final posterFile = File(p.join(dir.path, 'wallpaper_${id}_poster.jpg'));
-      if (posterFile.existsSync() && posterFile.lengthSync() > 0) {
-        return posterFile.path;
+      try {
+        final stat = await posterFile.stat();
+        if (stat.type == FileSystemEntityType.file && stat.size > 0) {
+          return posterFile.path;
+        }
+      } catch (e) {
+        AppLog.debug('wallpaper', '检查壁纸封面缓存失败: $e');
       }
       var url = (widget.wallpaper['videoPoster'] as String?) ?? '';
       if (url.isEmpty) url = (widget.wallpaper['imageUrl'] as String?) ?? '';

@@ -318,7 +318,7 @@ Future<String> _friendlyFolderName(String path) async {
   return name;
 }
 
-final Map<String, String> _folderNameCache = {};
+final BoundedCache<String, String> _folderNameCache = BoundedCache(256);
 
 class _UnauthorizedBanner extends StatelessWidget {
   final List<String> lost;

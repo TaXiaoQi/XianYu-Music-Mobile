@@ -175,7 +175,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> with HideMiniBar {
   ) {
     // 悬浮口径与主题/壁纸中心一致:竖屏且开了悬浮搜索条时表头悬浮
     final floating =
-        MediaQuery.of(context).orientation != Orientation.landscape &&
+        MediaQuery.orientationOf(context) != Orientation.landscape &&
         (ref.watch(
               settingsProvider.select(
                 (s) => s.valueOrNull?.floatingSearchBar ?? false,
@@ -205,7 +205,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> with HideMiniBar {
               16,
               GlassTopBar.height(context, bottom: searchBox),
               16,
-              92 + MediaQuery.of(context).padding.bottom,
+              92 + MediaQuery.paddingOf(context).bottom,
             ),
             itemCount: _query.trim().isEmpty ? groups.length : 1,
             itemBuilder: (context, i) {
@@ -250,7 +250,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> with HideMiniBar {
     BuildContext context,
     List<(String, List<_CategoryEntry>)> groups,
   ) {
-    final statusBar = MediaQuery.of(context).padding.top;
+    final statusBar = MediaQuery.paddingOf(context).top;
     return Scaffold(
       backgroundColor: appScaffoldBackground(context, ref),
       resizeToAvoidBottomInset: false,
@@ -262,7 +262,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> with HideMiniBar {
               16,
               statusBar + 8 + 44 + 12,
               16,
-              92 + MediaQuery.of(context).padding.bottom,
+              92 + MediaQuery.paddingOf(context).bottom,
             ),
             itemCount: _query.trim().isEmpty ? groups.length : 1,
             itemBuilder: (context, i) {
@@ -791,7 +791,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> with HideMiniBar {
         8,
         topInset,
         8,
-        24 + MediaQuery.of(context).padding.bottom,
+        24 + MediaQuery.paddingOf(context).bottom,
       ),
       children: [
         if (_query.trim().isEmpty)

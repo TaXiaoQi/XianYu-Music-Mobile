@@ -213,7 +213,7 @@ class _CloudBindPageState extends ConsumerState<CloudBindPage> {
                 16,
                 GlassTopBar.height(context),
                 16,
-                40 + MediaQuery.of(context).padding.bottom,
+                40 + MediaQuery.paddingOf(context).bottom,
               ),
               children: [
                 _LinkImportCard(),

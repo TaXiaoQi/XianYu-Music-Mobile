@@ -375,8 +375,8 @@ class _FlyingCoverOverlayState extends State<_FlyingCoverOverlay>
     super.didChangeDependencies();
     if (_initialized) return;
     _initialized = true;
-    final size = MediaQuery.of(context).size;
-    final bottom = MediaQuery.of(context).padding.bottom;
+    final size = MediaQuery.sizeOf(context);
+    final bottom = MediaQuery.paddingOf(context).bottom;
     _fallbackRect = Rect.fromLTWH(20, size.height - bottom - 64, 46, 46);
 
     // 飞行副本解码宽度与真封面/预取预热统一（CoverImage.fullCoverDecodePx），

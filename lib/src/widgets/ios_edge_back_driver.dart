@@ -40,7 +40,7 @@ class _EdgeBackGestureScopeState extends State<EdgeBackGestureScope> {
   bool _active = false;
 
   void _handleStart(Offset position) {
-    final width = MediaQuery.of(context).size.width;
+    final width = MediaQuery.sizeOf(context).width;
     final claimed = PredictiveBackSyntheticDispatch.start(
       _synthEvent(position, clampDouble(position.dx / width, 0.0, 1.0)),
     );
@@ -50,7 +50,7 @@ class _EdgeBackGestureScopeState extends State<EdgeBackGestureScope> {
 
   void _handleUpdate(Offset position) {
     if (!_active) return;
-    final width = MediaQuery.of(context).size.width;
+    final width = MediaQuery.sizeOf(context).width;
     final progress = clampDouble(position.dx / width, 0.0, 1.0);
     PredictiveBackSyntheticDispatch.update(_synthEvent(position, progress));
   }
@@ -58,7 +58,7 @@ class _EdgeBackGestureScopeState extends State<EdgeBackGestureScope> {
   void _handleEnd(Offset position, double velocityDx) {
     if (!_active) return;
     _active = false;
-    final width = MediaQuery.of(context).size.width;
+    final width = MediaQuery.sizeOf(context).width;
     final progress = clampDouble(position.dx / width, 0.0, 1.0);
     if (progress > _EdgeBackRecognizer.commitProgress ||
         velocityDx > _EdgeBackRecognizer.commitVelocity) {
@@ -107,8 +107,8 @@ class _EdgeBackGestureScopeState extends State<EdgeBackGestureScope> {
                     (_EdgeBackRecognizer instance) {
                       instance
                         ..shouldAcceptPointer = (PointerDownEvent event) {
-                          final mq = MediaQuery.of(context);
-                          return mq.orientation == Orientation.portrait;
+                          return MediaQuery.orientationOf(context) ==
+                              Orientation.portrait;
                         }
                         ..onStart = (Offset position) {
                           _handleStart(position);

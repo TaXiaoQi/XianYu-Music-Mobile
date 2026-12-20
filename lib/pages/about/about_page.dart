@@ -225,7 +225,7 @@ class _AboutPageState extends ConsumerState<AboutPage> {
     ];
     final portraitFloating =
         !widget.embedded &&
-        MediaQuery.of(context).orientation != Orientation.landscape &&
+        MediaQuery.orientationOf(context) != Orientation.landscape &&
         (ref.watch(
               settingsProvider.select(
                 (s) => s.valueOrNull?.floatingSearchBar ?? false,

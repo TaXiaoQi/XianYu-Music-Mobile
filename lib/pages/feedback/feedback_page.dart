@@ -453,7 +453,7 @@ class _FeedbackPageState extends ConsumerState<FeedbackPage>
     final auth = ref.watch(authProvider);
     final portraitFloating =
         !widget.embedded &&
-        MediaQuery.of(context).orientation != Orientation.landscape &&
+        MediaQuery.orientationOf(context) != Orientation.landscape &&
         (ref.watch(
               settingsProvider.select(
                 (s) => s.valueOrNull?.floatingSearchBar ?? false,

@@ -33,7 +33,7 @@ Future<T?> showModernChoiceSheet<T>({
     context,
     (ctx) => ConstrainedBox(
       constraints: BoxConstraints(
-        maxHeight: MediaQuery.of(ctx).size.height * 0.7,
+        maxHeight: MediaQuery.sizeOf(ctx).height * 0.7,
       ),
       child: SingleChildScrollView(
         child: _ModernChoiceList<T>(

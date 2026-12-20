@@ -33,13 +33,43 @@ class DownloadMovePage extends ConsumerStatefulWidget {
 
 class _DownloadMovePageState extends ConsumerState<DownloadMovePage> {
   final Set<String> _selected = {};
+  final Map<String, bool> _existsCache = {};
+  final Set<String> _probingPaths = {};
   bool _busy = false;
   bool _keepOriginal = false;
 
-  List<DownloadHistoryEntry> _available(List<DownloadHistoryEntry> history) => [
-    for (final e in history)
-      if (File(e.filePath).existsSync()) e,
-  ];
+  List<DownloadHistoryEntry> _available(List<DownloadHistoryEntry> history) {
+    final available = <DownloadHistoryEntry>[];
+    for (final e in history) {
+      final cached = _existsCache[e.filePath];
+      if (cached == null) {
+        _probeExists(e.filePath);
+        available.add(e);
+      } else if (cached) {
+        available.add(e);
+      }
+    }
+    return available;
+  }
+
+  void _probeExists(String path) {
+    if (path.isEmpty || _existsCache.containsKey(path)) return;
+    if (!_probingPaths.add(path)) return;
+    File(path).exists().then(
+      (ok) {
+        _probingPaths.remove(path);
+        if (!mounted || _existsCache[path] == ok) return;
+        setState(() => _existsCache[path] = ok);
+      },
+      onError: (Object e, StackTrace _) {
+        _probingPaths.remove(path);
+        AppLog.debug('ui', '检查待移动文件失败: $e');
+        if (mounted && _existsCache[path] != false) {
+          setState(() => _existsCache[path] = false);
+        }
+      },
+    );
+  }
 
   @override
   Widget build(BuildContext context) {

@@ -24,12 +24,14 @@ import '../cloud/cloud_types.dart';
 import '../cloud/direct_link_cache.dart';
 import '../core/application_logger.dart';
 import '../core/app_http.dart';
+import '../core/bounded_cache.dart';
 import '../core/diagnostics.dart';
 import '../core/db_path.dart';
 import '../core/ios_audio_session.dart';
 import '../core/json_safe.dart';
 import '../core/platform_caps.dart';
 import '../core/settings.dart';
+import '../core/temp_file_cache.dart';
 import '../library/library_provider.dart';
 import '../download/download_provider.dart';
 import '../effects/sound_effect_provider.dart';
@@ -93,9 +95,9 @@ bool simultaneousPlaybackActive = false;
 /// 当前播放器实例构建时的「同时播放」状态（_GatedAudioPlayer 构造时记录）
 bool playerBuiltSimultaneous = false;
 
-final Map<String, int> _qualitySizeByUrl = {};
+final BoundedCache<String, int> _qualitySizeByUrl = BoundedCache(200);
 
-final Set<String> _prewarmKeys = {};
+final BoundedSet<String> _prewarmKeys = BoundedSet(16);
 
 PlayerNotifier? activePlayerNotifier;
 

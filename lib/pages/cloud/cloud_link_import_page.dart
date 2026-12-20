@@ -184,7 +184,7 @@ class _CloudLinkImportPageState extends ConsumerState<CloudLinkImportPage> {
               16,
               GlassTopBar.height(context),
               16,
-              40 + MediaQuery.of(context).padding.bottom,
+              40 + MediaQuery.paddingOf(context).bottom,
             ),
             children: [
               TextField(

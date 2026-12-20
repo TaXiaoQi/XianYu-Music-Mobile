@@ -64,11 +64,26 @@ class _SongInfoDialogState extends ConsumerState<_SongInfoDialog> {
   LyricsStorageSource _lyricsSource = LyricsStorageSource.empty;
   String? _lyricsSourcePath;
   bool _lyricsLoaded = false;
+  int? _localFileBytes;
 
   @override
   void initState() {
     super.initState();
     _loadDetail();
+    _loadLocalFileStat();
+  }
+
+  Future<void> _loadLocalFileStat() async {
+    final item = widget.item;
+    if (item.isOnline || item.isCloud) return;
+    try {
+      final stat = await File(item.path).stat();
+      if (!mounted || widget.item.path != item.path) return;
+      final bytes = stat.type == FileSystemEntityType.file ? stat.size : null;
+      if (bytes != null && mounted) setState(() => _localFileBytes = bytes);
+    } catch (e) {
+      AppLog.debug('ui', '读取音频文件大小失败: $e');
+    }
   }
 
   Future<void> _loadDetail() async {
@@ -316,18 +331,13 @@ class _SongInfoDialogState extends ConsumerState<_SongInfoDialog> {
     } else if (!item.isOnline) {
       sourceText = tr('本地音乐');
       quality = tr('原始音质');
-      try {
-        final f = File(item.path);
-        if (f.existsSync()) {
-          final bytes = f.lengthSync();
-          sizeText = '${(bytes / 1024 / 1024).toStringAsFixed(2)} MB';
-          if (item.durationMs > 0) {
-            final kbps = bytes * 8 ~/ item.durationMs;
-            quality = '$kbps kbps';
-          }
+      final bytes = _localFileBytes;
+      if (bytes != null) {
+        sizeText = '${(bytes / 1024 / 1024).toStringAsFixed(2)} MB';
+        if (item.durationMs > 0) {
+          final kbps = bytes * 8 ~/ item.durationMs;
+          quality = '$kbps kbps';
         }
-      } catch (e) {
-        AppLog.debug('ui', '读取文件大小/音质信息失败: $e');
       }
       final ext = item.path.split('.').last.toLowerCase();
       if (ext.isNotEmpty && ext.length <= 5) {

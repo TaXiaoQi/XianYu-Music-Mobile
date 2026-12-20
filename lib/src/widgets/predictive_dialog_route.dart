@@ -195,9 +195,8 @@ class _DialogKeyboardLiftState extends State<DialogKeyboardLift> {
 
   @override
   Widget build(BuildContext context) {
-    final mq = MediaQuery.of(context);
-    final sizeH = mq.size.height;
-    final keyboard = mq.viewInsets.bottom;
+    final sizeH = MediaQuery.sizeOf(context).height;
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
     double translateY = 0;
     if (keyboard > 0 && _dialogH > 0) {
       final fullH = sizeH + keyboard;

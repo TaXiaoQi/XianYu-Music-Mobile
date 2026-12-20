@@ -252,13 +252,14 @@ Widget cloudLoginEmbeddedCard({
   required WidgetRef ref,
   required Widget child,
 }) {
-  final mq = MediaQuery.of(context);
   return ListView(
     padding: EdgeInsets.fromLTRB(
       16,
       landscapePanelBand(context, ref) + 12,
       16,
-      24 + mq.padding.bottom + mq.viewInsets.bottom,
+      24 +
+          MediaQuery.paddingOf(context).bottom +
+          MediaQuery.viewInsetsOf(context).bottom,
     ),
     children: [
       GlassBand(
@@ -284,7 +285,7 @@ Widget cloudLoginScaffold({
   required Widget body,
   List<Widget>? actions,
 }) {
-  final landscape = MediaQuery.of(context).orientation == Orientation.landscape;
+  final landscape = MediaQuery.orientationOf(context) == Orientation.landscape;
   return Scaffold(
     backgroundColor: appScaffoldBackground(context, ref),
     resizeToAvoidBottomInset: true,
@@ -301,7 +302,7 @@ Widget cloudLoginScaffold({
                 24,
                 GlassTopBar.height(context) + 24,
                 24,
-                40 + MediaQuery.of(context).padding.bottom,
+                40 + MediaQuery.paddingOf(context).bottom,
               ),
               children: [body],
             ),

@@ -468,8 +468,8 @@ extension _SettingsCategoryPageControls on _SettingsCategoryPageState {
     SettingsNotifier n,
   ) {
     final enabled = s?.floatingLyricsEnabled ?? false;
-    final dpr = MediaQuery.of(context).devicePixelRatio;
-    final screenW = MediaQuery.of(context).size.width * dpr;
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    final screenW = MediaQuery.sizeOf(context).width * dpr;
     final widthPercent = (s?.floatingLyricsWidthPercent ?? 92) / 100;
     final overlayW = (screenW * widthPercent).clamp(
       180.0 * dpr,
@@ -511,9 +511,9 @@ extension _SettingsCategoryPageControls on _SettingsCategoryPageState {
     SettingsNotifier n,
   ) {
     final enabled = s?.floatingLyricsEnabled ?? false;
-    final dpr = MediaQuery.of(context).devicePixelRatio;
-    final screenH = MediaQuery.of(context).size.height * dpr;
-    final statusBar = MediaQuery.of(context).padding.top * dpr;
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    final screenH = MediaQuery.sizeOf(context).height * dpr;
+    final statusBar = MediaQuery.paddingOf(context).top * dpr;
     final overlayH = 150.0 * dpr;
     final minY = -statusBar;
     final maxY = (screenH - overlayH).clamp(0.0, double.infinity);

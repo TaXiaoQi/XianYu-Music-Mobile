@@ -148,7 +148,7 @@ const double kLandscapeSettingsDividerWidth = 28;
 /// 带底高含挖孔区；固定态玻璃带贴顶（挖孔在横屏左缘，顶部不避让），
 /// 顶距固定 8 与悬浮 chrome 同口径
 double landscapePanelBand(BuildContext context, WidgetRef ref) {
-  if (MediaQuery.of(context).orientation != Orientation.landscape) return 0;
+  if (MediaQuery.orientationOf(context) != Orientation.landscape) return 0;
   final floating = ref.watch(
     settingsProvider.select((s) => s.valueOrNull?.floatingSearchBar ?? false),
   );
@@ -213,7 +213,7 @@ class GlassTopBar extends ConsumerWidget {
     PreferredSizeWidget? bottom,
     double? topInset,
   }) {
-    return (topInset ?? MediaQuery.of(context).padding.top) +
+    return (topInset ?? MediaQuery.paddingOf(context).top) +
         kToolbarHeight +
         (bottom?.preferredSize.height ?? 0);
   }
@@ -221,7 +221,7 @@ class GlassTopBar extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final landscape =
-        MediaQuery.of(context).orientation == Orientation.landscape;
+        MediaQuery.orientationOf(context) == Orientation.landscape;
     final floating =
         !forceDocked &&
         !landscape &&
@@ -242,7 +242,7 @@ class GlassTopBar extends ConsumerWidget {
       );
     }
 
-    final statusBarHeight = topInset ?? MediaQuery.of(context).padding.top;
+    final statusBarHeight = topInset ?? MediaQuery.paddingOf(context).top;
     return glassBandWrap(
       context,
       ref,

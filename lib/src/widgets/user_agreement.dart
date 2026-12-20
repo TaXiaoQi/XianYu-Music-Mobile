@@ -181,7 +181,7 @@ EdgeInsets agreementDialogInsetPadding(
   BuildContext context, {
   double maxWidth = 560,
 }) {
-  final screenW = MediaQuery.of(context).size.width;
+  final screenW = MediaQuery.sizeOf(context).width;
   return EdgeInsets.symmetric(
     horizontal: math.max(40.0, (screenW - maxWidth) / 2),
     vertical: 24,
