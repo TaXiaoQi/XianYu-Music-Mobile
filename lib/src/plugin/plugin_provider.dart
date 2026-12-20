@@ -23,6 +23,7 @@ import 'plugin_subscriptions.dart';
 import 'plugin_updates.dart' show compareVersionsWithCore;
 import 'plugin_user_vars.dart';
 import '../i18n/i18n.dart';
+import '../core/network_policy.dart';
 
 const _bilibiliCookieKeys = {
   'SESSDATA',
@@ -104,11 +105,11 @@ Future<String> _readResponseTextLimited(
 
 Future<String?> fetchPluginScriptWithRetry(
   String url, {
-  Duration connectionTimeout = const Duration(seconds: 15),
-  Duration responseTimeout = const Duration(seconds: 20),
+  Duration connectionTimeout = NetworkPolicy.pluginConnectionTimeout,
+  Duration responseTimeout = NetworkPolicy.pluginResponseTimeout,
   // 响应体下载超时：connectionTimeout/responseTimeout 只覆盖到响应头，
   // body 中途断流时 join() 会永久挂起（导入小黑条卡死的根因），必须有界
-  Duration bodyTimeout = const Duration(seconds: 60),
+  Duration bodyTimeout = NetworkPolicy.pluginBodyTimeout,
   String userAgent =
       'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
       '(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
@@ -140,7 +141,7 @@ Future<String?> fetchPluginScriptWithRetry(
         try {
           snippet = (await _readResponseTextLimited(
             resp,
-            maxBytes: 1024,
+            maxBytes: NetworkPolicy.pluginErrorBodyMaxBytes,
             timeout: responseTimeout,
             what: '插件错误响应',
           )).trim();
@@ -156,7 +157,7 @@ Future<String?> fetchPluginScriptWithRetry(
       }
       return await _readResponseTextLimited(
         resp,
-        maxBytes: 16 * 1024 * 1024,
+        maxBytes: NetworkPolicy.pluginScriptMaxBytes,
         timeout: bodyTimeout,
         what: '插件脚本',
       );

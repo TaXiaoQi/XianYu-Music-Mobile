@@ -49,9 +49,7 @@ int estimateHeadBytes(String quality) {
 }
 
 class OnlinePrecache {
-  OnlinePrecache._();
-
-  static final OnlinePrecache instance = OnlinePrecache._();
+  OnlinePrecache();
 
   final Map<String, DateTime> _recent = {};
 
@@ -170,10 +168,16 @@ class OnlinePrecache {
       normalizeMediaRequestHeaders(resolved.url, resolved.headers),
       dataDir: ref.read(appDataDirProvider.future),
     );
-    await AudioHeadCache.instance.prefetch(
-      url: resolved.url,
-      headers: headers,
-      maxBytes: estimateHeadBytes(resolved.quality),
-    );
+    await ref
+        .read(audioHeadCacheProvider)
+        .prefetch(
+          url: resolved.url,
+          headers: headers,
+          maxBytes: estimateHeadBytes(resolved.quality),
+        );
   }
 }
+
+final onlinePrecacheProvider = Provider<OnlinePrecache>(
+  (ref) => OnlinePrecache(),
+);

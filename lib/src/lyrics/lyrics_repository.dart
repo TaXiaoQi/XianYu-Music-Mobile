@@ -21,6 +21,7 @@ import '../plugin/plugin_provider.dart';
 import '../plugin/plugin_search.dart';
 import '../rust/api.dart';
 import 'lyric_model.dart';
+import '../core/network_policy.dart';
 
 final Map<String, (I18nMode, List<LyricLine>)> _lyricsCache = {};
 const int _lyricsCacheMax = 24;
@@ -232,7 +233,7 @@ class LyricsRepository {
     final res = await appGet(
       Uri.parse(url),
       hopValidator: validateLanMediaHop,
-    ).timeout(const Duration(seconds: 8));
+    ).timeout(NetworkPolicy.probeResponseTimeout);
     if (res.statusCode != HttpStatus.ok) {
       await res.drain<void>().catchError((_) {});
       return '';
@@ -240,7 +241,7 @@ class LyricsRepository {
     final bytes = BytesBuilder(copy: false);
     var total = 0;
     const maxBytes = 1024 * 1024;
-    await for (final chunk in res.timeout(const Duration(seconds: 8))) {
+    await for (final chunk in res.timeout(NetworkPolicy.probeResponseTimeout)) {
       total += chunk.length;
       if (total > maxBytes) break;
       bytes.add(chunk);

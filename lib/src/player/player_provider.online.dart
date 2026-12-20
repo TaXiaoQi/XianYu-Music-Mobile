@@ -194,16 +194,18 @@ extension PlayerNotifierOnline on PlayerNotifier {
           item.onlineQuality ??
           '320k';
       final fb = s?.onlineQualityFallbackBehavior ?? 'lower';
-      OnlinePrecache.instance.schedule(
-        ref: _ref,
-        notifier: this,
-        queue: state.queue,
-        queueIndex: state.queueIndex,
-        playMode: state.playMode,
-        currentPath: state.current?.path ?? item.path,
-        preferred: preferred,
-        fallback: fb,
-      );
+      _ref
+          .read(onlinePrecacheProvider)
+          .schedule(
+            ref: _ref,
+            notifier: this,
+            queue: state.queue,
+            queueIndex: state.queueIndex,
+            playMode: state.playMode,
+            currentPath: state.current?.path ?? item.path,
+            preferred: preferred,
+            fallback: fb,
+          );
     } catch (e) {
       AppLog.debug('player', '在线预缓存调度失败: $e');
     }
@@ -230,7 +232,7 @@ extension PlayerNotifierOnline on PlayerNotifier {
     final cleanUri = Uri.parse(clean);
     if (castPlayback) {
       await validateLanMediaHop(cleanUri);
-      AudioProxyServer.instance.trustLanTarget(clean);
+      _ref.read(audioProxyServerProvider).trustLanTarget(clean);
     } else {
       await validateHop(cleanUri, false);
     }
@@ -265,9 +267,10 @@ extension PlayerNotifierOnline on PlayerNotifier {
       return;
     }
     LastAudioSource.recordUrl(clean, h);
-    await AudioProxyServer.instance.ensureStarted();
-    AudioHeadCache.instance.registerHeaders(clean, h);
-    final proxyUrl = AudioProxyServer.instance.proxyUrlFor(clean);
+    final proxyServer = _ref.read(audioProxyServerProvider);
+    await proxyServer.ensureStarted();
+    _ref.read(audioHeadCacheProvider).registerHeaders(clean, h);
+    final proxyUrl = proxyServer.proxyUrlFor(clean);
     if (proxyUrl != null) {
       try {
         await _player.stop();
@@ -303,7 +306,7 @@ extension PlayerNotifierOnline on PlayerNotifier {
       // 判负，避免播放器对死链无报错地干等到 10s 起播超时
       final outcome = await Future.any<Object>([
         loadFuture.then<Object>((_) => 'loaded'),
-        AudioProxyServer.instance
+        proxyServer
             .watchUpstreamRejection(clean, const Duration(seconds: 9))
             .then<Object>((code) => 'rejected:$code'),
       ]).timeout(const Duration(seconds: 10));
