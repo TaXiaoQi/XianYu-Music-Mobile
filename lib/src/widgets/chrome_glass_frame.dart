@@ -128,6 +128,9 @@ class ChromeGlassFrameBoundary extends StatefulWidget {
 
 class _ChromeGlassFrameBoundaryState extends State<ChromeGlassFrameBoundary>
     with WidgetsBindingObserver {
+  Timer? _lateCaptureTimerA;
+  Timer? _lateCaptureTimerB;
+
   @override
   void initState() {
     super.initState();
@@ -139,8 +142,11 @@ class _ChromeGlassFrameBoundaryState extends State<ChromeGlassFrameBoundary>
       // 帧会被长期持有，之后转场裁剪与稳定后的实时渲染出现字形/位置
       // 漂移（底栏 label 双影、两份不同字号）。启动后追加补抓，让缓存
       // 帧追上稳定后的真实渲染。
-      Timer(const Duration(milliseconds: 2500), () => schedule());
-      Timer(const Duration(seconds: 6), () => schedule());
+      _lateCaptureTimerA = Timer(
+        const Duration(milliseconds: 2500),
+        () => schedule(),
+      );
+      _lateCaptureTimerB = Timer(const Duration(seconds: 6), () => schedule());
     });
   }
 
@@ -197,6 +203,8 @@ class _ChromeGlassFrameBoundaryState extends State<ChromeGlassFrameBoundary>
 
   @override
   void dispose() {
+    _lateCaptureTimerA?.cancel();
+    _lateCaptureTimerB?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -270,8 +278,7 @@ ui.Image? get globalGlassSnapshot => _glassTransitionSnapshot;
 double get globalGlassSnapshotDpr => _glassTransitionSnapshotDpr;
 
 void _syncGlassSnapshot() {
-  final silent =
-      globalIsTransitioning.value || globalIsTabSwitching.value;
+  final silent = globalIsTransitioning.value || globalIsTabSwitching.value;
   final wasSilent = _glassSnapshotLastSilent;
   _glassSnapshotLastSilent = silent;
   if (!silent || wasSilent) return;
@@ -309,6 +316,7 @@ void _captureGlassTransitionSnapshot() {
       _glassSnapshotCapturing = false;
     }
   }
+
   final phase = SchedulerBinding.instance.schedulerPhase;
   if (phase == SchedulerPhase.idle ||
       phase == SchedulerPhase.postFrameCallbacks) {
@@ -345,8 +353,9 @@ List<Rect> _chromeFaceRects(Size screen) {
   final screenRect = Offset.zero & screen;
   final rects = <Rect>[];
   for (final face in _chromeFaceOrigins.keys) {
-    final rect = (face.localToGlobal(Offset.zero) & face.size)
-        .intersect(screenRect);
+    final rect = (face.localToGlobal(Offset.zero) & face.size).intersect(
+      screenRect,
+    );
     if (rect.isEmpty || rect.width < 8 || rect.height < 8) continue;
     rects.add(rect);
   }
@@ -458,8 +467,7 @@ ui.Image? captureRegionSync(
   layer.updateSubtreeNeedsAddToScene();
   final builder = ui.SceneBuilder();
   try {
-    builder.pushTransform(
-        Matrix4.diagonal3Values(dpr, dpr, 1).storage);
+    builder.pushTransform(Matrix4.diagonal3Values(dpr, dpr, 1).storage);
     if (region != null) {
       // 场景光栅锚定 (0,0)：Scene.toImageSync 从场景原点开始光栅化，
       // 必须把 region.topLeft 平移回原点，否则图像内容是「屏幕左上角
@@ -527,8 +535,7 @@ Future<void> _capture() async {
         ? _chromeFaceRects(box.size)
         : const <Rect>[];
     final useFaces = _facesSeparated(faceRects);
-    final region =
-        globalIsScrolling.value && !useFaces
+    final region = globalIsScrolling.value && !useFaces
         ? _chromeUnionRegion(box.size)
         : _boundingOf(faceRects);
     // 无读回抓帧优先：GPU 常驻纹理，比读回型便宜一个数量级；层未就绪

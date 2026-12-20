@@ -51,7 +51,9 @@ class _CloudLinkImportPageState extends ConsumerState<CloudLinkImportPage> {
     try {
       final text = (await Clipboard.getData('text/plain'))?.text?.trim() ?? '';
       if (text.isEmpty || !mounted) return;
-      if (await parseUrlToProvider(text) != null) {
+      final parsed = await parseUrlToProvider(text);
+      if (!mounted) return;
+      if (parsed != null) {
         setState(() => _urlCtrl.text = text);
       }
     } catch (_) {
@@ -75,7 +77,10 @@ class _CloudLinkImportPageState extends ConsumerState<CloudLinkImportPage> {
     setState(() => _parsing = true);
     try {
       final pwd = _pwdCtrl.text.trim();
-      final share = await provider.parseShareLink(info.url, pwd.isEmpty ? null : pwd);
+      final share = await provider.parseShareLink(
+        info.url,
+        pwd.isEmpty ? null : pwd,
+      );
       if (!mounted) return;
       if (share.files.isEmpty) {
         showXianYuToast(context, tr('分享内没有文件'));
@@ -99,8 +104,9 @@ class _CloudLinkImportPageState extends ConsumerState<CloudLinkImportPage> {
     final provider = _provider;
     final share = _share;
     if (provider == null || share == null || _transferring) return;
-    final accounts =
-        await CloudCredentialsStore.instance.accountsFor(provider.id);
+    final accounts = await CloudCredentialsStore.instance.accountsFor(
+      provider.id,
+    );
 
     if (share.directPlayable) {
       // 免转存直链：已绑账号用其凭据，未绑定也允许（免登录通道）。
@@ -110,24 +116,28 @@ class _CloudLinkImportPageState extends ConsumerState<CloudLinkImportPage> {
         file: f,
         share: share,
       );
-      await ref
-          .read(playerProvider.notifier)
-          .playQueue([cloudPlayQueueItem(ctx, artist: provider.displayName)],
-              startIndex: 0);
+      await ref.read(playerProvider.notifier).playQueue([
+        cloudPlayQueueItem(ctx, artist: provider.displayName),
+      ], startIndex: 0);
       return;
     }
 
     // 需转存：必须已绑定。
     if (accounts.isEmpty) {
       if (!mounted) return;
-      showXianYuToast(context, tr('请先绑定{name}', {'name': provider.displayName}));
+      showXianYuToast(
+        context,
+        tr('请先绑定{name}', {'name': provider.displayName}),
+      );
       return;
     }
     final account = accounts.first;
     setState(() => _transferring = true);
     try {
-      final transferred =
-          await provider.transferShareFiles(account.cred, share);
+      final transferred = await provider.transferShareFiles(
+        account.cred,
+        share,
+      );
       if (!mounted) return;
       final audioFiles = transferred.where((x) => x.isAudio).toList();
       if (audioFiles.isEmpty) {
@@ -291,8 +301,8 @@ class _CloudLinkImportPageState extends ConsumerState<CloudLinkImportPage> {
             f.isDir
                 ? Icons.folder_rounded
                 : (f.isAudio
-                    ? Icons.music_note_rounded
-                    : Icons.insert_drive_file_rounded),
+                      ? Icons.music_note_rounded
+                      : Icons.insert_drive_file_rounded),
             size: 22,
             color: f.isAudio
                 ? scheme.primary
