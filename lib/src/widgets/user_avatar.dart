@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
+import '../core/safe_image_cache.dart';
 import 'image_decode.dart';
 
 class UserAvatarImage extends StatelessWidget {
@@ -29,15 +30,18 @@ class UserAvatarImage extends StatelessWidget {
     if (url.startsWith('data:image')) {
       final bytes = _cachedBytes(url);
       if (bytes == null) return fallback;
-      return Image.memory(bytes,
-          fit: BoxFit.cover,
-          cacheWidth: cw,
-          errorBuilder: (_, _, _) => fallback);
-    }
-    return Image.network(url,
+      return Image.memory(
+        bytes,
         fit: BoxFit.cover,
         cacheWidth: cw,
-        errorBuilder: (_, _, _) => fallback);
+        errorBuilder: (_, _, _) => fallback,
+      );
+    }
+    return Image(
+      image: ResizeImage.resizeIfNeeded(cw, null, safeImageProvider(url)),
+      fit: BoxFit.cover,
+      errorBuilder: (_, _, _) => fallback,
+    );
   }
 
   static Uint8List? _cachedBytes(String url) {

@@ -1,8 +1,8 @@
-
 import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
+import '../core/app_http.dart' show appRequest;
 import '../core/application_logger.dart';
 import 'media_url.dart';
 
@@ -129,11 +129,8 @@ class AudioHeadCache {
     int maxBytes,
   ) async {
     final clamped = maxBytes.clamp(64 * 1024, _maxReadGuard);
-    final client = HttpClient();
-    client.connectionTimeout = const Duration(seconds: 10);
     try {
-      final req = await client.getUrl(Uri.parse(url));
-      req.headers.set(HttpHeaders.rangeHeader, 'bytes=0-${clamped - 1}');
+      final reqHeaders = <String, String>{};
       headers?.forEach((k, v) {
         final name = k.trim();
         final value = v.trim();
@@ -142,18 +139,21 @@ class AudioHeadCache {
         if (lower == 'range' || lower == 'host' || lower == 'content-length') {
           return;
         }
-        try {
-          req.headers.set(name, value);
-        } catch (e) {
-          AppLog.debug('player', '预取请求头设置失败: $e');
-        }
+        reqHeaders[name] = value;
       });
-      final resp = await req.close().timeout(const Duration(seconds: 20));
+      reqHeaders['Range'] = 'bytes=0-${clamped - 1}';
+      final resp = await appRequest(
+        'GET',
+        Uri.parse(url),
+        headers: reqHeaders,
+        maxRedirects: 5,
+      ).timeout(const Duration(seconds: 20));
 
       final contentType =
           resp.headers.value(HttpHeaders.contentTypeHeader)?.toLowerCase() ??
-              '';
-      final nonAudio = contentType.contains('text/html') ||
+          '';
+      final nonAudio =
+          contentType.contains('text/html') ||
           contentType.contains('application/json') ||
           contentType.contains('text/plain') ||
           contentType.contains('xml');
@@ -181,8 +181,9 @@ class AudioHeadCache {
 
       await resp.drain<void>().catchError((_) {});
       return null;
-    } finally {
-      client.close(force: true);
+    } catch (e) {
+      AppLog.debug('player', '音频头预取失败: $e');
+      return null;
     }
   }
 

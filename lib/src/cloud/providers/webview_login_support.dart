@@ -74,10 +74,10 @@ class CloudWebviewCaptureSession {
   bool _completed = false;
 
   CloudCaptureResult result() => CloudCaptureResult(
-        cookies: Map.of(_cookies),
-        token: _token,
-        finalUrl: _finalUrl,
-      );
+    cookies: Map.of(_cookies),
+    token: _token,
+    finalUrl: _finalUrl,
+  );
 
   bool get isComplete => _completed;
 
@@ -128,7 +128,8 @@ class CloudWebviewCaptureSession {
   /// 后 __puus 晚数秒签发，锚住它才知道「齐了没」。
   Future<String> cookieSignature(WebViewController controller) async {
     await _readCookies(controller);
-    final anchor = _cookies['BDUSS'] ??
+    final anchor =
+        _cookies['BDUSS'] ??
         _cookies['__puus'] ??
         _cookies['__pus'] ??
         _cookies['STOKEN'] ??
@@ -173,11 +174,9 @@ class CloudWebviewCaptureSession {
     _timer = null;
   }
 
-  bool get _cookiesReady =>
-      rule.cookieNames.isEmpty
-          ? _cookies.isNotEmpty
-          : rule.cookieNames
-              .every((n) => (_cookies[n]?.isNotEmpty ?? false));
+  bool get _cookiesReady => rule.cookieNames.isEmpty
+      ? _cookies.isNotEmpty
+      : rule.cookieNames.every((n) => (_cookies[n]?.isNotEmpty ?? false));
 
   Future<void> _pollToken(WebViewController controller) async {
     if (_completed) {
@@ -209,7 +208,20 @@ class CloudWebviewCaptureSession {
           rule.cookieNames.any(_cookies.containsKey)) {
         return;
       }
-      AppLog.warn('cloud', '原生 Cookie 通道未取到 ${rule.cookieNames.join('/')}，回退 document.cookie');
+      AppLog.warn(
+        'cloud',
+        '原生 Cookie 通道未取到 ${rule.cookieNames.join('/')}，回退 document.cookie',
+      );
+    }
+    // 只在当前页面属于规则声明的 Cookie 域时才用 document.cookie 兜底，
+    // 避免登录流程跳转到外部页面后同名 Cookie 被误采（或外部页面伪造完成）。
+    if (rule.cookieDomains.isNotEmpty) {
+      final host = Uri.tryParse(_finalUrl ?? '')?.host.toLowerCase() ?? '';
+      final allowed = rule.cookieDomains.any((d) {
+        final domain = d.toLowerCase();
+        return host == domain || host.endsWith('.$domain');
+      });
+      if (!allowed) return;
     }
     final raw = await _evalJs(controller, 'document.cookie');
     if (raw.isEmpty) {
@@ -230,9 +242,10 @@ class CloudWebviewCaptureSession {
       }
     }
     AppLog.debug(
-        'cloud',
-        'document.cookie 解析 ${_cookies.length} 键: '
-        '${_cookies.keys.take(12).join(',')}');
+      'cloud',
+      'document.cookie 解析 ${_cookies.length} 键: '
+          '${_cookies.keys.take(12).join(',')}',
+    );
   }
 
   /// 原生 CookieManager 通道（可读 httpOnly）。getCookies 是 webview_flutter
@@ -267,12 +280,15 @@ class CloudWebviewCaptureSession {
       final snapshot = <String, String>{};
       for (final url in urls) {
         try {
-          final cookies = await cookieManager.getCookies(domain: Uri.parse(url))
-              as List<WebViewCookie>;
+          final cookies =
+              await cookieManager.getCookies(domain: Uri.parse(url))
+                  as List<WebViewCookie>;
           anyOk = true;
-          AppLog.debug('cloud',
-              '原生 Cookie $url → ${cookies.length} 条: '
-              '${cookies.map((c) => c.name).join(',')}');
+          AppLog.debug(
+            'cloud',
+            '原生 Cookie $url → ${cookies.length} 条: '
+                '${cookies.map((c) => c.name).join(',')}',
+          );
           for (final c in cookies) {
             if (c.value.isNotEmpty &&
                 validCookiePair(c.name, c.value) &&
@@ -314,7 +330,9 @@ class CloudWebviewCaptureSession {
         try {
           final dec = jsonDecode(s);
           if (dec is String) return dec;
-        } catch (_) {}
+        } catch (e) {
+          AppLog.debug('app', 'webview_login_support 忽略异常: $e');
+        }
         s = s.substring(1, s.length - 1);
       }
       return s;

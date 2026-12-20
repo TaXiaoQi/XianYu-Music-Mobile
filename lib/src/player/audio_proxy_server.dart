@@ -1,4 +1,3 @@
-
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -6,6 +5,8 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import '../rust/api.dart' as frb;
+import '../core/app_http.dart'
+    show createValidatedHttpClient, validateLanMediaHop;
 import '../core/application_logger.dart';
 import 'audio_head_cache.dart';
 
@@ -47,6 +48,19 @@ class AudioProxyServer {
   String _token = '';
   Future<void>? _starting;
 
+  /// DLNA 投屏受信局域网媒体目标（桌面端 httpd）；仅这些目标允许私网上游，
+  /// 且仍禁止回环/链路本地并逐跳校验重定向。
+  final Set<String> _trustedLanTargets = {};
+
+  void trustLanTarget(String url) {
+    if (!url.startsWith('http://') && !url.startsWith('https://')) return;
+    _trustedLanTargets.remove(url);
+    _trustedLanTargets.add(url);
+    while (_trustedLanTargets.length > 8) {
+      _trustedLanTargets.remove(_trustedLanTargets.first);
+    }
+  }
+
   /// 上游 4xx 拒绝记录（URL → (状态码, 时间)）。起播链路据此对死链
   /// （如 QQ vkey 过期 403）秒级判负，不必等播放器 10s 起播超时。
   static const Duration _rejectionTtl = Duration(seconds: 15);
@@ -71,13 +85,12 @@ class AudioProxyServer {
 
   Future<void> _start() async {
     try {
-      final server = await HttpServer.bind(
-        InternetAddress.loopbackIPv4,
-        0,
-      );
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
       final rnd = Random.secure();
-      _token = List.generate(16, (_) => rnd.nextInt(16).toRadixString(16))
-          .join();
+      _token = List.generate(
+        16,
+        (_) => rnd.nextInt(16).toRadixString(16),
+      ).join();
       _server = server;
       server.listen(
         (req) {
@@ -111,8 +124,9 @@ class AudioProxyServer {
       return;
     }
     final now = DateTime.now();
-    _upstreamRejections
-        .removeWhere((_, r) => now.difference(r.$2) > _rejectionTtl);
+    _upstreamRejections.removeWhere(
+      (_, r) => now.difference(r.$2) > _rejectionTtl,
+    );
     if (_upstreamRejections.length > 128) {
       _upstreamRejections.remove(_upstreamRejections.keys.first);
     }
@@ -124,7 +138,9 @@ class AudioProxyServer {
   void _logRejectedTarget(String target) {
     const chunk = 600;
     for (var i = 0; i < target.length; i += chunk) {
-      probeLog('rejected-url[$i] ${target.substring(i, (i + chunk).clamp(0, target.length))}');
+      probeLog(
+        'rejected-url[$i] ${target.substring(i, (i + chunk).clamp(0, target.length))}',
+      );
     }
   }
 
@@ -199,7 +215,12 @@ class AudioProxyServer {
       }
       if (cacheReady &&
           await _tryServeFromCache(
-            req, target, upstreamHeaders, head, range, rawRange != null,
+            req,
+            target,
+            upstreamHeaders,
+            head,
+            range,
+            rawRange != null,
           )) {
         return;
       }
@@ -360,8 +381,10 @@ class AudioProxyServer {
             maxLen: _cacheChunk,
           );
         } catch (e) {
-          probeLog('tryCache read-error pos=$pos total=${total ?? '-'} '
-              'firstMs=${readTimer.elapsedMilliseconds}ms err=$e');
+          probeLog(
+            'tryCache read-error pos=$pos total=${total ?? '-'} '
+            'firstMs=${readTimer.elapsedMilliseconds}ms err=$e',
+          );
           break;
         }
         if (chunk.isEmpty) {
@@ -370,13 +393,17 @@ class AudioProxyServer {
           }
           final st2 = await _cacheStatus(target);
           if (st2 == null || st2.failed) {
-            probeLog('tryCache stalled-failed pos=$pos total=${total ?? '-'} '
-                'firstMs=${readTimer.elapsedMilliseconds}ms');
+            probeLog(
+              'tryCache stalled-failed pos=$pos total=${total ?? '-'} '
+              'firstMs=${readTimer.elapsedMilliseconds}ms',
+            );
             break;
           }
           if (st2.complete && pos >= st2.downloaded) {
-            probeLog('tryCache read-EOF pos=$pos total=${total ?? '-'} '
-                'firstMs=${readTimer.elapsedMilliseconds}ms');
+            probeLog(
+              'tryCache read-EOF pos=$pos total=${total ?? '-'} '
+              'firstMs=${readTimer.elapsedMilliseconds}ms',
+            );
             break;
           }
           await Future<void>.delayed(const Duration(milliseconds: 120));
@@ -400,10 +427,12 @@ class AudioProxyServer {
       probeLog('tryCache loop-error pos=$pos total=${total ?? '-'} err=$e');
     }
     final stEnd = await _cacheStatus(target);
-    probeLog('tryCache serve-end pos=$pos '
-        'end=${noTotalStream ? '-' : '$end'} total=${total ?? '-'} '
-        'complete=${stEnd?.complete} failed=${stEnd?.failed} '
-        'dl=${stEnd?.downloaded} firstMs=${readTimer.elapsedMilliseconds}ms');
+    probeLog(
+      'tryCache serve-end pos=$pos '
+      'end=${noTotalStream ? '-' : '$end'} total=${total ?? '-'} '
+      'complete=${stEnd?.complete} failed=${stEnd?.failed} '
+      'dl=${stEnd?.downloaded} firstMs=${readTimer.elapsedMilliseconds}ms',
+    );
     try {
       await res.close();
     } catch (e) {
@@ -436,10 +465,7 @@ class AudioProxyServer {
     if (end >= total) end = total - 1;
     if (end < range.start) {
       res.statusCode = HttpStatus.requestedRangeNotSatisfiable;
-      res.headers.set(
-        HttpHeaders.contentRangeHeader,
-        'bytes */$total',
-      );
+      res.headers.set(HttpHeaders.contentRangeHeader, 'bytes */$total');
       await res.close();
       return;
     }
@@ -463,8 +489,12 @@ class AudioProxyServer {
     }
 
     if (end >= headLen) {
-      final client = HttpClient();
-      client.connectionTimeout = const Duration(seconds: 10);
+      final client = createValidatedHttpClient(
+        connectionTimeout: const Duration(seconds: 10),
+        hopValidator: _trustedLanTargets.contains(target)
+            ? validateLanMediaHop
+            : null,
+      );
       final sw = Stopwatch()..start();
       try {
         final ureq = await client.getUrl(Uri.parse(target));
@@ -490,13 +520,15 @@ class AudioProxyServer {
           }
           return;
         }
-        unawaited(res.done.whenComplete(() {
-          try {
-            ureq.abort();
-          } catch (e) {
-            AppLog.debug('proxy', '中断上游请求失败: $e');
-          }
-        }));
+        unawaited(
+          res.done.whenComplete(() {
+            try {
+              ureq.abort();
+            } catch (e) {
+              AppLog.debug('proxy', '中断上游请求失败: $e');
+            }
+          }),
+        );
         final upstreamFullBody = uresp.statusCode != HttpStatus.partialContent;
         var skip = 0;
         if (upstreamFullBody) {
@@ -505,11 +537,13 @@ class AudioProxyServer {
         var served = 0;
         var stalled = false;
         try {
-          await for (final chunk
-              in uresp.timeout(_upstreamStall, onTimeout: (sink) {
-            stalled = true;
-            sink.addError(TimeoutException('tail stall'));
-          })) {
+          await for (final chunk in uresp.timeout(
+            _upstreamStall,
+            onTimeout: (sink) {
+              stalled = true;
+              sink.addError(TimeoutException('tail stall'));
+            },
+          )) {
             var data = chunk;
             if (skip > 0) {
               if (data.length <= skip) {
@@ -517,18 +551,24 @@ class AudioProxyServer {
                 continue;
               }
               data = Uint8List.sublistView(
-                  data is Uint8List ? data : Uint8List.fromList(data), skip);
+                data is Uint8List ? data : Uint8List.fromList(data),
+                skip,
+              );
               skip = 0;
             }
             res.add(data);
             served += data.length;
           }
         } catch (e) {
-          probeLog('tail stream-error status=${uresp.statusCode} '
-              'served=${served}B t=${sw.elapsedMilliseconds}ms err=$e');
+          probeLog(
+            'tail stream-error status=${uresp.statusCode} '
+            'served=${served}B t=${sw.elapsedMilliseconds}ms err=$e',
+          );
         }
-        probeLog('tail end status=${uresp.statusCode} '
-            'served=${served}B stalled=$stalled t=${sw.elapsedMilliseconds}ms');
+        probeLog(
+          'tail end status=${uresp.statusCode} '
+          'served=${served}B stalled=$stalled t=${sw.elapsedMilliseconds}ms',
+        );
       } catch (e) {
         probeLog('tail upstream-error err=$e');
       } finally {
@@ -549,8 +589,12 @@ class AudioProxyServer {
     Map<String, String>? upstreamHeaders,
     _ByteRange range,
   ) async {
-    final client = HttpClient();
-    client.connectionTimeout = const Duration(seconds: 10);
+    final client = createValidatedHttpClient(
+      connectionTimeout: const Duration(seconds: 10),
+      hopValidator: _trustedLanTargets.contains(target)
+          ? validateLanMediaHop
+          : null,
+    );
     HttpClientRequest? ureq;
     try {
       ureq = await client.getUrl(Uri.parse(target));
@@ -567,7 +611,9 @@ class AudioProxyServer {
       if (uresp.statusCode >= 400 &&
           uresp.statusCode != HttpStatus.requestedRangeNotSatisfiable) {
         final bodyHead = await _readBodyHead(uresp, 600);
-        probeLog('passthrough rejected status=${uresp.statusCode} body=$bodyHead');
+        probeLog(
+          'passthrough rejected status=${uresp.statusCode} body=$bodyHead',
+        );
         _logRejectedTarget(target);
         // 错误体已消费，直接回给客户端并终止：不能再进转发循环
         //（单订阅流二次 listen 会抛 Stream has already been listened to，
@@ -605,29 +651,37 @@ class AudioProxyServer {
       final sw = Stopwatch()..start();
       var served = 0;
       var stalled = false;
-      unawaited(res.done.whenComplete(() {
-        try {
-          ureq?.abort();
-        } catch (e) {
-          AppLog.debug('proxy', '中断上游请求失败: $e');
-        }
-      }));
+      unawaited(
+        res.done.whenComplete(() {
+          try {
+            ureq?.abort();
+          } catch (e) {
+            AppLog.debug('proxy', '中断上游请求失败: $e');
+          }
+        }),
+      );
       try {
-        await for (final chunk
-            in uresp.timeout(_upstreamStall, onTimeout: (sink) {
-          stalled = true;
-          sink.addError(TimeoutException('passthrough stall'));
-        })) {
+        await for (final chunk in uresp.timeout(
+          _upstreamStall,
+          onTimeout: (sink) {
+            stalled = true;
+            sink.addError(TimeoutException('passthrough stall'));
+          },
+        )) {
           res.add(chunk);
           served += chunk.length;
         }
       } catch (e) {
-        probeLog('passthrough stream-error status=${uresp.statusCode} '
-            'served=${served}B t=${sw.elapsedMilliseconds}ms err=$e');
+        probeLog(
+          'passthrough stream-error status=${uresp.statusCode} '
+          'served=${served}B t=${sw.elapsedMilliseconds}ms err=$e',
+        );
       }
-      probeLog('passthrough end status=${uresp.statusCode} '
-          'cl=${uresp.headers.value(HttpHeaders.contentLengthHeader) ?? '-'} '
-          'served=${served}B stalled=$stalled t=${sw.elapsedMilliseconds}ms');
+      probeLog(
+        'passthrough end status=${uresp.statusCode} '
+        'cl=${uresp.headers.value(HttpHeaders.contentLengthHeader) ?? '-'} '
+        'served=${served}B stalled=$stalled t=${sw.elapsedMilliseconds}ms',
+      );
       try {
         await res.close();
       } catch (e) {
@@ -655,27 +709,25 @@ class AudioProxyServer {
       final value = v.trim();
       if (name.isEmpty || value.isEmpty) return;
       final lower = name.toLowerCase();
-      if (lower == 'host' ||
-          lower == 'content-length' ||
-          lower == 'range') {
+      if (lower == 'host' || lower == 'content-length' || lower == 'range') {
         return;
       }
       try {
         ureq.headers.set(name, value);
-      } catch (_) { /* 请求头含非法字符，跳过 */ }
+      } catch (_) {
+        /* 请求头含非法字符，跳过 */
+      }
     });
   }
 
-  void _copyHeader(
-    HttpClientResponse from,
-    HttpResponse to,
-    String name,
-  ) {
+  void _copyHeader(HttpClientResponse from, HttpResponse to, String name) {
     final v = from.headers.value(name);
     if (v == null || v.isEmpty) return;
     try {
       to.headers.set(name, v);
-    } catch (_) { /* 响应头含非法字符，跳过 */ }
+    } catch (_) {
+      /* 响应头含非法字符，跳过 */
+    }
   }
 
   _ByteRange? _parseRange(String? raw) {

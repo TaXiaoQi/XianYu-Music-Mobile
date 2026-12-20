@@ -200,12 +200,12 @@ extension PlayerNotifierCloud on PlayerNotifier {
   Future<void> _assertCloudLinkReachable(CloudDirectLink link) async {
     HttpClientResponse? resp;
     try {
-      final req = await sharedHttpClient
-          .openUrl('GET', Uri.parse(link.url))
-          .timeout(const Duration(seconds: 4));
-      link.headers.forEach(req.headers.set);
-      req.headers.set('Range', 'bytes=0-1');
-      resp = await req.close().timeout(const Duration(seconds: 5));
+      final headers = <String, String>{...link.headers, 'Range': 'bytes=0-1'};
+      resp = await appRequest(
+        'GET',
+        Uri.parse(link.url),
+        headers: headers,
+      ).timeout(const Duration(seconds: 9));
       if (resp.statusCode >= 500) {
         throw StateError(tr('网盘下载节点暂不可用，请稍后重试'));
       }
@@ -233,13 +233,17 @@ extension PlayerNotifierCloud on PlayerNotifier {
       cloudSourceKbps: 0,
     );
     try {
-      final req = await sharedHttpClient
-          .openUrl('GET', Uri.parse(link.url))
-          .timeout(const Duration(seconds: 8));
-      link.headers.forEach(req.headers.set);
-      req.headers.set('Range', 'bytes=0-65535');
-      final resp = await req.close().timeout(const Duration(seconds: 10));
+      final headers = <String, String>{
+        ...link.headers,
+        'Range': 'bytes=0-65535',
+      };
+      final resp = await appRequest(
+        'GET',
+        Uri.parse(link.url),
+        headers: headers,
+      ).timeout(const Duration(seconds: 8));
       if (resp.statusCode != 200 && resp.statusCode != 206) {
+        await resp.drain<void>().catchError((_) {});
         AppLog.debug('cloud', '网盘源格式探测失败: HTTP ${resp.statusCode}');
         return;
       }
@@ -274,10 +278,7 @@ extension PlayerNotifierCloud on PlayerNotifier {
   Future<void> _enrichCloudCover(QueueItem item) async {
     if (item.coverUrl?.isNotEmpty == true) return;
     // 列表期预探/本地索引已命中内嵌封面：正确封面已在显示，无需联网兜底
-    if (_ref
-            .read(cloudHeadMetaProvider)[item.path]
-            ?.coverPath
-            ?.isNotEmpty ==
+    if (_ref.read(cloudHeadMetaProvider)[item.path]?.coverPath?.isNotEmpty ==
         true) {
       return;
     }
@@ -348,8 +349,10 @@ extension PlayerNotifierCloud on PlayerNotifier {
           .read(cloudHeadMetaProvider.notifier)
           .probeWithDirectLink(link.url, link.headers, item.path);
       final cover = entry?.coverPath;
-      AppLog.debug('cloud',
-          '[head-meta] 兜底结果 cover=${cover != null ? '有' : '无'} len=${cover?.length ?? 0}');
+      AppLog.debug(
+        'cloud',
+        '[head-meta] 兜底结果 cover=${cover != null ? '有' : '无'} len=${cover?.length ?? 0}',
+      );
       if (cover != null && cover.isNotEmpty) {
         _patchCloudCoverPath(item.path, cover);
       }

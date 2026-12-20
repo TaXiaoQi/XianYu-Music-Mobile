@@ -7,6 +7,7 @@ import '../auth/account_api.dart';
 import '../auth/auth_provider.dart';
 import '../auth/server_models.dart';
 import '../core/application_logger.dart';
+import '../core/safe_image_cache.dart';
 import '../i18n/i18n.dart';
 import '../widgets/press_scale.dart';
 
@@ -71,11 +72,14 @@ class NotificationService {
   }
 
   Future<void> _showListenResetDialog(
-      BuildContext context, int resetAt, String reason) {
+    BuildContext context,
+    int resetAt,
+    String reason,
+  ) {
     final date = DateTime.fromMillisecondsSinceEpoch(resetAt * 1000);
-    final content = tr('您的累计听歌时长已被清理，将从零开始重新累计。\n\n') +
-        tr('清除原因：{reason}',
-            {'reason': reason.isEmpty ? tr('（未填写）') : reason});
+    final content =
+        tr('您的累计听歌时长已被清理，将从零开始重新累计。\n\n') +
+        tr('清除原因：{reason}', {'reason': reason.isEmpty ? tr('（未填写）') : reason});
     return showPredictiveDialog<void>(
       context: context,
       barrierDismissible: false,
@@ -96,8 +100,7 @@ class NotificationService {
   Future<bool> _isAnnouncementDismissed(Announcement ann) async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      return prefs.getString(_announcementDismissedKey) ==
-          _fingerprint(ann);
+      return prefs.getString(_announcementDismissedKey) == _fingerprint(ann);
     } catch (_) {
       return false;
     }
@@ -118,7 +121,9 @@ class NotificationService {
     final ann = Announcement(
       id: 'debug-announcement',
       title: tr('公告展示框'),
-      content: tr('这是一条调试用的公告内容，用于验证公告弹窗的展示效果。\n\n') + tr('公告支持多行文本、日期与类型样式（info / warning）。'),
+      content:
+          tr('这是一条调试用的公告内容，用于验证公告弹窗的展示效果。\n\n') +
+          tr('公告支持多行文本、日期与类型样式（info / warning）。'),
       type: 'info',
       date: '2026-08-26',
     );
@@ -135,7 +140,9 @@ class NotificationService {
   }
 
   Future<void> _showAnnouncementDialog(
-      BuildContext context, Announcement ann) async {
+    BuildContext context,
+    Announcement ann,
+  ) async {
     await showPredictiveDialog<void>(
       context: context,
       barrierDismissible: false,
@@ -151,17 +158,25 @@ class NotificationService {
   }
 
   Future<void> _showFeedbackNotificationDialog(
-      BuildContext context, FeedbackNotification item) async {
+    BuildContext context,
+    FeedbackNotification item,
+  ) async {
     final isRejected = item.status == 'rejected';
     final operator = item.repliedBy.isNotEmpty
         ? item.repliedBy
         : (item.assignee.isNotEmpty ? item.assignee : tr('管理员'));
     final reason = isRejected ? item.rejectReason : item.resolveNote;
     final reasonLabel = isRejected ? tr('拒绝理由') : tr('完成说明');
-    final content = tr('您提交的反馈「{title}」', {'title': item.title.isEmpty ? tr('无标题') : item.title}) +
+    final content =
+        tr('您提交的反馈「{title}」', {
+          'title': item.title.isEmpty ? tr('无标题') : item.title,
+        }) +
         tr('{status}。\n\n', {'status': isRejected ? tr('已被拒绝') : tr('已处理完成')}) +
         tr('处理管理员：{operator}\n', {'operator': operator}) +
-        tr('{label}：{reason}', {'label': reasonLabel, 'reason': reason.isEmpty ? tr('（无说明）') : reason});
+        tr('{label}：{reason}', {
+          'label': reasonLabel,
+          'reason': reason.isEmpty ? tr('（无说明）') : reason,
+        });
     await showPredictiveDialog<void>(
       context: context,
       barrierDismissible: false,
@@ -185,10 +200,17 @@ class NotificationService {
   }
 
   Future<void> _showNicknameChangeDialog(
-      BuildContext context, NicknameChangeNotice notice) async {
-    final content = tr('管理员已将您的昵称修改为「{nickname}」。\n\n', {'nickname': notice.newNickname}) +
-        tr('原昵称：{old}\n', {'old': notice.oldNickname.isEmpty ? '-' : notice.oldNickname}) +
-        tr('修改原因：{reason}', {'reason': notice.reason.isEmpty ? tr('（未填写）') : notice.reason});
+    BuildContext context,
+    NicknameChangeNotice notice,
+  ) async {
+    final content =
+        tr('管理员已将您的昵称修改为「{nickname}」。\n\n', {'nickname': notice.newNickname}) +
+        tr('原昵称：{old}\n', {
+          'old': notice.oldNickname.isEmpty ? '-' : notice.oldNickname,
+        }) +
+        tr('修改原因：{reason}', {
+          'reason': notice.reason.isEmpty ? tr('（未填写）') : notice.reason,
+        });
     await showPredictiveDialog<void>(
       context: context,
       barrierDismissible: false,
@@ -200,7 +222,9 @@ class NotificationService {
       ),
     );
     await _api.confirmNicknameChangeNotice(notice.id);
-    await _ref.read(authProvider.notifier).updateNicknameLocally(notice.newNickname);
+    await _ref
+        .read(authProvider.notifier)
+        .updateNicknameLocally(notice.newNickname);
   }
 }
 
@@ -230,13 +254,17 @@ class _NotificationDialog extends StatelessWidget {
     return AlertDialog(
       title: Row(
         children: [
-          Icon(isWarning ? Icons.warning_amber : Icons.campaign,
-              color: accent, size: 22),
+          Icon(
+            isWarning ? Icons.warning_amber : Icons.campaign,
+            color: accent,
+            size: 22,
+          ),
           const SizedBox(width: 8),
           Expanded(
-            child: Text(title,
-                style: const TextStyle(
-                    fontSize: 17, fontWeight: FontWeight.w700)),
+            child: Text(
+              title,
+              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+            ),
           ),
         ],
       ),
@@ -246,8 +274,7 @@ class _NotificationDialog extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (date.isNotEmpty) ...[
-              Text(date,
-                  style: TextStyle(fontSize: 12, color: scheme.outline)),
+              Text(date, style: TextStyle(fontSize: 12, color: scheme.outline)),
               const SizedBox(height: 8),
             ],
             Text(content, style: const TextStyle(fontSize: 14, height: 1.6)),
@@ -261,23 +288,25 @@ class _NotificationDialog extends StatelessWidget {
                     PressableScale(
                       pressScale: 0.92,
                       child: GestureDetector(
-                      onTap: () => _showImageViewer(context, url),
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(8),
-                        child: Image.network(
-                          url,
-                          width: 90,
-                          height: 90,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, _, _) => Container(
+                        onTap: () => _showImageViewer(context, url),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(8),
+                          child: Image(
+                            image: safeImageProvider(url),
                             width: 90,
                             height: 90,
-                            color: scheme.surfaceContainerHighest,
-                            child: Icon(Icons.broken_image,
-                                color: scheme.outline),
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, _, _) => Container(
+                              width: 90,
+                              height: 90,
+                              color: scheme.surfaceContainerHighest,
+                              child: Icon(
+                                Icons.broken_image,
+                                color: scheme.outline,
+                              ),
+                            ),
                           ),
                         ),
-                      ),
                       ),
                     ),
                 ],
@@ -290,8 +319,8 @@ class _NotificationDialog extends StatelessWidget {
         PressableScale(
           pressScale: 0.92,
           child: FilledButton(
-          onPressed: () => Navigator.pop(context),
-          child:   Text(tr('知道了')),
+            onPressed: () => Navigator.pop(context),
+            child: Text(tr('知道了')),
           ),
         ),
       ],
@@ -306,7 +335,11 @@ class _NotificationDialog extends StatelessWidget {
         child: Stack(
           children: [
             InteractiveViewer(
-              child: Image.network(url, fit: BoxFit.contain),
+              child: Image(
+                image: safeImageProvider(url),
+                fit: BoxFit.contain,
+                errorBuilder: (_, _, _) => const SizedBox.shrink(),
+              ),
             ),
             Positioned(
               top: 8,
@@ -314,8 +347,8 @@ class _NotificationDialog extends StatelessWidget {
               child: PressableScale(
                 pressScale: 0.88,
                 child: IconButton(
-                onPressed: () => Navigator.pop(ctx),
-                icon: const Icon(Icons.close, color: Colors.white),
+                  onPressed: () => Navigator.pop(ctx),
+                  icon: const Icon(Icons.close, color: Colors.white),
                 ),
               ),
             ),

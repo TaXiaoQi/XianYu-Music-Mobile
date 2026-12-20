@@ -19,50 +19,83 @@ import 'dart:io';
 
 HttpClient _newClient() => HttpClient()
   ..connectionTimeout = const Duration(seconds: 12)
-  ..autoUncompress = true;
+  ..autoUncompress = true
+  // 强制直连：走环境代理时目标域名由代理侧解析，本地 SSRF 校验形同虚设
+  ..findProxy = ((_) => 'DIRECT');
 
 HttpClient _clientInstance = _newClient();
 
 /// 共享客户端：复用连接池，避免每请求重建。
 HttpClient get sharedHttpClient => _clientInstance;
 
-/// 是否私网/回环/链路本地地址（IP 字面量直接判定；域名返回 false，
-/// 域名的私网判定走 DNS 解析，见 [hostResolvesPrivate]）。
-bool isPrivateHost(String host) {
-  final h = host.trim().toLowerCase();
-  if (h.isEmpty) return true;
-  if (h == 'localhost' || h == '::1' || h == '[::1]' || h == '0.0.0.0') {
+/// 去掉 IPv6 方括号与 zone id 后解析 IP 字面量；非 IP 返回 null。
+InternetAddress? _tryParseIpLiteral(String host) {
+  var h = host.trim();
+  if (h.startsWith('[') && h.endsWith(']')) {
+    h = h.substring(1, h.length - 1);
+  }
+  final zone = h.indexOf('%');
+  if (zone > 0) h = h.substring(0, zone);
+  return InternetAddress.tryParse(h);
+}
+
+bool _isPrivateV4(List<int> b) {
+  if (b.length != 4) return false;
+  final a = b[0];
+  return a == 0 || // 0.0.0.0/8 本网络
+      a == 10 || // 10/8
+      a == 127 || // 回环
+      (a == 100 && b[1] >= 64 && b[1] <= 127) || // CGNAT 100.64/10
+      (a == 169 && b[1] == 254) || // 链路本地
+      (a == 172 && b[1] >= 16 && b[1] <= 31) || // 172.16/12
+      (a == 192 && b[1] == 168) || // 192.168/16
+      a >= 224; // 组播与保留段
+}
+
+bool _isPrivateAddress(InternetAddress addr) {
+  final raw = addr.rawAddress;
+  if (raw.length == 4) return _isPrivateV4(raw);
+  if (raw.length != 16) return addr.isLoopback || addr.isLinkLocal;
+  bool allZero(int from, int to) {
+    for (var i = from; i < to; i++) {
+      if (raw[i] != 0) return false;
+    }
     return true;
   }
-  if (h.startsWith('[')) {
-    // IPv6 字面量
-    final inner = h.substring(1, h.endsWith(']') ? h.length - 1 : h.length);
-    if (inner == '::1') return true;
-    if (inner.startsWith('fe8') ||
-        inner.startsWith('fe9') ||
-        inner.startsWith('fea') ||
-        inner.startsWith('feb')) {
-      return true; // 链路本地 fe80::/10
-    }
-    if (inner.startsWith('fc') || inner.startsWith('fd')) return true; // ULA fc00::/7
-    return false;
+
+  // ::（未指定地址）与 ::1（回环）
+  if (allZero(0, 16)) return true;
+  if (allZero(0, 15) && raw[15] == 1) return true;
+  // IPv4-mapped ::ffff:a.b.c.d
+  if (allZero(0, 10) && raw[10] == 0xff && raw[11] == 0xff) {
+    return _isPrivateV4(raw.sublist(12));
   }
-  final parts = h.split('.');
-  if (parts.length == 4) {
-    final octets = <int>[];
-    for (final p in parts) {
-      final v = int.tryParse(p);
-      if (v == null || v < 0 || v > 255) return false; // 非 IPv4 字面量
-      octets.add(v);
-    }
-    if (octets[0] == 10 || octets[0] == 127) return true;
-    if (octets[0] == 192 && octets[1] == 168) return true;
-    if (octets[0] == 172 && octets[1] >= 16 && octets[1] <= 31) return true;
-    if (octets[0] == 169 && octets[1] == 254) return true; // 链路本地
-    if (octets[0] == 100 && octets[1] >= 64 && octets[1] <= 127) return true; // CGNAT
-    return false;
+  // IPv4-compatible ::a.b.c.d（已废弃，仍按内嵌 IPv4 判定）
+  if (allZero(0, 12)) return _isPrivateV4(raw.sublist(12));
+  // 6to4 2002::/16 内嵌 IPv4
+  if (raw[0] == 0x20 && raw[1] == 0x02) {
+    return _isPrivateV4(raw.sublist(2, 6));
   }
-  return false; // 域名：由 DNS 解析结果判定
+  // 链路本地 fe80::/10 与旧站点本地 fec0::/10
+  if (raw[0] == 0xfe && (raw[1] & 0x80) != 0) return true;
+  // ULA fc00::/7
+  if ((raw[0] & 0xfe) == 0xfc) return true;
+  // 组播 ff00::/8
+  if (raw[0] == 0xff) return true;
+  return false;
+}
+
+/// 是否私网/回环/链路本地地址（IP 字面量直接判定；域名返回 false，
+/// 域名的私网判定走 DNS 解析，见 [hostResolvesPrivate]）。
+///
+/// 注意：`Uri.host` 对 IPv6 字面量会去掉方括号，这里统一按 IP 字面量解析，
+/// 不再依赖 `startsWith('[')` 判断 IPv6。
+bool isPrivateHost(String host) {
+  final h = host.trim().toLowerCase();
+  if (h.isEmpty || h == 'localhost') return true;
+  final ip = _tryParseIpLiteral(h);
+  if (ip == null) return false;
+  return _isPrivateAddress(ip);
 }
 
 /// 解析域名并检查是否解析到私网/回环地址。
@@ -70,15 +103,7 @@ Future<bool> hostResolvesPrivate(String host) async {
   try {
     final addrs = await InternetAddress.lookup(host);
     for (final a in addrs) {
-      if (a.isLoopback || a.isLinkLocal) return true;
-      final parts = a.address.split('.');
-      if (parts.length == 4) {
-        final o = parts.map(int.parse).toList();
-        if (o[0] == 10 || o[0] == 127) return true;
-        if (o[0] == 192 && o[1] == 168) return true;
-        if (o[0] == 172 && o[1] >= 16 && o[1] <= 31) return true;
-        if (o[0] == 100 && o[1] >= 64 && o[1] <= 127) return true;
-      }
+      if (_isPrivateAddress(a)) return true;
     }
     return false;
   } on SocketException {
@@ -97,12 +122,156 @@ Future<void> validateHop(Uri uri, bool allowPrivateHost) async {
   if (isPrivateHost(host)) {
     throw HttpException('拒绝访问私网地址: $host', uri: uri);
   }
-  final isV4Literal = host.split('.').length == 4 &&
-      host.split('.').every((p) => int.tryParse(p) != null);
-  final isV6Literal = host.startsWith('[');
-  if (!isV4Literal && !isV6Literal && await hostResolvesPrivate(host)) {
+  // IP 字面量已在 isPrivateHost 判定；仅域名需要 DNS 解析复查
+  if (_tryParseIpLiteral(host) == null && await hostResolvesPrivate(host)) {
     throw HttpException('拒绝解析到私网的域名: $host', uri: uri);
   }
+}
+
+typedef HopValidator = Future<void> Function(Uri uri);
+
+bool _isForbiddenLanV4(List<int> b) {
+  if (b.length != 4) return false;
+  final a = b[0];
+  return a == 0 || // 0.0.0.0/8
+      a == 127 || // 回环
+      (a == 169 && b[1] == 254) || // 链路本地
+      a >= 224; // 组播/保留/广播
+}
+
+bool _isForbiddenLanAddress(InternetAddress addr) {
+  final raw = addr.rawAddress;
+  if (raw.length == 4) return _isForbiddenLanV4(raw);
+  if (raw.length != 16) return addr.isLoopback || addr.isLinkLocal;
+  bool allZero(int from, int to) {
+    for (var i = from; i < to; i++) {
+      if (raw[i] != 0) return false;
+    }
+    return true;
+  }
+
+  if (allZero(0, 16)) return true; // ::
+  if (allZero(0, 15) && raw[15] == 1) return true; // ::1
+  if (allZero(0, 10) && raw[10] == 0xff && raw[11] == 0xff) {
+    return _isForbiddenLanV4(raw.sublist(12)); // ::ffff:a.b.c.d
+  }
+  if (allZero(0, 12)) return _isForbiddenLanV4(raw.sublist(12)); // ::a.b.c.d
+  if (raw[0] == 0x20 && raw[1] == 0x02) {
+    return _isForbiddenLanV4(raw.sublist(2, 6)); // 6to4
+  }
+  if (raw[0] == 0xfe && (raw[1] & 0x80) != 0) return true; // fe80::/10
+  if (raw[0] == 0xff) return true; // ff00::/8
+  // 允许 ULA fc00::/7，其余按公网处理
+  return false;
+}
+
+/// 受信局域网媒体校验：允许 10/8、172.16/12、192.168/16 等局域网地址
+/// （桌面 DLNA httpd 等），但仍拒绝回环、链路本地、组播与 localhost。
+/// 用于 DLNA 投屏与局域网歌词，避免 `allowPrivateHost: true` 把本机/云元数据
+/// 地址一并放行；对每一跳重定向都调用。
+Future<void> validateLanMediaHop(Uri uri) async {
+  if (uri.scheme != 'http' && uri.scheme != 'https') {
+    throw HttpException('不支持的协议: ${uri.scheme}', uri: uri);
+  }
+  final host = uri.host.trim().toLowerCase();
+  if (host.isEmpty) {
+    throw HttpException('缺少主机名', uri: uri);
+  }
+  if (host == 'localhost' || host.endsWith('.localhost')) {
+    throw HttpException('拒绝访问本机地址: $host', uri: uri);
+  }
+  final ip = _tryParseIpLiteral(host);
+  if (ip != null) {
+    if (_isForbiddenLanAddress(ip)) {
+      throw HttpException('拒绝访问本机或链路本地地址: $host', uri: uri);
+    }
+    return;
+  }
+  try {
+    final addrs = await InternetAddress.lookup(host);
+    for (final a in addrs) {
+      if (_isForbiddenLanAddress(a)) {
+        throw HttpException('拒绝解析到本机或链路本地地址的域名: $host', uri: uri);
+      }
+    }
+  } on SocketException {
+    // 解析失败交给后续建连报错
+  }
+}
+
+bool _sameOrigin(Uri a, Uri b) =>
+    a.scheme.toLowerCase() == b.scheme.toLowerCase() &&
+    a.host.toLowerCase() == b.host.toLowerCase() &&
+    a.port == b.port;
+
+bool _isSensitiveHeader(String name) {
+  final lower = name.trim().toLowerCase();
+  if (lower == 'cookie' ||
+      lower == 'authorization' ||
+      lower == 'proxy-authorization') {
+    return true;
+  }
+  return lower.contains('token') ||
+      lower.contains('secret') ||
+      lower.contains('session') ||
+      lower.contains('api-key') ||
+      lower.contains('apikey');
+}
+
+/// 跨源跳转时剥离凭据类请求头，避免 Cookie/鉴权信息泄露到跳转目标域。
+Map<String, String> _stripSensitiveHeaders(Map<String, String> headers) {
+  final out = <String, String>{};
+  headers.forEach((k, v) {
+    if (!_isSensitiveHeader(k)) out[k] = v;
+  });
+  return out;
+}
+
+/// 创建每次建立 TCP 连接前都重新校验目标的 HttpClient。
+///
+/// 适用于流式下载、音频代理等不能直接走 [appRequest] 的调用点；
+/// 自动跟随重定向时，每个新连接目标也会被 [validateHop] 拦截。
+HttpClient createValidatedHttpClient({
+  Duration? connectionTimeout,
+  bool allowPrivateHost = false,
+  HopValidator? hopValidator,
+}) {
+  final client = HttpClient();
+  if (connectionTimeout != null) client.connectionTimeout = connectionTimeout;
+  // 强制直连：避免环境代理绕过本地校验与建连逻辑
+  client.findProxy = (_) => 'DIRECT';
+  client.connectionFactory = (uri, proxyHost, proxyPort) async {
+    if (hopValidator != null) {
+      await hopValidator(uri);
+    } else {
+      await validateHop(uri, allowPrivateHost);
+    }
+    final socket = await Socket.connect(
+      uri.host,
+      uri.port,
+      timeout: connectionTimeout,
+    );
+    // HttpClient 不会为 connectionFactory 返回的 Socket 自动升级 TLS，
+    // https 必须在此完成握手（host 用于 SNI 与证书域名校验）。
+    Socket out = socket;
+    if (uri.scheme.toLowerCase() == 'https') {
+      try {
+        out = await SecureSocket.secure(
+          socket,
+          host: uri.host,
+          context: SecurityContext.defaultContext,
+        );
+      } catch (_) {
+        socket.destroy();
+        rethrow;
+      }
+    }
+    return ConnectionTask.fromSocket(
+      Future<Socket>.value(out),
+      () => out.destroy(),
+    );
+  };
+  return client;
 }
 
 /// 统一 HTTP 请求入口：逐跳 SSRF 校验 + 手动跟随重定向。
@@ -111,6 +280,8 @@ Future<void> validateHop(Uri uri, bool allowPrivateHost) async {
 /// - [headers] 逐跳都携带（不自动透传 Cookie 到跳转目标域，避免凭据外漏）
 /// - [bodyBytes]/[body] 二选一；重定向方法降级语义与 dart:io 默认一致
 /// - [allowPrivateHost] 允许私网目标（本地受信链路专用）
+/// - [hopValidator] 自定义逐跳校验器（优先于 [allowPrivateHost]，如
+///   [validateLanMediaHop]）；重定向后的每一跳都会重新调用
 /// - [maxRedirects] 重定向上限，超限抛 HttpException
 /// - [redirectSetCookies] 非空时收集中间 3xx 响应的 Set-Cookie（手动
 ///   跟随会丢弃中间响应头，而登录类接口常在 302 跳转上 Set-Cookie）
@@ -123,17 +294,23 @@ Future<HttpClientResponse> appRequest(
   List<int>? bodyBytes,
   String? body,
   bool allowPrivateHost = false,
+  HopValidator? hopValidator,
   int maxRedirects = 5,
   List<String>? redirectSetCookies,
 }) async {
+  var headersForHop = headers;
   var current = uri;
   var m = method.toUpperCase();
   for (var hop = 0; hop <= maxRedirects; hop++) {
-    await validateHop(current, allowPrivateHost);
+    if (hopValidator != null) {
+      await hopValidator(current);
+    } else {
+      await validateHop(current, allowPrivateHost);
+    }
     final req = await sharedHttpClient.openUrl(m, current);
     req.followRedirects = false;
     req.maxRedirects = 0;
-    headers?.forEach(req.headers.set);
+    headersForHop?.forEach(req.headers.set);
     if (bodyBytes != null) {
       req.add(bodyBytes);
     } else if (body != null) {
@@ -157,7 +334,11 @@ Future<HttpClientResponse> appRequest(
         bodyBytes = null;
         body = null;
       }
-      current = current.resolve(loc);
+      final next = current.resolve(loc);
+      if (headersForHop != null && !_sameOrigin(current, next)) {
+        headersForHop = _stripSensitiveHeaders(headersForHop);
+      }
+      current = next;
       continue;
     }
     return resp;
@@ -170,12 +351,13 @@ Future<HttpClientResponse> appGet(
   Uri uri, {
   Map<String, String>? headers,
   bool allowPrivateHost = false,
+  HopValidator? hopValidator,
   int maxRedirects = 5,
-}) =>
-    appRequest(
-      'GET',
-      uri,
-      headers: headers,
-      allowPrivateHost: allowPrivateHost,
-      maxRedirects: maxRedirects,
-    );
+}) => appRequest(
+  'GET',
+  uri,
+  headers: headers,
+  allowPrivateHost: allowPrivateHost,
+  hopValidator: hopValidator,
+  maxRedirects: maxRedirects,
+);

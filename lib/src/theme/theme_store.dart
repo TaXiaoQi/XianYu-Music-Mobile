@@ -81,10 +81,15 @@ String _sniffImageExt(Uint8List bytes) {
 Future<Uint8List?> _downloadBytes(String url) async {
   try {
     final resp = await appGet(Uri.parse(url));
-    if (resp.statusCode != HttpStatus.ok) return null;
+    if (resp.statusCode != HttpStatus.ok) {
+      await resp.drain<void>().catchError((_) {});
+      return null;
+    }
     final builder = BytesBuilder(copy: false);
+    const maxBytes = 20 * 1024 * 1024;
     await for (final chunk in resp) {
       builder.add(chunk);
+      if (builder.length > maxBytes) return null;
     }
     return builder.takeBytes();
   } catch (_) {
@@ -171,7 +176,10 @@ class ThemeLibraryNotifier extends StateNotifier<ThemeLibraryState> {
   /// ref——避免把巨型 base64 存进 SharedPreferences；任一资产获取失败抛
   /// [ThemeAssetException]，由调用方按导入失败提示。
   /// 解析失败（格式非法 / platform 非 mobile / version 非 2|3）返回 null。
-  Future<ThemePackage?> importJson(String text, {bool fromSquare = false}) async {
+  Future<ThemePackage?> importJson(
+    String text, {
+    bool fromSquare = false,
+  }) async {
     final parsed = ThemePackage.parse(text);
     if (parsed == null) return null;
     var pkg = await _materializeWallpapers(parsed);
@@ -179,10 +187,12 @@ class ThemeLibraryNotifier extends StateNotifier<ThemeLibraryState> {
     // 会原样进 SharedPreferences，且 CachedNetworkImage 无法渲染 data URL
     // （表现为主题图标永远回落内置图标）。
     pkg = await _materializeIconStickers(pkg);
-    AppLog.debug('theme',
-        '主题包导入: id=${pkg.id} name=${pkg.name} icons=${pkg.icons.keys.toList()} '
-        'stickers=${pkg.stickers.keys.toList()} surfaces=${pkg.surfaces.keys.toList()} '
-        'wallpapers=${pkg.wallpapers.keys.toList()}');
+    AppLog.debug(
+      'theme',
+      '主题包导入: id=${pkg.id} name=${pkg.name} icons=${pkg.icons.keys.toList()} '
+          'stickers=${pkg.stickers.keys.toList()} surfaces=${pkg.surfaces.keys.toList()} '
+          'wallpapers=${pkg.wallpapers.keys.toList()}',
+    );
     state = ThemeLibraryState(
       packages: [...state.packages.where((item) => item.id != pkg.id), pkg],
       activeId: state.activeId,
@@ -218,15 +228,16 @@ class ThemeLibraryNotifier extends StateNotifier<ThemeLibraryState> {
       final ref = wp['ref'];
       if (ref is! String || ref.isEmpty) continue;
       final String localPath;
+      final fileStem = MediaAssets.safeSegment('wall_$page');
       if (ref.startsWith('data:')) {
         final bytes = _decodeDataUrl(ref);
         if (bytes == null) throw const ThemeAssetException('页面壁纸数据无效');
-        localPath = p.join(dir.path, 'wall_$page.${_sniffImageExt(bytes)}');
+        localPath = p.join(dir.path, '$fileStem.${_sniffImageExt(bytes)}');
         await File(localPath).writeAsBytes(bytes, flush: true);
       } else if (ref.startsWith('http://') || ref.startsWith('https://')) {
         final bytes = await _downloadBytes(ref);
         if (bytes == null) throw ThemeAssetException('页面壁纸下载失败（$page）');
-        localPath = p.join(dir.path, 'wall_$page.${_sniffImageExt(bytes)}');
+        localPath = p.join(dir.path, '$fileStem.${_sniffImageExt(bytes)}');
         await File(localPath).writeAsBytes(bytes, flush: true);
       } else {
         // 本地路径（编辑器直接引用桌面/相册文件）：复制进包资产目录，
@@ -269,7 +280,10 @@ class ThemeLibraryNotifier extends StateNotifier<ThemeLibraryState> {
     final payload = decoded['payload'] as Map;
     final dir = await _themeAssetDir(pkg.id);
     var changed = false;
-    for (final (slot, prefix) in const [('icons', 'icon'), ('stickers', 'sticker')]) {
+    for (final (slot, prefix) in const [
+      ('icons', 'icon'),
+      ('stickers', 'sticker'),
+    ]) {
       final map = payload[slot];
       if (map is! Map || map.isEmpty) continue;
       for (final entry in map.entries) {
@@ -277,19 +291,20 @@ class ThemeLibraryNotifier extends StateNotifier<ThemeLibraryState> {
         final ref = entry.value;
         if (ref is! String || ref.isEmpty) continue;
         final String localPath;
+        final fileStem = MediaAssets.safeSegment('${prefix}_$key');
         if (ref.startsWith('data:')) {
           final bytes = _decodeDataUrl(ref);
           if (bytes == null) {
             throw const ThemeAssetException('主题图标数据无效');
           }
-          localPath = p.join(dir.path, '${prefix}_$key.${_sniffImageExt(bytes)}');
+          localPath = p.join(dir.path, '$fileStem.${_sniffImageExt(bytes)}');
           await File(localPath).writeAsBytes(bytes, flush: true);
         } else if (ref.startsWith('http://') || ref.startsWith('https://')) {
           final bytes = await _downloadBytes(ref);
           if (bytes == null) {
             throw ThemeAssetException('主题图标下载失败（$slot.$key）');
           }
-          localPath = p.join(dir.path, '${prefix}_$key.${_sniffImageExt(bytes)}');
+          localPath = p.join(dir.path, '$fileStem.${_sniffImageExt(bytes)}');
           await File(localPath).writeAsBytes(bytes, flush: true);
         } else {
           // 本地路径：复制进包资产目录（与页面壁纸同口径）
@@ -439,14 +454,14 @@ class ThemeLibraryNotifier extends StateNotifier<ThemeLibraryState> {
   }
 
   ThemeModePreference? _themeModeOf(String? mode) => switch (mode) {
-        'dark' => ThemeModePreference.dark,
-        'light' => ThemeModePreference.light,
-        'system' => ThemeModePreference.system,
-        _ => null,
-      };
+    'dark' => ThemeModePreference.dark,
+    'light' => ThemeModePreference.light,
+    'system' => ThemeModePreference.system,
+    _ => null,
+  };
 }
 
 final themeLibraryProvider =
     StateNotifierProvider<ThemeLibraryNotifier, ThemeLibraryState>(
-  (ref) => ThemeLibraryNotifier(ref),
-);
+      (ref) => ThemeLibraryNotifier(ref),
+    );

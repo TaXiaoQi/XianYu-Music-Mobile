@@ -8,8 +8,7 @@ extension PlayerNotifierOnline on PlayerNotifier {
       final s = _ref.read(settingsProvider).valueOrNull;
       if (!(s?.usbExclusiveOutput ?? false) ||
           !(s?.dsdNativePassthrough ?? false)) {
-        throw StateError(
-            tr('远程 DSD 需开启「USB 独占输出」与「DSD 原生直通」'));
+        throw StateError(tr('远程 DSD 需开启「USB 独占输出」与「DSD 原生直通」'));
       }
       try {
         await _player.stop();
@@ -21,8 +20,11 @@ extension PlayerNotifierOnline on PlayerNotifier {
       if (!plan.isCached) {
         throw StateError(tr('远程 DSD 缓存失败'));
       }
-      final ok = await _tryStartExclusive(plan.cachedPath!,
-          startAtSecs: 0, isPlaying: true);
+      final ok = await _tryStartExclusive(
+        plan.cachedPath!,
+        startAtSecs: 0,
+        isPlaying: true,
+      );
       if (!ok) {
         throw StateError(tr('USB 独占输出启动失败，无法播放 DSD'));
       }
@@ -72,8 +74,9 @@ extension PlayerNotifierOnline on PlayerNotifier {
       if (_shuffleFuture.isEmpty) return;
       targets = <int>[];
       for (var k = 1; k <= 3 && k <= _shuffleFuture.length; k++) {
-        final i = state.queue
-            .indexWhere((q) => q.path == _shuffleFuture[_shuffleFuture.length - k]);
+        final i = state.queue.indexWhere(
+          (q) => q.path == _shuffleFuture[_shuffleFuture.length - k],
+        );
         if (i >= 0 && i != curIdx) targets.add(i);
       }
     } else {
@@ -90,27 +93,33 @@ extension PlayerNotifierOnline on PlayerNotifier {
       if (curIdx >= 0 && curIdx < n) state.queue[curIdx],
       for (final i in targets) state.queue[i],
     ];
-    unawaited(Future(() async {
-      try {
-        final dbPath = await _ref.read(dbPathProvider.future);
-        final cacheRoot = await _ref.read(coverCacheRootProvider.future);
-        for (final item in items) {
-          await CoverImage.prewarm(
-            songPath: item.path,
-            networkUrl: item.coverUrl,
-            dbPath: dbPath,
-            cacheRoot: cacheRoot,
-          );
+    unawaited(
+      Future(() async {
+        try {
+          final dbPath = await _ref.read(dbPathProvider.future);
+          final cacheRoot = await _ref.read(coverCacheRootProvider.future);
+          for (final item in items) {
+            await CoverImage.prewarm(
+              songPath: item.path,
+              networkUrl: item.coverUrl,
+              dbPath: dbPath,
+              cacheRoot: cacheRoot,
+            );
+          }
+        } catch (e) {
+          AppLog.debug('player', '封面预缓存失败: $e');
         }
-      } catch (e) {
-        AppLog.debug('player', '封面预缓存失败: $e');
-      }
-    }));
+      }),
+    );
   }
 
   void _maybePrecacheNextRemote(double pos) {
     final cur = state.current;
-    if (cur == null || cur.isOnline || !PlayerNotifier._isRemotePath(cur.path)) return;
+    if (cur == null ||
+        cur.isOnline ||
+        !PlayerNotifier._isRemotePath(cur.path)) {
+      return;
+    }
     final dur = state.duration;
     if (dur <= 0 || pos < dur * 0.6) return;
     if (state.playMode == 1) return;
@@ -128,18 +137,22 @@ extension PlayerNotifierOnline on PlayerNotifier {
       next = state.queueIndex < 0 ? 0 : (state.queueIndex + 1) % n;
     }
     final nextItem = state.queue[next];
-    if (nextItem.isOnline || !PlayerNotifier._isRemotePath(nextItem.path)) return;
+    if (nextItem.isOnline || !PlayerNotifier._isRemotePath(nextItem.path)) {
+      return;
+    }
     if (_lastPrecachedRemotePath == nextItem.path) return;
     _lastPrecachedRemotePath = nextItem.path;
     final service = RemoteLibraryService(_ref);
-    unawaited(Future(() async {
-      try {
-        await service.precacheRemote(nextItem.path);
-        AppLog.info('play', '已预缓存下一首远程歌曲: ${nextItem.path}');
-      } catch (e) {
-        AppLog.warn('play', '预缓存下一首失败: $e');
-      }
-    }));
+    unawaited(
+      Future(() async {
+        try {
+          await service.precacheRemote(nextItem.path);
+          AppLog.info('play', '已预缓存下一首远程歌曲: ${nextItem.path}');
+        } catch (e) {
+          AppLog.warn('play', '预缓存下一首失败: $e');
+        }
+      }),
+    );
   }
 
   Future<String?> _preloadRemote(QueueItem item) async {
@@ -163,11 +176,10 @@ extension PlayerNotifierOnline on PlayerNotifier {
     Map<String, dynamic> songJson,
     QueueItem item,
     String key,
-  ) =>
-      onlineQualityProbeRegistry.ensure(
-        key,
-        _buildResolveCallback(songJson, item),
-      );
+  ) => onlineQualityProbeRegistry.ensure(
+    key,
+    _buildResolveCallback(songJson, item),
+  );
 
   List<String> precacheCandidates(String preferred, String fallback) =>
       PlayerNotifier._qualityCandidates(preferred, fallback);
@@ -176,7 +188,8 @@ extension PlayerNotifierOnline on PlayerNotifier {
     try {
       if (!item.isOnline) return;
       final s = _ref.read(settingsProvider).valueOrNull;
-      final preferred = _sessionQualityOverride ??
+      final preferred =
+          _sessionQualityOverride ??
           s?.onlineDefaultQuality ??
           item.onlineQuality ??
           '320k';
@@ -211,20 +224,44 @@ extension PlayerNotifierOnline on PlayerNotifier {
     final startSeq = ++_onlineStartSeq;
     final clean = sanitizeMediaUrl(url);
     if (clean.isEmpty) throw StateError(tr('无效的播放链接'));
-    final h = await withBilibiliStreamCookie(
+    // 所有进入在线播放/原生播放器回退的 URL 都必须先过 SSRF 校验：
+    // 普通在线源拒绝私网/回环；DLNA 投屏允许桌面端局域网 httpd，
+    // 但拒绝回环/链路本地，避免被局域网 DMR 控制点利用访问手机本机服务。
+    final cleanUri = Uri.parse(clean);
+    if (castPlayback) {
+      await validateLanMediaHop(cleanUri);
+      AudioProxyServer.instance.trustLanTarget(clean);
+    } else {
+      await validateHop(cleanUri, false);
+    }
+    final h =
+        await withBilibiliStreamCookie(
           clean,
           normalizeMediaRequestHeaders(clean, headers),
           dataDir: _ref.read(appDataDirProvider.future),
         ) ??
         <String, String>{};
     if (ekey != null && ekey.isNotEmpty) {
-      await _startEncryptedFile(clean, h, item, ekey,
-          startAtSecs: startAtSecs, isPlaying: isPlaying);
+      await _startEncryptedFile(
+        clean,
+        h,
+        item,
+        ekey,
+        startAtSecs: startAtSecs,
+        isPlaying: isPlaying,
+      );
       return;
     }
     if (cek != null && cek.isNotEmpty) {
-      await _startEncryptedFile(clean, h, item, cek,
-          isCenc: true, startAtSecs: startAtSecs, isPlaying: isPlaying);
+      await _startEncryptedFile(
+        clean,
+        h,
+        item,
+        cek,
+        isCenc: true,
+        startAtSecs: startAtSecs,
+        isPlaying: isPlaying,
+      );
       return;
     }
     LastAudioSource.recordUrl(clean, h);
@@ -237,10 +274,14 @@ extension PlayerNotifierOnline on PlayerNotifier {
       } catch (e) {
         AppLog.warn('player', '播放器停止失败: $e');
       }
-      final ok = await _tryStartDspPipeline(proxyUrl,
-          streamCacheUrl: clean,
-          streamCacheHeaders: h,
-          startAtSecs: startAtSecs, isPlaying: isPlaying, castPlayback: castPlayback);
+      final ok = await _tryStartDspPipeline(
+        proxyUrl,
+        streamCacheUrl: clean,
+        streamCacheHeaders: h,
+        startAtSecs: startAtSecs,
+        isPlaying: isPlaying,
+        castPlayback: castPlayback,
+      );
       if (ok) {
         if (!cloudSource) _triggerOnlinePrecache(item);
         return;
@@ -250,11 +291,13 @@ extension PlayerNotifierOnline on PlayerNotifier {
     // 根因（FLAC 流式支持 vs 代理响应头）。验证后必须还原！
     final playUrl = clean;
     final setUrlAt = DateTime.now();
-    final loadFuture = _player.setUrl(playUrl,
-        headers: h,
-        initialPosition: startAtSecs > 0
-            ? Duration(milliseconds: (startAtSecs * 1000).round())
-            : null);
+    final loadFuture = _player.setUrl(
+      playUrl,
+      headers: h,
+      initialPosition: startAtSecs > 0
+          ? Duration(milliseconds: (startAtSecs * 1000).round())
+          : null,
+    );
     try {
       // 与 setUrl 竞速：代理侧拿到上游 4xx（如 QQ vkey 过期 403）即秒级
       // 判负，避免播放器对死链无报错地干等到 10s 起播超时
@@ -265,19 +308,23 @@ extension PlayerNotifierOnline on PlayerNotifier {
             .then<Object>((code) => 'rejected:$code'),
       ]).timeout(const Duration(seconds: 10));
       if (outcome == 'loaded') {
-        AppLog.debug('play',
-            '[startOnlineUrl] setUrl 完成 '
-            '${DateTime.now().difference(setUrlAt).inMilliseconds}ms '
-            'proc=${_player.processingState} url=$playUrl');
+        AppLog.debug(
+          'play',
+          '[startOnlineUrl] setUrl 完成 '
+              '${DateTime.now().difference(setUrlAt).inMilliseconds}ms '
+              'proc=${_player.processingState} url=$playUrl',
+        );
       } else {
         final code = (outcome as String).substring('rejected:'.length);
         if (code.isEmpty) {
           // 竞速窗口内未被拒：剩余窗口回到 load 通道等待
           await loadFuture.timeout(const Duration(seconds: 1));
-          AppLog.debug('play',
-              '[startOnlineUrl] setUrl 完成(竞速尾声) '
-              '${DateTime.now().difference(setUrlAt).inMilliseconds}ms '
-              'proc=${_player.processingState} url=$playUrl');
+          AppLog.debug(
+            'play',
+            '[startOnlineUrl] setUrl 完成(竞速尾声) '
+                '${DateTime.now().difference(setUrlAt).inMilliseconds}ms '
+                'proc=${_player.processingState} url=$playUrl',
+          );
         } else {
           AppLog.warn('play', '[startOnlineUrl] 上游拒绝($code) url=$clean');
           if (startSeq != _onlineStartSeq) {
@@ -295,19 +342,26 @@ extension PlayerNotifierOnline on PlayerNotifier {
         AppLog.debug('play', '[startOnlineUrl] 起播超时但请求已被更新取代，忽略');
         throw _StartOnlineSupersedException();
       }
-      AppLog.warn('play',
-          '[startOnlineUrl] 起播超时(10s) proc=${_player.processingState} '
-          'buffered=${_player.bufferedPosition.inMilliseconds}ms '
-          'dur=${_player.duration?.inMilliseconds}ms url=$clean');
+      AppLog.warn(
+        'play',
+        '[startOnlineUrl] 起播超时(10s) proc=${_player.processingState} '
+            'buffered=${_player.bufferedPosition.inMilliseconds}ms '
+            'dur=${_player.duration?.inMilliseconds}ms url=$clean',
+      );
       unawaited(diagProbeUrl(clean, h));
       await dumpPlayerThreads();
-      unawaited(_player
-          .stop()
-          .then((_) => AppLog.info('play', '[startOnlineUrl] 超时后 stop 成功'))
-          .catchError((_) {})
-          .timeout(const Duration(seconds: 2), onTimeout: () {
-        AppLog.warn('play', '[startOnlineUrl] 超时后 stop 也挂起（控制通道被占）');
-      }));
+      unawaited(
+        _player
+            .stop()
+            .then((_) => AppLog.info('play', '[startOnlineUrl] 超时后 stop 成功'))
+            .catchError((_) {})
+            .timeout(
+              const Duration(seconds: 2),
+              onTimeout: () {
+                AppLog.warn('play', '[startOnlineUrl] 超时后 stop 也挂起（控制通道被占）');
+              },
+            ),
+      );
       unawaited(_probeAndRebuild('[startOnlineUrl] 起播超时'));
       throw _StartOnlineTimeoutException(tr('音源起播超时，已跳过'));
     } on PlatformException catch (e) {
@@ -318,8 +372,11 @@ extension PlayerNotifierOnline on PlayerNotifier {
     final declaredMs = item.durationMs;
     final actualMs = _player.duration?.inMilliseconds ?? 0;
     if (declaredMs >= 30000 && actualMs > 0 && actualMs < 5000) {
-      AppLog.warn('play', '[startOnlineUrl] 直链实际时长异常 '
-          'declared=${declaredMs}ms actual=${actualMs}ms url=$clean');
+      AppLog.warn(
+        'play',
+        '[startOnlineUrl] 直链实际时长异常 '
+            'declared=${declaredMs}ms actual=${actualMs}ms url=$clean',
+      );
       throw StateError(tr('直链已失效（返回内容与歌曲不符）'));
     }
     await _player.setVolume(_effectiveVolume());
@@ -353,16 +410,21 @@ extension PlayerNotifierOnline on PlayerNotifier {
     } catch (e) {
       AppLog.warn('player', '播放器停止失败: $e');
     }
-    final plainPath =
-        await _decryptUrlToTemp(url, headers, key, isCenc: isCenc);
+    final plainPath = await _decryptUrlToTemp(
+      url,
+      headers,
+      key,
+      isCenc: isCenc,
+    );
     await _player.setFilePath(plainPath);
     if (startAtSecs > 0) {
       try {
-        await _player
-                .seek(Duration(milliseconds: (startAtSecs * 1000).round()));
-          } catch (e) {
-            AppLog.warn('player', '恢复播放进度失败: $e');
-          }
+        await _player.seek(
+          Duration(milliseconds: (startAtSecs * 1000).round()),
+        );
+      } catch (e) {
+        AppLog.warn('player', '恢复播放进度失败: $e');
+      }
     }
     await _player.setVolume(_effectiveVolume());
     if (isPlaying) {
@@ -382,23 +444,27 @@ extension PlayerNotifierOnline on PlayerNotifier {
       final f = File(cached);
       if (f.existsSync() && f.lengthSync() > 0) return cached;
     }
-    final dir = Directory(p.join((await getTemporaryDirectory()).path,
-        'xianyu_decrypt'));
+    final dir = Directory(
+      p.join((await getTemporaryDirectory()).path, 'xianyu_decrypt'),
+    );
     if (!dir.existsSync()) await dir.create(recursive: true);
-    final list = dir
-        .listSync(followLinks: false)
-        .whereType<File>()
-        .toList()
+    final list = dir.listSync(followLinks: false).whereType<File>().toList()
       ..sort((a, b) => a.statSync().modified.compareTo(b.statSync().modified));
-    for (var i = 0; i < list.length - PlayerNotifier._decryptCacheMax + 1; i++) {
+    for (
+      var i = 0;
+      i < list.length - PlayerNotifier._decryptCacheMax + 1;
+      i++
+    ) {
       try {
         list[i].deleteSync();
       } catch (e) {
         AppLog.debug('player', '解密缓存清理失败: $e');
       }
     }
-    final dest = p.join(dir.path,
-        'dec_${sha256.convert(utf8.encode(url)).toString().substring(0, 24)}.tmp');
+    final dest = p.join(
+      dir.path,
+      'dec_${sha256.convert(utf8.encode(url)).toString().substring(0, 24)}.tmp',
+    );
     if (File(dest).existsSync()) {
       try {
         final f = File(dest);
