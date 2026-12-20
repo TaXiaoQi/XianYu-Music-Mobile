@@ -160,7 +160,7 @@ class OnlinePrecache {
 
     final cover = item.coverUrl;
     if (cover != null && cover.isNotEmpty && !cover.startsWith('file:')) {
-      unawaited(CoverProxy.fetch(cover));
+      unawaited(ref.read(coverProxyProvider).fetch(cover));
     }
 
     final headers = await withBilibiliStreamCookie(

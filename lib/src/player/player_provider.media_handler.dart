@@ -6,6 +6,9 @@ class XianYuAudioHandler extends as_pkg.BaseAudioHandler
 
   void bindNotifier(PlayerNotifier? notifier) {
     _notifier = notifier;
+    _materializerCache = notifier == null
+        ? null
+        : CoverMaterializer(notifier._ref.read(coverProxyProvider));
   }
 
   void syncMediaItem(QueueItem item, double durationSecs) {
@@ -231,7 +234,9 @@ class XianYuAudioHandler extends as_pkg.BaseAudioHandler
     }
   }
 
-  final CoverMaterializer _materializer = CoverMaterializer();
+  CoverMaterializer? _materializerCache;
+  CoverMaterializer get _materializer => _materializerCache ??=
+      CoverMaterializer(_browseRef?.read(coverProxyProvider) ?? CoverProxy());
 
   as_pkg.MediaItem _buildMediaItem(
     QueueItem item,

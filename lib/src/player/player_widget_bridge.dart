@@ -211,7 +211,7 @@ class PlayerWidgetController {
     try {
       final reused = _findCoverFile(cacheRoot, digest);
       if (reused != null) return reused;
-      final bytes = await CoverProxy.fetch(url);
+      final bytes = await _container.read(coverProxyProvider).fetch(url);
       if (bytes == null || bytes.isEmpty) return null;
       final ext = _imageExt(bytes);
       if (ext == null) return null;

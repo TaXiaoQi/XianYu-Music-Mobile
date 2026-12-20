@@ -4,6 +4,9 @@ part of 'player_provider.dart';
 /// 高清升级后经 CoverProxy 落盘）或 coverPath（本地文件）解析成可交给
 /// audio_service 的 Uri，并持有各路缓存与去重容器。
 class CoverMaterializer {
+  CoverMaterializer(this._coverProxy);
+
+  final CoverProxy _coverProxy;
   // ===== 通知栏单曲同步（XianYuAudioHandler 侧）=====
   final Map<String, String> artFileCache = {};
   final Set<String> artMaterializing = {};
@@ -26,7 +29,7 @@ class CoverMaterializer {
       }
       // 需代理的 CDN 不交 http URL：系统直连下载既无 Referer 易 403，
       // 又可能与随后落盘的高清封面竞态（低清结果后到会覆盖通知）。
-      if (!CoverProxy.needsProxy(url)) return Uri.tryParse(url);
+      if (!_coverProxy.needsProxy(url)) return Uri.tryParse(url);
       return null;
     }
     final local = item.coverPath;
@@ -47,7 +50,7 @@ class CoverMaterializer {
       final art = artFileCache[url];
       if (art != null && File(art).existsSync()) return Uri.file(art);
       // 需代理的 CDN 不交 http URL：避免直连低清图与高清物化结果竞态。
-      if (!CoverProxy.needsProxy(url)) return Uri.tryParse(url);
+      if (!_coverProxy.needsProxy(url)) return Uri.tryParse(url);
       return null;
     }
     final local = item.coverPath;
@@ -116,8 +119,8 @@ class CoverMaterializer {
     try {
       // 优先拉高清候选，失败再回退原 URL；落盘 key 仍用原 URL 的哈希。
       final hd = hdCoverUrl(url);
-      var bytes = hd == null ? null : await CoverProxy.fetch(hd);
-      bytes ??= await CoverProxy.fetch(url);
+      var bytes = hd == null ? null : await _coverProxy.fetch(hd);
+      bytes ??= await _coverProxy.fetch(url);
       if (bytes == null || bytes.isEmpty) return null;
       final dir = await getTemporaryDirectory();
       final key = md5.convert(utf8.encode(url)).toString();

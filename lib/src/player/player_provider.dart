@@ -176,7 +176,10 @@ class _GatedAudioPlayer extends AudioPlayer {
 
 class PlayerNotifier extends StateNotifier<PlaybackState>
     with WidgetsBindingObserver {
-  PlayerNotifier(this._ref) : super(const PlaybackState()) {
+  PlayerNotifier(Ref ref)
+    : _ref = ref,
+      coverMaterializer = CoverMaterializer(ref.read(coverProxyProvider)),
+      super(const PlaybackState()) {
     WidgetsBinding.instance.addObserver(this);
     activePlayerNotifier = this;
     audioHandler?.bindNotifier(this);
@@ -303,7 +306,7 @@ class PlayerNotifier extends StateNotifier<PlaybackState>
   // ---- 统计上报服务装配 ----
   late final PlayStatsReporter statsReporter = PlayStatsReporter(_ref);
 
-  final CoverMaterializer coverMaterializer = CoverMaterializer();
+  final CoverMaterializer coverMaterializer;
   bool _notifPermissionAsked = false;
 
   final List<String> _shuffleHistory = [];
