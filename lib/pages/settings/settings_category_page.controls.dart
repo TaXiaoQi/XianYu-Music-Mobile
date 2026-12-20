@@ -1,5 +1,4 @@
 part of 'settings_category_page.dart';
-// ignore_for_file: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
 
 extension _SettingsCategoryPageControls on _SettingsCategoryPageState {
   // ============ 通用 UI 部件 ============
@@ -45,60 +44,60 @@ extension _SettingsCategoryPageControls on _SettingsCategoryPageState {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 48),
-          child: LayoutBuilder(builder: (context, cons) {
-            return Row(
-              children: [
-                Icon(icon, color: iconColor),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        title,
-                        style: (textTheme.bodyLarge ?? const TextStyle()).copyWith(
-                          color: titleColor,
-                          fontSize: 15,
-                        ),
-                      ),
-                      if (subtitle != null) ...[
-                        const SizedBox(height: 2),
+          child: LayoutBuilder(
+            builder: (context, cons) {
+              return Row(
+                children: [
+                  Icon(icon, color: iconColor),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
                         Text(
-                          subtitle,
-                          style: (textTheme.bodySmall ?? const TextStyle())
-                              .copyWith(color: subtitleColor),
+                          title,
+                          style: (textTheme.bodyLarge ?? const TextStyle())
+                              .copyWith(color: titleColor, fontSize: 15),
                         ),
+                        if (subtitle != null) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            subtitle,
+                            style: (textTheme.bodySmall ?? const TextStyle())
+                                .copyWith(color: subtitleColor),
+                          ),
+                        ],
                       ],
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 12),
-                ConstrainedBox(
-                  constraints: BoxConstraints(maxWidth: cons.maxWidth * 0.5),
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerRight,
-                    child: DefaultTextStyle(
-                      style: (textTheme.bodySmall ?? const TextStyle())
-                          .copyWith(color: subtitleColor),
-                      child: trailing,
                     ),
                   ),
-                ),
-                if (showChevron && onTap != null) ...[
-                  const SizedBox(width: 4),
-                  Icon(
-                    Icons.chevron_right,
-                    size: 18,
-                    color: enabled
-                        ? scheme.outline
-                        : scheme.outline.withValues(alpha: 0.4),
+                  const SizedBox(width: 12),
+                  ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: cons.maxWidth * 0.5),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerRight,
+                      child: DefaultTextStyle(
+                        style: (textTheme.bodySmall ?? const TextStyle())
+                            .copyWith(color: subtitleColor),
+                        child: trailing,
+                      ),
+                    ),
                   ),
+                  if (showChevron && onTap != null) ...[
+                    const SizedBox(width: 4),
+                    Icon(
+                      Icons.chevron_right,
+                      size: 18,
+                      color: enabled
+                          ? scheme.outline
+                          : scheme.outline.withValues(alpha: 0.4),
+                    ),
+                  ],
                 ],
-              ],
-            );
-          }),
+              );
+            },
+          ),
         ),
       ),
     );
@@ -227,21 +226,21 @@ extension _SettingsCategoryPageControls on _SettingsCategoryPageState {
           context: context,
           barrierDismissible: false,
           builder: (ctx) => AlertDialog(
-            title:   Text(tr('桌面歌词需要悬浮窗权限')),
-            content:   Text(tr('开启后歌词窗可显示在其他应用上层。需要前往系统设置授予「显示在其他应用上层」权限。')),
+            title: Text(tr('桌面歌词需要悬浮窗权限')),
+            content: Text(tr('开启后歌词窗可显示在其他应用上层。需要前往系统设置授予「显示在其他应用上层」权限。')),
             actions: [
               PressableScale(
                 pressScale: 0.92,
                 child: TextButton(
                   onPressed: () => Navigator.pop(ctx, false),
-                  child:   Text(tr('取消')),
+                  child: Text(tr('取消')),
                 ),
               ),
               PressableScale(
                 pressScale: 0.92,
                 child: TextButton(
                   onPressed: () => Navigator.pop(ctx, true),
-                  child:   Text(tr('去授权')),
+                  child: Text(tr('去授权')),
                 ),
               ),
             ],
@@ -472,8 +471,10 @@ extension _SettingsCategoryPageControls on _SettingsCategoryPageState {
     final dpr = MediaQuery.of(context).devicePixelRatio;
     final screenW = MediaQuery.of(context).size.width * dpr;
     final widthPercent = (s?.floatingLyricsWidthPercent ?? 92) / 100;
-    final overlayW =
-        (screenW * widthPercent).clamp(180.0 * dpr, screenW - 12 * dpr);
+    final overlayW = (screenW * widthPercent).clamp(
+      180.0 * dpr,
+      screenW - 12 * dpr,
+    );
     final maxX = (screenW / 2 - overlayW / 2).clamp(0.0, double.infinity);
     double norm(double x) =>
         maxX <= 0 ? 0.0 : (x / maxX * 100).clamp(-100.0, 100.0);
@@ -516,8 +517,9 @@ extension _SettingsCategoryPageControls on _SettingsCategoryPageState {
     final overlayH = 150.0 * dpr;
     final minY = -statusBar;
     final maxY = (screenH - overlayH).clamp(0.0, double.infinity);
-    double norm(double y) =>
-        maxY <= minY ? 0.0 : ((y - minY) / (maxY - minY) * 100).clamp(0.0, 100.0);
+    double norm(double y) => maxY <= minY
+        ? 0.0
+        : ((y - minY) / (maxY - minY) * 100).clamp(0.0, 100.0);
     final v = norm((s?.floatingLyricsY ?? 96).toDouble());
     return _StepperSliderRow(
       enabled: enabled,
@@ -546,9 +548,7 @@ extension _SettingsCategoryPageControls on _SettingsCategoryPageState {
 
   Future<void> _resetFloatingLyricsPosition() async {
     await FloatingLyricsController.resetPosition();
-    await ref
-        .read(settingsProvider.notifier)
-        .setFloatingLyricsPosition(0, 96);
+    await ref.read(settingsProvider.notifier).setFloatingLyricsPosition(0, 96);
   }
 
   Widget _shareValidityTile(
@@ -658,10 +658,10 @@ extension _SettingsCategoryPageControls on _SettingsCategoryPageState {
   };
 
   String _uiScaleLabel(int index) => switch (index) {
-        -1 => tr('跟随系统'),
-        0 => tr('小'),
-        2 => tr('大'),
-        3 => tr('特大'),
-        _ => tr('标准'),
-      };
+    -1 => tr('跟随系统'),
+    0 => tr('小'),
+    2 => tr('大'),
+    3 => tr('特大'),
+    _ => tr('标准'),
+  };
 }

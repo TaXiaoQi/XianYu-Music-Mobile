@@ -1,7 +1,5 @@
 part of 'favorites_page.dart';
 
-// ignore_for_file: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
-
 class _SongsTab extends ConsumerStatefulWidget {
   const _SongsTab({
     required this.fav,
@@ -51,12 +49,16 @@ extension _SongsTabBatch on _SongsTabState {
   }
 
   List<FavoriteEntry> _selectedEntries(
-      List<FavoriteEntry> entries, SongBatchController batch) {
+    List<FavoriteEntry> entries,
+    SongBatchController batch,
+  ) {
     return entries.where((e) => batch.selected.contains(e.path)).toList();
   }
 
   Future<void> _batchPlay(
-      List<FavoriteEntry> entries, SongBatchController batch) async {
+    List<FavoriteEntry> entries,
+    SongBatchController batch,
+  ) async {
     final sel = _selectedEntries(entries, batch);
     if (sel.isEmpty) return;
     final items = sel.map((e) => e.toQueueItem()).toList();
@@ -65,16 +67,22 @@ extension _SongsTabBatch on _SongsTabState {
   }
 
   Future<void> _batchAddToPlaylist(
-      List<FavoriteEntry> entries, SongBatchController batch) async {
+    List<FavoriteEntry> entries,
+    SongBatchController batch,
+  ) async {
     final sel = _selectedEntries(entries, batch);
     if (sel.isEmpty) return;
-    final songs = sel.map((e) => importedSongFromQueueItem(e.toQueueItem())).toList();
+    final songs = sel
+        .map((e) => importedSongFromQueueItem(e.toQueueItem()))
+        .toList();
     await showAddToPlaylistSheet(context, ref, songs);
     batch.exit();
   }
 
   Future<void> _batchDownload(
-      List<FavoriteEntry> entries, SongBatchController batch) async {
+    List<FavoriteEntry> entries,
+    SongBatchController batch,
+  ) async {
     final selected = _selectedEntries(entries, batch);
     if (selected.isEmpty) return;
     final dn = ref.read(downloadProvider.notifier);
@@ -91,12 +99,10 @@ extension _SongsTabBatch on _SongsTabState {
     }
     if (!mounted) return;
     if (localSkipped > 0) {
-      showXianYuToast(
-          context, tr('已跳过 {n} 首本地歌曲', {'n': localSkipped}));
+      showXianYuToast(context, tr('已跳过 {n} 首本地歌曲', {'n': localSkipped}));
     }
     if (downloadedSkipped > 0) {
-      showXianYuToast(
-          context, tr('已跳过 {n} 首已下载歌曲', {'n': downloadedSkipped}));
+      showXianYuToast(context, tr('已跳过 {n} 首已下载歌曲', {'n': downloadedSkipped}));
     }
     if (toDownload.isEmpty) {
       showXianYuToast(context, tr('没有可下载的在线歌曲'));
@@ -110,7 +116,9 @@ extension _SongsTabBatch on _SongsTabState {
   }
 
   Future<void> _confirmBatchRemove(
-      List<FavoriteEntry> entries, SongBatchController batch) async {
+    List<FavoriteEntry> entries,
+    SongBatchController batch,
+  ) async {
     final sel = _selectedEntries(entries, batch);
     if (sel.isEmpty) return;
     final paths = sel.map((e) => e.path).toList();
@@ -119,12 +127,17 @@ extension _SongsTabBatch on _SongsTabState {
       final scope = await resolveFavoriteDeleteScope(context, ref, paths);
       if (!mounted) return;
       if (scope == null) return;
-      await applyFavoriteDeleteScope(context, ref, scope, paths,
-          onLocalRemove: () async {
-        for (final e in sel) {
-          await widget.notifier.remove(e.path);
-        }
-      });
+      await applyFavoriteDeleteScope(
+        context,
+        ref,
+        scope,
+        paths,
+        onLocalRemove: () async {
+          for (final e in sel) {
+            await widget.notifier.remove(e.path);
+          }
+        },
+      );
       batch.exit();
       return;
     }

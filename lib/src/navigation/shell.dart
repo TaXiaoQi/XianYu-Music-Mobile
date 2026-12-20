@@ -477,6 +477,7 @@ class _ShellScaffold extends ConsumerStatefulWidget {
 
 class _ShellScaffoldState extends ConsumerState<_ShellScaffold>
     with WidgetsBindingObserver {
+  void _pageSetState(VoidCallback fn) => setState(fn);
   static final _jellyKey = GlobalKey<State<_JellySwitch>>();
 
   late final GoRouter _router;
@@ -559,13 +560,12 @@ class _ShellScaffoldState extends ConsumerState<_ShellScaffold>
     // 顶栏 pill 按压/拖拽液态同样需要页面原始纹理喂透镜采样器 2
     final b = navDropletSnapshot.value;
     final t = topTabDropletChannel.snapshot.value;
-    final s = (b != null && b.liquid)
-        ? b
-        : (t != null && t.liquid ? t : null);
+    final s = (b != null && b.liquid) ? b : (t != null && t.liquid ? t : null);
     // 仅液态水滴存在期间捕获；静息水滴走玻璃面分支不需要原始纹理
     if (s == null || !s.liquid) {
       return debugPrint(
-          '[PageTexDiag] no-sched: s=${s != null} liquid=${s?.liquid}');
+        '[PageTexDiag] no-sched: s=${s != null} liquid=${s?.liquid}',
+      );
     }
     // chrome 隐藏（显隐动画）底栏水滴不渲染快照；顶栏 pill 不受此门
     // 限（二级页也存在），不能整门拦截——底栏隐藏时顶栏 pill 液态仍
@@ -649,8 +649,9 @@ class _ShellScaffoldState extends ConsumerState<_ShellScaffold>
         }
         // 区域抓帧不可用（层未就绪等）时整页读回型兜底，rect 与实际
         // 抓取范围一致保证 UV 映射正确
-        final regionImg =
-            region.isEmpty ? null : captureRegionSync(ro, dpr, region: region);
+        final regionImg = region.isEmpty
+            ? null
+            : captureRegionSync(ro, dpr, region: region);
         final img = regionImg ?? ro.toImageSync(pixelRatio: dpr);
         final texRect = regionImg != null ? region : rootRect;
         final old = _pageTex;
@@ -661,15 +662,17 @@ class _ShellScaffoldState extends ConsumerState<_ShellScaffold>
         // 「内容内折射」在顶栏无对应效果（根因修复）
         topTabDropletChannel.pageTexture.value = _pageTex;
         // 采样排查：页面纹理 rect / 水滴 rect / 抓帧方式
-        debugPrint('[PageTexDiag] mode=${regionImg != null ? "region" : "full"} '
-            'tex=$texRect drop=${cur.rect} rootRect=$rootRect');
+        debugPrint(
+          '[PageTexDiag] mode=${regionImg != null ? "region" : "full"} '
+          'tex=$texRect drop=${cur.rect} rootRect=$rootRect',
+        );
         if (old != null) {
           // 两帧延迟释放（库内 DropletContentCapture 同口径）：顶层宿主
           // 次帧 build 才换新纹理，其透镜 tick 在次帧 beginFrame 更早
           // 执行，一帧释放会让 tick 采样已释放旧图崩溃丢帧（残影根因）
           WidgetsBinding.instance.addPostFrameCallback(
-              (_) => WidgetsBinding.instance.addPostFrameCallback(
-                (_) => disposeImageSafe(old.image),
+            (_) => WidgetsBinding.instance.addPostFrameCallback(
+              (_) => disposeImageSafe(old.image),
             ),
           );
         }
@@ -1145,9 +1148,7 @@ class _ShellScaffoldState extends ConsumerState<_ShellScaffold>
       );
     } else if (contentPath != null) {
       landPaneTrigger = 'content:$contentPath';
-      landPane = EmbeddedShellScope(
-        child: _ContentPane(path: contentPath),
-      );
+      landPane = EmbeddedShellScope(child: _ContentPane(path: contentPath));
     } else if (playlistOpenId != null) {
       landPaneTrigger = 'pl:$playlistOpenId';
       landPane = EmbeddedShellScope(
@@ -1577,7 +1578,8 @@ class _ShellScaffoldState extends ConsumerState<_ShellScaffold>
               // iOS 再抬 4px（2026-12-03 反馈：小白条 30% 折后贴条）
               // 边距常量与 mini 播放条停靠档共用（kFloatingNavBarBottomMargin），
               // 两处口径不得各自漂移
-              bottom: kFloatingNavBarBottomMargin +
+              bottom:
+                  kFloatingNavBarBottomMargin +
                   chromeBottomSink(safeBottom) +
                   floatingNavBarBaseLift(),
               child: AnimatedOpacity(

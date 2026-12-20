@@ -1,8 +1,6 @@
 part of 'shell.dart';
-// ignore_for_file: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
 
 extension _ShellBack on _AppShellState {
-
   void _handleBack() {
     final router = GoRouter.of(context);
     if (router.canPop()) {

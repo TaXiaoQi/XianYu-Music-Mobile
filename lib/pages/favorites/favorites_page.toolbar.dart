@@ -1,7 +1,5 @@
 part of 'favorites_page.dart';
 
-// ignore_for_file: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
-
 extension _FavoritesPageToolbar on _FavoritesPageState {
   void _onBatchChanged() {
     if (!_batch.batchMode) {
@@ -15,8 +13,7 @@ extension _FavoritesPageToolbar on _FavoritesPageState {
       builder: (context, _) {
         final active = _batch.batchMode;
         // 与网盘/本地页面板批量钮统一（checklist/check 切换）
-        final icon =
-            active ? Icons.check_rounded : Icons.checklist_rounded;
+        final icon = active ? Icons.check_rounded : Icons.checklist_rounded;
         final tip = active ? tr('完成') : tr('批量');
         void onTap() => active ? _batch.exit() : _batch.enter();
         if (floating) {
@@ -83,9 +80,7 @@ extension _FavoritesPageToolbar on _FavoritesPageState {
       ),
       child: Theme(
         data: Theme.of(context).copyWith(
-          tabBarTheme: TabBarThemeData(
-            dividerColor: Colors.transparent,
-          ),
+          tabBarTheme: TabBarThemeData(dividerColor: Colors.transparent),
         ),
         child: SizedBox(height: 48, child: tabBar),
       ),
@@ -93,35 +88,45 @@ extension _FavoritesPageToolbar on _FavoritesPageState {
   }
 
   Future<void> _confirmClear(
-      BuildContext context, FavoritesManager notifier) async {
-    final paths =
-        ref.read(favoritesProvider).entries.map((e) => e.path).toList();
+    BuildContext context,
+    FavoritesManager notifier,
+  ) async {
+    final paths = ref
+        .read(favoritesProvider)
+        .entries
+        .map((e) => e.path)
+        .toList();
     if (await shouldAskFavoriteDeleteScope(ref, paths)) {
       if (!context.mounted) return;
       final scope = await resolveFavoriteDeleteScope(context, ref, paths);
       if (!context.mounted) return;
       if (scope == null) return;
-      await applyFavoriteDeleteScope(context, ref, scope, paths,
-          onLocalRemove: () => notifier.clear());
+      await applyFavoriteDeleteScope(
+        context,
+        ref,
+        scope,
+        paths,
+        onLocalRemove: () => notifier.clear(),
+      );
       return;
     }
     if (!context.mounted) return;
     showPredictiveDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title:   Text(tr('清空收藏')),
-        content:   Text(tr('确定要清空全部收藏歌曲吗？收藏的歌单与专辑不受影响。')),
+        title: Text(tr('清空收藏')),
+        content: Text(tr('确定要清空全部收藏歌曲吗？收藏的歌单与专辑不受影响。')),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child:   Text(tr('取消')),
+            child: Text(tr('取消')),
           ),
           FilledButton(
             onPressed: () {
               Navigator.pop(ctx);
               notifier.clear();
             },
-            child:   Text(tr('清空')),
+            child: Text(tr('清空')),
           ),
         ],
       ),

@@ -1,10 +1,9 @@
 part of 'plugin_page.dart';
-// ignore_for_file: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
 
 extension _PluginPageSettings on _PluginPageState {
   Future<void> _loadAutoUpdatePref() async {
     final enabled = await PluginPreferences.getAutoUpdateOnStartup();
-    if (mounted) setState(() => _autoUpdateOnStartup = enabled);
+    if (mounted) _pageSetState(() => _autoUpdateOnStartup = enabled);
   }
 
   Future<void> _ensureVarsLoaded() async {
@@ -27,7 +26,7 @@ extension _PluginPageSettings on _PluginPageState {
         _hasVars[s.id] = hasVars;
         needRefresh = needRefresh || hasVars;
       }
-      if (needRefresh && mounted) setState(() {});
+      if (needRefresh && mounted) _pageSetState(() {});
     } finally {
       _collectingVars = false;
     }
@@ -43,19 +42,26 @@ extension _PluginPageSettings on _PluginPageState {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-                Text(tr('插件设置'),
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+              Text(
+                tr('插件设置'),
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+              ),
               const SizedBox(height: 4),
               Text(
                 tr('管理插件的自动化行为'),
-                style: TextStyle(fontSize: 12, color: Theme.of(ctx).colorScheme.outline),
+                style: TextStyle(
+                  fontSize: 12,
+                  color: Theme.of(ctx).colorScheme.outline,
+                ),
               ),
               const SizedBox(height: 12),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title:   Text(tr('启动时自动更新'),
-                    style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w500)),
-                subtitle:   Text(tr('应用启动后静默检查并安装所有已启用插件的最新版本；被标记"跳过版本检查"的插件除外')),
+                title: Text(
+                  tr('启动时自动更新'),
+                  style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w500),
+                ),
+                subtitle: Text(tr('应用启动后静默检查并安装所有已启用插件的最新版本；被标记"跳过版本检查"的插件除外')),
                 value: _autoUpdateOnStartup,
                 onChanged: _savingAutoUpdate
                     ? null
@@ -63,7 +69,7 @@ extension _PluginPageSettings on _PluginPageState {
                         setSheetState(() => _savingAutoUpdate = true);
                         await PluginPreferences.setAutoUpdateOnStartup(val);
                         if (mounted) {
-                          setState(() => _autoUpdateOnStartup = val);
+                          _pageSetState(() => _autoUpdateOnStartup = val);
                         }
                         setSheetState(() => _savingAutoUpdate = false);
                       },
@@ -71,11 +77,22 @@ extension _PluginPageSettings on _PluginPageState {
               const SizedBox(height: 8),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: Text(tr('显示真实音源名'),
-                    style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w500)),
+                title: Text(
+                  tr('显示真实音源名'),
+                  style: const TextStyle(
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
                 subtitle: Text(tr('把插件用「小X」规避审查的别名还原为平台真名（网易云/酷狗/QQ 等）')),
-                value: ref.watch(settingsProvider.select((s) => s.valueOrNull?.showRealSourceName ?? false)),
-                onChanged: (val) => ref.read(settingsProvider.notifier).setShowRealSourceName(val),
+                value: ref.watch(
+                  settingsProvider.select(
+                    (s) => s.valueOrNull?.showRealSourceName ?? false,
+                  ),
+                ),
+                onChanged: (val) => ref
+                    .read(settingsProvider.notifier)
+                    .setShowRealSourceName(val),
               ),
               const SizedBox(height: 8),
               Row(
@@ -83,7 +100,7 @@ extension _PluginPageSettings on _PluginPageState {
                 children: [
                   FilledButton(
                     onPressed: () => Navigator.pop(ctx),
-                    child:   Text(tr('完成')),
+                    child: Text(tr('完成')),
                   ),
                 ],
               ),

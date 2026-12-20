@@ -1,7 +1,5 @@
 part of 'library_folder_page.dart';
 
-// ignore_for_file: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
-
 extension _LibraryFolderPageActions on _LibraryFolderPageState {
   /// 原生通道异常转可读文案：PlatformException 只保留 message/code，
   /// 避免出现「PlatformException(LIST_FAILED, …, null, null)」这类原始文本。
@@ -41,7 +39,7 @@ extension _LibraryFolderPageActions on _LibraryFolderPageState {
   ///   授权凭证）→ 登记扫描目录（直接扫原目录，不复制、不占双份空间）；
   ///   扫描/播放前按书签拉起访问授权，冷启动时自动恢复。
   Future<void> _importFolder() async {
-    setState(() => _adding = true);
+    _pageSetState(() => _adding = true);
     try {
       // 目录授权模型决定走哪条原生通道（来自共享能力矩阵，不再写平台分支）
       if (PlatformCaps.libraryCaps.folderAccess == 'security_scope_bookmark') {
@@ -49,14 +47,18 @@ extension _LibraryFolderPageActions on _LibraryFolderPageState {
         if (picked == null || !mounted) return;
         // 先登记书签再拉起授权（ensureAccess 依赖书签存在）；解析出的
         // 真实路径可能与所选路径不同（iCloud 挂载点），书签同步到新 key
-        await IosFolderChannel.instance
-            .setBookmark(picked.path, picked.bookmark);
+        await IosFolderChannel.instance.setBookmark(
+          picked.path,
+          picked.bookmark,
+        );
         final resolved =
             await IosFolderChannel.instance.ensureAccess(picked.path) ??
-                picked.path;
+            picked.path;
         if (resolved != picked.path) {
-          await IosFolderChannel.instance
-              .setBookmark(resolved, picked.bookmark);
+          await IosFolderChannel.instance.setBookmark(
+            resolved,
+            picked.bookmark,
+          );
         }
         _toast(tr('已添加扫描目录，开始扫描'));
         await ref.read(scanFoldersProvider.notifier).addFolder(resolved);
@@ -95,7 +97,7 @@ extension _LibraryFolderPageActions on _LibraryFolderPageState {
     } catch (e) {
       _toast(_importErrorText(e));
     } finally {
-      if (mounted) setState(() => _adding = false);
+      if (mounted) _pageSetState(() => _adding = false);
     }
   }
 
@@ -129,7 +131,7 @@ extension _LibraryFolderPageActions on _LibraryFolderPageState {
           const LandscapeFolderPickerDetail();
       return;
     }
-    setState(() => _adding = true);
+    _pageSetState(() => _adding = true);
     try {
       if (PlatformCaps.libraryCaps.folderAccess == 'saf_tree') {
         final granted = await _ensureStoragePermission();
@@ -163,12 +165,12 @@ extension _LibraryFolderPageActions on _LibraryFolderPageState {
     } catch (e) {
       _toast('添加失败：$e');
     } finally {
-      if (mounted) setState(() => _adding = false);
+      if (mounted) _pageSetState(() => _adding = false);
     }
   }
 
   Future<void> _addFolderViaSaf() async {
-    setState(() => _adding = true);
+    _pageSetState(() => _adding = true);
     try {
       final treeUri = await SafChannel.chooseFolderTree();
       if (treeUri == null) return;
@@ -178,12 +180,12 @@ extension _LibraryFolderPageActions on _LibraryFolderPageState {
     } catch (e) {
       if (mounted) _toast(tr('添加失败：{e}', {'e': e}));
     } finally {
-      if (mounted) setState(() => _adding = false);
+      if (mounted) _pageSetState(() => _adding = false);
     }
   }
 
   Future<void> _reauthorize(String treeUri) async {
-    setState(() => _adding = true);
+    _pageSetState(() => _adding = true);
     try {
       final newUri = await SafChannel.chooseFolderTree();
       if (newUri == null) return;
@@ -197,7 +199,7 @@ extension _LibraryFolderPageActions on _LibraryFolderPageState {
     } catch (e) {
       if (mounted) _toast(tr('重新授权失败：{e}', {'e': e}));
     } finally {
-      if (mounted) setState(() => _adding = false);
+      if (mounted) _pageSetState(() => _adding = false);
     }
   }
 
@@ -262,7 +264,7 @@ extension _LibraryFolderPageActions on _LibraryFolderPageState {
       showXianYuToast(context, tr('请先添加本地或远程文件夹，再开始扫描'));
       return;
     }
-    setState(() => _scanning = true);
+    _pageSetState(() => _scanning = true);
     try {
       final count = await ref.read(libraryProvider.notifier).scanAllFolders();
       if (!mounted) return;
@@ -274,9 +276,13 @@ extension _LibraryFolderPageActions on _LibraryFolderPageState {
     } catch (e) {
       AppLog.warn('library', '一键扫描失败: $e');
       if (!mounted) return;
-      showXianYuToast(context, tr('扫描失败：{e}', {'e': e}), duration: const Duration(seconds: 4));
+      showXianYuToast(
+        context,
+        tr('扫描失败：{e}', {'e': e}),
+        duration: const Duration(seconds: 4),
+      );
     } finally {
-      if (mounted) setState(() => _scanning = false);
+      if (mounted) _pageSetState(() => _scanning = false);
     }
   }
 
@@ -337,7 +343,10 @@ extension _LibraryFolderPageActions on _LibraryFolderPageState {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(tr('按文件大小过滤'), style: TextStyle(fontWeight: FontWeight.w600)),
+              Text(
+                tr('按文件大小过滤'),
+                style: TextStyle(fontWeight: FontWeight.w600),
+              ),
               const SizedBox(height: 4),
               Text(
                 tr('过滤掉小于阈值的音频文件，重新扫描后生效'),
@@ -366,8 +375,6 @@ extension _LibraryFolderPageActions on _LibraryFolderPageState {
     );
     if (choice == null) return;
     if (choice > 0) _lastFileSizeMb = choice;
-    await ref
-        .read(settingsProvider.notifier)
-        .setLibraryMinFileSizeMb(choice);
+    await ref.read(settingsProvider.notifier).setLibraryMinFileSizeMb(choice);
   }
 }

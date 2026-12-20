@@ -1,14 +1,13 @@
 part of 'account_page.dart';
-// ignore_for_file: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
 
 extension _AccountPageAuthActions on _AccountPageState {
   void _startCountdown() {
-    setState(() => _countdown = 60);
+    _pageSetState(() => _countdown = 60);
     Future.doWhile(() async {
       if (_countdown <= 0) return false;
       await Future.delayed(const Duration(seconds: 1));
       if (!mounted) return false;
-      setState(() => _countdown--);
+      _pageSetState(() => _countdown--);
       return true;
     });
   }
@@ -18,7 +17,9 @@ extension _AccountPageAuthActions on _AccountPageState {
   bool _isValidEmail(String email) {
     try {
       return isValidEmail(email: email);
-    } catch (_) {}
+    } catch (e) {
+      AppLog.debug('app', 'account_page.auth_actions 忽略异常: $e');
+    }
     return email.contains('@');
   }
 
@@ -36,8 +37,11 @@ extension _AccountPageAuthActions on _AccountPageState {
     final notifier = ref.read(authProvider.notifier);
     final isEmailLogin = _tab.index == 0 && _loginMethod == 1;
     try {
-      final msg = await notifier
-          .sendCode(email, isEmailLogin ? 'login' : 'register', captcha: captcha);
+      final msg = await notifier.sendCode(
+        email,
+        isEmailLogin ? 'login' : 'register',
+        captcha: captcha,
+      );
       if (!mounted) return;
       _toast(msg);
       if (msg.toLowerCase().contains('失败') || msg.contains('错误')) return;
@@ -117,21 +121,21 @@ extension _AccountPageAuthActions on _AccountPageState {
     final ok = await showPredictiveDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title:   Text(tr('退出登录')),
-        content:   Text(tr('确定要退出当前账号吗？')),
+        title: Text(tr('退出登录')),
+        content: Text(tr('确定要退出当前账号吗？')),
         actions: [
           PressableScale(
             pressScale: 0.92,
             child: TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child:   Text(tr('取消')),
+              child: Text(tr('取消')),
             ),
           ),
           PressableScale(
             pressScale: 0.92,
             child: FilledButton(
               onPressed: () => Navigator.pop(ctx, true),
-              child:   Text(tr('退出')),
+              child: Text(tr('退出')),
             ),
           ),
         ],

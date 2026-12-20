@@ -1,33 +1,32 @@
 part of 'plugin_page.dart';
-// ignore_for_file: invalid_use_of_protected_member
 
 // 插件批量操作：对齐桌面端「批量操作」（多选 + 批量启用/禁用/更新/卸载），
 // 交互复用移动端多选样式（ SongBatchCheckbox 勾选 + 底部弹起动作面板）。
 
 extension _PluginPageBatch on _PluginPageState {
   void _enterBatchMode() {
-    setState(() {
+    _pageSetState(() {
       _batchModeFlag = true;
       _selectedIds.clear();
     });
   }
 
   void _exitBatchMode() {
-    setState(() {
+    _pageSetState(() {
       _batchModeFlag = false;
       _selectedIds.clear();
     });
   }
 
   void _toggleSelect(String id) {
-    setState(() {
+    _pageSetState(() {
       if (!_selectedIds.remove(id)) _selectedIds.add(id);
     });
   }
 
   /// 全选只作用于当前搜索结果（与桌面端一致），避免搜索态误选不可见插件
   void _toggleSelectAllFiltered(List<PluginSource> filtered) {
-    setState(() {
+    _pageSetState(() {
       final allSelected =
           filtered.isNotEmpty &&
           filtered.every((p) => _selectedIds.contains(p.id));
@@ -55,7 +54,8 @@ extension _PluginPageBatch on _PluginPageState {
     final hasSelection = _selectedIds.isNotEmpty;
     final filtered = _currentFilteredPlugins();
     final allSelected =
-        filtered.isNotEmpty && filtered.every((p) => _selectedIds.contains(p.id));
+        filtered.isNotEmpty &&
+        filtered.every((p) => _selectedIds.contains(p.id));
 
     await showSheetDialog<void>(
       context,
@@ -170,13 +170,10 @@ extension _PluginPageBatch on _PluginPageState {
     if (_batchBusy) return;
     final targets = _selectedPlugins().where((p) => p.enabled != enabled);
     if (targets.isEmpty) {
-      showXianYuToast(
-        context,
-        enabled ? tr('选中插件均已启用') : tr('选中插件均已禁用'),
-      );
+      showXianYuToast(context, enabled ? tr('选中插件均已启用') : tr('选中插件均已禁用'));
       return;
     }
-    setState(() => _batchBusy = true);
+    _pageSetState(() => _batchBusy = true);
     final manager = ref.read(pluginManagerProvider.notifier);
     var ok = 0;
     var failed = 0;
@@ -190,7 +187,7 @@ extension _PluginPageBatch on _PluginPageState {
         }
       }
     } finally {
-      if (mounted) setState(() => _batchBusy = false);
+      if (mounted) _pageSetState(() => _batchBusy = false);
     }
     if (!mounted) return;
     final action = enabled ? tr('启用') : tr('禁用');
@@ -211,7 +208,7 @@ extension _PluginPageBatch on _PluginPageState {
     if (_batchBusy) return;
     final targets = _selectedPlugins();
     if (targets.isEmpty) return;
-    setState(() => _batchBusy = true);
+    _pageSetState(() => _batchBusy = true);
     var updated = 0;
     var latest = 0;
     var failed = 0;
@@ -257,7 +254,7 @@ extension _PluginPageBatch on _PluginPageState {
       }
       return;
     } finally {
-      if (mounted) setState(() => _batchBusy = false);
+      if (mounted) _pageSetState(() => _batchBusy = false);
     }
     if (!mounted) return;
     final parts = <String>[
@@ -290,9 +287,7 @@ extension _PluginPageBatch on _PluginPageState {
         context: context,
         builder: (ctx) => AlertDialog(
           title: Text(tr('批量卸载插件')),
-          content: Text(
-            tr('确定要卸载选中的 {n} 个插件吗？', {'n': targets.length}),
-          ),
+          content: Text(tr('确定要卸载选中的 {n} 个插件吗？', {'n': targets.length})),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx, false),

@@ -1,9 +1,8 @@
 part of 'search_page.dart';
-// ignore_for_file: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
 
 extension _SearchPageInput on _SearchPageState {
   void _onChanged(String keyword) {
-    setState(() {});
+    _pageSetState(() {});
 
     final len = keyword.length;
     final delta = len - _lastQueryLength;
@@ -24,7 +23,7 @@ extension _SearchPageInput on _SearchPageState {
     final q = keyword.trim();
     if (q.isEmpty) {
       if (_suggestQuery.isNotEmpty || _keywords.isNotEmpty) {
-        setState(() {
+        _pageSetState(() {
           _suggestQuery = '';
           _keywords = const [];
         });
@@ -58,7 +57,10 @@ extension _SearchPageInput on _SearchPageState {
     try {
       final dbPath = await ref.read(dbPathProvider.future);
       final json = await searchLibrarySongs(
-          dbPath: dbPath, query: q, limit: BigInt.from(10));
+        dbPath: dbPath,
+        query: q,
+        limit: BigInt.from(10),
+      );
       final list = (jsonDecode(json) as List)
           .map((e) => Song.fromJson(e as Map<String, dynamic>))
           .toList();
@@ -66,10 +68,12 @@ extension _SearchPageInput on _SearchPageState {
         feed(s.title);
         feed(s.artist);
       }
-    } catch (e) { AppLog.warn('search', '搜索建议查询失败: $e'); }
+    } catch (e) {
+      AppLog.warn('search', '搜索建议查询失败: $e');
+    }
 
     if (!mounted || _ctrl.text.trim() != q) return;
-    setState(() {
+    _pageSetState(() {
       _suggestQuery = q;
       _keywords = [...starts, ...contains].take(10).toList();
     });
@@ -83,7 +87,9 @@ extension _SearchPageInput on _SearchPageState {
     ref.read(searchHistoryProvider.notifier).add(q);
     final sourceId = ref.read(searchSessionProvider).sourceId;
     ref.read(searchSessionProvider.notifier).startSearch(q, sourceId);
-    final matches = GoRouter.of(context).routerDelegate.currentConfiguration.matches;
+    final matches = GoRouter.of(
+      context,
+    ).routerDelegate.currentConfiguration.matches;
     final below = matches.length >= 2 ? matches[matches.length - 2] : null;
     if (below is RouteMatch && below.matchedLocation == '/search/result') {
       context.pop();
@@ -94,7 +100,6 @@ extension _SearchPageInput on _SearchPageState {
 
   void _clearInput() {
     if (_ctrl.text.isNotEmpty) _ctrl.clear();
-    setState(() {});
+    _pageSetState(() {});
   }
 }
-

@@ -1,7 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart'
-    show compute;
+import 'package:flutter/foundation.dart' show compute;
 import 'package:xianyu_music_mobile/src/widgets/predictive_dialog_route.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -65,6 +64,7 @@ class FavoritesPage extends ConsumerStatefulWidget {
 
 class _FavoritesPageState extends ConsumerState<FavoritesPage>
     with SingleTickerProviderStateMixin, HidesShellChrome {
+  void _pageSetState(VoidCallback fn) => setState(fn);
   late final TabController _tab;
   final SongBatchController _batch = SongBatchController();
 
@@ -137,14 +137,15 @@ class _FavoritesPageState extends ConsumerState<FavoritesPage>
     final tabBar = TabBar(
       controller: _tab,
       onTap: (_) => setState(() {}),
-      tabs:   [
+      tabs: [
         Tab(text: tr('单曲')),
         Tab(text: tr('歌单')),
         Tab(text: tr('专辑')),
       ],
     );
     final floating = ref.watch(
-        settingsProvider.select((s) => s.valueOrNull?.floatingSearchBar ?? false));
+      settingsProvider.select((s) => s.valueOrNull?.floatingSearchBar ?? false),
+    );
     final statusBar = MediaQuery.paddingOf(context).top;
     final paneTop = (floating && inMusicPane) ? statusBar + 66 : 0.0;
     const tabBarHeight = 48.0;
@@ -161,25 +162,27 @@ class _FavoritesPageState extends ConsumerState<FavoritesPage>
           )
         : tabBar;
 
-    final portraitFloating = !inMusicPane &&
+    final portraitFloating =
+        !inMusicPane &&
         MediaQuery.of(context).orientation != Orientation.landscape &&
         floating;
     // 横屏固定态：shell 固定带盖住顶部（带内全局 chrome），页面沿用悬浮
     // 玻璃 header 整体下移到带下，不另画贴顶顶栏
-    final landscapeFixed = !inMusicPane &&
+    final landscapeFixed =
+        !inMusicPane &&
         MediaQuery.of(context).orientation == Orientation.landscape &&
         !floating;
     final floatHeader = portraitFloating || landscapeFixed;
     final topInset = portraitFloating
         ? statusBar + 8 + 44 + 10 + tabBar.preferredSize.height + 14
         : landscapeFixed
-            ? GlassTopBar.height(context, topInset: 8) +
-                8 +
-                44 +
-                10 +
-                tabBar.preferredSize.height +
-                14
-            : 0.0;
+        ? GlassTopBar.height(context, topInset: 8) +
+              8 +
+              44 +
+              10 +
+              tabBar.preferredSize.height +
+              14
+        : 0.0;
 
     return HideShellChrome(
       child: Scaffold(
@@ -191,37 +194,40 @@ class _FavoritesPageState extends ConsumerState<FavoritesPage>
               inMusicPane
                   ? paneTop + tabBarHeight + 2
                   : (floatHeader
-                      ? topInset
-                      : GlassTopBar.height(context, bottom: tabBar)),
+                        ? topInset
+                        : GlassTopBar.height(context, bottom: tabBar)),
               fav.loading
                   ? const Center(child: CircularProgressIndicator())
                   : TabBarView(
                       controller: _tab,
                       children: [
                         _SongsTab(
-                    fav: fav,
-                    notifier: notifier,
-                    batch: _batch,
-                    filter: filter,
-                    topInset: topInset,
-                    query: inMusicPane ? '' : _query,
-                    // 面板态排序同样生效（头部下拉入口）：结果集由 _runFilter
-                    // 以壳层搜索词 + 排序档统一计算
-                    sort: _sort,
-                    sortAsc: _sortAsc,
-                    result: _result,
-                    showControls: !inMusicPane,
-                    onSortChanged: _applySort),
+                          fav: fav,
+                          notifier: notifier,
+                          batch: _batch,
+                          filter: filter,
+                          topInset: topInset,
+                          query: inMusicPane ? '' : _query,
+                          // 面板态排序同样生效（头部下拉入口）：结果集由 _runFilter
+                          // 以壳层搜索词 + 排序档统一计算
+                          sort: _sort,
+                          sortAsc: _sortAsc,
+                          result: _result,
+                          showControls: !inMusicPane,
+                          onSortChanged: _applySort,
+                        ),
                         _CollectionsTab(
-                            fav: fav,
-                            kind: 'playlist',
-                            filter: filter,
-                            topInset: topInset),
+                          fav: fav,
+                          kind: 'playlist',
+                          filter: filter,
+                          topInset: topInset,
+                        ),
                         _CollectionsTab(
-                            fav: fav,
-                            kind: 'album',
-                            filter: filter,
-                            topInset: topInset),
+                          fav: fav,
+                          kind: 'album',
+                          filter: filter,
+                          topInset: topInset,
+                        ),
                       ],
                     ),
             ),
@@ -229,82 +235,83 @@ class _FavoritesPageState extends ConsumerState<FavoritesPage>
               top: inMusicPane
                   ? paneTop
                   : (portraitFloating
-                      ? statusBar + 8
-                      : landscapeFixed
-                          ? GlassTopBar.height(context, topInset: 8) + 8
-                          : 0),
+                        ? statusBar + 8
+                        : landscapeFixed
+                        ? GlassTopBar.height(context, topInset: 8) + 8
+                        : 0),
               left: (inMusicPane || floatHeader) ? 12 : 0,
               right: (inMusicPane || floatHeader) ? 12 : 0,
               child: inMusicPane
                   ? (floating
-                      // 玻璃水滴指示器要求 pill 只包纯 TabBar，批量/排序
-                      // 钮挪出 pill 右侧外挂（网盘/本地页同款布局）
-                      ? Row(
-                          children: [
-                            Expanded(
-                              child: FloatingTabPill(
-                                controller: _tab,
-                                child: tabBar,
+                        // 玻璃水滴指示器要求 pill 只包纯 TabBar，批量/排序
+                        // 钮挪出 pill 右侧外挂（网盘/本地页同款布局）
+                        ? Row(
+                            children: [
+                              Expanded(
+                                child: FloatingTabPill(
+                                  controller: _tab,
+                                  child: tabBar,
+                                ),
                               ),
-                            ),
-                            if (showBatch) ...[
-                              _batchToggle(context),
-                              _paneSortToggle(context),
-                              const SizedBox(width: 4),
+                              if (showBatch) ...[
+                                _batchToggle(context),
+                                _paneSortToggle(context),
+                                const SizedBox(width: 4),
+                              ],
                             ],
-                          ],
-                        )
-                      : _tabBarStrip(context, paneTabBar))
+                          )
+                        : _tabBarStrip(context, paneTabBar))
                   : (floatHeader
-                      ? FloatingSearchTopBar(
-                          onBack: () => context.pop(),
-                          field: FloatingGlassSearchField(
-                            controller: _searchCtrl,
-                            onChanged: (v) {
-                              _query = v.trim().toLowerCase();
-                              _onCriteriaChanged();
-                            },
-                            showClear: _query.isNotEmpty,
-                            onClear: _clearSearch,
-                            hint: tr('搜索歌曲、歌手、专辑'),
-                          ),
-                          action: showBatch
-                              ? Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    _batchToggle(context, floating: true),
-                                    if (!_batch.batchMode) ...[
-                                      const SizedBox(width: 10),
-                                      XianyuIconButton(
-                                        icon:
-                                            Icons.delete_sweep_outlined,
-                                        tooltip: tr('清空'),
-                                        onTap: () => _confirmClear(
-                                            context, notifier),
-                                      ),
+                        ? FloatingSearchTopBar(
+                            onBack: () => context.pop(),
+                            field: FloatingGlassSearchField(
+                              controller: _searchCtrl,
+                              onChanged: (v) {
+                                _query = v.trim().toLowerCase();
+                                _onCriteriaChanged();
+                              },
+                              showClear: _query.isNotEmpty,
+                              onClear: _clearSearch,
+                              hint: tr('搜索歌曲、歌手、专辑'),
+                            ),
+                            action: showBatch
+                                ? Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      _batchToggle(context, floating: true),
+                                      if (!_batch.batchMode) ...[
+                                        const SizedBox(width: 10),
+                                        XianyuIconButton(
+                                          icon: Icons.delete_sweep_outlined,
+                                          tooltip: tr('清空'),
+                                          onTap: () =>
+                                              _confirmClear(context, notifier),
+                                        ),
+                                      ],
                                     ],
-                                  ],
-                                )
-                              : null,
-                          tabPill: FloatingTabPill(controller: _tab, child: tabBar),
-                        )
-                      : GlassTopBar(
-                          leading: const BackButton(),
-                          title: _buildSearchField(context),
-                          actions: [
-                            if (showBatch) _batchToggle(context),
-                            if (showBatch && !_batch.batchMode)
-                              IconButton(
-                                icon:
-                                    const Icon(Icons.delete_sweep_outlined),
-                                tooltip: tr('清空'),
-                                onPressed: () =>
-                                    _confirmClear(context, notifier),
-                              ),
-                          ],
-                          bottom: tabBar,
-                          bottomTabController: _tab,
-                        )),
+                                  )
+                                : null,
+                            tabPill: FloatingTabPill(
+                              controller: _tab,
+                              child: tabBar,
+                            ),
+                          )
+                        : GlassTopBar(
+                            leading: const BackButton(),
+                            title: _buildSearchField(context),
+                            actions: [
+                              if (showBatch) _batchToggle(context),
+                              if (showBatch && !_batch.batchMode)
+                                IconButton(
+                                  icon: const Icon(Icons.delete_sweep_outlined),
+                                  tooltip: tr('清空'),
+                                  onPressed: () =>
+                                      _confirmClear(context, notifier),
+                                ),
+                            ],
+                            bottom: tabBar,
+                            bottomTabController: _tab,
+                          )),
             ),
           ],
         ),
@@ -316,9 +323,11 @@ class _FavoritesPageState extends ConsumerState<FavoritesPage>
 class _SongsTabState extends ConsumerState<_SongsTab> {
   final ScrollController _controller = ScrollController();
   final ScrollController _batchController = ScrollController();
-  late final StaggerWindow _stagger = StaggerWindow(onClosed: () {
-    if (mounted) setState(() {});
-  });
+  late final StaggerWindow _stagger = StaggerWindow(
+    onClosed: () {
+      if (mounted) setState(() {});
+    },
+  );
 
   @override
   void initState() {
@@ -340,13 +349,15 @@ class _SongsTabState extends ConsumerState<_SongsTab> {
       listenable: widget.batch,
       builder: (context, _) {
         final scheme = Theme.of(context).colorScheme;
-        final hasSong =
-            ref.watch(playerProvider.select((s) => s.current != null));
+        final hasSong = ref.watch(
+          playerProvider.select((s) => s.current != null),
+        );
         final entries = widget.fav.entries;
         final batch = widget.batch;
         final inBatch = batch.batchMode;
         final filter = widget.filter;
-        final filtering = widget.query.isNotEmpty ||
+        final filtering =
+            widget.query.isNotEmpty ||
             widget.sort != _FavSort.none ||
             // 默认排序降序（倒序展示）同样走 _runFilter 结果集
             !widget.sortAsc;
@@ -356,14 +367,18 @@ class _SongsTabState extends ConsumerState<_SongsTab> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.favorite_border,
-                    size: 48,
-                    color: scheme.onSurface.withValues(alpha: 0.25)),
+                Icon(
+                  Icons.favorite_border,
+                  size: 48,
+                  color: scheme.onSurface.withValues(alpha: 0.25),
+                ),
                 const SizedBox(height: 12),
                 Text(
                   tr('暂无收藏歌曲'),
                   style: TextStyle(
-                      fontSize: 14, color: scheme.onSurfaceVariant),
+                    fontSize: 14,
+                    color: scheme.onSurfaceVariant,
+                  ),
                 ),
               ],
             ),
@@ -409,12 +424,13 @@ class _SongsTabState extends ConsumerState<_SongsTab> {
                   onChanged: widget.onSortChanged,
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 10, vertical: 11),
+                      horizontal: 10,
+                      vertical: 11,
+                    ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.sort,
-                            size: 18, color: sc.onSurfaceVariant),
+                        Icon(Icons.sort, size: 18, color: sc.onSurfaceVariant),
                         const SizedBox(width: 6),
                         Flexible(
                           child: Text(
@@ -422,11 +438,16 @@ class _SongsTabState extends ConsumerState<_SongsTab> {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                                fontSize: 13, color: sc.onSurfaceVariant),
+                              fontSize: 13,
+                              color: sc.onSurfaceVariant,
+                            ),
                           ),
                         ),
-                        Icon(Icons.arrow_drop_down,
-                            size: 18, color: sc.onSurfaceVariant),
+                        Icon(
+                          Icons.arrow_drop_down,
+                          size: 18,
+                          color: sc.onSurfaceVariant,
+                        ),
                       ],
                     ),
                   ),
@@ -442,41 +463,44 @@ class _SongsTabState extends ConsumerState<_SongsTab> {
             final row = Opacity(
               opacity: entry.stale ? 0.45 : 1.0,
               child: CoverRow(
-              background: useLandscape(ref)
-                  ? themeTintOrNull(ref, 'ls-lib.row')
-                  : null,
-              cover: CoverImage(
-                songPath: entry.path,
-                networkUrl: entry.coverUrl,
-                width: m.songCover,
-                height: m.songCover,
-                radius: m.songRadius,
-                icon: Icons.music_note,
-              ),
-              title: Text(
-                entry.title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                    fontSize: m.titleSize, fontWeight: FontWeight.w600),
-              ),
-              subtitle: Text(
-                entry.artist,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
+                background: useLandscape(ref)
+                    ? themeTintOrNull(ref, 'ls-lib.row')
+                    : null,
+                cover: CoverImage(
+                  songPath: entry.path,
+                  networkUrl: entry.coverUrl,
+                  width: m.songCover,
+                  height: m.songCover,
+                  radius: m.songRadius,
+                  icon: Icons.music_note,
+                ),
+                title: Text(
+                  entry.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: m.titleSize,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                subtitle: Text(
+                  entry.artist,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
                     fontSize: m.subtitleSize,
-                    color: scheme.onSurfaceVariant),
-              ),
-              verticalPadding: m.vPad,
-              trailing: SourceTag(
-                path: entry.path,
-                isOnline: entry.isOnline,
-                source: entry.source,
-                onlineSongJson: entry.onlineSongJson,
-                stale: entry.stale,
-              ),
-              onTap: () => batch.toggle(entry.path),
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+                verticalPadding: m.vPad,
+                trailing: SourceTag(
+                  path: entry.path,
+                  isOnline: entry.isOnline,
+                  source: entry.source,
+                  onlineSongJson: entry.onlineSongJson,
+                  stale: entry.stale,
+                ),
+                onTap: () => batch.toggle(entry.path),
               ),
             );
             return wrapBatchRow(
@@ -500,9 +524,11 @@ class _SongsTabState extends ConsumerState<_SongsTab> {
             widget.sort == _FavSort.none &&
             widget.sortAsc) {
           final visible = entries
-              .where((e) =>
-                  e.title.toLowerCase().contains(filter) ||
-                  e.artist.toLowerCase().contains(filter))
+              .where(
+                (e) =>
+                    e.title.toLowerCase().contains(filter) ||
+                    e.artist.toLowerCase().contains(filter),
+              )
               .toList();
           if (visible.isEmpty) {
             return Center(child: Text(tr('没有找到相关歌曲')));
@@ -512,7 +538,9 @@ class _SongsTabState extends ConsumerState<_SongsTab> {
               ListView.builder(
                 controller: _controller,
                 padding: EdgeInsets.only(
-                    top: widget.topInset, bottom: bottomPad),
+                  top: widget.topInset,
+                  bottom: bottomPad,
+                ),
                 itemExtent: rowExtent,
                 addAutomaticKeepAlives: false,
                 itemCount: visible.length,
@@ -570,8 +598,9 @@ class _SongsTabState extends ConsumerState<_SongsTab> {
                 ListView.builder(
                   controller: _batchController,
                   padding: EdgeInsets.only(
-                      top: widget.topInset + toolPad,
-                      bottom: bottomPad + 140),
+                    top: widget.topInset + toolPad,
+                    bottom: bottomPad + 140,
+                  ),
                   itemExtent: rowExtent,
                   addAutomaticKeepAlives: false,
                   itemCount: visible.length,
@@ -580,42 +609,44 @@ class _SongsTabState extends ConsumerState<_SongsTab> {
                     final row = Opacity(
                       opacity: entry.stale ? 0.45 : 1.0,
                       child: CoverRow(
-                      background: useLandscape(ref)
-                          ? themeTintOrNull(ref, 'ls-lib.row')
-                          : null,
-                      cover: CoverImage(
-                        songPath: entry.path,
-                        networkUrl: entry.coverUrl,
-                        width: m.songCover,
-                        height: m.songCover,
-                        radius: m.songRadius,
-                        icon: Icons.music_note,
-                      ),
-                      title: Text(
-                        entry.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
+                        background: useLandscape(ref)
+                            ? themeTintOrNull(ref, 'ls-lib.row')
+                            : null,
+                        cover: CoverImage(
+                          songPath: entry.path,
+                          networkUrl: entry.coverUrl,
+                          width: m.songCover,
+                          height: m.songCover,
+                          radius: m.songRadius,
+                          icon: Icons.music_note,
+                        ),
+                        title: Text(
+                          entry.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
                             fontSize: m.titleSize,
-                            fontWeight: FontWeight.w600),
-                      ),
-                      subtitle: Text(
-                        entry.artist,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        subtitle: Text(
+                          entry.artist,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
                             fontSize: m.subtitleSize,
-                            color: scheme.onSurfaceVariant),
-                      ),
-                      verticalPadding: m.vPad,
-                      trailing: SourceTag(
-                        path: entry.path,
-                        isOnline: entry.isOnline,
-                        source: entry.source,
-                        onlineSongJson: entry.onlineSongJson,
-                        stale: entry.stale,
-                      ),
-                      onTap: () => batch.toggle(entry.path),
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                        verticalPadding: m.vPad,
+                        trailing: SourceTag(
+                          path: entry.path,
+                          isOnline: entry.isOnline,
+                          source: entry.source,
+                          onlineSongJson: entry.onlineSongJson,
+                          stale: entry.stale,
+                        ),
+                        onTap: () => batch.toggle(entry.path),
                       ),
                     );
                     return RepaintBoundary(
@@ -643,14 +674,16 @@ class _SongsTabState extends ConsumerState<_SongsTab> {
                         widget.sort == _FavSort.artist
                             ? e.artist
                             : widget.sort == _FavSort.album
-                                ? e.album
-                                : e.title,
+                            ? e.album
+                            : e.title,
                       ),
                   ],
                   child: ListView.builder(
                     controller: _controller,
                     padding: EdgeInsets.only(
-                        top: widget.topInset + toolPad, bottom: bottomPad),
+                      top: widget.topInset + toolPad,
+                      bottom: bottomPad,
+                    ),
                     itemExtent: rowExtent,
                     addAutomaticKeepAlives: false,
                     itemCount: visible.length,
@@ -691,7 +724,9 @@ class _SongsTabState extends ConsumerState<_SongsTab> {
                 ListView.builder(
                   controller: _controller,
                   padding: EdgeInsets.only(
-                      top: widget.topInset + toolPad, bottom: bottomPad),
+                    top: widget.topInset + toolPad,
+                    bottom: bottomPad,
+                  ),
                   itemExtent: rowExtent,
                   addAutomaticKeepAlives: false,
                   itemCount: visible.length,
@@ -706,7 +741,8 @@ class _SongsTabState extends ConsumerState<_SongsTab> {
                             child: _FavoriteTile(
                               entry: entry,
                               onPlay: () => _playEntry(entry),
-                              onRemove: () => widget.notifier.remove(entry.path),
+                              onRemove: () =>
+                                  widget.notifier.remove(entry.path),
                             ),
                           ),
                           Positioned(
@@ -730,8 +766,7 @@ class _SongsTabState extends ConsumerState<_SongsTab> {
                 SongListScrollFabs(
                   controller: _controller,
                   paths: visible.map((e) => e.path).toList(),
-                  rowTopOf: (i) =>
-                      widget.topInset + toolPad + i * rowExtent,
+                  rowTopOf: (i) => widget.topInset + toolPad + i * rowExtent,
                   itemExtent: rowExtent,
                   bottom: bottomPad + 8,
                   right: 12,
@@ -753,8 +788,9 @@ class _SongsTabState extends ConsumerState<_SongsTab> {
               ListView.builder(
                 controller: _batchController,
                 padding: EdgeInsets.only(
-                    top: widget.topInset + toolPad,
-                    bottom: bottomPad + 140),
+                  top: widget.topInset + toolPad,
+                  bottom: bottomPad + 140,
+                ),
                 itemExtent: rowExtent,
                 addAutomaticKeepAlives: false,
                 itemCount: entries.length,
@@ -767,7 +803,9 @@ class _SongsTabState extends ConsumerState<_SongsTab> {
               ReorderableListView.builder(
                 scrollController: _controller,
                 padding: EdgeInsets.only(
-                    top: widget.topInset + toolPad, bottom: bottomPad),
+                  top: widget.topInset + toolPad,
+                  bottom: bottomPad,
+                ),
                 buildDefaultDragHandles: false,
                 proxyDecorator: (child, index, animation) =>
                     Material(type: MaterialType.transparency, child: child),
@@ -821,8 +859,8 @@ class _SongsTabState extends ConsumerState<_SongsTab> {
                   showPlaylist: true,
                   showDownload: true,
                   showRemove: true,
-                  onSelectAll: () => batch.toggleSelectAll(
-                      {for (final e in entries) e.path}),
+                  onSelectAll: () =>
+                      batch.toggleSelectAll({for (final e in entries) e.path}),
                   onPlay: () => _batchPlay(entries, batch),
                   onPlaylist: () => _batchAddToPlaylist(entries, batch),
                   onDownload: () => _batchDownload(entries, batch),
@@ -834,8 +872,7 @@ class _SongsTabState extends ConsumerState<_SongsTab> {
               SongListScrollFabs(
                 controller: _controller,
                 paths: entries.map((e) => e.path).toList(),
-                rowTopOf: (i) =>
-                    widget.topInset + toolPad + i * rowExtent,
+                rowTopOf: (i) => widget.topInset + toolPad + i * rowExtent,
                 itemExtent: rowExtent,
                 bottom: bottomPad + 8,
                 right: 12,

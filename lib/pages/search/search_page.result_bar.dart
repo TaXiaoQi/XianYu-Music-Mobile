@@ -1,12 +1,11 @@
 part of 'search_page.dart';
-// ignore_for_file: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
 
 extension _SearchResultPageSources on _SearchResultPageState {
   void _onTabChanged() {
     final idx = _tab.index;
     if (idx == _activeIndex || !mounted) return;
     _activeIndex = idx;
-    setState(() {});
+    _pageSetState(() {});
   }
 
   void _onSourcePageChanged(int index) {
@@ -15,7 +14,7 @@ extension _SearchResultPageSources on _SearchResultPageState {
     final changed = s.id != _selectedSourceId;
     _selectedSourceId = s.id;
     ref.read(searchSessionProvider.notifier).setSource(s.id);
-    if (changed) setState(() {});
+    if (changed) _pageSetState(() {});
     final ctx = _sourceKeys[s.id]?.currentContext;
     if (ctx != null) {
       Scrollable.ensureVisible(
@@ -33,8 +32,7 @@ extension _SearchResultPageSources on _SearchResultPageState {
     }
     return _sources.isNotEmpty
         ? _sources.first
-        :   _SourceItem(
-            id: 'local', name: tr('本地'), type: _SourceType.local);
+        : _SourceItem(id: 'local', name: tr('本地'), type: _SourceType.local);
   }
 
   Future<void> _refreshSources() async {
@@ -46,27 +44,39 @@ extension _SearchResultPageSources on _SearchResultPageState {
     for (final p in enabled) {
       final pName = showReal ? resolveRealSourceName(p.name) : p.name;
       if (p.format.usesMfSandbox) {
-        items.add(_SourceItem(
-            id: p.id, name: pName, type: _SourceType.musicfree, plugin: p));
+        items.add(
+          _SourceItem(
+            id: p.id,
+            name: pName,
+            type: _SourceType.musicfree,
+            plugin: p,
+          ),
+        );
       } else if (p.format == PluginFormat.lx) {
         final lx = p.sources.where(_validLxSources.contains).toList();
         if (lx.isEmpty) continue;
         if (lx.length == 1) {
-          items.add(_SourceItem(
+          items.add(
+            _SourceItem(
               id: p.id,
               name: pName,
               type: _SourceType.lx,
               plugin: p,
-              lxKey: lx.first));
+              lxKey: lx.first,
+            ),
+          );
         } else {
           for (final key in lx) {
             final rawName = _lxSourceNames[key] ?? key;
-            items.add(_SourceItem(
+            items.add(
+              _SourceItem(
                 id: '${p.id}__$key',
                 name: showReal ? resolveRealSourceName(rawName) : rawName,
                 type: _SourceType.lx,
                 plugin: p,
-                lxKey: key));
+                lxKey: key,
+              ),
+            );
           }
         }
       }
@@ -79,21 +89,24 @@ extension _SearchResultPageSources on _SearchResultPageState {
       final cloudEntries = <_CloudSourceEntry>[];
       for (final p in cloudProviders) {
         if (cloudPrefs[p.id]?.enabled == false) continue;
-        final accounts =
-            await CloudCredentialsStore.instance.accountsFor(p.id);
+        final accounts = await CloudCredentialsStore.instance.accountsFor(p.id);
         if (accounts.isEmpty) continue;
-        cloudEntries.add(_CloudSourceEntry(
-          sortIndex: cloudPrefs[p.id]?.sortIndex,
-          item: _SourceItem(
+        cloudEntries.add(
+          _CloudSourceEntry(
+            sortIndex: cloudPrefs[p.id]?.sortIndex,
+            item: _SourceItem(
               id: 'cloud:${p.id}',
               name: p.displayName,
               type: _SourceType.cloud,
-              cloudProviderId: p.id),
-        ));
+              cloudProviderId: p.id,
+            ),
+          ),
+        );
       }
       if (cloudEntries.isNotEmpty) {
-        cloudEntries.sort((a, b) =>
-            (a.sortIndex ?? 1 << 30) - (b.sortIndex ?? 1 << 30));
+        cloudEntries.sort(
+          (a, b) => (a.sortIndex ?? 1 << 30) - (b.sortIndex ?? 1 << 30),
+        );
         // 每个启用插件贡献的来源条数（LX 多源连续展开），得到插件序号 → 条数边界
         final perPluginCounts = <int>[];
         var ptr = 0;
@@ -168,10 +181,11 @@ extension _SearchResultPageSources on _SearchResultPageState {
       _sourceKeys.clear();
     }
 
-    setState(() {
+    _pageSetState(() {
       _sources = result;
-      _selectedSourceId =
-          result.any((s) => s.id == initial) ? initial : result.first.id;
+      _selectedSourceId = result.any((s) => s.id == initial)
+          ? initial
+          : result.first.id;
     });
   }
 
@@ -186,7 +200,7 @@ extension _SearchResultPageSources on _SearchResultPageState {
       final changed = id != _selectedSourceId;
       _selectedSourceId = id;
       ref.read(searchSessionProvider.notifier).setSource(id);
-      if (changed) setState(() {});
+      if (changed) _pageSetState(() {});
       ctrl.animateToPage(
         newIdx,
         duration: const Duration(milliseconds: 300),
@@ -198,7 +212,7 @@ extension _SearchResultPageSources on _SearchResultPageState {
     // 气泡毫无反应；直接同步选中态，视图挂载后按 initialPage 对齐。
     _selectedSourceId = id;
     ref.read(searchSessionProvider.notifier).setSource(id);
-    setState(() {});
+    _pageSetState(() {});
     _ensureVisibleSource(id);
   }
 
@@ -220,9 +234,7 @@ extension _SearchResultPageSources on _SearchResultPageState {
       child: ListView(
         scrollDirection: Axis.horizontal,
         physics: const BouncingScrollPhysics(),
-        padding: EdgeInsets.symmetric(
-          horizontal: floating ? 2 : 14,
-        ),
+        padding: EdgeInsets.symmetric(horizontal: floating ? 2 : 14),
         children: [
           for (final s in _sources)
             Padding(
@@ -239,4 +251,3 @@ extension _SearchResultPageSources on _SearchResultPageState {
     );
   }
 }
-
