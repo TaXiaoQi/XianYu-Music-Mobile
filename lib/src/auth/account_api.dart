@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/application_logger.dart';
+import '../core/library_platform.dart' show hostPlatformId;
 import '../core/settings.dart';
 import '../device/device_info.dart' show fetchDeviceInfo;
 import '../rust/api.dart' as frb;
@@ -25,9 +26,9 @@ class HotSearchItem {
   const HotSearchItem({required this.keyword, required this.count});
 
   factory HotSearchItem.fromJson(Map<String, dynamic> j) => HotSearchItem(
-        keyword: (j['keyword'] ?? '').toString(),
-        count: (j['count'] as num?)?.toInt() ?? 0,
-      );
+    keyword: (j['keyword'] ?? '').toString(),
+    count: (j['count'] as num?)?.toInt() ?? 0,
+  );
 }
 
 class AccountApi {
@@ -37,9 +38,10 @@ class AccountApi {
   AuthNotifier get _auth => _ref.read(authProvider.notifier);
 
   Future<Map<String, dynamic>> _action(
-          String action, Map<String, dynamic> body,
-          {int? fetchTimeoutMs}) =>
-      _auth.requestAction(action, body, fetchTimeoutMs: fetchTimeoutMs);
+    String action,
+    Map<String, dynamic> body, {
+    int? fetchTimeoutMs,
+  }) => _auth.requestAction(action, body, fetchTimeoutMs: fetchTimeoutMs);
 
   String? get _ciyuanxiId =>
       _auth.currentState.user?.ciyuanxiId ?? _auth.currentState.user?.id;
@@ -84,7 +86,11 @@ class AccountApi {
       final content = (data['content'] ?? '').toString();
       final updatedAt = (data['updatedAt'] ?? '').toString();
       if (id.isEmpty || content.isEmpty || updatedAt.isEmpty) return null;
-      return PrivacyPolicyRemote(id: id, content: content, updatedAt: updatedAt);
+      return PrivacyPolicyRemote(
+        id: id,
+        content: content,
+        updatedAt: updatedAt,
+      );
     } catch (_) {
       return null;
     }
@@ -105,8 +111,9 @@ class AccountApi {
 
   Future<AboutConfig> fetchAboutConfig() async {
     try {
-      final data =
-          await _action('get_about_config', {'platform': 'mobile'}, fetchTimeoutMs: 8000);
+      final data = await _action('get_about_config', {
+        'platform': 'mobile',
+      }, fetchTimeoutMs: 8000);
       return AboutConfig.fromJson(data);
     } catch (_) {
       return const AboutConfig();
@@ -162,7 +169,9 @@ class AccountApi {
 
   /// 解析并验签一份 check_beta_access 响应。不可信返回 null。
   Future<(bool, bool)?> _parseSignedBetaAccess(
-      Map<String, dynamic> payload, String deviceId) async {
+    Map<String, dynamic> payload,
+    String deviceId,
+  ) async {
     final payloadDevice = (payload['device_id'] ?? '').toString().trim();
     if (payloadDevice.isEmpty || payloadDevice != deviceId) return null;
     final exp = (payload['exp'] as num?)?.toInt() ?? 0;
@@ -194,7 +203,9 @@ class AccountApi {
       final decoded = jsonDecode(raw);
       if (decoded is! Map) return null;
       return await _parseSignedBetaAccess(
-          Map<String, dynamic>.from(decoded), deviceId);
+        Map<String, dynamic>.from(decoded),
+        deviceId,
+      );
     } catch (_) {
       return null;
     }
@@ -207,8 +218,9 @@ class AccountApi {
 
   Future<List<HotSearchItem>> fetchHotSearch({int limit = 10}) async {
     try {
-      final data =
-          await _action('get_hot_search', {'limit': limit}, fetchTimeoutMs: 8000);
+      final data = await _action('get_hot_search', {
+        'limit': limit,
+      }, fetchTimeoutMs: 8000);
       final list = (data['list'] as List?) ?? const [];
       return list
           .whereType<Map<String, dynamic>>()
@@ -376,10 +388,7 @@ class AccountApi {
     await _action('settings_sync_upload', {
       'user_id': ciyuanxiId,
       'platform': 'common',
-      'settings': {
-        ...payload,
-        '__sectionTs__': sectionTs,
-      },
+      'settings': {...payload, '__sectionTs__': sectionTs},
     }, fetchTimeoutMs: 20000);
   }
 
@@ -389,19 +398,22 @@ class AccountApi {
   /// 下载移动端快照（同端闭环：移动端只读写 settings_mobile.json，
   /// 桌面/腕上端各自维护自己的快照文件，跨端设置不互通）
   Future<
-      (
-        Map<String, dynamic>? settings,
-        DateTime? uploadedAt,
-        Map<String, int>? sectionTs,
-      )> downloadSettingsCrossPlatform() =>
-      _downloadSettingsSnapshot('mobile');
+    (
+      Map<String, dynamic>? settings,
+      DateTime? uploadedAt,
+      Map<String, int>? sectionTs,
+    )
+  >
+  downloadSettingsCrossPlatform() => _downloadSettingsSnapshot('mobile');
 
   Future<
-      (
-        Map<String, dynamic>? settings,
-        DateTime? uploadedAt,
-        Map<String, int>? sectionTs,
-      )> _downloadSettingsSnapshot(String platform) async {
+    (
+      Map<String, dynamic>? settings,
+      DateTime? uploadedAt,
+      Map<String, int>? sectionTs,
+    )
+  >
+  _downloadSettingsSnapshot(String platform) async {
     final ciyuanxiId = _ciyuanxiId;
     if (ciyuanxiId == null || ciyuanxiId.isEmpty) {
       throw AuthException(tr('请先登录后再同步设置'));
@@ -427,8 +439,7 @@ class AccountApi {
     // 云端快照可能携带其他端写入的分节时间戳账本（__sectionTs__），
     // 读取后剥离再交给合并/比较逻辑
     final sectionTs = sanitizeSectionTs(settings['__sectionTs__']);
-    final filtered = Map<String, dynamic>.of(settings)
-      ..remove('__sectionTs__');
+    final filtered = Map<String, dynamic>.of(settings)..remove('__sectionTs__');
     return (filtered, uploadedAt, sectionTs);
   }
 
@@ -467,7 +478,7 @@ class AccountApi {
   /// 下载云端收藏 + 删除广播账本：deletedPaths 为其他端「删除全部/删除云端」
   /// 的 path 列表，拉取端据此裁剪本地副本（向后兼容：旧服务端缺省为空）。
   Future<({List<Map<String, dynamic>> favorites, List<String> deletedPaths})>
-      downloadFavorites() async {
+  downloadFavorites() async {
     final ciyuanxiId = _ciyuanxiId;
     if (ciyuanxiId == null || ciyuanxiId.isEmpty) {
       throw AuthException(tr('请先登录后再同步收藏'));
@@ -548,21 +559,25 @@ class AccountApi {
   }
 
   Future<({int playlistCount, int songTotal, List<Map<String, dynamic>> idMap})>
-      fileSyncUpload(List<Map<String, dynamic>> playlists,
-          {/* merge=false 为手动覆盖上传：服务端用本次上传全量替换快照 */ bool merge = true}) async {
+  fileSyncUpload(
+    List<Map<String, dynamic>> playlists, {
+    /* merge=false 为手动覆盖上传：服务端用本次上传全量替换快照 */ bool merge = true,
+  }) async {
     final ciyuanxiId = _ciyuanxiId;
     if (ciyuanxiId == null || ciyuanxiId.isEmpty) {
       throw AuthException(tr('请先登录后再同步歌单'));
     }
-    await _action('file_sync_upload_start', {'user_id': ciyuanxiId},
-        fetchTimeoutMs: 50000);
+    await _action('file_sync_upload_start', {
+      'user_id': ciyuanxiId,
+    }, fetchTimeoutMs: 50000);
     const maxSongsPerChunk = 1500;
     final chunks = <List<Map<String, dynamic>>>[];
     var current = <Map<String, dynamic>>[];
     var currentSongs = 0;
     for (final p in playlists) {
       final songs = (p['songs'] as List?) ?? const [];
-      if (current.isNotEmpty && currentSongs + songs.length > maxSongsPerChunk) {
+      if (current.isNotEmpty &&
+          currentSongs + songs.length > maxSongsPerChunk) {
         chunks.add(current);
         current = [];
         currentSongs = 0;
@@ -599,14 +614,16 @@ class AccountApi {
     if (ciyuanxiId == null || ciyuanxiId.isEmpty) {
       throw AuthException(tr('请先登录后再同步歌单'));
     }
-    final data = await _action('file_sync_download', {'user_id': ciyuanxiId},
-        fetchTimeoutMs: 30000);
+    final data = await _action('file_sync_download', {
+      'user_id': ciyuanxiId,
+    }, fetchTimeoutMs: 30000);
     return data.isEmpty ? null : data;
   }
 
   /// v2 下载协议：上报本地歌单概要（song_hashes），服务端算 diff 返回最小 ops。
   Future<Map<String, dynamic>> fileSyncV2DownloadOps(
-      List<Map<String, dynamic>> localPlaylists) async {
+    List<Map<String, dynamic>> localPlaylists,
+  ) async {
     final ciyuanxiId = _ciyuanxiId;
     if (ciyuanxiId == null || ciyuanxiId.isEmpty) {
       throw AuthException(tr('请先登录后再同步歌单'));
@@ -656,41 +673,53 @@ class AccountApi {
     if (ciyuanxiId == null || ciyuanxiId.isEmpty) {
       throw AuthException(tr('请先登录后再同步插件'));
     }
-    return _action('plugin_sync_download', {'user_id': ciyuanxiId},
-        fetchTimeoutMs: 15000);
+    return _action('plugin_sync_download', {
+      'user_id': ciyuanxiId,
+    }, fetchTimeoutMs: 15000);
   }
 
   // ==================== 插件服务（server commit 0787315） ====================
   // 统一外层 {code,msg,data} 已由 requestAction 解包，这里直接拿到 data。
 
   /// 脚本格式判定：data {format, name, version, author}。
-  Future<Map<String, dynamic>> pluginFormatDetect(String script,
-      {int? fetchTimeoutMs}) async {
-    return _action('plugin_format_detect', {'script': script},
-        fetchTimeoutMs: fetchTimeoutMs ?? 15000);
+  Future<Map<String, dynamic>> pluginFormatDetect(
+    String script, {
+    int? fetchTimeoutMs,
+  }) async {
+    return _action('plugin_format_detect', {
+      'script': script,
+    }, fetchTimeoutMs: fetchTimeoutMs ?? 15000);
   }
 
   /// 订阅解析：data {isBakav2, items:[{name,version,url,platform,format,apiVersion}]}。
-  Future<Map<String, dynamic>> pluginSubscriptionResolve(String url,
-      {int? fetchTimeoutMs}) async {
-    return _action('plugin_subscription_resolve', {'url': url},
-        fetchTimeoutMs: fetchTimeoutMs ?? 20000);
+  Future<Map<String, dynamic>> pluginSubscriptionResolve(
+    String url, {
+    int? fetchTimeoutMs,
+  }) async {
+    return _action('plugin_subscription_resolve', {
+      'url': url,
+    }, fetchTimeoutMs: fetchTimeoutMs ?? 20000);
   }
 
   /// 批量更新检查（1-50）：
   /// data {results:[{id,hasUpdate,newVersion,updateUrl,formatChanged,newFormat}]}。
   Future<Map<String, dynamic>> pluginUpdateCheck(
-      List<Map<String, dynamic>> plugins,
-      {int? fetchTimeoutMs}) async {
-    return _action('plugin_update_check', {'plugins': plugins},
-        fetchTimeoutMs: fetchTimeoutMs ?? 60000);
+    List<Map<String, dynamic>> plugins, {
+    int? fetchTimeoutMs,
+  }) async {
+    return _action('plugin_update_check', {
+      'plugins': plugins,
+    }, fetchTimeoutMs: fetchTimeoutMs ?? 60000);
   }
 
   /// 格式判定规则下发：data {rulesVersion, lxPatterns, bakaV2Marker,
   /// songLevelErrorPatterns}。
   Future<Map<String, dynamic>> pluginFormatRules({int? fetchTimeoutMs}) async {
-    return _action('plugin_format_rules', {},
-        fetchTimeoutMs: fetchTimeoutMs ?? 15000);
+    return _action(
+      'plugin_format_rules',
+      {},
+      fetchTimeoutMs: fetchTimeoutMs ?? 15000,
+    );
   }
 
   Future<void> deleteCloudPlugins(List<String> pluginIds) async {
@@ -719,46 +748,52 @@ class AccountApi {
     }, fetchTimeoutMs: 15000);
   }
 
-  static Map<String, dynamic> normalizeWallpaper(Map<dynamic, dynamic> w) => {
-        'id': (w['id'] as num?)?.toInt() ?? 0,
-        'title': (w['title'] as String?) ?? '',
-        'description': (w['description'] as String?) ?? '',
-        'imageUrl': (w['imageUrl'] ?? w['image_url'] ?? w['image'] ?? '')
-            as String,
-        'thumbnailUrl': (w['thumbnailUrl'] ??
+  static String _wallpaperString(dynamic v) => v == null ? '' : v.toString();
+
+  static int _wallpaperInt(dynamic v) {
+    if (v is num) return v.toInt();
+    if (v is String) return num.tryParse(v)?.toInt() ?? 0;
+    return 0;
+  }
+
+  static Map<String, dynamic> normalizeWallpaper(Map<dynamic, dynamic> w) {
+    final status = w['status'];
+    return {
+      'id': _wallpaperInt(w['id']),
+      'title': _wallpaperString(w['title']),
+      'description': _wallpaperString(w['description']),
+      'imageUrl': _wallpaperString(
+        w['imageUrl'] ?? w['image_url'] ?? w['image'],
+      ),
+      'thumbnailUrl': _wallpaperString(
+        w['thumbnailUrl'] ??
             w['thumbnail_url'] ??
             w['imageUrl'] ??
             w['image_url'] ??
-            w['image'] ??
-            '') as String,
-        'videoUrl': (w['videoUrl'] ?? w['video_url'] ?? '') as String,
-        'videoPoster': (w['videoPoster'] ?? w['video_poster'] ?? '') as String,
-        'videoSha256': (w['videoSha256'] ?? w['video_sha256'] ?? '') as String,
-        'videoDuration':
-            ((w['videoDuration'] ?? w['video_duration'] ?? 0) as dynamic) is num
-                ? ((w['videoDuration'] ?? w['video_duration'] ?? 0) as num)
-                        .toInt()
-                : 0,
-        'videoSize':
-            ((w['videoSize'] ?? w['video_size'] ?? 0) as dynamic) is num
-                ? ((w['videoSize'] ?? w['video_size'] ?? 0) as num).toInt()
-                : 0,
-        'mediaType': (w['mediaType'] ?? w['media_type'] ?? '') as String,
-        'category': (w['category'] as String?) ?? '',
-        'status': (w['status'] as String?) ?? 'pending',
-        'uploaderId':
-            (w['uploaderId'] ?? w['uploader_id'] ?? w['ciyuanxi_id'] ?? '')
-                as String,
-        'uploaderNickname':
-            (w['uploaderNickname'] ?? w['uploaded_by_nickname'] ?? w['nickname'] ?? '')
-                as String,
-        'createdAt': (w['createdAt'] ?? w['created_at'] ?? '') as String,
-      };
+            w['image'],
+      ),
+      'videoUrl': _wallpaperString(w['videoUrl'] ?? w['video_url']),
+      'videoPoster': _wallpaperString(w['videoPoster'] ?? w['video_poster']),
+      'videoSha256': _wallpaperString(w['videoSha256'] ?? w['video_sha256']),
+      'videoDuration': _wallpaperInt(w['videoDuration'] ?? w['video_duration']),
+      'videoSize': _wallpaperInt(w['videoSize'] ?? w['video_size']),
+      'mediaType': _wallpaperString(w['mediaType'] ?? w['media_type']),
+      'category': _wallpaperString(w['category']),
+      'status': status == null ? 'pending' : _wallpaperString(status),
+      'uploaderId': _wallpaperString(
+        w['uploaderId'] ?? w['uploader_id'] ?? w['ciyuanxi_id'],
+      ),
+      'uploaderNickname': _wallpaperString(
+        w['uploaderNickname'] ?? w['uploaded_by_nickname'] ?? w['nickname'],
+      ),
+      'createdAt': _wallpaperString(w['createdAt'] ?? w['created_at']),
+    };
+  }
 
   Future<List<Map<String, dynamic>>> fetchWallpapers() async {
-    final data = await _auth.requestActionList(
-        'list_wallpapers', {'platform': 'mobile'},
-        fetchTimeoutMs: 15000);
+    final data = await _auth.requestActionList('list_wallpapers', {
+      'platform': 'mobile',
+    }, fetchTimeoutMs: 15000);
     final list = data is List ? data : const [];
     return list
         .whereType<Map>()
@@ -816,7 +851,8 @@ class AccountApi {
   }) async {
     final ciyuanxiId = _ciyuanxiId;
     final data = await _action('get_leaderboard', {
-      if (ciyuanxiId != null && ciyuanxiId.isNotEmpty) 'ciyuanxi_id': ciyuanxiId,
+      if (ciyuanxiId != null && ciyuanxiId.isNotEmpty)
+        'ciyuanxi_id': ciyuanxiId,
       'limit': limit,
       'period': period,
     }, fetchTimeoutMs: 12000);
@@ -862,7 +898,8 @@ class AccountApi {
         'weekly': (data['server_weekly_duration'] as num?)?.toInt() ?? 0,
         'acceptedTotal': (data['accepted_total'] as num?)?.toInt() ?? 0,
         'acceptedDaily': (data['accepted_daily'] as num?)?.toInt() ?? 0,
-        'serverElapsedSecs': (data['server_elapsed_secs'] as num?)?.toInt() ?? -1,
+        'serverElapsedSecs':
+            (data['server_elapsed_secs'] as num?)?.toInt() ?? -1,
       };
     } catch (_) {
       return const {};
@@ -920,12 +957,18 @@ class AccountApi {
 
   Future<void> reportAppOpen() async {
     final info = await _deviceInfo();
-    await _fireAndForget(
-        'open', {...info, 'platform': 'mobile', 'ciyuanxi_id': _ciyuanxiId ?? ''});
+    await _fireAndForget('open', {
+      ...info,
+      'platform': 'mobile',
+      'ciyuanxi_id': _ciyuanxiId ?? '',
+    });
   }
 
   Future<void> reportSearch(
-      String keyword, String source, int resultCount) async {
+    String keyword,
+    String source,
+    int resultCount,
+  ) async {
     final trimmed = keyword.trim();
     if (trimmed.isEmpty) return;
     final info = await _deviceInfo();
@@ -955,7 +998,7 @@ class AccountApi {
     final info = await _deviceInfo();
     await _fireAndForget('error', {
       ...info,
-      'platform': 'android',
+      'platform': hostPlatformId(),
       'error_type': errorType,
       'error_message': errorMessage,
       'error_stack': errorStack,
@@ -1065,19 +1108,19 @@ bool isCommonSettingKey(String key) => kCoreCommonSettingKeys.contains(key);
 
 /// 公共层载荷（canonical 键）
 Map<String, dynamic> commonSettingsToSyncMap(AppSettings s) => {
-      'volume': s.volume,
-      'playMode': s.playMode,
-      'keepScreenOn': s.keepScreenOn,
-      'onlineQuality': s.onlineDefaultQuality,
-      'libraryMinDurationSeconds': s.libraryMinDurationSeconds,
-      'libraryMinFileSizeMb': s.libraryMinFileSizeMb,
-      'showLyricsTranslation': s.showLyricsTranslation,
-      'lyricFontSize': s.lyricFontSize,
-      'lyricOffsetMs': s.lyricOffsetMs,
-      'streamCacheSizeMB': s.streamCacheSizeMB,
-      'autoResumeAfterInterruption': s.autoResumeAfterInterruption,
-      'showRealQualitySizes': s.showRealQualitySizes,
-    };
+  'volume': s.volume,
+  'playMode': s.playMode,
+  'keepScreenOn': s.keepScreenOn,
+  'onlineQuality': s.onlineDefaultQuality,
+  'libraryMinDurationSeconds': s.libraryMinDurationSeconds,
+  'libraryMinFileSizeMb': s.libraryMinFileSizeMb,
+  'showLyricsTranslation': s.showLyricsTranslation,
+  'lyricFontSize': s.lyricFontSize,
+  'lyricOffsetMs': s.lyricOffsetMs,
+  'streamCacheSizeMB': s.streamCacheSizeMB,
+  'autoResumeAfterInterruption': s.autoResumeAfterInterruption,
+  'showRealQualitySizes': s.showRealQualitySizes,
+};
 
 /// 公共层落地（缺失/非法字段回落本地值，clamp 对齐加载器/构造器）
 AppSettings applyCommonSettings(AppSettings local, Map<String, dynamic> cloud) {
@@ -1086,22 +1129,28 @@ AppSettings applyCommonSettings(AppSettings local, Map<String, dynamic> cloud) {
     volume: (pick('volume') as num?)?.toDouble() ?? local.volume,
     playMode: (pick('playMode') as num?)?.toInt() ?? local.playMode,
     keepScreenOn: (pick('keepScreenOn') as bool?) ?? local.keepScreenOn,
-    onlineDefaultQuality: (pick('onlineQuality') as String?) ?? local.onlineDefaultQuality,
+    onlineDefaultQuality:
+        (pick('onlineQuality') as String?) ?? local.onlineDefaultQuality,
     libraryMinDurationSeconds:
         (pick('libraryMinDurationSeconds') as num?)?.toInt() ??
-            local.libraryMinDurationSeconds,
+        local.libraryMinDurationSeconds,
     libraryMinFileSizeMb:
-        (pick('libraryMinFileSizeMb') as num?)?.toDouble() ?? local.libraryMinFileSizeMb,
+        (pick('libraryMinFileSizeMb') as num?)?.toDouble() ??
+        local.libraryMinFileSizeMb,
     showLyricsTranslation:
         (pick('showLyricsTranslation') as bool?) ?? local.showLyricsTranslation,
-    lyricFontSize: ((pick('lyricFontSize') as num?)?.toInt())?.clamp(0, 3) ??
+    lyricFontSize:
+        ((pick('lyricFontSize') as num?)?.toInt())?.clamp(0, 3) ??
         local.lyricFontSize,
-    lyricOffsetMs: ((pick('lyricOffsetMs') as num?)?.toInt())?.clamp(-100, 100) ??
+    lyricOffsetMs:
+        ((pick('lyricOffsetMs') as num?)?.toInt())?.clamp(-100, 100) ??
         local.lyricOffsetMs,
-    streamCacheSizeMB: ((pick('streamCacheSizeMB') as num?)?.toInt())?.clamp(0, 2000) ??
+    streamCacheSizeMB:
+        ((pick('streamCacheSizeMB') as num?)?.toInt())?.clamp(0, 2000) ??
         local.streamCacheSizeMB,
     autoResumeAfterInterruption:
-        (pick('autoResumeAfterInterruption') as bool?) ?? local.autoResumeAfterInterruption,
+        (pick('autoResumeAfterInterruption') as bool?) ??
+        local.autoResumeAfterInterruption,
     showRealQualitySizes:
         (pick('showRealQualitySizes') as bool?) ?? local.showRealQualitySizes,
   );
@@ -1118,31 +1167,31 @@ List<String> changedCommonSettingKeys(AppSettings prev, AppSettings next) {
 }
 
 Map<String, dynamic> settingsToSyncMap(AppSettings s) => {
-      // 平台层：移动端特有设置（公共 12 字段走 settings_common.json）
-      'lyricsKeepScreenOn': s.lyricsKeepScreenOn,
-      'themeMode': s.themeMode.index,
-      'accentColor': s.accentColor,
-      'showQualityBadges': s.showQualityBadges,
-      'enableWordEffect': s.enableWordEffect,
-      'downloadQuality': s.downloadQuality,
-      'downloadLyrics': s.downloadLyrics,
-      'organizeRule': s.organizeRule,
-      // 播放引擎字段以嵌套 audio 分节上云，对齐桌面端 AppSettings.audio 的
-      // 分节 LWW 粒度（桌面按顶层 section 整体合并）；mobile 本地恢复时经
-      // [normalizeCloudSettingsMap] 拍平回扁平键。
-      'audio': {
-        'crossfadeEnabled': s.crossfadeEnabled,
-        'crossfadeSeconds': s.crossfadeSeconds,
-        'gaplessEnabled': s.gaplessEnabled,
-        'skipSilenceEnabled': s.skipSilenceEnabled,
-        'skipSilenceThresholdDb': s.skipSilenceThresholdDb,
-        'skipSilenceKeepMs': s.skipSilenceKeepMs,
-      },
-      'sharePlaybackFailureBehavior': s.sharePlaybackFailureBehavior,
-      // 移动端其余可同步设置打包成一个嵌套分节（桌面端按不透明 section
-      // 处理，不影响其自身 LWW）；设备本地字段见 [_mobileExtrasCodec] 注释。
-      'mobileExtras': mobileExtrasToSyncMap(s),
-    };
+  // 平台层：移动端特有设置（公共 12 字段走 settings_common.json）
+  'lyricsKeepScreenOn': s.lyricsKeepScreenOn,
+  'themeMode': s.themeMode.index,
+  'accentColor': s.accentColor,
+  'showQualityBadges': s.showQualityBadges,
+  'enableWordEffect': s.enableWordEffect,
+  'downloadQuality': s.downloadQuality,
+  'downloadLyrics': s.downloadLyrics,
+  'organizeRule': s.organizeRule,
+  // 播放引擎字段以嵌套 audio 分节上云，对齐桌面端 AppSettings.audio 的
+  // 分节 LWW 粒度（桌面按顶层 section 整体合并）；mobile 本地恢复时经
+  // [normalizeCloudSettingsMap] 拍平回扁平键。
+  'audio': {
+    'crossfadeEnabled': s.crossfadeEnabled,
+    'crossfadeSeconds': s.crossfadeSeconds,
+    'gaplessEnabled': s.gaplessEnabled,
+    'skipSilenceEnabled': s.skipSilenceEnabled,
+    'skipSilenceThresholdDb': s.skipSilenceThresholdDb,
+    'skipSilenceKeepMs': s.skipSilenceKeepMs,
+  },
+  'sharePlaybackFailureBehavior': s.sharePlaybackFailureBehavior,
+  // 移动端其余可同步设置打包成一个嵌套分节（桌面端按不透明 section
+  // 处理，不影响其自身 LWW）；设备本地字段见 [_mobileExtrasCodec] 注释。
+  'mobileExtras': mobileExtrasToSyncMap(s),
+};
 
 // ==================== mobileExtras 编解码 ====================
 //
@@ -1176,227 +1225,529 @@ T _eOf<T extends Enum>(List<T> values, Object? v, T fallback) =>
 
 final List<_ExtraField> _mobileExtrasCodec = [
   // --- 通用 / 列表 ---
-  _ExtraField('enableScrollToTopButton', (s) => s.enableScrollToTopButton,
-      (s, v) => s.copyWith(enableScrollToTopButton: _bOf(v))),
-  _ExtraField('showLyricsRomaji', (s) => s.showLyricsRomaji,
-      (s, v) => s.copyWith(showLyricsRomaji: _bOf(v))),
-  _ExtraField('lyricBlur', (s) => s.lyricBlur,
-      (s, v) => s.copyWith(lyricBlur: _bOf(v))),
-  _ExtraField('songClickAction', (s) => s.songClickAction,
-      (s, v) => s.copyWith(songClickAction: _sOf(v))),
-  _ExtraField('enablePredictiveBack', (s) => s.enablePredictiveBack,
-      (s, v) => s.copyWith(enablePredictiveBack: _bOf(v))),
-  _ExtraField('language', (s) => s.language.name,
-      (s, v) => s.copyWith(
-          language: _eOf(AppLanguage.values, v, AppLanguage.system))),
-  _ExtraField('listSize', (s) => s.listSize.name,
-      (s, v) => s.copyWith(listSize: _eOf(ListSize.values, v, ListSize.medium))),
-  _ExtraField('fontSize', (s) => s.fontSize.name,
-      (s, v) =>
-          s.copyWith(fontSize: _eOf(AppFontSize.values, v, AppFontSize.system))),
-  _ExtraField('uiScaleIndex', (s) => s.uiScaleIndex,
-      (s, v) => s.copyWith(uiScaleIndex: _iOf(v))),
-  _ExtraField('uiScaleUnified', (s) => s.uiScaleUnified,
-      (s, v) => s.copyWith(uiScaleUnified: _bOf(v))),
-  _ExtraField('uiScaleIndexLandscape', (s) => s.uiScaleIndexLandscape,
-      (s, v) => s.copyWith(uiScaleIndexLandscape: _iOf(v))),
-  _ExtraField('hapticStrength', (s) => s.hapticStrength,
-      (s, v) => s.copyWith(hapticStrength: _iOf(v))),
-  _ExtraField('performanceMode', (s) => s.performanceMode.name,
-      (s, v) => s.copyWith(
-          performanceMode:
-              _eOf(PerformanceMode.values, v, PerformanceMode.auto))),
-  _ExtraField('updateCheckMode', (s) => s.updateCheckMode,
-      (s, v) => s.copyWith(updateCheckMode: _sOf(v))),
+  _ExtraField(
+    'enableScrollToTopButton',
+    (s) => s.enableScrollToTopButton,
+    (s, v) => s.copyWith(enableScrollToTopButton: _bOf(v)),
+  ),
+  _ExtraField(
+    'showLyricsRomaji',
+    (s) => s.showLyricsRomaji,
+    (s, v) => s.copyWith(showLyricsRomaji: _bOf(v)),
+  ),
+  _ExtraField(
+    'lyricBlur',
+    (s) => s.lyricBlur,
+    (s, v) => s.copyWith(lyricBlur: _bOf(v)),
+  ),
+  _ExtraField(
+    'songClickAction',
+    (s) => s.songClickAction,
+    (s, v) => s.copyWith(songClickAction: _sOf(v)),
+  ),
+  _ExtraField(
+    'enablePredictiveBack',
+    (s) => s.enablePredictiveBack,
+    (s, v) => s.copyWith(enablePredictiveBack: _bOf(v)),
+  ),
+  _ExtraField(
+    'language',
+    (s) => s.language.name,
+    (s, v) =>
+        s.copyWith(language: _eOf(AppLanguage.values, v, AppLanguage.system)),
+  ),
+  _ExtraField(
+    'listSize',
+    (s) => s.listSize.name,
+    (s, v) => s.copyWith(listSize: _eOf(ListSize.values, v, ListSize.medium)),
+  ),
+  _ExtraField(
+    'fontSize',
+    (s) => s.fontSize.name,
+    (s, v) =>
+        s.copyWith(fontSize: _eOf(AppFontSize.values, v, AppFontSize.system)),
+  ),
+  _ExtraField(
+    'uiScaleIndex',
+    (s) => s.uiScaleIndex,
+    (s, v) => s.copyWith(uiScaleIndex: _iOf(v)),
+  ),
+  _ExtraField(
+    'uiScaleUnified',
+    (s) => s.uiScaleUnified,
+    (s, v) => s.copyWith(uiScaleUnified: _bOf(v)),
+  ),
+  _ExtraField(
+    'uiScaleIndexLandscape',
+    (s) => s.uiScaleIndexLandscape,
+    (s, v) => s.copyWith(uiScaleIndexLandscape: _iOf(v)),
+  ),
+  _ExtraField(
+    'hapticStrength',
+    (s) => s.hapticStrength,
+    (s, v) => s.copyWith(hapticStrength: _iOf(v)),
+  ),
+  _ExtraField(
+    'performanceMode',
+    (s) => s.performanceMode.name,
+    (s, v) => s.copyWith(
+      performanceMode: _eOf(PerformanceMode.values, v, PerformanceMode.auto),
+    ),
+  ),
+  _ExtraField(
+    'updateCheckMode',
+    (s) => s.updateCheckMode,
+    (s, v) => s.copyWith(updateCheckMode: _sOf(v)),
+  ),
   // --- 外观 / 玻璃质感 ---
-  _ExtraField('liquidGlass', (s) => s.liquidGlass,
-      (s, v) => s.copyWith(liquidGlass: _bOf(v))),
-  _ExtraField('playerLiquidGlass', (s) => s.playerLiquidGlass,
-      (s, v) => s.copyWith(playerLiquidGlass: _bOf(v))),
-  _ExtraField('playerFlowingBackground', (s) => s.playerFlowingBackground,
-      (s, v) => s.copyWith(playerFlowingBackground: _bOf(v))),
-  _ExtraField('frostedGlass', (s) => s.frostedGlass,
-      (s, v) => s.copyWith(frostedGlass: _bOf(v))),
-  _ExtraField('frostedGlassLevel', (s) => s.frostedGlassLevel.name,
-      (s, v) => s.copyWith(
-          frostedGlassLevel: _eOf(
-              FrostedGlassLevel.values, v, FrostedGlassLevel.medium))),
-  _ExtraField('liquidGlassQuality', (s) => s.liquidGlassQuality.name,
-      (s, v) => s.copyWith(
-          liquidGlassQuality: _eOf(
-              LiquidGlassQuality.values, v, LiquidGlassQuality.medium))),
-  _ExtraField('playerStyle', (s) => s.playerStyle.name,
-      (s, v) => s.copyWith(
-          playerStyle: _eOf(PlayerStyle.values, v, PlayerStyle.traditional))),
-  _ExtraField('immersiveCover', (s) => s.immersiveCover,
-      (s, v) => s.copyWith(immersiveCover: _bOf(v))),
+  _ExtraField(
+    'liquidGlass',
+    (s) => s.liquidGlass,
+    (s, v) => s.copyWith(liquidGlass: _bOf(v)),
+  ),
+  _ExtraField(
+    'playerLiquidGlass',
+    (s) => s.playerLiquidGlass,
+    (s, v) => s.copyWith(playerLiquidGlass: _bOf(v)),
+  ),
+  _ExtraField(
+    'playerFlowingBackground',
+    (s) => s.playerFlowingBackground,
+    (s, v) => s.copyWith(playerFlowingBackground: _bOf(v)),
+  ),
+  _ExtraField(
+    'frostedGlass',
+    (s) => s.frostedGlass,
+    (s, v) => s.copyWith(frostedGlass: _bOf(v)),
+  ),
+  _ExtraField(
+    'frostedGlassLevel',
+    (s) => s.frostedGlassLevel.name,
+    (s, v) => s.copyWith(
+      frostedGlassLevel: _eOf(
+        FrostedGlassLevel.values,
+        v,
+        FrostedGlassLevel.medium,
+      ),
+    ),
+  ),
+  _ExtraField(
+    'liquidGlassQuality',
+    (s) => s.liquidGlassQuality.name,
+    (s, v) => s.copyWith(
+      liquidGlassQuality: _eOf(
+        LiquidGlassQuality.values,
+        v,
+        LiquidGlassQuality.medium,
+      ),
+    ),
+  ),
+  _ExtraField(
+    'playerStyle',
+    (s) => s.playerStyle.name,
+    (s, v) => s.copyWith(
+      playerStyle: _eOf(PlayerStyle.values, v, PlayerStyle.traditional),
+    ),
+  ),
+  _ExtraField(
+    'immersiveCover',
+    (s) => s.immersiveCover,
+    (s, v) => s.copyWith(immersiveCover: _bOf(v)),
+  ),
   // --- 导航 / 布局 ---
-  _ExtraField('floatingNavBar', (s) => s.floatingNavBar,
-      (s, v) => s.copyWith(floatingNavBar: _bOf(v))),
-  _ExtraField('floatingSearchBar', (s) => s.floatingSearchBar,
-      (s, v) => s.copyWith(floatingSearchBar: _bOf(v))),
-  _ExtraField('navShowPlugins', (s) => s.navShowPlugins,
-      (s, v) => s.copyWith(navShowPlugins: _bOf(v))),
-  _ExtraField('navOrderPortrait', (s) => s.navOrderPortrait,
-      (s, v) => s.copyWith(navOrderPortrait: _lOf(v))),
-  _ExtraField('navOrderLandscape', (s) => s.navOrderLandscape,
-      (s, v) => s.copyWith(navOrderLandscape: _lOf(v))),
-  _ExtraField('navBarPosition', (s) => s.navBarPosition.name,
-      (s, v) => s.copyWith(
-          navBarPosition:
-              _eOf(NavBarPosition.values, v, NavBarPosition.bottom))),
-  _ExtraField('pageTransitionStyle', (s) => s.pageTransitionStyle.name,
-      (s, v) => s.copyWith(
-          pageTransitionStyle:
-              _eOf(PageTransitionStyle.values, v, PageTransitionStyle.cover))),
-  _ExtraField('landscapeTransitionEnabled', (s) => s.landscapeTransitionEnabled,
-      (s, v) => s.copyWith(landscapeTransitionEnabled: _bOf(v))),
-  _ExtraField('sideBarExpandDirection', (s) => s.sideBarExpandDirection.name,
-      (s, v) => s.copyWith(
-          sideBarExpandDirection: _eOf(SideBarExpandDirection.values, v,
-              SideBarExpandDirection.down))),
-  _ExtraField('landscapeAutoHideChrome', (s) => s.landscapeAutoHideChrome,
-      (s, v) => s.copyWith(landscapeAutoHideChrome: _bOf(v))),
-  _ExtraField('landscapeTapToHideChrome', (s) => s.landscapeTapToHideChrome,
-      (s, v) => s.copyWith(landscapeTapToHideChrome: _bOf(v))),
-  _ExtraField('landscapeBarSize', (s) => s.landscapeBarSize,
-      (s, v) => s.copyWith(landscapeBarSize: _iOf(v))),
-  _ExtraField('miniBarLockPortrait', (s) => s.miniBarLockPortrait,
-      (s, v) => s.copyWith(miniBarLockPortrait: _bOf(v))),
-  _ExtraField('miniBarLockLandscape', (s) => s.miniBarLockLandscape,
-      (s, v) => s.copyWith(miniBarLockLandscape: _bOf(v))),
+  _ExtraField(
+    'floatingNavBar',
+    (s) => s.floatingNavBar,
+    (s, v) => s.copyWith(floatingNavBar: _bOf(v)),
+  ),
+  _ExtraField(
+    'floatingSearchBar',
+    (s) => s.floatingSearchBar,
+    (s, v) => s.copyWith(floatingSearchBar: _bOf(v)),
+  ),
+  _ExtraField(
+    'navShowPlugins',
+    (s) => s.navShowPlugins,
+    (s, v) => s.copyWith(navShowPlugins: _bOf(v)),
+  ),
+  _ExtraField(
+    'navOrderPortrait',
+    (s) => s.navOrderPortrait,
+    (s, v) => s.copyWith(navOrderPortrait: _lOf(v)),
+  ),
+  _ExtraField(
+    'navOrderLandscape',
+    (s) => s.navOrderLandscape,
+    (s, v) => s.copyWith(navOrderLandscape: _lOf(v)),
+  ),
+  _ExtraField(
+    'navBarPosition',
+    (s) => s.navBarPosition.name,
+    (s, v) => s.copyWith(
+      navBarPosition: _eOf(NavBarPosition.values, v, NavBarPosition.bottom),
+    ),
+  ),
+  _ExtraField(
+    'pageTransitionStyle',
+    (s) => s.pageTransitionStyle.name,
+    (s, v) => s.copyWith(
+      pageTransitionStyle: _eOf(
+        PageTransitionStyle.values,
+        v,
+        PageTransitionStyle.cover,
+      ),
+    ),
+  ),
+  _ExtraField(
+    'landscapeTransitionEnabled',
+    (s) => s.landscapeTransitionEnabled,
+    (s, v) => s.copyWith(landscapeTransitionEnabled: _bOf(v)),
+  ),
+  _ExtraField(
+    'sideBarExpandDirection',
+    (s) => s.sideBarExpandDirection.name,
+    (s, v) => s.copyWith(
+      sideBarExpandDirection: _eOf(
+        SideBarExpandDirection.values,
+        v,
+        SideBarExpandDirection.down,
+      ),
+    ),
+  ),
+  _ExtraField(
+    'landscapeAutoHideChrome',
+    (s) => s.landscapeAutoHideChrome,
+    (s, v) => s.copyWith(landscapeAutoHideChrome: _bOf(v)),
+  ),
+  _ExtraField(
+    'landscapeTapToHideChrome',
+    (s) => s.landscapeTapToHideChrome,
+    (s, v) => s.copyWith(landscapeTapToHideChrome: _bOf(v)),
+  ),
+  _ExtraField(
+    'landscapeBarSize',
+    (s) => s.landscapeBarSize,
+    (s, v) => s.copyWith(landscapeBarSize: _iOf(v)),
+  ),
+  _ExtraField(
+    'miniBarLockPortrait',
+    (s) => s.miniBarLockPortrait,
+    (s, v) => s.copyWith(miniBarLockPortrait: _bOf(v)),
+  ),
+  _ExtraField(
+    'miniBarLockLandscape',
+    (s) => s.miniBarLockLandscape,
+    (s, v) => s.copyWith(miniBarLockLandscape: _bOf(v)),
+  ),
   // --- 歌词 ---
-  _ExtraField('lyricAlignment', (s) => s.lyricAlignment,
-      (s, v) => s.copyWith(lyricAlignment: _sOf(v))),
+  _ExtraField(
+    'lyricAlignment',
+    (s) => s.lyricAlignment,
+    (s, v) => s.copyWith(lyricAlignment: _sOf(v)),
+  ),
   // --- 桌面歌词 ---
-  _ExtraField('floatingLyricsEnabled', (s) => s.floatingLyricsEnabled,
-      (s, v) => s.copyWith(floatingLyricsEnabled: _bOf(v))),
-  _ExtraField('floatingLyricsLocked', (s) => s.floatingLyricsLocked,
-      (s, v) => s.copyWith(floatingLyricsLocked: _bOf(v))),
-  _ExtraField('floatingLyricsTextColor', (s) => s.floatingLyricsTextColor,
-      (s, v) => s.copyWith(floatingLyricsTextColor: _iOf(v))),
-  _ExtraField('floatingLyricsUnplayedColor', (s) => s.floatingLyricsUnplayedColor,
-      (s, v) => s.copyWith(floatingLyricsUnplayedColor: _iOf(v))),
-  _ExtraField('lyricsPlayedColor', (s) => s.lyricsPlayedColor,
-      (s, v) => s.copyWith(lyricsPlayedColor: _iOf(v))),
-  _ExtraField('lyricsUnplayedColor', (s) => s.lyricsUnplayedColor,
-      (s, v) => s.copyWith(lyricsUnplayedColor: _iOf(v))),
-  _ExtraField('floatingLyricsOpacity', (s) => s.floatingLyricsOpacity,
-      (s, v) => s.copyWith(floatingLyricsOpacity: _iOf(v))),
-  _ExtraField('floatingLyricsFontScale', (s) => s.floatingLyricsFontScale,
-      (s, v) => s.copyWith(floatingLyricsFontScale: _iOf(v))),
-  _ExtraField('floatingLyricsSecondaryScale', (s) => s.floatingLyricsSecondaryScale,
-      (s, v) => s.copyWith(floatingLyricsSecondaryScale: _iOf(v))),
-  _ExtraField('floatingLyricsShowTranslation', (s) => s.floatingLyricsShowTranslation,
-      (s, v) => s.copyWith(floatingLyricsShowTranslation: _bOf(v))),
-  _ExtraField('floatingLyricsShowNextLine', (s) => s.floatingLyricsShowNextLine,
-      (s, v) => s.copyWith(floatingLyricsShowNextLine: _bOf(v))),
-  _ExtraField('floatingLyricsShowRomanization', (s) => s.floatingLyricsShowRomanization,
-      (s, v) => s.copyWith(floatingLyricsShowRomanization: _bOf(v))),
-  _ExtraField('floatingLyricsShowBackground', (s) => s.floatingLyricsShowBackground,
-      (s, v) => s.copyWith(floatingLyricsShowBackground: _bOf(v))),
-  _ExtraField('floatingLyricsHideWhenPaused', (s) => s.floatingLyricsHideWhenPaused,
-      (s, v) => s.copyWith(floatingLyricsHideWhenPaused: _bOf(v))),
-  _ExtraField('floatingLyricsHideInLandscape', (s) => s.floatingLyricsHideInLandscape,
-      (s, v) => s.copyWith(floatingLyricsHideInLandscape: _bOf(v))),
-  _ExtraField('floatingLyricsWidthPercent', (s) => s.floatingLyricsWidthPercent,
-      (s, v) => s.copyWith(floatingLyricsWidthPercent: _iOf(v))),
-  _ExtraField('floatingLyricsUseLyricFont', (s) => s.floatingLyricsUseLyricFont,
-      (s, v) => s.copyWith(floatingLyricsUseLyricFont: _bOf(v))),
-  _ExtraField('statusBarLyricsEnabled', (s) => s.statusBarLyricsEnabled,
-      (s, v) => s.copyWith(statusBarLyricsEnabled: _bOf(v))),
+  _ExtraField(
+    'floatingLyricsEnabled',
+    (s) => s.floatingLyricsEnabled,
+    (s, v) => s.copyWith(floatingLyricsEnabled: _bOf(v)),
+  ),
+  _ExtraField(
+    'floatingLyricsLocked',
+    (s) => s.floatingLyricsLocked,
+    (s, v) => s.copyWith(floatingLyricsLocked: _bOf(v)),
+  ),
+  _ExtraField(
+    'floatingLyricsTextColor',
+    (s) => s.floatingLyricsTextColor,
+    (s, v) => s.copyWith(floatingLyricsTextColor: _iOf(v)),
+  ),
+  _ExtraField(
+    'floatingLyricsUnplayedColor',
+    (s) => s.floatingLyricsUnplayedColor,
+    (s, v) => s.copyWith(floatingLyricsUnplayedColor: _iOf(v)),
+  ),
+  _ExtraField(
+    'lyricsPlayedColor',
+    (s) => s.lyricsPlayedColor,
+    (s, v) => s.copyWith(lyricsPlayedColor: _iOf(v)),
+  ),
+  _ExtraField(
+    'lyricsUnplayedColor',
+    (s) => s.lyricsUnplayedColor,
+    (s, v) => s.copyWith(lyricsUnplayedColor: _iOf(v)),
+  ),
+  _ExtraField(
+    'floatingLyricsOpacity',
+    (s) => s.floatingLyricsOpacity,
+    (s, v) => s.copyWith(floatingLyricsOpacity: _iOf(v)),
+  ),
+  _ExtraField(
+    'floatingLyricsFontScale',
+    (s) => s.floatingLyricsFontScale,
+    (s, v) => s.copyWith(floatingLyricsFontScale: _iOf(v)),
+  ),
+  _ExtraField(
+    'floatingLyricsSecondaryScale',
+    (s) => s.floatingLyricsSecondaryScale,
+    (s, v) => s.copyWith(floatingLyricsSecondaryScale: _iOf(v)),
+  ),
+  _ExtraField(
+    'floatingLyricsShowTranslation',
+    (s) => s.floatingLyricsShowTranslation,
+    (s, v) => s.copyWith(floatingLyricsShowTranslation: _bOf(v)),
+  ),
+  _ExtraField(
+    'floatingLyricsShowNextLine',
+    (s) => s.floatingLyricsShowNextLine,
+    (s, v) => s.copyWith(floatingLyricsShowNextLine: _bOf(v)),
+  ),
+  _ExtraField(
+    'floatingLyricsShowRomanization',
+    (s) => s.floatingLyricsShowRomanization,
+    (s, v) => s.copyWith(floatingLyricsShowRomanization: _bOf(v)),
+  ),
+  _ExtraField(
+    'floatingLyricsShowBackground',
+    (s) => s.floatingLyricsShowBackground,
+    (s, v) => s.copyWith(floatingLyricsShowBackground: _bOf(v)),
+  ),
+  _ExtraField(
+    'floatingLyricsHideWhenPaused',
+    (s) => s.floatingLyricsHideWhenPaused,
+    (s, v) => s.copyWith(floatingLyricsHideWhenPaused: _bOf(v)),
+  ),
+  _ExtraField(
+    'floatingLyricsHideInLandscape',
+    (s) => s.floatingLyricsHideInLandscape,
+    (s, v) => s.copyWith(floatingLyricsHideInLandscape: _bOf(v)),
+  ),
+  _ExtraField(
+    'floatingLyricsWidthPercent',
+    (s) => s.floatingLyricsWidthPercent,
+    (s, v) => s.copyWith(floatingLyricsWidthPercent: _iOf(v)),
+  ),
+  _ExtraField(
+    'floatingLyricsUseLyricFont',
+    (s) => s.floatingLyricsUseLyricFont,
+    (s, v) => s.copyWith(floatingLyricsUseLyricFont: _bOf(v)),
+  ),
+  _ExtraField(
+    'statusBarLyricsEnabled',
+    (s) => s.statusBarLyricsEnabled,
+    (s, v) => s.copyWith(statusBarLyricsEnabled: _bOf(v)),
+  ),
   // --- 蓝牙 / 播放行为 ---
-  _ExtraField('bluetoothLyricsEnabled', (s) => s.bluetoothLyricsEnabled,
-      (s, v) => s.copyWith(bluetoothLyricsEnabled: _bOf(v))),
-  _ExtraField('bluetoothLyricsAutoEnabled', (s) => s.bluetoothLyricsAutoEnabled,
-      (s, v) => s.copyWith(bluetoothLyricsAutoEnabled: _bOf(v))),
-  _ExtraField('bluetoothAutoResumeEnabled', (s) => s.bluetoothAutoResumeEnabled,
-      (s, v) => s.copyWith(bluetoothAutoResumeEnabled: _bOf(v))),
-  _ExtraField('autoPlayOnLaunch', (s) => s.autoPlayOnLaunch,
-      (s, v) => s.copyWith(autoPlayOnLaunch: _bOf(v))),
-  _ExtraField('simultaneousPlaybackEnabled', (s) => s.simultaneousPlaybackEnabled,
-      (s, v) => s.copyWith(simultaneousPlaybackEnabled: _bOf(v))),
+  _ExtraField(
+    'bluetoothLyricsEnabled',
+    (s) => s.bluetoothLyricsEnabled,
+    (s, v) => s.copyWith(bluetoothLyricsEnabled: _bOf(v)),
+  ),
+  _ExtraField(
+    'bluetoothLyricsAutoEnabled',
+    (s) => s.bluetoothLyricsAutoEnabled,
+    (s, v) => s.copyWith(bluetoothLyricsAutoEnabled: _bOf(v)),
+  ),
+  _ExtraField(
+    'bluetoothAutoResumeEnabled',
+    (s) => s.bluetoothAutoResumeEnabled,
+    (s, v) => s.copyWith(bluetoothAutoResumeEnabled: _bOf(v)),
+  ),
+  _ExtraField(
+    'autoPlayOnLaunch',
+    (s) => s.autoPlayOnLaunch,
+    (s, v) => s.copyWith(autoPlayOnLaunch: _bOf(v)),
+  ),
+  _ExtraField(
+    'simultaneousPlaybackEnabled',
+    (s) => s.simultaneousPlaybackEnabled,
+    (s, v) => s.copyWith(simultaneousPlaybackEnabled: _bOf(v)),
+  ),
   // --- 播放引擎（除 audio 分节已含字段外） ---
-  _ExtraField('usbExclusiveOutput', (s) => s.usbExclusiveOutput,
-      (s, v) => s.copyWith(usbExclusiveOutput: _bOf(v))),
-  _ExtraField('dspEngineEnabled', (s) => s.dspEngineEnabled,
-      (s, v) => s.copyWith(dspEngineEnabled: _bOf(v))),
-  _ExtraField('bitPerfectOutput', (s) => s.bitPerfectOutput,
-      (s, v) => s.copyWith(bitPerfectOutput: _bOf(v))),
-  _ExtraField('dsdNativePassthrough', (s) => s.dsdNativePassthrough,
-      (s, v) => s.copyWith(dsdNativePassthrough: _bOf(v))),
-  _ExtraField('honorHiResEnabled', (s) => s.honorHiResEnabled,
-      (s, v) => s.copyWith(honorHiResEnabled: _bOf(v))),
-  _ExtraField('volumeBalanceEnabled', (s) => s.volumeBalanceEnabled,
-      (s, v) => s.copyWith(volumeBalanceEnabled: _bOf(v))),
-  _ExtraField('volumeBalanceGainOffsetDb', (s) => s.volumeBalanceGainOffsetDb,
-      (s, v) => s.copyWith(volumeBalanceGainOffsetDb: _dOf(v))),
-  _ExtraField('volumeBalancePreventClipping', (s) => s.volumeBalancePreventClipping,
-      (s, v) => s.copyWith(volumeBalancePreventClipping: _bOf(v))),
+  _ExtraField(
+    'usbExclusiveOutput',
+    (s) => s.usbExclusiveOutput,
+    (s, v) => s.copyWith(usbExclusiveOutput: _bOf(v)),
+  ),
+  _ExtraField(
+    'dspEngineEnabled',
+    (s) => s.dspEngineEnabled,
+    (s, v) => s.copyWith(dspEngineEnabled: _bOf(v)),
+  ),
+  _ExtraField(
+    'bitPerfectOutput',
+    (s) => s.bitPerfectOutput,
+    (s, v) => s.copyWith(bitPerfectOutput: _bOf(v)),
+  ),
+  _ExtraField(
+    'dsdNativePassthrough',
+    (s) => s.dsdNativePassthrough,
+    (s, v) => s.copyWith(dsdNativePassthrough: _bOf(v)),
+  ),
+  _ExtraField(
+    'honorHiResEnabled',
+    (s) => s.honorHiResEnabled,
+    (s, v) => s.copyWith(honorHiResEnabled: _bOf(v)),
+  ),
+  _ExtraField(
+    'volumeBalanceEnabled',
+    (s) => s.volumeBalanceEnabled,
+    (s, v) => s.copyWith(volumeBalanceEnabled: _bOf(v)),
+  ),
+  _ExtraField(
+    'volumeBalanceGainOffsetDb',
+    (s) => s.volumeBalanceGainOffsetDb,
+    (s, v) => s.copyWith(volumeBalanceGainOffsetDb: _dOf(v)),
+  ),
+  _ExtraField(
+    'volumeBalancePreventClipping',
+    (s) => s.volumeBalancePreventClipping,
+    (s, v) => s.copyWith(volumeBalancePreventClipping: _bOf(v)),
+  ),
   // --- 在线播放 ---
-  _ExtraField('onlineFailureBehavior', (s) => s.onlineFailureBehavior,
-      (s, v) => s.copyWith(onlineFailureBehavior: _sOf(v))),
-  _ExtraField('onlineQualityFallbackBehavior', (s) => s.onlineQualityFallbackBehavior,
-      (s, v) => s.copyWith(onlineQualityFallbackBehavior: _sOf(v))),
-  _ExtraField('preferredOnlineSource', (s) => s.preferredOnlineSource,
-      (s, v) => s.copyWith(preferredOnlineSource: _sOf(v))),
-  _ExtraField('showRealSourceName', (s) => s.showRealSourceName,
-      (s, v) => s.copyWith(showRealSourceName: _bOf(v))),
+  _ExtraField(
+    'onlineFailureBehavior',
+    (s) => s.onlineFailureBehavior,
+    (s, v) => s.copyWith(onlineFailureBehavior: _sOf(v)),
+  ),
+  _ExtraField(
+    'onlineQualityFallbackBehavior',
+    (s) => s.onlineQualityFallbackBehavior,
+    (s, v) => s.copyWith(onlineQualityFallbackBehavior: _sOf(v)),
+  ),
+  _ExtraField(
+    'preferredOnlineSource',
+    (s) => s.preferredOnlineSource,
+    (s, v) => s.copyWith(preferredOnlineSource: _sOf(v)),
+  ),
+  _ExtraField(
+    'showRealSourceName',
+    (s) => s.showRealSourceName,
+    (s, v) => s.copyWith(showRealSourceName: _bOf(v)),
+  ),
   // --- 下载 ---
-  _ExtraField('downloadConcurrency', (s) => s.downloadConcurrency,
-      (s, v) => s.copyWith(downloadConcurrency: _iOf(v))),
-  _ExtraField('overwriteExisting', (s) => s.overwriteExisting,
-      (s, v) => s.copyWith(overwriteExisting: _bOf(v))),
-  _ExtraField('downloadFileNameStyle', (s) => s.downloadFileNameStyle,
-      (s, v) => s.copyWith(downloadFileNameStyle: _sOf(v))),
-  _ExtraField('embedDownloadMetadata', (s) => s.embedDownloadMetadata,
-      (s, v) => s.copyWith(embedDownloadMetadata: _bOf(v))),
-  _ExtraField('embedDownloadLyrics', (s) => s.embedDownloadLyrics,
-      (s, v) => s.copyWith(embedDownloadLyrics: _bOf(v))),
-  _ExtraField('embedDownloadCover', (s) => s.embedDownloadCover,
-      (s, v) => s.copyWith(embedDownloadCover: _bOf(v))),
-  _ExtraField('downloadBehavior', (s) => s.downloadBehavior,
-      (s, v) => s.copyWith(downloadBehavior: _sOf(v))),
-  _ExtraField('downloadQualityFallbackBehavior', (s) => s.downloadQualityFallbackBehavior,
-      (s, v) => s.copyWith(downloadQualityFallbackBehavior: _sOf(v))),
-  _ExtraField('onlineDefaultMvQuality', (s) => s.onlineDefaultMvQuality,
-      (s, v) => s.copyWith(onlineDefaultMvQuality: _sOf(v))),
-  _ExtraField('onlineMvQualityFallbackBehavior', (s) => s.onlineMvQualityFallbackBehavior,
-      (s, v) => s.copyWith(onlineMvQualityFallbackBehavior: _sOf(v))),
-  _ExtraField('downloadMvQuality', (s) => s.downloadMvQuality,
-      (s, v) => s.copyWith(downloadMvQuality: _sOf(v))),
-  _ExtraField('downloadMvQualityFallbackBehavior', (s) => s.downloadMvQualityFallbackBehavior,
-      (s, v) => s.copyWith(downloadMvQualityFallbackBehavior: _sOf(v))),
-  _ExtraField('keepSourceFilename', (s) => s.keepSourceFilename,
-      (s, v) => s.copyWith(keepSourceFilename: _bOf(v))),
-  _ExtraField('downloadLyricsFormat', (s) => s.downloadLyricsFormat,
-      (s, v) => s.copyWith(downloadLyricsFormat: _sOf(v))),
-  _ExtraField('downloadLyricsStyle', (s) => s.downloadLyricsStyle,
-      (s, v) => s.copyWith(downloadLyricsStyle: _sOf(v))),
+  _ExtraField(
+    'downloadConcurrency',
+    (s) => s.downloadConcurrency,
+    (s, v) => s.copyWith(downloadConcurrency: _iOf(v)),
+  ),
+  _ExtraField(
+    'overwriteExisting',
+    (s) => s.overwriteExisting,
+    (s, v) => s.copyWith(overwriteExisting: _bOf(v)),
+  ),
+  _ExtraField(
+    'downloadFileNameStyle',
+    (s) => s.downloadFileNameStyle,
+    (s, v) => s.copyWith(downloadFileNameStyle: _sOf(v)),
+  ),
+  _ExtraField(
+    'embedDownloadMetadata',
+    (s) => s.embedDownloadMetadata,
+    (s, v) => s.copyWith(embedDownloadMetadata: _bOf(v)),
+  ),
+  _ExtraField(
+    'embedDownloadLyrics',
+    (s) => s.embedDownloadLyrics,
+    (s, v) => s.copyWith(embedDownloadLyrics: _bOf(v)),
+  ),
+  _ExtraField(
+    'embedDownloadCover',
+    (s) => s.embedDownloadCover,
+    (s, v) => s.copyWith(embedDownloadCover: _bOf(v)),
+  ),
+  _ExtraField(
+    'downloadBehavior',
+    (s) => s.downloadBehavior,
+    (s, v) => s.copyWith(downloadBehavior: _sOf(v)),
+  ),
+  _ExtraField(
+    'downloadQualityFallbackBehavior',
+    (s) => s.downloadQualityFallbackBehavior,
+    (s, v) => s.copyWith(downloadQualityFallbackBehavior: _sOf(v)),
+  ),
+  _ExtraField(
+    'onlineDefaultMvQuality',
+    (s) => s.onlineDefaultMvQuality,
+    (s, v) => s.copyWith(onlineDefaultMvQuality: _sOf(v)),
+  ),
+  _ExtraField(
+    'onlineMvQualityFallbackBehavior',
+    (s) => s.onlineMvQualityFallbackBehavior,
+    (s, v) => s.copyWith(onlineMvQualityFallbackBehavior: _sOf(v)),
+  ),
+  _ExtraField(
+    'downloadMvQuality',
+    (s) => s.downloadMvQuality,
+    (s, v) => s.copyWith(downloadMvQuality: _sOf(v)),
+  ),
+  _ExtraField(
+    'downloadMvQualityFallbackBehavior',
+    (s) => s.downloadMvQualityFallbackBehavior,
+    (s, v) => s.copyWith(downloadMvQualityFallbackBehavior: _sOf(v)),
+  ),
+  _ExtraField(
+    'keepSourceFilename',
+    (s) => s.keepSourceFilename,
+    (s, v) => s.copyWith(keepSourceFilename: _bOf(v)),
+  ),
+  _ExtraField(
+    'downloadLyricsFormat',
+    (s) => s.downloadLyricsFormat,
+    (s, v) => s.copyWith(downloadLyricsFormat: _sOf(v)),
+  ),
+  _ExtraField(
+    'downloadLyricsStyle',
+    (s) => s.downloadLyricsStyle,
+    (s, v) => s.copyWith(downloadLyricsStyle: _sOf(v)),
+  ),
   // --- 缓存 / 分享 / 投放 ---
-  _ExtraField('shareLinkValidityMinutes', (s) => s.shareLinkValidityMinutes,
-      (s, v) => s.copyWith(shareLinkValidityMinutes: _iOf(v))),
-  _ExtraField('dlnaRendererEnabled', (s) => s.dlnaRendererEnabled,
-      (s, v) => s.copyWith(dlnaRendererEnabled: _bOf(v))),
-  _ExtraField('dlnaRendererName', (s) => s.dlnaRendererName,
-      (s, v) => s.copyWith(dlnaRendererName: _sOf(v))),
+  _ExtraField(
+    'shareLinkValidityMinutes',
+    (s) => s.shareLinkValidityMinutes,
+    (s, v) => s.copyWith(shareLinkValidityMinutes: _iOf(v)),
+  ),
+  _ExtraField(
+    'dlnaRendererEnabled',
+    (s) => s.dlnaRendererEnabled,
+    (s, v) => s.copyWith(dlnaRendererEnabled: _bOf(v)),
+  ),
+  _ExtraField(
+    'dlnaRendererName',
+    (s) => s.dlnaRendererName,
+    (s, v) => s.copyWith(dlnaRendererName: _sOf(v)),
+  ),
   // --- 手表联动 ---
-  _ExtraField('watchLinkageEnabled', (s) => s.watchLinkageEnabled,
-      (s, v) => s.copyWith(watchLinkageEnabled: _bOf(v))),
-  _ExtraField('watchLinkTransferMode', (s) => s.watchLinkTransferMode,
-      (s, v) => s.copyWith(watchLinkTransferMode: _sOf(v))),
-  _ExtraField('watchLinkAutoTransfer', (s) => s.watchLinkAutoTransfer,
-      (s, v) => s.copyWith(watchLinkAutoTransfer: _bOf(v))),
-  _ExtraField('watchLinkAskDate', (s) => s.watchLinkAskDate,
-      (s, v) => s.copyWith(watchLinkAskDate: _sOf(v))),
-  _ExtraField('watchLinkCloudEnabled', (s) => s.watchLinkCloudEnabled,
-      (s, v) => s.copyWith(watchLinkCloudEnabled: _bOf(v))),
+  _ExtraField(
+    'watchLinkageEnabled',
+    (s) => s.watchLinkageEnabled,
+    (s, v) => s.copyWith(watchLinkageEnabled: _bOf(v)),
+  ),
+  _ExtraField(
+    'watchLinkTransferMode',
+    (s) => s.watchLinkTransferMode,
+    (s, v) => s.copyWith(watchLinkTransferMode: _sOf(v)),
+  ),
+  _ExtraField(
+    'watchLinkAutoTransfer',
+    (s) => s.watchLinkAutoTransfer,
+    (s, v) => s.copyWith(watchLinkAutoTransfer: _bOf(v)),
+  ),
+  _ExtraField(
+    'watchLinkAskDate',
+    (s) => s.watchLinkAskDate,
+    (s, v) => s.copyWith(watchLinkAskDate: _sOf(v)),
+  ),
+  _ExtraField(
+    'watchLinkCloudEnabled',
+    (s) => s.watchLinkCloudEnabled,
+    (s, v) => s.copyWith(watchLinkCloudEnabled: _bOf(v)),
+  ),
 ];
 
 /// mobileExtras 分节载荷（枚举按 .name 序列化）
 Map<String, dynamic> mobileExtrasToSyncMap(AppSettings s) => {
-      for (final f in _mobileExtrasCodec) f.key: f.get(s),
-    };
+  for (final f in _mobileExtrasCodec) f.key: f.get(s),
+};
 
 Map<String, Object?> normalizeCloudSettingsMap(Map<String, dynamic> cloud) {
   Object? pick(String flatKey, [String? nestedPath]) {
@@ -1446,15 +1797,23 @@ Map<String, Object?> normalizeCloudSettingsMap(Map<String, dynamic> cloud) {
     'themeMode': themeModeOf(pick('themeMode', 'theme.mode')),
     'accentColor': accentColorOf(pick('accentColor', 'theme.accentColor')),
     'showQualityBadges': boolOf(pick('showQualityBadges')),
-    'enableWordEffect': boolOf(pick('enableWordEffect', 'lyrics.enableWordEffect')),
+    'enableWordEffect': boolOf(
+      pick('enableWordEffect', 'lyrics.enableWordEffect'),
+    ),
     'downloadQuality': strOf(pick('downloadQuality', 'download.quality')),
     'downloadLyrics': boolOf(pick('downloadLyrics')),
     'organizeRule': strOf(pick('organizeRule')),
-    'crossfadeEnabled': boolOf(pick('crossfadeEnabled', 'audio.crossfadeEnabled')),
-    'crossfadeSeconds': (pick('crossfadeSeconds', 'audio.crossfadeSeconds') as num?)?.toInt(),
-    'skipSilenceEnabled': boolOf(pick('skipSilenceEnabled', 'audio.skipSilenceEnabled')),
+    'crossfadeEnabled': boolOf(
+      pick('crossfadeEnabled', 'audio.crossfadeEnabled'),
+    ),
+    'crossfadeSeconds':
+        (pick('crossfadeSeconds', 'audio.crossfadeSeconds') as num?)?.toInt(),
+    'skipSilenceEnabled': boolOf(
+      pick('skipSilenceEnabled', 'audio.skipSilenceEnabled'),
+    ),
     'skipSilenceThresholdDb':
-        (pick('skipSilenceThresholdDb', 'audio.skipSilenceThresholdDb') as num?)?.toDouble(),
+        (pick('skipSilenceThresholdDb', 'audio.skipSilenceThresholdDb') as num?)
+            ?.toDouble(),
     'skipSilenceKeepMs':
         (pick('skipSilenceKeepMs', 'audio.skipSilenceKeepMs') as num?)?.toInt(),
     'sharePlaybackFailureBehavior': strOf(pick('sharePlaybackFailureBehavior')),
@@ -1485,19 +1844,23 @@ AppSettings applySyncedSettings(AppSettings local, Map<String, dynamic> cloud) {
         ? base.themeMode
         : ThemeModePreference.values[themeIdx.clamp(0, maxIdx)],
     accentColor: (m['accentColor'] as int?) ?? base.accentColor,
-    showQualityBadges: (m['showQualityBadges'] as bool?) ?? base.showQualityBadges,
+    showQualityBadges:
+        (m['showQualityBadges'] as bool?) ?? base.showQualityBadges,
     enableWordEffect: (m['enableWordEffect'] as bool?) ?? base.enableWordEffect,
     downloadQuality: (m['downloadQuality'] as String?) ?? base.downloadQuality,
     downloadLyrics: (m['downloadLyrics'] as bool?) ?? base.downloadLyrics,
     organizeRule: (m['organizeRule'] as String?) ?? base.organizeRule,
     crossfadeEnabled: (m['crossfadeEnabled'] as bool?) ?? base.crossfadeEnabled,
     crossfadeSeconds: (m['crossfadeSeconds'] as int?) ?? base.crossfadeSeconds,
-    skipSilenceEnabled: (m['skipSilenceEnabled'] as bool?) ?? base.skipSilenceEnabled,
+    skipSilenceEnabled:
+        (m['skipSilenceEnabled'] as bool?) ?? base.skipSilenceEnabled,
     skipSilenceThresholdDb:
         (m['skipSilenceThresholdDb'] as double?) ?? base.skipSilenceThresholdDb,
-    skipSilenceKeepMs: (m['skipSilenceKeepMs'] as int?) ?? base.skipSilenceKeepMs,
+    skipSilenceKeepMs:
+        (m['skipSilenceKeepMs'] as int?) ?? base.skipSilenceKeepMs,
     sharePlaybackFailureBehavior:
-        (m['sharePlaybackFailureBehavior'] as String?) ?? base.sharePlaybackFailureBehavior,
+        (m['sharePlaybackFailureBehavior'] as String?) ??
+        base.sharePlaybackFailureBehavior,
   );
 }
 
@@ -1570,10 +1933,7 @@ Timer? _sectionMarkFlushTimer;
 /// 记录分节本地变更（同一批 keys 共用同一时间戳）；keys 为空时不动账本。
 /// 公共字段（canonical 键）路由到公共层账本，其余写平台层账本。
 /// 实际落账由 [flushPendingSectionMarks] 合并执行（250ms 尾随防抖）。
-void markSettingsSectionsChanged(
-  Iterable<String> keys, {
-  int? at,
-}) {
+void markSettingsSectionsChanged(Iterable<String> keys, {int? at}) {
   final ts = at ?? DateTime.now().millisecondsSinceEpoch;
   var scheduled = false;
   for (final k in keys) {

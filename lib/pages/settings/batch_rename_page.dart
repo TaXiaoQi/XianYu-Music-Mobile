@@ -103,21 +103,21 @@ class _BatchRenamePageState extends ConsumerState<BatchRenamePage> {
     final ok = await showPredictiveDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title:   Text(tr('确认重命名')),
+        title: Text(tr('确认重命名')),
         content: Text(tr('将重命名 {n} 个文件，此操作不可撤销。', {'n': valid.length})),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child:   Text(tr('取消')),
+            child: Text(tr('取消')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child:   Text(tr('重命名')),
+            child: Text(tr('重命名')),
           ),
         ],
       ),
     );
-    if (ok != true) return;
+    if (ok != true || !mounted) return;
 
     setState(() {
       _applying = true;
@@ -125,10 +125,12 @@ class _BatchRenamePageState extends ConsumerState<BatchRenamePage> {
     });
     try {
       final ops = valid
-          .map((p) => {
-                'original_path': p['original_path'],
-                'new_name': p['new_name'],
-              })
+          .map(
+            (p) => {
+              'original_path': p['original_path'],
+              'new_name': p['new_name'],
+            },
+          )
           .toList();
       final count = await applyRename(operationsJson: jsonEncode(ops));
       final dbPath = await ref.read(dbPathProvider.future);
@@ -169,179 +171,213 @@ class _BatchRenamePageState extends ConsumerState<BatchRenamePage> {
                   : GlassTopBar.height(context),
             ),
             child: RepaintBoundary(
-        child: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Text(tr('目标文件夹'),
-              style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: scheme.onSurfaceVariant)),
-          const SizedBox(height: 8),
-          if (folders.isEmpty)
-            Text(tr('本地还没有文件夹，请先在「本地 → 文件夹」页添加扫描目录'),
-                style: TextStyle(fontSize: 12, color: scheme.outline))
-          else
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final f in folders)
-                  ChoiceChip(
-                    label: Text(_folderName(f),
-                        style: const TextStyle(fontSize: 12)),
-                    selected: _folder == f,
-                    onSelected: (_) => setState(() {
-                      _folder = f;
+              child: ListView(
+                padding: const EdgeInsets.all(16),
+                children: [
+                  Text(
+                    tr('目标文件夹'),
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  if (folders.isEmpty)
+                    Text(
+                      tr('本地还没有文件夹，请先在「本地 → 文件夹」页添加扫描目录'),
+                      style: TextStyle(fontSize: 12, color: scheme.outline),
+                    )
+                  else
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final f in folders)
+                          ChoiceChip(
+                            label: Text(
+                              _folderName(f),
+                              style: const TextStyle(fontSize: 12),
+                            ),
+                            selected: _folder == f,
+                            onSelected: (_) => setState(() {
+                              _folder = f;
+                              _hasScanned = false;
+                              _previews = [];
+                            }),
+                          ),
+                      ],
+                    ),
+                  const SizedBox(height: 16),
+
+                  Text(
+                    tr('命名模板'),
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: _templateCtrl,
+                    enabled: !_applying,
+                    decoration: const InputDecoration(
+                      border: OutlineInputBorder(),
+                      isDense: true,
+                      hintText: '{title} - {artist}',
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final (label, value) in _presets)
+                        ActionChip(
+                          label: Text(
+                            label,
+                            style: const TextStyle(fontSize: 12),
+                          ),
+                          onPressed: () {
+                            _templateCtrl.text = value;
+                            setState(() => _hasScanned = false);
+                          },
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final (code, name) in _variables)
+                        ActionChip(
+                          label: Text(
+                            '$name $code',
+                            style: const TextStyle(fontSize: 11),
+                          ),
+                          onPressed: () {
+                            _templateCtrl.text += code;
+                            setState(() => _hasScanned = false);
+                          },
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    title: Text(tr('移除轨道号前缀'), style: TextStyle(fontSize: 13)),
+                    value: _removeTrackPrefix,
+                    onChanged: (v) => setState(() {
+                      _removeTrackPrefix = v;
                       _hasScanned = false;
-                      _previews = [];
                     }),
                   ),
-              ],
-            ),
-          const SizedBox(height: 16),
-
-          Text(tr('命名模板'),
-              style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: scheme.onSurfaceVariant)),
-          const SizedBox(height: 8),
-          TextField(
-            controller: _templateCtrl,
-            enabled: !_applying,
-            decoration: const InputDecoration(
-              border: OutlineInputBorder(),
-              isDense: true,
-              hintText: '{title} - {artist}',
-            ),
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final (label, value) in _presets)
-                ActionChip(
-                  label: Text(label, style: const TextStyle(fontSize: 12)),
-                  onPressed: () {
-                    _templateCtrl.text = value;
-                    setState(() => _hasScanned = false);
-                  },
-                ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final (code, name) in _variables)
-                ActionChip(
-                  label: Text('$name $code',
-                      style: const TextStyle(fontSize: 11)),
-                  onPressed: () {
-                    _templateCtrl.text += code;
-                    setState(() => _hasScanned = false);
-                  },
-                ),
-            ],
-          ),
-          const SizedBox(height: 12),
-
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            dense: true,
-            title:   Text(tr('移除轨道号前缀'), style: TextStyle(fontSize: 13)),
-            value: _removeTrackPrefix,
-            onChanged: (v) => setState(() {
-              _removeTrackPrefix = v;
-              _hasScanned = false;
-            }),
-          ),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            dense: true,
-            title:   Text(tr('移除来源前缀'), style: TextStyle(fontSize: 13)),
-            value: _removeSourcePrefix,
-            onChanged: (v) => setState(() {
-              _removeSourcePrefix = v;
-              _hasScanned = false;
-            }),
-          ),
-          const SizedBox(height: 8),
-
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: _scanning || _applying ? null : _scan,
-                  icon: _scanning
-                      ? const SizedBox(
-                          width: 14,
-                          height: 14,
-                          child: CircularProgressIndicator(strokeWidth: 2))
-                      : const Icon(Icons.search, size: 18),
-                  label: Text(_scanning ? tr('扫描中…') : tr('扫描预览')),
-                ),
-              ),
-              if (_validItems.isNotEmpty && _hasScanned) ...[
-                const SizedBox(width: 10),
-                Expanded(
-                  child: FilledButton.icon(
-                    onPressed: _applying ? null : _apply,
-                    icon: _applying
-                        ? const SizedBox(
-                            width: 14,
-                            height: 14,
-                            child:
-                                CircularProgressIndicator(strokeWidth: 2))
-                        : const Icon(Icons.drive_file_rename_outline,
-                            size: 18),
-                    label: Text(_applying
-                        ? tr('重命名中…')
-                        : tr('应用 ({n})', {'n': _validItems.length})),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    title: Text(tr('移除来源前缀'), style: TextStyle(fontSize: 13)),
+                    value: _removeSourcePrefix,
+                    onChanged: (v) => setState(() {
+                      _removeSourcePrefix = v;
+                      _hasScanned = false;
+                    }),
                   ),
-                ),
-              ],
-            ],
+                  const SizedBox(height: 8),
+
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: _scanning || _applying ? null : _scan,
+                          icon: _scanning
+                              ? const SizedBox(
+                                  width: 14,
+                                  height: 14,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const Icon(Icons.search, size: 18),
+                          label: Text(_scanning ? tr('扫描中…') : tr('扫描预览')),
+                        ),
+                      ),
+                      if (_validItems.isNotEmpty && _hasScanned) ...[
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: FilledButton.icon(
+                            onPressed: _applying ? null : _apply,
+                            icon: _applying
+                                ? const SizedBox(
+                                    width: 14,
+                                    height: 14,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : const Icon(
+                                    Icons.drive_file_rename_outline,
+                                    size: 18,
+                                  ),
+                            label: Text(
+                              _applying
+                                  ? tr('重命名中…')
+                                  : tr('应用 ({n})', {'n': _validItems.length}),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+
+                  if (_error != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 10),
+                      child: Text(
+                        _error!,
+                        style: TextStyle(color: scheme.error, fontSize: 12),
+                      ),
+                    ),
+
+                  if (_hasScanned) ...[
+                    const SizedBox(height: 16),
+                    Text(
+                      tr('预览（{valid} 个可重命名，', {'valid': _validItems.length}) +
+                          tr('{skip} 个跳过）', {
+                            'skip': _previews.length - _validItems.length,
+                          }),
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    if (_previews.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 20),
+                        child: Center(
+                          child: Text(
+                            tr('没有需要重命名的文件'),
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: scheme.outline,
+                            ),
+                          ),
+                        ),
+                      )
+                    else
+                      for (final p in _previews.take(200))
+                        _previewTile(p, scheme),
+                  ],
+                ],
+              ),
+            ),
           ),
-
-          if (_error != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 10),
-              child: Text(_error!,
-                  style: TextStyle(color: scheme.error, fontSize: 12)),
-            ),
-
-          if (_hasScanned) ...[
-            const SizedBox(height: 16),
-            Text(
-              tr('预览（{valid} 个可重命名，', {'valid': _validItems.length}) + tr('{skip} 个跳过）', {'skip': _previews.length - _validItems.length}),
-              style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: scheme.onSurfaceVariant),
-            ),
-            const SizedBox(height: 8),
-            if (_previews.isEmpty)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 20),
-                child: Center(
-                  child: Text(tr('没有需要重命名的文件'),
-                      style:
-                          TextStyle(fontSize: 13, color: scheme.outline)),
-                ),
-              )
-            else
-              for (final p in _previews.take(200))
-                _previewTile(p, scheme),
-          ],
-        ],
-        ),
-        ),
-        ),
-        // 面板嵌入模式不画自身顶栏（标题由宿主统一带承载）
+          // 面板嵌入模式不画自身顶栏（标题由宿主统一带承载）
           if (!widget.embedded)
             Positioned(
               top: 0,
@@ -352,7 +388,7 @@ class _BatchRenamePageState extends ConsumerState<BatchRenamePage> {
                 title: Text(tr('批量重命名')),
               ),
             ),
-      ],
+        ],
       ),
     );
   }
@@ -382,9 +418,10 @@ class _BatchRenamePageState extends ConsumerState<BatchRenamePage> {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                      fontSize: 12.5,
-                      decoration: ok ? TextDecoration.lineThrough : null,
-                      color: scheme.onSurfaceVariant),
+                    fontSize: 12.5,
+                    decoration: ok ? TextDecoration.lineThrough : null,
+                    color: scheme.onSurfaceVariant,
+                  ),
                 ),
                 if (ok)
                   Text(
@@ -392,12 +429,15 @@ class _BatchRenamePageState extends ConsumerState<BatchRenamePage> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                        fontSize: 12.5, fontWeight: FontWeight.w600),
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 if (error != null)
-                  Text(error,
-                      style:
-                          TextStyle(fontSize: 11, color: scheme.error)),
+                  Text(
+                    error,
+                    style: TextStyle(fontSize: 11, color: scheme.error),
+                  ),
               ],
             ),
           ),

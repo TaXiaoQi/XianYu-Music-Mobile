@@ -15,7 +15,11 @@ class _CloudImportTabState extends ConsumerState<_CloudImportTab> {
   static const String _autoKey = '__auto__';
 
   // 下拉菜单条目：圆角卡片风，选中项主色 14% 底 + 主色文字
-  DropdownMenuItem<String> _sourceMenuRow(String value, String label, String? selectedId) {
+  DropdownMenuItem<String> _sourceMenuRow(
+    String value,
+    String label,
+    String? selectedId,
+  ) {
     final scheme = Theme.of(context).colorScheme;
     final isSel = value == (selectedId ?? _autoKey);
     return DropdownMenuItem(
@@ -176,14 +180,19 @@ class _CloudImportTabState extends ConsumerState<_CloudImportTab> {
       // 仍无法锁定音源：链接/纯数字歌单 ID 在下方遍历音源精确导入
     }
     // LX 系音源无歌单搜索协议：关键词输入注定空结果，直接给明确提示
-    if (source != null &&
-        source.format == PluginFormat.lx &&
-        !(await PluginCatalogService.looksLikeSheetLinkOrId(keyword))) {
-      setState(() {
-        _error = tr('LX 音源不支持关键词搜索，请粘贴歌单分享链接或歌单 ID');
-      });
-      return;
+    if (source != null && source.format == PluginFormat.lx) {
+      final looksLikeSheet = await PluginCatalogService.looksLikeSheetLinkOrId(
+        keyword,
+      );
+      if (!mounted) return;
+      if (!looksLikeSheet) {
+        setState(() {
+          _error = tr('LX 音源不支持关键词搜索，请粘贴歌单分享链接或歌单 ID');
+        });
+        return;
+      }
     }
+    if (!mounted) return;
 
     setState(() {
       _searching = true;
@@ -232,11 +241,13 @@ class _CloudImportTabState extends ConsumerState<_CloudImportTab> {
       if (!mounted) return;
       if (sheets.isEmpty) {
         final single = await catalog.importMusicItem(source, keyword);
+        if (!mounted) return;
         if (single != null) {
           await _importSingleSong(source, single);
           return;
         }
       }
+      if (!mounted) return;
       // 链接/ID 精确命中的唯一结果同样只做预览：用户点击条目才开始导入
       setState(() {
         _sheets = sheets;
@@ -529,56 +540,56 @@ class _CloudImportTabState extends ConsumerState<_CloudImportTab> {
                     side: BorderSide.none,
                   ),
                   child: InkWell(
-                  borderRadius: BorderRadius.circular(16),
-                  onTap: _importing ? null : () => _importSheet(sheet),
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-                    child: Row(
-                      children: [
-                        OnlineCover(url: sheet.coverUrl, size: 48, radius: 8),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                sheet.title,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: 14.5,
-                                  fontWeight: FontWeight.w600,
+                    borderRadius: BorderRadius.circular(16),
+                    onTap: _importing ? null : () => _importSheet(sheet),
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+                      child: Row(
+                        children: [
+                          OnlineCover(url: sheet.coverUrl, size: 48, radius: 8),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  sheet.title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 14.5,
+                                    fontWeight: FontWeight.w600,
+                                  ),
                                 ),
-                              ),
-                              const SizedBox(height: 3),
-                              Text(
-                                sheet.subtitle,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: scheme.onSurfaceVariant,
+                                const SizedBox(height: 3),
+                                Text(
+                                  sheet.subtitle,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: scheme.onSurfaceVariant,
+                                  ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
-                        ),
-                        if (_importing)
-                          const SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        else
-                          Icon(
-                            Icons.download_for_offline_outlined,
-                            size: 22,
-                            color: scheme.primary,
-                          ),
-                      ],
+                          if (_importing)
+                            const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          else
+                            Icon(
+                              Icons.download_for_offline_outlined,
+                              size: 22,
+                              color: scheme.primary,
+                            ),
+                        ],
+                      ),
                     ),
                   ),
-                ),
                 ),
               ),
             ),
