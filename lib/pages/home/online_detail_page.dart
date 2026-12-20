@@ -17,7 +17,6 @@ import '../../src/plugin/plugin_models.dart';
 import '../../src/plugin/plugin_provider.dart';
 import '../../src/plugin/plugin_search.dart';
 import '../../src/plugin/sheet_cache.dart';
-import '../../src/rust/api.dart' as frb;
 import '../../src/widgets/glass_appbar.dart';
 import '../../src/widgets/drag_handle.dart';
 import '../../src/widgets/online_cover.dart';
@@ -30,6 +29,7 @@ import '../../src/widgets/song_list_view.dart';
 import '../../src/widgets/stagger_in.dart';
 import '../../src/widgets/app_toast.dart';
 import '../../src/i18n/i18n.dart';
+import '../../src/plugin/plugin_native_service.dart';
 
 enum OnlineDetailType { artist, album, playlist, toplist }
 
@@ -307,12 +307,14 @@ class _OnlineDetailPageState extends ConsumerState<OnlineDetailPage>
         final albumId = (raw['albumMid'] ?? raw['albumId'] ?? '').toString();
         if (albumId.isNotEmpty) {
           try {
-            final json = await frb.lxAlbumSongs(
-              source: lxKey,
-              albumId: albumId,
-              page: page,
-              limit: 60,
-            );
+            final json = await ref
+                .read(pluginNativeServiceProvider)
+                .lxAlbumSongs(
+                  source: lxKey,
+                  albumId: albumId,
+                  page: page,
+                  limit: 60,
+                );
             final list = jsonDecode(json);
             if (list is List) {
               results = list

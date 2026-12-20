@@ -10,7 +10,6 @@ import '../../src/core/app_colors.dart';
 import '../../src/core/application_logger.dart';
 import '../../src/responsive/landscape.dart';
 import '../../src/core/db_path.dart';
-import '../../src/rust/api.dart' as rust;
 import '../../src/sync/sync_provider.dart';
 import '../../src/favorites/favorites_provider.dart';
 import '../../src/playlist/playlist_store.dart';
@@ -23,6 +22,7 @@ import '../../src/widgets/predictive_dialog_route.dart';
 import '../../src/widgets/user_avatar.dart';
 import '../../src/i18n/i18n.dart';
 import '../../src/navigation/shell.dart' show landscapeSettingsCategoryProvider;
+import '../../src/settings/settings_native_service.dart';
 
 /// 子页入口：横屏改挂设置右面板容器（/cloud、/account 已注册为嵌入
 /// 面板，导航栏管理同款），竖屏维持全屏路由推送
@@ -417,11 +417,15 @@ class _ServerConfigCardState extends ConsumerState<_ServerConfigCard> {
     final baseUrl = _baseUrlCtrl.text.trim();
     final secret = _secretCtrl.text.trim();
     try {
-      await rust.authSetBaseUrl(
-        dataDir: dir,
-        baseUrl: baseUrl.isEmpty ? defaultAuthBaseUrl : baseUrl,
-      );
-      await rust.authSetApiSecret(dataDir: dir, apiSecret: secret);
+      await ref
+          .read(settingsNativeServiceProvider)
+          .authSetBaseUrl(
+            dataDir: dir,
+            baseUrl: baseUrl.isEmpty ? defaultAuthBaseUrl : baseUrl,
+          );
+      await ref
+          .read(settingsNativeServiceProvider)
+          .authSetApiSecret(dataDir: dir, apiSecret: secret);
       if (!mounted) return;
       setState(() {
         _initialBaseUrl = baseUrl.isEmpty ? defaultAuthBaseUrl : baseUrl;
@@ -442,8 +446,12 @@ class _ServerConfigCardState extends ConsumerState<_ServerConfigCard> {
       _secretCtrl.text = '';
     });
     try {
-      await rust.authSetBaseUrl(dataDir: dir, baseUrl: defaultAuthBaseUrl);
-      await rust.authSetApiSecret(dataDir: dir, apiSecret: '');
+      await ref
+          .read(settingsNativeServiceProvider)
+          .authSetBaseUrl(dataDir: dir, baseUrl: defaultAuthBaseUrl);
+      await ref
+          .read(settingsNativeServiceProvider)
+          .authSetApiSecret(dataDir: dir, apiSecret: '');
       if (!mounted) return;
       setState(() {
         _initialBaseUrl = defaultAuthBaseUrl;

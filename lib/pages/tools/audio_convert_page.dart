@@ -10,9 +10,9 @@ import 'package:share_plus/share_plus.dart';
 import '../../src/core/app_colors.dart';
 import '../../src/core/application_logger.dart';
 import '../../src/i18n/i18n.dart';
-import '../../src/rust/api.dart' as frb;
 import '../../src/widgets/glass_appbar.dart';
 import '../../src/widgets/press_scale.dart';
+import '../../src/tools/toolbox_service.dart';
 
 class _Format {
   final String value;
@@ -74,15 +74,15 @@ class _AudioConvertPageState extends ConsumerState<AudioConvertPage> {
     (192000, '192000 Hz'),
   ];
 
-  _Format get _fmt =>
-      _formats.firstWhere((f) => f.value == _format, orElse: () => _formats.first);
+  _Format get _fmt => _formats.firstWhere(
+    (f) => f.value == _format,
+    orElse: () => _formats.first,
+  );
 
   Future<void> _pickFiles() async {
     if (_busy) return;
-    final files = await FilePicker.pickFiles(
-      type: FileType.audio,
-    );
-    if (files.isEmpty) return;
+    final files = await FilePicker.pickFiles(type: FileType.audio);
+    if (files.isEmpty || !mounted) return;
 
     final tmpDir = await getTemporaryDirectory();
     String? fallbackDir;
@@ -112,15 +112,15 @@ class _AudioConvertPageState extends ConsumerState<AudioConvertPage> {
         path = tmp.path;
         originalDir = fallbackDir;
       }
-      items.add(_Item(
-        name: f.name.isNotEmpty
-            ? f.name
-            : path.split(RegExp(r'[\\/]')).last,
-        input: path,
-        originalDir: originalDir,
-      ));
+      items.add(
+        _Item(
+          name: f.name.isNotEmpty ? f.name : path.split(RegExp(r'[\\/]')).last,
+          input: path,
+          originalDir: originalDir,
+        ),
+      );
     }
-    if (items.isEmpty) return;
+    if (items.isEmpty || !mounted) return;
     setState(() {
       _selected
         ..clear()
@@ -132,12 +132,17 @@ class _AudioConvertPageState extends ConsumerState<AudioConvertPage> {
   Future<void> _start() async {
     if (_busy || _selected.isEmpty) return;
     final outDir = await _pickOutDir();
-    if (outDir == null) return;
+    if (outDir == null || !mounted) return;
 
     setState(() {
       _results
         ..clear()
-        ..addAll(_selected.map((e) => _Item(name: e.name, input: e.input, originalDir: e.originalDir)));
+        ..addAll(
+          _selected.map(
+            (e) =>
+                _Item(name: e.name, input: e.input, originalDir: e.originalDir),
+          ),
+        );
       _busy = true;
     });
 
@@ -156,11 +161,13 @@ class _AudioConvertPageState extends ConsumerState<AudioConvertPage> {
 
       final sw = Stopwatch()..start();
       try {
-        final raw = await frb.convertAudioBatch(
-          inputPaths: [item.input],
-          outDir: outDir,
-          optionsJson: options,
-        );
+        final raw = await ref
+            .read(toolboxServiceProvider)
+            .convertAudioBatch(
+              inputPaths: [item.input],
+              outDir: outDir,
+              optionsJson: options,
+            );
         sw.stop();
         item.secs = sw.elapsedMilliseconds / 1000;
         final list = jsonDecode(raw) as List;
@@ -191,7 +198,9 @@ class _AudioConvertPageState extends ConsumerState<AudioConvertPage> {
       setState(() => _busy = false);
       final okCount = _results.where((r) => r.status == _Status.done).length;
       final failCount = _results.length - okCount;
-      if (okCount > 0) _showBatchDoneDialog(context, okCount, failCount, _results);
+      if (okCount > 0) {
+        _showBatchDoneDialog(context, okCount, failCount, _results);
+      }
     }
   }
 
@@ -212,7 +221,9 @@ class _AudioConvertPageState extends ConsumerState<AudioConvertPage> {
           PressableScale(
             pressScale: 0.92,
             child: TextButton(
-                onPressed: () => Navigator.pop(ctx), child: Text(tr('取消'))),
+              onPressed: () => Navigator.pop(ctx),
+              child: Text(tr('取消')),
+            ),
           ),
           PressableScale(
             pressScale: 0.92,
@@ -246,10 +257,12 @@ class _AudioConvertPageState extends ConsumerState<AudioConvertPage> {
   Future<void> _share(_Item item) async {
     final p = item.output;
     if (p == null || p.isEmpty || !File(p).existsSync()) return;
-    await SharePlus.instance.share(ShareParams(
-      files: [XFile(p)],
-      text: tr('已转换：{name}', {'name': item.name}),
-    ));
+    await SharePlus.instance.share(
+      ShareParams(
+        files: [XFile(p)],
+        text: tr('已转换：{name}', {'name': item.name}),
+      ),
+    );
   }
 
   @override
@@ -284,9 +297,10 @@ class _AudioConvertPageState extends ConsumerState<AudioConvertPage> {
                   Text(
                     tr('已选 {count} 个文件', {'count': _selected.length}),
                     style: TextStyle(
-                        fontSize: 12.5,
-                        color: scheme.onSurfaceVariant,
-                        fontWeight: FontWeight.w600),
+                      fontSize: 12.5,
+                      color: scheme.onSurfaceVariant,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                   const SizedBox(height: 8),
                   for (var i = 0; i < _selected.length; i++)
@@ -325,12 +339,17 @@ class _AudioConvertPageState extends ConsumerState<AudioConvertPage> {
                         ? const SizedBox(
                             width: 16,
                             height: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2))
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
                         : const Icon(Icons.play_arrow, size: 18),
-                    label: Text(_busy
-                        ? tr('转换中…')
-                        : tr('开始转换 → {fmt} ({count})',
-                            {'fmt': _fmt.label, 'count': _selected.length})),
+                    label: Text(
+                      _busy
+                          ? tr('转换中…')
+                          : tr('开始转换 → {fmt} ({count})', {
+                              'fmt': _fmt.label,
+                              'count': _selected.length,
+                            }),
+                    ),
                   ),
                 ),
               ),
@@ -367,9 +386,10 @@ class _AudioConvertPageState extends ConsumerState<AudioConvertPage> {
             child: Text(
               tr('选择音频文件批量转换格式。支持输出 MP3 / WAV / FLAC，可保留封面和内嵌歌词。'),
               style: TextStyle(
-                  fontSize: 12.5,
-                  color: scheme.onSurfaceVariant,
-                  height: 1.5),
+                fontSize: 12.5,
+                color: scheme.onSurfaceVariant,
+                height: 1.5,
+              ),
             ),
           ),
         ],
@@ -381,8 +401,10 @@ class _AudioConvertPageState extends ConsumerState<AudioConvertPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(tr('输出格式'),
-            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+        Text(
+          tr('输出格式'),
+          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+        ),
         const SizedBox(height: 10),
         Wrap(
           spacing: 8,
@@ -407,8 +429,10 @@ class _AudioConvertPageState extends ConsumerState<AudioConvertPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(tr('采样率'),
-            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+        Text(
+          tr('采样率'),
+          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+        ),
         const SizedBox(height: 8),
         Wrap(
           spacing: 6,
@@ -420,7 +444,9 @@ class _AudioConvertPageState extends ConsumerState<AudioConvertPage> {
               child: ChoiceChip(
                 label: Text(s.$2),
                 selected: selected,
-                onSelected: _busy ? null : (_) => setState(() => _sampleRate = s.$1),
+                onSelected: _busy
+                    ? null
+                    : (_) => setState(() => _sampleRate = s.$1),
               ),
             );
           }).toList(),
@@ -443,32 +469,48 @@ class _AudioConvertPageState extends ConsumerState<AudioConvertPage> {
             PressableScale(
               child: SwitchListTile.adaptive(
                 dense: true,
-                contentPadding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
-                secondary: Icon(Icons.image_outlined,
-                    size: 20, color: scheme.primary),
-                title: Text(tr('保留内置封面'),
-                    style: const TextStyle(fontSize: 13.5)),
-                subtitle: Text(tr('复制专辑封面到输出文件'),
-                    style: TextStyle(fontSize: 11.5, color: scheme.outline)),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 2,
+                ),
+                secondary: Icon(
+                  Icons.image_outlined,
+                  size: 20,
+                  color: scheme.primary,
+                ),
+                title: Text(
+                  tr('保留内置封面'),
+                  style: const TextStyle(fontSize: 13.5),
+                ),
+                subtitle: Text(
+                  tr('复制专辑封面到输出文件'),
+                  style: TextStyle(fontSize: 11.5, color: scheme.outline),
+                ),
                 value: _keepCover,
-                onChanged: _busy
-                    ? null
-                    : (v) => setState(() => _keepCover = v),
+                onChanged: _busy ? null : (v) => setState(() => _keepCover = v),
               ),
             ),
             const Divider(height: 1, indent: 52),
             PressableScale(
               child: SwitchListTile.adaptive(
                 dense: true,
-                contentPadding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
-                secondary: Icon(Icons.subtitles_outlined,
-                    size: 20, color: scheme.primary),
-                title: Text(tr('保留内置歌词'),
-                    style: const TextStyle(fontSize: 13.5)),
-                subtitle: Text(tr('复制内嵌歌词和元数据'),
-                    style: TextStyle(fontSize: 11.5, color: scheme.outline)),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 2,
+                ),
+                secondary: Icon(
+                  Icons.subtitles_outlined,
+                  size: 20,
+                  color: scheme.primary,
+                ),
+                title: Text(
+                  tr('保留内置歌词'),
+                  style: const TextStyle(fontSize: 13.5),
+                ),
+                subtitle: Text(
+                  tr('复制内嵌歌词和元数据'),
+                  style: TextStyle(fontSize: 11.5, color: scheme.outline),
+                ),
                 value: _keepLyrics,
                 onChanged: _busy
                     ? null
@@ -511,16 +553,20 @@ class _AudioConvertPageState extends ConsumerState<AudioConvertPage> {
           Icon(Icons.audiotrack, size: 18, color: scheme.primary),
           const SizedBox(width: 10),
           Expanded(
-            child: Text(item.name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 13.5)),
+            child: Text(
+              item.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 13.5),
+            ),
           ),
           PressableScale(
             pressScale: 0.88,
             child: IconButton(
               iconSize: 18,
-              onPressed: _busy ? null : () => setState(() => _selected.removeAt(index)),
+              onPressed: _busy
+                  ? null
+                  : () => setState(() => _selected.removeAt(index)),
               icon: const Icon(Icons.close),
               color: scheme.outline,
             ),
@@ -534,30 +580,24 @@ class _AudioConvertPageState extends ConsumerState<AudioConvertPage> {
     final ok = _results.where((r) => r.status == _Status.done).length;
     final fail = _results.where((r) => r.status == _Status.failed).length;
     return Text(
-      tr('共 {total} 个文件：成功 {ok}',
-          {'total': _results.length, 'ok': ok}) +
-      (fail > 0 ? tr('，失败 {fail}', {'fail': fail}) : ''),
+      tr('共 {total} 个文件：成功 {ok}', {'total': _results.length, 'ok': ok}) +
+          (fail > 0 ? tr('，失败 {fail}', {'fail': fail}) : ''),
       style: TextStyle(
-          fontSize: 12.5,
-          color: scheme.onSurfaceVariant,
-          fontWeight: FontWeight.w600),
+        fontSize: 12.5,
+        color: scheme.onSurfaceVariant,
+        fontWeight: FontWeight.w600,
+      ),
     );
   }
 
   Widget _buildResultCard(ColorScheme scheme, _Item item) {
     final (icon, color, text) = switch (item.status) {
-      _Status.pending =>
-        (Icons.schedule, scheme.outline, tr('等待转换')),
-      _Status.running => (
-        Icons.sync,
-        scheme.primary,
-        tr('转换中…'),
-      ),
+      _Status.pending => (Icons.schedule, scheme.outline, tr('等待转换')),
+      _Status.running => (Icons.sync, scheme.primary, tr('转换中…')),
       _Status.done => (
         Icons.check_circle,
         Colors.green.shade600,
-        tr('转换成功（{secs}s）',
-            {'secs': item.secs.toStringAsFixed(1)}),
+        tr('转换成功（{secs}s）', {'secs': item.secs.toStringAsFixed(1)}),
       ),
       _Status.failed => (
         Icons.error_outline,
@@ -581,11 +621,15 @@ class _AudioConvertPageState extends ConsumerState<AudioConvertPage> {
               Icon(icon, size: 19, color: color),
               const SizedBox(width: 10),
               Expanded(
-                child: Text(item.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                        fontSize: 14, fontWeight: FontWeight.w600)),
+                child: Text(
+                  item.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
               ),
               if (item.status == _Status.done)
                 PressableScale(
@@ -615,7 +659,11 @@ class _AudioConvertPageState extends ConsumerState<AudioConvertPage> {
   }
 
   Future<void> _showBatchDoneDialog(
-      BuildContext ctx, int okCount, int failCount, List<_Item> results) async {
+    BuildContext ctx,
+    int okCount,
+    int failCount,
+    List<_Item> results,
+  ) async {
     final scheme = Theme.of(ctx).colorScheme;
     final ok = results.where((r) => r.status == _Status.done).toList();
 
@@ -623,8 +671,11 @@ class _AudioConvertPageState extends ConsumerState<AudioConvertPage> {
       context: ctx,
       builder: (dctx) {
         return AlertDialog(
-          icon: Icon(Icons.check_circle,
-              color: Colors.green.shade700, size: 32),
+          icon: Icon(
+            Icons.check_circle,
+            color: Colors.green.shade700,
+            size: 32,
+          ),
           title: Text(tr('转换完成')),
           content: SizedBox(
             width: double.maxFinite,
@@ -643,15 +694,25 @@ class _AudioConvertPageState extends ConsumerState<AudioConvertPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(r.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
+                      Text(
+                        r.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
                       const SizedBox(height: 2),
-                      Text(r.output ?? '',
-                          style: const TextStyle(fontSize: 11, fontFamily: 'monospace'),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis),
+                      Text(
+                        r.output ?? '',
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontFamily: 'monospace',
+                        ),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ],
                   ),
                 );

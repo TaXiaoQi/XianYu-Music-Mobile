@@ -8,10 +8,10 @@ import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../src/core/app_colors.dart';
-import '../../src/rust/api.dart' as frb;
 import '../../src/widgets/glass_appbar.dart';
 import '../../src/widgets/press_scale.dart';
 import '../../src/i18n/i18n.dart';
+import '../../src/tools/toolbox_service.dart';
 
 class QmcDecryptPage extends ConsumerStatefulWidget {
   const QmcDecryptPage({super.key, this.embedded = false});
@@ -52,12 +52,11 @@ class _QmcDecryptPageState extends ConsumerState<QmcDecryptPage> {
 
   Future<void> _pickAndDecrypt() async {
     if (_busy) return;
-    final files = await FilePicker.pickFiles(
-      type: FileType.any,
-    );
-    if (files.isEmpty) return;
+    final files = await FilePicker.pickFiles(type: FileType.any);
+    if (files.isEmpty || !mounted) return;
 
     final dir = await getTemporaryDirectory();
+    if (!mounted) return;
     final items = <_DecryptResult>[];
     for (final f in files) {
       String? path = f.path;
@@ -68,7 +67,7 @@ class _QmcDecryptPageState extends ConsumerState<QmcDecryptPage> {
         // 桥异常回退原正则替换。
         String safeName;
         try {
-          safeName = frb.sanitizeFilename(name: f.name);
+          safeName = ref.read(toolboxServiceProvider).sanitizeFilename(f.name);
         } catch (_) {
           safeName = f.name.replaceAll(RegExp(r'[\\/:*?"<>|]'), '_');
         }
@@ -76,12 +75,16 @@ class _QmcDecryptPageState extends ConsumerState<QmcDecryptPage> {
         await tmp.writeAsBytes(bytes);
         path = tmp.path;
       }
-      items.add(_DecryptResult(
-        fileName: f.name.isNotEmpty ? f.name : path.split(RegExp(r'[\\/]')).last,
-        inputPath: path,
-      ));
+      items.add(
+        _DecryptResult(
+          fileName: f.name.isNotEmpty
+              ? f.name
+              : path.split(RegExp(r'[\\/]')).last,
+          inputPath: path,
+        ),
+      );
     }
-    if (items.isEmpty) return;
+    if (items.isEmpty || !mounted) return;
 
     setState(() {
       _results
@@ -95,10 +98,12 @@ class _QmcDecryptPageState extends ConsumerState<QmcDecryptPage> {
       if (!mounted) break;
       setState(() => item.status = _DecryptStatus.running);
       try {
-        final json = await frb.decryptQmcFileStandalone(
-          filePath: item.inputPath,
-          ekey: ekey.isEmpty ? null : ekey,
-        );
+        final json = await ref
+            .read(toolboxServiceProvider)
+            .decryptQmcFileStandalone(
+              filePath: item.inputPath,
+              ekey: ekey.isEmpty ? null : ekey,
+            );
         final map = (jsonDecode(json) as Map).cast<String, dynamic>();
         item.outputPath = map['outputPath'] as String?;
         final status = map['status'] as String? ?? '';
@@ -124,7 +129,10 @@ class _QmcDecryptPageState extends ConsumerState<QmcDecryptPage> {
     final path = item.outputPath;
     if (path == null || path.isEmpty || !File(path).existsSync()) return;
     await SharePlus.instance.share(
-      ShareParams(files: [XFile(path)], text: tr('已解密：{name}', {'name': item.fileName})),
+      ShareParams(
+        files: [XFile(path)],
+        text: tr('已解密：{name}', {'name': item.fileName}),
+      ),
     );
   }
 
@@ -158,15 +166,26 @@ class _QmcDecryptPageState extends ConsumerState<QmcDecryptPage> {
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Icon(Icons.lock_open_outlined,
-                            size: 20, color: scheme.primary),
+                        Icon(
+                          Icons.lock_open_outlined,
+                          size: 20,
+                          color: scheme.primary,
+                        ),
                         const SizedBox(width: 10),
                         Expanded(
                           child: Text(
-                            tr('解密 QQ 音乐加密文件（.qmcflac / .qmcmp3 / .mflac / .mmp3 等）。\n') + tr('优先使用文件内置 ekey（QMC2），老格式 .qmc 系列自动用固定密钥（QMC1）；') + tr('解密后自动修正扩展名，可分享保存到任意位置。'),
+                            tr(
+                                  '解密 QQ 音乐加密文件（.qmcflac / .qmcmp3 / .mflac / .mmp3 等）。\n',
+                                ) +
+                                tr(
+                                  '优先使用文件内置 ekey（QMC2），老格式 .qmc 系列自动用固定密钥（QMC1）；',
+                                ) +
+                                tr('解密后自动修正扩展名，可分享保存到任意位置。'),
                             style: TextStyle(
-                                fontSize: 12.5, color: scheme.onSurfaceVariant,
-                                height: 1.5),
+                              fontSize: 12.5,
+                              color: scheme.onSurfaceVariant,
+                              height: 1.5,
+                            ),
                           ),
                         ),
                       ],
@@ -181,7 +200,8 @@ class _QmcDecryptPageState extends ConsumerState<QmcDecryptPage> {
                         hintText: tr('留空则自动从文件尾部提取'),
                         isDense: true,
                         border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12)),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
                       ),
                       style: const TextStyle(fontSize: 13),
                     ),
@@ -199,7 +219,9 @@ class _QmcDecryptPageState extends ConsumerState<QmcDecryptPage> {
                                     width: 16,
                                     height: 16,
                                     child: CircularProgressIndicator(
-                                        strokeWidth: 2))
+                                      strokeWidth: 2,
+                                    ),
+                                  )
                                 : const Icon(Icons.folder_open, size: 18),
                             label: Text(_busy ? tr('解密中…') : tr('选择文件并解密')),
                           ),
@@ -209,9 +231,12 @@ class _QmcDecryptPageState extends ConsumerState<QmcDecryptPage> {
                       PressableScale(
                         pressScale: 0.88,
                         child: IconButton(
-                          tooltip: _showEkey ? tr('隐藏 ekey 输入') : tr('手动输入 ekey'),
+                          tooltip: _showEkey
+                              ? tr('隐藏 ekey 输入')
+                              : tr('手动输入 ekey'),
                           isSelected: _showEkey,
-                          onPressed: () => setState(() => _showEkey = !_showEkey),
+                          onPressed: () =>
+                              setState(() => _showEkey = !_showEkey),
                           icon: const Icon(Icons.vpn_key_outlined, size: 20),
                         ),
                       ),
@@ -221,8 +246,7 @@ class _QmcDecryptPageState extends ConsumerState<QmcDecryptPage> {
                     const SizedBox(height: 8),
                     _buildSummary(scheme),
                     const SizedBox(height: 10),
-                    for (final item in _results)
-                      _buildResultCard(scheme, item),
+                    for (final item in _results) _buildResultCard(scheme, item),
                   ],
                 ],
               ),
@@ -245,19 +269,24 @@ class _QmcDecryptPageState extends ConsumerState<QmcDecryptPage> {
   }
 
   Widget _buildSummary(ColorScheme scheme) {
-    final ok = _results.where((r) => r.status == _DecryptStatus.decrypted).length;
+    final ok = _results
+        .where((r) => r.status == _DecryptStatus.decrypted)
+        .length;
     final skip = _results
         .where((r) => r.status == _DecryptStatus.notEncrypted)
         .length;
-    final fail = _results.where((r) => r.status == _DecryptStatus.failed).length;
+    final fail = _results
+        .where((r) => r.status == _DecryptStatus.failed)
+        .length;
     return Text(
       tr('共 {total} 个文件：成功 {ok}', {'total': _results.length, 'ok': ok}) +
-      (skip > 0 ? tr('，无需解密 {skip}', {'skip': skip}) : '') +
-      (fail > 0 ? tr('，失败 {fail}', {'fail': fail}) : ''),
+          (skip > 0 ? tr('，无需解密 {skip}', {'skip': skip}) : '') +
+          (fail > 0 ? tr('，失败 {fail}', {'fail': fail}) : ''),
       style: TextStyle(
-          fontSize: 12.5,
-          color: scheme.onSurfaceVariant,
-          fontWeight: FontWeight.w600),
+        fontSize: 12.5,
+        color: scheme.onSurfaceVariant,
+        fontWeight: FontWeight.w600,
+      ),
     );
   }
 
@@ -265,11 +294,24 @@ class _QmcDecryptPageState extends ConsumerState<QmcDecryptPage> {
     final (icon, color, text) = switch (item.status) {
       _DecryptStatus.pending => (Icons.schedule, scheme.outline, tr('等待解密')),
       _DecryptStatus.running => (Icons.sync, scheme.primary, tr('解密中…')),
-      _DecryptStatus.decrypted => (Icons.check_circle, Colors.green.shade600,
-          tr('解密成功（{crypto}{renamed}）', {'crypto': item.crypto ?? 'QMC', 'renamed': item.renamed ? tr('，已修正扩展名') : ''})),
-      _DecryptStatus.notEncrypted =>
-        (Icons.info_outline, scheme.outline, tr('未检测到加密信息（已是普通音频或缺密钥）')),
-      _DecryptStatus.failed => (Icons.error_outline, scheme.error, tr('失败：{error}', {'error': item.error ?? tr('未知错误')})),
+      _DecryptStatus.decrypted => (
+        Icons.check_circle,
+        Colors.green.shade600,
+        tr('解密成功（{crypto}{renamed}）', {
+          'crypto': item.crypto ?? 'QMC',
+          'renamed': item.renamed ? tr('，已修正扩展名') : '',
+        }),
+      ),
+      _DecryptStatus.notEncrypted => (
+        Icons.info_outline,
+        scheme.outline,
+        tr('未检测到加密信息（已是普通音频或缺密钥）'),
+      ),
+      _DecryptStatus.failed => (
+        Icons.error_outline,
+        scheme.error,
+        tr('失败：{error}', {'error': item.error ?? tr('未知错误')}),
+      ),
     };
 
     return Container(
@@ -292,7 +334,9 @@ class _QmcDecryptPageState extends ConsumerState<QmcDecryptPage> {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                      fontSize: 14, fontWeight: FontWeight.w600),
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
               if (item.status == _DecryptStatus.decrypted)
@@ -301,7 +345,7 @@ class _QmcDecryptPageState extends ConsumerState<QmcDecryptPage> {
                   child: TextButton.icon(
                     onPressed: () => _share(item),
                     icon: const Icon(Icons.share_outlined, size: 17),
-                    label:   Text(tr('分享')),
+                    label: Text(tr('分享')),
                   ),
                 ),
             ],
@@ -321,10 +365,7 @@ class _QmcDecryptPageState extends ConsumerState<QmcDecryptPage> {
           else if (item.status != _DecryptStatus.decrypted)
             Padding(
               padding: const EdgeInsets.only(bottom: 8, left: 29, right: 8),
-              child: Text(
-                text,
-                style: TextStyle(fontSize: 11.5, color: color),
-              ),
+              child: Text(text, style: TextStyle(fontSize: 11.5, color: color)),
             ),
         ],
       ),
