@@ -36,16 +36,15 @@ import '../../src/widgets/committed_slider.dart';
 import '../../src/widgets/press_scale.dart';
 import '../../src/audio/audio_devices.dart';
 import '../../src/lyrics/floating_lyrics.dart';
-import '../../src/rust/api.dart' as frb;
 import '../../src/i18n/i18n.dart';
 import '../../src/library/saf_channel.dart';
 import '../../src/watch_link/watch_link_channel.dart';
 import '../../src/watch_link/watch_link_provider.dart';
 import '../../src/widgets/dlna_device_dialog.dart';
 import '../../src/online/online_search_provider.dart';
-import '../../src/navigation/shell.dart'
-    show landscapeSettingsCategoryProvider;
+import '../../src/navigation/shell.dart' show landscapeSettingsCategoryProvider;
 import 'desktop_link_page.dart';
+import '../../src/settings/settings_native_service.dart';
 
 part 'settings_category_page.watch.dart';
 part 'settings_category_page.controls.dart';
@@ -116,7 +115,9 @@ class _SettingsCategoryPageState extends ConsumerState<SettingsCategoryPage> {
   Widget build(BuildContext context) {
     final settings = ref.watch(settingsProvider).valueOrNull;
     final notifier = ref.read(settingsProvider.notifier);
-    final exclusivePlaying = ref.watch(playerProvider.select((s) => s.usbExclusive));
+    final exclusivePlaying = ref.watch(
+      playerProvider.select((s) => s.usbExclusive),
+    );
 
     if (widget.embedded) {
       // PageStorageKey 记忆滚动位置：横屏切到子页面板（如导航栏管理）

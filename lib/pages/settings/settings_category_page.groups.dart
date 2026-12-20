@@ -159,8 +159,12 @@ class _StorageSettingsGroupState extends ConsumerState<_StorageSettingsGroup> {
 
   Future<void> _refresh() async {
     try {
-      final c = await frb.streamCacheCurrentBytes();
-      final m = await frb.streamCacheMaxBytes();
+      final c = await ref
+          .read(settingsNativeServiceProvider)
+          .streamCacheCurrentBytes();
+      final m = await ref
+          .read(settingsNativeServiceProvider)
+          .streamCacheMaxBytes();
       if (!mounted) return;
       setState(() {
         _currentBytes = c.toInt();
@@ -198,12 +202,12 @@ class _StorageSettingsGroupState extends ConsumerState<_StorageSettingsGroup> {
       await showPredictiveDialog<void>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title:   Text(tr('播放缓存上限')),
+          title: Text(tr('播放缓存上限')),
           content: TextField(
             controller: controller,
             keyboardType: TextInputType.number,
             autofocus: true,
-            decoration:   InputDecoration(
+            decoration: InputDecoration(
               hintText: tr('输入 1 - 10240 MB'),
               suffixText: ' MB',
             ),
@@ -213,7 +217,7 @@ class _StorageSettingsGroupState extends ConsumerState<_StorageSettingsGroup> {
               pressScale: 0.92,
               child: TextButton(
                 onPressed: () => Navigator.of(ctx).pop(),
-                child:   Text(tr('取消')),
+                child: Text(tr('取消')),
               ),
             ),
             PressableScale(
@@ -224,7 +228,7 @@ class _StorageSettingsGroupState extends ConsumerState<_StorageSettingsGroup> {
                   chosen = (v ?? 500).clamp(_kMinMB, _kMaxMB);
                   Navigator.of(ctx).pop();
                 },
-                child:   Text(tr('确定')),
+                child: Text(tr('确定')),
               ),
             ),
           ],
@@ -235,9 +239,9 @@ class _StorageSettingsGroupState extends ConsumerState<_StorageSettingsGroup> {
     }
     if (chosen <= 0) return;
     await notifier.setStreamCacheSizeMB(chosen);
-    await frb.setStreamCacheMaxSizeBytes(
-      bytes: BigInt.from(chosen * 1024 * 1024),
-    );
+    await ref
+        .read(settingsNativeServiceProvider)
+        .setStreamCacheMaxSizeBytes(bytes: BigInt.from(chosen * 1024 * 1024));
     await _refresh();
   }
 
@@ -245,7 +249,7 @@ class _StorageSettingsGroupState extends ConsumerState<_StorageSettingsGroup> {
     if (_busy) return;
     setState(() => _busy = true);
     try {
-      await frb.clearStreamCache();
+      await ref.read(settingsNativeServiceProvider).clearStreamCache();
       await _refresh();
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -258,9 +262,7 @@ class _StorageSettingsGroupState extends ConsumerState<_StorageSettingsGroup> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(tr('清理远程缓存')),
-        content: Text(
-          tr('将删除全部已缓存的远程音频文件（不影响远程源配置与曲库记录），正在播放的远程歌曲可能中断。'),
-        ),
+        content: Text(tr('将删除全部已缓存的远程音频文件（不影响远程源配置与曲库记录），正在播放的远程歌曲可能中断。')),
         actions: [
           PressableScale(
             pressScale: 0.92,
@@ -279,7 +281,7 @@ class _StorageSettingsGroupState extends ConsumerState<_StorageSettingsGroup> {
         ],
       ),
     );
-    if (confirmed != true) return;
+    if (confirmed != true || !mounted) return;
     setState(() => _clearingRemote = true);
     try {
       await ref.read(remoteLibraryProvider.notifier).clearCache();
@@ -304,8 +306,8 @@ class _StorageSettingsGroupState extends ConsumerState<_StorageSettingsGroup> {
         PressableScale(
           child: ListTile(
             leading: const Icon(Icons.sd_storage_outlined),
-            title:   Text(tr('播放缓存上限')),
-            subtitle:   Text(tr('在线播放的临时音源文件最大缓存量')),
+            title: Text(tr('播放缓存上限')),
+            subtitle: Text(tr('在线播放的临时音源文件最大缓存量')),
             trailing: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -322,11 +324,14 @@ class _StorageSettingsGroupState extends ConsumerState<_StorageSettingsGroup> {
         ),
         ListTile(
           leading: const Icon(Icons.cleaning_services_outlined),
-          title:   Text(tr('清理播放缓存')),
+          title: Text(tr('清理播放缓存')),
           subtitle: Text(
             cur == null
                 ? tr('读取中…')
-                : tr('当前 {cur} / 上限 {max}', {'cur': _fmtBytes(cur), 'max': _fmtBytes(max)}),
+                : tr('当前 {cur} / 上限 {max}', {
+                    'cur': _fmtBytes(cur),
+                    'max': _fmtBytes(max),
+                  }),
           ),
           trailing: PressableScale(
             pressScale: 0.92,
@@ -386,7 +391,8 @@ class _LogGroupState extends ConsumerState<_LogGroup> {
       }
       final content = manager.formatExport(onlyErrors: false);
       final docs = await getApplicationDocumentsDirectory();
-      final fileName = 'xianyu_all_logs_${DateTime.now().millisecondsSinceEpoch}.txt';
+      final fileName =
+          'xianyu_all_logs_${DateTime.now().millisecondsSinceEpoch}.txt';
       final file = File('${docs.path}/$fileName');
       await file.writeAsString(content, flush: true);
       if (!mounted) return;
@@ -418,21 +424,21 @@ class _LogGroupState extends ConsumerState<_LogGroup> {
       context: context,
       barrierDismissible: false,
       builder: (ctx) => AlertDialog(
-        title:   Text(tr('清理日志')),
-        content:   Text(tr('确定要清空全部应用日志吗？此操作不可恢复。')),
+        title: Text(tr('清理日志')),
+        content: Text(tr('确定要清空全部应用日志吗？此操作不可恢复。')),
         actions: [
           PressableScale(
             pressScale: 0.92,
             child: TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child:   Text(tr('取消')),
+              child: Text(tr('取消')),
             ),
           ),
           PressableScale(
             pressScale: 0.92,
             child: TextButton(
               onPressed: () => Navigator.pop(ctx, true),
-              child:   Text(tr('清理')),
+              child: Text(tr('清理')),
             ),
           ),
         ],
@@ -454,8 +460,7 @@ class _LogGroupState extends ConsumerState<_LogGroup> {
       child: ListTile(
         leading: Icon(icon, color: scheme.primary),
         title: Text(title),
-        trailing: Icon(Icons.chevron_right,
-            size: 18, color: scheme.outline),
+        trailing: Icon(Icons.chevron_right, size: 18, color: scheme.outline),
         onTap: onTap,
       ),
     );
@@ -571,13 +576,29 @@ class _AppBackupGroupState extends ConsumerState<_AppBackupGroup> {
               ),
               const SizedBox(height: 8),
               _backupCheck(
-                  tr('歌单'), playlists, true, (v) => setDialog(() => playlists = v ?? false)),
+                tr('歌单'),
+                playlists,
+                true,
+                (v) => setDialog(() => playlists = v ?? false),
+              ),
               _backupCheck(
-                  tr('收藏'), favorites, true, (v) => setDialog(() => favorites = v ?? false)),
+                tr('收藏'),
+                favorites,
+                true,
+                (v) => setDialog(() => favorites = v ?? false),
+              ),
               _backupCheck(
-                  tr('插件'), plugins, true, (v) => setDialog(() => plugins = v ?? false)),
+                tr('插件'),
+                plugins,
+                true,
+                (v) => setDialog(() => plugins = v ?? false),
+              ),
               _backupCheck(
-                  tr('设置'), settings, true, (v) => setDialog(() => settings = v ?? false)),
+                tr('设置'),
+                settings,
+                true,
+                (v) => setDialog(() => settings = v ?? false),
+              ),
             ],
           ),
           actions: [
@@ -591,8 +612,12 @@ class _AppBackupGroupState extends ConsumerState<_AppBackupGroup> {
             PressableScale(
               pressScale: 0.92,
               child: FilledButton(
-                onPressed: () =>
-                    Navigator.pop(ctx, (playlists, favorites, plugins, settings)),
+                onPressed: () => Navigator.pop(ctx, (
+                  playlists,
+                  favorites,
+                  plugins,
+                  settings,
+                )),
                 child: Text(tr('导出')),
               ),
             ),
@@ -627,7 +652,9 @@ class _AppBackupGroupState extends ConsumerState<_AppBackupGroup> {
               pressScale: 0.92,
               child: TextButton(
                 onPressed: () => Navigator.pop(
-                    ctx, controller.text.isEmpty ? null : controller.text),
+                  ctx,
+                  controller.text.isEmpty ? null : controller.text,
+                ),
                 child: Text(tr('确认')),
               ),
             ),
@@ -682,22 +709,34 @@ class _AppBackupGroupState extends ConsumerState<_AppBackupGroup> {
       if (options == null) return;
 
       setState(() => _busy = true);
-      final result = await service.import(backup, includePlaylists: options.$1,
-          includeFavorites: options.$2, includePlugins: options.$3, includeSettings: options.$4);
+      final result = await service.import(
+        backup,
+        includePlaylists: options.$1,
+        includeFavorites: options.$2,
+        includePlugins: options.$3,
+        includeSettings: options.$4,
+      );
       if (!mounted) return;
       final parts = <String>[
         if (options.$1) tr('歌单 {n}', {'n': result.importedPlaylists}),
         if (options.$2) tr('收藏 {n}', {'n': result.importedFavorites}),
         if (options.$3)
-          tr('插件 {n}', {'n': result.importedPlugins}) + (result.skippedPlugins > 0 ? tr('（跳过 {n}）', {'n': result.skippedPlugins}) : ''),
+          tr('插件 {n}', {'n': result.importedPlugins}) +
+              (result.skippedPlugins > 0
+                  ? tr('（跳过 {n}）', {'n': result.skippedPlugins})
+                  : ''),
         if (options.$4 && result.settingsApplied) tr('设置'),
       ];
-      _toast(parts.isEmpty ? tr('未导入任何内容') : tr('导入完成：{parts}', {'parts': parts.join('，')}));
+      _toast(
+        parts.isEmpty
+            ? tr('未导入任何内容')
+            : tr('导入完成：{parts}', {'parts': parts.join('，')}),
+      );
       if (result.errors.isNotEmpty && mounted) {
         await showPredictiveDialog<void>(
           context: context,
           builder: (ctx) => AlertDialog(
-            title:   Text(tr('部分内容导入失败')),
+            title: Text(tr('部分内容导入失败')),
             content: SizedBox(
               width: double.maxFinite,
               child: ListView(
@@ -706,8 +745,7 @@ class _AppBackupGroupState extends ConsumerState<_AppBackupGroup> {
                   for (final e in result.errors)
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 3),
-                      child:
-                          Text(e, style: const TextStyle(fontSize: 12.5)),
+                      child: Text(e, style: const TextStyle(fontSize: 12.5)),
                     ),
                 ],
               ),
@@ -717,7 +755,7 @@ class _AppBackupGroupState extends ConsumerState<_AppBackupGroup> {
                 pressScale: 0.92,
                 child: TextButton(
                   onPressed: () => Navigator.pop(ctx),
-                  child:   Text(tr('知道了')),
+                  child: Text(tr('知道了')),
                 ),
               ),
             ],
@@ -736,71 +774,106 @@ class _AppBackupGroupState extends ConsumerState<_AppBackupGroup> {
   }
 
   Future<(bool, bool, bool, bool)?> _confirmBackupImport(
-      AppBackupSummary summary) {
+    AppBackupSummary summary,
+  ) {
     var playlists = true;
     var favorites = true;
     var plugins = true;
     var settings = false;
     return showPredictiveDialog<(bool, bool, bool, bool)>(
-            context: context,
-            builder: (ctx) => StatefulBuilder(
-              builder: (ctx, setDialog) => AlertDialog(
-                title:   Text(tr('导入应用备份')),
-                content: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (summary.createdAt.isNotEmpty)
-                      Text(
-                          tr('备份时间：{time}', {'time': summary.createdAt.length >= 19 ? summary.createdAt.substring(0, 19).replaceAll('T', ' ') : summary.createdAt}),
-                          style: const TextStyle(fontSize: 12.5)),
-                    const SizedBox(height: 6),
-                    Text(
-                      tr('歌单 {n} 个（{songs} 首）\n', {'n': summary.playlistCount, 'songs': summary.totalSongs}) +
-                      tr('收藏 {n} 首、收藏集 {m} 个\n', {'n': summary.favoriteCount, 'm': summary.favoriteCollectionCount}) +
-                      tr('插件 {n} 个', {'n': summary.pluginCount}) + (summary.hasSettings ? tr('\n含设置') : ''),
-                      style: const TextStyle(fontSize: 12.5),
-                    ),
-                    const SizedBox(height: 10),
-                      Text(tr('选择导入内容：'), style: TextStyle(fontSize: 12.5)),
-                    _backupCheck(tr('歌单'), playlists, summary.playlistCount > 0,
-                        (v) => setDialog(() => playlists = v ?? false)),
-                    _backupCheck(tr('收藏'), favorites,
-                        summary.favoriteCount + summary.favoriteCollectionCount > 0,
-                        (v) => setDialog(() => favorites = v ?? false)),
-                    _backupCheck(tr('插件'), plugins, summary.pluginCount > 0,
-                        (v) => setDialog(() => plugins = v ?? false)),
-                    _backupCheck(
-                        tr('设置（覆盖当前设置）'),
-                        settings,
-                        summary.hasSettings,
-                        (v) => setDialog(() => settings = v ?? false)),
-                  ],
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialog) => AlertDialog(
+          title: Text(tr('导入应用备份')),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (summary.createdAt.isNotEmpty)
+                Text(
+                  tr('备份时间：{time}', {
+                    'time': summary.createdAt.length >= 19
+                        ? summary.createdAt
+                              .substring(0, 19)
+                              .replaceAll('T', ' ')
+                        : summary.createdAt,
+                  }),
+                  style: const TextStyle(fontSize: 12.5),
                 ),
-                actions: [
-                  PressableScale(
-                    pressScale: 0.92,
-                    child: TextButton(
-                      onPressed: () => Navigator.pop(ctx),
-                      child:   Text(tr('取消')),
-                    ),
-                  ),
-                  PressableScale(
-                    pressScale: 0.92,
-                    child: FilledButton(
-                      onPressed: () =>
-                          Navigator.pop(ctx, (playlists, favorites, plugins, settings)),
-                      child:   Text(tr('导入')),
-                    ),
-                  ),
-                ],
+              const SizedBox(height: 6),
+              Text(
+                tr('歌单 {n} 个（{songs} 首）\n', {
+                      'n': summary.playlistCount,
+                      'songs': summary.totalSongs,
+                    }) +
+                    tr('收藏 {n} 首、收藏集 {m} 个\n', {
+                      'n': summary.favoriteCount,
+                      'm': summary.favoriteCollectionCount,
+                    }) +
+                    tr('插件 {n} 个', {'n': summary.pluginCount}) +
+                    (summary.hasSettings ? tr('\n含设置') : ''),
+                style: const TextStyle(fontSize: 12.5),
+              ),
+              const SizedBox(height: 10),
+              Text(tr('选择导入内容：'), style: TextStyle(fontSize: 12.5)),
+              _backupCheck(
+                tr('歌单'),
+                playlists,
+                summary.playlistCount > 0,
+                (v) => setDialog(() => playlists = v ?? false),
+              ),
+              _backupCheck(
+                tr('收藏'),
+                favorites,
+                summary.favoriteCount + summary.favoriteCollectionCount > 0,
+                (v) => setDialog(() => favorites = v ?? false),
+              ),
+              _backupCheck(
+                tr('插件'),
+                plugins,
+                summary.pluginCount > 0,
+                (v) => setDialog(() => plugins = v ?? false),
+              ),
+              _backupCheck(
+                tr('设置（覆盖当前设置）'),
+                settings,
+                summary.hasSettings,
+                (v) => setDialog(() => settings = v ?? false),
+              ),
+            ],
+          ),
+          actions: [
+            PressableScale(
+              pressScale: 0.92,
+              child: TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: Text(tr('取消')),
               ),
             ),
-          );
+            PressableScale(
+              pressScale: 0.92,
+              child: FilledButton(
+                onPressed: () => Navigator.pop(ctx, (
+                  playlists,
+                  favorites,
+                  plugins,
+                  settings,
+                )),
+                child: Text(tr('导入')),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   Widget _backupCheck(
-      String label, bool value, bool enabled, ValueChanged<bool?> onChanged) {
+    String label,
+    bool value,
+    bool enabled,
+    ValueChanged<bool?> onChanged,
+  ) {
     return PressableScale(
       child: CheckboxListTile(
         dense: true,
@@ -822,15 +895,14 @@ class _AppBackupGroupState extends ConsumerState<_AppBackupGroup> {
             height: 18,
             child: CircularProgressIndicator(strokeWidth: 2),
           )
-        : Icon(Icons.chevron_right,
-            size: 18, color: scheme.onSurfaceVariant);
+        : Icon(Icons.chevron_right, size: 18, color: scheme.onSurfaceVariant);
     return _CardGroup(
       children: [
         PressableScale(
           child: ListTile(
             leading: const Icon(Icons.archive_outlined),
-            title:   Text(tr('导出应用备份')),
-            subtitle:   Text(tr('选择导出内容，每次指定文件夹保存')),
+            title: Text(tr('导出应用备份')),
+            subtitle: Text(tr('选择导出内容，每次指定文件夹保存')),
             trailing: trailing,
             onTap: _busy ? null : _exportBackup,
           ),
@@ -838,8 +910,8 @@ class _AppBackupGroupState extends ConsumerState<_AppBackupGroup> {
         PressableScale(
           child: ListTile(
             leading: const Icon(Icons.settings_backup_restore_outlined),
-            title:   Text(tr('导入应用备份')),
-            subtitle:   Text(tr('从备份文件恢复（支持选择导入内容）')),
+            title: Text(tr('导入应用备份')),
+            subtitle: Text(tr('从备份文件恢复（支持选择导入内容）')),
             trailing: trailing,
             onTap: _busy ? null : _importBackup,
           ),

@@ -13,9 +13,9 @@ import 'package:share_plus/share_plus.dart';
 import '../../src/core/app_colors.dart';
 import '../../src/core/application_logger.dart';
 import '../../src/i18n/i18n.dart';
-import '../../src/rust/api.dart' as frb;
 import '../../src/widgets/glass_appbar.dart';
 import '../../src/widgets/press_scale.dart';
+import '../../src/tools/toolbox_service.dart';
 
 class AudioTrimPage extends ConsumerStatefulWidget {
   const AudioTrimPage({super.key, this.embedded = false});
@@ -106,7 +106,9 @@ class _AudioTrimPageState extends ConsumerState<AudioTrimPage> {
     try {
       await _player.setFilePath(_filePath!);
       _playerLoaded = true;
-      await _player.seek(Duration(milliseconds: (_playStartOffset * 1000).round()));
+      await _player.seek(
+        Duration(milliseconds: (_playStartOffset * 1000).round()),
+      );
       await _player.play();
     } catch (_) {
       // ignore
@@ -121,8 +123,7 @@ class _AudioTrimPageState extends ConsumerState<AudioTrimPage> {
       if (_playerLoaded) {
         final curMs = _player.position.inMilliseconds;
         final startMs = (_playStartOffset * 1000).round();
-        final maxMs =
-            (_previewRange ? _end : _duration).round() * 1000;
+        final maxMs = (_previewRange ? _end : _duration).round() * 1000;
         // 已播到选区末尾、或仍停在起点之前（上次 stop 归零/手动拖动过），都回到起点续播
         if (curMs >= maxMs - 100 || curMs < startMs - 50) {
           await _player.seek(Duration(milliseconds: startMs));
@@ -151,7 +152,7 @@ class _AudioTrimPageState extends ConsumerState<AudioTrimPage> {
     // pickFiles（而非 12.x 新增的 pickFile）：鸿蒙态 vendored file_picker
     // (10.3.8+静态门面 shim) 无 pickFile 成员，全工程其余调用点均为 pickFiles
     final files = await FilePicker.pickFiles(type: FileType.audio);
-    if (files.isEmpty) return;
+    if (files.isEmpty || !mounted) return;
     final f = files.first;
 
     final tmpDir = await getTemporaryDirectory();
@@ -184,6 +185,7 @@ class _AudioTrimPageState extends ConsumerState<AudioTrimPage> {
     // 旧音源当成仍有效，续播的是上一首歌）
     _playerLoaded = false;
     await _player.stop();
+    if (!mounted) return;
     setState(() {
       _filePath = path;
       _originalDir = originalDir;
@@ -210,7 +212,9 @@ class _AudioTrimPageState extends ConsumerState<AudioTrimPage> {
 
   Future<double> _probeDuration(String path) async {
     try {
-      final v = await frb.audioProbeDuration(path: path);
+      final v = await ref
+          .read(toolboxServiceProvider)
+          .audioProbeDuration(path: path);
       if (v > 0) return v;
     } catch (e) {
       AppLog.debug('audio', '音频时长探测失败: $e');
@@ -259,7 +263,7 @@ class _AudioTrimPageState extends ConsumerState<AudioTrimPage> {
   Future<void> _trim() async {
     if (_trimming || _filePath == null || _duration <= 0) return;
     final outDir = await _pickOutDir();
-    if (outDir == null) return;
+    if (outDir == null || !mounted) return;
 
     setState(() {
       _trimming = true;
@@ -282,11 +286,14 @@ class _AudioTrimPageState extends ConsumerState<AudioTrimPage> {
         'keepLyrics': _keepLyrics,
         'outStem': '${safeBase}_trim',
       });
-      final raw = await frb.trimAudio(
-        inputPath: _filePath!,
-        outDir: outDir,
-        optionsJson: options,
-      );
+      final raw = await ref
+          .read(toolboxServiceProvider)
+          .trimAudio(
+            inputPath: _filePath!,
+            outDir: outDir,
+            optionsJson: options,
+          );
+      if (!mounted) return;
       final r = jsonDecode(raw) as Map<String, dynamic>;
       if (r['success'] == true) {
         setState(() => _outPath = r['outputPath'] as String?);
@@ -297,6 +304,7 @@ class _AudioTrimPageState extends ConsumerState<AudioTrimPage> {
         });
       }
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         _error = e.toString().replaceFirst(RegExp(r'^Exception:\s*'), '');
       });
@@ -322,7 +330,9 @@ class _AudioTrimPageState extends ConsumerState<AudioTrimPage> {
           PressableScale(
             pressScale: 0.92,
             child: TextButton(
-                onPressed: () => Navigator.pop(ctx), child: Text(tr('取消'))),
+              onPressed: () => Navigator.pop(ctx),
+              child: Text(tr('取消')),
+            ),
           ),
           PressableScale(
             pressScale: 0.92,
@@ -356,10 +366,12 @@ class _AudioTrimPageState extends ConsumerState<AudioTrimPage> {
   Future<void> _share() async {
     final p = _outPath;
     if (p == null || !File(p).existsSync()) return;
-    await SharePlus.instance.share(ShareParams(
-      files: [XFile(p)],
-      text: tr('已剪辑：{name}', {'name': _fileName}),
-    ));
+    await SharePlus.instance.share(
+      ShareParams(
+        files: [XFile(p)],
+        text: tr('已剪辑：{name}', {'name': _fileName}),
+      ),
+    );
   }
 
   // ===== 格式化 =====
@@ -437,12 +449,16 @@ class _AudioTrimPageState extends ConsumerState<AudioTrimPage> {
                         ? const SizedBox(
                             width: 16,
                             height: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2))
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
                         : const Icon(Icons.content_cut, size: 18),
-                    label: Text(_trimming
-                        ? tr('剪辑中…')
-                        : tr('导出剪辑 → {dur}s',
-                            {'dur': (_end - _start).toStringAsFixed(1)})),
+                    label: Text(
+                      _trimming
+                          ? tr('剪辑中…')
+                          : tr('导出剪辑 → {dur}s', {
+                              'dur': (_end - _start).toStringAsFixed(1),
+                            }),
+                    ),
                   ),
                 ),
               ),
@@ -479,9 +495,10 @@ class _AudioTrimPageState extends ConsumerState<AudioTrimPage> {
             child: Text(
               tr('选择一个音频文件，拖选起止点，导出剪辑片段。输出支持 MP3 / WAV / FLAC，可保留封面和内嵌歌词。'),
               style: TextStyle(
-                  fontSize: 12.5,
-                  color: scheme.onSurfaceVariant,
-                  height: 1.5),
+                fontSize: 12.5,
+                color: scheme.onSurfaceVariant,
+                height: 1.5,
+              ),
             ),
           ),
         ],
@@ -514,19 +531,22 @@ class _AudioTrimPageState extends ConsumerState<AudioTrimPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(_fileName,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                        fontSize: 13.5, fontWeight: FontWeight.w600)),
+                Text(
+                  _fileName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
                 const SizedBox(height: 2),
                 Text(
                   _probing
                       ? tr('探测时长中…')
                       : _duration > 0
-                          ? tr('总时长 {t}',
-                              {'t': _fmtSecs(_duration)})
-                          : tr('探测失败'),
+                      ? tr('总时长 {t}', {'t': _fmtSecs(_duration)})
+                      : tr('探测失败'),
                   style: TextStyle(fontSize: 11.5, color: scheme.outline),
                 ),
               ],
@@ -562,12 +582,18 @@ class _AudioTrimPageState extends ConsumerState<AudioTrimPage> {
             children: [
               Icon(Icons.tune, size: 18, color: scheme.primary),
               const SizedBox(width: 8),
-              Text(tr('选取区间'),
-                  style: const TextStyle(
-                      fontSize: 13.5, fontWeight: FontWeight.w600)),
+              Text(
+                tr('选取区间'),
+                style: const TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
               const Spacer(),
-              Text(tr('总长 {t} / 选区 {s}', {'t': totalSecs, 's': selectedSecs}),
-                  style: TextStyle(fontSize: 11.5, color: scheme.outline)),
+              Text(
+                tr('总长 {t} / 选区 {s}', {'t': totalSecs, 's': selectedSecs}),
+                style: TextStyle(fontSize: 11.5, color: scheme.outline),
+              ),
             ],
           ),
           const SizedBox(height: 14),
@@ -594,12 +620,18 @@ class _AudioTrimPageState extends ConsumerState<AudioTrimPage> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(tr('0'),
-                  style: TextStyle(fontSize: 11, color: scheme.outline)),
-              Text(tr('{dur}s 选区', {'dur': selectedSecs}),
-                  style: TextStyle(fontSize: 11.5, color: scheme.primary)),
-              Text(tr('{d}', {'d': totalSecs}),
-                  style: TextStyle(fontSize: 11, color: scheme.outline)),
+              Text(
+                tr('0'),
+                style: TextStyle(fontSize: 11, color: scheme.outline),
+              ),
+              Text(
+                tr('{dur}s 选区', {'dur': selectedSecs}),
+                style: TextStyle(fontSize: 11.5, color: scheme.primary),
+              ),
+              Text(
+                tr('{d}', {'d': totalSecs}),
+                style: TextStyle(fontSize: 11, color: scheme.outline),
+              ),
             ],
           ),
         ],
@@ -620,8 +652,10 @@ class _AudioTrimPageState extends ConsumerState<AudioTrimPage> {
       children: [
         SizedBox(
           width: 32,
-          child: Text(label,
-              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+          child: Text(
+            label,
+            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+          ),
         ),
         Expanded(
           child: Slider(
@@ -673,9 +707,13 @@ class _AudioTrimPageState extends ConsumerState<AudioTrimPage> {
             children: [
               Icon(Icons.play_circle_outline, size: 18, color: scheme.primary),
               const SizedBox(width: 8),
-              Text(tr('试听'),
-                  style: const TextStyle(
-                      fontSize: 13.5, fontWeight: FontWeight.w600)),
+              Text(
+                tr('试听'),
+                style: const TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
               const Spacer(),
               PressableScale(
                 pressScale: 0.92,
@@ -687,11 +725,17 @@ class _AudioTrimPageState extends ConsumerState<AudioTrimPage> {
                   segments: [
                     ButtonSegment(
                       value: true,
-                      label: Text(tr('选区'), style: const TextStyle(fontSize: 11)),
+                      label: Text(
+                        tr('选区'),
+                        style: const TextStyle(fontSize: 11),
+                      ),
                     ),
                     ButtonSegment(
                       value: false,
-                      label: Text(tr('全曲'), style: const TextStyle(fontSize: 11)),
+                      label: Text(
+                        tr('全曲'),
+                        style: const TextStyle(fontSize: 11),
+                      ),
                     ),
                   ],
                   selected: {_previewRange},
@@ -716,9 +760,15 @@ class _AudioTrimPageState extends ConsumerState<AudioTrimPage> {
                       ? const SizedBox(
                           width: 18,
                           height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
                         )
-                      : Icon(_isPlaying ? Icons.pause : Icons.play_arrow, size: 20),
+                      : Icon(
+                          _isPlaying ? Icons.pause : Icons.play_arrow,
+                          size: 20,
+                        ),
                 ),
               ),
               const SizedBox(width: 8),
@@ -729,17 +779,29 @@ class _AudioTrimPageState extends ConsumerState<AudioTrimPage> {
                       value: previewPos.clamp(0.0, previewTotal),
                       min: 0,
                       max: previewTotal > 0 ? previewTotal : 1,
-                      onChanged: running
-                          ? _seekPreview
-                          : null,
+                      onChanged: running ? _seekPreview : null,
                     ),
                     Row(
                       children: [
-                        Text(_fmtSecs(_previewRange ? _playStartOffset + previewPos : previewPos),
-                            style: TextStyle(fontSize: 10.5, color: scheme.outline)),
+                        Text(
+                          _fmtSecs(
+                            _previewRange
+                                ? _playStartOffset + previewPos
+                                : previewPos,
+                          ),
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            color: scheme.outline,
+                          ),
+                        ),
                         const Spacer(),
-                        Text('/ ${_fmtSecs(_previewRange ? _end : _duration)}',
-                            style: TextStyle(fontSize: 10.5, color: scheme.outline)),
+                        Text(
+                          '/ ${_fmtSecs(_previewRange ? _end : _duration)}',
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            color: scheme.outline,
+                          ),
+                        ),
                       ],
                     ),
                   ],
@@ -773,9 +835,13 @@ class _AudioTrimPageState extends ConsumerState<AudioTrimPage> {
             children: [
               Icon(Icons.settings_outlined, size: 18, color: scheme.primary),
               const SizedBox(width: 8),
-              Text(tr('输出选项'),
-                  style: const TextStyle(
-                      fontSize: 13.5, fontWeight: FontWeight.w600)),
+              Text(
+                tr('输出选项'),
+                style: const TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 10),
@@ -798,25 +864,42 @@ class _AudioTrimPageState extends ConsumerState<AudioTrimPage> {
           PressableScale(
             child: SwitchListTile.adaptive(
               dense: true,
-              contentPadding:
-                  const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-              secondary: Icon(Icons.image_outlined, size: 18, color: scheme.primary),
-              title: Text(tr('保留内置封面'),
-                  style: const TextStyle(fontSize: 13)),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 4,
+                vertical: 2,
+              ),
+              secondary: Icon(
+                Icons.image_outlined,
+                size: 18,
+                color: scheme.primary,
+              ),
+              title: Text(tr('保留内置封面'), style: const TextStyle(fontSize: 13)),
               value: _keepCover,
-              onChanged: _trimming ? null : (v) => setState(() => _keepCover = v),
+              onChanged: _trimming
+                  ? null
+                  : (v) => setState(() => _keepCover = v),
             ),
           ),
           PressableScale(
             child: SwitchListTile.adaptive(
               dense: true,
-              contentPadding:
-                  const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-              secondary: Icon(Icons.subtitles_outlined, size: 18, color: scheme.primary),
-              title: Text(tr('保留内置歌词 / 元数据'),
-                  style: const TextStyle(fontSize: 13)),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 4,
+                vertical: 2,
+              ),
+              secondary: Icon(
+                Icons.subtitles_outlined,
+                size: 18,
+                color: scheme.primary,
+              ),
+              title: Text(
+                tr('保留内置歌词 / 元数据'),
+                style: const TextStyle(fontSize: 13),
+              ),
               value: _keepLyrics,
-              onChanged: _trimming ? null : (v) => setState(() => _keepLyrics = v),
+              onChanged: _trimming
+                  ? null
+                  : (v) => setState(() => _keepLyrics = v),
             ),
           ),
         ],
@@ -862,9 +945,13 @@ class _AudioTrimPageState extends ConsumerState<AudioTrimPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(tr('剪辑完成'),
-                    style: const TextStyle(
-                        fontSize: 13, fontWeight: FontWeight.w700)),
+                Text(
+                  tr('剪辑完成'),
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
                 const SizedBox(height: 2),
                 Text(
                   _outPath!.split(RegExp(r'[\\/]')).last,
@@ -893,14 +980,20 @@ class _AudioTrimPageState extends ConsumerState<AudioTrimPage> {
       context: ctx,
       builder: (dctx) {
         return AlertDialog(
-          icon: Icon(Icons.check_circle, color: Colors.green.shade700, size: 32),
+          icon: Icon(
+            Icons.check_circle,
+            color: Colors.green.shade700,
+            size: 32,
+          ),
           title: Text(tr('导出成功')),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(tr('文件已保存到：'),
-                  style: TextStyle(color: Theme.of(dctx).colorScheme.outline)),
+              Text(
+                tr('文件已保存到：'),
+                style: TextStyle(color: Theme.of(dctx).colorScheme.outline),
+              ),
               const SizedBox(height: 6),
               Container(
                 padding: const EdgeInsets.all(10),
@@ -910,7 +1003,10 @@ class _AudioTrimPageState extends ConsumerState<AudioTrimPage> {
                 ),
                 child: Text(
                   outPath,
-                  style: const TextStyle(fontSize: 11.5, fontFamily: 'monospace'),
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    fontFamily: 'monospace',
+                  ),
                 ),
               ),
             ],

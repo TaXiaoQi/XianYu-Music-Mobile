@@ -1,5 +1,7 @@
 library;
 
+import '../core/json_safe.dart';
+
 class MvQuality {
   final String key;
   final String label;
@@ -73,31 +75,43 @@ class MvSource {
   });
 
   factory MvSource.fromJson(Map<String, dynamic> j) {
-    final url = (j['url'] ?? '') as String;
+    final url = jsonString(j['url']);
 
     final rawHeaders = j['headers'];
     final headers = rawHeaders is Map
         ? rawHeaders.map((k, v) => MapEntry(k.toString(), v.toString()))
         : <String, String>{};
 
-    final ua = j['userAgent']?.toString() ?? '';
+    final ua = jsonString(j['userAgent']);
     if (ua.isNotEmpty &&
         !headers.keys.any((k) => k.toLowerCase() == 'user-agent')) {
       headers['User-Agent'] = ua;
     }
 
-    final qualities =
-        (j['availableVideoQualities'] as List<dynamic>? ?? const [])
-            .map((e) => MvQuality.fromJson(e as Map<String, dynamic>))
-            .toList();
+    final rawQualities = j['availableVideoQualities'];
+    final qualities = rawQualities is List
+        ? rawQualities
+              .whereType<Map>()
+              .map(
+                (e) => MvQuality.fromJson(
+                  e.map((k, v) => MapEntry(k.toString(), v)),
+                ),
+              )
+              .toList()
+        : <MvQuality>[];
 
-    final backups = (j['backupUrls'] as List<dynamic>? ?? const [])
-        .whereType<String>()
-        .where((u) => u.startsWith('http://') || u.startsWith('https://'))
-        .take(4)
-        .toList();
+    final rawBackups = j['backupUrls'];
+    final backups = rawBackups is List
+        ? rawBackups
+              .whereType<String>()
+              .where((u) => u.startsWith('http://') || u.startsWith('https://'))
+              .take(4)
+              .toList()
+        : <String>[];
 
-    final expiresAtMs = (j['expiresAt'] as num?)?.toInt();
+    final expiresAtMs = j['expiresAt'] is num
+        ? (j['expiresAt'] as num).toInt()
+        : null;
     final expiresAt = expiresAtMs == null
         ? null
         : DateTime.fromMillisecondsSinceEpoch(
@@ -107,12 +121,12 @@ class MvSource {
     return MvSource(
       url: url,
       headers: headers,
-      videoQuality: (j['videoQuality'] ?? '').toString(),
-      mimeType: (j['mimeType'] ?? 'video/mp4').toString(),
-      width: (j['width'] as num?)?.toInt(),
-      height: (j['height'] as num?)?.toInt(),
-      bitrate: (j['bitrate'] as num?)?.toInt(),
-      size: (j['size'] as num?)?.toInt(),
+      videoQuality: jsonString(j['videoQuality']),
+      mimeType: jsonString(j['mimeType'], 'video/mp4'),
+      width: j['width'] is num ? (j['width'] as num).toInt() : null,
+      height: j['height'] is num ? (j['height'] as num).toInt() : null,
+      bitrate: j['bitrate'] is num ? (j['bitrate'] as num).toInt() : null,
+      size: j['size'] is num ? (j['size'] as num).toInt() : null,
       availableVideoQualities: qualities,
       backupUrls: backups,
       hasAudioTrack: j['hasAudioTrack'] is bool

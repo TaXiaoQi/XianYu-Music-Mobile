@@ -502,6 +502,7 @@ class _AudioChain {
   final int? sourceBits;
   final int outRate;
   final int outChannels;
+
   /// 管线内源文件声道数（0=未知/非管线播放）：>2 即多声道源。
   final int sourceChannels;
   final bool bitPerfect;
@@ -612,7 +613,9 @@ _AudioChain _resolveAudioChain(WidgetRef ref, QueueItem? item) {
           if (dot >= 0 && dot < name.length - 1) {
             codec = name.substring(dot + 1).toUpperCase();
           }
-        } catch (_) {}
+        } catch (e) {
+          AppLog.debug('app', 'player_page.controls 忽略异常: $e');
+        }
         rate = sel.$7;
         bits = sel.$8 > 0 ? sel.$8 : null;
         // 有损流（MP3 等）：位深无意义，把码率并入编码标签，如 MP3 320K
@@ -697,13 +700,13 @@ class _AudioFormatBadge extends ConsumerWidget {
     _ when active.isLeAudio => ('LE Audio', Icons.bluetooth_audio_rounded),
     _ when active.isBt => (tr('蓝牙'), Icons.bluetooth_audio_rounded),
     _ => switch (active.type) {
-        11 || 22 || 12 => ('USB', Icons.usb_rounded),
-        3 || 4 || 5 => (tr('有线'), Icons.headphones_outlined),
-        9 || 10 => ('HDMI', Icons.settings_input_hdmi_rounded),
-        2 || 21 => (tr('扬声器'), Icons.speaker_outlined),
-        // 未知类型（多屏协同/虚拟输出等）：只显示设备名，避免误导
-        _ => (name.isEmpty ? tr('输出') : name, Icons.speaker_outlined),
-      },
+      11 || 22 || 12 => ('USB', Icons.usb_rounded),
+      3 || 4 || 5 => (tr('有线'), Icons.headphones_outlined),
+      9 || 10 => ('HDMI', Icons.settings_input_hdmi_rounded),
+      2 || 21 => (tr('扬声器'), Icons.speaker_outlined),
+      // 未知类型（多屏协同/虚拟输出等）：只显示设备名，避免误导
+      _ => (name.isEmpty ? tr('输出') : name, Icons.speaker_outlined),
+    },
   };
 }
 
@@ -771,13 +774,10 @@ class _AudioDetailSheetState extends ConsumerState<_AudioDetailSheet> {
     final chain = widget.chain;
 
     final rowsTop = <List<String>>[
-      if (quality != null)
-        [tr('音质档位'), _qualityLabel(quality)],
-      if (chain.codecLabel.isNotEmpty)
-        [tr('编码格式'), chain.codecLabel],
+      if (quality != null) [tr('音质档位'), _qualityLabel(quality)],
+      if (chain.codecLabel.isNotEmpty) [tr('编码格式'), chain.codecLabel],
       if (chain.sourceRate > 0) [tr('源采样率'), _fmtKhz(chain.sourceRate)],
-      if (chain.sourceBits != null)
-        [tr('源位深'), '${chain.sourceBits}bit'],
+      if (chain.sourceBits != null) [tr('源位深'), '${chain.sourceBits}bit'],
       if (chain.sourceChannels > 0 || chain.rustEngine)
         [
           tr('源声道'),
@@ -791,10 +791,7 @@ class _AudioDetailSheetState extends ConsumerState<_AudioDetailSheet> {
             tr('未知'),
         ],
       if (chain.rustEngine) ...[
-        [
-          tr('输出采样率'),
-          chain.outRate > 0 ? _fmtKhz(chain.outRate) : tr('未知'),
-        ],
+        [tr('输出采样率'), chain.outRate > 0 ? _fmtKhz(chain.outRate) : tr('未知')],
         [
           tr('输出声道'),
           switch (chain.outChannels) {
@@ -802,30 +799,16 @@ class _AudioDetailSheetState extends ConsumerState<_AudioDetailSheet> {
             2 => tr('立体声'),
             8 => '7.1',
             6 => '5.1',
-            _ => chain.outChannels > 0
-                ? '${chain.outChannels}ch'
-                : tr('未知'),
+            _ => chain.outChannels > 0 ? '${chain.outChannels}ch' : tr('未知'),
           },
         ],
-        [
-          tr('重采样'),
-          chain.resampled ? tr('是') : tr('否'),
-        ],
-        [
-          tr('Bit-perfect'),
-          chain.bitPerfect ? tr('是') : tr('否'),
-        ],
-        [
-          tr('播放引擎'),
-          chain.exclusive ? 'AAudio ${tr('独占输出')}' : 'AAudio DSP',
-        ],
+        [tr('重采样'), chain.resampled ? tr('是') : tr('否')],
+        [tr('Bit-perfect'), chain.bitPerfect ? tr('是') : tr('否')],
+        [tr('播放引擎'), chain.exclusive ? 'AAudio ${tr('独占输出')}' : 'AAudio DSP'],
       ] else ...[
         [tr('播放引擎'), tr('系统播放器')],
       ],
-      [
-        tr('输出设备'),
-        _outputDeviceInfo(dev.$2)?.$1 ?? tr('未知'),
-      ],
+      [tr('输出设备'), _outputDeviceInfo(dev.$2)?.$1 ?? tr('未知')],
       // 蓝牙 codec 行：仅当前输出为蓝牙类（A2DP/LE Audio）且已查到 codec 时
       // 展示（LE Audio 不经 A2DP 报告 codec，无权限/查询失败同样不展示），
       // 采样率已知时如「LDAC · 96kHz」
@@ -868,10 +851,7 @@ class _AudioDetailSheetState extends ConsumerState<_AudioDetailSheet> {
                 item.artist,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 12,
-                  color: scheme.onSurfaceVariant,
-                ),
+                style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
               ),
           ],
           const SizedBox(height: 12),
@@ -961,10 +941,7 @@ class _AudioDetailRow extends StatelessWidget {
           Expanded(
             child: Text(
               label,
-              style: TextStyle(
-                fontSize: 13,
-                color: scheme.onSurfaceVariant,
-              ),
+              style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
             ),
           ),
           const SizedBox(width: 16),
@@ -1741,15 +1718,22 @@ String _cleanLyricWordText(String raw) {
 }
 
 List<_LyricLineItem> _parseLyricsJson(String jsonStr) {
-  final map = jsonDecode(jsonStr) as Map<String, dynamic>;
-  final rawLines =
-      (map['displayLines'] as List?) ??
-      (map['display_lines'] as List?) ??
-      (map['lines'] as List?) ??
-      [];
+  final Object? decoded;
+  try {
+    decoded = jsonDecode(jsonStr);
+  } on FormatException {
+    return const [];
+  }
+  if (decoded is! Map) return const [];
+  final map = decoded.map((key, value) => MapEntry(key.toString(), value));
+  final rawLinesValue =
+      map['displayLines'] ?? map['display_lines'] ?? map['lines'];
+  final rawLines = rawLinesValue is List ? rawLinesValue : const [];
   final lines = <_LyricLineItem>[];
-  for (final item in rawLines) {
-    if (item is Map<String, dynamic>) {
+  for (final rawItem in rawLines) {
+    if (rawItem is! Map) continue;
+    final item = rawItem.map((key, value) => MapEntry(key.toString(), value));
+    {
       double timeSec = 0.0;
       if (item['time'] is num) {
         timeSec = (item['time'] as num).toDouble();
@@ -1769,28 +1753,41 @@ List<_LyricLineItem> _parseLyricsJson(String jsonStr) {
         endTimeSec = (item['endTimeMs'] as num).toDouble() / 1000.0;
       }
 
-      final rawText = (item['text'] as String?) ?? '';
+      final rawText = item['text'] is String ? item['text'] as String : '';
       final text = _cleanLyricText(rawText);
 
-      final rawTrans = (item['translation'] as String?);
+      final rawTrans = item['translation'] is String
+          ? item['translation'] as String
+          : null;
       final translation = rawTrans != null ? _cleanLyricText(rawTrans) : null;
 
-      final rawRomaji = (item['romaji'] as String?)?.trim();
+      final rawRomaji = item['romaji'] is String
+          ? (item['romaji'] as String).trim()
+          : null;
       final romaji = (rawRomaji != null && rawRomaji.isNotEmpty)
           ? rawRomaji
           : null;
 
       final words = <_LyricWordItem>[];
-      final rawWords = item['words'] as List?;
-      if (rawWords != null && rawWords.isNotEmpty) {
-        for (final w in rawWords) {
-          if (w is Map<String, dynamic>) {
-            final wText = _cleanLyricWordText((w['text'] as String?) ?? '');
-            final wStart = (w['start'] as num?)?.toDouble() ?? 0.0;
-            final wEnd = (w['end'] as num?)?.toDouble() ?? 0.0;
-            if (wText.isNotEmpty) {
-              words.add(_LyricWordItem(text: wText, start: wStart, end: wEnd));
-            }
+      final rawWordsValue = item['words'];
+      final rawWords = rawWordsValue is List ? rawWordsValue : const [];
+      if (rawWords.isNotEmpty) {
+        for (final rawWord in rawWords) {
+          if (rawWord is! Map) continue;
+          final word = rawWord.map(
+            (key, value) => MapEntry(key.toString(), value),
+          );
+          final wText = _cleanLyricWordText(
+            word['text'] is String ? word['text'] as String : '',
+          );
+          final wStart = word['start'] is num
+              ? (word['start'] as num).toDouble()
+              : 0.0;
+          final wEnd = word['end'] is num
+              ? (word['end'] as num).toDouble()
+              : 0.0;
+          if (wText.isNotEmpty) {
+            words.add(_LyricWordItem(text: wText, start: wStart, end: wEnd));
           }
         }
       }
@@ -1818,22 +1815,24 @@ List<_LyricLineItem> _normalizeBoundaries(List<_LyricLineItem> lines) {
   // Core 优先（music/lyrics/lyric_boundary 单点移植，7202283）：桥异常回退
   // 下方 Dart 原实现。
   try {
-    final out = jsonDecode(normalizeLyricBoundaries(
-          linesJson: jsonEncode([
-            for (final line in lines)
-              {
-                'time_ms': line.timeMs,
-                'end_ms': line.endTimeMs,
-                'text': line.text,
-                if (line.translation != null) 'translation': line.translation,
-                if (line.romaji != null) 'romaji': line.romaji,
-                'words': [
-                  for (final w in line.words)
-                    {'text': w.text, 'start': w.start, 'end': w.end},
-                ],
-              },
-          ]),
-        )!);
+    final out = jsonDecode(
+      normalizeLyricBoundaries(
+        linesJson: jsonEncode([
+          for (final line in lines)
+            {
+              'time_ms': line.timeMs,
+              'end_ms': line.endTimeMs,
+              'text': line.text,
+              if (line.translation != null) 'translation': line.translation,
+              if (line.romaji != null) 'romaji': line.romaji,
+              'words': [
+                for (final w in line.words)
+                  {'text': w.text, 'start': w.start, 'end': w.end},
+              ],
+            },
+        ]),
+      )!,
+    );
     if (out is List) {
       return [
         for (final m in out)

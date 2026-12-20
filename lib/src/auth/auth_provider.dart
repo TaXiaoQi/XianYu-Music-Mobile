@@ -7,7 +7,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/application_logger.dart';
 import '../core/db_path.dart';
-import '../core/secure_store.dart' show kTokenSealPrefix, sealToken, unsealToken;
+import '../core/json_safe.dart';
+import '../core/secure_store.dart'
+    show kTokenSealPrefix, sealToken, unsealToken;
 import '../device/device_info.dart' show fetchStableDeviceId;
 import '../rust/api.dart';
 import 'server_models.dart';
@@ -38,31 +40,32 @@ class AuthUser {
 
   factory AuthUser.fromJson(Map<String, dynamic> j) {
     final idRaw = j['user_id'] ?? j['id'] ?? '';
-    final username = (j['username'] as String?) ?? '';
-    final nickname = ((j['nickname'] as String?)?.isNotEmpty ?? false)
-        ? (j['nickname'] as String)
+    final username = jsonString(j['username']);
+    final rawNickname = jsonNullableString(j['nickname']);
+    final nickname = (rawNickname != null && rawNickname.isNotEmpty)
+        ? rawNickname
         : username;
     final ciyuanxi = j['ciyuanxi_id'];
     return AuthUser(
       id: idRaw.toString(),
       username: username,
       nickname: nickname,
-      email: (j['email'] as String?) ?? '',
-      avatar: (j['avatar_url'] ?? j['avatar']) as String?,
+      email: jsonString(j['email']),
+      avatar: jsonNullableString(j['avatar_url'] ?? j['avatar']),
       ciyuanxiId: ciyuanxi?.toString(),
-      role: (j['role'] as String?) ?? '',
+      role: jsonString(j['role']),
     );
   }
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'username': username,
-        'nickname': nickname,
-        'email': email,
-        'avatar': avatar,
-        'ciyuanxi_id': ciyuanxiId,
-        'role': role,
-      };
+    'id': id,
+    'username': username,
+    'nickname': nickname,
+    'email': email,
+    'avatar': avatar,
+    'ciyuanxi_id': ciyuanxiId,
+    'role': role,
+  };
 }
 
 class AuthState {
@@ -154,10 +157,10 @@ class HumanCaptcha {
   });
 
   factory HumanCaptcha.fromJson(Map<String, dynamic> j) => HumanCaptcha(
-        captchaId: (j['captcha_id'] ?? '').toString(),
-        question: (j['question'] ?? '').toString(),
-        expireSeconds: (j['expire_seconds'] as num?)?.toInt(),
-      );
+    captchaId: (j['captcha_id'] ?? '').toString(),
+    question: (j['question'] ?? '').toString(),
+    expireSeconds: (j['expire_seconds'] as num?)?.toInt(),
+  );
 }
 
 class HumanCaptchaConfig {
@@ -170,7 +173,8 @@ class HumanCaptchaConfig {
     this.siteKey = '',
   });
 
-  bool get isProviderEnabled => enabled && siteKey.isNotEmpty && provider != 'off';
+  bool get isProviderEnabled =>
+      enabled && siteKey.isNotEmpty && provider != 'off';
 }
 
 class HumanCaptchaPayload {
@@ -193,10 +197,7 @@ class HumanCaptchaPayload {
           'turnstile_token': providerToken,
           'captcha_provider': provider,
         }
-      : {
-          'captcha_id': captchaId,
-          'captcha_answer': captchaAnswer,
-        };
+      : {'captcha_id': captchaId, 'captcha_answer': captchaAnswer};
 }
 
 class AuthNotifier extends StateNotifier<AuthState> {
@@ -320,8 +321,10 @@ class AuthNotifier extends StateNotifier<AuthState> {
   }
 
   Future<Map<String, dynamic>> requestAction(
-      String action, Map<String, dynamic> body,
-      {int? fetchTimeoutMs}) async {
+    String action,
+    Map<String, dynamic> body, {
+    int? fetchTimeoutMs,
+  }) async {
     await _ensureRestored();
     final dir = await _dataDir();
     final finalBody = Map<String, dynamic>.from(body);
@@ -334,7 +337,9 @@ class AuthNotifier extends StateNotifier<AuthState> {
       dataDir: dir,
       action: action,
       bodyJson: jsonEncode(finalBody),
-      fetchTimeoutMs: fetchTimeoutMs == null ? null : BigInt.from(fetchTimeoutMs),
+      fetchTimeoutMs: fetchTimeoutMs == null
+          ? null
+          : BigInt.from(fetchTimeoutMs),
     );
     final j = jsonDecode(res) as Map<String, dynamic>;
     final code = (j['code'] as num?)?.toInt() ?? -1;
@@ -351,8 +356,10 @@ class AuthNotifier extends StateNotifier<AuthState> {
   }
 
   Future<dynamic> requestActionList(
-      String action, Map<String, dynamic> body,
-      {int? fetchTimeoutMs}) async {
+    String action,
+    Map<String, dynamic> body, {
+    int? fetchTimeoutMs,
+  }) async {
     await _ensureRestored();
     final dir = await _dataDir();
     final finalBody = Map<String, dynamic>.from(body);
@@ -365,8 +372,9 @@ class AuthNotifier extends StateNotifier<AuthState> {
       dataDir: dir,
       action: action,
       bodyJson: jsonEncode(finalBody),
-      fetchTimeoutMs:
-          fetchTimeoutMs == null ? null : BigInt.from(fetchTimeoutMs),
+      fetchTimeoutMs: fetchTimeoutMs == null
+          ? null
+          : BigInt.from(fetchTimeoutMs),
     );
     final j = jsonDecode(res) as Map<String, dynamic>;
     final code = (j['code'] as num?)?.toInt() ?? -1;
@@ -381,8 +389,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
     return j['data'];
   }
 
-  static final _sessionExpiredRe =
-      RegExp(r'登录状态已失效|登录已过期|登录状态与账号不匹配');
+  static final _sessionExpiredRe = RegExp(r'登录状态已失效|登录已过期|登录状态与账号不匹配');
 
   bool _isSessionExpired(int code, String msg) =>
       code == 401 && _sessionExpiredRe.hasMatch(msg);
@@ -442,7 +449,8 @@ class AuthNotifier extends StateNotifier<AuthState> {
     try {
       final data = await requestAction('email_get_captcha_config', {});
       final cfg = HumanCaptchaConfig(
-        enabled: (data['enabled'] == true) &&
+        enabled:
+            (data['enabled'] == true) &&
             (data['site_key'] ?? '').toString().isNotEmpty,
         provider: (data['provider'] ?? 'off').toString(),
         siteKey: (data['site_key'] ?? '').toString(),
@@ -464,8 +472,11 @@ class AuthNotifier extends StateNotifier<AuthState> {
     });
   }
 
-  Future<String> sendCode(String email, String type,
-      {HumanCaptchaPayload? captcha}) async {
+  Future<String> sendCode(
+    String email,
+    String type, {
+    HumanCaptchaPayload? captcha,
+  }) async {
     final data = await requestAction('send_verify_code', {
       'email': email,
       'type': type,
