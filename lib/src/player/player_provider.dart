@@ -84,6 +84,10 @@ part 'player_provider.system.dart';
 part 'player_provider.playback.dart';
 part 'player_provider.lifecycle.dart';
 part 'player_provider.shuffle.dart';
+part 'player_provider.source.part2.dart';
+part 'player_provider.source.part3.dart';
+part 'player_provider.audio_chain.part2.dart';
+part 'player_provider.audio_chain.part3.dart';
 
 XianYuAudioHandler? audioHandler;
 

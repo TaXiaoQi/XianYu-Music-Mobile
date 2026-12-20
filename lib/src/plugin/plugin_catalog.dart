@@ -17,6 +17,7 @@ import 'plugin_models.dart';
 part 'plugin_catalog.models.dart';
 part 'plugin_catalog.service.dart';
 part 'plugin_catalog.utils.dart';
+part 'plugin_catalog.service.part2.dart';
 
 class PluginCatalogService {
   final PluginEngine engine;
