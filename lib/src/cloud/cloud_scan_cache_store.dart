@@ -8,6 +8,7 @@
 import 'dart:convert';
 
 import '../core/application_logger.dart';
+import '../core/json_safe.dart';
 import '../core/secure_store.dart';
 import 'cloud_types.dart';
 
@@ -63,10 +64,7 @@ class CloudScanCacheStore {
           final savedAtMs = v['savedAt'];
           final filesRaw = v['files'];
           if (savedAtMs is! num || filesRaw is! List) return;
-          final files = filesRaw
-              .whereType<Map>()
-              .map((f) => CloudFile.fromJson(Map<String, dynamic>.from(f)))
-              .toList();
+          final files = jsonMapList(filesRaw).map(CloudFile.fromJson).toList();
           map[k] = CachedScan(
             DateTime.fromMillisecondsSinceEpoch(savedAtMs.toInt()),
             files,

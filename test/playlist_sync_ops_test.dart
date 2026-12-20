@@ -191,7 +191,7 @@ void main() {
           'id': 'pl-1',
           'name': '云端歌单',
           'cloudId': 'c-1',
-          'songs': [],
+          'songs': <dynamic>[],
         },
       },
     ], env.target);
@@ -313,7 +313,12 @@ void main() {
       ImportedPlaylist(id: 'pl-1', name: '已有', songs: [], importedAt: 1),
     );
     await applySyncOps([
-      {'type': 'add_songs', 'cloudId': 'c-1', 'id': 'pl-1', 'songs': []},
+      {
+        'type': 'add_songs',
+        'cloudId': 'c-1',
+        'id': 'pl-1',
+        'songs': <dynamic>[],
+      },
     ], env.target);
     expect(env.playlists.first.cloudId, 'c-1');
 
@@ -329,7 +334,7 @@ void main() {
       ),
     );
     await applySyncOps([
-      {'type': 'add_songs', 'cloudId': 'c-9', 'songs': []},
+      {'type': 'add_songs', 'cloudId': 'c-9', 'songs': <dynamic>[]},
     ], env2.target);
     expect(env2.playlists.first.cloudId, 'c-9');
   });
@@ -415,7 +420,7 @@ void main() {
           'id': 'pl-2',
           'name': '新歌单',
           'cloudId': 'c-2',
-          'songs': [],
+          'songs': <dynamic>[],
         },
       },
     ], env.target);
@@ -722,7 +727,7 @@ void main() {
           'id': 'pl-1',
           'name': '云端歌单',
           'cloudId': 'c-9',
-          'songs': [],
+          'songs': <dynamic>[],
         },
       },
     ], env.target);

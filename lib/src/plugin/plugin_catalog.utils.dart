@@ -32,10 +32,7 @@ bool? extractMfIsEnd(dynamic result) {
 
 List<Map<String, dynamic>> extractMfResultList(dynamic result) {
   if (result is List) {
-    return result
-        .whereType<Map>()
-        .map((e) => e.cast<String, dynamic>())
-        .toList();
+    return jsonMapList(result);
   }
   if (result is! Map) return const [];
   const fields = [
@@ -59,7 +56,7 @@ List<Map<String, dynamic>> extractMfResultList(dynamic result) {
   for (final f in fields) {
     final v = result[f];
     if (v is List && v.isNotEmpty) {
-      return v.whereType<Map>().map((e) => e.cast<String, dynamic>()).toList();
+      return jsonMapList(v);
     }
   }
   for (final f in fields) {
@@ -237,9 +234,9 @@ String? _extractCoverFromNode(Map<String, dynamic> node) {
   ];
   for (final k in direct) {
     final v = node[k];
-    if (_looksLikeCoverUrl(v)) return v;
+    if (_looksLikeCoverUrl(v)) return v as String;
     final rv = raw[k];
-    if (_looksLikeCoverUrl(rv)) return rv;
+    if (_looksLikeCoverUrl(rv)) return rv as String;
   }
   const kwShortKeys = [
     'web_albumpic_short',
@@ -257,15 +254,15 @@ String? _extractCoverFromNode(Map<String, dynamic> node) {
       if (src is! Map) continue;
       for (final kk in ['picUrl', 'blurPicUrl']) {
         final u = src[kk];
-        if (_looksLikeCoverUrl(u)) return u;
+        if (_looksLikeCoverUrl(u)) return u as String;
       }
     }
   }
   for (final k in ['picUrl', 'coverImgUrl']) {
     final v = node[k];
-    if (_looksLikeCoverUrl(v)) return v;
+    if (_looksLikeCoverUrl(v)) return v as String;
     final rv = raw[k];
-    if (_looksLikeCoverUrl(rv)) return rv;
+    if (_looksLikeCoverUrl(rv)) return rv as String;
   }
   final ne = _neteaseCoverUrl(node);
   if (ne != null) return ne;
@@ -323,7 +320,7 @@ String? _extractAvatar(Map<String, dynamic> item) {
   ];
   for (final k in candidates) {
     final v = item[k];
-    if (_looksLikeCoverUrl(v)) return v;
+    if (_looksLikeCoverUrl(v)) return v as String;
   }
   return _extractCover(item);
 }

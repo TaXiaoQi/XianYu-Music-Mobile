@@ -72,7 +72,7 @@ class HistorySyncService {
         limit: BigInt.from(5000),
       );
       final existing = <String, int>{};
-      for (final e in (jsonDecode(existingJson) as List).cast<Map>()) {
+      for (final e in jsonMapList(jsonDecode(existingJson))) {
         final p = e['songPath'] as String? ?? '';
         if (p.isNotEmpty) existing[p] = (e['playedAt'] as num?)?.toInt() ?? 0;
       }

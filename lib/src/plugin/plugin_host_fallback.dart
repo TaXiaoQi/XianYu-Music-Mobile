@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import '../core/application_logger.dart';
+import '../core/json_safe.dart';
 import '../rust/api.dart' as frb;
 import 'fallback_modules/registry.dart';
 import 'fallback_modules/types.dart'
@@ -62,9 +63,7 @@ Future<List<Map<String, dynamic>>> _qqHostSearchBuiltinItems(
     );
     final list = jsonDecode(json);
     if (list is! List || list.isEmpty) return const [];
-    return list
-        .whereType<Map>()
-        .map((e) => e.cast<String, dynamic>())
+    return jsonMapList(list)
         .map(_lxItemToQqMusicFreeItem)
         .where((m) => (m['songmid'] ?? '').toString().isNotEmpty)
         .toList();
@@ -144,9 +143,8 @@ Future<List<Map<String, dynamic>>> _qqHostAlbumSearchBuiltinItems(
     );
     final list = jsonDecode(json);
     if (list is! List || list.isEmpty) return const [];
-    return list
-        .whereType<Map>()
-        .map((e) => qqRawAlbumToMusicFreeItem(e.cast<String, dynamic>()))
+    return jsonMapList(list)
+        .map(qqRawAlbumToMusicFreeItem)
         .where((m) => (m['albumMID'] ?? '').toString().isNotEmpty)
         .toList();
   } catch (_) {
@@ -188,9 +186,7 @@ Future<List<Map<String, dynamic>>> _qqHostAlbumSongsBuiltinItems(
     );
     final list = jsonDecode(json);
     if (list is! List || list.isEmpty) return const [];
-    return list
-        .whereType<Map>()
-        .map((e) => e.cast<String, dynamic>())
+    return jsonMapList(list)
         .map(_lxItemToQqMusicFreeItem)
         .where((m) => (m['songmid'] ?? '').toString().isNotEmpty)
         .toList();
@@ -342,9 +338,7 @@ Future<List<PluginSearchResult>> lxHostSearchFallback(
           'list=${(list is List) ? list.length : 'nonList'}',
     );
     if (list is! List || list.isEmpty) return const [];
-    return list
-        .whereType<Map>()
-        .map((e) => e.cast<String, dynamic>())
+    return jsonMapList(list)
         .where((m) => (m['songmid'] ?? '').toString().isNotEmpty)
         .map((m) => lxSearchItemToResult(sourceKey, m))
         .toList();
@@ -378,9 +372,7 @@ Future<List<Map<String, dynamic>>> lxHostPlaylistSearchFallback(
           'list=${(list is List) ? list.length : 'nonList'}',
     );
     if (list is! List || list.isEmpty) return const [];
-    return list
-        .whereType<Map>()
-        .map((e) => e.cast<String, dynamic>())
+    return jsonMapList(list)
         .where((m) => (m['playlist_id'] ?? '').toString().isNotEmpty)
         .map((m) {
           final playlistId = (m['playlist_id'] ?? '').toString();
@@ -431,9 +423,7 @@ Future<List<PluginSearchResult>> lxHostPlaylistTracksFallback(
           'list=${(list is List) ? list.length : 'nonList'}',
     );
     if (list is! List || list.isEmpty) return const [];
-    return list
-        .whereType<Map>()
-        .map((e) => e.cast<String, dynamic>())
+    return jsonMapList(list)
         .where((m) => (m['songmid'] ?? '').toString().isNotEmpty)
         .map((m) => lxSearchItemToResult(sourceKey, m))
         .toList();
@@ -494,11 +484,9 @@ Future<List<Map<String, dynamic>>> lxToplistBoardSongsFallback(
     final result = jsonDecode(json);
     final list = result is Map ? result['list'] : null;
     if (list is! List) return const [];
-    return list
-        .whereType<Map>()
-        .map((e) => e.cast<String, dynamic>())
-        .where((m) => (m['songmid'] ?? '').toString().isNotEmpty)
-        .toList();
+    return jsonMapList(
+      list,
+    ).where((m) => (m['songmid'] ?? '').toString().isNotEmpty).toList();
   } catch (e, st) {
     AppLog.warn(
       'plugin',

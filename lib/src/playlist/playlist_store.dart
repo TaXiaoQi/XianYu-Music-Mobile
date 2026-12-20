@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../core/json_safe.dart';
 import '../plugin/plugin_backup_import.dart';
 import '../i18n/i18n.dart';
 
@@ -53,10 +54,7 @@ class ImportedPlaylist {
   factory ImportedPlaylist.fromJson(Map<String, dynamic> j) => ImportedPlaylist(
     id: j['id'] as String? ?? '',
     name: j['name'] as String? ?? tr('未命名歌单'),
-    songs: (j['songs'] as List? ?? [])
-        .whereType<Map>()
-        .map((e) => ImportedSong.fromJson(e.cast<String, dynamic>()))
-        .toList(),
+    songs: jsonMapList(j['songs']).map(ImportedSong.fromJson).toList(),
     importedAt: (j['importedAt'] as num?)?.toInt() ?? 0,
     cloudId: j['cloudId'] as String?,
     isCloud: j['isCloud'] == true,
@@ -122,11 +120,9 @@ class PlaylistStore {
     final raw = prefs.getString(_key);
     if (raw == null || raw.isEmpty) return const [];
     try {
-      final list = jsonDecode(raw) as List;
-      final playlists = list
-          .whereType<Map>()
-          .map((e) => ImportedPlaylist.fromJson(e.cast<String, dynamic>()))
-          .toList();
+      final playlists = jsonMapList(
+        jsonDecode(raw),
+      ).map(ImportedPlaylist.fromJson).toList();
       final usedIds = <String>{};
       var repaired = false;
       final normalized = playlists.map((playlist) {

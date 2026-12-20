@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../auth/auth_provider.dart';
 import '../core/application_logger.dart';
+import '../core/json_safe.dart';
 import '../home/daily_recommend.dart';
 import '../player/player_provider.dart';
 import '../plugin/plugin_provider.dart';
@@ -169,11 +170,7 @@ class FavoritesStore {
     final raw = prefs.getString(_key);
     if (raw == null || raw.isEmpty) return const [];
     try {
-      final list = jsonDecode(raw) as List;
-      return list
-          .whereType<Map>()
-          .map((e) => FavoriteEntry.fromJson(e.cast<String, dynamic>()))
-          .toList();
+      return jsonMapList(jsonDecode(raw)).map(FavoriteEntry.fromJson).toList();
     } catch (_) {
       return const [];
     }
@@ -224,11 +221,9 @@ class FavoritesCollectionStore {
     final raw = prefs.getString(_key);
     if (raw == null || raw.isEmpty) return const [];
     try {
-      final list = jsonDecode(raw) as List;
-      return list
-          .whereType<Map>()
-          .map((e) => FavoriteCollection.fromJson(e.cast<String, dynamic>()))
-          .toList();
+      return jsonMapList(
+        jsonDecode(raw),
+      ).map(FavoriteCollection.fromJson).toList();
     } catch (_) {
       return const [];
     }

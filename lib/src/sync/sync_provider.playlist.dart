@@ -228,10 +228,7 @@ class PlaylistSyncService {
   /// 被替换歌单的墓碑随之清除，避免下次上传把覆盖前的删除重放到云端。
   Future<void> _downloadOverwriteSnapshot() async {
     final data = await _api.fileSyncDownload();
-    final cloudPlaylists = ((data?['playlists'] as List?) ?? const [])
-        .whereType<Map>()
-        .map((e) => e.cast<String, dynamic>())
-        .toList();
+    final cloudPlaylists = jsonMapList(data?['playlists']);
     if (cloudPlaylists.isEmpty) {
       _lens.item = _lens.item.copyWith(
         syncing: false,
@@ -268,9 +265,7 @@ class PlaylistSyncService {
       final deletedPaths = ((pl['deletedSongPaths'] as List?) ?? const [])
           .whereType<String>()
           .toSet();
-      final rawSongs = ((pl['songs'] as List?) ?? const [])
-          .whereType<Map>()
-          .toList();
+      final rawSongs = jsonMapList(pl['songs']);
       // 仅过滤云端自带的 deletedSongPaths，不应用本地墓碑
       final visibleRaw = rawSongs.where((e) {
         final p = e['path'] as String?;
@@ -350,10 +345,7 @@ class PlaylistSyncService {
           .toSet(),
     );
     final downloadSkip = await PlaylistSongSyncState.downloadSkipPlaylistIds();
-    final ops = ((data['ops'] as List?) ?? const [])
-        .whereType<Map>()
-        .map((e) => e.cast<String, dynamic>())
-        .toList();
+    final ops = jsonMapList(data['ops']);
     // "仅删本地（云端保留）"的歌单：跳过 create，防止被同步拉回来
     final filteredOps = ops.where((op) {
       if (op['type'] != 'create_playlist') return true;
@@ -431,15 +423,11 @@ class PlaylistSyncService {
           .toSet(),
     );
     final downloadSkip = await PlaylistSongSyncState.downloadSkipPlaylistIds();
-    final cloudPlaylists = ((data?['playlists'] as List?) ?? const [])
-        .whereType<Map>()
-        .map((e) => e.cast<String, dynamic>())
-        .where((pl) {
-          // 与 v2 一致："仅删本地"的歌单不再从云端拉回
-          final cid = (pl['cloudId'] as String?) ?? '';
-          return cid.isEmpty || !downloadSkip.contains(cid);
-        })
-        .toList();
+    final cloudPlaylists = jsonMapList(data?['playlists']).where((pl) {
+      // 与 v2 一致："仅删本地"的歌单不再从云端拉回
+      final cid = (pl['cloudId'] as String?) ?? '';
+      return cid.isEmpty || !downloadSkip.contains(cid);
+    }).toList();
     if (cloudPlaylists.isEmpty) {
       _lens.item = _lens.item.copyWith(
         syncing: false,
@@ -467,9 +455,7 @@ class PlaylistSyncService {
       final pendingSet = cloudId.isNotEmpty
           ? await PlaylistSongSyncState.pendingDeletedSongs(cloudId)
           : const <String>{};
-      final rawSongs = ((pl['songs'] as List?) ?? const [])
-          .whereType<Map>()
-          .toList();
+      final rawSongs = jsonMapList(pl['songs']);
       final visibleRaw = rawSongs.where((e) {
         final p = e['path'] as String?;
         if (p == null) return true;

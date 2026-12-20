@@ -43,7 +43,7 @@ class _ChangePasswordDialogState extends State<ChangePasswordDialog> {
     setState(() => _countdown = 60);
     Future.doWhile(() async {
       if (_countdown <= 0) return false;
-      await Future.delayed(const Duration(seconds: 1));
+      await Future<void>.delayed(const Duration(seconds: 1));
       if (!mounted) return false;
       setState(() => _countdown--);
       return true;
@@ -287,7 +287,7 @@ class _ForgotPasswordDialogState extends State<ForgotPasswordDialog> {
     setState(() => _countdown = 60);
     Future.doWhile(() async {
       if (_countdown <= 0) return false;
-      await Future.delayed(const Duration(seconds: 1));
+      await Future<void>.delayed(const Duration(seconds: 1));
       if (!mounted) return false;
       setState(() => _countdown--);
       return true;

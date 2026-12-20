@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import '../core/json_safe.dart';
 import '../i18n/i18n.dart';
 
 class AudioOutputDevice {
@@ -43,11 +44,9 @@ Future<List<AudioOutputDevice>> listOutputDevices() async {
       const channel = MethodChannel('xianyu/audio_devices');
       final raw = await channel.invokeMethod<String>('listOutputDevices');
       if (raw == null || raw.isEmpty) return const [];
-      final list = jsonDecode(raw) as List;
-      return list
-          .whereType<Map>()
-          .map((e) => AudioOutputDevice.fromJson(Map<String, dynamic>.from(e)))
-          .toList();
+      return jsonMapList(
+        jsonDecode(raw),
+      ).map(AudioOutputDevice.fromJson).toList();
     } catch (_) {
       return const [];
     }

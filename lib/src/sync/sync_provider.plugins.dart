@@ -328,10 +328,7 @@ class PluginsSyncService {
         AppLog.info('sync', '覆盖下载已清空本地插件与订阅');
       }
 
-      final cloudSubs = ((snapshot['subscriptions'] as List?) ?? const [])
-          .whereType<Map>()
-          .map((e) => e.cast<String, dynamic>())
-          .toList();
+      final cloudSubs = jsonMapList(snapshot['subscriptions']);
       var mergedSubs = 0;
       if (cloudSubs.isNotEmpty) {
         mergedSubs = await _ref
@@ -596,8 +593,7 @@ class PluginsSyncService {
   ) async {
     try {
       final cloud = await _api.downloadPluginSnapshot();
-      final cloudIds = ((cloud['plugins'] as List?) ?? const [])
-          .whereType<Map>()
+      final cloudIds = jsonMapList(cloud['plugins'])
           .map((e) => (e['id'] as String?) ?? '')
           .where((id) => id.isNotEmpty && !localIds.contains(id))
           .toList();
@@ -605,8 +601,7 @@ class PluginsSyncService {
           .map((s) => (s['url'] as String?) ?? '')
           .where((u) => u.isNotEmpty)
           .toSet();
-      final cloudSubUrls = ((cloud['subscriptions'] as List?) ?? const [])
-          .whereType<Map>()
+      final cloudSubUrls = jsonMapList(cloud['subscriptions'])
           .map((e) => (e['url'] as String?) ?? '')
           .where((u) => u.isNotEmpty && !localSubUrls.contains(u))
           .toList();

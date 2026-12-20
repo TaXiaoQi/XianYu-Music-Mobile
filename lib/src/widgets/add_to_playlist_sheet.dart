@@ -78,7 +78,7 @@ Future<void> showAddToPlaylistSheet(
   await manager.refresh();
   if (!context.mounted) return;
 
-  await showSheetDialog(
+  await showSheetDialog<void>(
     context,
     (_) => Consumer(
       builder: (context, ref, _) {
@@ -256,7 +256,7 @@ Future<void> showPlaylistActionsSheet(
 ) async {
   final manager = ref.read(playlistManagerProvider.notifier);
   final scheme = Theme.of(context).colorScheme;
-  await showSheetDialog(
+  await showSheetDialog<void>(
     context,
     (_) => SafeArea(
       child: Column(

@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import '../core/json_safe.dart';
 import '../plugin/plugin_backup_import.dart';
 import '../playlist/playlist_store.dart';
 import '../rust/api.dart' as rust;
@@ -304,9 +305,7 @@ Future<SyncOpsOutcome?> _applySyncOpsViaCore(
     final result = jsonDecode(resultJson) as Map;
     final newState = result['newState'];
     if (newState is! Map) return null;
-    final playlistsJson = ((newState['playlists'] as List?) ?? const [])
-        .whereType<Map>()
-        .toList();
+    final playlistsJson = jsonMapList(newState['playlists']);
     // Core 不重排既有歌单：前 originals.length 项一一对应原工作集，
     // 其后为 create_playlist 新建歌单（id 可能缺省/冲突，按 Dart 规则补齐）
     final rebuilt = <ImportedPlaylist>[];
@@ -347,10 +346,7 @@ ImportedPlaylist _playlistFromCoreJson(
   if (id.isEmpty || (existing == null && usedIds.contains(id))) {
     id = PlaylistStore.newId(usedIds);
   }
-  final songs = ((j['songs'] as List?) ?? const [])
-      .whereType<Map>()
-      .map((e) => ImportedSong.fromJson(e.cast<String, dynamic>()))
-      .toList();
+  final songs = jsonMapList(j['songs']).map(ImportedSong.fromJson).toList();
   return ImportedPlaylist(
     id: id,
     name: (j['name'] as String?) ?? existing?.name ?? '',
@@ -391,10 +387,7 @@ SyncOpsOutcome _applySyncOpsDart(
           cloudId,
           _nonEmptyStr(cloudPl['id']),
         );
-        final cloudSongs = ((cloudPl['songs'] as List?) ?? const [])
-            .whereType<Map>()
-            .map(_asMap)
-            .toList();
+        final cloudSongs = jsonMapList(cloudPl['songs']).map(_asMap).toList();
         final deletedPaths =
             ((cloudPl['deletedSongPaths'] as List?) ?? const [])
                 .whereType<String>()
@@ -449,8 +442,7 @@ SyncOpsOutcome _applySyncOpsDart(
             : _MetaPatch(cloudId: cloudId);
         final effCloudId = _hasCloudId(existing) ? existing.cloudId! : cloudId;
         final visible = <ImportedSong>[];
-        for (final raw
-            in ((op['songs'] as List?) ?? const []).whereType<Map>()) {
+        for (final raw in jsonMapList(op['songs'])) {
           final payload = _asMap(raw);
           final p = payload['path'] as String?;
           if (p != null &&

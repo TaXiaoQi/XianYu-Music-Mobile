@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/application_logger.dart';
+import '../core/json_safe.dart';
 import 'plugin_engine.dart';
 import 'plugin_models.dart';
 
@@ -39,8 +40,8 @@ class PluginUserVar {
       list = raw.entries
           .map(
             (e) => e.value is Map
-                ? {'name': e.key, ...e.value}
-                : {'name': e.key, 'defaultValue': e.value},
+                ? <String, dynamic>{'name': e.key, ...jsonMap(e.value)!}
+                : <String, dynamic>{'name': e.key, 'defaultValue': e.value},
           )
           .toList();
     } else {
@@ -61,11 +62,11 @@ class PluginUserVar {
           ? 'select'
           : 'text';
 
-      final rawOptions = v['options'] is List
+      final List<dynamic> rawOptions = v['options'] is List
           ? v['options'] as List
           : v['enums'] is List
           ? v['enums'] as List
-          : const [];
+          : const <dynamic>[];
       final options = <String>[];
       for (final opt in rawOptions) {
         String? value;

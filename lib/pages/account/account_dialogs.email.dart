@@ -34,7 +34,7 @@ class _BindEmailDialogState extends State<BindEmailDialog> {
     setState(() => _countdown = 60);
     Future.doWhile(() async {
       if (_countdown <= 0) return false;
-      await Future.delayed(const Duration(seconds: 1));
+      await Future<void>.delayed(const Duration(seconds: 1));
       if (!mounted) return false;
       setState(() => _countdown--);
       return true;

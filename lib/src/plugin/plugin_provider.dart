@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/app_http.dart' show createValidatedHttpClient;
 import '../core/db_path.dart';
 import '../core/application_logger.dart';
+import '../core/json_safe.dart';
 import '../core/rust_init.dart';
 import '../core/settings.dart';
 import '../auth/account_api.dart';
@@ -169,7 +170,7 @@ Future<String?> fetchPluginScriptWithRetry(
     if (i < attempts) {
       // 重试间隔中响应取消，避免取消后仍空转完整重试链
       if (cancelled?.call() ?? false) return null;
-      await Future.delayed(const Duration(milliseconds: 800));
+      await Future<void>.delayed(const Duration(milliseconds: 800));
     }
   }
   AppLog.error(
@@ -545,7 +546,7 @@ class PluginManager extends StateNotifier<PluginListState> {
     if (!trimmed.startsWith('{') && !trimmed.startsWith('[')) return null;
     try {
       final json = jsonDecode(trimmed);
-      final List? list;
+      final List<dynamic>? list;
       if (json is List) {
         list = json;
       } else if (json is Map) {
@@ -575,9 +576,7 @@ class PluginManager extends StateNotifier<PluginListState> {
       final isBakav2Url =
           sourceUrl != null &&
           RegExp(r'/bakav2(\?|$)').hasMatch(sourceUrl.trim());
-      final items = list
-          .whereType<Map>()
-          .map((e) => e.cast<String, dynamic>())
+      final items = jsonMapList(list)
           .map((e) {
             if ((e['url'] ?? '').toString().isNotEmpty) return e;
             if (!isBakav2Url) return e;
@@ -868,11 +867,11 @@ class PluginManager extends StateNotifier<PluginListState> {
       if (!(t.startsWith('[') || t.startsWith('{'))) continue;
       try {
         final parsed = jsonDecode(t);
-        final items = parsed is List
+        final List<dynamic> items = parsed is List
             ? parsed
             : parsed is Map
             ? parsed.entries.toList()
-            : const [];
+            : const <dynamic>[];
         for (final it in items) {
           if (it is Map) {
             final name = it['name']?.toString() ?? '';

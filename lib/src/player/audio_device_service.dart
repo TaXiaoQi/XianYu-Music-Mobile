@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/application_logger.dart';
+import '../core/json_safe.dart';
 
 /// 输出设备（Android 标准 AudioManager.getDevices，API 23+）：
 /// 经原生 AudioDeviceWatcher 枚举并在插拔/连接变化时推送。
@@ -47,7 +48,7 @@ class AudioDevicesState {
   final int? codecSampleRate;
 
   AudioDevicesState fromList(List<dynamic> list) => AudioDevicesState(
-    outputs: list.whereType<Map>().map(AudioDeviceInfoX.fromMap).toList(),
+    outputs: jsonMapList(list).map(AudioDeviceInfoX.fromMap).toList(),
     codecName: codecName,
     codecSampleRate: codecSampleRate,
   );

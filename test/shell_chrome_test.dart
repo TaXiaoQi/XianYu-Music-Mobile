@@ -57,7 +57,7 @@ void main() {
 
     Navigator.of(
       navContext,
-    ).push(MaterialPageRoute(builder: (_) => const _Probe()));
+    ).push(MaterialPageRoute<void>(builder: (_) => const _Probe()));
     await tester.pumpAndSettle();
     expect(count(tester), 1, reason: '进入后应为 1');
 
@@ -84,11 +84,11 @@ void main() {
 
     Navigator.of(
       navContext,
-    ).push(MaterialPageRoute(builder: (_) => const _Probe()));
+    ).push(MaterialPageRoute<void>(builder: (_) => const _Probe()));
     await tester.pumpAndSettle();
     Navigator.of(
       navContext,
-    ).push(MaterialPageRoute(builder: (_) => const _Probe()));
+    ).push(MaterialPageRoute<void>(builder: (_) => const _Probe()));
     await tester.pumpAndSettle();
     expect(count(tester), 2, reason: '两层页面应为 2');
 
@@ -118,7 +118,7 @@ void main() {
     );
 
     Navigator.of(navContext).push(
-      MaterialPageRoute(
+      MaterialPageRoute<void>(
         builder: (_) =>
             const HideShellChrome(child: Scaffold(body: Text('wrapped'))),
       ),
@@ -162,7 +162,7 @@ void main() {
 
     // 模拟 RoutePageBackdrop：页面内容被带 override 的嵌套 ProviderScope 包住
     Navigator.of(navContext).push(
-      MaterialPageRoute(
+      MaterialPageRoute<void>(
         builder: (_) => ProviderScope(
           overrides: [pageIdProvider.overrideWithValue('search')],
           child: const _MiniBarProbe(),
@@ -194,7 +194,7 @@ void main() {
     );
 
     Navigator.of(navContext).push(
-      MaterialPageRoute(
+      MaterialPageRoute<void>(
         builder: (_) => ProviderScope(
           overrides: [pageIdProvider.overrideWithValue('recognize')],
           child: const _Probe(),

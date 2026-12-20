@@ -14,6 +14,7 @@ import '../cloud/cloud_credentials_store.dart';
 import '../cloud/cloud_folder_selection_store.dart';
 import '../core/application_logger.dart';
 import '../core/db_path.dart';
+import '../core/json_safe.dart';
 import '../core/settings.dart';
 import '../favorites/favorites_provider.dart';
 import '../home/home_providers.dart' show pullListenServerSnapshot;
@@ -485,7 +486,8 @@ class SyncNotifier extends StateNotifier<SyncState> {
       }
       if (jsonContent.trim().isEmpty) return tr('读取文件失败或文件为空');
 
-      final Map<String, dynamic> data = jsonDecode(jsonContent);
+      final Map<String, dynamic> data =
+          jsonDecode(jsonContent) as Map<String, dynamic>;
       final schema = data['schema'] as String?;
 
       if (schema == 'xianyu-music.app-backup') {

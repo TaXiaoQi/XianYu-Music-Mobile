@@ -52,7 +52,9 @@ Map<String, String> parseCookieText(String raw) {
 /// 单对象 {name, value}。
 Map<String, String> _fromJsonCookies(dynamic json) {
   final out = <String, String>{};
-  final items = json is List ? json : (json is Map ? [json] : const []);
+  final List<dynamic> items = json is List
+      ? json
+      : (json is Map ? <dynamic>[json] : const <dynamic>[]);
   for (final e in items) {
     if (e is! Map) continue;
     final name = (e['name'] ?? e['Name'] ?? '').toString().trim();

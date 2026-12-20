@@ -34,8 +34,12 @@ Map<String, dynamic>? jsonMap(Object? value) {
 
 List<Map<String, dynamic>> jsonMapList(Object? value) {
   if (value is! List) return const [];
+  return jsonMapIterable(value);
+}
+
+List<Map<String, dynamic>> jsonMapIterable(Iterable<Object?> values) {
   return [
-    for (final item in value)
+    for (final item in values)
       if (item is Map) item.map((key, val) => MapEntry(key.toString(), val)),
   ];
 }

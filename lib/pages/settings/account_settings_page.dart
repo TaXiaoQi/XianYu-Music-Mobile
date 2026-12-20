@@ -8,6 +8,7 @@ import '../../src/auth/account_api.dart';
 import '../../src/auth/auth_provider.dart';
 import '../../src/core/app_colors.dart';
 import '../../src/core/application_logger.dart';
+import '../../src/core/json_safe.dart';
 import '../../src/responsive/landscape.dart';
 import '../../src/core/db_path.dart';
 import '../../src/sync/sync_provider.dart';
@@ -778,9 +779,7 @@ Future<List<OverwriteStatRow>> _playlistCompareStats(WidgetRef ref) async {
   final local = await PlaylistStore().loadAll();
   final localSongs = local.fold<int>(0, (n, p) => n + p.songs.length);
   final data = await ref.read(accountApiProvider).fileSyncDownload();
-  final cloudPls = ((data?['playlists'] as List?) ?? const [])
-      .whereType<Map>()
-      .toList();
+  final cloudPls = jsonMapList(data?['playlists']);
   final cloudSongs = cloudPls.fold<int>(
     0,
     (n, pl) => n + ((pl['songs'] as List?) ?? const []).length,

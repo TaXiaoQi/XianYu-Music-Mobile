@@ -19,7 +19,7 @@ void main() {
     'song_id': null,
     'album_mid': null,
     'copyright_id': null,
-    'types': [],
+    'types': <dynamic>[],
     'lx_types': {
       '320k': {'size': '10MB', 'hash': 'abc'},
     },
@@ -83,8 +83,11 @@ void main() {
       expect(info['albumName'], '叶惠美');
       expect(info['albumId'], 1234);
       expect(info.containsKey('album_name'), isFalse);
-      expect(info['_types'], isA<Map>());
-      expect((info['_types'] as Map)['320k'], isA<Map>());
+      expect(info['_types'], isA<Map<String, dynamic>>());
+      expect(
+        (info['_types'] as Map<String, dynamic>)['320k'],
+        isA<Map<String, dynamic>>(),
+      );
     });
 
     test('不带在线信息的条目判定为本地', () {

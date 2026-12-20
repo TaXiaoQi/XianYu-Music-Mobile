@@ -311,7 +311,7 @@ class _WallpaperUploadSheetState extends ConsumerState<_WallpaperUploadSheet> {
       if (c != null && c.value.isInitialized) {
         await c.pause();
         await c.seekTo(Duration.zero);
-        await Future.delayed(const Duration(milliseconds: 150));
+        await Future<void>.delayed(const Duration(milliseconds: 150));
       }
       final size = ro.size;
       if (size.width < 8 || size.height < 8) return null;

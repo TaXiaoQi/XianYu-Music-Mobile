@@ -244,10 +244,7 @@ extension AccountApiSync on AccountApi {
       'user_id': ciyuanxiId,
       'merge': merge,
     }, fetchTimeoutMs: 50000);
-    final idMap = (finish['id_map'] as List? ?? const [])
-        .whereType<Map>()
-        .map((e) => e.cast<String, dynamic>())
-        .toList();
+    final idMap = jsonMapList(finish['id_map']);
     return (
       playlistCount: (finish['playlist_count'] as num?)?.toInt() ?? 0,
       songTotal: (finish['song_total'] as num?)?.toInt() ?? 0,

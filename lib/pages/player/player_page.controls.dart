@@ -663,7 +663,7 @@ class _AudioFormatBadge extends ConsumerWidget {
         ? Colors.white.withValues(alpha: 0.62)
         : Colors.white.withValues(alpha: 0.80);
     return GestureDetector(
-      onTap: () => showSheetDialog(
+      onTap: () => showSheetDialog<void>(
         context,
         (sheetContext) => _AudioDetailSheet(chain: chain),
       ),
@@ -1728,7 +1728,9 @@ List<_LyricLineItem> _parseLyricsJson(String jsonStr) {
   final map = decoded.map((key, value) => MapEntry(key.toString(), value));
   final rawLinesValue =
       map['displayLines'] ?? map['display_lines'] ?? map['lines'];
-  final rawLines = rawLinesValue is List ? rawLinesValue : const [];
+  final List<dynamic> rawLines = rawLinesValue is List
+      ? rawLinesValue
+      : const <dynamic>[];
   final lines = <_LyricLineItem>[];
   for (final rawItem in rawLines) {
     if (rawItem is! Map) continue;
@@ -1770,7 +1772,9 @@ List<_LyricLineItem> _parseLyricsJson(String jsonStr) {
 
       final words = <_LyricWordItem>[];
       final rawWordsValue = item['words'];
-      final rawWords = rawWordsValue is List ? rawWordsValue : const [];
+      final List<dynamic> rawWords = rawWordsValue is List
+          ? rawWordsValue
+          : const <dynamic>[];
       if (rawWords.isNotEmpty) {
         for (final rawWord in rawWords) {
           if (rawWord is! Map) continue;

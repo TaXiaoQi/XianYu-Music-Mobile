@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/application_logger.dart';
+import '../core/json_safe.dart';
 import '../plugin/plugin_catalog.dart';
 import '../plugin/plugin_models.dart';
 import '../plugin/plugin_provider.dart';
@@ -122,9 +123,7 @@ class RecommendSheetsPreviewNotifier
       if (raw == null || raw.isEmpty) return null;
       final j = jsonDecode(raw);
       if (j is! Map) return null;
-      final sheets = (j['sheets'] as List? ?? const [])
-          .whereType<Map>()
-          .map((e) => e.cast<String, dynamic>())
+      final sheets = jsonMapList(j['sheets'])
           .map(
             (m) => MfSheetItem(
               id: (m['id'] ?? '').toString(),

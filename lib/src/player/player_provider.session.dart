@@ -235,10 +235,13 @@ extension PlayerNotifierSession on PlayerNotifier {
         return;
       }
 
-      final Map<String, dynamic> data = jsonDecode(jsonStr);
+      final Map<String, dynamic> data =
+          jsonDecode(jsonStr) as Map<String, dynamic>;
       final String curPath = data['currentSongPath'] as String? ?? '';
-      final List rawQueue = data['playQueuePaths'] as List? ?? [];
-      final Map rawMeta = data['queueSongMeta'] as Map? ?? {};
+      final List<dynamic> rawQueue =
+          data['playQueuePaths'] as List? ?? const <dynamic>[];
+      final Map<String, dynamic> rawMeta =
+          jsonMap(data['queueSongMeta']) ?? const <String, dynamic>{};
       final int mode = (data['playMode'] as num?)?.toInt() ?? 0;
       final double pos = (data['currentPositionSecs'] as num?)?.toDouble() ?? 0;
 
@@ -253,7 +256,7 @@ extension PlayerNotifierSession on PlayerNotifier {
       final List<QueueItem> queue = [];
       for (final p in rawQueue) {
         final pathStr = p as String;
-        final meta = rawMeta[pathStr] as Map<String, dynamic>?;
+        final meta = jsonMap(rawMeta[pathStr]);
         if (meta != null) {
           queue.add(
             QueueItem(

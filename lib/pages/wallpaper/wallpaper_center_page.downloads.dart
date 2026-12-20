@@ -35,12 +35,7 @@ class _MyDownloadsTabState extends ConsumerState<_MyDownloadsTab>
       final raw = prefs.getString('xianyu_downloaded_wallpapers_v1');
       final list = raw == null
           ? <Map<String, dynamic>>[]
-          : (jsonDecode(raw) as List)
-                .whereType<Map>()
-                .map(
-                  (m) => Map<String, dynamic>.from(m.cast<String, dynamic>()),
-                )
-                .toList();
+          : jsonMapList(jsonDecode(raw));
       if (mounted) setState(() => _downloads = list);
     } catch (e) {
       AppLog.warn('wallpaper', '读取下载列表失败: $e');

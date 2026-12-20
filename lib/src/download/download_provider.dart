@@ -8,6 +8,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
 
+import '../core/json_safe.dart';
 import 'download_notification_service.dart';
 import 'media_store_writer.dart';
 import '../widgets/app_toast.dart';
@@ -203,12 +204,9 @@ class DownloadManager extends StateNotifier<DownloadState> {
       final json = await readDownloadHistory(dataDir: dataDir);
       final map = jsonDecode(json) as Map<String, dynamic>;
       final history =
-          map.values
-              .whereType<Map>()
-              .map(
-                (e) => DownloadHistoryEntry.fromJson(e.cast<String, dynamic>()),
-              )
-              .toList()
+          jsonMapIterable(
+              map.values,
+            ).map(DownloadHistoryEntry.fromJson).toList()
             ..sort((a, b) => b.downloadedAt.compareTo(a.downloadedAt));
       state = state.copyWith(history: history, loading: false);
     } catch (_) {
@@ -1042,7 +1040,7 @@ class DownloadManager extends StateNotifier<DownloadState> {
             wordByWord: wordByWord,
           );
         } else {
-          final source = item.source ?? parsed['source'] ?? '';
+          final source = item.source ?? jsonString(parsed['source']);
           if (source.isNotEmpty) {
             lyricsText = await _fetchLxLyric(
               source,

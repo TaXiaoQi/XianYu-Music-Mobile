@@ -408,7 +408,9 @@ Future<CommentPage?> _fetchKg(Map<String, dynamic> musicInfo, int page) async {
   if (m == null || (m['list'] is! List)) return empty;
   final items = <CommentItem>[];
   for (final item in (m['list'] as List)) {
-    final raw = item is Map ? item.cast<String, dynamic>() : const {};
+    final raw = item is Map
+        ? item.cast<String, dynamic>()
+        : const <String, dynamic>{};
     final like = raw['like'] is Map
         ? ((raw['like'] as Map)['likenum'] as num?)?.toInt()
         : null;
@@ -585,14 +587,15 @@ Future<CommentPage?> _fetchQishui(
   final comments = (m['comments'] as List?) ?? const [];
   final items = <CommentItem>[];
   for (final raw in comments) {
-    final c = raw is Map ? raw.cast<String, dynamic>() : const {};
+    final c = raw is Map
+        ? raw.cast<String, dynamic>()
+        : const <String, dynamic>{};
     final user = c['user'] is Map
         ? (c['user'] as Map).cast<String, dynamic>()
         : null;
     final av = user?['medium_avatar_url'];
-    num? rawTime = c['time_created'];
-    if (rawTime is! num) rawTime = 0;
-    final t = rawTime.toInt();
+    final rawTime = c['time_created'];
+    final t = rawTime is num ? rawTime.toInt() : 0;
     final createAt = t > 0 && t < 1000000000000 ? t * 1000 : t;
     items.add(
       CommentItem(
