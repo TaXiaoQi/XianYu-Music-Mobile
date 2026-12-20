@@ -6,6 +6,10 @@ import '../core/application_logger.dart';
 import '../i18n/i18n.dart';
 import '../core/json_safe.dart';
 
+part 'sound_effect_provider.ext1.dart';
+part 'sound_effect_provider.ext2.dart';
+part 'sound_effect_provider.ext3.dart';
+
 const eqFreqLabels = [
   '31',
   '62',
@@ -62,74 +66,143 @@ List<ReverbPreset> get algoReverbPresets => <ReverbPreset>[
 
 class SoundEffectSettings {
   final double pitchShift;
+
   final double playbackRate;
+
   final bool preservesPitch;
+
   final String reverbKind;
+
   final String reverbPreset;
+
   final double reverbDry;
+
   final double reverbWet;
+
   final String spatialMode;
+
   final double spatialSpeed;
+
   final double spatialRadius;
+
   final double spatialIntensity;
+
   final String virtualSurroundMode;
+
   final double virtualSurroundSpread;
+
   final bool vocalRemoval;
+
   final bool vibratoEnabled;
+
   final double vibratoRate;
+
   final double vibratoDepth;
+
   final bool tremoloEnabled;
+
   final double tremoloRate;
+
   final double tremoloDepth;
+
   final bool bassBoostEnabled;
+
   final double bassBoostGain;
+
   final bool bassBoostDynamic;
+
   final bool trebleEnabled;
+
   final double trebleGain;
+
   final bool distortionEnabled;
+
   final double distortionAmount;
+
   final String distortionType;
+
   final bool delayEnabled;
+
   final double delayTime;
+
   final double delayFeedback;
+
   final double delayMix;
+
   final String delayType;
+
   final bool flangerEnabled;
+
   final double flangerRate;
+
   final double flangerDepth;
+
   final double flangerFeedback;
+
   final double flangerMix;
+
   final bool phaserEnabled;
+
   final double phaserRate;
+
   final double phaserDepth;
+
   final double phaserFeedback;
+
   final double phaserMix;
+
   final bool compressorEnabled;
+
   final double compressorThreshold;
+
   final double compressorRatio;
+
   final double compressorAttack;
+
   final double compressorRelease;
+
   final bool noiseGateEnabled;
+
   final double noiseGateThreshold;
+
   final bool limiterEnabled;
+
   final double limiterThreshold;
+
   final bool exciterEnabled;
+
   final double exciterAmount;
+
   final double exciterFrequency;
+
   final bool subBassEnabled;
+
   final double subBassAmount;
+
   final double subBassFrequency;
+
   final bool loFiEnabled;
+
   final double loFiSampleRate;
+
   final double loFiBitDepth;
+
   final bool stereoWidenEnabled;
+
   final double stereoWidenAmount;
+
   final bool monoMerge;
+
   final bool channelSwap;
+
   final bool v4aEnabled;
+
   final bool bypass;
+
   final double audioBoost;
+
   final bool eqEnabled;
+
   final List<double> eqGains;
 
   const SoundEffectSettings({
@@ -205,347 +278,7 @@ class SoundEffectSettings {
     this.eqGains = const [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
   });
 
-  SoundEffectSettings copyWith({
-    double? pitchShift,
-    double? playbackRate,
-    bool? preservesPitch,
-    String? reverbKind,
-    String? reverbPreset,
-    double? reverbDry,
-    double? reverbWet,
-    String? spatialMode,
-    double? spatialSpeed,
-    double? spatialRadius,
-    double? spatialIntensity,
-    String? virtualSurroundMode,
-    double? virtualSurroundSpread,
-    bool? vocalRemoval,
-    bool? vibratoEnabled,
-    double? vibratoRate,
-    double? vibratoDepth,
-    bool? tremoloEnabled,
-    double? tremoloRate,
-    double? tremoloDepth,
-    bool? bassBoostEnabled,
-    double? bassBoostGain,
-    bool? bassBoostDynamic,
-    bool? trebleEnabled,
-    double? trebleGain,
-    bool? distortionEnabled,
-    double? distortionAmount,
-    String? distortionType,
-    bool? delayEnabled,
-    double? delayTime,
-    double? delayFeedback,
-    double? delayMix,
-    String? delayType,
-    bool? flangerEnabled,
-    double? flangerRate,
-    double? flangerDepth,
-    double? flangerFeedback,
-    double? flangerMix,
-    bool? phaserEnabled,
-    double? phaserRate,
-    double? phaserDepth,
-    double? phaserFeedback,
-    double? phaserMix,
-    bool? compressorEnabled,
-    double? compressorThreshold,
-    double? compressorRatio,
-    double? compressorAttack,
-    double? compressorRelease,
-    bool? noiseGateEnabled,
-    double? noiseGateThreshold,
-    bool? limiterEnabled,
-    double? limiterThreshold,
-    bool? exciterEnabled,
-    double? exciterAmount,
-    double? exciterFrequency,
-    bool? subBassEnabled,
-    double? subBassAmount,
-    double? subBassFrequency,
-    bool? loFiEnabled,
-    double? loFiSampleRate,
-    double? loFiBitDepth,
-    bool? stereoWidenEnabled,
-    double? stereoWidenAmount,
-    bool? monoMerge,
-    bool? channelSwap,
-    bool? v4aEnabled,
-    bool? bypass,
-    double? audioBoost,
-    bool? eqEnabled,
-    List<double>? eqGains,
-  }) {
-    return SoundEffectSettings(
-      pitchShift: pitchShift ?? this.pitchShift,
-      playbackRate: playbackRate ?? this.playbackRate,
-      preservesPitch: preservesPitch ?? this.preservesPitch,
-      reverbKind: reverbKind ?? this.reverbKind,
-      reverbPreset: reverbPreset ?? this.reverbPreset,
-      reverbDry: reverbDry ?? this.reverbDry,
-      reverbWet: reverbWet ?? this.reverbWet,
-      spatialMode: spatialMode ?? this.spatialMode,
-      spatialSpeed: spatialSpeed ?? this.spatialSpeed,
-      spatialRadius: spatialRadius ?? this.spatialRadius,
-      spatialIntensity: spatialIntensity ?? this.spatialIntensity,
-      virtualSurroundMode: virtualSurroundMode ?? this.virtualSurroundMode,
-      virtualSurroundSpread:
-          virtualSurroundSpread ?? this.virtualSurroundSpread,
-      vocalRemoval: vocalRemoval ?? this.vocalRemoval,
-      vibratoEnabled: vibratoEnabled ?? this.vibratoEnabled,
-      vibratoRate: vibratoRate ?? this.vibratoRate,
-      vibratoDepth: vibratoDepth ?? this.vibratoDepth,
-      tremoloEnabled: tremoloEnabled ?? this.tremoloEnabled,
-      tremoloRate: tremoloRate ?? this.tremoloRate,
-      tremoloDepth: tremoloDepth ?? this.tremoloDepth,
-      bassBoostEnabled: bassBoostEnabled ?? this.bassBoostEnabled,
-      bassBoostGain: bassBoostGain ?? this.bassBoostGain,
-      bassBoostDynamic: bassBoostDynamic ?? this.bassBoostDynamic,
-      trebleEnabled: trebleEnabled ?? this.trebleEnabled,
-      trebleGain: trebleGain ?? this.trebleGain,
-      distortionEnabled: distortionEnabled ?? this.distortionEnabled,
-      distortionAmount: distortionAmount ?? this.distortionAmount,
-      distortionType: distortionType ?? this.distortionType,
-      delayEnabled: delayEnabled ?? this.delayEnabled,
-      delayTime: delayTime ?? this.delayTime,
-      delayFeedback: delayFeedback ?? this.delayFeedback,
-      delayMix: delayMix ?? this.delayMix,
-      delayType: delayType ?? this.delayType,
-      flangerEnabled: flangerEnabled ?? this.flangerEnabled,
-      flangerRate: flangerRate ?? this.flangerRate,
-      flangerDepth: flangerDepth ?? this.flangerDepth,
-      flangerFeedback: flangerFeedback ?? this.flangerFeedback,
-      flangerMix: flangerMix ?? this.flangerMix,
-      phaserEnabled: phaserEnabled ?? this.phaserEnabled,
-      phaserRate: phaserRate ?? this.phaserRate,
-      phaserDepth: phaserDepth ?? this.phaserDepth,
-      phaserFeedback: phaserFeedback ?? this.phaserFeedback,
-      phaserMix: phaserMix ?? this.phaserMix,
-      compressorEnabled: compressorEnabled ?? this.compressorEnabled,
-      compressorThreshold: compressorThreshold ?? this.compressorThreshold,
-      compressorRatio: compressorRatio ?? this.compressorRatio,
-      compressorAttack: compressorAttack ?? this.compressorAttack,
-      compressorRelease: compressorRelease ?? this.compressorRelease,
-      noiseGateEnabled: noiseGateEnabled ?? this.noiseGateEnabled,
-      noiseGateThreshold: noiseGateThreshold ?? this.noiseGateThreshold,
-      limiterEnabled: limiterEnabled ?? this.limiterEnabled,
-      limiterThreshold: limiterThreshold ?? this.limiterThreshold,
-      exciterEnabled: exciterEnabled ?? this.exciterEnabled,
-      exciterAmount: exciterAmount ?? this.exciterAmount,
-      exciterFrequency: exciterFrequency ?? this.exciterFrequency,
-      subBassEnabled: subBassEnabled ?? this.subBassEnabled,
-      subBassAmount: subBassAmount ?? this.subBassAmount,
-      subBassFrequency: subBassFrequency ?? this.subBassFrequency,
-      loFiEnabled: loFiEnabled ?? this.loFiEnabled,
-      loFiSampleRate: loFiSampleRate ?? this.loFiSampleRate,
-      loFiBitDepth: loFiBitDepth ?? this.loFiBitDepth,
-      stereoWidenEnabled: stereoWidenEnabled ?? this.stereoWidenEnabled,
-      stereoWidenAmount: stereoWidenAmount ?? this.stereoWidenAmount,
-      monoMerge: monoMerge ?? this.monoMerge,
-      channelSwap: channelSwap ?? this.channelSwap,
-      v4aEnabled: v4aEnabled ?? this.v4aEnabled,
-      bypass: bypass ?? this.bypass,
-      audioBoost: audioBoost ?? this.audioBoost,
-      eqEnabled: eqEnabled ?? this.eqEnabled,
-      eqGains: eqGains ?? this.eqGains,
-    );
-  }
-
-  Map<String, dynamic> toRustJson() => {
-    'pitchShift': pitchShift,
-    'playbackRate': playbackRate,
-    'preservesPitch': preservesPitch,
-    'reverbKind': reverbKind,
-    'reverbPreset': reverbPreset,
-    'reverbDry': _clamp01(reverbDry),
-    'reverbWet': _clamp01(reverbWet),
-    'spatialMode': spatialMode,
-    'spatialSpeed': spatialSpeed,
-    'spatialRadius': spatialRadius,
-    'spatialIntensity': spatialIntensity,
-    'virtualSurroundMode': virtualSurroundMode,
-    'virtualSurroundSpread': virtualSurroundSpread,
-    'vocalRemoval': vocalRemoval,
-    'vibrato': {
-      'enabled': vibratoEnabled,
-      'rate': vibratoRate,
-      'depth': vibratoDepth,
-    },
-    'tremolo': {
-      'enabled': tremoloEnabled,
-      'rate': tremoloRate,
-      'depth': tremoloDepth,
-    },
-    'bassBoost': {
-      'enabled': bassBoostEnabled,
-      'gain': bassBoostGain,
-      'dynamic': bassBoostDynamic,
-    },
-    'treble': {'enabled': trebleEnabled, 'gain': trebleGain},
-    'distortion': {
-      'enabled': distortionEnabled,
-      'amount': distortionAmount,
-      'distortionType': distortionType,
-    },
-    'delay': {
-      'enabled': delayEnabled,
-      'timeMs': delayTime,
-      'feedback': delayFeedback,
-      'mix': delayMix,
-      'delayType': delayType,
-    },
-    'flanger': {
-      'enabled': flangerEnabled,
-      'rate': flangerRate,
-      'depth': flangerDepth,
-      'feedback': flangerFeedback,
-      'mix': flangerMix,
-    },
-    'phaser': {
-      'enabled': phaserEnabled,
-      'rate': phaserRate,
-      'depth': phaserDepth,
-      'feedback': phaserFeedback,
-      'mix': phaserMix,
-    },
-    'compressor': {
-      'enabled': compressorEnabled,
-      'threshold': compressorThreshold,
-      'ratio': compressorRatio,
-      'attack': compressorAttack,
-      'release': compressorRelease,
-    },
-    'noiseGate': {'enabled': noiseGateEnabled, 'threshold': noiseGateThreshold},
-    'limiter': {'enabled': limiterEnabled, 'threshold': limiterThreshold},
-    'exciter': {
-      'enabled': exciterEnabled,
-      'amount': exciterAmount,
-      'frequency': exciterFrequency,
-    },
-    'subBass': {
-      'enabled': subBassEnabled,
-      'amount': subBassAmount,
-      'frequency': subBassFrequency,
-    },
-    'loFi': {
-      'enabled': loFiEnabled,
-      'sampleRate': loFiSampleRate,
-      'bitDepth': loFiBitDepth,
-    },
-    'stereoWiden': {'enabled': stereoWidenEnabled, 'amount': stereoWidenAmount},
-    'monoMerge': monoMerge,
-    'channelSwap': channelSwap,
-    'v4aEnabled': v4aEnabled,
-    'bypass': bypass,
-    'audioBoost': audioBoost,
-  };
-
   static double _clamp01(double v) => v.clamp(0.0, 1.0).toDouble();
-
-  bool get hasAudibleProcessing =>
-      (pitchShift - 100).abs() > 0.1 ||
-      (playbackRate - 100).abs() > 0.1 ||
-      reverbKind != 'none' ||
-      spatialMode != 'none' ||
-      vocalRemoval ||
-      vibratoEnabled ||
-      tremoloEnabled ||
-      bassBoostEnabled ||
-      trebleEnabled ||
-      distortionEnabled ||
-      delayEnabled ||
-      flangerEnabled ||
-      phaserEnabled ||
-      compressorEnabled ||
-      noiseGateEnabled ||
-      limiterEnabled ||
-      exciterEnabled ||
-      subBassEnabled ||
-      loFiEnabled ||
-      stereoWidenEnabled ||
-      monoMerge ||
-      channelSwap ||
-      v4aEnabled;
-
-  Map<String, dynamic> toJson() => {
-    'pitchShift': pitchShift,
-    'playbackRate': playbackRate,
-    'preservesPitch': preservesPitch,
-    'reverbKind': reverbKind,
-    'reverbPreset': reverbPreset,
-    'reverbDry': reverbDry,
-    'reverbWet': reverbWet,
-    'spatialMode': spatialMode,
-    'spatialSpeed': spatialSpeed,
-    'spatialRadius': spatialRadius,
-    'spatialIntensity': spatialIntensity,
-    'virtualSurroundMode': virtualSurroundMode,
-    'virtualSurroundSpread': virtualSurroundSpread,
-    'vocalRemoval': vocalRemoval,
-    'vibratoEnabled': vibratoEnabled,
-    'vibratoRate': vibratoRate,
-    'vibratoDepth': vibratoDepth,
-    'tremoloEnabled': tremoloEnabled,
-    'tremoloRate': tremoloRate,
-    'tremoloDepth': tremoloDepth,
-    'bassBoostEnabled': bassBoostEnabled,
-    'bassBoostGain': bassBoostGain,
-    'bassBoostDynamic': bassBoostDynamic,
-    'trebleEnabled': trebleEnabled,
-    'trebleGain': trebleGain,
-    'distortionEnabled': distortionEnabled,
-    'distortionAmount': distortionAmount,
-    'distortionType': distortionType,
-    'delayEnabled': delayEnabled,
-    'delayTime': delayTime,
-    'delayFeedback': delayFeedback,
-    'delayMix': delayMix,
-    'delayType': delayType,
-    'flangerEnabled': flangerEnabled,
-    'flangerRate': flangerRate,
-    'flangerDepth': flangerDepth,
-    'flangerFeedback': flangerFeedback,
-    'flangerMix': flangerMix,
-    'phaserEnabled': phaserEnabled,
-    'phaserRate': phaserRate,
-    'phaserDepth': phaserDepth,
-    'phaserFeedback': phaserFeedback,
-    'phaserMix': phaserMix,
-    'compressorEnabled': compressorEnabled,
-    'compressorThreshold': compressorThreshold,
-    'compressorRatio': compressorRatio,
-    'compressorAttack': compressorAttack,
-    'compressorRelease': compressorRelease,
-    'noiseGateEnabled': noiseGateEnabled,
-    'noiseGateThreshold': noiseGateThreshold,
-    'limiterEnabled': limiterEnabled,
-    'limiterThreshold': limiterThreshold,
-    'exciterEnabled': exciterEnabled,
-    'exciterAmount': exciterAmount,
-    'exciterFrequency': exciterFrequency,
-    'subBassEnabled': subBassEnabled,
-    'subBassAmount': subBassAmount,
-    'subBassFrequency': subBassFrequency,
-    'loFiEnabled': loFiEnabled,
-    'loFiSampleRate': loFiSampleRate,
-    'loFiBitDepth': loFiBitDepth,
-    'stereoWidenEnabled': stereoWidenEnabled,
-    'stereoWidenAmount': stereoWidenAmount,
-    'monoMerge': monoMerge,
-    'channelSwap': channelSwap,
-    'v4aEnabled': v4aEnabled,
-    'bypass': bypass,
-    'audioBoost': audioBoost,
-    'eqEnabled': eqEnabled,
-    'eqGains': eqGains,
-  };
-
-  Map<String, dynamic> toEqualizerRustJson() => {
-    'enabled': eqEnabled && eqGains.any((g) => g != 0),
-    'preamp': 0.0,
-    'gains': eqGains,
-  };
 
   factory SoundEffectSettings.fromJson(Map<String, dynamic> j) {
     final s = SoundEffectSettings(

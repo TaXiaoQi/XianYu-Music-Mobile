@@ -55,6 +55,9 @@ import '../../src/i18n/i18n.dart';
 part 'cloud_disk_page.rows.dart';
 part 'cloud_disk_page.group_page.dart';
 
+part 'cloud_disk_page.ext1.dart';
+part 'cloud_disk_page.ext2.dart';
+
 class CloudDiskSourceState {
   /// 正在拉取（首次或刷新中；刷新时保留旧列表展示）。
   final bool loading;
@@ -220,9 +223,14 @@ class CloudDiskPage extends ConsumerStatefulWidget {
 
 class _CloudDiskPageState extends ConsumerState<CloudDiskPage>
     with SingleTickerProviderStateMixin {
+  void _setState(VoidCallback fn) => setState(fn);
+
   List<CloudProvider> _sources = const [];
+
   String _selectedId = '';
+
   PageController? _pageCtrl;
+
   final Map<String, GlobalKey> _sourceKeys = {};
 
   // 「全部/歌手/专辑」视图切换：与本地页同款分段 tab，装在来源行上方
@@ -230,34 +238,20 @@ class _CloudDiskPageState extends ConsumerState<CloudDiskPage>
 
   // 顶栏搜索：客户端过滤当前网盘已缓存列表（歌名/歌手/专辑包含匹配）
   final TextEditingController _searchCtrl = TextEditingController();
+
   String _query = '';
 
   // 排序/批量：与本地页同款入口，作用于「全部」列表（歌手/专辑分组自带
   // 排序不受影响）；批量动作 = 播放 + 下载（收藏/歌单按本地 path 匹配，
   // 云端条目不参与，避免数据错位）
   final SongBatchController _batch = SongBatchController();
+
   _CloudSort _sort = _CloudSort.none;
+
   bool _sortAsc = true;
 
   // 去重开关：与本地页同款（歌名+歌手重复只留首条），仅影响展示
   bool _hideDuplicates = false;
-
-  void _toggleDedup() => setState(() => _hideDuplicates = !_hideDuplicates);
-
-  /// 切来源/切视图即退出批量（选中集合不跨来源/视图残留）
-  void _exitBatchIfNeeded() {
-    if (_batch.batchMode) {
-      _batch.exit();
-      if (mounted) setState(() {});
-    }
-  }
-
-  void _onSearchChanged(String v) => setState(() => _query = v.trim());
-
-  void _clearSearch() {
-    _searchCtrl.clear();
-    setState(() => _query = '');
-  }
 
   @override
   void initState() {
@@ -275,15 +269,6 @@ class _CloudDiskPageState extends ConsumerState<CloudDiskPage>
     unawaited(_loadSortPrefs());
   }
 
-  Future<void> _loadSortPrefs() async {
-    final (idx, asc) = await PageSortPrefs.load('cloud-disk');
-    if (!mounted) return;
-    setState(() {
-      _sort = _CloudSort.values[idx.clamp(0, _CloudSort.values.length - 1)];
-      _sortAsc = asc;
-    });
-  }
-
   @override
   void dispose() {
     _pageCtrl?.dispose();
@@ -291,166 +276,6 @@ class _CloudDiskPageState extends ConsumerState<CloudDiskPage>
     _searchCtrl.dispose();
     _batch.dispose();
     super.dispose();
-  }
-
-  /// 应用排序（锚定下拉选中后回调），作用于「全部」列表
-  void _applySort(_CloudSort type, bool asc) {
-    if (type == _sort && asc == _sortAsc) return;
-    setState(() {
-      _sort = type;
-      _sortAsc = asc;
-    });
-    unawaited(PageSortPrefs.save('cloud-disk', type.index, asc));
-  }
-
-  /// 进入/退出批量模式（操作行右按钮）
-  void _toggleBatch() {
-    setState(() {
-      if (_batch.batchMode) {
-        _batch.exit();
-      } else {
-        _batch.enter();
-      }
-    });
-  }
-
-  /// 批量模式下拦截系统返回：先退批量再退页（与本地页同款）
-  Widget withBatchPop(Widget child) => PopScope(
-    canPop: !_batch.batchMode,
-    onPopInvokedWithResult: (didPop, result) {
-      if (!didPop) {
-        setState(() => _batch.exit());
-      }
-    },
-    child: child,
-  );
-
-  Future<void> _applySources(List<CloudProvider> bound) async {
-    // 相对顺序沿用音源管理页的拖拽排序（sortIndex 越小越靠前）
-    final prefs = await PluginPreferences.getCloudSources();
-    final indexed = <(int, CloudProvider)>[
-      for (var i = 0; i < bound.length; i++)
-        (prefs[bound[i].id]?.sortIndex ?? (1 << 30) + i, bound[i]),
-    ]..sort((a, b) => a.$1.compareTo(b.$1));
-    final sources = indexed.map((e) => e.$2).toList();
-    if (!mounted) return;
-    ref
-        .read(cloudDiskCacheProvider.notifier)
-        .prune(sources.map((p) => p.id).toSet());
-    setState(() {
-      _sources = sources;
-      if (!sources.any((p) => p.id == _selectedId)) {
-        _selectedId = sources.isEmpty ? '' : sources.first.id;
-      }
-      for (final p in sources) {
-        _sourceKeys[p.id] ??= GlobalKey();
-      }
-      _sourceKeys.removeWhere((id, _) => !sources.any((p) => p.id == id));
-      // 来源集合变化即重建控制器对齐选中页（绑定/解绑是低频操作）
-      _pageCtrl?.dispose();
-      _pageCtrl = null;
-      if (sources.length > 1) {
-        final idx = sources.indexWhere((p) => p.id == _selectedId);
-        _pageCtrl = PageController(initialPage: idx < 0 ? 0 : idx);
-      }
-    });
-    if (_selectedId.isNotEmpty) {
-      unawaited(ref.read(cloudDiskCacheProvider.notifier).load(_selectedId));
-    }
-  }
-
-  void _onPageChanged(int index) {
-    if (!mounted || index < 0 || index >= _sources.length) return;
-    final id = _sources[index].id;
-    if (id == _selectedId) return;
-    _exitBatchIfNeeded();
-    setState(() => _selectedId = id);
-    unawaited(ref.read(cloudDiskCacheProvider.notifier).load(id));
-    _ensureVisible(id);
-  }
-
-  void _onSourceTap(String id) {
-    final idx = _sources.indexWhere((p) => p.id == id);
-    if (idx < 0) return;
-    if (id != _selectedId) {
-      _exitBatchIfNeeded();
-      setState(() => _selectedId = id);
-      unawaited(ref.read(cloudDiskCacheProvider.notifier).load(id));
-      final ctrl = _pageCtrl;
-      if (ctrl != null && ctrl.hasClients) {
-        ctrl.animateToPage(
-          idx,
-          duration: const Duration(milliseconds: 300),
-          curve: Curves.fastLinearToSlowEaseIn,
-        );
-      }
-    }
-    _ensureVisible(id);
-  }
-
-  void _ensureVisible(String id) {
-    final ctx = _sourceKeys[id]?.currentContext;
-    if (ctx != null) {
-      Scrollable.ensureVisible(
-        ctx,
-        duration: const Duration(milliseconds: 300),
-        curve: Curves.fastLinearToSlowEaseIn,
-        alignment: 0.5,
-      );
-    }
-  }
-
-  // 与本地页顶栏同款的搜索输入框
-  Widget _buildSearchField(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return SizedBox(
-      height: 40,
-      child: TextField(
-        controller: _searchCtrl,
-        onChanged: _onSearchChanged,
-        textInputAction: TextInputAction.search,
-        style: TextStyle(fontSize: 14.5, color: scheme.onSurface),
-        decoration: InputDecoration(
-          hintText: tr('搜索歌曲、歌手、专辑'),
-          hintStyle: TextStyle(fontSize: 14.5, color: scheme.onSurfaceVariant),
-          prefixIcon: Icon(
-            Icons.search,
-            size: 20,
-            color: scheme.onSurfaceVariant,
-          ),
-          prefixIconConstraints: const BoxConstraints(
-            minWidth: 40,
-            minHeight: 40,
-          ),
-          suffixIcon: _query.isNotEmpty
-              ? InkWell(
-                  onTap: _clearSearch,
-                  child: Icon(
-                    Icons.close,
-                    size: 18,
-                    color: scheme.onSurfaceVariant,
-                  ),
-                )
-              : null,
-          suffixIconConstraints: const BoxConstraints(
-            minWidth: 40,
-            minHeight: 40,
-          ),
-          isDense: true,
-          filled: true,
-          fillColor: isDark ? const Color(0x14FFFFFF) : const Color(0x14000000),
-          contentPadding: const EdgeInsets.symmetric(
-            vertical: 0,
-            horizontal: 8,
-          ),
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(20),
-            borderSide: BorderSide.none,
-          ),
-        ),
-      ),
-    );
   }
 
   @override
@@ -665,290 +490,6 @@ class _CloudDiskPageState extends ConsumerState<CloudDiskPage>
             ),
           ],
         ),
-      ),
-    );
-  }
-
-  /// 来源 pill 横滑行：固定态内边距 14、悬浮态 2、面板态 6（对齐各行头）
-  Widget _buildSourceBar({double horizontalPadding = 14}) {
-    return SizedBox(
-      height: 40,
-      child: ListView(
-        scrollDirection: Axis.horizontal,
-        physics: const BouncingScrollPhysics(),
-        padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
-        children: [
-          for (final p in _sources)
-            Padding(
-              key: _sourceKeys[p.id],
-              padding: const EdgeInsets.only(right: 8),
-              child: FloatingSourcePill(
-                name: p.displayName,
-                selected: p.id == _selectedId,
-                onTap: () => _onSourceTap(p.id),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-
-  /// 刷新入口：面板 tab 行内为普通图标（内嵌胶囊条不画红底），
-  /// floating 走玻璃胶囊钮（竖屏路由态顶栏）
-  Widget _buildRefreshAction(bool refreshing, {required bool floating}) {
-    final scheme = Theme.of(context).colorScheme;
-    final loading = SizedBox(
-      width: 18,
-      height: 18,
-      child: CircularProgressIndicator(strokeWidth: 2, color: scheme.primary),
-    );
-    if (floating) {
-      return PressableScale(
-        pressScale: 0.88,
-        child: XianyuIconButton(
-          icon: refreshing ? null : Icons.refresh,
-          iconChild: refreshing ? loading : null,
-          tooltip: tr('刷新'),
-          color: scheme.primary,
-          onTap: refreshing
-              ? null
-              : () => ref
-                    .read(cloudDiskCacheProvider.notifier)
-                    .load(_selectedId, force: true),
-        ),
-      );
-    }
-    // 面板 tab 行内嵌玻璃胶囊条：普通图标，不再画红色圆底
-    return PressableScale(
-      pressScale: 0.88,
-      child: IconButton(
-        tooltip: tr('刷新'),
-        icon: refreshing ? loading : const Icon(Icons.refresh),
-        onPressed: refreshing
-            ? null
-            : () => ref
-                  .read(cloudDiskCacheProvider.notifier)
-                  .load(_selectedId, force: true),
-      ),
-    );
-  }
-
-  /// 面板头部：tab 行（均分 tab + 胶囊选中块，与收藏页面板同款；右侧
-  /// 排序/批量入口 + 普通刷新图标）+ 来源 pill 横滑行；排序/批量从列表内
-  /// 操作行上移至此（tab 右、刷新左），仅「全部」视图非搜索态显示；
-  /// 固定态整体带底部分隔线，悬浮态 tab 行套收藏页同款玻璃胶囊条、
-  /// 来源行裸排（pill 自带玻璃）
-  Widget _buildPaneHeader(
-    BuildContext context,
-    Widget tabBar,
-    bool floating, {
-    required bool refreshing,
-    required String query,
-  }) {
-    final scheme = Theme.of(context).colorScheme;
-    final showSortEntry = _viewTabCtrl.index == 0 && query.isEmpty;
-    // 监听批量控制器：底部操作条「完成」退出时头部勾选态图标同步刷新
-    final tabActions = ListenableBuilder(
-      listenable: _batch,
-      builder: (context, _) {
-        final inBatch = _batch.batchMode;
-        return Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (showSortEntry) ...[
-              Tooltip(
-                message: _hideDuplicates ? tr('已隐藏重复歌曲') : tr('隐藏重复歌曲'),
-                child: IconButton(
-                  icon: Icon(
-                    _hideDuplicates ? Icons.flip_to_front : Icons.flip_to_back,
-                    color: _hideDuplicates ? scheme.primary : null,
-                  ),
-                  onPressed: _toggleDedup,
-                ),
-              ),
-              IconButton(
-                tooltip: inBatch ? tr('完成') : tr('批量'),
-                onPressed: _toggleBatch,
-                icon: Icon(
-                  inBatch ? Icons.check_rounded : Icons.checklist_rounded,
-                  size: 22,
-                  color: inBatch ? scheme.primary : null,
-                ),
-              ),
-              // 桌面端同款锚定排序下拉（非居中弹窗）
-              SortMenuButton<_CloudSort>(
-                options: [
-                  for (final s in _CloudSort.values)
-                    SortOption(value: s, label: _cloudSortLabel(s)),
-                ],
-                current: _sort,
-                ascending: _sortAsc,
-                isDirectional: _cloudSortDirectional,
-                defaultAscending: _cloudSortDefaultAsc,
-                onChanged: _applySort,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 8,
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.sort,
-                        size: 18,
-                        color: scheme.onSurfaceVariant,
-                      ),
-                      const SizedBox(width: 2),
-                      if (_sort != _CloudSort.none)
-                        Icon(
-                          Icons.arrow_drop_down,
-                          size: 18,
-                          color: scheme.onSurfaceVariant,
-                        ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ],
-        );
-      },
-    );
-    // tab 行内容（不带高度）：悬浮态交给 FloatingTabPill 控高并注入胶囊
-    // 指示块主题，内层严禁再包 Theme 覆盖 tabBarTheme——copyWith 传
-    // tabBarTheme 是整体替换、且 Theme.of 在外层 context 立即求值，
-    // 会抹掉胶囊回落下划线；固定态无胶囊可保，仅去 divider
-    final tabBarRow = Row(
-      children: [
-        Expanded(
-          child: floating
-              ? tabBar
-              : Theme(
-                  data: Theme.of(context).copyWith(
-                    tabBarTheme: Theme.of(
-                      context,
-                    ).tabBarTheme.copyWith(dividerColor: Colors.transparent),
-                  ),
-                  child: tabBar,
-                ),
-        ),
-        tabActions,
-        _buildRefreshAction(refreshing, floating: false),
-        const SizedBox(width: 4),
-      ],
-    );
-    // 来源 pill 行：与路由态头部 bottom 同款横滑行（内边距对齐 tab 行）
-    final sourcesRow = SizedBox(
-      height: 48,
-      child: Padding(
-        padding: const EdgeInsets.only(top: 8),
-        child: _buildSourceBar(horizontalPadding: 6),
-      ),
-    );
-    if (floating) {
-      return Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // 与收藏页面板同款胶囊条：均分 tab + 胶囊选中块
-          // 玻璃水滴指示器要求 pill 只包纯 TabBar（指示器按 pill 宽均
-          // 分 tab 槽），批量/排序/刷新按钮挪出 pill 右侧外挂
-          Row(
-            children: [
-              Expanded(
-                child: FloatingTabPill(controller: _viewTabCtrl, child: tabBar),
-              ),
-              tabActions,
-              _buildRefreshAction(refreshing, floating: true),
-              const SizedBox(width: 4),
-            ],
-          ),
-          sourcesRow,
-        ],
-      );
-    }
-    return Container(
-      decoration: BoxDecoration(
-        border: Border(
-          bottom: BorderSide(color: scheme.onSurface.withValues(alpha: 0.06)),
-        ),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          SizedBox(height: 48, child: tabBarRow),
-          sourcesRow,
-        ],
-      ),
-    );
-  }
-
-  Widget _buildBody(String query) {
-    if (_sources.isEmpty) {
-      final scheme = Theme.of(context).colorScheme;
-      return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.cloud_outlined,
-              size: 48,
-              color: scheme.onSurface.withValues(alpha: 0.25),
-            ),
-            const SizedBox(height: 12),
-            Text(
-              tr('尚未绑定网盘'),
-              style: TextStyle(fontSize: 14, color: scheme.onSurfaceVariant),
-            ),
-            const SizedBox(height: 16),
-            FilledButton(
-              onPressed: () {
-                // 横屏：内嵌右容器详情面板；竖屏走路由
-                if (useLandscape(ref)) {
-                  ref.read(landscapeDetailProvider.notifier).state =
-                      const LandscapeCloudManageDetail();
-                } else {
-                  context.push('/cloud');
-                }
-              },
-              child: Text(tr('去绑定')),
-            ),
-          ],
-        ),
-      );
-    }
-    final ctrl = _pageCtrl;
-    if (ctrl == null) {
-      return _CloudSourceList(
-        provider: _sources.first,
-        query: query,
-        viewTab: _viewTabCtrl.index,
-        sort: _sort,
-        sortAsc: _sortAsc,
-        hideDuplicates: _hideDuplicates,
-        inPane: widget.paneEmbedded,
-        onSortChanged: _applySort,
-        onToggleDedup: _toggleDedup,
-        onToggleBatch: _toggleBatch,
-        batch: _batch,
-      );
-    }
-    return PageView.builder(
-      controller: ctrl,
-      onPageChanged: _onPageChanged,
-      itemCount: _sources.length,
-      itemBuilder: (context, i) => _CloudSourceList(
-        provider: _sources[i],
-        query: query,
-        viewTab: _viewTabCtrl.index,
-        sort: _sort,
-        sortAsc: _sortAsc,
-        hideDuplicates: _hideDuplicates,
-        inPane: widget.paneEmbedded,
-        onSortChanged: _applySort,
-        onToggleDedup: _toggleDedup,
-        onToggleBatch: _toggleBatch,
-        batch: _batch,
       ),
     );
   }

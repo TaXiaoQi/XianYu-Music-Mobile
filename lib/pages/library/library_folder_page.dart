@@ -43,6 +43,8 @@ part 'library_folder_page.cards.dart';
 part 'library_folder_page.nodes.dart';
 part 'library_folder_page.views.dart';
 
+part 'library_folder_page.cards.scan.dart';
+
 class LibraryFolderPage extends ConsumerStatefulWidget {
   const LibraryFolderPage({super.key, this.embedded = false});
 

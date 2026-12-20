@@ -264,7 +264,7 @@ class _LyricsAdjustDialogState extends ConsumerState<_LyricsAdjustDialog> {
           children: ['-200', '-100', '-10', '-1', '+1', '+10', '+100', '+200']
               .map((label) {
                 final step = int.parse(label);
-                return _LyricsViewState._offsetStepChip(
+                return _offsetStepChip(
                   context,
                   label,
                   scheme,

@@ -56,6 +56,8 @@ part 'settings_category_page.sections.part2.dart';
 part 'settings_category_page.sections.part3.dart';
 part 'settings_category_page.picks.part2.dart';
 
+part 'settings_category_page.groups.storage.dart';
+
 enum SettingsCategory {
   general,
   appearance,

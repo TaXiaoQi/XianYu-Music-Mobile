@@ -47,6 +47,9 @@ part 'playlists_page.actions.dart';
 part 'playlists_page.list.dart';
 part 'playlists_page.songs.dart';
 
+part 'playlists_page.songs.sort.dart';
+part 'playlists_page.songs.header.dart';
+
 class PlaylistsPage extends ConsumerWidget {
   const PlaylistsPage({super.key, this.paneEmbedded = false});
 

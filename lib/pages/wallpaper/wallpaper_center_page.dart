@@ -40,6 +40,11 @@ part 'wallpaper_center_page.upload.dart';
 part 'wallpaper_center_page.downloads.dart';
 part 'wallpaper_center_page.editor.dart';
 
+part 'wallpaper_center_page.editor.ext1.dart';
+part 'wallpaper_center_page.editor.ext2.dart';
+part 'wallpaper_center_page.gallery.ext1.dart';
+part 'wallpaper_center_page.gallery.ext2.dart';
+
 final ValueNotifier<int> _downloadsRevision = ValueNotifier<int>(0);
 
 class WallpaperCenterPage extends ConsumerStatefulWidget {
