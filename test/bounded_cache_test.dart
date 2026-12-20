@@ -33,6 +33,35 @@ void main() {
       cache['huge'] = Uint8List(20);
       expect(cache.keys.toList(), ['huge']);
     });
+
+    test('Map 接口方法覆盖：remove/clear/contains/entries/负值尺寸', () {
+      final cache = BoundedCache<String, int>(
+        3,
+        maxBytes: 10,
+        sizeOf: (v) => v,
+      );
+      cache['a'] = 2;
+      cache['b'] = 4;
+      expect(cache.isNotEmpty, isTrue);
+      expect(cache.isEmpty, isFalse);
+      expect(cache.containsValue(4), isTrue);
+      expect(cache.containsValue(99), isFalse);
+      expect(cache.entries.map((e) => e.key).toList(), ['a', 'b']);
+      expect(cache.remove('missing'), isNull);
+      expect(cache.remove('a'), 2);
+      expect(cache.values.toList(), [4]);
+      cache['neg'] = -5; // 负尺寸按 0 计入
+      expect(cache['neg'], -5);
+      cache.clear();
+      expect(cache.isEmpty, isTrue);
+      expect(cache.length, 0);
+
+      final plain = BoundedCache<String, int>(2);
+      plain['x'] = 1;
+      plain['x'] = 2; // 覆盖旧值
+      expect(plain['x'], 2);
+      expect(plain['missing'], isNull);
+    });
   });
 
   group('BoundedSet', () {
@@ -45,6 +74,13 @@ void main() {
       expect(set.contains('b'), isFalse);
       expect(set.contains('a'), isTrue);
       expect(set.contains('c'), isTrue);
+      expect(set.lookup('a'), 'a');
+      expect(set.length, 2);
+      expect(set.toSet(), {'a', 'c'});
+      expect(set.remove('a'), isTrue);
+      expect(set.remove('missing'), isFalse);
+      set.clear();
+      expect(set.iterator.moveNext(), isFalse);
     });
   });
 
