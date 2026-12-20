@@ -221,8 +221,6 @@ flutter_launcher_icons:
 
 # The following section is specific to Flutter packages.
 flutter:
-  # 本地化：由 l10n.yaml + lib/l10n/*.arb 自动生成绑定
-  generate: true
 
   # The following line ensures that the Material Icons font is
   # included with your application, so that you can use the icons in

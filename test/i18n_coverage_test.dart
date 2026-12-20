@@ -199,6 +199,13 @@ void main() {
     expect(errors, isEmpty, reason: errors.take(50).join('\n'));
   });
 
+  test('en_dict_gen 与 en_dict_manual 无重复 key', () {
+    final overlap = enDictGen.keys.toSet().intersection(
+      enDictManual.keys.toSet(),
+    );
+    expect(overlap, isEmpty, reason: '重复 key 请只保留在 en_dict_manual：$overlap');
+  });
+
   test('lib 中所有 tr() 中文字面量均已登记英文翻译', () {
     final errors = <String>[];
     final usedKeys = <String>{};
