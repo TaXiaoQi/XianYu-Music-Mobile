@@ -52,6 +52,9 @@ part 'settings_category_page.sections.dart';
 part 'settings_category_page.picks.dart';
 part 'settings_category_page.color_picker.dart';
 part 'settings_category_page.groups.dart';
+part 'settings_category_page.sections.part2.dart';
+part 'settings_category_page.sections.part3.dart';
+part 'settings_category_page.picks.part2.dart';
 
 enum SettingsCategory {
   general,
