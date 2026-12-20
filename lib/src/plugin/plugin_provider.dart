@@ -25,6 +25,8 @@ import 'plugin_updates.dart' show compareVersionsWithCore;
 import 'plugin_user_vars.dart';
 import '../i18n/i18n.dart';
 import '../core/network_policy.dart';
+export 'plugin_engine.dart'
+    show PluginEnginePart1, PluginEnginePart2, PluginEnginePart3;
 
 const _bilibiliCookieKeys = {
   'SESSDATA',

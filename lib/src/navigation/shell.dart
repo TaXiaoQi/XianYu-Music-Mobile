@@ -100,6 +100,8 @@ part 'shell_landscape.dart';
 part 'shell_bottom_bar.dart';
 part 'shell_sliding_nav.dart';
 part 'shell_side_rail.dart';
+part 'shell_sliding_nav.ext1.dart';
+part 'shell_sliding_nav.ext2.dart';
 
 const double kLandscapeRailWidth = 210;
 const double kLandscapeRailIconWidth = 60;

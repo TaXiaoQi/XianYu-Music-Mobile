@@ -1,0 +1,418 @@
+part of 'plugin_engine.dart';
+
+extension PluginEnginePart2 on PluginEngine {
+  Future<dynamic> lxRequest(
+    PluginSource source,
+    String action,
+    Map<String, dynamic> data, {
+    int timeoutMs = PluginEngine._requestTimeout,
+  }) async {
+    if (!source.enabled) return null;
+    final info = await ensureLoaded(source);
+    if (info == null) {
+      AppLog.warn('plugin', '[lxRequest] ${source.name}/$action 跳过：插件未加载或未启用');
+      return null;
+    }
+    final platformKey = (data['source'] ?? '').toString();
+    final qualityKey = (data['type'] ?? '').toString();
+    // 确定性失败负缓存短路（仅 musicUrl：歌词/封面与音质阶梯无关，能力缺失
+    // 不代表歌词也被拒）：封 IP/实例缺失（插件级）与平台/档位能力缺失
+    // （组合级）在冷却窗口内重试注定同样失败，直接返回 null 让编排层
+    // 换下一个兜底插件，不再逐档位逐插件空转
+    if (action == 'musicUrl' &&
+        (_pluginIsDeterministicBanned(source.id) ||
+            _pluginIsCapabilityBanned(source.id, platformKey, qualityKey))) {
+      AppLog.debug(
+        'plugin',
+        '[lxRequest] ${source.name}/$action 短路：失败冷却中 ($platformKey/$qualityKey)',
+      );
+      return null;
+    }
+
+    try {
+      final response = await call(source.id, 'request', [
+        {
+          'source': data['source'],
+          'action': action,
+          'info': {
+            'type': data['type'],
+            'quality': data['type'],
+            'musicInfo': data['musicInfo'],
+          },
+        },
+      ], timeoutMs: timeoutMs);
+      // 请求成功说明插件实例存活且链路可用：解除插件级确定性失败冷却
+      _pluginClearDeterministicBan(source.id);
+      AppLog.debug(
+        'plugin',
+        '[lxRequest] ${source.name}/$action source=${data['source']} type=${data['type']} 完成',
+      );
+      return response;
+    } catch (e) {
+      final msg = e is PluginEngineException ? e.message : e.toString();
+      AppLog.warn('plugin', '[lxRequest] ${source.name}/$action 失败: $msg');
+      // 失败记账（仅 musicUrl）：命中确定性/能力型特征才生效，60s 冷却内同请求短路
+      if (action == 'musicUrl') {
+        _pluginMarkDeterministicFailure(source.id, msg);
+        _pluginMarkCapabilityFailure(source.id, platformKey, qualityKey, msg);
+      }
+      if (action == 'lyric' &&
+          RegExp(
+            r'action\s+not\s+support|not\s+support',
+            caseSensitive: false,
+          ).hasMatch(msg)) {
+        return null;
+      }
+      if (action == 'musicUrl' && isSongLevelError(msg)) {
+        throw LxSongLevelError(msg);
+      }
+      return null;
+    }
+  }
+
+  /// mf 协议歌曲条目归一化：rawData 展开、platform/title/artist/id 补齐。
+  /// mf 与 baka 两条 arm 共用的宿主设施（本方法不含任何 baka 分支）。
+  Map<String, dynamic> prepareMusicItem(
+    PluginSource source,
+    Map<String, dynamic> songInfo,
+  ) {
+    final raw = songInfo['rawData'];
+    final musicItem = raw is Map<String, dynamic>
+        ? Map<String, dynamic>.from(raw)
+        : Map<String, dynamic>.from(songInfo);
+    if (musicItem['platform'] == null) {
+      musicItem['platform'] = source.name;
+    }
+    if (!musicItem.containsKey('title') && songInfo.containsKey('name')) {
+      musicItem['title'] = songInfo['name'];
+    }
+    if (!musicItem.containsKey('artist') && songInfo.containsKey('singer')) {
+      musicItem['artist'] = songInfo['singer'];
+    }
+    if (!musicItem.containsKey('id') &&
+        (((musicItem['id'] as dynamic)?.toString() ?? '').isEmpty) &&
+        songInfo.containsKey('songmid')) {
+      musicItem['id'] = songInfo['songmid'];
+    }
+    if (!musicItem.containsKey('songmid') && songInfo.containsKey('songmid')) {
+      musicItem['songmid'] = songInfo['songmid'];
+    }
+    return musicItem;
+  }
+
+  Future<ResolvedMediaUrl?> getMusicFreeUrl(
+    PluginSource source,
+    Map<String, dynamic> songInfo, {
+    String preferred = '320k',
+    String fallback = 'lower',
+  }) async {
+    final loaded = await ensureLoaded(source);
+    // 禁用/脚本缺失/加载失败时静默返回 null：若继续向下调 call 只会得到
+    // 误导性的「插件实例不存在」，这里快速失败并给出真实原因
+    if (loaded == null) {
+      throw PluginEngineException(
+        tr('插件未启用或加载失败: {name}', {'name': source.name}),
+      );
+    }
+    final meta = metadataOf(source.id);
+    final declaredRaw = meta?['supportedQualities'];
+    final declaredKeys = <String>{};
+    if (declaredRaw is List) {
+      for (final dq in declaredRaw) {
+        final norm = PluginEngine._normalizeQualityKey(dq);
+        if (norm != null) declaredKeys.add(norm);
+      }
+    }
+
+    final musicItem = prepareMusicItem(source, songInfo);
+
+    final tryQs = PluginEngine._musicFreeQualityCandidates(
+      preferred,
+      fallback,
+      declaredKeys,
+    );
+    var unsupportedQuality = false;
+    for (final q in tryQs) {
+      try {
+        final response = await _callGetMediaSourceWithRetry(
+          source.id,
+          musicItem,
+          q,
+        );
+        final url = PluginEngine.extractMfPlayableUrl(
+          response,
+          requestedKey: q,
+        );
+        if (url != null) return url;
+      } catch (e) {
+        final msg = e is PluginEngineException ? e.message : e.toString();
+        if (isUnsupportedQualityError(msg)) unsupportedQuality = true;
+        if (PluginEngine.isAuthFailureMessage(msg)) rethrow;
+      }
+    }
+
+    if (unsupportedQuality) {
+      final tried = tryQs.toSet();
+      for (final q in await PluginEngine._musicFreeNativeCandidates(
+        preferred,
+        fallback,
+        declaredKeys,
+      )) {
+        if (tried.contains(q)) continue;
+        try {
+          final response = await _callGetMediaSourceWithRetry(
+            source.id,
+            musicItem,
+            q,
+          );
+          final url = PluginEngine.extractMfPlayableUrl(
+            response,
+            requestedKey: q,
+          );
+          if (url != null) return url;
+        } catch (e) {
+          AppLog.debug(
+            'plugin',
+            '[getMusicFreeUrl] ${source.name} 备选音质 $q 失败: $e',
+          );
+        }
+      }
+    }
+    return null;
+  }
+
+  Future<dynamic> _callGetMediaSourceWithRetry(
+    String pluginId,
+    Map<String, dynamic> musicItem,
+    String q,
+  ) async {
+    try {
+      return await call(pluginId, 'getMediaSource', [musicItem, q]);
+    } catch (e) {
+      final msg = e is PluginEngineException ? e.message : e.toString();
+      if (isUnsupportedQualityError(msg)) rethrow;
+      // 鉴权失效不重试，直接抛出
+      if (PluginEngine.isAuthFailureMessage(msg)) rethrow;
+      await Future<void>.delayed(const Duration(milliseconds: 800));
+      return call(pluginId, 'getMediaSource', [musicItem, q]);
+    }
+  }
+
+  Future<Map<String, dynamic>?> getMusicUrl(
+    PluginSource source,
+    String sourceKey,
+    Map<String, dynamic> songInfo,
+    String quality,
+  ) async {
+    final mapped = lxSourceKeyForPlatform(sourceKey);
+    final effectiveKey = mapped.isNotEmpty ? mapped : sourceKey;
+    final response = await lxRequest(source, 'musicUrl', {
+      'source': effectiveKey,
+      'type': PluginEngine.lxQualityKeyFor(quality),
+      'musicInfo': songInfo,
+    });
+    if (response == null) return null;
+
+    String? url;
+    String type = quality;
+    Map<String, String>? headers;
+    if (response is String) {
+      url = response;
+    } else if (response is Map) {
+      final obj = response.cast<String, dynamic>();
+      url = (obj['url'] ?? obj['link'] ?? obj['playUrl']) as String?;
+      if (obj['type'] != null) type = obj['type'].toString();
+      final h = obj['headers'];
+      if (h is Map) headers = h.cast<String, String>();
+    }
+    if (url == null ||
+        url.isEmpty ||
+        url.length > 2048 ||
+        !RegExp(r'^https?:').hasMatch(url)) {
+      AppLog.error(
+        'plugin',
+        '[musicUrl] ${source.name}/$sourceKey $quality 返回非法直链',
+      );
+      throw PluginEngineException('Invalid musicUrl response');
+    }
+    AppLog.info(
+      'plugin',
+      '[musicUrl] ${source.name}/$sourceKey $quality -> ${type == quality ? type : '$type(declared $quality)'}',
+    );
+    return {'type': type, 'url': url, 'headers': ?headers};
+  }
+
+  // ==================== LX 直链解析编排 ====================
+
+  Future<String> _lxCacheSongId(
+    Map<String, dynamic> songInfo,
+    String quality,
+  ) async {
+    // core 单点（plugins::resolve_plan，三端同口径）；native 不可用时回退
+    // Dart 内置实现（测试环境）
+    try {
+      return await frb.pluginLxCacheSongId(
+        songInfoJson: jsonEncode(songInfo),
+        quality: quality,
+      );
+    } catch (e) {
+      AppLog.debug('app', 'plugin_engine 忽略异常: $e');
+    }
+    final songmid = songInfo['songmid']?.toString() ?? '';
+    switch (songInfo['source']?.toString() ?? '') {
+      case 'kg':
+        final types = songInfo['_types'];
+        if (types is Map) {
+          final entry = types[PluginEngine.lxQualityKeyFor(quality)];
+          final hash = entry is Map ? entry['hash'] : null;
+          if (hash is String && hash.isNotEmpty) return hash;
+        }
+        final hash = songInfo['hash'];
+        return hash is String && hash.isNotEmpty ? hash : songmid;
+      case 'mg':
+        final cid = songInfo['copyrightId'];
+        return cid is String && cid.isNotEmpty ? cid : songmid;
+      default:
+        return songmid;
+    }
+  }
+
+  // ==================== kg 分档 hash（对齐桌面端 lxUrlResolver.withKgQualityHash） ====================
+
+  String _kgHashField(Map<String, dynamic> songInfo, String field) {
+    final v = songInfo[field];
+    return v is String ? v.trim() : '';
+  }
+
+  Future<Map<String, dynamic>> _kgQualityHashSongInfo(
+    Map<String, dynamic> songInfo,
+    String quality,
+  ) async {
+    // core 单点（plugins::resolve_plan）；native 不可用回退 Dart 内置
+    try {
+      final out = await frb.pluginKgQualityHashSongInfo(
+        songInfoJson: jsonEncode(songInfo),
+        quality: quality,
+      );
+      final decoded = jsonDecode(out);
+      if (decoded is Map<String, dynamic>) return decoded;
+    } catch (e) {
+      AppLog.debug('app', 'plugin_engine 忽略异常: $e');
+    }
+    return _kgQualityHashSongInfoDart(songInfo, quality);
+  }
+
+  /// Dart 内置兜底实现（core native 不可用时使用）
+  Map<String, dynamic> _kgQualityHashSongInfoDart(
+    Map<String, dynamic> songInfo,
+    String quality,
+  ) {
+    String selected = '';
+    final types = songInfo['_types'];
+    if (types is Map) {
+      final entry = types[PluginEngine.lxQualityKeyFor(quality)];
+      if (entry is Map) {
+        final hash = entry['hash'];
+        if (hash is String && hash.trim().isNotEmpty) selected = hash.trim();
+      }
+    }
+    if (selected.isEmpty) {
+      switch (quality) {
+        case '320k':
+          selected = _kgHashField(songInfo, '320hash');
+          break;
+        case 'flac':
+          selected = _kgHashField(songInfo, 'sqhash');
+          if (selected.isEmpty) selected = _kgHashField(songInfo, 'SQFileHash');
+          break;
+        case 'flac24bit':
+        case 'hires':
+        case 'master':
+        case 'vinyl':
+        case 'dolby':
+        case 'dts':
+        case 'atmos':
+        case 'atmos_plus':
+        case 'atmos_pro':
+          selected = _kgHashField(songInfo, 'ResFileHash');
+          if (selected.isEmpty) {
+            selected = _kgHashField(songInfo, 'origin_hash');
+          }
+          if (selected.isEmpty) selected = _kgHashField(songInfo, 'sqhash');
+          if (selected.isEmpty) selected = _kgHashField(songInfo, 'SQFileHash');
+          break;
+        default:
+          // 128k/192k/mgg 走默认 hash，无需改写
+          return songInfo;
+      }
+    }
+    if (selected.isEmpty) return songInfo;
+
+    final adapted = Map<String, dynamic>.of(songInfo);
+    adapted['hash'] = selected;
+    switch (quality) {
+      case '128k':
+      case '192k':
+      case 'mgg':
+        adapted['sqhash'] = null;
+        adapted['ResFileHash'] = null;
+        break;
+      case '320k':
+        adapted['320hash'] = selected;
+        adapted['sqhash'] = null;
+        adapted['ResFileHash'] = null;
+        break;
+      case 'flac':
+        adapted['sqhash'] = selected;
+        break;
+      default:
+        adapted['ResFileHash'] = selected;
+        adapted['sqhash'] = selected;
+    }
+    return adapted;
+  }
+
+  Future<Map<String, dynamic>?> resolveLxUrl(
+    Map<String, dynamic> songInfo,
+    String quality,
+  ) async {
+    final source = songInfo['source']?.toString() ?? '';
+    // kg 源按请求档位改写 hash（扩展档走 ResFileHash 等，不再共用默认 hash）
+    final effectiveSongInfo = source == 'kg'
+        ? await _kgQualityHashSongInfo(songInfo, quality)
+        : songInfo;
+    final songId = await _lxCacheSongId(effectiveSongInfo, quality);
+    if (source.isEmpty || songId.isEmpty) return null;
+    final cacheKey = '$source/$songId/$quality';
+
+    final cached = _lxUrlCache[cacheKey];
+    if (cached != null) {
+      if (cached.expiresAt.isAfter(DateTime.now())) {
+        return {
+          'type': cached.type,
+          'url': cached.url,
+          'headers': cached.headers,
+        };
+      }
+      _lxUrlCache.remove(cacheKey);
+    }
+
+    final inflight = _lxUrlInflight[cacheKey];
+    if (inflight != null) return inflight;
+
+    final task = _resolveLxUrlInner(
+      effectiveSongInfo,
+      source,
+      quality,
+      cacheKey,
+    );
+    _lxUrlInflight[cacheKey] = task;
+    try {
+      return await task;
+    } finally {
+      if (identical(_lxUrlInflight[cacheKey], task)) {
+        _lxUrlInflight.remove(cacheKey);
+      }
+    }
+  }
+}
