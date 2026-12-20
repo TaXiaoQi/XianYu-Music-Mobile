@@ -79,6 +79,8 @@ part 'player_page.lyrics.view.ext2.dart';
 part 'player_page.traditional.ext1.dart';
 part 'player_page.traditional.ext2.dart';
 part 'player_page.traditional.ext3.dart';
+part 'player_page.controls.audio.dart';
+part 'player_page.controls.lyrics.dart';
 
 final Map<String, List<_LyricLineItem>> _lyricsCache = {};
 const int _lyricsCacheMax = 24;

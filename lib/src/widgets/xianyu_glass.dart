@@ -19,6 +19,8 @@ import 'glass_settings.dart';
 import 'liquid_wave.dart';
 part 'xianyu_glass.backing.dart';
 part 'xianyu_glass.rim.dart';
+part 'xianyu_glass.backing.ext1.dart';
+part 'xianyu_glass.backing.ext2.dart';
 
 typedef BackingOverlayCallback =
     void Function(PaintingContext context, Offset offset);

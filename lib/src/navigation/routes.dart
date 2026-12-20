@@ -75,6 +75,8 @@ part 'routes_player_host.dart';
 part 'routes_shell.dart';
 part 'routes_cover.dart';
 part 'routes_player_cover.dart';
+part 'routes_cover.zoom.dart';
+part 'routes_cover.cover.dart';
 
 final appNavigatorKey = GlobalKey<NavigatorState>();
 

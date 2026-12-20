@@ -48,6 +48,10 @@ import 'src/widgets/blur_budget.dart'
         globalIsTransitioning,
         globalIsTabSwitching;
 
+part 'app.ext1.dart';
+part 'app.ext2.dart';
+part 'app.ext3.dart';
+
 const List<Locale> _supportedLocales = [
   Locale('en'),
   Locale('zh'),
@@ -150,13 +154,21 @@ class XianYuApp extends ConsumerStatefulWidget {
 
 class _XianYuAppState extends ConsumerState<XianYuApp>
     with WidgetsBindingObserver {
+  void _setState(VoidCallback fn) => setState(fn);
+
   // 飞行封面顶层宿主（第一级）：位于 Navigator 与 mini 播放条之上的独立 Overlay
   final GlobalKey<OverlayState> _flyingOverlayKey = GlobalKey<OverlayState>();
+
   int? _cachedAccent;
+
   bool? _cachedPredictiveBack;
+
   WallpaperTextColor _cachedTextMode = WallpaperTextColor.follow;
+
   ThemeData? _lightTheme;
+
   ThemeData? _darkTheme;
+
   bool _loggedHomeFirstFrame = false;
 
   /// 已预缓存过的壁纸路径：build 每次都 precache 会在壁纸文件缺失后
@@ -165,9 +177,13 @@ class _XianYuAppState extends ConsumerState<XianYuApp>
 
   // ---- 应用锁（iOS Face ID / 触控 ID）----
   bool _appLocked = false;
+
   bool _appLockInitialChecked = false;
+
   bool _appLockAuthInFlight = false;
+
   bool _appLockAuthFailed = false;
+
   bool _appWasPaused = false;
 
   /// 上次键盘高度（物理像素）：IME 收起键不经过框架、焦点残留在输入框，
@@ -209,68 +225,6 @@ class _XianYuAppState extends ConsumerState<XianYuApp>
     }
   }
 
-  /// 壁纸预缓存：只在路径变化时执行一次。
-  /// 原实现每次 build 都往 post-frame 挂一次 precacheImage，而音效页
-  /// 拖动滑杆会连续提交设置、根 widget 随之反复重建；壁纸文件一旦缺失
-  /// （壁纸缓存淘汰/手动删除），每帧都会重试解码同一个不存在的文件，
-  /// PathNotFoundException 经 FlutterError.onError 记成 FATAL，形成
-  /// 「297 条致命崩溃」日志风暴。这里改为：路径未变不重试、文件不存在
-  /// 不发起解码、解码失败由 onError 静默吞掉（不落到 FlutterError）。
-  void _precacheWallpaper(String path) {
-    if (path.isEmpty || _precachedBgPath == path) return;
-    _precachedBgPath = path;
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      if (!mounted) return;
-      try {
-        if (!await File(path).exists()) return;
-      } catch (e) {
-        AppLog.debug('ui', '检查壁纸文件失败: $e');
-        return;
-      }
-      if (!mounted) return;
-      precacheImage(
-        FileImage(File(path)),
-        context,
-        onError: (_, _) {},
-      ).catchError((Object e) {
-        AppLog.debug('ui', '壁纸预缓存失败: $e');
-      });
-    });
-  }
-
-  /// 开启应用锁时置锁定态并自动弹验证。
-  void _maybeRequireAppLock() {
-    final enabled =
-        ref.read(settingsProvider).valueOrNull?.appLockEnabled ?? false;
-    if (!enabled) return;
-    if (!_appLocked && mounted) {
-      setState(() {
-        _appLocked = true;
-        _appLockAuthFailed = false;
-      });
-    }
-    unawaited(_authenticateAppLock());
-  }
-
-  Future<void> _authenticateAppLock() async {
-    if (_appLockAuthInFlight) return;
-    _appLockAuthInFlight = true;
-    if (_appLockAuthFailed && mounted) {
-      setState(() => _appLockAuthFailed = false);
-    }
-    final ok = await AppLock.authenticate();
-    _appLockAuthInFlight = false;
-    if (!mounted) return;
-    if (ok && _appLocked) {
-      setState(() {
-        _appLocked = false;
-        _appLockAuthFailed = false;
-      });
-    } else if (_appLocked) {
-      setState(() => _appLockAuthFailed = true);
-    }
-  }
-
   @override
   void didChangeMetrics() {
     final view = WidgetsBinding.instance.platformDispatcher.implicitView;
@@ -280,244 +234,6 @@ class _XianYuAppState extends ConsumerState<XianYuApp>
       FocusManager.instance.primaryFocus?.unfocus();
     }
     _lastKeyboardInset = inset;
-  }
-
-  Future<void> _runStartupAfterConsent(WidgetRef ref) async {
-    var navContext = appNavigatorKey.currentContext;
-    if (navContext == null) {
-      // 导航器尚未挂载：有界等待（最多约 10 秒），避免 post-frame 递归无限重试
-      for (var i = 0; i < 100 && mounted; i++) {
-        await Future<void>.delayed(const Duration(milliseconds: 100));
-        navContext = appNavigatorKey.currentContext;
-        if (navContext != null) break;
-      }
-    }
-    if (navContext == null || !mounted) {
-      AppLog.warn('startup', '等待导航上下文超时，跳过启动后置流程');
-      return;
-    }
-    if (!navContext.mounted) return;
-    final agreed = await ensurePrivacyConsent(navContext);
-    if (!agreed || !mounted) return;
-    ref.read(accountApiProvider).reportAppOpen();
-    unawaited(runStartupVersionChecks(ref));
-  }
-
-  ColorScheme _schemeWithExactAccent({
-    required Color accent,
-    required Brightness brightness,
-  }) {
-    final dark = brightness == Brightness.dark;
-    final base = ColorScheme.fromSeed(
-      seedColor: accent,
-      brightness: brightness,
-    );
-    final hsl = HSLColor.fromColor(accent);
-    var primary = accent;
-    if (dark && hsl.lightness < 0.4) {
-      primary = hsl.withLightness(0.5).toColor();
-    }
-    Color onOf(Color c) =>
-        c.computeLuminance() > 0.55 ? const Color(0xFF1F1F1F) : Colors.white;
-    final primaryContainer = dark
-        ? Color.lerp(primary, Colors.black, 0.55)!
-        : Color.lerp(primary, Colors.white, 0.85)!;
-    final onPrimaryContainer = dark
-        ? Color.lerp(primary, Colors.white, 0.8)!
-        : Color.lerp(primary, Colors.black, 0.45)!;
-    final secondary = hsl
-        .withSaturation((hsl.saturation * 0.45).clamp(0.0, 1.0))
-        .toColor();
-    final secondaryContainer = dark
-        ? Color.lerp(secondary, Colors.black, 0.5)!
-        : Color.lerp(secondary, Colors.white, 0.85)!;
-    final onSecondaryContainer = dark
-        ? Color.lerp(secondary, Colors.white, 0.75)!
-        : Color.lerp(secondary, Colors.black, 0.4)!;
-    return base.copyWith(
-      primary: primary,
-      onPrimary: onOf(primary),
-      primaryContainer: primaryContainer,
-      onPrimaryContainer: onPrimaryContainer,
-      inversePrimary: dark ? onPrimaryContainer : primary,
-      secondary: secondary,
-      onSecondary: onOf(secondary),
-      secondaryContainer: secondaryContainer,
-      onSecondaryContainer: onSecondaryContainer,
-      tertiary: primary,
-      onTertiary: onOf(primary),
-      tertiaryContainer: primaryContainer,
-      onTertiaryContainer: onPrimaryContainer,
-    );
-  }
-
-  void _ensureThemes(
-    int accent,
-    bool predictiveBack,
-    WallpaperTextColor textMode,
-  ) {
-    if (_cachedAccent == accent &&
-        _cachedPredictiveBack == predictiveBack &&
-        _cachedTextMode == textMode &&
-        _lightTheme != null) {
-      return;
-    }
-    _cachedAccent = accent;
-    _cachedPredictiveBack = predictiveBack;
-    _cachedTextMode = textMode;
-    final seed = Color(accent);
-    PageTransitionsTheme transitions() => PageTransitionsTheme(
-      builders: {
-        TargetPlatform.android: predictiveBack
-            ? const PredictiveBackPageTransitionsBuilder(
-                fallbackColor: Colors.transparent,
-              )
-            : const FadeForwardsPageTransitionsBuilder(
-                backgroundColor: Colors.transparent,
-              ),
-        TargetPlatform.iOS: const CupertinoPageTransitionsBuilder(),
-      },
-    );
-    final lightTransitions = transitions();
-    final darkTransitions = transitions();
-    final lightScheme = _schemeWithExactAccent(
-      accent: seed,
-      brightness: Brightness.light,
-    );
-    final lightBase = ThemeData(
-      colorScheme: lightScheme,
-      scaffoldBackgroundColor: Colors.transparent,
-      // 按压反馈统一交给 PressableScale 弹簧，去掉 Material 灰色 ink 框
-      highlightColor: Colors.transparent,
-      splashColor: Colors.transparent,
-      appBarTheme: const AppBarTheme(
-        backgroundColor: Color(0xFFF4F4F6),
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        surfaceTintColor: Colors.transparent,
-      ),
-      cardTheme: const CardThemeData(
-        color: Color(0xFFFFFFFF),
-        surfaceTintColor: Colors.transparent,
-      ),
-      dialogTheme: DialogThemeData(
-        backgroundColor: const Color(0xFFFFFFFF),
-        surfaceTintColor: Colors.transparent,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-      ),
-      snackBarTheme: _toastTheme,
-      pageTransitionsTheme: lightTransitions,
-      useMaterial3: true,
-    );
-    _lightTheme = _applyWallpaperTextMode(
-      lightBase,
-      textMode,
-      darkTheme: false,
-    );
-    final darkScheme = _schemeWithExactAccent(
-      accent: seed,
-      brightness: Brightness.dark,
-    );
-    _darkTheme = ThemeData(
-      colorScheme: darkScheme.copyWith(
-        surface: const Color(0xFF262626),
-        surfaceContainerLowest: const Color(0xFF1f1f1f),
-        surfaceContainerLow: const Color(0xFF262626),
-        surfaceContainer: const Color(0xFF2c2c2c),
-        surfaceContainerHigh: const Color(0xFF333333),
-        surfaceContainerHighest: const Color(0xFF3a3a3a),
-      ),
-      scaffoldBackgroundColor: Colors.transparent,
-      // 按压反馈统一交给 PressableScale 弹簧，去掉 Material 灰色 ink 框
-      highlightColor: Colors.transparent,
-      splashColor: Colors.transparent,
-      appBarTheme: const AppBarTheme(
-        backgroundColor: Color(0xFF222222),
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        surfaceTintColor: Colors.transparent,
-      ),
-      cardTheme: const CardThemeData(
-        color: Color(0xFF303030),
-        surfaceTintColor: Colors.transparent,
-      ),
-      dialogTheme: DialogThemeData(
-        backgroundColor: const Color(0xFF333333),
-        surfaceTintColor: Colors.transparent,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-      ),
-      snackBarTheme: _toastTheme,
-      pageTransitionsTheme: darkTransitions,
-      useMaterial3: true,
-    );
-    _darkTheme = _applyWallpaperTextMode(
-      _darkTheme!,
-      textMode,
-      darkTheme: true,
-    );
-  }
-
-  ThemeData _applyWallpaperTextMode(
-    ThemeData base,
-    WallpaperTextColor mode, {
-    required bool darkTheme,
-  }) {
-    if (mode == WallpaperTextColor.follow) return base;
-    // 暗色字体只在浅色主题翻转容器：深色主题保持原生深容器浅字，与
-    // wallpaperBlockFill 的深色主题恒深色块判定配套（壁纸模式深色适配）
-    if (mode == WallpaperTextColor.dark && darkTheme) return base;
-    final Color onSurface;
-    final Color onSurfaceVariant;
-    if (mode == WallpaperTextColor.light) {
-      onSurface = const Color(0xFFFFFFFF);
-      onSurfaceVariant = const Color(0xB3FFFFFF);
-    } else {
-      onSurface = const Color(0xE6000000);
-      onSurfaceVariant = const Color(0x8A000000);
-    }
-    final ColorScheme containers;
-    if (mode == WallpaperTextColor.light) {
-      containers = base.colorScheme.copyWith(
-        // surface 一并翻转：底部弹层 Material(color: surface) 等直接画
-        // surface 的容器要与深容器/白字配套，否则白底白字
-        surface: const Color(0xFF262626),
-        surfaceContainerLowest: const Color(0xFF1f1f1f),
-        surfaceContainerLow: const Color(0xFF262626),
-        surfaceContainer: const Color(0xFF2c2c2c),
-        surfaceContainerHigh: const Color(0xFF333333),
-        surfaceContainerHighest: const Color(0xFF3a3a3a),
-        // outline 一并翻转：歌曲行序号/拖拽把手等弱化文字跟字体颜色设置
-        outline: const Color(0x99FFFFFF),
-        // 分隔线/边框同步翻转，避免浅壁纸上残留深色线框
-        outlineVariant: const Color(0x33FFFFFF),
-      );
-    } else {
-      containers = base.colorScheme.copyWith(
-        surfaceContainerLowest: const Color(0xFFFFFFFF),
-        surfaceContainerLow: const Color(0xFFF7F7F8),
-        surfaceContainer: const Color(0xFFEFEFF1),
-        surfaceContainerHigh: const Color(0xFFE7E7EA),
-        surfaceContainerHighest: const Color(0xFFDFDFE4),
-        outline: const Color(0x73000000),
-        outlineVariant: const Color(0x24000000),
-      );
-    }
-    return base.copyWith(
-      colorScheme: containers.copyWith(
-        onSurface: onSurface,
-        onSurfaceVariant: onSurfaceVariant,
-      ),
-      textTheme: base.textTheme.apply(
-        bodyColor: onSurface,
-        displayColor: onSurface,
-      ),
-      iconTheme: IconThemeData(color: onSurface),
-      // 亮色字体模式：文字全局染白，dialogTheme 仍是固定白底会白底白字
-      // （更新弹窗等 AlertDialog 内容不可见），容器随 surfaceContainer 一起翻转
-      dialogTheme: mode == WallpaperTextColor.light
-          ? base.dialogTheme.copyWith(backgroundColor: const Color(0xFF333333))
-          : base.dialogTheme,
-    );
   }
 
   @override
@@ -1057,40 +773,6 @@ class _XianYuAppState extends ConsumerState<XianYuApp>
               );
             },
           );
-  }
-
-  Locale? _localeFor(AppLanguage lang) => switch (lang) {
-    AppLanguage.system => null,
-    AppLanguage.zhCN => const Locale('zh'),
-    AppLanguage.zhTW => const Locale('zh', 'TW'),
-    AppLanguage.en => const Locale('en'),
-  };
-
-  I18nMode _i18nModeFor(AppLanguage lang) => switch (lang) {
-    AppLanguage.zhCN => I18nMode.zhCn,
-    AppLanguage.zhTW => I18nMode.zhTw,
-    AppLanguage.en => I18nMode.en,
-    AppLanguage.system => _modeForSystemLocale(),
-  };
-
-  I18nMode _modeForSystemLocale() {
-    final locales = WidgetsBinding.instance.platformDispatcher.locales;
-    if (locales.isEmpty) return I18nMode.zhCn;
-    final first = locales.first;
-    switch (first.languageCode) {
-      case 'en':
-        return I18nMode.en;
-      case 'zh':
-        final cc = first.countryCode;
-        if (first.scriptCode == 'Hant' ||
-            cc == 'TW' ||
-            cc == 'HK' ||
-            cc == 'MO') {
-          return I18nMode.zhTw;
-        }
-        return I18nMode.zhCn;
-    }
-    return I18nMode.zhCn;
   }
 }
 

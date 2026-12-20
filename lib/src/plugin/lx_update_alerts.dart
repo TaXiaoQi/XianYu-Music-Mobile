@@ -12,6 +12,8 @@ import '../widgets/app_toast.dart';
 import '../widgets/press_scale.dart';
 import '../widgets/user_agreement.dart' show agreementDialogInsetPadding;
 import 'plugin_models.dart';
+// ignore: unnecessary_import
+import 'plugin_engine.dart';
 import 'plugin_provider.dart';
 import 'plugin_updates.dart';
 
