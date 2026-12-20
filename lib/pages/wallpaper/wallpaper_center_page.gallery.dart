@@ -304,11 +304,15 @@ class _WallpaperPreviewPageState extends ConsumerState<_WallpaperPreviewPage> {
       if (identical(_previewVideo, controller)) _previewVideo = null;
       _previewVideoReady = false;
       if (mounted) setState(() {});
-      await controller.dispose().catchError((_) {});
+      await controller.dispose().catchError((Object e) {
+        AppLog.debug('async', '忽略异步异常: $e');
+      });
       return;
     }
     if (!mounted || !identical(_previewVideo, controller)) {
-      await controller.dispose().catchError((_) {});
+      await controller.dispose().catchError((Object e) {
+        AppLog.debug('async', '忽略异步异常: $e');
+      });
       return;
     }
     setState(() {
@@ -322,7 +326,9 @@ class _WallpaperPreviewPageState extends ConsumerState<_WallpaperPreviewPage> {
     final old = _previewVideo;
     _previewVideo = null;
     _previewVideoReady = false;
-    await old?.dispose().catchError((_) {});
+    await old?.dispose().catchError((Object e) {
+      AppLog.debug('async', '忽略异步异常: $e');
+    });
   }
 
   @override
@@ -342,7 +348,9 @@ class _WallpaperPreviewPageState extends ConsumerState<_WallpaperPreviewPage> {
     final v = _previewVideo;
     _previewVideo = null;
     _previewVideoReady = false;
-    v?.dispose().catchError((_) {});
+    v?.dispose().catchError((Object e) {
+      AppLog.debug('async', '忽略异步异常: $e');
+    });
     super.dispose();
   }
 

@@ -72,7 +72,11 @@ Future<String> _readResponseTextLimited(
     if (finished) return;
     finished = true;
     cleanup();
-    unawaited(sub.cancel().catchError((_) {}));
+    unawaited(
+      sub.cancel().catchError((Object e) {
+        AppLog.debug('async', '忽略异步异常: $e');
+      }),
+    );
     if (!completer.isCompleted) completer.completeError(error);
   }
 

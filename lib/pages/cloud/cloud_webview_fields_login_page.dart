@@ -192,12 +192,32 @@ class _CloudWebviewFieldsLoginPageState
       )
       ..setNavigationDelegate(
         NavigationDelegate(
+          onNavigationRequest: _onNavigationRequest,
           onPageFinished: (url) => _onPageFinished(url),
-          onWebResourceError: (_) {},
+          onWebResourceError: _onWebResourceError,
         ),
       );
     setState(() => _controller = controller);
     _bootstrap(controller);
+  }
+
+  NavigationDecision _onNavigationRequest(NavigationRequest request) {
+    final uri = Uri.tryParse(request.url);
+    if (uri == null || !_provider.isAllowedWebviewUrl(uri)) {
+      AppLog.warn(
+        'cloud',
+        '${_provider.id} 拦截越界 WebView 导航: ${_provider.describeUrlForLog(uri)}',
+      );
+      return NavigationDecision.prevent;
+    }
+    return NavigationDecision.navigate;
+  }
+
+  void _onWebResourceError(WebResourceError error) {
+    AppLog.warn(
+      'cloud',
+      '${_provider.id} WebView 资源错误(${error.errorCode}): ${error.description}',
+    );
   }
 
   Future<void> _bootstrap(WebViewController controller) async {
@@ -223,7 +243,9 @@ class _CloudWebviewFieldsLoginPageState
     setState(() => _pageLoaded = true);
     final controller = _controller;
     if (controller == null) return;
-    await controller.runJavaScript(_unlockZoomJs).catchError((_) {});
+    await controller.runJavaScript(_unlockZoomJs).catchError((Object e) {
+      AppLog.debug('cloud', '${_provider.id} 解锁缩放脚本失败: $e');
+    });
 
     final u = Uri.tryParse(url);
     if (u != null && _provider.isWebviewFieldsLoginPage(u)) {
@@ -232,7 +254,9 @@ class _CloudWebviewFieldsLoginPageState
         _accountKey == null ? '' : _ctrls[_accountKey]!.text.trim(),
         _passwordKey == null ? '' : _ctrls[_passwordKey]!.text,
       );
-      await controller.runJavaScript(script).catchError((_) {});
+      await controller.runJavaScript(script).catchError((Object e) {
+        AppLog.debug('cloud', '${_provider.id} 登录脚本注入失败: $e');
+      });
       if (mounted) {
         setState(() => _hint = tr('等待安全验证（出现滑块时请拖动）…'));
       }
@@ -301,8 +325,19 @@ class _CloudWebviewFieldsLoginPageState
   /// 错误透传（官方文案直接面向用户）。MSG 在提交前后可能多次触发，
   /// 同文案只提示一次。
   Future<void> _onChannelMessage(JavaScriptMessage message) async {
-    final raw = message.message;
     if (_finishing) return;
+    final controller = _controller;
+    final current = controller == null ? null : await controller.currentUrl();
+    final currentUri = current == null ? null : Uri.tryParse(current);
+    if (currentUri == null ||
+        !_provider.isWebviewChannelOriginAllowed(currentUri)) {
+      AppLog.warn(
+        'cloud',
+        '${_provider.id} 忽略非登录页 JS 通道消息: ${_provider.describeUrlForLog(currentUri)}',
+      );
+      return;
+    }
+    final raw = message.message;
     if (raw.startsWith('TICKET:')) {
       final ticket = _extractTicket(raw.substring(7));
       if (ticket.isEmpty) {
@@ -437,20 +472,29 @@ class _CloudWebviewFieldsLoginPageState
   /// 拼接语义）或 JSON 对象（含 service_ticket/st/ticket 字段之一）。
   String _extractTicket(String raw) {
     final t = raw.trim();
+    String? checked(String candidate) {
+      final v = candidate.trim();
+      if (v.isEmpty || v.length > 4096) return null;
+      return RegExp(r'^[A-Za-z0-9._~+/=-]+$').hasMatch(v) ? v : null;
+    }
+
     if (t.startsWith('{') || t.startsWith('[')) {
       try {
         final j = jsonDecode(t);
         if (j is Map) {
           for (final k in const ['service_ticket', 'st', 'ticket']) {
             final v = j[k];
-            if (v is String && v.trim().isNotEmpty) return v.trim();
+            if (v is String) {
+              final safe = checked(v);
+              if (safe != null) return safe;
+            }
           }
         }
       } catch (e) {
         AppLog.debug('app', 'cloud_webview_fields_login_page 忽略异常: $e');
       }
     }
-    return t;
+    return checked(t) ?? '';
   }
 
   Future<void> _finishLogin() async {

@@ -31,6 +31,7 @@ import '../../src/widgets/song_list_view.dart';
 import '../../src/widgets/song_list_scroll_fabs.dart';
 import '../../src/widgets/source_tag.dart';
 import '../../src/i18n/i18n.dart';
+import '../../src/core/application_logger.dart';
 
 class RecentPage extends ConsumerStatefulWidget {
   const RecentPage({super.key, this.paneEmbedded = false});
@@ -772,7 +773,7 @@ class _RecentTile extends ConsumerWidget {
           }
         }
       } catch (e) {
-        debugPrint('recent_page 忽略异常: $e');
+        AppLog.debug('ui', 'recent_page 忽略异常: $e');
       }
       return p;
     }

@@ -150,13 +150,13 @@ class CloudWebviewCaptureSession {
   try {
     for (var i = 0; i < localStorage.length; i++) {
       var k = localStorage.key(i);
-      out.push('L:' + k + '=' + String(localStorage.getItem(k)).slice(0, 6));
+      out.push('L:' + k + ':' + String(localStorage.getItem(k)).length);
     }
   } catch (e) {}
   try {
     for (var i = 0; i < sessionStorage.length; i++) {
       var k = sessionStorage.key(i);
-      out.push('S:' + k + '=' + String(sessionStorage.getItem(k)).slice(0, 6));
+      out.push('S:' + k + ':' + String(sessionStorage.getItem(k)).length);
     }
   } catch (e) {}
   return out.slice(0, 40).join(' | ');
@@ -338,7 +338,8 @@ class CloudWebviewCaptureSession {
         s = s.substring(1, s.length - 1);
       }
       return s;
-    } catch (_) {
+    } catch (e) {
+      AppLog.debug('cloud', 'evalJs ignored: $e');
       return '';
     }
   }

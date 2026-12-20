@@ -86,18 +86,25 @@ class _CloudWebviewLoginPageState extends State<CloudWebviewLoginPage> {
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..setNavigationDelegate(
         NavigationDelegate(
+          onNavigationRequest: _onNavigationRequest,
           onPageFinished: (url) {
             if (mounted) setState(() => _pageLoaded = true);
-            _controller.runJavaScript(_unlockZoomJs).catchError((_) {});
+            _controller.runJavaScript(_unlockZoomJs).catchError((Object e) {
+              AppLog.debug('cloud', '${_provider.id} 解锁缩放脚本失败: $e');
+            });
             // 首页加载即清 storage 残留（此后不再清），再注入轮询脚本——
             // 保证 pollScript 从干净状态开始轮询。
             if (!_storageCleared) {
               _storageCleared = true;
-              _controller.runJavaScript(_clearStorageJs).catchError((_) {});
+              _controller.runJavaScript(_clearStorageJs).catchError((Object e) {
+                AppLog.debug('cloud', '${_provider.id} 清理页面存储脚本失败: $e');
+              });
             }
             final inject = _provider.webviewInjectJs;
             if (inject != null) {
-              _controller.runJavaScript(inject).catchError((_) {});
+              _controller.runJavaScript(inject).catchError((Object e) {
+                AppLog.debug('cloud', '${_provider.id} 页面注入脚本失败: $e');
+              });
             }
             // postLoginUrl 补跳完成：等页面 JS 种完 Cookie 再捕获，
             // 此期间不做 URL 自动判定（SPA 路由会误触发）。
@@ -118,7 +125,7 @@ class _CloudWebviewLoginPageState extends State<CloudWebviewLoginPage> {
             }
             _onUrl(url);
           },
-          onWebResourceError: (_) {},
+          onWebResourceError: _onWebResourceError,
         ),
       );
     _bootstrap();
@@ -135,7 +142,8 @@ class _CloudWebviewLoginPageState extends State<CloudWebviewLoginPage> {
     // 会话从未登录开始；本会话内新种的 Cookie 不受影响。
     try {
       await WebViewCookieManager().clearCookies();
-    } catch (_) {
+    } catch (e) {
+      AppLog.debug('cloud', '${_provider.id} clearCookies ignored: $e');
       // 鸿蒙 fork 等 platform 实现缺失时兜底跳过，退回旧行为。
     }
     final ua = _provider.webviewUserAgent;
@@ -154,7 +162,8 @@ class _CloudWebviewLoginPageState extends State<CloudWebviewLoginPage> {
           baseUrl: _provider.webviewShellBaseUrl,
         );
         return;
-      } catch (_) {
+      } catch (e) {
+        AppLog.debug('cloud', '${_provider.id} shell load fallback: $e');
         // 壳页加载失败兜底直开 OAuth 页（捕获走旧 localStorage 通道）。
       }
     }
@@ -169,6 +178,25 @@ class _CloudWebviewLoginPageState extends State<CloudWebviewLoginPage> {
   }
 
   /// 轮询兜底：捕获会话完成（含 pollScript token 通道）即进入落库。
+  NavigationDecision _onNavigationRequest(NavigationRequest request) {
+    final uri = Uri.tryParse(request.url);
+    if (uri == null || !_provider.isAllowedWebviewUrl(uri)) {
+      AppLog.warn(
+        'cloud',
+        '${_provider.id} blocked webview navigation: ${_provider.describeUrlForLog(uri)}',
+      );
+      return NavigationDecision.prevent;
+    }
+    return NavigationDecision.navigate;
+  }
+
+  void _onWebResourceError(WebResourceError error) {
+    AppLog.warn(
+      'cloud',
+      '${_provider.id} webview resource error(${error.errorCode}): ${error.description}',
+    );
+  }
+
   void _startWatch() {
     _watch?.cancel();
     _watch = Timer.periodic(const Duration(milliseconds: 400), (_) {
@@ -180,8 +208,8 @@ class _CloudWebviewLoginPageState extends State<CloudWebviewLoginPage> {
     try {
       final done = await _session.onPageEvent(_controller, url);
       if (done) _finishLogin();
-    } catch (_) {
-      // 单次采集异常不打断登录流程，等下一次页面事件。
+    } catch (e) {
+      AppLog.debug('cloud', '${_provider.id} page event ignored: $e');
     }
   }
 
@@ -317,8 +345,8 @@ class _CloudWebviewLoginPageState extends State<CloudWebviewLoginPage> {
     final cookies = parseCookieText(raw);
     AppLog.info(
       'cloud',
-      '手填 Cookie 解析: ${cookies.length} 键 ${cookies.keys.take(8).join(',')}'
-          '${cookies.isEmpty ? '（原始长度 ${raw.length}，开头: ${raw.trim().substring(0, raw.trim().length > 30 ? 30 : raw.trim().length)}）' : ''}',
+      '手填 Cookie 解析: ${cookies.length} 键 ${cookies.keys.take(8).join(',')} '
+          '(rawLen=${raw.length}, empty=${cookies.isEmpty})',
     );
     if (cookies.isEmpty) {
       showXianYuToast(context, tr('未识别到 Cookie'));

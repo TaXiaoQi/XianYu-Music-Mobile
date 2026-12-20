@@ -31,6 +31,10 @@ class WeiyunProvider extends CloudProvider {
   @override
   String get webviewLoginUrl => 'https://www.weiyun.com/';
 
+  // QQ/微信授权登录会跳转到腾讯统一认证域。
+  @override
+  Set<String> get extraWebviewAllowedDomains => const {'qq.com'};
+
   // 移动 UA 会跳「立即安装」宣传页，桌面 UA 才出登录入口。
   @override
   String? get webviewUserAgent => CloudProvider.desktopWebviewUa;

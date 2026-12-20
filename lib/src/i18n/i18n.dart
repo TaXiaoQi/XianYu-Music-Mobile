@@ -1,6 +1,7 @@
 import 'dart:convert' show jsonEncode;
+import 'dart:developer' as developer;
 
-import 'package:flutter/foundation.dart' show ValueNotifier, debugPrint;
+import 'package:flutter/foundation.dart' show ValueNotifier;
 
 import '../rust/api.dart';
 import 's2t_table.dart';
@@ -92,7 +93,7 @@ String _convertS2t(String text) {
           stage1;
     }
   } catch (e) {
-    debugPrint('i18n 忽略异常: $e');
+    developer.log('i18n convert fallback: $e', name: 'i18n', error: e);
   }
   _maxS2tPhraseLen ??= _maxKeyLen(s2tPhrases);
   final stage1 = _mapSegments(text, s2tPhrases, _maxS2tPhraseLen!, s2tChars);

@@ -4,7 +4,6 @@ import 'dart:ffi' as ffi;
 import 'dart:io';
 
 import 'package:ffi/ffi.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import '../core/application_logger.dart';
@@ -60,10 +59,7 @@ class UsbExclusiveService {
       _ffiReady = true;
     } catch (e) {
       _ffiReady = false;
-      assert(() {
-        debugPrint('[usb-exclusive] FFI 初始化失败: $e');
-        return true;
-      }());
+      AppLog.warn('usb', 'FFI 初始化失败: $e');
     }
     _channel.setMethodCallHandler(_onNativeCall);
   }
@@ -192,10 +188,7 @@ class UsbExclusiveService {
       });
     } catch (e) {
       // ArkTS 未就绪/设备丢失等：静默，等 deviceLost 或 stopDevice 收尾
-      assert(() {
-        debugPrint('[usb-exclusive] push 失败: $e');
-        return true;
-      }());
+      AppLog.debug('usb', 'push 失败: $e');
     } finally {
       _pushing = false;
     }

@@ -12,6 +12,7 @@ import '../core/app_colors.dart';
 import '../core/settings.dart';
 import '../theme/page_wallpaper.dart';
 import 'glass_settings.dart';
+import '../core/application_logger.dart';
 
 /// 视频壁纸帧平均色（含遮罩/模糊后的实际观感）：
 /// 由 CustomBackgroundLayer 低频采样，供转场底色（RoutePageBackdrop）
@@ -326,12 +327,16 @@ class _CustomBackgroundLayerState extends ConsumerState<CustomBackgroundLayer>
     try {
       await controller.initialize();
     } catch (_) {
-      await controller.dispose().catchError((_) {});
+      await controller.dispose().catchError((Object e) {
+        AppLog.debug('async', '忽略异步异常: $e');
+      });
       if (_videoKey == key) _videoKey = null;
       return;
     }
     if (!mounted || _videoKey != key) {
-      await controller.dispose().catchError((_) {});
+      await controller.dispose().catchError((Object e) {
+        AppLog.debug('async', '忽略异步异常: $e');
+      });
       return;
     }
     setState(() {

@@ -347,7 +347,7 @@ Future<String?> _resolveKgMixsongId(String hash) async {
   });
   final data = await _httpJson(
     'POST',
-    'http://gateway.kugou.com/v3/album_audio/audio',
+    'https://gateway.kugou.com/v3/album_audio/audio',
     headers: {
       'KG-THash': '13a3164',
       'KG-RC': '1',
@@ -394,7 +394,7 @@ Future<CommentPage?> _fetchKg(Map<String, dynamic> musicInfo, int page) async {
 
   final data = await _httpJson(
     'GET',
-    'http://m.comment.service.kugou.com/r/v1/rank/newest'
+    'https://m.comment.service.kugou.com/r/v1/rank/newest'
         '?$params&signature=$signature',
     headers: {
       'accept': 'application/json',
@@ -461,7 +461,7 @@ Future<CommentPage?> _fetchKw(Map<String, dynamic> musicInfo, int page) async {
   final start = (page - 1) * _pageSize;
   final data = await _httpJson(
     'GET',
-    'http://ncomment.kuwo.cn/com.s?f=web&type=get_comment&aapiver=1'
+    'https://ncomment.kuwo.cn/com.s?f=web&type=get_comment&aapiver=1'
         '&prod=kwplayer_ar_10.5.2.0&digest=15&sid=${Uri.encodeComponent(id)}'
         '&start=$start&msgflag=1&count=$_pageSize&newver=3&uid=0',
     headers: {'User-Agent': 'Dalvik/2.1.0 (Linux; U; Android 9;)'},

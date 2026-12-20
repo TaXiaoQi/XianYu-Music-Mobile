@@ -48,6 +48,9 @@ class AliyunProvider extends CloudProvider {
   Duration get directLinkTtl => const Duration(hours: 4);
 
   @override
+  Set<String> get extraWebviewAllowedDomains => const {'alipan.com'};
+
+  @override
   String get webviewLoginUrl =>
       'https://auth.aliyundrive.com/v2/oauth/authorize?login_type=custom'
       '&response_type=code'

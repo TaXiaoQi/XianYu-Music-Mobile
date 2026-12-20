@@ -67,7 +67,9 @@ class XianYuDeepLink {
             _handle(container, router, raw);
           }
         })
-        .catchError((Object _) {});
+        .catchError((Object e) {
+          AppLog.debug('async', '忽略异步异常: $e');
+        });
   }
 
   static Future<void> _handle(

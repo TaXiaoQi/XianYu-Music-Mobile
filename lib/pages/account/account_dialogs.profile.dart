@@ -169,7 +169,7 @@ class _ChangeCiyuanxiDialogState extends State<ChangeCiyuanxiDialog> {
         return;
       }
     } catch (e) {
-      debugPrint('account_dialogs.profile 忽略异常: $e');
+      AppLog.debug('auth', 'account_dialogs.profile 忽略异常: $e');
     }
     if (!coreChecked) {
       if (target.length < 6 || target.length > 20) {

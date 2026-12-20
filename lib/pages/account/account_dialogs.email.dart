@@ -47,7 +47,7 @@ class _BindEmailDialogState extends State<BindEmailDialog> {
     try {
       return isValidEmail(email: email);
     } catch (e) {
-      debugPrint('account_dialogs.email 忽略异常: $e');
+      AppLog.debug('auth', 'account_dialogs.email 忽略异常: $e');
     }
     return email.contains('@');
   }
