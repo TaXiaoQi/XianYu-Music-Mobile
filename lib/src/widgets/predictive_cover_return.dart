@@ -1,13 +1,17 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'cover_image.dart';
 import 'flying_cover.dart';
 
+final predictiveCoverReturnProvider = Provider<PredictiveCoverReturn>(
+  (ref) => PredictiveCoverReturn(),
+);
+
 class PredictiveCoverReturn {
-  PredictiveCoverReturn._();
-  static final PredictiveCoverReturn instance = PredictiveCoverReturn._();
+  PredictiveCoverReturn();
 
   final ValueNotifier<bool> returning = ValueNotifier<bool>(false);
 
@@ -80,7 +84,7 @@ class _ReturnSource {
   double? radiusHint;
 }
 
-class CoverReturnSource extends StatefulWidget {
+class CoverReturnSource extends ConsumerStatefulWidget {
   const CoverReturnSource({
     super.key,
     required this.child,
@@ -104,11 +108,12 @@ class CoverReturnSource extends StatefulWidget {
   final double? radiusHint;
 
   @override
-  State<CoverReturnSource> createState() => _CoverReturnSourceState();
+  ConsumerState<CoverReturnSource> createState() => _CoverReturnSourceState();
 }
 
-class _CoverReturnSourceState extends State<CoverReturnSource> {
+class _CoverReturnSourceState extends ConsumerState<CoverReturnSource> {
   final GlobalKey _key = GlobalKey();
+  late final PredictiveCoverReturn _coverReturn;
   bool _registered = false;
   // ignore: prefer_function_declarations_over_variables
   late final Rect Function() _provider = () {
@@ -131,7 +136,7 @@ class _CoverReturnSourceState extends State<CoverReturnSource> {
   void _sync() {
     if (!_registered) {
       _registered = true;
-      PredictiveCoverReturn.instance.registerSource(
+      _coverReturn.registerSource(
         songPath: widget.songPath,
         networkUrl: widget.networkUrl,
         thumbPath: widget.thumbPath,
@@ -139,7 +144,7 @@ class _CoverReturnSourceState extends State<CoverReturnSource> {
         radiusHint: widget.radiusHint,
       );
     } else {
-      PredictiveCoverReturn.instance.updateSource(
+      _coverReturn.updateSource(
         songPath: widget.songPath,
         networkUrl: widget.networkUrl,
         thumbPath: widget.thumbPath,
@@ -150,6 +155,7 @@ class _CoverReturnSourceState extends State<CoverReturnSource> {
   @override
   void initState() {
     super.initState();
+    _coverReturn = ref.read(predictiveCoverReturnProvider);
     _sync();
   }
 
@@ -161,7 +167,7 @@ class _CoverReturnSourceState extends State<CoverReturnSource> {
 
   @override
   void dispose() {
-    PredictiveCoverReturn.instance.unregisterSource(_provider);
+    _coverReturn.unregisterSource(_provider);
     super.dispose();
   }
 
@@ -170,7 +176,7 @@ class _CoverReturnSourceState extends State<CoverReturnSource> {
     return KeyedSubtree(
       key: _key,
       child: ValueListenableBuilder<bool>(
-        valueListenable: PredictiveCoverReturn.instance.returning,
+        valueListenable: _coverReturn.returning,
         builder: (context, returning, _) =>
             Opacity(opacity: returning ? 0.0 : 1.0, child: widget.child),
       ),
@@ -178,17 +184,18 @@ class _CoverReturnSourceState extends State<CoverReturnSource> {
   }
 }
 
-class PredictiveCoverReturnView extends StatefulWidget {
+class PredictiveCoverReturnView extends ConsumerStatefulWidget {
   const PredictiveCoverReturnView({super.key, required this.animation});
 
   final Animation<double> animation;
 
   @override
-  State<PredictiveCoverReturnView> createState() =>
+  ConsumerState<PredictiveCoverReturnView> createState() =>
       _PredictiveCoverReturnViewState();
 }
 
-class _PredictiveCoverReturnViewState extends State<PredictiveCoverReturnView> {
+class _PredictiveCoverReturnViewState
+    extends ConsumerState<PredictiveCoverReturnView> {
   OverlayEntry? _entry;
 
   Rect? _anchoredSource;
@@ -196,7 +203,7 @@ class _PredictiveCoverReturnViewState extends State<PredictiveCoverReturnView> {
   Rect _effectiveSource() {
     final anchored = _anchoredSource;
     if (anchored != null) return anchored;
-    final src = PredictiveCoverReturn.instance.sourceRect;
+    final src = ref.read(predictiveCoverReturnProvider).sourceRect;
     if (!src.isEmpty) _anchoredSource = src;
     return src;
   }
@@ -209,7 +216,7 @@ class _PredictiveCoverReturnViewState extends State<PredictiveCoverReturnView> {
         if (!mounted || _entry != null) return;
         final entry = OverlayEntry(builder: (ctx) => _buildCover(ctx));
         _entry = entry;
-        PredictiveCoverReturn.instance.returning.value = true;
+        ref.read(predictiveCoverReturnProvider).returning.value = true;
         Overlay.of(context, rootOverlay: true).insert(entry);
       });
     }
@@ -222,15 +229,16 @@ class _PredictiveCoverReturnViewState extends State<PredictiveCoverReturnView> {
     _anchoredSource = null;
     // 复位推迟到帧末：unmount 发生在 finalizeTree 锁定期，此刻写 notifier
     // 会触发监听者 setState 直接 fatal；postFrame 后再复位是安全的
+    final coverReturn = ref.read(predictiveCoverReturnProvider);
     WidgetsBinding.instance.addPostFrameCallback(
-      (_) => PredictiveCoverReturn.instance.returning.value = false,
+      (_) => coverReturn.returning.value = false,
     );
     super.dispose();
   }
 
   Rect _target(BuildContext context) {
-    return FlyingCover.instance.targetRect ??
-        PredictiveCoverReturn.instance.targetRect ??
+    return ref.read(flyingCoverProvider).targetRect ??
+        ref.read(predictiveCoverReturnProvider).targetRect ??
         Rect.fromLTWH(
           20,
           MediaQuery.sizeOf(context).height -
@@ -250,8 +258,9 @@ class _PredictiveCoverReturnViewState extends State<PredictiveCoverReturnView> {
           builder: (context, _) {
             final src = _effectiveSource();
             if (src.isEmpty) return const SizedBox.shrink();
-            final (songPath, networkUrl, thumbPath) =
-                PredictiveCoverReturn.instance.coverSource;
+            final (songPath, networkUrl, thumbPath) = ref
+                .read(predictiveCoverReturnProvider)
+                .coverSource;
             final target = _target(context);
 
             final p0 = src.center;
@@ -261,7 +270,7 @@ class _PredictiveCoverReturnViewState extends State<PredictiveCoverReturnView> {
             // 源圆角：锚点上报优先（沉浸式全宽直角 = 0）；未上报按
             // min(32, 宽×0.08) 估算（传统列表卡片圆角）
             final srcRadius =
-                PredictiveCoverReturn.instance.sourceRadius ??
+                ref.read(predictiveCoverReturnProvider).sourceRadius ??
                 math.min(32.0, s0 * 0.08);
             final dstRadius = s1 / 2;
 
@@ -283,7 +292,7 @@ class _PredictiveCoverReturnViewState extends State<PredictiveCoverReturnView> {
             // 整块背景源（radiusHint=0）无阴影：起飞即与真封面全同，
             // 飞离过程中阴影随卡片化逐渐成形
             final fullBleedSource =
-                PredictiveCoverReturn.instance.sourceRadius == 0.0;
+                ref.read(predictiveCoverReturnProvider).sourceRadius == 0.0;
 
             return Positioned(
               left: topLeft.dx,

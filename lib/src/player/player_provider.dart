@@ -89,8 +89,6 @@ part 'player_provider.source.part3.dart';
 part 'player_provider.audio_chain.part2.dart';
 part 'player_provider.audio_chain.part3.dart';
 
-XianYuAudioHandler? audioHandler;
-
 /// 「同时播放」期望状态：true = 不申请音频焦点，与其他应用共存。
 /// 播放器实例的会话激活行为在构造期固定（handleAudioSessionActivation），
 /// 开关切换后经 [playerBuiltSimultaneous] 比对，在起播/暂停等安全时机重建。
@@ -102,8 +100,6 @@ bool playerBuiltSimultaneous = false;
 final BoundedCache<String, int> _qualitySizeByUrl = BoundedCache(200);
 
 final BoundedSet<String> _prewarmKeys = BoundedSet(16);
-
-PlayerNotifier? activePlayerNotifier;
 
 const Object _noChange = Object();
 
@@ -122,10 +118,31 @@ class _StartOnlineTimeoutException implements Exception {
 /// 不触发降级重试/换源，异常在上层 _playAt 的 epoch 守卫处被吞掉
 class _StartOnlineSupersedException implements Exception {}
 
-BeforePlayGate? beforePlayGate;
+class PlayerRuntime {
+  XianYuAudioHandler? audioHandler;
+  PlayerNotifier? activeNotifier;
+  BeforePlayGate? beforePlayGate;
+
+  void setAudioHandler(XianYuAudioHandler? handler) {
+    audioHandler = handler;
+    handler?.bindNotifier(activeNotifier);
+  }
+
+  void attachNotifier(PlayerNotifier notifier) {
+    activeNotifier = notifier;
+    audioHandler?.bindNotifier(notifier);
+  }
+
+  void detachNotifier(PlayerNotifier notifier) {
+    if (identical(activeNotifier, notifier)) activeNotifier = null;
+    audioHandler?.bindNotifier(null);
+  }
+}
+
+final playerRuntimeProvider = Provider<PlayerRuntime>((ref) => PlayerRuntime());
 
 class _GatedAudioPlayer extends AudioPlayer {
-  _GatedAudioPlayer()
+  _GatedAudioPlayer(this._gateProvider)
     : super(
         handleInterruptions: false,
         // 「同时播放」开启时不代为激活音频会话：Android 上即不申请音频焦点，
@@ -139,9 +156,11 @@ class _GatedAudioPlayer extends AudioPlayer {
     playerBuiltSimultaneous = simultaneousPlaybackActive;
   }
 
+  final BeforePlayGate? Function() _gateProvider;
+
   @override
   Future<void> play() async {
-    final gate = beforePlayGate;
+    final gate = _gateProvider();
     if (gate != null) await gate();
     return super.play();
   }
@@ -188,8 +207,10 @@ class PlayerNotifier extends StateNotifier<PlaybackState>
       coverMaterializer = CoverMaterializer(ref.read(coverProxyProvider)),
       super(const PlaybackState()) {
     WidgetsBinding.instance.addObserver(this);
-    activePlayerNotifier = this;
-    audioHandler?.bindNotifier(this);
+    _player = _GatedAudioPlayer(
+      () => _ref.read(playerRuntimeProvider).beforePlayGate,
+    );
+    _ref.read(playerRuntimeProvider).attachNotifier(this);
     _ref.read(sleepTimerProvider.notifier).onFire = (_) =>
         _sleepFadeOutAndPause();
     _subscribePlayerStreams();
@@ -197,7 +218,7 @@ class PlayerNotifier extends StateNotifier<PlaybackState>
   }
 
   final Ref _ref;
-  AudioPlayer _player = _GatedAudioPlayer();
+  late AudioPlayer _player;
 
   // ---- 状态出口 ----
   /// StateNotifier.state 带 @protected，extension（part 文件）不是子类，
@@ -623,8 +644,7 @@ class PlayerNotifier extends StateNotifier<PlaybackState>
     } catch (e) {
       AppLog.warn('player', '独占播放停止失败: $e');
     }
-    if (identical(activePlayerNotifier, this)) activePlayerNotifier = null;
-    audioHandler?.bindNotifier(null);
+    _ref.read(playerRuntimeProvider).detachNotifier(this);
     _player.dispose();
     super.dispose();
   }

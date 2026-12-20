@@ -45,18 +45,27 @@ extension PlayerNotifierSession on PlayerNotifier {
         unawaited(_materializeLocalHdCover(cur));
       }
     }
-    audioHandler?.syncMediaItem(item, state.duration);
+    _ref
+        .read(playerRuntimeProvider)
+        .audioHandler
+        ?.syncMediaItem(item, state.duration);
     if (state.queue.isNotEmpty) {
-      audioHandler?.syncQueue(state.queue, coverMaterializer.notifCoverCache);
+      _ref
+          .read(playerRuntimeProvider)
+          .audioHandler
+          ?.syncQueue(state.queue, coverMaterializer.notifCoverCache);
     }
-    audioHandler?.syncPlaybackState(
-      isPlaying: state.isPlaying,
-      positionSecs: state.position,
-      durationSecs: state.duration,
-      isFavorite: _ref.read(favoritesProvider).contains(cur.path),
-      playMode: state.playMode,
-      queueIndex: state.queueIndex,
-    );
+    _ref
+        .read(playerRuntimeProvider)
+        .audioHandler
+        ?.syncPlaybackState(
+          isPlaying: state.isPlaying,
+          positionSecs: state.position,
+          durationSecs: state.duration,
+          isFavorite: _ref.read(favoritesProvider).contains(cur.path),
+          playMode: state.playMode,
+          queueIndex: state.queueIndex,
+        );
   }
 
   Future<void> _resolveNotificationCover(QueueItem item) async {
@@ -64,7 +73,7 @@ extension PlayerNotifierSession on PlayerNotifier {
     if (item.coverUrl?.isNotEmpty == true) return;
     final cp = item.coverPath;
     if (cp != null && cp.isNotEmpty && !cp.startsWith('http')) {
-      if (File(cp).existsSync()) return;
+      if (await File(cp).exists()) return;
       AppLog.info('media_cover', 'coverPath 失效，走缩略图兜底: $cp');
     }
     final pending = coverMaterializer.notifCoverPending[item.path];
@@ -133,7 +142,7 @@ extension PlayerNotifierSession on PlayerNotifier {
     }
     final p = coverMaterializer.notifCoverCache[item.path];
     if (p == null || p.isEmpty) return null;
-    return File(p).existsSync() ? p : null;
+    return await File(p).exists() ? p : null;
   }
 
   Future<String> _resolveNotificationCoverInner(QueueItem item) async {

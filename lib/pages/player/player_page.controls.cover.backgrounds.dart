@@ -5,14 +5,14 @@ part of 'player_page.dart';
 /// 与桌面端一致的「大图铺满 + 向下渐变」观感：封面自身透明度沿纵向递减
 /// （dstIn 遮罩），自然过渡到下方的封面模糊底图，不做二次调色以避免偏色。
 /// 顶部另叠一层轻微压暗，保证顶栏图标与标题在浅色封面上依旧可读。
-class _ImmersiveCoverBackdrop extends StatelessWidget {
+class _ImmersiveCoverBackdrop extends ConsumerWidget {
   const _ImmersiveCoverBackdrop({required this.current, required this.height});
 
   final QueueItem? current;
   final double height;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final item = current;
     return SizedBox(
       height: height,
@@ -79,8 +79,9 @@ class _ImmersiveCoverBackdrop extends StatelessWidget {
                                 networkUrl: cur.coverUrl,
                                 radiusHint: 0,
                                 child: ValueListenableBuilder<bool>(
-                                  valueListenable:
-                                      FlyingCover.instance.targetHidden,
+                                  valueListenable: ref
+                                      .read(flyingCoverProvider)
+                                      .targetHidden,
                                   builder: (context, hidden, _) =>
                                       AnimatedOpacity(
                                         // 正向飞行在途：封面图让位给飞行副本，

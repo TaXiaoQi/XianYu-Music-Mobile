@@ -46,7 +46,7 @@ extension _TraditionalPlayerLayoutStatePart1 on _TraditionalPlayerLayoutState {
       );
     }
     if (_showLyrics != (i == 1)) _setState(() => _showLyrics = i == 1);
-    PredictiveCoverReturn.instance.lyricsActive.value = i == 1;
+    ref.read(predictiveCoverReturnProvider).lyricsActive.value = i == 1;
     _notifyHideMv(
       ref.read(mvProvider).ready &&
           _showLyrics &&
@@ -147,7 +147,10 @@ extension _TraditionalPlayerLayoutStatePart1 on _TraditionalPlayerLayoutState {
                       if (_showLyrics != (i == 1)) {
                         _setState(() => _showLyrics = i == 1);
                       }
-                      PredictiveCoverReturn.instance.lyricsActive.value =
+                      ref
+                              .read(predictiveCoverReturnProvider)
+                              .lyricsActive
+                              .value =
                           i == 1;
                     },
                     itemBuilder: (context, i) {

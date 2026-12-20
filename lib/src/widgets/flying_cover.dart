@@ -2,12 +2,14 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'cover_image.dart';
 
+final flyingCoverProvider = Provider<FlyingCover>((ref) => FlyingCover());
+
 class FlyingCover {
-  FlyingCover._();
-  static final FlyingCover instance = FlyingCover._();
+  FlyingCover();
 
   OverlayState? _overlay;
   final List<Rect Function()> _targets = [];
@@ -199,13 +201,15 @@ Future<bool> launchFlyCover(
           coverSize,
         );
   }
-  return FlyingCover.instance.launch(
-    fromRect: fromRect,
-    songPath: songPath,
-    networkUrl: networkUrl,
-    thumbPath: thumbPath,
-    radius: radius,
-  );
+  return ProviderScope.containerOf(context, listen: false)
+      .read(flyingCoverProvider)
+      .launch(
+        fromRect: fromRect,
+        songPath: songPath,
+        networkUrl: networkUrl,
+        thumbPath: thumbPath,
+        radius: radius,
+      );
 }
 
 /// 播放页封面锚点：把播放页大封面的实时矩形注册为
@@ -220,7 +224,7 @@ Future<bool> launchFlyCover(
 /// [targetRadius]：上报目标圆角（沉浸式全宽直角 = 0）。
 /// [rectMorph]：飞行副本全程宽高独立形变到锚点整块矩形（沉浸式背景
 /// 「真封面是非方形整块图」），落地即与真封面同位同形，淡出嵌入。
-class FlyingCoverAnchor extends StatefulWidget {
+class FlyingCoverAnchor extends ConsumerStatefulWidget {
   const FlyingCoverAnchor({
     super.key,
     required this.child,
@@ -237,10 +241,10 @@ class FlyingCoverAnchor extends StatefulWidget {
   final bool rectMorph;
 
   @override
-  State<FlyingCoverAnchor> createState() => _FlyingCoverAnchorState();
+  ConsumerState<FlyingCoverAnchor> createState() => _FlyingCoverAnchorState();
 }
 
-class _FlyingCoverAnchorState extends State<FlyingCoverAnchor> {
+class _FlyingCoverAnchorState extends ConsumerState<FlyingCoverAnchor> {
   late final Rect Function() _provider = _computeProviderRect;
 
   Rect _computeProviderRect() {
@@ -259,17 +263,20 @@ class _FlyingCoverAnchorState extends State<FlyingCoverAnchor> {
   @override
   void initState() {
     super.initState();
-    FlyingCover.instance.outboundTargetProvider = _provider;
-    FlyingCover.instance.outboundTargetRadius = widget.targetRadius;
-    FlyingCover.instance.outboundRectMorph = widget.rectMorph;
+    ref.read(flyingCoverProvider).outboundTargetProvider = _provider;
+    ref.read(flyingCoverProvider).outboundTargetRadius = widget.targetRadius;
+    ref.read(flyingCoverProvider).outboundRectMorph = widget.rectMorph;
   }
 
   @override
   void dispose() {
-    if (identical(FlyingCover.instance.outboundTargetProvider, _provider)) {
-      FlyingCover.instance.outboundTargetProvider = null;
-      FlyingCover.instance.outboundTargetRadius = null;
-      FlyingCover.instance.outboundRectMorph = false;
+    if (identical(
+      ref.read(flyingCoverProvider).outboundTargetProvider,
+      _provider,
+    )) {
+      ref.read(flyingCoverProvider).outboundTargetProvider = null;
+      ref.read(flyingCoverProvider).outboundTargetRadius = null;
+      ref.read(flyingCoverProvider).outboundRectMorph = false;
     }
     super.dispose();
   }
@@ -278,7 +285,7 @@ class _FlyingCoverAnchorState extends State<FlyingCoverAnchor> {
   Widget build(BuildContext context) {
     if (!widget.hideOnFly) return widget.child;
     return ValueListenableBuilder<bool>(
-      valueListenable: FlyingCover.instance.targetHidden,
+      valueListenable: ref.read(flyingCoverProvider).targetHidden,
       builder: (context, hidden, _) => Opacity(
         // 飞行副本在途时隐藏真封面（Opacity 不影响布局，矩形追踪照常）
         opacity: hidden ? 0.0 : 1.0,
@@ -288,7 +295,7 @@ class _FlyingCoverAnchorState extends State<FlyingCoverAnchor> {
   }
 }
 
-class _FlyingCoverOverlay extends StatefulWidget {
+class _FlyingCoverOverlay extends ConsumerStatefulWidget {
   const _FlyingCoverOverlay({
     required this.fromRect,
     required this.targetProvider,
@@ -326,10 +333,11 @@ class _FlyingCoverOverlay extends StatefulWidget {
   final VoidCallback onDone;
 
   @override
-  State<_FlyingCoverOverlay> createState() => _FlyingCoverOverlayState();
+  ConsumerState<_FlyingCoverOverlay> createState() =>
+      _FlyingCoverOverlayState();
 }
 
-class _FlyingCoverOverlayState extends State<_FlyingCoverOverlay>
+class _FlyingCoverOverlayState extends ConsumerState<_FlyingCoverOverlay>
     with TickerProviderStateMixin {
   static const _flyDuration = Duration(milliseconds: 520);
   static const _fadeDuration = Duration(milliseconds: 220);
@@ -344,13 +352,13 @@ class _FlyingCoverOverlayState extends State<_FlyingCoverOverlay>
   double get _effectiveTargetRadius {
     final over = widget.targetRadiusOverride;
     if (over != null) return over;
-    final live = FlyingCover.instance.outboundTargetRadius;
+    final live = ref.read(flyingCoverProvider).outboundTargetRadius;
     return live ?? widget.targetRadius ?? widget.fromRect.width / 2;
   }
 
   /// 整块矩形形变解析：锚点实时值与发射快照任一为真即生效
   bool get _effectiveRectMorph =>
-      FlyingCover.instance.outboundRectMorph || widget.rectMorph;
+      ref.read(flyingCoverProvider).outboundRectMorph || widget.rectMorph;
 
   late final Rect _fallbackRect;
 

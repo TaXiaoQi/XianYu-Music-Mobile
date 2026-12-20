@@ -110,6 +110,8 @@ class _PlayerNavigatorHostState extends ConsumerState<PlayerNavigatorHost>
           _PlayerCoverPage(
             key: const ValueKey('player-page'),
             predictiveBack: predictiveBack,
+            flyingCover: ref.read(flyingCoverProvider),
+            predictiveCoverReturn: ref.read(predictiveCoverReturnProvider),
             builder: (_) => const PlayerPage(),
           ),
       ],

@@ -5,16 +5,24 @@ class _PlayerCoverPage extends Page<void> {
     super.key,
     required this.builder,
     required this.predictiveBack,
+    required this.flyingCover,
+    required this.predictiveCoverReturn,
   });
 
   final WidgetBuilder builder;
   final bool predictiveBack;
+  final FlyingCover flyingCover;
+  final PredictiveCoverReturn predictiveCoverReturn;
 
   @override
   Route<void> createRoute(BuildContext context) {
+    final flyingCover = this.flyingCover;
+    final predictiveCoverReturn = this.predictiveCoverReturn;
     late final _PlayerCoverRoute route;
     route = _PlayerCoverRoute(
       settings: this,
+      flyingCover: flyingCover,
+      predictiveCoverReturn: predictiveCoverReturn,
       builder: (context) => PopScope<void>(
         canPop: true,
         onPopInvokedWithResult: (didPop, result) {
@@ -37,29 +45,28 @@ class _PlayerCoverPage extends Page<void> {
               (animStatus != AnimationStatus.completed &&
                   animStatus != AnimationStatus.reverse);
           if (interrupted) {
-            FlyingCover.instance.cancel();
+            flyingCover.cancel();
             return;
           }
           // 预测返回手势全程已有封面回拨动画，跳过避免叠加
-          if (PredictiveCoverReturn.instance.returning.value) return;
+          if (predictiveCoverReturn.returning.value) return;
           // 歌词页关闭一律不飞封面（封面源在屏幕外，飞入很奇怪），
           // 顺手复位歌词态，下次打开从封面页起步
-          final lyricsOn = PredictiveCoverReturn.instance.lyricsActive.value;
-          PredictiveCoverReturn.instance.lyricsActive.value = false;
+          final lyricsOn = predictiveCoverReturn.lyricsActive.value;
+          predictiveCoverReturn.lyricsActive.value = false;
           if (lyricsOn) return;
-          final src = PredictiveCoverReturn.instance.sourceRect;
+          final src = predictiveCoverReturn.sourceRect;
           if (src.isEmpty) return;
-          final (sp, nu, tp) = PredictiveCoverReturn.instance.coverSource;
+          final (sp, nu, tp) = predictiveCoverReturn.coverSource;
           // 沉浸式源为全宽直角整块图（radiusHint=0）：副本以直角全矩
           // 形起飞（与真封面同位同形），落到迷你条圆形封面；传统源
           // 维持卡片圆角估算与默认圆形落点
-          final srcRadius = PredictiveCoverReturn.instance.sourceRadius;
+          final srcRadius = predictiveCoverReturn.sourceRadius;
           final dstRect =
-              FlyingCover.instance.targetRect ??
-              PredictiveCoverReturn.instance.targetRect;
+              flyingCover.targetRect ?? predictiveCoverReturn.targetRect;
           // 普通返回：飞行期间同样隐藏播放页真封面（避免双封面），
           // flight 在落地瞬间完成，真封面恢复、副本淡出叠回
-          final flight = FlyingCover.instance.launch(
+          final flight = flyingCover.launch(
             fromRect: src,
             songPath: sp,
             networkUrl: nu,
@@ -71,13 +78,12 @@ class _PlayerCoverPage extends Page<void> {
                       ? dstRect.width / 2
                       : null),
             targetProvider: () =>
-                FlyingCover.instance.targetRect ??
-                PredictiveCoverReturn.instance.targetRect,
+                flyingCover.targetRect ?? predictiveCoverReturn.targetRect,
           );
-          PredictiveCoverReturn.instance.returning.value = true;
+          predictiveCoverReturn.returning.value = true;
           unawaited(
             flight.whenComplete(() {
-              PredictiveCoverReturn.instance.returning.value = false;
+              predictiveCoverReturn.returning.value = false;
             }),
           );
         },
@@ -94,10 +100,14 @@ class _PlayerCoverRoute extends PageRoute<void> with _CoverGestureCommit<void> {
     required super.settings,
     required this.builder,
     required this.predictiveBack,
+    required this.flyingCover,
+    required this.predictiveCoverReturn,
   });
 
   final WidgetBuilder builder;
   final bool predictiveBack;
+  final FlyingCover flyingCover;
+  final PredictiveCoverReturn predictiveCoverReturn;
 
   // 开页转场是否曾到达 completed：pop 回调时 framework 已启动反向
   // 转场（didPop 先 reverse 再回调 PopScope，status 已是 reverse），
@@ -211,7 +221,7 @@ class _PlayerCoverRoute extends PageRoute<void> with _CoverGestureCommit<void> {
                 );
                 if (phase == PredictiveBackPhase.idle ||
                     // 歌词页关闭：封面源在屏幕外，手势回拨同样跳过
-                    PredictiveCoverReturn.instance.lyricsActive.value) {
+                    predictiveCoverReturn.lyricsActive.value) {
                   return exit;
                 }
                 return Stack(

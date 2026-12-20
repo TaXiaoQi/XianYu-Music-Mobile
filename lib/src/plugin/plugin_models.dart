@@ -1,4 +1,5 @@
 import 'dart:convert';
+import '../core/json_safe.dart';
 import '../i18n/i18n.dart';
 
 enum PluginFormat {
@@ -120,21 +121,21 @@ class PluginSource {
   };
 
   factory PluginSource.fromJson(Map<String, dynamic> json) => PluginSource(
-    id: json['id'] as String,
-    name: json['name'] as String? ?? '',
-    format: PluginFormat.fromValue(json['format'] as String?),
-    version: json['version'] as String? ?? '',
-    author: json['author'] as String? ?? '',
-    description: json['description'] as String? ?? '',
-    filePath: json['filePath'] as String? ?? '',
-    sourceUrl: json['sourceUrl'] as String? ?? '',
-    importedAt: (json['importedAt'] as num?)?.toInt() ?? 0,
-    enabled: json['enabled'] as bool? ?? true,
-    enabledUpdatedAt: (json['enabledUpdatedAt'] as num?)?.toInt() ?? 0,
-    updateAvailable: json['updateAvailable'] as bool? ?? false,
-    sources: (json['sources'] as List?)?.cast<String>() ?? const [],
-    isBuiltin: json['isBuiltin'] as bool? ?? false,
-    sortOrder: (json['sortOrder'] as num?)?.toInt(),
+    id: jsonString(json['id']),
+    name: jsonString(json['name'], ''),
+    format: PluginFormat.fromValue(jsonNullableString(json['format'])),
+    version: jsonString(json['version'], ''),
+    author: jsonString(json['author'], ''),
+    description: jsonString(json['description'], ''),
+    filePath: jsonString(json['filePath'], ''),
+    sourceUrl: jsonString(json['sourceUrl'], ''),
+    importedAt: jsonInt(json['importedAt']),
+    enabled: jsonBool(json['enabled'], true),
+    enabledUpdatedAt: jsonInt(json['enabledUpdatedAt']),
+    updateAvailable: jsonBool(json['updateAvailable'], false),
+    sources: jsonList(json['sources']).whereType<String>().toList(),
+    isBuiltin: jsonBool(json['isBuiltin'], false),
+    sortOrder: jsonNullableInt(json['sortOrder']),
   );
 }
 
@@ -159,9 +160,9 @@ class EngineLog {
   EngineLog({required this.level, required this.message, required this.callId});
 
   factory EngineLog.fromJson(Map<String, dynamic> json) => EngineLog(
-    level: json['level'] as String? ?? 'log',
-    message: json['message'] as String? ?? '',
-    callId: (json['callId'] as num?)?.toInt() ?? 0,
+    level: jsonString(json['level'], 'log'),
+    message: jsonString(json['message'], ''),
+    callId: jsonInt(json['callId']),
   );
 }
 
@@ -213,24 +214,20 @@ class EngineLoadResult {
 
   factory EngineLoadResult.fromJson(Map<String, dynamic> json) =>
       EngineLoadResult(
-        ok: json['ok'] as bool? ?? false,
-        error: json['error'] as String?,
-        metadata: json['metadata'] is Map<String, dynamic>
-            ? (json['metadata'] as Map).cast<String, dynamic>()
-            : null,
-        logs:
-            (json['logs'] as List?)
-                ?.map((e) => EngineLog.fromJson(e as Map<String, dynamic>))
-                .toList() ??
-            const [],
+        ok: jsonBool(json['ok'], false),
+        error: jsonNullableString(json['error']),
+        metadata: jsonMap(json['metadata']),
+        logs: jsonMapList(json['logs']).map(EngineLog.fromJson).toList(),
         lxUpdateAlerts: _parseLxUpdateAlerts(json['lxUpdateAlerts']),
       );
 
   static EngineLoadResult fromJsonString(String json) {
     try {
-      return EngineLoadResult.fromJson(
-        jsonDecode(json) as Map<String, dynamic>,
-      );
+      final map = jsonMap(jsonDecode(json));
+      if (map == null) {
+        return EngineLoadResult(ok: false, error: tr('引擎返回解析失败'));
+      }
+      return EngineLoadResult.fromJson(map);
     } catch (_) {
       return EngineLoadResult(ok: false, error: tr('引擎返回解析失败'));
     }
@@ -254,22 +251,20 @@ class EngineCallResult {
 
   factory EngineCallResult.fromJson(Map<String, dynamic> json) =>
       EngineCallResult(
-        ok: json['ok'] as bool? ?? false,
-        error: json['error'] as String?,
+        ok: jsonBool(json['ok'], false),
+        error: jsonNullableString(json['error']),
         data: json['data'],
-        logs:
-            (json['logs'] as List?)
-                ?.map((e) => EngineLog.fromJson(e as Map<String, dynamic>))
-                .toList() ??
-            const [],
+        logs: jsonMapList(json['logs']).map(EngineLog.fromJson).toList(),
         lxUpdateAlerts: _parseLxUpdateAlerts(json['lxUpdateAlerts']),
       );
 
   static EngineCallResult fromJsonString(String json) {
     try {
-      return EngineCallResult.fromJson(
-        jsonDecode(json) as Map<String, dynamic>,
-      );
+      final map = jsonMap(jsonDecode(json));
+      if (map == null) {
+        return EngineCallResult(ok: false, error: tr('引擎返回解析失败'));
+      }
+      return EngineCallResult.fromJson(map);
     } catch (_) {
       return EngineCallResult(ok: false, error: tr('引擎返回解析失败'));
     }
@@ -290,10 +285,10 @@ class LxSourceInfo {
   });
 
   factory LxSourceInfo.fromJson(Map<String, dynamic> json) => LxSourceInfo(
-    type: json['type'] as String? ?? 'music',
-    name: json['name'] as String?,
-    actions: (json['actions'] as List?)?.cast<String>() ?? const [],
-    qualitys: (json['qualitys'] as List?)?.cast<String>() ?? const [],
+    type: jsonString(json['type'], 'music'),
+    name: jsonNullableString(json['name']),
+    actions: jsonList(json['actions']).whereType<String>().toList(),
+    qualitys: jsonList(json['qualitys']).whereType<String>().toList(),
   );
 }
 
@@ -394,29 +389,21 @@ class PluginSearchResult {
 
   factory PluginSearchResult.fromJson(Map<String, dynamic> json) =>
       PluginSearchResult(
-        name: json['name'] as String? ?? '',
-        singer: json['singer'] as String? ?? '',
-        albumName: json['albumName'] as String? ?? '',
-        albumId: json['albumId'] as String?,
-        songmid: json['songmid'] as String? ?? '',
-        source: json['source'] as String? ?? '',
-        interval: json['interval'] as String? ?? '',
-        img: json['img'] as String?,
-        hash: json['hash'] as String?,
-        strMediaMid: json['strMediaMid'] as String?,
+        name: jsonString(json['name'], ''),
+        singer: jsonString(json['singer'], ''),
+        albumName: jsonString(json['albumName'], ''),
+        albumId: jsonNullableString(json['albumId']),
+        songmid: jsonString(json['songmid'], ''),
+        source: jsonString(json['source'], ''),
+        interval: jsonString(json['interval'], ''),
+        img: jsonNullableString(json['img']),
+        hash: jsonNullableString(json['hash']),
+        strMediaMid: jsonNullableString(json['strMediaMid']),
         songId: json['songId'],
-        albumMid: json['albumMid'] as String?,
-        copyrightId: json['copyrightId'] as String?,
-        types:
-            (json['types'] as List?)
-                ?.map((e) => (e as Map).cast<String, dynamic>())
-                .toList() ??
-            const [],
-        lxTypes: json['_types'] is Map
-            ? (json['_types'] as Map).cast<String, dynamic>()
-            : null,
-        rawData: json['rawData'] is Map
-            ? (json['rawData'] as Map).cast<String, dynamic>()
-            : null,
+        albumMid: jsonNullableString(json['albumMid']),
+        copyrightId: jsonNullableString(json['copyrightId']),
+        types: jsonMapList(json['types']),
+        lxTypes: jsonMap(json['_types']),
+        rawData: jsonMap(json['rawData']),
       );
 }

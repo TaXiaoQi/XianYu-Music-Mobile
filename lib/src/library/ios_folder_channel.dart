@@ -34,7 +34,7 @@ class IosFolderChannel {
     try {
       final support = await getApplicationSupportDirectory();
       final f = File('${support.path}/$_fileName');
-      _bookmarks = f.existsSync()
+      _bookmarks = await f.exists()
           ? Map<String, String>.from(jsonDecode(await f.readAsString()) as Map)
           : <String, String>{};
     } catch (_) {

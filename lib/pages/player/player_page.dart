@@ -135,9 +135,10 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
     // 歌词页激活状态单点：竖屏 PageView 与横屏传统布局都写
     // lyricsActive，监听它即可覆盖进入/离开歌词页的全部路径
     _lyricsKeepAwakeListener = _applyLyricsKeepAwake;
-    PredictiveCoverReturn.instance.lyricsActive.addListener(
-      _lyricsKeepAwakeListener!,
-    );
+    ref
+        .read(predictiveCoverReturnProvider)
+        .lyricsActive
+        .addListener(_lyricsKeepAwakeListener!);
     _applyLyricsKeepAwake();
   }
 
@@ -147,7 +148,10 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
     _chromeHideTimer = null;
     final listener = _lyricsKeepAwakeListener;
     if (listener != null) {
-      PredictiveCoverReturn.instance.lyricsActive.removeListener(listener);
+      ref
+          .read(predictiveCoverReturnProvider)
+          .lyricsActive
+          .removeListener(listener);
     }
     _lyricsKeepAwakeListener = null;
     // 离开播放页强制熄屏恢复，避免常亮泄漏到其它页面

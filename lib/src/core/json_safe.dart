@@ -61,3 +61,8 @@ List<Map<String, dynamic>> jsonMapIterable(Iterable<Object?> values) {
       if (item is Map) item.map((key, val) => MapEntry(key.toString(), val)),
   ];
 }
+
+Map<String, String>? jsonStringMap(Object? value) {
+  if (value is! Map) return null;
+  return value.map((key, item) => MapEntry(key.toString(), item.toString()));
+}

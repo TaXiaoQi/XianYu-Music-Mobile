@@ -86,8 +86,8 @@ extension _PlayerPageStatePart2 on _PlayerPageState {
                               child: GestureDetector(
                                 onTap: () {
                                   _setState(() => _showLyrics = !_showLyrics);
-                                  PredictiveCoverReturn
-                                          .instance
+                                  ref
+                                          .read(predictiveCoverReturnProvider)
                                           .lyricsActive
                                           .value =
                                       _showLyrics;
@@ -154,8 +154,8 @@ extension _PlayerPageStatePart2 on _PlayerPageState {
                               visible: _showLyrics,
                               onTap: () {
                                 _setState(() => _showLyrics = !_showLyrics);
-                                PredictiveCoverReturn
-                                        .instance
+                                ref
+                                        .read(predictiveCoverReturnProvider)
                                         .lyricsActive
                                         .value =
                                     _showLyrics;

@@ -35,7 +35,9 @@ extension PlayerNotifierAudioChain on PlayerNotifier {
               },
             ),
       );
-      _player = _GatedAudioPlayer();
+      _player = _GatedAudioPlayer(
+        () => _ref.read(playerRuntimeProvider).beforePlayGate,
+      );
       _subscribePlayerStreams();
       try {
         await _player

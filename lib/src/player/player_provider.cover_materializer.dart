@@ -114,7 +114,7 @@ class CoverMaterializer {
     if (url == null || url.isEmpty) return null;
     final cached = artFileCache[url];
     if (cached != null) {
-      if (File(cached).existsSync()) return null;
+      if (await File(cached).exists()) return null;
       artFileCache.remove(url);
     }
     if (!artMaterializing.add(url)) return null;

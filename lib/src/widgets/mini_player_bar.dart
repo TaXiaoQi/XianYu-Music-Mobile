@@ -348,11 +348,15 @@ class _MiniPlayerBarState extends ConsumerState<MiniPlayerBar>
     _spin.dispose();
     _router?.routerDelegate.removeListener(_onRouteChanged);
     final p = _targetProvider;
-    if (p != null) FlyingCover.instance.unregisterTarget(p);
+    if (p != null) ref.read(flyingCoverProvider).unregisterTarget(p);
     final rs = _returnSourceProvider;
-    if (rs != null) PredictiveCoverReturn.instance.unregisterSource(rs);
+    if (rs != null) {
+      ref.read(predictiveCoverReturnProvider).unregisterSource(rs);
+    }
     final rt = _returnTargetProvider;
-    if (rt != null) PredictiveCoverReturn.instance.unregisterTarget(rt);
+    if (rt != null) {
+      ref.read(predictiveCoverReturnProvider).unregisterTarget(rt);
+    }
     super.dispose();
   }
 
@@ -586,19 +590,25 @@ class _MiniPlayerBarState extends ConsumerState<MiniPlayerBar>
           if (ro is RenderBox && ro.hasSize) {
             final from = ro.localToGlobal(Offset.zero) & ro.size;
             unawaited(
-              FlyingCover.instance.launch(
-                fromRect: from,
-                songPath: current.path,
-                networkUrl: current.coverUrl,
-                // 网盘条目无 URL 封面：预探/兜底命中的内嵌封面
-                // 本地路径作为飞行源，否则飞行副本只能用占位块
-                thumbPath: current.coverPath,
-                radius: coverSize / 2,
-                // 飞入播放页期间隐藏目的地真封面，落地才露出
-                hideTarget: true,
-                targetProvider: () =>
-                    FlyingCover.instance.outboundTargetProvider?.call() ?? from,
-              ),
+              ref
+                  .read(flyingCoverProvider)
+                  .launch(
+                    fromRect: from,
+                    songPath: current.path,
+                    networkUrl: current.coverUrl,
+                    // 网盘条目无 URL 封面：预探/兜底命中的内嵌封面
+                    // 本地路径作为飞行源，否则飞行副本只能用占位块
+                    thumbPath: current.coverPath,
+                    radius: coverSize / 2,
+                    // 飞入播放页期间隐藏目的地真封面，落地才露出
+                    hideTarget: true,
+                    targetProvider: () =>
+                        ref
+                            .read(flyingCoverProvider)
+                            .outboundTargetProvider
+                            ?.call() ??
+                        from,
+                  ),
             );
           }
           openPlayer();
@@ -619,7 +629,7 @@ class _MiniPlayerBarState extends ConsumerState<MiniPlayerBar>
       if (playerOpenNotifier.value) {
         final p = _targetProvider;
         if (p != null) {
-          FlyingCover.instance.unregisterTarget(p);
+          ref.read(flyingCoverProvider).unregisterTarget(p);
           _targetProvider = null;
         }
         return const SizedBox.shrink();

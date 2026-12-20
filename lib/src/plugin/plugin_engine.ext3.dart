@@ -35,7 +35,7 @@ extension PluginEnginePart3 on PluginEngine {
         ),
         source: source,
       );
-      final ids = (jsonDecode(planJson) as List)
+      final ids = jsonList(jsonDecode(planJson))
           .map((e) => e is Map ? e['pluginId']?.toString() ?? '' : '')
           .where((id) => id.isNotEmpty)
           .toSet()
@@ -104,7 +104,7 @@ extension PluginEnginePart3 on PluginEngine {
         }
         break;
       }
-      final url = result?['url'] as String?;
+      final url = jsonNullableString(result?['url']);
       if (result == null || url == null || url.isEmpty) continue;
       if (_lxUrlCache.length >= 500) {
         final now = DateTime.now();
@@ -115,8 +115,8 @@ extension PluginEnginePart3 on PluginEngine {
       }
       _lxUrlCache[cacheKey] = (
         url: url,
-        type: (result['type'] as String?) ?? effectiveQuality,
-        headers: result['headers'] as Map<String, String>?,
+        type: jsonString(result['type'], effectiveQuality),
+        headers: jsonStringMap(result['headers']),
         expiresAt: DateTime.now().add(PluginEngine._lxUrlCacheTtl),
       );
       return result;
@@ -190,7 +190,7 @@ extension PluginEnginePart3 on PluginEngine {
             };
     }
     if (response is! Map) return null;
-    final obj = response.cast<String, dynamic>();
+    final obj = jsonMap(response) ?? const <String, dynamic>{};
     final lyric = _pickString([obj['lyric'], obj['rawLrc'], obj['lrc']]);
     final tlyric = _pickString([
       obj['tlyric'],

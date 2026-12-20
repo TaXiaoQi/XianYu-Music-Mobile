@@ -64,12 +64,12 @@ class WallpaperMediaAspect {
     final pending = _pending.putIfAbsent(path, () => <VoidCallback>{});
     pending.add(onChanged);
     if (pending.length > 1) return;
-    _startProbe(path);
+    unawaited(_startProbe(path));
   }
 
-  static void _startProbe(String path) {
+  static Future<void> _startProbe(String path) async {
     final file = File(path);
-    if (!file.existsSync()) {
+    if (!await file.exists()) {
       markMissing(path);
       _finishProbe(path);
       return;

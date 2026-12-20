@@ -273,9 +273,10 @@ class _XianYuAppState extends ConsumerState<XianYuApp>
             supportedLocales: _supportedLocales,
             routerConfig: appRouter,
             builder: (context, child) {
+              final flyingCover = ref.read(flyingCoverProvider);
               WidgetsBinding.instance.addPostFrameCallback((_) {
                 final overlay = _flyingOverlayKey.currentState;
-                if (overlay != null) FlyingCover.instance.attach(overlay);
+                if (overlay != null) flyingCover.attach(overlay);
               });
               // 字号/缩放相关仅 4 字段经 Consumer select：其余设置 setter
               // 不再经此 builder 重建整个路由子树

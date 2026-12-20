@@ -142,14 +142,14 @@ class DownloadHistoryEntry {
 
   factory DownloadHistoryEntry.fromJson(Map<String, dynamic> j) =>
       DownloadHistoryEntry(
-        songPath: j['songPath'] as String? ?? '',
-        filePath: j['filePath'] as String? ?? '',
-        fileName: j['fileName'] as String? ?? '',
-        quality: j['quality'] as String? ?? '',
-        downloadedAt: (j['downloadedAt'] as num?)?.toInt() ?? 0,
-        title: j['title'] as String?,
-        artist: j['artist'] as String?,
-        durationMs: (j['durationMs'] as num?)?.toInt() ?? 0,
+        songPath: jsonString(j['songPath']),
+        filePath: jsonString(j['filePath']),
+        fileName: jsonString(j['fileName']),
+        quality: jsonString(j['quality']),
+        downloadedAt: jsonInt(j['downloadedAt']),
+        title: jsonNullableString(j['title']),
+        artist: jsonNullableString(j['artist']),
+        durationMs: jsonInt(j['durationMs']),
       );
 
   QueueItem toQueueItem() => QueueItem(
