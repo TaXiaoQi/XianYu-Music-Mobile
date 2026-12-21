@@ -211,7 +211,7 @@ pub async fn fetch_lyric_from_source(
 /// Baka 系 musicfree 插件 getLyric 的注释即声明「由应用层解密」——Dart 在
 /// 密文检测命中后直接调本函数解密复用，避免绕行可能被风控的原生歌词接口。
 pub fn decrypt_plugin_lyric(encrypted_hex: String) -> Result<String, String> {
-    xianyu_core::music::lyric_fetcher::qrc_decrypt(&encrypted_hex)
+    xianyu_core::music::lyric_fetcher::qrc_decrypt(&encrypted_hex).map_err(String::from)
 }
 
 // =========================================================================
@@ -236,7 +236,7 @@ pub async fn fetch_playlist_from_source(source: String, raw_id: String) -> Resul
 /// 测试 WebDAV 连接（列出根目录）。
 pub async fn webdav_test_connection(source_json: String) -> Result<(), String> {
     let source = xianyu_core::remote::types::parse_remote_source(&source_json)?;
-    xianyu_core::remote::webdav::test_connection(&source).await
+    xianyu_core::remote::webdav::test_connection(&source).await.map_err(String::from)
 }
 
 /// 按表单连接信息浏览 WebDAV 目录（新增源未保存时也可浏览，返回 [`RemoteFileEntry[]`] JSON）。
@@ -290,7 +290,7 @@ pub async fn webdav_test_saved_source(
             source.root_path = trimmed;
         }
     }
-    xianyu_core::remote::webdav::test_connection(&source).await
+    xianyu_core::remote::webdav::test_connection(&source).await.map_err(String::from)
 }
 
 // =========================================================================
@@ -348,7 +348,7 @@ pub fn stats_record_play(db_path: String, payload_json: String) -> Result<(), St
     let payload: xianyu_core::statistics::RecordPlayPayload =
         serde_json::from_str(&payload_json).map_err(|e| e.to_string())?;
     let mut conn = open_conn(&db_path)?;
-    xianyu_core::statistics::record_play(&mut conn, payload)
+    xianyu_core::statistics::record_play(&mut conn, payload).map_err(String::from)
 }
 
 /// 获取三个周期的听歌时长（日/周/总），返回 JSON 秒数。
@@ -382,13 +382,13 @@ pub fn stats_get_recent_history(db_path: String, limit: Option<usize>) -> Result
 /// 添加一条最近播放记录。
 pub fn stats_add_to_history(db_path: String, song_path: String) -> Result<(), String> {
     let conn = open_conn(&db_path)?;
-    xianyu_core::statistics::add_to_history(&conn, song_path)
+    xianyu_core::statistics::add_to_history(&conn, song_path).map_err(String::from)
 }
 
 /// 清空最近播放历史。
 pub fn stats_clear_recent_history(db_path: String) -> Result<(), String> {
     let conn = open_conn(&db_path)?;
-    xianyu_core::statistics::clear_recent_history(&conn)
+    xianyu_core::statistics::clear_recent_history(&conn).map_err(String::from)
 }
 
 /// 从最近播放历史移除指定歌曲。
@@ -397,7 +397,7 @@ pub fn stats_remove_from_recent_history(
     song_paths: Vec<String>,
 ) -> Result<(), String> {
     let mut conn = open_conn(&db_path)?;
-    xianyu_core::statistics::remove_from_recent_history(&mut conn, song_paths)
+    xianyu_core::statistics::remove_from_recent_history(&mut conn, song_paths).map_err(String::from)
 }
 
 // =========================================================================
@@ -539,7 +539,7 @@ pub fn save_remote_source(db_path: String, source_json: String) -> Result<String
 /// 删除远程源及其关联歌曲。
 pub fn remove_remote_source(db_path: String, source_id: String) -> Result<(), String> {
     let mut conn = open_conn(&db_path)?;
-    xianyu_core::remote::repository::remove_source(&mut conn, &source_id)
+    xianyu_core::remote::repository::remove_source(&mut conn, &source_id).map_err(String::from)
 }
 
 /// 同步远程源：扫描远程目录、增量解析并写入音乐库。
@@ -616,7 +616,7 @@ pub fn auth_save_credentials(
     user_json: String,
 ) -> Result<(), String> {
     let user: serde_json::Value = serde_json::from_str(&user_json).map_err(|e| e.to_string())?;
-    xianyu_core::music::auth::save_auth_credentials(std::path::Path::new(&data_dir), token, user)
+    xianyu_core::music::auth::save_auth_credentials(std::path::Path::new(&data_dir), token, user).map_err(String::from)
 }
 
 /// 读取认证凭证（返回 `AuthCredentials` JSON 或 null）。
@@ -627,17 +627,17 @@ pub fn auth_get_credentials(data_dir: String) -> Result<String, String> {
 
 /// 清除认证凭证。
 pub fn auth_clear_credentials(data_dir: String) -> Result<(), String> {
-    xianyu_core::music::auth::clear_auth_credentials(std::path::Path::new(&data_dir))
+    xianyu_core::music::auth::clear_auth_credentials(std::path::Path::new(&data_dir)).map_err(String::from)
 }
 
 /// 设置 API 基地址。
 pub fn auth_set_base_url(data_dir: String, base_url: String) -> Result<(), String> {
-    xianyu_core::music::auth::set_auth_base_url(std::path::Path::new(&data_dir), base_url)
+    xianyu_core::music::auth::set_auth_base_url(std::path::Path::new(&data_dir), base_url).map_err(String::from)
 }
 
 /// 设置 API 签名密钥。
 pub fn auth_set_api_secret(data_dir: String, api_secret: String) -> Result<(), String> {
-    xianyu_core::music::auth::set_auth_api_secret(std::path::Path::new(&data_dir), api_secret)
+    xianyu_core::music::auth::set_auth_api_secret(std::path::Path::new(&data_dir), api_secret).map_err(String::from)
 }
 
 // =========================================================================
@@ -654,13 +654,13 @@ pub fn get_library_folders(db_path: String) -> Result<String, String> {
 /// 新增音乐库文件夹。
 pub fn add_library_folder(db_path: String, path: String) -> Result<(), String> {
     let conn = open_conn(&db_path)?;
-    xianyu_core::music::library::add_library_folder(&conn, path)
+    xianyu_core::music::library::add_library_folder(&conn, path).map_err(String::from)
 }
 
 /// 移除音乐库文件夹及其后代歌曲。
 pub fn remove_library_folder(db_path: String, path: String) -> Result<(), String> {
     let mut conn = open_conn(&db_path)?;
-    xianyu_core::music::library::remove_library_folder(&mut conn, path)
+    xianyu_core::music::library::remove_library_folder(&mut conn, path).map_err(String::from)
 }
 
 /// 读取全部本地曲库歌曲（返回 `LibrarySong[]` JSON）。
@@ -900,7 +900,7 @@ pub async fn get_song_cover_thumbnail(
         db_conn,
         path,
     )
-    .await
+    .await.map_err(String::from)
 }
 
 /// 获取歌曲高清封面（远程 URI 先缓存到本地），返回缓存路径字符串。
@@ -911,7 +911,7 @@ pub async fn get_song_cover(
 ) -> Result<String, String> {
     let conn = open_conn(&db_path)?;
     let db_conn = std::sync::Arc::new(std::sync::Mutex::new(conn));
-    xianyu_core::music::covers::get_song_cover(std::path::PathBuf::from(&cache_root), db_conn, path).await
+    xianyu_core::music::covers::get_song_cover(std::path::PathBuf::from(&cache_root), db_conn, path).await.map_err(String::from)
 }
 
 /// 扫描 SAF 歌曲时从已打开的 fd 提取内嵌封面并写入封面缓存。
@@ -940,12 +940,12 @@ pub fn extract_song_cover_thumbnail_from_fd(
 pub async fn get_song_lyrics_payload(db_path: String, path: String) -> Result<String, String> {
     let conn = open_conn(&db_path)?;
     let db_conn = std::sync::Arc::new(std::sync::Mutex::new(conn));
-    xianyu_core::music::lyrics::get_song_lyrics_payload(path, db_conn).await
+    xianyu_core::music::lyrics::get_song_lyrics_payload(path, db_conn).await.map_err(String::from)
 }
 
 /// 读取歌曲歌词用于编辑（返回 `SongLyricsForEdit` JSON）。
 pub async fn get_song_lyrics_for_edit(path: String) -> Result<String, String> {
-    xianyu_core::music::lyrics::get_song_lyrics_for_edit(path).await
+    xianyu_core::music::lyrics::get_song_lyrics_for_edit(path).await.map_err(String::from)
 }
 
 /// 保存歌曲歌词（内嵌或侧边 LRC），返回 `SongLyricsForEdit` JSON。
@@ -962,14 +962,14 @@ pub async fn save_song_lyrics(
         "empty" => xianyu_core::music::types::LyricsStorageSource::Empty,
         other => return Err(format!("未知歌词存储来源: {other}")),
     };
-    xianyu_core::music::lyrics::save_song_lyrics(path, lyrics, source, source_path).await
+    xianyu_core::music::lyrics::save_song_lyrics(path, lyrics, source, source_path).await.map_err(String::from)
 }
 
 /// 读取歌曲完整歌词（内嵌标签 → 侧边 LRC，远程歌曲走源 + 缓存），返回原始歌词文本。
 pub async fn get_song_lyrics(db_path: String, path: String) -> Result<String, String> {
     let conn = open_conn(&db_path)?;
     let db_conn = std::sync::Arc::new(std::sync::Mutex::new(conn));
-    xianyu_core::music::lyrics::get_song_lyrics(path, db_conn).await
+    xianyu_core::music::lyrics::get_song_lyrics(path, db_conn).await.map_err(String::from)
 }
 
 /// 保存歌曲信息标签（返回 `SaveSongInfoResponse` JSON）。
@@ -981,13 +981,13 @@ pub fn save_song_info(
     let mut conn = open_conn(&db_path)?;
     let payload: xianyu_core::music::types::SongInfoEditPayload =
         serde_json::from_str(&payload_json).map_err(|e| e.to_string())?;
-    xianyu_core::music::files::save_song_info(&mut conn, path, payload)
+    xianyu_core::music::files::save_song_info(&mut conn, path, payload).map_err(String::from)
 }
 
 /// 读取歌曲详情（返回 `SongDetail` JSON）。
 pub fn get_song_detail(db_path: String, path: String) -> Result<String, String> {
     let conn = open_conn(&db_path)?;
-    xianyu_core::music::files::get_song_detail(&conn, path)
+    xianyu_core::music::files::get_song_detail(&conn, path).map_err(String::from)
 }
 
 // =========================================================================
@@ -1002,7 +1002,7 @@ pub fn save_playback_session(db_path: String, session_json: String) -> Result<()
     let conn = open_conn(&db_path)?;
     let session: PlaybackSessionData =
         serde_json::from_str(&session_json).map_err(|e| e.to_string())?;
-    global_playback_session().save_playback_session(&conn, session)
+    global_playback_session().save_playback_session(&conn, session).map_err(String::from)
 }
 
 /// 从 SQLite 加载播放会话到内存，返回 `PlaybackSessionData` JSON。
@@ -1019,7 +1019,7 @@ pub fn update_playback_position(
     is_playing: bool,
 ) -> Result<(), String> {
     let conn = open_conn(&db_path)?;
-    global_playback_session().update_playback_position(&conn, position_secs, is_playing)
+    global_playback_session().update_playback_position(&conn, position_secs, is_playing).map_err(String::from)
 }
 
 // =========================================================================
@@ -1043,7 +1043,7 @@ pub fn preview_rename(root_path: String, config_json: String) -> Result<String, 
 pub fn apply_rename(operations_json: String) -> Result<u32, String> {
     let operations: Vec<xianyu_core::toolbox::RenameOperation> =
         serde_json::from_str(&operations_json).map_err(|e| e.to_string())?;
-    xianyu_core::toolbox::apply_rename(operations, None)
+    xianyu_core::toolbox::apply_rename(operations, None).map_err(String::from)
 }
 
 /// 刷新指定文件夹歌曲（增量扫描并写库，返回该文件夹全部歌曲 JSON）。
@@ -1094,7 +1094,7 @@ pub fn resolve_download_full_path(
         file_name_style,
         overwrite_existing,
         cek,
-    )
+    ).map_err(String::from)
 }
 
 // =========================================================================
@@ -1149,7 +1149,7 @@ pub fn start_usb_exclusive_playback(
             skip_silence_threshold_db,
             skip_silence_keep_ms,
         },
-    )
+    ).map_err(String::from)
 }
 
 /// 停止 USB 独占播放并释放设备。
@@ -1208,7 +1208,7 @@ pub fn set_usb_exclusive_equalizer(settings_json: String) -> Result<(), String> 
     xianyu_core::player::commands::dispatch_playback_command(
         xianyu_core::player::commands::PlaybackCommand::SetEqualizer(settings_json),
     )
-    .map(|_| ())
+    .map(|_| ()).map_err(String::from)
 }
 
 /// 更新音效设置（camelCase JSON）。
@@ -1216,7 +1216,7 @@ pub fn set_usb_exclusive_sound_effect(settings_json: String) -> Result<(), Strin
     xianyu_core::player::commands::dispatch_playback_command(
         xianyu_core::player::commands::PlaybackCommand::SetSoundEffect(settings_json),
     )
-    .map(|_| ())
+    .map(|_| ()).map_err(String::from)
 }
 
 /// 运行时切换跳过静音：静音段只保留 `keep_ms`，多出来的丢掉。
@@ -1302,7 +1302,7 @@ pub async fn download_online_song(
     } else {
         serde_json::from_str(&headers_json).map_err(|e| e.to_string())?
     };
-    xianyu_core::toolbox::download_online_song(url, dest_path, ekey, cek, Some(headers)).await
+    xianyu_core::toolbox::download_online_song(url, dest_path, ekey, cek, Some(headers)).await.map_err(String::from)
 }
 
 /// 汽水原生播放取流（lx://qs）：track_v2 → 按品质选档 → PlayAuth→CEK。
@@ -1335,7 +1335,7 @@ pub fn decrypt_qmc_file_standalone(
     file_path: String,
     ekey: Option<String>,
 ) -> Result<String, String> {
-    xianyu_core::toolbox::decrypt_qmc_file_standalone(file_path, ekey)
+    xianyu_core::toolbox::decrypt_qmc_file_standalone(file_path, ekey).map_err(String::from)
 }
 
 /// 下载后收尾编排：歌词保存 + 封面下载保存 + 元数据嵌入。
@@ -1352,17 +1352,17 @@ pub async fn finalize_download_extras(request_json: String) -> Result<String, St
 
 /// 读取下载记录 JSON 文本（文件不存在或损坏时返回 `"{}"`）。
 pub async fn read_download_history(data_dir: String) -> Result<String, String> {
-    xianyu_core::toolbox::read_download_history(std::path::Path::new(&data_dir)).await
+    xianyu_core::toolbox::read_download_history(std::path::Path::new(&data_dir)).await.map_err(String::from)
 }
 
 /// 写入下载记录 JSON 文本（整体覆盖，自动创建父目录）。
 pub async fn write_download_history(data_dir: String, content: String) -> Result<(), String> {
-    xianyu_core::toolbox::write_download_history(std::path::Path::new(&data_dir), content).await
+    xianyu_core::toolbox::write_download_history(std::path::Path::new(&data_dir), content).await.map_err(String::from)
 }
 
 /// 获取公告（返回解析出的 data JSON 字符串）。
 pub async fn fetch_announcement() -> Result<String, String> {
-    xianyu_core::toolbox::fetch_announcement().await
+    xianyu_core::toolbox::fetch_announcement().await.map_err(String::from)
 }
 
 // =========================================================================
@@ -1371,12 +1371,12 @@ pub async fn fetch_announcement() -> Result<String, String> {
 
 /// 读取插件/文本文件内容（限 `.js/.json/.txt/.m3u/.m3u8`）。
 pub fn read_plugin_file(path: String) -> Result<String, String> {
-    xianyu_core::plugins::read_plugin_file(path)
+    xianyu_core::plugins::read_plugin_file(path).map_err(String::from)
 }
 
 /// 代理图片请求（自动添加 Referer，返回 data URL）。
 pub async fn proxy_image(url: String, referer: Option<String>) -> Result<String, String> {
-    xianyu_core::plugins::proxy_image(url, referer).await
+    xianyu_core::plugins::proxy_image(url, referer).await.map_err(String::from)
 }
 
 /// 将插件解析得到的视频流式写入 `video-background` 缓存，返回缓存文件完整路径。
@@ -1386,13 +1386,13 @@ pub async fn download_video_to_cache(
     url: String,
     headers: Option<std::collections::HashMap<String, String>>,
 ) -> Result<String, String> {
-    xianyu_core::plugins::download_video_to_cache(cache_dir, url, headers).await
+    xianyu_core::plugins::download_video_to_cache(cache_dir, url, headers).await.map_err(String::from)
 }
 
 /// 清理本功能创建的后台视频缓存文件。
 /// `cache_dir` 必须与下载时传入的缓存根目录一致。
 pub async fn remove_cached_background_video(cache_dir: String, path: String) -> Result<(), String> {
-    xianyu_core::plugins::remove_cached_background_video(cache_dir, path).await
+    xianyu_core::plugins::remove_cached_background_video(cache_dir, path).await.map_err(String::from)
 }
 
 // =========================================================================
@@ -1434,7 +1434,7 @@ pub fn verify_beta_access_signature(
 ) -> Result<bool, String> {
     xianyu_core::fallback_verify::verify_beta_access_signature(
         &device_id, allowed, pending, exp, &signature,
-    )
+    ).map_err(String::from)
 }
 
 // =========================================================================
@@ -1516,7 +1516,7 @@ pub async fn plugin_engine_destroy_all(data_dir: String) -> Result<(), String> {
 
 /// 解析缓存键的歌曲 id：kg 取对应档位 hash、mg 取 copyrightId、其余 songmid。
 pub fn plugin_lx_cache_song_id(song_info_json: String, quality: String) -> Result<String, String> {
-    xianyu_core::plugins::resolve_plan::lx_cache_song_id(&song_info_json, &quality)
+    xianyu_core::plugins::resolve_plan::lx_cache_song_id(&song_info_json, &quality).map_err(String::from)
 }
 
 /// kg 源按请求档位改写 hash（选中档写入 hash + 档位字段并清更高档）。
@@ -1524,12 +1524,12 @@ pub fn plugin_kg_quality_hash_song_info(
     song_info_json: String,
     quality: String,
 ) -> Result<String, String> {
-    xianyu_core::plugins::resolve_plan::kg_quality_hash_song_info(&song_info_json, &quality)
+    xianyu_core::plugins::resolve_plan::kg_quality_hash_song_info(&song_info_json, &quality).map_err(String::from)
 }
 
 /// 解析候选计划：启用 lx 插件中声明支持该音源者优先，无声明返回空数组。
 pub fn plugin_plan_music_url_resolve(plugins_json: String, source: String) -> Result<String, String> {
-    xianyu_core::plugins::resolve_plan::plan_music_url_resolve(&plugins_json, &source)
+    xianyu_core::plugins::resolve_plan::plan_music_url_resolve(&plugins_json, &source).map_err(String::from)
 }
 
 /// 从报错文案解析插件自报支持的档位（仅收录梯子内档位）。
@@ -1537,7 +1537,7 @@ pub fn plugin_parse_supported_qualities(
     message: String,
     ladder_json: String,
 ) -> Result<String, String> {
-    xianyu_core::plugins::resolve_plan::parse_supported_qualities(&message, &ladder_json)
+    xianyu_core::plugins::resolve_plan::parse_supported_qualities(&message, &ladder_json).map_err(String::from)
 }
 
 /// 按用户偏好从可用档位里挑一个（空串 = 无可挑）。
@@ -1552,7 +1552,7 @@ pub fn plugin_pick_supported_quality(
         &fallback,
         &supported_json,
         &ladder_json,
-    )
+    ).map_err(String::from)
 }
 
 /// 报错是否「不支持该档位」类（core error_patterns 收口）。
@@ -1562,7 +1562,7 @@ pub fn plugin_is_unsupported_quality_error(message: String) -> Result<bool, Stri
 
 /// 取消正在进行的音频识别。
 pub fn cancel_recognize_system_audio() -> Result<(), String> {
-    xianyu_core::recognize::cancel_recognize_system_audio()
+    xianyu_core::recognize::cancel_recognize_system_audio().map_err(String::from)
 }
 
 /// 使用自定义 PCM 数据识别歌曲（8000Hz/16bit/单声道），返回 `RecognizeResponse` JSON。
@@ -1622,7 +1622,7 @@ pub async fn get_lx_cover(song_info_json: String) -> Result<String, String> {
 
 /// 清除 LX 音源 URL 直链缓存。
 pub async fn clear_lx_url_cache() -> Result<(), String> {
-    xianyu_core::music::url_resolver::clear_lx_url_cache().await
+    xianyu_core::music::url_resolver::clear_lx_url_cache().await.map_err(String::from)
 }
 
 /// 清除 LX 音源全部缓存（URL 直链 + 搜索结果）。
@@ -1633,7 +1633,7 @@ pub async fn clear_lx_all_cache() -> Result<(), String> {
     {
         return Err("清除 URL 缓存失败".to_string());
     }
-    xianyu_core::music::lx_search::clear_lx_all_cache().await
+    xianyu_core::music::lx_search::clear_lx_all_cache().await.map_err(String::from)
 }
 
 /// 查找替代落雪音源（换源匹配，双端通用，对齐桌面端 find_alternative_lx_source）。
@@ -1718,7 +1718,7 @@ pub async fn precache_remote_song(
         &remote_uri,
     )
     .await
-    .map(|_| ())
+    .map(|_| ()).map_err(String::from)
 }
 
 /// 列出远程源指定目录下的条目（返回 [`RemoteFileEntry[]`] JSON）。
@@ -1769,7 +1769,7 @@ pub async fn probe_url_size(url: String) -> Result<String, String> {
 
 /// 写入文本文件（自动创建父目录），返回目标路径。
 pub async fn write_text_file(content: String, dest_path: String) -> Result<String, String> {
-    xianyu_core::toolbox::write_text_file(content, dest_path).await
+    xianyu_core::toolbox::write_text_file(content, dest_path).await.map_err(String::from)
 }
 
 /// 下载图片二进制（绕过 WebView CORS），返回 `{"data":String,"mime":String}` JSON（data 为 base64）。
@@ -1782,7 +1782,7 @@ pub async fn fetch_image_bytes(url: String) -> Result<String, String> {
 pub async fn embed_audio_metadata(request_json: String) -> Result<(), String> {
     let request: xianyu_core::music::tags::EmbedMetadataRequest =
         serde_json::from_str(&request_json).map_err(|e| e.to_string())?;
-    xianyu_core::toolbox::embed_audio_metadata(request).await
+    xianyu_core::toolbox::embed_audio_metadata(request).await.map_err(String::from)
 }
 
 // =========================================================================
@@ -1791,7 +1791,7 @@ pub async fn embed_audio_metadata(request_json: String) -> Result<(), String> {
 
 /// 删除音乐文件（真删，不回收）。
 pub fn delete_music_file(path: String) -> Result<(), String> {
-    xianyu_core::music::files::delete_music_file(path)
+    xianyu_core::music::files::delete_music_file(path).map_err(String::from)
 }
 
 /// 从最近播放历史与统计中批量移除歌曲。
@@ -1800,7 +1800,7 @@ pub fn remove_songs_from_history_and_statistics(
     song_paths: Vec<String>,
 ) -> Result<(), String> {
     let mut conn = open_conn(&db_path)?;
-    xianyu_core::statistics::remove_songs_from_history_and_statistics(&mut conn, song_paths)
+    xianyu_core::statistics::remove_songs_from_history_and_statistics(&mut conn, song_paths).map_err(String::from)
 }
 
 /// 解析下载目标路径：目录 + 文件名，`overwrite_existing` 为 false 时自动追加 `(1)`/`(2)` 避免冲突。
@@ -1809,7 +1809,7 @@ pub fn resolve_download_path(
     file_name: String,
     overwrite_existing: bool,
 ) -> Result<String, String> {
-    xianyu_core::toolbox::resolve_download_path(directory, file_name, overwrite_existing)
+    xianyu_core::toolbox::resolve_download_path(directory, file_name, overwrite_existing).map_err(String::from)
 }
 
 /// 按命名风格构建下载文件基名（不含扩展名）。
@@ -1824,12 +1824,12 @@ pub fn build_download_basename(
 
 /// 写入原始下载字节到目标路径（创建父目录），返回目标路径。
 pub async fn save_download_bytes(data: Vec<u8>, dest_path: String) -> Result<String, String> {
-    xianyu_core::toolbox::save_download_bytes(data, dest_path).await
+    xianyu_core::toolbox::save_download_bytes(data, dest_path).await.map_err(String::from)
 }
 
 /// 保存下载歌词文本到目标路径（创建父目录），返回目标路径。
 pub async fn save_download_lyrics(content: String, dest_path: String) -> Result<String, String> {
-    xianyu_core::toolbox::save_download_lyrics(content, dest_path).await
+    xianyu_core::toolbox::save_download_lyrics(content, dest_path).await.map_err(String::from)
 }
 
 // =========================================================================
@@ -1875,7 +1875,7 @@ pub fn stream_cache_url_status(url: String) -> String {
 pub fn stream_cache_begin_url_download(url: String, headers: String) -> Result<(), String> {
     let map: std::collections::HashMap<String, String> =
         serde_json::from_str(&headers).unwrap_or_default();
-    xianyu_core::player::stream_cache::begin_url_download(&url, &map)
+    xianyu_core::player::stream_cache::begin_url_download(&url, &map).map_err(String::from)
 }
 
 /// 按区间读取缓存内容（阻塞至该区间有数据或下载结束）。
@@ -1968,7 +1968,7 @@ pub fn analyze_mv_sync_local(
 /// 清零本地累计 + 每日听歌统计（服务端后台清零后下发）。
 pub fn stats_clear_listen_stats(db_path: String) -> Result<(), String> {
     let conn = open_conn(&db_path)?;
-    xianyu_core::statistics::clear_listen_stats(&conn)
+    xianyu_core::statistics::clear_listen_stats(&conn).map_err(String::from)
 }
 
 // =========================================================================
@@ -2063,31 +2063,31 @@ pub async fn dlna_cast_set_uri(
 pub async fn dlna_cast_play(device_json: String) -> Result<(), String> {
     DlnaCore::shared()
         .cast_play(&xianyu_core::dlna::types::parse_device(&device_json)?)
-        .await
+        .await.map_err(String::from)
 }
 
 pub async fn dlna_cast_pause(device_json: String) -> Result<(), String> {
     DlnaCore::shared()
         .cast_pause(&xianyu_core::dlna::types::parse_device(&device_json)?)
-        .await
+        .await.map_err(String::from)
 }
 
 pub async fn dlna_cast_stop(device_json: String) -> Result<(), String> {
     DlnaCore::shared()
         .cast_stop(&xianyu_core::dlna::types::parse_device(&device_json)?)
-        .await
+        .await.map_err(String::from)
 }
 
 pub async fn dlna_cast_seek(device_json: String, secs: f64) -> Result<(), String> {
     DlnaCore::shared()
         .cast_seek(&xianyu_core::dlna::types::parse_device(&device_json)?, secs)
-        .await
+        .await.map_err(String::from)
 }
 
 pub async fn dlna_cast_set_volume(device_json: String, percent: u8) -> Result<(), String> {
     DlnaCore::shared()
         .cast_set_volume(&xianyu_core::dlna::types::parse_device(&device_json)?, percent)
-        .await
+        .await.map_err(String::from)
 }
 
 /// 查询渲染器传输状态，返回 `CastTransportState` JSON。
@@ -2113,7 +2113,7 @@ pub async fn dlna_enable_renderer(friendly_name: String, udn: String) -> Result<
             xianyu_core::dlna::RendererConfig { friendly_name, udn },
             xianyu_core::dlna::bridge::host(),
         )
-        .await
+        .await.map_err(String::from)
 }
 
 pub async fn dlna_disable_renderer() -> Result<(), String> {
@@ -2189,7 +2189,7 @@ pub async fn trim_audio(
 
 /// 探测音频时长（秒）。容器/头信息可估算时直接返回，否则完整解码统计。
 pub async fn audio_probe_duration(path: String) -> Result<f64, String> {
-    xianyu_core::audio_convert::audio_probe_duration(path).await
+    xianyu_core::audio_convert::audio_probe_duration(path).await.map_err(String::from)
 }
 
 // =========================================================================
@@ -2539,7 +2539,7 @@ pub fn rsa_pkcs1_encrypt_hex(
     modulus_hex: String,
     exponent_hex: String,
 ) -> Result<String, String> {
-    xianyu_core::cloud::auth_crypto::rsa_pkcs1_encrypt_hex(&plain, &modulus_hex, &exponent_hex)
+    xianyu_core::cloud::auth_crypto::rsa_pkcs1_encrypt_hex(&plain, &modulus_hex, &exponent_hex).map_err(String::from)
 }
 
 /// RSA PKCS#1 v1.5 加密（base64 输出，139 mcloud-skey 用）。
@@ -2549,14 +2549,14 @@ pub fn rsa_pkcs1_encrypt_b64(
     modulus_hex: String,
     exponent_hex: String,
 ) -> Result<String, String> {
-    xianyu_core::cloud::auth_crypto::rsa_pkcs1_encrypt_b64(&plain, &modulus_hex, &exponent_hex)
+    xianyu_core::cloud::auth_crypto::rsa_pkcs1_encrypt_b64(&plain, &modulus_hex, &exponent_hex).map_err(String::from)
 }
 
 /// AES-128-ECB PKCS#7 加密（base64 输出，139 encryptMsg 用；key 为 UTF-8
 /// 字符串，长度非 16/24/32 时 Err）。
 #[frb(sync)]
 pub fn aes_ecb_pkcs7_encrypt_b64(plain: String, key: String) -> Result<String, String> {
-    xianyu_core::cloud::auth_crypto::aes_ecb_pkcs7_encrypt_b64(&plain, &key)
+    xianyu_core::cloud::auth_crypto::aes_ecb_pkcs7_encrypt_b64(&plain, &key).map_err(String::from)
 }
 
 /// SPKI 公钥解析结果（hex 模数与指数）。
@@ -3182,14 +3182,14 @@ mod core_7202283_api_tests {
 /// 全量读取设置 kv，返回 `{ "字段名": 原始JSON值, ... }` 对象 JSON 串。
 pub fn settings_kv_get_all(db_path: String) -> Result<String, String> {
     let conn = open_conn(&db_path)?;
-    xianyu_core::settings_store::get_all_settings_json(&conn)
+    xianyu_core::settings_store::get_all_settings_json(&conn).map_err(String::from)
 }
 
 /// 批量 upsert 设置 kv（单事务）。`entries_json` 为
 /// `{ "字段名": 原始JSON值, ... }`；空对象 no-op。
 pub fn settings_kv_set(db_path: String, entries_json: String) -> Result<(), String> {
     let mut conn = open_conn(&db_path)?;
-    xianyu_core::settings_store::set_settings_json(&mut conn, &entries_json)
+    xianyu_core::settings_store::set_settings_json(&mut conn, &entries_json).map_err(String::from)
 }
 
 /// 批量删除设置 kv（`keys_json` 为键名 JSON 数组），返回删除行数。
@@ -3212,5 +3212,5 @@ pub fn normalize_leaderboard(
     xianyu_core::leaderboard::normalize_leaderboard_payload(
         &payload_json,
         viewer_ciyuanxi_id.as_deref(),
-    )
+    ).map_err(String::from)
 }
