@@ -40,4 +40,4 @@ jobs:
         run: flutter test --coverage
 
       - name: Coverage gate
-        run: dart run tool/check_coverage.dart --min 5.5 --lcov coverage/lcov.info
+        run: dart run tool/check_coverage.dart --min 5.8 --lcov coverage/lcov.info

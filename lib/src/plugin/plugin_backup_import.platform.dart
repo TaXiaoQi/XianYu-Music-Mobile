@@ -64,19 +64,19 @@ _PlatformDescriptor _describePlatform(Object? value) {
   final normalized = _normalizePlatformLabel(original);
 
   for (final definition in _platformAliases) {
-    final aliases = (definition['aliases'] as List)
-        .map((a) => _normalizePlatformLabel(a))
-        .toList();
+    final aliases = jsonList(
+      definition['aliases'],
+    ).map(_normalizePlatformLabel).toList();
     for (final alias in aliases) {
       if (normalized == alias ||
           (alias.length >= 2 && normalized.contains(alias))) {
         return _PlatformDescriptor(
           displayName: original.isEmpty
-              ? definition['displayName'] as String
+              ? jsonString(definition['displayName'])
               : original,
           normalized: normalized,
-          canonical: definition['canonical'] as String,
-          lxSource: definition['lxSource'] as String?,
+          canonical: jsonString(definition['canonical']),
+          lxSource: jsonNullableString(definition['lxSource']),
         );
       }
     }

@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -31,15 +30,7 @@ final BoundedCache<String, Uint8List?> _dataUrlCache =
 
 Uint8List? _decodeDataUrl(String url) {
   if (_dataUrlCache.containsKey(url)) return _dataUrlCache[url];
-  Uint8List? bytes;
-  final idx = url.indexOf(',');
-  if (idx > 0) {
-    try {
-      bytes = base64Decode(url.substring(idx + 1));
-    } on FormatException {
-      bytes = null;
-    }
-  }
+  final bytes = decodeDataUrlBytes(url);
   _dataUrlCache[url] = bytes;
   return bytes;
 }

@@ -194,16 +194,16 @@ extension PlayerNotifierAudioChainPart2 on PlayerNotifier {
       _persistPositionDebounced();
       _maybePrecacheNextRemote(pos);
       final infoStr = await getUsbExclusiveDeviceInfo();
-      final info = jsonDecode(infoStr) as Map<String, dynamic>;
-      final engineDur = (info['durationSecs'] as num?)?.toDouble() ?? 0.0;
+      final info = (jsonMap(jsonDecode(infoStr)) ?? const <String, dynamic>{});
+      final engineDur = (jsonDouble(info['durationSecs']));
       if (engineDur > 0) {
         state = state.copyWith(duration: engineDur);
       }
       // 输出格式（AAudio 流实际参数）：质量指示要显示「源 → 输出」，
       // 只有拿到真实输出采样率才能判断有没有重采样。
-      final outRate = (info['sampleRate'] as num?)?.toInt() ?? 0;
-      final outCh = (info['channels'] as num?)?.toInt() ?? 0;
-      final srcCh = (info['sourceChannels'] as num?)?.toInt() ?? 0;
+      final outRate = (jsonInt(info['sampleRate']));
+      final outCh = (jsonInt(info['channels']));
+      final srcCh = (jsonInt(info['sourceChannels']));
       final outBp = info['bitPerfect'] == true;
       if (state.outSampleRate != outRate ||
           state.outChannels != outCh ||
@@ -226,7 +226,7 @@ extension PlayerNotifierAudioChainPart2 on PlayerNotifier {
       final dur = state.duration;
       // 无缝拼接已发生：Rust 侧已经接上下一首，这里只把队列/UI 推进过去，
       // 绝不能重启管线（重启就又出缝了）。
-      final tseq = (info['transitionSeq'] as num?)?.toInt() ?? 0;
+      final tseq = (jsonInt(info['transitionSeq']));
       if (tseq != _lastTransitionSeq) {
         _lastTransitionSeq = tseq;
         await _onGaplessTransition();
@@ -236,7 +236,7 @@ extension PlayerNotifierAudioChainPart2 on PlayerNotifier {
         // 管线已被更新的 _playAt 接管（升档重播/手动切歌会先停旧管线）：
         // 这是旧管线的过期退出事件，静默忽略，让新 _playAt 自己接管生命周期
         if (_pipelineEpoch != _playEpoch) return;
-        final lastErr = (info['lastError'] as String?)?.trim() ?? '';
+        final lastErr = (jsonNullableString(info['lastError']))?.trim() ?? '';
         AppLog.warn(
           'play',
           '[dsp] 轮询发现 active=false pos=${pos.toStringAsFixed(1)} lastError=$lastErr',
@@ -484,5 +484,81 @@ extension PlayerNotifierAudioChainPart2 on PlayerNotifier {
       return _player.setUrl(target);
     }
     return _player.setFilePath(target);
+  }
+}
+
+extension PlayerNotifierAudioChainPart3 on PlayerNotifier {
+  /// iOS 采样率跟随：本地曲目取扫描入库的 sampleRate（曲库按路径线性查，
+  /// 万首级毫秒内完成），网盘曲目取直链探测所得 cloudSourceRate。
+  /// 网盘探测发生在首包之后，首轮可能拿到 0（跳过），后续起播即生效。
+  Future<void> _applyIosPreferredSampleRate(String path) async {
+    if (!PlatformCaps.isIOS) return;
+    var rate = 0;
+    if (state.current?.isOnline ?? false) {
+      rate = state.cloudSourceRate;
+    } else {
+      final songs = _ref.read(libraryProvider).songs;
+      for (final song in songs) {
+        if (song.path == path) {
+          rate = song.sampleRate;
+          break;
+        }
+      }
+    }
+    if (rate <= 0) return;
+    final out = await setIosPreferredSampleRate(rate);
+    if (out > 0 && out != rate) {
+      AppLog.info('ios-audio', '系统输出 $out Hz ≠ 源 $rate Hz（系统重采样，属预期）');
+    }
+  }
+
+  Future<void> _updateRgGain(String? path) async {
+    final s = _ref.read(settingsProvider).valueOrNull;
+    if (s?.volumeBalanceEnabled != true ||
+        path == null ||
+        path.isEmpty ||
+        path.startsWith('http')) {
+      _rgGain = 1.0;
+      return;
+    }
+    try {
+      _rgGain = await loudnessPlaybackGainForFile(
+        filePath: path,
+        gainOffsetDb: s?.volumeBalanceGainOffsetDb ?? 0,
+        preventClipping: s?.volumeBalancePreventClipping ?? true,
+      );
+    } catch (_) {
+      _rgGain = 1.0;
+    }
+  }
+
+  Future<void> _onVolumeBalanceSettingChanged() async {
+    final item = state.current;
+    if (item == null) return;
+    if (item.isOnline) {
+      _rgGain = 1.0;
+    } else if (PlayerNotifier._isRemotePath(item.path)) {
+      try {
+        final plan = await RemoteLibraryService(_ref).playbackSource(item.path);
+        await _updateRgGain(plan.isCached ? plan.cachedPath : null);
+      } catch (_) {
+        _rgGain = 1.0;
+      }
+    } else {
+      await _updateRgGain(item.path);
+    }
+    if (state.usbExclusive || state.dspActive) {
+      try {
+        await setUsbExclusiveVolumeBalanceGain(gain: _effectiveBalanceGain());
+      } catch (e) {
+        AppLog.warn('player', '均衡增益下发失败: $e');
+      }
+    } else if (!item.isOnline && !state.dspActive) {
+      try {
+        await _player.setVolume(_effectiveVolume());
+      } catch (e) {
+        AppLog.warn('player', '音量设置失败: $e');
+      }
+    }
   }
 }

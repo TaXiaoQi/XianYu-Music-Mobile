@@ -13,6 +13,7 @@ import '../auth/auth_provider.dart';
 import '../cloud/cloud_credentials_store.dart';
 import '../cloud/cloud_folder_selection_store.dart';
 import '../core/application_logger.dart';
+import '../core/text_norm.dart';
 import '../core/db_path.dart';
 import '../core/json_safe.dart';
 import '../core/settings.dart';
@@ -40,7 +41,6 @@ part 'sync_provider.playlist.dart';
 part 'sync_provider.favorites.dart';
 part 'sync_provider.plugins.dart';
 part 'sync_provider.settings.dart';
-part 'sync_provider.history.dart';
 part 'sync_provider.cloud.dart';
 
 class UploadConfig {
@@ -83,10 +83,10 @@ class UploadConfig {
   };
 
   factory UploadConfig.fromJson(Map<String, dynamic> j) => UploadConfig(
-    playlists: j['playlists'] as bool? ?? true,
-    favorites: j['favorites'] as bool? ?? true,
-    plugins: j['plugins'] as bool? ?? true,
-    settings: j['settings'] as bool? ?? true,
+    playlists: jsonBool(j['playlists'], true),
+    favorites: jsonBool(j['favorites'], true),
+    plugins: jsonBool(j['plugins'], true),
+    settings: jsonBool(j['settings'], true),
     history: false,
   );
 }
@@ -353,7 +353,8 @@ class SyncNotifier extends StateNotifier<SyncState> {
     final uploadJsonStr = prefs.getString(_uploadKey);
     if (uploadJsonStr != null && uploadJsonStr.isNotEmpty) {
       try {
-        final j = jsonDecode(uploadJsonStr) as Map<String, dynamic>;
+        final j =
+            jsonMap(jsonDecode(uploadJsonStr)) ?? const <String, dynamic>{};
         state = state.copyWith(uploadConfig: UploadConfig.fromJson(j));
       } catch (_) {
         /* 解析失败按默认值处理 */
@@ -489,16 +490,16 @@ class SyncNotifier extends StateNotifier<SyncState> {
       if (jsonContent.trim().isEmpty) return tr('读取文件失败或文件为空');
 
       final Map<String, dynamic> data =
-          jsonDecode(jsonContent) as Map<String, dynamic>;
-      final schema = data['schema'] as String?;
+          jsonMap(jsonDecode(jsonContent)) ?? const <String, dynamic>{};
+      final schema = jsonNullableString(data['schema']);
 
       if (schema == 'xianyu-music.app-backup') {
-        final backupData = data['data'] as Map<String, dynamic>? ?? {};
-        final favorites = backupData['favorites'] as List? ?? [];
+        final backupData = jsonMap(data['data']) ?? const <String, dynamic>{};
+        final favorites = jsonList(backupData['favorites']);
         int importedFavs = 0;
         for (final item in favorites) {
-          final p = item is Map ? item['path'] as String? : null;
-          final title = item is Map ? item['title'] as String? : null;
+          final p = item is Map ? jsonNullableString(item['path']) : null;
+          final title = item is Map ? jsonNullableString(item['title']) : null;
           if (p != null && p.isNotEmpty) {
             await _ref
                 .read(favoritesProvider.notifier)
@@ -506,8 +507,8 @@ class SyncNotifier extends StateNotifier<SyncState> {
                   QueueItem(
                     path: p,
                     title: title ?? p.split(RegExp(r'[\\/]')).last,
-                    artist: item is Map ? item['artist'] as String? ?? '' : '',
-                    album: item is Map ? item['album'] as String? ?? '' : '',
+                    artist: item is Map ? jsonString(item['artist'], '') : '',
+                    album: item is Map ? jsonString(item['album'], '') : '',
                   ),
                 );
             importedFavs++;
@@ -553,18 +554,10 @@ class SyncNotifier extends StateNotifier<SyncState> {
       path.startsWith('http://') ||
       path.startsWith('https://');
 
-  static String _normMeta(String s) {
-    // Core 优先（music/match_norm::simple_norm，7202283）；桥异常回退 Dart 原实现
-    try {
-      return rust.simpleNorm(text: s);
-    } catch (e) {
-      AppLog.debug('app', 'sync_provider 忽略异常: $e');
-    }
-    return s.trim().toLowerCase();
-  }
+  static String _normMeta(String s) => simpleMatchNorm(s);
 
   static Map<String, dynamic> _asMap(Object? v) =>
-      v is Map ? v.cast<String, dynamic>() : const {};
+      jsonMap(v) ?? const <String, dynamic>{};
 
   static String? _httpCover(Object? v) {
     final s = v?.toString() ?? '';

@@ -203,12 +203,4 @@ Song? _tryLocalMatch(
   return best;
 }
 
-String _normMeta(String s) {
-  // Core 优先（music/match_norm::simple_norm，7202283）；桥异常回退 Dart 原实现
-  try {
-    return simpleNorm(text: s);
-  } catch (e) {
-    AppLog.debug('app', 'deep_link_handler 忽略异常: $e');
-  }
-  return s.trim().toLowerCase();
-}
+String _normMeta(String s) => simpleMatchNorm(s);

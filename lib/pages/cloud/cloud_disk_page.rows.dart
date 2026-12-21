@@ -360,7 +360,8 @@ class _CloudTrackRow extends ConsumerWidget {
         [
           item.artist,
           item.album,
-          if (meta?.durationSecs != null) _fmtDuration(meta!.durationSecs!),
+          if (meta?.durationSecs != null)
+            formatClockDuration(meta!.durationSecs!),
         ].where((s) => s.isNotEmpty).join(' · '),
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
@@ -374,7 +375,7 @@ class _CloudTrackRow extends ConsumerWidget {
         path: item.path,
         isOnline: true,
         durationText: meta?.durationSecs != null
-            ? _fmtDuration(meta!.durationSecs!)
+            ? formatClockDuration(meta!.durationSecs!)
             : null,
         fontSize: m.subtitleSize,
       ),
@@ -409,12 +410,6 @@ class _CloudTrackRow extends ConsumerWidget {
     }
     return PressableScale(child: row);
   }
-}
-
-String _fmtDuration(int secs) {
-  final m = secs ~/ 60;
-  final s = secs % 60;
-  return '$m:${s.toString().padLeft(2, '0')}';
 }
 
 /// 歌手/专辑分组行：图标块 + 名称 + 曲目数，点进组内歌曲列表。

@@ -7,11 +7,12 @@ extension PlayerNotifierSourceSwitchPart2 on PlayerNotifier {
     try {
       final json = item.onlineSongJson;
       if (json == null || json.isEmpty) return false;
-      final songJson = jsonDecode(json) as Map<String, dynamic>;
+      final songJson = jsonMap(jsonDecode(json)) ?? const <String, dynamic>{};
       final pluginId = jsonNullableString(songJson['pluginId']);
       final format = jsonString(songJson['format'], 'lx');
       final sourceKey = jsonString(songJson['source']);
-      final musicInfo = songJson['musicInfo'] as Map<String, dynamic>? ?? {};
+      final musicInfo =
+          jsonMap(songJson['musicInfo']) ?? const <String, dynamic>{};
       if (pluginId == null || pluginId.isEmpty) return false;
       if (state.current?.path != item.path) return false;
 
@@ -56,8 +57,7 @@ extension PlayerNotifierSourceSwitchPart2 on PlayerNotifier {
           final newFormat = jsonNullableString(newJson['format']) ?? format;
           final newSourceKey =
               jsonNullableString(newJson['source']) ?? sourceKey;
-          final newMusicInfo =
-              newJson['musicInfo'] as Map<String, dynamic>? ?? musicInfo;
+          final newMusicInfo = jsonMap(newJson['musicInfo']) ?? musicInfo;
           if (usesMfSandboxValue(newFormat)) {
             hit = await pluginGetMediaUrl(
               engine,
@@ -73,13 +73,11 @@ extension PlayerNotifierSourceSwitchPart2 on PlayerNotifier {
               newMusicInfo,
               preferred,
             );
-            final url = r?['url'] as String?;
+            final url = jsonNullableString(r?['url']);
             hit = (r != null && PlayerNotifier._isPlayableUrl(url))
                 ? ResolvedMediaUrl(
                     url: url!,
-                    headers: r['headers'] is Map
-                        ? (r['headers'] as Map).cast<String, String>()
-                        : null,
+                    headers: jsonStringMap(r['headers']),
                     quality: preferred,
                   )
                 : null;
@@ -143,7 +141,8 @@ extension PlayerNotifierSourceSwitchPart2 on PlayerNotifier {
     try {
       final pluginId = jsonNullableString(songJson['pluginId']);
       var sourceKey = jsonString(songJson['source']);
-      var musicInfo = songJson['musicInfo'] as Map<String, dynamic>? ?? {};
+      var musicInfo =
+          jsonMap(songJson['musicInfo']) ?? const <String, dynamic>{};
       var format = jsonString(songJson['format'], 'lx');
       if (pluginId == null || pluginId.isEmpty) return null;
 
@@ -201,7 +200,7 @@ extension PlayerNotifierSourceSwitchPart2 on PlayerNotifier {
           final newSource =
               jsonNullableString(healedCross.$2['source']) ?? sourceKey;
           final newMusicInfo =
-              healedCross.$2['musicInfo'] as Map<String, dynamic>? ?? musicInfo;
+              jsonMap(healedCross.$2['musicInfo']) ?? musicInfo;
           format = newFormat;
           sourceKey = newSource;
           musicInfo = newMusicInfo;
@@ -268,7 +267,7 @@ extension PlayerNotifierSourceSwitchPart2 on PlayerNotifier {
             );
             continue;
           }
-          final url = result?['url'] as String?;
+          final url = jsonNullableString(result?['url']);
           if (result != null && PlayerNotifier._isPlayableUrl(url)) {
             final h = result['headers'];
             final reportedRaw = result['type'];
@@ -277,7 +276,7 @@ extension PlayerNotifierSourceSwitchPart2 on PlayerNotifier {
                 : null;
             resolved = ResolvedMediaUrl(
               url: url!,
-              headers: h is Map ? h.cast<String, String>() : null,
+              headers: jsonStringMap(h),
               quality: reportedQuality ?? quality,
             );
             break;
@@ -395,13 +394,11 @@ extension PlayerNotifierSourceSwitchPart2 on PlayerNotifier {
           final result = await engine
               .getMusicUrl(plugin, lxKey, musicInfo, quality)
               .timeout(const Duration(seconds: 8));
-          final url = result?['url'] as String?;
+          final url = jsonNullableString(result?['url']);
           hit = (result != null && PlayerNotifier._isPlayableUrl(url))
               ? ResolvedMediaUrl(
                   url: url!,
-                  headers: result['headers'] is Map
-                      ? (result['headers'] as Map).cast<String, String>()
-                      : null,
+                  headers: jsonStringMap(result['headers']),
                   quality: quality,
                 )
               : null;
@@ -525,5 +522,61 @@ extension PlayerNotifierSourceSwitchPart2 on PlayerNotifier {
     } catch (e) {
       return null;
     }
+  }
+}
+
+extension PlayerNotifierSourceSwitchPart3 on PlayerNotifier {
+  void _applyCrossFormatHealToState({
+    required String itemPath,
+    required String pluginId,
+    required String newOnlineSongJson,
+    required String newSource,
+    required String newOnlineInfoJson,
+  }) {
+    final cur = state.current;
+    if (cur != null && cur.path == itemPath) {
+      final curOnline = cur.onlineSongJson;
+      if (curOnline != null && curOnline.contains('"pluginId":"$pluginId"')) {
+        return;
+      }
+    }
+    final updated = cur?.path == itemPath
+        ? cur!.copyWithOnlineSource(
+            onlineSongJson: newOnlineSongJson,
+            source: newSource,
+            onlineInfoJson: newOnlineInfoJson,
+          )
+        : cur;
+    final queue = state.queue.map((q) {
+      if (q.path != itemPath) return q;
+      return q.copyWithOnlineSource(
+        onlineSongJson: newOnlineSongJson,
+        source: newSource,
+        onlineInfoJson: newOnlineInfoJson,
+      );
+    }).toList();
+    state = state.copyWith(current: updated, queue: queue);
+  }
+
+  PluginSearchResult? _pickBestSearchMatch(
+    List<PluginSearchResult> results,
+    String title,
+    String artist,
+  ) {
+    if (results.isEmpty) return null;
+    for (final r in results) {
+      if (PlayerNotifier._matchOnlineTitle(title, r.name)) return r;
+    }
+    return results.first;
+  }
+
+  String _lxSourceKeyForPlatform(String platformLabel, PluginSource plugin) {
+    final lxKey = lxSourceKeyForPlatform(platformLabel);
+    for (final s in plugin.sources) {
+      if (s == lxKey) return s;
+    }
+    return lxKey.isNotEmpty
+        ? lxKey
+        : (plugin.sources.isNotEmpty ? plugin.sources.first : 'default');
   }
 }

@@ -75,8 +75,12 @@ List<String> _getBackupIdentityFields(Map<String, dynamic> data) {
     data['exportedBy'],
     data['appName'],
     data['app'],
-    data['data'] is Map ? (data['data'] as Map)['author'] : null,
-    data['data'] is Map ? (data['data'] as Map)['creator'] : null,
+    data['data'] is Map
+        ? (jsonMap(data['data']) ?? const <String, dynamic>{})['author']
+        : null,
+    data['data'] is Map
+        ? (jsonMap(data['data']) ?? const <String, dynamic>{})['creator']
+        : null,
     data['schema'],
   ];
   return fields.whereType<String>().map((f) => f.trim().toLowerCase()).toList();
@@ -97,8 +101,11 @@ _DetectedBackup _detectBackup(Map<String, dynamic> data) {
       ? (jsonMap(data['data']) ?? const <String, dynamic>{})
       : data['type'] == 'allData_v3' &&
             data['data'] is Map &&
-            (data['data'] as Map)['lists'] is Map
-      ? ((data['data'] as Map)['lists'] as Map).cast<String, dynamic>()
+            (jsonMap(data['data']) ?? const <String, dynamic>{})['lists'] is Map
+      ? (jsonMap(
+              (jsonMap(data['data']) ?? const <String, dynamic>{})['lists'],
+            ) ??
+            const <String, dynamic>{})
       : data;
 
   final lxBackupType = data['type'];
@@ -180,8 +187,12 @@ _DetectedBackup _detectBackup(Map<String, dynamic> data) {
   }
 
   final nestedSheets =
-      data['data'] is Map && (data['data'] as Map)['musicSheets'] is List
-      ? jsonMapList((data['data'] as Map)['musicSheets'])
+      data['data'] is Map &&
+          (jsonMap(data['data']) ?? const <String, dynamic>{})['musicSheets']
+              is List
+      ? jsonMapList(
+          (jsonMap(data['data']) ?? const <String, dynamic>{})['musicSheets'],
+        )
       : null;
   final topLevelSheets = data['musicSheets'] is List
       ? jsonMapList(data['musicSheets'])
@@ -247,13 +258,11 @@ _DetectedBackup _detectBackup(Map<String, dynamic> data) {
 }
 
 List<Map<String, dynamic>> _extractSheets(Map<String, dynamic> data) {
-  final nested =
-      data['data'] is Map && (data['data'] as Map)['musicSheets'] is List
-      ? (data['data'] as Map)['musicSheets'] as List
-      : null;
-  final top = data['musicSheets'] is List ? data['musicSheets'] as List : null;
-  final sheets = nested ?? top ?? <dynamic>[];
-  return jsonMapList(sheets);
+  final nested = jsonMap(data['data'])?['musicSheets'];
+  final top = data['musicSheets'];
+  if (nested is List) return jsonMapList(nested);
+  if (top is List) return jsonMapList(top);
+  return const [];
 }
 
 PreparedPluginBackupImport preparePluginBackupImport(

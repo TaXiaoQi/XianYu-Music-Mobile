@@ -1,14 +1,12 @@
 library;
 
-import 'dart:developer' as developer;
-
 import 'dart:convert';
 import 'dart:io';
 
 import '../core/json_safe.dart';
 import 'plugin_models.dart';
 import '../i18n/i18n.dart';
-import '../rust/api.dart';
+import '../core/text_norm.dart';
 
 part 'plugin_backup_import.models.dart';
 part 'plugin_backup_import.platform.dart';
