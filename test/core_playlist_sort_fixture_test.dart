@@ -1,3 +1,5 @@
+// ignore_for_file: avoid_dynamic_calls
+// 兼容动态 JSON fixture 的回归测试，字段读取走动态访问。
 // Core 防漂移同步测试：移动端歌单歌曲排序（playlists_page.songs.dart
 // _playlistSortCompare 本地实现镜像）vs Core 生成的 fixture
 // （test/fixtures/core/playlist_sort_vectors.json）。

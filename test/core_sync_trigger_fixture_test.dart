@@ -1,3 +1,5 @@
+// ignore_for_file: avoid_dynamic_calls
+// 兼容动态 JSON fixture 的回归测试，字段读取走动态访问。
 // Core 防漂移同步测试：Mobile SyncTrigger.markDirty 域标识 + auto_sync.dart
 // 8s 防抖 vs Core 生成的 fixture（test/fixtures/core/sync_trigger_vectors.json）。
 // Core 单点：XianYu-Music-Core src/sync/trigger_policy.rs（DirtySection /

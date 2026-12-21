@@ -1,3 +1,5 @@
+// ignore_for_file: avoid_dynamic_calls
+// 兼容动态 JSON fixture 的回归测试，字段读取走动态访问。
 // Core 防漂移同步测试：移动端同名替换护栏（installFromScript 护栏段本地
 // 镜像）vs Core 生成的 fixture（test/fixtures/core/plugin_update_guard.json）。
 // 移动端保持本地实现 + fixture 锁死；Core 侧 src/plugins/update_guard.rs

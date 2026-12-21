@@ -31,7 +31,7 @@ jobs:
         run: flutter pub get
 
       - name: Check formatting
-        run: dart format --output=none --set-exit-if-changed lib test
+        run: dart format --output=none --set-exit-if-changed lib test tool
 
       - name: Static analysis
         run: flutter analyze --fatal-infos --fatal-warnings
@@ -40,4 +40,4 @@ jobs:
         run: flutter test --coverage
 
       - name: Coverage gate
-        run: dart run tool/check_coverage.dart --min 5.8 --lcov coverage/lcov.info
+        run: dart run tool/check_coverage.dart --min 5.9 --lcov coverage/lcov.info

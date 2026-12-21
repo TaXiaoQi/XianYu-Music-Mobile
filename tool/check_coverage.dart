@@ -81,6 +81,7 @@ void main(List<String> args) {
     'lib/src/core/application_logger.dart': 55.0,
     'lib/src/core/time_format.dart': 90.0,
     'lib/src/core/text_norm.dart': 90.0,
+    'lib/src/core/log_redaction.dart': 85.0,
     'lib/src/auth/server_models.dart': 80.0,
     'lib/src/effects/sound_effect_provider.dart': 70.0,
     'lib/src/effects/sound_effect_provider.ext1.dart': 80.0,

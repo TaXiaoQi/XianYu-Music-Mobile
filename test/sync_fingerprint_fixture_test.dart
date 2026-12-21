@@ -1,3 +1,5 @@
+// ignore_for_file: avoid_dynamic_calls
+// 兼容动态 JSON fixture 的回归测试，字段读取走动态访问。
 // Core 防漂移同步测试：Mobile _pluginContentHash / _pluginHasHttpSource
 // vs Core 生成的 fixture（test/fixtures/core/sync_fingerprint.json）。
 // 期望 hash 由桌面 TS 实现现算写入 fixture；Core、桌面 vitest 消费同一份

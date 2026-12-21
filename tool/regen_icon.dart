@@ -42,27 +42,52 @@ void main() {
     stderr.writeln('未检测到 logo 内容');
     exit(1);
   }
-  final content = img.copyCrop(rgba,
-      x: minX, y: minY, width: maxX - minX + 1, height: maxY - minY + 1);
-  stdout.writeln('logo 包围盒: ${content.width}x${content.height}（原占画布 '
-      '${(content.width / rgba.width * 100).toStringAsFixed(0)}%）');
+  final content = img.copyCrop(
+    rgba,
+    x: minX,
+    y: minY,
+    width: maxX - minX + 1,
+    height: maxY - minY + 1,
+  );
+  stdout.writeln(
+    'logo 包围盒: ${content.width}x${content.height}（原占画布 '
+    '${(content.width / rgba.width * 100).toStringAsFixed(0)}%）',
+  );
 
-  const legacy = {'mdpi': 48, 'hdpi': 72, 'xhdpi': 96, 'xxhdpi': 144, 'xxxhdpi': 192};
-  const fore = {'mdpi': 108, 'hdpi': 162, 'xhdpi': 216, 'xxhdpi': 324, 'xxxhdpi': 432};
+  const legacy = {
+    'mdpi': 48,
+    'hdpi': 72,
+    'xhdpi': 96,
+    'xxhdpi': 144,
+    'xxxhdpi': 192,
+  };
+  const fore = {
+    'mdpi': 108,
+    'hdpi': 162,
+    'xhdpi': 216,
+    'xxhdpi': 324,
+    'xxxhdpi': 432,
+  };
 
   var count = 0;
   for (final e in legacy.entries) {
     final c = _composeWhite(content, e.value);
-    File('android/app/src/main/res/mipmap-${e.key}/ic_launcher.png')
-        .writeAsBytesSync(img.encodePng(c));
-    stdout.writeln('写入 mipmap-${e.key}/ic_launcher.png (${c.width}x${c.height})');
+    File(
+      'android/app/src/main/res/mipmap-${e.key}/ic_launcher.png',
+    ).writeAsBytesSync(img.encodePng(c));
+    stdout.writeln(
+      '写入 mipmap-${e.key}/ic_launcher.png (${c.width}x${c.height})',
+    );
     count++;
   }
   for (final e in fore.entries) {
     final c = _composeWhite(content, e.value);
-    File('android/app/src/main/res/drawable-${e.key}/ic_launcher_foreground.png')
-        .writeAsBytesSync(img.encodePng(c));
-    stdout.writeln('写入 drawable-${e.key}/ic_launcher_foreground.png (${c.width}x${c.height})');
+    File(
+      'android/app/src/main/res/drawable-${e.key}/ic_launcher_foreground.png',
+    ).writeAsBytesSync(img.encodePng(c));
+    stdout.writeln(
+      '写入 drawable-${e.key}/ic_launcher_foreground.png (${c.width}x${c.height})',
+    );
     count++;
   }
   stdout.writeln('完成，共生成 $count 个图标');
@@ -72,13 +97,18 @@ void main() {
 img.Image _composeWhite(img.Image content, int canvasPx) {
   final targetW = (canvasPx * logoFraction).round();
   final targetH = (content.height * (targetW / content.width)).round();
-  final scaled = img.copyResize(content,
-      width: targetW, height: targetH, interpolation: img.Interpolation.average);
+  final scaled = img.copyResize(
+    content,
+    width: targetW,
+    height: targetH,
+    interpolation: img.Interpolation.average,
+  );
 
   final canvas = img.Image(width: canvasPx, height: canvasPx, numChannels: 4);
   img.fill(canvas, color: img.ColorRgba8(255, 255, 255, 255));
 
-  final dx = ((canvasPx - scaled.width) / 2).round() +
+  final dx =
+      ((canvasPx - scaled.width) / 2).round() +
       (canvasPx * shiftRightFraction).round();
   final dy = ((canvasPx - scaled.height) / 2).round();
   img.compositeImage(canvas, scaled, dstX: dx, dstY: dy);

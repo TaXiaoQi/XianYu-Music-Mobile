@@ -1,3 +1,5 @@
+// ignore_for_file: avoid_dynamic_calls
+// 兼容动态 JSON fixture 的回归测试，字段读取走动态访问。
 // Core 防漂移同步测试：网盘凭据账本 + 播放本地优先决策
 // vs Core 生成的 fixture（test/fixtures/core/creds_ledger_vectors.json /
 // local_first_vectors.json）。Core 单点：XianYu-Music-Core
