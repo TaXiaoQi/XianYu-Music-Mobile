@@ -3,7 +3,7 @@ name = "xianyu_mobile"
 version = "0.1.0"
 description = "弦予音乐移动端薄壳（FFI 桥接层），纯逻辑在 submodule rust/core（XianYu-Music-Core）"
 authors = ["lyc"]
-license = "LicenseRef-XSAL-1.1"
+license = "LicenseRef-XSAL-1.2"
 edition = "2021"
 
 [lib]
@@ -19,6 +19,11 @@ tokio = { version = "1.48.0", features = ["sync", "rt-multi-thread", "time", "ma
 flutter_rust_bridge = "=2.12.0"
 # 共享纯逻辑核心（git submodule：rust/core → XianYu-Music-Core）
 xianyu_core = { path = "core" }
+
+[lints.rust]
+# flutter_rust_bridge 的 #[frb] 宏展开会检查 cfg(frb_expand)；显式声明后
+# `cargo clippy -- -D warnings` 不再把宏内部 cfg 误报为 unexpected_cfgs。
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(frb_expand)'] }
 
 [profile.dev]
 # DSP/FFT 热路径在 opt-level=0 下较慢

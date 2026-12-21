@@ -252,12 +252,15 @@ class _AboutPageState extends ConsumerState<AboutPage> {
                 24,
               ),
               children: [
-                Center(child: const AppLogo(size: 96, radius: 24)),
+                const Center(child: AppLogo(size: 96, radius: 24)),
                 const SizedBox(height: 14),
                 Center(
                   child: Text(
                     tr('弦予音乐'),
-                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                    style: const TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 4),
@@ -421,7 +424,7 @@ class _AboutPageState extends ConsumerState<AboutPage> {
                 const SizedBox(height: 20),
                 Center(
                   child: Text(
-                    tr('© 2026 弦予音乐 · 源码可见协议 XSAL-1.1'),
+                    tr('© 2026 弦予音乐 · 源码可见协议 XSAL-1.2'),
                     textAlign: TextAlign.center,
                     style: TextStyle(fontSize: 12, color: scheme.outline),
                   ),
