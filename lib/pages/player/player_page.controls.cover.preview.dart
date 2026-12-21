@@ -213,20 +213,28 @@ class _LyricPreviewState extends ConsumerState<_LyricPreview>
         // 云盘曲目：内嵌歌词可能晚到（慢 CDN 首探 2 分钟级），插件搜索
         // 结果先显示；预探完成命中内嵌时再覆盖刷新（桌面同款行为）。
         if (item.path.startsWith('cloud://')) {
-          unawaited(() async {
-            final meta = await ref
-                .read(cloudHeadMetaProvider.notifier)
-                .waitFor(item.path, timeout: const Duration(minutes: 3));
-            final raw = meta?.lyricsRaw;
-            if (!mounted || raw == null || raw.trim().isEmpty) return;
-            final emb = await compute(
-              parseLyricLinesJson,
-              await parseLyrics(rawLyrics: raw),
-            );
-            if (!mounted || emb.isEmpty || path != widget.current?.path) return;
-            _cacheLyrics(path, emb);
-            setState(() => _lines = emb);
-          }());
+          unawaited(
+            guardFuture(
+              () async {
+                final meta = await ref
+                    .read(cloudHeadMetaProvider.notifier)
+                    .waitFor(item.path, timeout: const Duration(minutes: 3));
+                final raw = meta?.lyricsRaw;
+                if (!mounted || raw == null || raw.trim().isEmpty) return;
+                final emb = await compute(
+                  parseLyricLinesJson,
+                  await parseLyrics(rawLyrics: raw),
+                );
+                if (!mounted || emb.isEmpty || path != widget.current?.path) {
+                  return;
+                }
+                _cacheLyrics(path, emb);
+                setState(() => _lines = emb);
+              }(),
+              tag:
+                  'lib/pages/player/player_page.controls.cover.preview.dart:216',
+            ),
+          );
         }
       } else {
         final dbPath = await ref.read(dbPathProvider.future);

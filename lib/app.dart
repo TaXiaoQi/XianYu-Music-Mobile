@@ -226,7 +226,9 @@ class _XianYuAppState extends ConsumerState<XianYuApp>
     if (init.hasValue && !_loggedHomeFirstFrame) {
       _loggedHomeFirstFrame = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        unawaited(_runStartupAfterConsent(ref));
+        unawaited(
+          guardFuture(_runStartupAfterConsent(ref), tag: 'lib/app.dart:229'),
+        );
       });
     }
     // 应用锁初始检查：设置加载完成后（含冷启动直接带锁进入）。

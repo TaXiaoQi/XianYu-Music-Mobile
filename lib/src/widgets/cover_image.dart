@@ -154,7 +154,14 @@ class _CoverImageState extends ConsumerState<CoverImage> {
     final cacheKey = widget.highQuality
         ? '${widget.songPath}\u0000full'
         : widget.songPath;
-    if (widget.highQuality) unawaited(_ensureThumbPath());
+    if (widget.highQuality) {
+      unawaited(
+        guardFuture(
+          _ensureThumbPath(),
+          tag: 'lib/src/widgets/cover_image.dart:157',
+        ),
+      );
+    }
     final cached = _cache[cacheKey];
     if (cached != null) {
       if (cached.isEmpty) {
@@ -389,7 +396,12 @@ class _CoverImageState extends ConsumerState<CoverImage> {
     final fullKey = '$songPath\u0000full';
     final hadFull = _cache[fullKey] != null;
     if (!hadFull && !_prewarmed.add(fullKey)) return;
-    unawaited(_prewarmThumbPath(songPath, dbPath, cacheRoot));
+    unawaited(
+      guardFuture(
+        _prewarmThumbPath(songPath, dbPath, cacheRoot),
+        tag: 'lib/src/widgets/cover_image.dart:392',
+      ),
+    );
     if (hadFull) return;
     try {
       final p = await getSongCover(
@@ -401,7 +413,12 @@ class _CoverImageState extends ConsumerState<CoverImage> {
         _cache[fullKey] = p;
         // 文件就绪后立即按大图宽度解码进 ImageCache：
         // 飞行副本/真封面首帧直接命中，飞行全程高清
-        unawaited(_warmLocalImage(p));
+        unawaited(
+          guardFuture(
+            _warmLocalImage(p),
+            tag: 'lib/src/widgets/cover_image.dart:404',
+          ),
+        );
       }
     } catch (e) {
       AppLog.debug('ui', '预取封面失败: $e');

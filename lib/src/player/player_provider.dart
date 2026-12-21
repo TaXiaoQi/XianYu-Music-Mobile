@@ -383,7 +383,12 @@ class PlayerNotifier extends StateNotifier<PlaybackState>
           if (it.isOnline && it.onlineSongJson != null) upcoming.add(it);
         }
       }
-      unawaited(notifier.probeQueueMvs(upcoming));
+      unawaited(
+        guardFuture(
+          notifier.probeQueueMvs(upcoming),
+          tag: 'lib/src/player/player_provider.dart:386',
+        ),
+      );
     } catch (e) {
       AppLog.debug('player', 'MV 预探测调度失败: $e');
     }

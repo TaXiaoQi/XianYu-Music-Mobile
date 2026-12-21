@@ -136,7 +136,12 @@ class CastNotifier extends StateNotifier<CastState> {
         tvState: 'NO_MEDIA_PRESENT',
       );
       _startPolling();
-      unawaited(_ensureCastNetworkAlive());
+      unawaited(
+        guardFuture(
+          _ensureCastNetworkAlive(),
+          tag: 'lib/src/player/cast_provider.dart:139',
+        ),
+      );
     } catch (e) {
       state = state.dropCast();
       rethrow;
@@ -176,7 +181,12 @@ class CastNotifier extends StateNotifier<CastState> {
     _stopPolling();
     final dev = state.deviceJson;
     state = state.dropCast();
-    unawaited(_releaseCastNetwork());
+    unawaited(
+      guardFuture(
+        _releaseCastNetwork(),
+        tag: 'lib/src/player/cast_provider.dart:179',
+      ),
+    );
     if (dev != null && stopTv) {
       try {
         await dlnaCastStop(deviceJson: dev);
@@ -297,7 +307,9 @@ class CastNotifier extends StateNotifier<CastState> {
   void _startPolling() {
     if (_pollTimer != null) return;
     _pollTimer = Timer.periodic(const Duration(seconds: 1), (_) {
-      unawaited(_pollOnce());
+      unawaited(
+        guardFuture(_pollOnce(), tag: 'lib/src/player/cast_provider.dart:300'),
+      );
     });
   }
 
@@ -326,7 +338,12 @@ class CastNotifier extends StateNotifier<CastState> {
         tvState: tvState,
       );
       _ref.read(playerProvider.notifier).syncCastPosition(pos, dur, playing);
-      unawaited(_pushVolumeIfChanged());
+      unawaited(
+        guardFuture(
+          _pushVolumeIfChanged(),
+          tag: 'lib/src/player/cast_provider.dart:329',
+        ),
+      );
 
       if (_mediaIsRemote &&
           _mediaToken.isNotEmpty &&
@@ -427,7 +444,9 @@ class CastNotifier extends StateNotifier<CastState> {
     }
     final udn = await _rendererUdn();
     final port = await dlnaEnableRenderer(friendlyName: name, udn: udn);
-    unawaited(_dmrLoop());
+    unawaited(
+      guardFuture(_dmrLoop(), tag: 'lib/src/player/cast_provider.dart:430'),
+    );
     _startReportTimer();
     return port;
   }
@@ -546,7 +565,12 @@ class CastNotifier extends StateNotifier<CastState> {
   void _startReportTimer() {
     if (_reportTimer != null) return;
     _reportTimer = Timer.periodic(const Duration(milliseconds: 500), (_) {
-      unawaited(_reportPlayback());
+      unawaited(
+        guardFuture(
+          _reportPlayback(),
+          tag: 'lib/src/player/cast_provider.dart:549',
+        ),
+      );
     });
   }
 
@@ -583,7 +607,12 @@ class CastNotifier extends StateNotifier<CastState> {
   void dispose() {
     _stopPolling();
     _stopReportTimer();
-    unawaited(_releaseCastNetwork());
+    unawaited(
+      guardFuture(
+        _releaseCastNetwork(),
+        tag: 'lib/src/player/cast_provider.dart:586',
+      ),
+    );
     super.dispose();
   }
 }

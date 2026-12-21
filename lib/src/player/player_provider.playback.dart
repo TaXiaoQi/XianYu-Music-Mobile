@@ -62,7 +62,12 @@ extension PlayerNotifierPlayback on PlayerNotifier {
         : null;
 
     AppLog.info('play', '_playAt index=$index path=${state.queue[index].path}');
-    unawaited(_ensureNotificationPermission());
+    unawaited(
+      guardFuture(
+        _ensureNotificationPermission(),
+        tag: 'lib/src/player/player_provider.playback.dart:65',
+      ),
+    );
     statsReporter.flush(state);
     if (!continueStatsSession) {
       statsReporter.resetCounters();
@@ -309,7 +314,12 @@ extension PlayerNotifierPlayback on PlayerNotifier {
       statsReporter.noteTrackStart();
       _replayAnchorSecs = null;
       _syncToSystemMediaSession();
-      unawaited(Future(() => _preloadQueueCovers()));
+      unawaited(
+        guardFuture(
+          Future(() => _preloadQueueCovers()),
+          tag: 'lib/src/player/player_provider.playback.dart:312',
+        ),
+      );
     } catch (e) {
       if (epoch != _playEpoch) {
         _shareLinkPlayback = false;
@@ -471,7 +481,12 @@ extension PlayerNotifierPlayback on PlayerNotifier {
           state = state.copyWith(currentQuality: start.quality);
           // 音质落盘：在线曲目无其他全量持久化触发点，不写则重启恢复后
           // 徽标/音质菜单拿不到上次实际音质（session 恢复依赖此字段）。
-          unawaited(_persistSession());
+          unawaited(
+            guardFuture(
+              _persistSession(),
+              tag: 'lib/src/player/player_provider.playback.dart:474',
+            ),
+          );
         } on _StartOnlineTimeoutException {
           final lowerChain = PlayerNotifier._lowerQualityChain(
             start.quality,
@@ -501,11 +516,26 @@ extension PlayerNotifierPlayback on PlayerNotifier {
             isPlaying: startPlayback,
           );
           state = state.copyWith(currentQuality: retry.quality);
-          unawaited(_persistSession());
+          unawaited(
+            guardFuture(
+              _persistSession(),
+              tag: 'lib/src/player/player_provider.playback.dart:504',
+            ),
+          );
         }
         _refreshQualityMenuState(probe);
-        unawaited(_prewarmOnlineSizes(item));
-        unawaited(_maybeAutoUpgradeQuality(item, preferred, fb0));
+        unawaited(
+          guardFuture(
+            _prewarmOnlineSizes(item),
+            tag: 'lib/src/player/player_provider.playback.dart:507',
+          ),
+        );
+        unawaited(
+          guardFuture(
+            _maybeAutoUpgradeQuality(item, preferred, fb0),
+            tag: 'lib/src/player/player_provider.playback.dart:508',
+          ),
+        );
         _probeMvsAround(item);
         return;
       }
@@ -546,7 +576,12 @@ extension PlayerNotifierPlayback on PlayerNotifier {
       startAtSecs: startAtSecs,
       isPlaying: startPlayback,
     );
-    unawaited(_prewarmOnlineSizes(item));
+    unawaited(
+      guardFuture(
+        _prewarmOnlineSizes(item),
+        tag: 'lib/src/player/player_provider.playback.dart:549',
+      ),
+    );
     _probeMvsAround(item);
   }
 }

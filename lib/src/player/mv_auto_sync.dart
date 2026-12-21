@@ -159,11 +159,14 @@ Future<MvAutoSyncResult?> analyzeMvLocalForSong({
     }
     for (final p in downloaded) {
       unawaited(
-        removeCachedBackgroundVideo(cacheDir: cacheDir, path: p).catchError((
-          Object e,
-        ) {
-          AppLog.debug('async', '忽略异步异常: $e');
-        }),
+        guardFuture(
+          removeCachedBackgroundVideo(cacheDir: cacheDir, path: p).catchError((
+            Object e,
+          ) {
+            AppLog.debug('async', '忽略异步异常: $e');
+          }),
+          tag: 'lib/src/player/mv_auto_sync.dart:161',
+        ),
       );
     }
   }

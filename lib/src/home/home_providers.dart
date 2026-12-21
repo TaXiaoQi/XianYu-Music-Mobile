@@ -273,7 +273,9 @@ class ListenStatsSyncNotifier extends StateNotifier<ListenServerSnapshot?> {
   void _scheduleFlush() {
     _flushTimer?.cancel();
     _flushTimer = Timer(const Duration(seconds: 5), () {
-      unawaited(flush());
+      unawaited(
+        guardFuture(flush(), tag: 'lib/src/home/home_providers.dart:276'),
+      );
     });
   }
 
@@ -443,7 +445,12 @@ final FutureProvider<ListenStatsData> listenStatsProvider =
       final snap = ref.watch(listenStatsSyncProvider);
       // 挂载即驱动一次同步：有积压事件先上报（回执自带最新快照），
       // 无事件则纯拉快照；notifier 内部有网络节流与并发闸
-      unawaited(ref.read(listenStatsSyncProvider.notifier).flush());
+      unawaited(
+        guardFuture(
+          ref.read(listenStatsSyncProvider.notifier).flush(),
+          tag: 'lib/src/home/home_providers.dart:446',
+        ),
+      );
 
       if (snap == null || snap.uid != _currentUid(ref)) {
         // 云端账本还没到手（刚登录/断网）：先显示本地口径兜底，

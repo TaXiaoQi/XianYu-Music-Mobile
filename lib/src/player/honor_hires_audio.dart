@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/settings.dart';
+import '../core/async_guard.dart';
 
 /// 荣耀高清音频播放（AudioKit 私有 SDK，96~192kHz 无损）控制器。
 ///
@@ -64,7 +65,12 @@ class HonorHiResController extends StateNotifier<HonorHiResState> {
   void _reconcile(bool? want) {
     if (want == null || want == _applied) return;
     _applied = want;
-    unawaited(setEnabled(want));
+    unawaited(
+      guardFuture(
+        setEnabled(want),
+        tag: 'lib/src/player/honor_hires_audio.dart:67',
+      ),
+    );
   }
 
   /// 设置开关切换：先下发原生（返回最新状态快照），再落盘设置项

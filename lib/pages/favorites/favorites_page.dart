@@ -40,6 +40,7 @@ import '../../src/widgets/scrolling_text.dart';
 import '../home/online_detail_page.dart';
 import '../../src/i18n/i18n.dart';
 import '../../src/core/time_format.dart';
+import '../../src/core/async_guard.dart';
 part 'favorites_page.search_sort.dart';
 part 'favorites_page.songs.dart';
 part 'favorites_page.collections.dart';

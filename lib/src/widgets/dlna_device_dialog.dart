@@ -11,6 +11,7 @@ import 'modern_dialog.dart';
 import 'predictive_dialog_route.dart';
 import '../i18n/i18n.dart';
 import 'press_scale.dart';
+import '../core/async_guard.dart';
 
 Future<void> showDlnaDeviceDialog(BuildContext context, WidgetRef ref) async {
   await showPredictiveDialog<void>(
@@ -208,7 +209,12 @@ class _DlnaDeviceDialogState extends ConsumerState<_DlnaDeviceDialog> {
               child: OutlinedButton(
                 onPressed: () {
                   Navigator.of(context).pop();
-                  unawaited(ref.read(dlnaCastProvider.notifier).disconnect());
+                  unawaited(
+                    guardFuture(
+                      ref.read(dlnaCastProvider.notifier).disconnect(),
+                      tag: 'lib/src/widgets/dlna_device_dialog.dart:211',
+                    ),
+                  );
                 },
                 child: Text(tr('断开投屏')),
               ),

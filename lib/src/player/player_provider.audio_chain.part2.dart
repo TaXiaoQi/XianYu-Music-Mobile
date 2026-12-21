@@ -387,7 +387,12 @@ extension PlayerNotifierAudioChainPart2 on PlayerNotifier {
     statsReporter.recordHistory(item);
     statsReporter.noteTrackStart();
     _syncToSystemMediaSession();
-    unawaited(Future(() => _preloadQueueCovers()));
+    unawaited(
+      guardFuture(
+        Future(() => _preloadQueueCovers()),
+        tag: 'lib/src/player/player_provider.audio_chain.part2.dart:390',
+      ),
+    );
   }
 
   void _syncExclusiveEffects(SoundEffectSettings s) {

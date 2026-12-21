@@ -497,11 +497,21 @@ class SettingsNotifier extends AsyncNotifier<AppSettings> {
     } else {
       legacy = await _prefs();
       r = PrefsReader(legacy);
-      unawaited(_migratePrefsIntoKvBackend(legacy));
+      unawaited(
+        guardFuture(
+          _migratePrefsIntoKvBackend(legacy),
+          tag: 'lib/src/core/settings.dart:500',
+        ),
+      );
     }
     final savedName = r.getString('lyricFontName') ?? '';
     final savedPath = r.getString('lyricFontPath') ?? '';
-    unawaited(LyricFontManager.loadSavedFont(savedName, savedPath));
+    unawaited(
+      guardFuture(
+        LyricFontManager.loadSavedFont(savedName, savedPath),
+        tag: 'lib/src/core/settings.dart:504',
+      ),
+    );
     final liquidGlass = r.getBool('liquidGlass') ?? false;
     final frostedGlass = r.getBool('frostedGlass') ?? false;
 

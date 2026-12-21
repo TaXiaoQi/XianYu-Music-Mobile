@@ -13,6 +13,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import '../core/json_safe.dart';
 import '../i18n/i18n.dart';
+import 'log_redaction.dart';
 
 enum LogLevel {
   debug('debug'),
@@ -85,7 +86,7 @@ class ApplicationLogManager extends StateNotifier<List<AppLogEntry>>
   int _seq = 0;
 
   void bootstrap() {
-    unawaited(_restore());
+    unawaited(guardFuture(_restore(), tag: 'application_logger:restore'));
   }
 
   @override
@@ -102,6 +103,8 @@ class ApplicationLogManager extends StateNotifier<List<AppLogEntry>>
   void log(LogLevel level, String category, String message) {
     // debug 级为开发期探针，生产构建不记录
     if (!kDebugMode && level == LogLevel.debug) return;
+    category = redactLogText(category);
+    message = redactLogText(message);
     // 同内容 fatal 高频合并：paint 期每帧崩溃（如 Image has been disposed）
     // 会以帧率连续打点，一次滑动 300 条 fatal 刷爆日志环并触发服务端限流。
     // 窗口内同 category+message 只记首条，窗口过期后的同消息记录累计条数
@@ -199,7 +202,7 @@ class ApplicationLogManager extends StateNotifier<List<AppLogEntry>>
     _persistDebounce?.cancel();
     _persistDebounce = null;
     if (_inFlutterTest) {
-      unawaited(_persist());
+      unawaited(guardFuture(_persist(), tag: 'application_logger:persist'));
       return;
     }
     _persistDebounce = Timer(const Duration(milliseconds: 800), _persist);
@@ -211,7 +214,7 @@ class ApplicationLogManager extends StateNotifier<List<AppLogEntry>>
     if (t != null) {
       t.cancel();
       _persistDebounce = null;
-      unawaited(_persist());
+      unawaited(guardFuture(_persist(), tag: 'application_logger:persist'));
     }
     // _persist 内部 try/catch 吞异常，不会抛出；等待一轮微任务即可
     await Future<void>.delayed(Duration.zero);
@@ -232,9 +235,19 @@ class ApplicationLogManager extends StateNotifier<List<AppLogEntry>>
       final file = await _storageFile;
       if (!await file.exists()) return;
       final text = await file.readAsString();
-      final entries = jsonMapList(
-        jsonDecode(text),
-      ).map(AppLogEntry.fromJson).whereType<AppLogEntry>().toList();
+      final entries = jsonMapList(jsonDecode(text))
+          .map(AppLogEntry.fromJson)
+          .whereType<AppLogEntry>()
+          .map(
+            (e) => AppLogEntry(
+              id: e.id,
+              timestamp: e.timestamp,
+              level: e.level,
+              category: redactLogText(e.category),
+              message: redactLogText(e.message),
+            ),
+          )
+          .toList();
       if (entries.isEmpty) return;
       state = _retain([...entries, ...state]);
       _schedulePersist();
@@ -327,7 +340,9 @@ class AppLog {
     if (port != null) {
       try {
         IsolateNameServer.removePortNameMapping(_isolateForwardPortName);
-      } catch (_) {}
+      } catch (e) {
+        debugPrint('application_logger 移除端口映射失败: $e');
+      }
       port.close();
     }
   }
@@ -370,10 +385,16 @@ class AppLog {
         msg is! String) {
       return;
     }
-    _sink?.log(LogLevel.values[index], category, msg);
+    _sink?.log(
+      LogLevel.values[index],
+      redactLogText(category),
+      redactLogText(msg),
+    );
   }
 
   static void _write(LogLevel level, String category, String message) {
+    category = redactLogText(category);
+    message = redactLogText(message);
     final zoneSink = Zone.current[_zoneSinkKey];
     if (zoneSink is AppLogSink) {
       zoneSink.log(level, category, message);
@@ -557,5 +578,19 @@ class BackGestureNativeBridge {
         .catchError((Object e) {
           AppLog.debug('backgesture', 'pull failed: $e');
         });
+  }
+}
+
+/// 统一保护 intentionally fire-and-forget 的 Future：
+/// 捕获异步异常并写入日志，避免 unawaited 导致未处理异常/静默失败。
+Future<void> guardFuture(Object? future, {String tag = 'async'}) async {
+  try {
+    if (future is Future) await future;
+  } catch (e, st) {
+    AppLog.error('async', '$tag 未处理异常: $e');
+    AppLog.debug(
+      'async',
+      '$tag stack: ${st.toString().split('\n').take(4).join(' | ')}',
+    );
   }
 }

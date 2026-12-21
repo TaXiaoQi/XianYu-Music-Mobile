@@ -290,7 +290,12 @@ class MvNotifier extends StateNotifier<MvState> {
     _ref.listen<double>(volumeProvider, (_, v) {
       final c = state.controller;
       if (_audioTakenOver && c != null && c.value.isInitialized) {
-        unawaited(c.setVolume(v.clamp(0.0, 1.0)));
+        unawaited(
+          guardFuture(
+            c.setVolume(v.clamp(0.0, 1.0)),
+            tag: 'lib/src/player/mv_provider.dart:293',
+          ),
+        );
       }
     });
   }

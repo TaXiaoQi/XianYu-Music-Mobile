@@ -69,9 +69,19 @@ class _CustomWallpaperEditorState extends ConsumerState<CustomWallpaperEditor> {
         CustomBackground.none;
     final ip = widget.initialImagePath;
     if (ip != null && ip.isNotEmpty) {
-      unawaited(_initInitialDraft(ip));
+      unawaited(
+        guardFuture(
+          _initInitialDraft(ip),
+          tag: 'lib/pages/wallpaper/wallpaper_center_page.editor.dart:72',
+        ),
+      );
     } else {
-      unawaited(_checkDraftImageExists());
+      unawaited(
+        guardFuture(
+          _checkDraftImageExists(),
+          tag: 'lib/pages/wallpaper/wallpaper_center_page.editor.dart:74',
+        ),
+      );
     }
   }
 
@@ -81,7 +91,12 @@ class _CustomWallpaperEditorState extends ConsumerState<CustomWallpaperEditor> {
     final hasMotion = vp != null && vp.isNotEmpty && await File(vp).exists();
     if (!mounted) return;
     if (!ipExists) {
-      unawaited(_checkDraftImageExists());
+      unawaited(
+        guardFuture(
+          _checkDraftImageExists(),
+          tag: 'lib/pages/wallpaper/wallpaper_center_page.editor.dart:84',
+        ),
+      );
       return;
     }
     setState(() {
@@ -97,7 +112,12 @@ class _CustomWallpaperEditorState extends ConsumerState<CustomWallpaperEditor> {
       );
       _draftImageExists = true;
     });
-    unawaited(_adoptInitialAssets());
+    unawaited(
+      guardFuture(
+        _adoptInitialAssets(),
+        tag: 'lib/pages/wallpaper/wallpaper_center_page.editor.dart:100',
+      ),
+    );
   }
 
   @override

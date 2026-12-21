@@ -40,6 +40,7 @@ import '../wallpaper/wallpaper_center_page.dart';
 import 'account_settings_page.dart';
 import 'nav_manage_page.dart';
 import 'settings_category_page.dart';
+import '../../src/core/async_guard.dart';
 
 part 'settings_page.widgets.dart';
 part 'settings_page.ext1.dart';
@@ -78,7 +79,12 @@ class _SettingsPageState extends ConsumerState<SettingsPage> with HideMiniBar {
   @override
   void initState() {
     super.initState();
-    unawaited(_restoreNavWidth());
+    unawaited(
+      guardFuture(
+        _restoreNavWidth(),
+        tag: 'lib/pages/settings/settings_page.dart:81',
+      ),
+    );
   }
 
   /// 横屏子页面板 → 父分类：面板标题可点返回上一级（左列高亮随 sel 恢复）

@@ -263,7 +263,12 @@ class _CloudDiskPageState extends ConsumerState<CloudDiskPage>
       ref.read(boundCloudProvidersProvider).valueOrNull ?? const [],
     );
     // 恢复上次排序档/方向（退出页面不再回落默认）
-    unawaited(_loadSortPrefs());
+    unawaited(
+      guardFuture(
+        _loadSortPrefs(),
+        tag: 'lib/pages/cloud/cloud_disk_page.dart:266',
+      ),
+    );
   }
 
   @override
@@ -303,9 +308,9 @@ class _CloudDiskPageState extends ConsumerState<CloudDiskPage>
     }.length;
 
     final tabs = [
-      Tab(text: '全部 ${curItems.length}'),
-      Tab(text: '歌手 $artistCount'),
-      Tab(text: '专辑 $albumCount'),
+      Tab(text: tr('全部 {n}', {'n': curItems.length})),
+      Tab(text: tr('歌手 {n}', {'n': artistCount})),
+      Tab(text: tr('专辑 {n}', {'n': albumCount})),
     ];
     // 均分 tab（isScrollable: false）：悬浮面板态在 FloatingTabPill 内
     // 呈现收藏页同款胶囊选中块，路由态顶栏 bottom 同款

@@ -140,4 +140,46 @@ void main() {
     expect(oversized, isEmpty);
     expect(emptyParts, isEmpty);
   });
+
+  test('所有 unawaited 调用均经 guardFuture 包装异常', () {
+    final bad = <String>[];
+    final re = RegExp(r'unawaited\(\s*([^)]*)', dotAll: true);
+    for (final f in sourceFiles) {
+      final rel = p.relative(f.path, from: repoRoot).replaceAll('\\', '/');
+      final s = f.readAsStringSync();
+      for (final m in re.allMatches(s)) {
+        final head = m.group(1)!.trimLeft();
+        if (!head.startsWith('guardFuture(')) {
+          final line = s.substring(0, m.start).split('\n').length;
+          bad.add('$rel:$line');
+        }
+      }
+    }
+    expect(
+      bad,
+      isEmpty,
+      reason: '请使用 guardFuture 包装 intentionally ignored Future',
+    );
+  });
+
+  test('iOS ATS 不再放行全局任意 HTTP，Android 默认禁止明文', () {
+    final plist = File(
+      p.join(repoRoot, 'ios/Runner/Info.plist'),
+    ).readAsStringSync();
+    expect(plist, isNot(contains('NSAllowsArbitraryLoadsInWebContent')));
+    expect(plist, isNot(contains('NSAllowsArbitraryLoadsForMedia')));
+    expect(plist, contains('NSExceptionDomains'));
+
+    final android = File(
+      p.join(
+        repoRoot,
+        'android/app/src/main/res/xml/network_security_config.xml',
+      ),
+    ).readAsStringSync();
+    expect(android, contains('cleartextTrafficPermitted="false"'));
+    expect(
+      android,
+      isNot(contains('base-config cleartextTrafficPermitted="true"')),
+    );
+  });
 }

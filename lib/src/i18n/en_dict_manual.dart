@@ -2709,4 +2709,7 @@ const Map<String, String> enDictManual = {
   '默认：适合大多数歌曲': 'Default: suits most songs',
   '，失败 {n} 个': ', {n} failed',
   '，跳过 {n} 个同名': ', skipped {n} duplicates',
+  '全部 {n}': 'All ({n})',
+  '歌手 {n}': 'Artists ({n})',
+  '专辑 {n}': 'Albums ({n})',
 };

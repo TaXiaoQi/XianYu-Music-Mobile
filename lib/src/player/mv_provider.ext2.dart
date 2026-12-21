@@ -206,11 +206,25 @@ extension MvNotifierPart2 on MvNotifier {
     if (vd <= Duration.zero) return;
     final audio = _ref.read(playerProvider);
     if (audio.current == null) {
-      if (c.value.isPlaying) unawaited(c.pause());
+      if (c.value.isPlaying) {
+        unawaited(
+          guardFuture(
+            c.pause(),
+            tag: 'lib/src/player/mv_provider.ext2.dart:209',
+          ),
+        );
+      }
       return;
     }
     if (!audio.isPlaying) {
-      if (c.value.isPlaying) unawaited(c.pause());
+      if (c.value.isPlaying) {
+        unawaited(
+          guardFuture(
+            c.pause(),
+            tag: 'lib/src/player/mv_provider.ext2.dart:213',
+          ),
+        );
+      }
       if (!_seekCooling && !c.value.isBuffering) {
         final t = _ringTarget(audio.position * 1000, vd);
         if ((c.value.position - t).abs() > const Duration(milliseconds: 50)) {
@@ -221,12 +235,23 @@ extension MvNotifierPart2 on MvNotifier {
                 'target=$t',
           );
           // _hardStop 可能正在释放旧控制器：确保当前仍是活跃控制器再 seek
-          if (_extState.controller == c) unawaited(c.seekTo(t));
+          if (_extState.controller == c) {
+            unawaited(
+              guardFuture(
+                c.seekTo(t),
+                tag: 'lib/src/player/mv_provider.ext2.dart:224',
+              ),
+            );
+          }
         }
       }
       return;
     }
-    if (!c.value.isPlaying) unawaited(c.play());
+    if (!c.value.isPlaying) {
+      unawaited(
+        guardFuture(c.play(), tag: 'lib/src/player/mv_provider.ext2.dart:229'),
+      );
+    }
     // 桌面端同款：播放中不做持续对齐——合流 MP4 音画同源自洽，
     // 起播/autoSync 各对齐一次即可；这里只做状态镜像与停摆自愈
     if (c.value.isBuffering) {
@@ -257,7 +282,12 @@ extension MvNotifierPart2 on MvNotifier {
     _lastVposMs = vposMs;
     if (_stallTicks >= 4) {
       _stallTicks = 0;
-      unawaited(_restartForStall(vposMs));
+      unawaited(
+        guardFuture(
+          _restartForStall(vposMs),
+          tag: 'lib/src/player/mv_provider.ext2.dart:260',
+        ),
+      );
       return;
     }
 
@@ -272,7 +302,12 @@ extension MvNotifierPart2 on MvNotifier {
       final t = _ringTarget(apMs, vd);
       _lastSeekAt = DateTime.now();
       AppLog.debug('mv', 'external seek follow ap=$apMs → $t');
-      unawaited(c.seekTo(t));
+      unawaited(
+        guardFuture(
+          c.seekTo(t),
+          tag: 'lib/src/player/mv_provider.ext2.dart:275',
+        ),
+      );
       return;
     }
     _lastApMs = apMs;

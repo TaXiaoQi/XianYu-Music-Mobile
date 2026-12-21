@@ -403,7 +403,12 @@ class _DownloadMovePageState extends ConsumerState<DownloadMovePage> {
         }
         AppLog.debug('move', '移动完成: 导出 ${result.exported}，删除原件 $moved');
         // 曲库条目由扫描 diff 自动清除（文件已消失）
-        unawaited(ref.read(libraryProvider.notifier).scanAllFolders());
+        unawaited(
+          guardFuture(
+            ref.read(libraryProvider.notifier).scanAllFolders(),
+            tag: 'lib/pages/download/download_move_page.dart:406',
+          ),
+        );
         msg = tr('已移动 {n} 首', {'n': moved});
       } else {
         msg = tr('已导出 {n} 个副本', {'n': exportedCount});

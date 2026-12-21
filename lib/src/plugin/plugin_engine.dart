@@ -33,7 +33,8 @@ class PluginEngine {
 
   final Map<String, String> _aliases = {};
 
-  // LX 插件自报更新（updateAlert）广播流
+  // LX 插件自报更新（updateAlert）广播流；引擎随应用进程存活
+  // ignore: close_sinks
   final StreamController<LxUpdateAlertPayload> _lxAlertController =
       StreamController<LxUpdateAlertPayload>.broadcast();
 
@@ -82,7 +83,12 @@ class PluginEngine {
   PluginEngine(this.dataDir, this.store) {
     // 音质梯子/别名/legacy 映射从 Rust（Core music/quality）缓存一次，
     // 失败保留内置 fallback 常量。
-    unawaited(ensurePluginQualityFromRust());
+    unawaited(
+      guardFuture(
+        ensurePluginQualityFromRust(),
+        tag: 'lib/src/plugin/plugin_engine.dart:85',
+      ),
+    );
   }
 
   // ==================== 鉴权失效熔断 ====================

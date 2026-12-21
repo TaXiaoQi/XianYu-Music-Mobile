@@ -64,26 +64,41 @@ void initFallbackModuleSync(ProviderContainer container) {
     reportEvent: (eventType, detail) {
       try {
         unawaited(
-          container
-              .read(accountApiProvider)
-              .reportError(
-                errorType: eventType,
-                errorMessage: detail,
-                page: 'fallback_module',
-              ),
+          guardFuture(
+            container
+                .read(accountApiProvider)
+                .reportError(
+                  errorType: eventType,
+                  errorMessage: detail,
+                  page: 'fallback_module',
+                ),
+            tag: 'lib/src/plugin/fallback_modules/sync.dart:66',
+          ),
         );
       } catch (_) {
         // 上报层异常不影响兜底主流程
       }
     },
   );
-  unawaited(() async {
-    await _legacyCacheCleanup();
-    await sanitizeFallbackConfigCache();
-    unawaited(syncFallbackModules(container.read(accountApiProvider)));
-  }());
+  unawaited(
+    guardFuture(() async {
+      await _legacyCacheCleanup();
+      await sanitizeFallbackConfigCache();
+      unawaited(
+        guardFuture(
+          syncFallbackModules(container.read(accountApiProvider)),
+          tag: 'lib/src/plugin/fallback_modules/sync.dart:83',
+        ),
+      );
+    }(), tag: 'lib/src/plugin/fallback_modules/sync.dart:80'),
+  );
   _timer = Timer.periodic(_syncInterval, (_) {
-    unawaited(syncFallbackModules(container.read(accountApiProvider)));
+    unawaited(
+      guardFuture(
+        syncFallbackModules(container.read(accountApiProvider)),
+        tag: 'lib/src/plugin/fallback_modules/sync.dart:86',
+      ),
+    );
   });
 }
 

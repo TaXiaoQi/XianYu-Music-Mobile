@@ -39,7 +39,12 @@ class _FavoritesPageState extends ConsumerState<FavoritesPage>
     _tab.index = widget.initialTab.clamp(0, 2);
     _batch.addListener(_onBatchChanged);
     // 恢复上次排序档/方向（退出页面不再回落默认）
-    unawaited(_loadSortPrefs());
+    unawaited(
+      guardFuture(
+        _loadSortPrefs(),
+        tag: 'lib/pages/favorites/favorites_page.page.dart:42',
+      ),
+    );
   }
 
   Future<void> _loadSortPrefs() async {

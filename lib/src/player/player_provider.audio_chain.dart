@@ -23,17 +23,20 @@ extension PlayerNotifierAudioChain on PlayerNotifier {
       final old = _player;
       AppLog.warn('play', '[player-rebuild] 重建播放器通道 reason=$reason');
       unawaited(
-        old
-            .dispose()
-            .catchError((Object e) {
-              AppLog.debug('async', '忽略异步异常: $e');
-            })
-            .timeout(
-              const Duration(seconds: 3),
-              onTimeout: () {
-                AppLog.warn('play', '[player-rebuild] 旧实例 dispose 挂起，放弃等待');
-              },
-            ),
+        guardFuture(
+          old
+              .dispose()
+              .catchError((Object e) {
+                AppLog.debug('async', '忽略异步异常: $e');
+              })
+              .timeout(
+                const Duration(seconds: 3),
+                onTimeout: () {
+                  AppLog.warn('play', '[player-rebuild] 旧实例 dispose 挂起，放弃等待');
+                },
+              ),
+          tag: 'lib/src/player/player_provider.audio_chain.dart:25',
+        ),
       );
       _player = _GatedAudioPlayer(
         () => _ref.read(playerRuntimeProvider).beforePlayGate,
@@ -385,7 +388,12 @@ extension PlayerNotifierAudioChain on PlayerNotifier {
               );
           _ref.read(usbExclusiveServiceProvider).onDeviceLost = (reason) {
             AppLog.warn('usb-dac', 'USB 设备丢失，走回退链: $reason');
-            unawaited(_onExclusiveDisconnect());
+            unawaited(
+              guardFuture(
+                _onExclusiveDisconnect(),
+                tag: 'lib/src/player/player_provider.audio_chain.dart:388',
+              ),
+            );
           };
           AppLog.info(
             'usb-dac',

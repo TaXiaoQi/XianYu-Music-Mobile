@@ -190,7 +190,12 @@ class _ShellScaffoldState extends ConsumerState<_ShellScaffold>
         'xianyu/rotation/events',
       ).receiveBroadcastStream().listen(_onRotationEvent, onError: (_) {});
     }
-    unawaited(_restoreRailWidth());
+    unawaited(
+      guardFuture(
+        _restoreRailWidth(),
+        tag: 'lib/src/navigation/shell.dart:193',
+      ),
+    );
   }
 
   @override

@@ -291,7 +291,12 @@ extension PlayerNotifierSystem on PlayerNotifier {
           FilledButton(
             onPressed: () {
               Navigator.pop(dctx);
-              unawaited(_resumeAfterInterruption());
+              unawaited(
+                guardFuture(
+                  _resumeAfterInterruption(),
+                  tag: 'lib/src/player/player_provider.system.dart:294',
+                ),
+              );
             },
             child: Text(tr('继续播放')),
           ),
@@ -402,7 +407,12 @@ extension PlayerNotifierSystem on PlayerNotifier {
     if (dur > 0 && pos >= dur - 0.3) {
       _resetStallTracking();
       AppLog.warn('play', '[stall] 进度到达末尾未收到 completed，兜底切歌 pos=$pos dur=$dur');
-      unawaited(_onTrackEnd());
+      unawaited(
+        guardFuture(
+          _onTrackEnd(),
+          tag: 'lib/src/player/player_provider.system.dart:405',
+        ),
+      );
       return;
     }
     final unknownDur = dur <= 0;
@@ -415,7 +425,12 @@ extension PlayerNotifierSystem on PlayerNotifier {
         '[stall] 进度停滞判定为播放结束 pos=$pos dur=$dur '
             'online=${item.isOnline} ticks=$required',
       );
-      unawaited(_onTrackEnd());
+      unawaited(
+        guardFuture(
+          _onTrackEnd(),
+          tag: 'lib/src/player/player_provider.system.dart:418',
+        ),
+      );
     }
   }
 

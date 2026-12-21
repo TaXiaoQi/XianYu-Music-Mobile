@@ -98,7 +98,12 @@ class AudioProxyServer {
       _server = server;
       server.listen(
         (req) {
-          unawaited(_onRequest(req));
+          unawaited(
+            guardFuture(
+              _onRequest(req),
+              tag: 'lib/src/player/audio_proxy_server.dart:101',
+            ),
+          );
         },
         onError: (_) {},
         cancelOnError: false,
@@ -527,13 +532,16 @@ class AudioProxyServer {
           return;
         }
         unawaited(
-          res.done.whenComplete(() {
-            try {
-              ureq.abort();
-            } catch (e) {
-              AppLog.debug('proxy', '中断上游请求失败: $e');
-            }
-          }),
+          guardFuture(
+            res.done.whenComplete(() {
+              try {
+                ureq.abort();
+              } catch (e) {
+                AppLog.debug('proxy', '中断上游请求失败: $e');
+              }
+            }),
+            tag: 'lib/src/player/audio_proxy_server.dart:529',
+          ),
         );
         final upstreamFullBody = uresp.statusCode != HttpStatus.partialContent;
         var skip = 0;
@@ -660,13 +668,16 @@ class AudioProxyServer {
       var served = 0;
       var stalled = false;
       unawaited(
-        res.done.whenComplete(() {
-          try {
-            ureq?.abort();
-          } catch (e) {
-            AppLog.debug('proxy', '中断上游请求失败: $e');
-          }
-        }),
+        guardFuture(
+          res.done.whenComplete(() {
+            try {
+              ureq?.abort();
+            } catch (e) {
+              AppLog.debug('proxy', '中断上游请求失败: $e');
+            }
+          }),
+          tag: 'lib/src/player/audio_proxy_server.dart:662',
+        ),
       );
       try {
         await for (final chunk in uresp.timeout(

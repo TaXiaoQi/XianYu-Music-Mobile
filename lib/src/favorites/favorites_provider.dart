@@ -311,11 +311,14 @@ class FavoritesManager extends StateNotifier<FavoritesState> {
     await _persist(entries);
     SyncTrigger.markDirty(const {SyncTrigger.favorites});
     unawaited(
-      reportDailyLikeSignals(
-        _ref.read(authProvider.notifier),
-        _ref.read(authProvider).user?.ciyuanxiId?.trim() ?? '',
-        signalType: 'favorite',
-        songs: [(songName: item.title, singer: item.artist)],
+      guardFuture(
+        reportDailyLikeSignals(
+          _ref.read(authProvider.notifier),
+          _ref.read(authProvider).user?.ciyuanxiId?.trim() ?? '',
+          signalType: 'favorite',
+          songs: [(songName: item.title, singer: item.artist)],
+        ),
+        tag: 'lib/src/favorites/favorites_provider.dart:313',
       ),
     );
   }
@@ -353,11 +356,14 @@ class FavoritesManager extends StateNotifier<FavoritesState> {
     SyncTrigger.markDirty(const {SyncTrigger.favorites});
     if (signalSongs.isNotEmpty) {
       unawaited(
-        reportDailyLikeSignals(
-          _ref.read(authProvider.notifier),
-          _ref.read(authProvider).user?.ciyuanxiId?.trim() ?? '',
-          signalType: 'favorite',
-          songs: signalSongs,
+        guardFuture(
+          reportDailyLikeSignals(
+            _ref.read(authProvider.notifier),
+            _ref.read(authProvider).user?.ciyuanxiId?.trim() ?? '',
+            signalType: 'favorite',
+            songs: signalSongs,
+          ),
+          tag: 'lib/src/favorites/favorites_provider.dart:355',
         ),
       );
     }

@@ -349,7 +349,7 @@ class PlaylistSyncService {
     // "仅删本地（云端保留）"的歌单：跳过 create，防止被同步拉回来
     final filteredOps = ops.where((op) {
       if (op['type'] != 'create_playlist') return true;
-      final cid = (jsonString(op['playlist']?['cloudId']));
+      final cid = jsonString(jsonMap(op['playlist'])?['cloudId']);
       return cid.isEmpty || !downloadSkip.contains(cid);
     }).toList();
     if (filteredOps.isEmpty) {

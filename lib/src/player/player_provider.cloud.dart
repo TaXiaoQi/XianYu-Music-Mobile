@@ -167,9 +167,24 @@ extension PlayerNotifierCloud on PlayerNotifier {
       );
       // 封面异步补齐：不阻塞起播（歌词由 LyricsRepository 按
       // 同一文件名关键词走插件搜索，无需在此处理）
-      unawaited(_enrichCloudCover(item));
-      unawaited(_probeCloudSourceFormat(link, item));
-      unawaited(_probeCloudHeadMeta(link, item));
+      unawaited(
+        guardFuture(
+          _enrichCloudCover(item),
+          tag: 'lib/src/player/player_provider.cloud.dart:170',
+        ),
+      );
+      unawaited(
+        guardFuture(
+          _probeCloudSourceFormat(link, item),
+          tag: 'lib/src/player/player_provider.cloud.dart:171',
+        ),
+      );
+      unawaited(
+        guardFuture(
+          _probeCloudHeadMeta(link, item),
+          tag: 'lib/src/player/player_provider.cloud.dart:172',
+        ),
+      );
     } catch (e) {
       // 直链可能已过期：清缓存重取一次；仍失败交上层按播放失败处理
       AppLog.warn('cloud', '网盘直链起播失败，重取一次: $e');
@@ -188,9 +203,24 @@ extension PlayerNotifierCloud on PlayerNotifier {
         isPlaying: startPlayback,
         cloudSource: true,
       );
-      unawaited(_enrichCloudCover(item));
-      unawaited(_probeCloudSourceFormat(fresh, item));
-      unawaited(_probeCloudHeadMeta(fresh, item));
+      unawaited(
+        guardFuture(
+          _enrichCloudCover(item),
+          tag: 'lib/src/player/player_provider.cloud.dart:191',
+        ),
+      );
+      unawaited(
+        guardFuture(
+          _probeCloudSourceFormat(fresh, item),
+          tag: 'lib/src/player/player_provider.cloud.dart:192',
+        ),
+      );
+      unawaited(
+        guardFuture(
+          _probeCloudHeadMeta(fresh, item),
+          tag: 'lib/src/player/player_provider.cloud.dart:193',
+        ),
+      );
     }
   }
 
@@ -216,9 +246,12 @@ extension PlayerNotifierCloud on PlayerNotifier {
       throw StateError(tr('网盘下载节点连接失败，请检查网络'));
     } finally {
       unawaited(
-        resp?.listen(null).cancel().catchError((Object e) {
-          AppLog.debug('async', '忽略异步异常: $e');
-        }),
+        guardFuture(
+          resp?.listen(null).cancel().catchError((Object e) {
+            AppLog.debug('async', '忽略异步异常: $e');
+          }),
+          tag: 'lib/src/player/player_provider.cloud.dart:218',
+        ),
       );
     }
   }

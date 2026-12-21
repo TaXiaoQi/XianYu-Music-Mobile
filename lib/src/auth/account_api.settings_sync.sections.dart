@@ -73,7 +73,12 @@ void markSettingsSectionsChanged(Iterable<String> keys, {int? at}) {
   }
   if (!scheduled) return;
   _sectionMarkFlushTimer ??= Timer(const Duration(milliseconds: 250), () {
-    unawaited(flushPendingSectionMarks());
+    unawaited(
+      guardFuture(
+        flushPendingSectionMarks(),
+        tag: 'lib/src/auth/account_api.settings_sync.sections.dart:76',
+      ),
+    );
   });
 }
 

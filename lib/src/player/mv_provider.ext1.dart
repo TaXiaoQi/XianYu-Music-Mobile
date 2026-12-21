@@ -18,7 +18,14 @@ extension MvNotifierPart1 on MvNotifier {
     _lastVposMs = -1;
     _lastApMs = -1;
     _restartCount = 0;
-    if (c != null) unawaited(probeMvFor(c));
+    if (c != null) {
+      unawaited(
+        guardFuture(
+          probeMvFor(c),
+          tag: 'lib/src/player/mv_provider.ext1.dart:21',
+        ),
+      );
+    }
     if (!_extState.requested) {
       if (_extState.source != null) {
         _extState = const MvState();
@@ -29,7 +36,9 @@ extension MvNotifierPart1 on MvNotifier {
       _hardStop();
       return;
     }
-    unawaited(_start(c));
+    unawaited(
+      guardFuture(_start(c), tag: 'lib/src/player/mv_provider.ext1.dart:32'),
+    );
   }
 
   Future<void> stop() async {
@@ -107,7 +116,12 @@ extension MvNotifierPart1 on MvNotifier {
         phase: 'resolve',
         source: null,
       );
-      unawaited(prevCtrl?.dispose());
+      unawaited(
+        guardFuture(
+          prevCtrl?.dispose(),
+          tag: 'lib/src/player/mv_provider.ext1.dart:110',
+        ),
+      );
     }
 
     final src = await _resolve(song, target);
@@ -174,7 +188,12 @@ extension MvNotifierPart1 on MvNotifier {
       audioTakenOver: wasTakenOver,
     );
     await old?.dispose();
-    unawaited(controller.play());
+    unawaited(
+      guardFuture(
+        controller.play(),
+        tag: 'lib/src/player/mv_provider.ext1.dart:177',
+      ),
+    );
     // 切换时接管态延续：歌曲本就被暂停压制，新源直接出声，不再重走接管
     if (wasTakenOver) {
       await controller.setVolume(1);
@@ -193,7 +212,12 @@ extension MvNotifierPart1 on MvNotifier {
     if (src.hasAudioTrack && !switching) {
       await _takeOverAudio();
     }
-    unawaited(_runTakeover(c, identity, ver));
+    unawaited(
+      guardFuture(
+        _runTakeover(c, identity, ver),
+        tag: 'lib/src/player/mv_provider.ext1.dart:196',
+      ),
+    );
     return null;
   }
 
@@ -306,7 +330,9 @@ extension MvNotifierPart1 on MvNotifier {
     _stallTicks = 0;
     _lastVposMs = -1;
     final t = _ringTarget(secs * 1000, vd);
-    unawaited(c.seekTo(t));
+    unawaited(
+      guardFuture(c.seekTo(t), tag: 'lib/src/player/mv_provider.ext1.dart:309'),
+    );
   }
 
   void seekToMvSeconds(double mvSecs) {
@@ -332,9 +358,19 @@ extension MvNotifierPart1 on MvNotifier {
     final songSecs = (tMs - off) / 1000.0;
     _stallTicks = 0;
     _lastVposMs = -1;
-    unawaited(_ref.read(playerProvider.notifier).seek(songSecs));
+    unawaited(
+      guardFuture(
+        _ref.read(playerProvider.notifier).seek(songSecs),
+        tag: 'lib/src/player/mv_provider.ext1.dart:335',
+      ),
+    );
     _lastSeekAt = DateTime.now();
-    unawaited(c.seekTo(Duration(milliseconds: tMs)));
+    unawaited(
+      guardFuture(
+        c.seekTo(Duration(milliseconds: tMs)),
+        tag: 'lib/src/player/mv_provider.ext1.dart:337',
+      ),
+    );
   }
 
   Future<void> _hardStop() async {

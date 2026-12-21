@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/json_safe.dart';
 import '../core/settings.dart';
 import 'player_provider.dart';
+import '../core/async_guard.dart';
 
 /// 蓝牙音频设备（车机 / 蓝牙音箱）连接监听：驱动两个自动化——
 /// · 「自动跟随蓝牙接入」：连上车机自动开启蓝牙歌词，断开自动恢复；
@@ -44,10 +45,20 @@ class BluetoothAudioWatcher {
       final notifier = _container.read(settingsProvider.notifier);
       if (connected && !s.bluetoothLyricsEnabled) {
         _autoEnabledByUs = true;
-        unawaited(notifier.setBluetoothLyricsEnabled(true));
+        unawaited(
+          guardFuture(
+            notifier.setBluetoothLyricsEnabled(true),
+            tag: 'lib/src/player/bluetooth_audio_watcher.dart:47',
+          ),
+        );
       } else if (!connected && _autoEnabledByUs) {
         _autoEnabledByUs = false;
-        unawaited(notifier.setBluetoothLyricsEnabled(false));
+        unawaited(
+          guardFuture(
+            notifier.setBluetoothLyricsEnabled(false),
+            tag: 'lib/src/player/bluetooth_audio_watcher.dart:50',
+          ),
+        );
       }
     } else {
       _autoEnabledByUs = false;
@@ -59,9 +70,12 @@ class BluetoothAudioWatcher {
       final player = _container.read(playerProvider);
       if (!player.isPlaying) {
         unawaited(
-          _container
-              .read(playerProvider.notifier)
-              .toggle(origin: 'btAutoResume'),
+          guardFuture(
+            _container
+                .read(playerProvider.notifier)
+                .toggle(origin: 'btAutoResume'),
+            tag: 'lib/src/player/bluetooth_audio_watcher.dart:61',
+          ),
         );
       }
     }

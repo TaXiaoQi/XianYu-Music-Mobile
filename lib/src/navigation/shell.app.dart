@@ -20,7 +20,12 @@ class _AppShellState extends ConsumerState<AppShell> {
     ref.read(autoSyncProvider).start();
     // 启动即静默预热排行榜：进个人中心点统计卡时直接命中缓存，
     // 不再先闪一屏空骨架（预热失败/未完成时页面行为与以前一致）
-    unawaited(prefetchLeaderboard(ref));
+    unawaited(
+      guardFuture(
+        prefetchLeaderboard(ref),
+        tag: 'lib/src/navigation/shell.app.dart:23',
+      ),
+    );
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       // 对齐桌面端：登录同步只在登录态发生 false→true 变化时触发。
       // 先等凭据恢复落定再挂监听——启动时恢复的旧会话不再全量对账，

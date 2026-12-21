@@ -60,7 +60,12 @@ class DailyRecommendNotifier extends AsyncNotifier<DailyRecommendState> {
         cached.algorithm,
         cached.batch,
       );
-      unawaited(_backfillWyCovers(items));
+      unawaited(
+        guardFuture(
+          _backfillWyCovers(items),
+          tag: 'lib/src/home/daily_recommend.dart:63',
+        ),
+      );
       return DailyRecommendState(
         items: items,
         algorithm: cached.algorithm,
@@ -108,7 +113,12 @@ class DailyRecommendNotifier extends AsyncNotifier<DailyRecommendState> {
       );
     }
     final items = _pickBatch(candidates, algorithm, 0);
-    unawaited(_backfillWyCovers(items));
+    unawaited(
+      guardFuture(
+        _backfillWyCovers(items),
+        tag: 'lib/src/home/daily_recommend.dart:111',
+      ),
+    );
     return DailyRecommendState(items: items, algorithm: algorithm, batch: 0);
   }
 
