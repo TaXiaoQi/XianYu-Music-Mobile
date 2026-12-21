@@ -421,7 +421,7 @@ class _AboutPageState extends ConsumerState<AboutPage> {
                 const SizedBox(height: 20),
                 Center(
                   child: Text(
-                    tr('© 2026 弦予音乐 · 源码可见协议 XSAL-1.0'),
+                    tr('© 2026 弦予音乐 · 源码可见协议 XSAL-1.1'),
                     textAlign: TextAlign.center,
                     style: TextStyle(fontSize: 12, color: scheme.outline),
                   ),
