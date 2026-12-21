@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -131,6 +132,55 @@ void main() {
       expect(logs.single.message, 'persisted');
       expect(logs.single.level, LogLevel.error);
       await manager.flushPersistForTest();
+    });
+
+    test('AppLog.runWithSink 在 Zone 内隔离容器日志状态且不改动全局绑定', () {
+      final c1 = ProviderContainer();
+      final c2 = ProviderContainer();
+      addTearDown(c1.dispose);
+      addTearDown(c2.dispose);
+      final m1 = c1.read(applicationLogsProvider.notifier);
+      final m2 = c2.read(applicationLogsProvider.notifier);
+
+      AppLog.runWithSink(m1, () {
+        AppLog.warn('zone', 'only-c1');
+      });
+      AppLog.runWithSink(m2, () {
+        AppLog.warn('zone', 'only-c2');
+      });
+
+      expect(c1.read(applicationLogsProvider).map((e) => e.message), [
+        'only-c1',
+      ]);
+      expect(c2.read(applicationLogsProvider).map((e) => e.message), [
+        'only-c2',
+      ]);
+      expect(
+        container
+            .read(applicationLogsProvider)
+            .any((e) => e.message.startsWith('only-')),
+        isFalse,
+      );
+    });
+
+    test('次 isolate 未绑定 sink 时日志经 IsolateNameServer 转发回主 logger', () async {
+      await Isolate.run(() {
+        AppLog.info('isolate', 'forwarded-from-background');
+      });
+      for (var i = 0; i < 100; i++) {
+        if (container
+            .read(applicationLogsProvider)
+            .any((e) => e.message == 'forwarded-from-background')) {
+          break;
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      expect(
+        container
+            .read(applicationLogsProvider)
+            .any((e) => e.message == 'forwarded-from-background'),
+        isTrue,
+      );
     });
 
     test('AppLogEntry JSON 往返与非法字段过滤', () {
