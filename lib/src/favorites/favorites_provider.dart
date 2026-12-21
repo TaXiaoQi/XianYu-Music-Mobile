@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../auth/auth_provider.dart';
 import '../core/application_logger.dart';
+import '../core/text_norm.dart';
 import '../core/json_safe.dart';
 import '../home/daily_recommend.dart';
 import '../player/player_provider.dart';
@@ -157,7 +158,7 @@ class FavoriteCollection {
         title: jsonString(j['title']),
         subtitle: jsonString(j['subtitle']),
         coverUrl: jsonNullableString(j['coverUrl']),
-        raw: (j['raw'] as Map? ?? const {}).cast<String, dynamic>(),
+        raw: jsonMap(j['raw']) ?? const <String, dynamic>{},
         addedAt: (jsonInt(j['addedAt'])),
       );
 }
@@ -478,14 +479,7 @@ class FavoritesManager extends StateNotifier<FavoritesState> {
     List<({String path, String title, String artist, int durationMs})> library,
   ) async {
     // Core 优先（music/match_norm::simple_norm，7202283）；桥异常回退 Dart 原实现
-    String norm(String s) {
-      try {
-        return rust.simpleNorm(text: s);
-      } catch (e) {
-        AppLog.debug('app', 'favorites_provider 忽略异常: $e');
-      }
-      return s.trim().toLowerCase();
-    }
+    String norm(String s) => simpleMatchNorm(s);
 
     final byPath = {for (final s in library) s.path: true};
     // 曲库候选快照 JSON 化一次，整批重绑定共用（避免逐条重复序列化）。

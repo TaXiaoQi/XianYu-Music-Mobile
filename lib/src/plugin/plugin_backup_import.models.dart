@@ -80,9 +80,9 @@ class ImportedSong {
         ? (jsonMap(j['musicInfo']) ?? const <String, dynamic>{})
         : null,
     addedInApp: j['addedInApp'] == true,
-    addedAt: (j['addedAt'] as num?) == null
+    addedAt: j['addedAt'] is! num
         ? null
-        : DateTime.fromMillisecondsSinceEpoch((jsonInt(j['addedAt']))),
+        : DateTime.fromMillisecondsSinceEpoch(jsonInt(j['addedAt'])),
     path: jsonString(j['path']),
     stale: j['stale'] == true,
   );

@@ -1,3 +1,4 @@
+import '../../src/core/json_safe.dart';
 import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:ui';
@@ -33,6 +34,7 @@ import '../../src/library/library_provider.dart';
 import '../../src/lyrics/lyric_font.dart';
 import '../../src/lyrics/lyric_model.dart';
 import '../../src/lyrics/lyrics_repository.dart';
+import '../../src/lyrics/lyric_parser.dart';
 import '../../src/player/online_quality_probe.dart';
 import '../../src/player/player_provider.dart';
 import '../../src/player/spatial_audio.dart';
@@ -80,20 +82,17 @@ part 'player_page.traditional.ext1.dart';
 part 'player_page.traditional.ext2.dart';
 part 'player_page.traditional.ext3.dart';
 part 'player_page.controls.audio.dart';
-part 'player_page.controls.lyrics.dart';
-
 part 'player_page.controls.cover.preview.dart';
 part 'player_page.controls.cover.backgrounds.dart';
-
-part 'player_page.lyrics.view.widgets.dart';
 part 'player_page.controls.widgets.dart';
 part 'player_page.sheets.quality.dart';
-
-part 'player_page.helpers.dart';
 part 'player_page.ext1.dart';
 part 'player_page.ext2.dart';
 
 part 'player_page.lyrics.view.static1.dart';
+
+typedef _LyricLineItem = LyricLine;
+typedef _LyricWordItem = LyricWord;
 
 class PlayerPage extends ConsumerStatefulWidget {
   const PlayerPage({super.key});
@@ -351,6 +350,286 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
                     ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+final Map<String, List<_LyricLineItem>> _lyricsCache = {};
+
+const int _lyricsCacheMax = 24;
+
+const Duration _mvSwitchDuration = Duration(milliseconds: 260);
+
+const Curve _mvSwitchCurve = Curves.easeOutCubic;
+
+void _cacheLyrics(String path, List<_LyricLineItem> lines) {
+  if (path.isEmpty || lines.isEmpty) return;
+  _lyricsCache[path] = lines;
+  if (_lyricsCache.length > _lyricsCacheMax) {
+    _lyricsCache.remove(_lyricsCache.keys.first);
+  }
+}
+
+List<_LyricLineItem> _lyricLinesToViewItems(List<LyricLine> lines) => lines;
+
+bool _hasPlayerEffects(SoundEffectSettings sfx) {
+  return sfx.bassBoostEnabled ||
+      sfx.trebleEnabled ||
+      sfx.distortionEnabled ||
+      sfx.delayEnabled ||
+      sfx.flangerEnabled ||
+      sfx.phaserEnabled ||
+      sfx.compressorEnabled ||
+      sfx.noiseGateEnabled ||
+      sfx.limiterEnabled ||
+      sfx.exciterEnabled ||
+      sfx.subBassEnabled ||
+      sfx.loFiEnabled ||
+      sfx.stereoWidenEnabled ||
+      sfx.vibratoEnabled ||
+      sfx.tremoloEnabled ||
+      sfx.vocalRemoval ||
+      sfx.reverbKind != 'none' ||
+      sfx.spatialMode != 'none' ||
+      sfx.audioBoost != 0 ||
+      sfx.eqGains.any((g) => g != 0);
+}
+
+class _PlayModePainter extends CustomPainter {
+  _PlayModePainter({required this.mode, required this.color});
+
+  final int mode;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+
+    final s = size.width / 24;
+    final path = Path();
+    if (mode == 0 || mode == 1) {
+      path
+        ..moveTo(4 * s, 4 * s)
+        ..lineTo(4 * s, 9 * s)
+        ..lineTo(4.582 * s, 9 * s)
+        ..moveTo(19.938 * s, 11 * s)
+        ..arcToPoint(
+          Offset(4.582 * s, 9 * s),
+          radius: Radius.circular(8.001 * s),
+          largeArc: false,
+          clockwise: false,
+        )
+        ..moveTo(4.582 * s, 9 * s)
+        ..lineTo(9 * s, 9 * s)
+        ..moveTo(20 * s, 20 * s)
+        ..lineTo(20 * s, 15 * s)
+        ..lineTo(19.419 * s, 15 * s)
+        ..arcToPoint(
+          Offset(4.062 * s, 13 * s),
+          radius: Radius.circular(8.003 * s),
+          largeArc: false,
+          clockwise: true,
+        )
+        ..moveTo(19.419 * s, 15 * s)
+        ..lineTo(15 * s, 15 * s);
+    } else {
+      path
+        ..moveTo(16 * s, 3 * s)
+        ..lineTo(21 * s, 3 * s)
+        ..lineTo(21 * s, 8 * s)
+        ..moveTo(4 * s, 20 * s)
+        ..lineTo(21 * s, 3 * s)
+        ..moveTo(21 * s, 16 * s)
+        ..lineTo(21 * s, 21 * s)
+        ..lineTo(16 * s, 21 * s)
+        ..moveTo(15 * s, 15 * s)
+        ..lineTo(21 * s, 21 * s)
+        ..moveTo(4 * s, 4 * s)
+        ..lineTo(9 * s, 9 * s);
+    }
+    canvas.drawPath(path, paint);
+
+    if (mode == 1) {
+      final tp = TextPainter(
+        text: TextSpan(
+          text: '1',
+          style: TextStyle(
+            fontSize: 10 * s,
+            fontWeight: FontWeight.bold,
+            color: color,
+            height: 1,
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      tp.paint(
+        canvas,
+        Offset((size.width - tp.width) / 2, (size.height - tp.height) / 2),
+      );
+      tp.dispose();
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _PlayModePainter oldDelegate) =>
+      oldDelegate.mode != mode || oldDelegate.color != color;
+}
+
+class _DislikeStrokePainter extends CustomPainter {
+  final Color color;
+  const _DislikeStrokePainter({required this.color});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = 2
+      ..strokeCap = StrokeCap.round;
+    canvas.drawLine(
+      Offset(size.width * 0.14, size.height * 0.14),
+      Offset(size.width * 0.86, size.height * 0.86),
+      paint,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _DislikeStrokePainter old) => old.color != color;
+}
+
+class _KeepAliveWrap extends StatefulWidget {
+  const _KeepAliveWrap({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_KeepAliveWrap> createState() => _KeepAliveWrapState();
+}
+
+class _KeepAliveWrapState extends State<_KeepAliveWrap>
+    with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return widget.child;
+  }
+}
+
+class _LyricsView extends ConsumerStatefulWidget {
+  const _LyricsView({
+    super.key,
+    required this.current,
+    required this.visible,
+    required this.onTap,
+    required this.onRomajiAvailable,
+  });
+
+  final QueueItem? current;
+  final bool visible;
+  final VoidCallback onTap;
+  final ValueChanged<bool> onRomajiAvailable;
+
+  @override
+  ConsumerState<_LyricsView> createState() => _LyricsViewState();
+}
+
+class _BlurredLineSnapshot {
+  _BlurredLineSnapshot({
+    required this.image,
+    required this.width,
+    required this.height,
+  });
+
+  final ui.Image image;
+  final double width;
+  final double height;
+
+  void dispose() => disposeImageSafe(image);
+}
+
+class _BlurCaptureTask {
+  _BlurCaptureTask({
+    required this.index,
+    required this.key,
+    required this.sigma,
+  });
+
+  final int index;
+  final String key;
+  final double sigma;
+}
+
+class _MeasuredLine extends StatefulWidget {
+  const _MeasuredLine({
+    required this.index,
+    required this.onMeasured,
+    required this.child,
+  });
+
+  final int index;
+  final void Function(int index, double viewportDy, double height) onMeasured;
+  final Widget child;
+
+  @override
+  State<_MeasuredLine> createState() => _MeasuredLineState();
+}
+
+class _MeasuredLineState extends State<_MeasuredLine> {
+  Size? _lastReportedSize;
+  int? _lastReportedIndex;
+
+  @override
+  Widget build(BuildContext context) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final box = context.findRenderObject() as RenderBox?;
+      if (box == null || !box.attached || box.hasSize == false) return;
+      // 行高与行号都未变化时跳过上报：拖动/滚动帧的逐行 rebuild 不再
+      // 堆积测量回调（_lineLayouts 存的是绝对位置 = viewportDy + offset，
+      // 纯滚动下不重测也保持正确；宽高/换行变化时 size 必变，会被重新上报）
+      if (widget.index == _lastReportedIndex && box.size == _lastReportedSize) {
+        return;
+      }
+      final viewport = RenderAbstractViewport.of(box);
+      final dy = box.localToGlobal(Offset.zero, ancestor: viewport).dy;
+      widget.onMeasured(widget.index, dy, box.size.height);
+      _lastReportedSize = box.size;
+      _lastReportedIndex = widget.index;
+    });
+    return widget.child;
+  }
+}
+
+class _DraggingPlayButton extends StatelessWidget {
+  const _DraggingPlayButton({required this.onPressed});
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return PressableScale(
+      pressScale: 0.88,
+      child: Material(
+        color: const Color(0xFFEC4141),
+        shape: const CircleBorder(),
+        elevation: 3,
+        child: InkWell(
+          onTap: onPressed,
+          customBorder: const CircleBorder(),
+          child: const SizedBox(
+            width: 32,
+            height: 32,
+            child: Icon(Icons.play_arrow, size: 20, color: Colors.white),
+          ),
         ),
       ),
     );

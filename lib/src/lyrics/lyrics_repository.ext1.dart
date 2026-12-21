@@ -10,8 +10,8 @@ extension LyricsRepositoryPart1 on LyricsRepository {
     try {
       final jsonStr = await fetchPayloadJson(item);
       if (jsonStr.isEmpty || jsonStr == 'null') return const [];
-      final parsed = await compute(_parseLyricsJson, jsonStr);
-      final lines = await compute(_normalizeBoundaries, parsed);
+      final parsed = await compute(parseLyricLinesJson, jsonStr);
+      final lines = await compute(normalizeLyricLineBoundaries, parsed);
       final localized = localizeLyricLines(lines);
       if (localized.isNotEmpty) _cacheLyrics(item.path, localized);
       return localized;
@@ -39,7 +39,7 @@ extension LyricsRepositoryPart1 on LyricsRepository {
       final pluginRes = await _fetchPluginLyric(item);
       if (pluginRes != null) {
         final mainText = pickPluginMainText(pluginRes);
-        final tlyric = (pluginRes['tlyric'] as String?)?.trim() ?? '';
+        final tlyric = (jsonNullableString(pluginRes['tlyric']))?.trim() ?? '';
         final encrypted = pluginLyricLooksEncrypted(mainText);
         AppLog.debug(
           'lyric',

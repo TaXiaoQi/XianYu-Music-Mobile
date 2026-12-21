@@ -220,7 +220,7 @@ class _LyricPreviewState extends ConsumerState<_LyricPreview>
             final raw = meta?.lyricsRaw;
             if (!mounted || raw == null || raw.trim().isEmpty) return;
             final emb = await compute(
-              _parseLyricsJson,
+              parseLyricLinesJson,
               await parseLyrics(rawLyrics: raw),
             );
             if (!mounted || emb.isEmpty || path != widget.current?.path) return;
@@ -241,9 +241,9 @@ class _LyricPreviewState extends ConsumerState<_LyricPreview>
           jsonStr = await parseLyrics(rawLyrics: item.localLyricsRaw!);
         }
         final parsed = (jsonStr.isNotEmpty && jsonStr != 'null')
-            ? await compute(_parseLyricsJson, jsonStr)
+            ? await compute(parseLyricLinesJson, jsonStr)
             : const <_LyricLineItem>[];
-        final lines = await compute(_normalizeBoundaries, parsed);
+        final lines = await compute(normalizeLyricLineBoundaries, parsed);
         if (lines.isNotEmpty) _cacheLyrics(path, lines);
         if (!mounted || token != _loadGen) return;
         setState(() => _lines = lines);

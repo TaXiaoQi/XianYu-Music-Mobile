@@ -1,3 +1,4 @@
+import '../../src/core/json_safe.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -52,10 +53,9 @@ import '../home/online_detail_page.dart';
 import '../library/song_list_page.dart';
 import '../../src/widgets/custom_background.dart';
 import '../../src/i18n/i18n.dart';
+import '../../src/core/time_format.dart';
 
 part 'search_page.models.dart';
-part 'search_page.session.dart';
-part 'search_page.input.dart';
 part 'search_page.idle.dart';
 part 'search_page.result_bar.dart';
 part 'search_page.track_tab.dart';
@@ -555,4 +555,164 @@ Widget _letterLeading(String name, ColorScheme scheme) {
       ),
     ),
   );
+}
+
+extension _SearchPageInput on _SearchPageState {
+  void _onChanged(String keyword) {
+    _pageSetState(() {});
+
+    final len = keyword.length;
+    final delta = len - _lastQueryLength;
+    _lastQueryLength = len;
+    if (delta > 0) {
+      _pendingCharCount += delta;
+      _inputFlushTimer?.cancel();
+      _inputFlushTimer = Timer(const Duration(milliseconds: 1500), () {
+        final count = _pendingCharCount;
+        _pendingCharCount = 0;
+        if (count > 0) {
+          ref.read(accountApiProvider).reportInputStats(count);
+        }
+      });
+    }
+
+    _suggestDebounce?.cancel();
+    final q = keyword.trim();
+    if (q.isEmpty) {
+      if (_suggestQuery.isNotEmpty || _keywords.isNotEmpty) {
+        _pageSetState(() {
+          _suggestQuery = '';
+          _keywords = const [];
+        });
+      }
+      return;
+    }
+    _suggestDebounce = Timer(const Duration(milliseconds: 300), () {
+      _runKeywordSuggest(q);
+    });
+  }
+
+  Future<void> _runKeywordSuggest(String q) async {
+    final lower = q.toLowerCase();
+    final starts = <String>[];
+    final contains = <String>[];
+    void feed(String? raw) {
+      final w = raw?.trim() ?? '';
+      if (w.isEmpty || w == q) return;
+      final wl = w.toLowerCase();
+      if (starts.contains(w) || contains.contains(w)) return;
+      if (wl.startsWith(lower)) {
+        starts.add(w);
+      } else if (wl.contains(lower)) {
+        contains.add(w);
+      }
+    }
+
+    for (final h in ref.read(searchHistoryProvider)) {
+      feed(h);
+    }
+    try {
+      final dbPath = await ref.read(dbPathProvider.future);
+      final json = await searchLibrarySongs(
+        dbPath: dbPath,
+        query: q,
+        limit: BigInt.from(10),
+      );
+      final list = jsonMapList(jsonDecode(json)).map(Song.fromJson).toList();
+      for (final s in list) {
+        feed(s.title);
+        feed(s.artist);
+      }
+    } catch (e) {
+      AppLog.warn('search', '搜索建议查询失败: $e');
+    }
+
+    if (!mounted || _ctrl.text.trim() != q) return;
+    _pageSetState(() {
+      _suggestQuery = q;
+      _keywords = [...starts, ...contains].take(10).toList();
+    });
+  }
+
+  void _submitSearch(String raw) {
+    final q = raw.trim();
+    if (q.isEmpty) return;
+    FocusScope.of(context).unfocus();
+    if (_ctrl.text != q) _ctrl.text = q;
+    ref.read(searchHistoryProvider.notifier).add(q);
+    final sourceId = ref.read(searchSessionProvider).sourceId;
+    ref.read(searchSessionProvider.notifier).startSearch(q, sourceId);
+    final matches = GoRouter.of(
+      context,
+    ).routerDelegate.currentConfiguration.matches;
+    final below = matches.length >= 2 ? matches[matches.length - 2] : null;
+    if (below is RouteMatch && below.matchedLocation == '/search/result') {
+      context.pop();
+      return;
+    }
+    context.pushReplacement('/search/result');
+  }
+
+  void _clearInput() {
+    if (_ctrl.text.isNotEmpty) _ctrl.clear();
+    _pageSetState(() {});
+  }
+}
+
+// ==================== 在线搜索会话 ====================
+
+class SearchSession {
+  final String query;
+  final String sourceId;
+  const SearchSession({this.query = '', this.sourceId = ''});
+}
+
+final searchSessionProvider =
+    NotifierProvider<SearchSessionNotifier, SearchSession>(
+      SearchSessionNotifier.new,
+    );
+
+class SearchSessionNotifier extends Notifier<SearchSession> {
+  @override
+  SearchSession build() => const SearchSession();
+
+  void startSearch(String query, String sourceId) =>
+      state = SearchSession(query: query, sourceId: sourceId);
+
+  void setSource(String id) =>
+      state = SearchSession(query: state.query, sourceId: id);
+}
+
+// ==================== 横屏搜索容器 ====================
+
+final landscapeSearchOpenProvider = StateProvider<bool>((ref) => false);
+
+final landscapeSearchResultsProvider = StateProvider<bool>((ref) => false);
+
+final landscapeSearchCtrlProvider = Provider<TextEditingController>((ref) {
+  final ctrl = TextEditingController();
+  ref.onDispose(ctrl.dispose);
+  return ctrl;
+});
+
+final landscapeSearchFocusProvider = Provider<FocusNode>((ref) {
+  final node = FocusNode();
+  ref.onDispose(node.dispose);
+  return node;
+});
+
+void closeLandscapeSearch(WidgetRef ref) {
+  ref.read(landscapeSearchOpenProvider.notifier).state = false;
+  ref.read(landscapeSearchResultsProvider.notifier).state = false;
+}
+
+void submitLandscapeSearch(WidgetRef ref, String raw) {
+  final q = raw.trim();
+  if (q.isEmpty) return;
+  FocusManager.instance.primaryFocus?.unfocus();
+  ref.read(landscapeSearchCtrlProvider).text = q;
+  ref.read(searchHistoryProvider.notifier).add(q);
+  final sourceId = ref.read(searchSessionProvider).sourceId;
+  ref.read(searchSessionProvider.notifier).startSearch(q, sourceId);
+  ref.read(landscapeSearchResultsProvider.notifier).state = true;
 }

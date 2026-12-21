@@ -1,8 +1,10 @@
+import '../core/json_safe.dart';
 import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/application_logger.dart';
+import '../core/text_norm.dart';
 import '../plugin/plugin_backup_import.dart';
 import '../plugin/plugin_provider.dart';
 import '../plugin/plugin_search.dart';
@@ -189,14 +191,7 @@ class PlaylistManager extends StateNotifier<ImportedPlaylistState> {
           : '${song.title} ${song.artist}';
       final all = await service.searchAll(keyword, limit: 10);
       // Core 优先（music/match_norm::simple_norm，7202283）；桥异常回退 Dart 原实现
-      String norm(String s) {
-        try {
-          return rust.simpleNorm(text: s);
-        } catch (e) {
-          AppLog.debug('app', 'playlist_provider 忽略异常: $e');
-        }
-        return s.trim().toLowerCase();
-      }
+      String norm(String s) => simpleMatchNorm(s);
 
       final title = norm(song.title);
       for (final (source, items) in all) {
@@ -206,7 +201,7 @@ class PlaylistManager extends StateNotifier<ImportedPlaylistState> {
           Map<String, dynamic> info = {};
           try {
             final decoded = jsonDecode(qi.onlineSongJson ?? '{}');
-            if (decoded is Map) info = decoded.cast<String, dynamic>();
+            info = jsonMap(decoded) ?? const <String, dynamic>{};
           } catch (e) {
             AppLog.debug('app', 'playlist_provider 忽略异常: $e');
           }
@@ -220,12 +215,10 @@ class PlaylistManager extends StateNotifier<ImportedPlaylistState> {
             coverThumbPath: song.coverThumbPath,
             lyricsRaw: song.lyricsRaw,
             localPath: null,
-            pluginId: (info['pluginId'] as String?) ?? source.id,
-            source: (info['source'] as String?) ?? qi.source,
-            format: info['format'] as String?,
-            musicInfo: musicInfo is Map
-                ? musicInfo.cast<String, dynamic>()
-                : null,
+            pluginId: (jsonNullableString(info['pluginId'])) ?? source.id,
+            source: (jsonNullableString(info['source'])) ?? qi.source,
+            format: jsonNullableString(info['format']),
+            musicInfo: jsonMap(musicInfo),
             addedInApp: song.addedInApp,
             addedAt: song.addedAt,
             path: qi.path,

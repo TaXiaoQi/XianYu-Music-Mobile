@@ -83,11 +83,8 @@ part 'player_provider.media_handler.dart';
 part 'player_provider.system.dart';
 part 'player_provider.playback.dart';
 part 'player_provider.lifecycle.dart';
-part 'player_provider.shuffle.dart';
 part 'player_provider.source.part2.dart';
-part 'player_provider.source.part3.dart';
 part 'player_provider.audio_chain.part2.dart';
-part 'player_provider.audio_chain.part3.dart';
 
 /// 「同时播放」期望状态：true = 不申请音频焦点，与其他应用共存。
 /// 播放器实例的会话激活行为在构造期固定（handleAudioSessionActivation），

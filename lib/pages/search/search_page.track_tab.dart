@@ -240,7 +240,7 @@ class _TrackTabState extends ConsumerState<_TrackTab>
                               cloudItem.artist,
                               cloudItem.album,
                               if (cloudMeta?.durationSecs != null)
-                                _fmtDuration(cloudMeta!.durationSecs!),
+                                formatClockDuration(cloudMeta!.durationSecs!),
                             ].where((x) => x.isNotEmpty).join(' · '),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
@@ -283,7 +283,9 @@ class _TrackTabState extends ConsumerState<_TrackTab>
                                 path: cloudItem.path,
                                 isOnline: true,
                                 durationText: cloudMeta?.durationSecs != null
-                                    ? _fmtDuration(cloudMeta!.durationSecs!)
+                                    ? formatClockDuration(
+                                        cloudMeta!.durationSecs!,
+                                      )
                                     : null,
                                 fontSize: m.subtitleSize,
                               ),
@@ -471,15 +473,6 @@ class _TrackTabState extends ConsumerState<_TrackTab>
 extension _TrackTabActions on _TrackTabState {
   List<PluginSource> _plugins() => ref.read(pluginManagerProvider).sources;
 
-  /// 秒 → m:ss（超 1 小时 h:mm:ss）。
-  String _fmtDuration(int secs) {
-    final h = secs ~/ 3600;
-    final m = (secs % 3600) ~/ 60;
-    final s = secs % 60;
-    final mm = h > 0 ? m.toString().padLeft(2, '0') : '$m';
-    return '${h > 0 ? '$h:' : ''}$mm:${s.toString().padLeft(2, '0')}';
-  }
-
   Future<void> _search(String q, String hash) async {
     final src = widget.source;
     _pageSetState(() {
@@ -512,9 +505,7 @@ extension _TrackTabActions on _TrackTabState {
           query: q,
           limit: BigInt.from(100),
         );
-        final list = (jsonDecode(json) as List)
-            .map((e) => Song.fromJson(e as Map<String, dynamic>))
-            .toList();
+        final list = jsonMapList(jsonDecode(json)).map(Song.fromJson).toList();
         out.addAll(list.map((s) => _TrackEntry(isLocal: true, localSong: s)));
         container
             .read(accountApiProvider)

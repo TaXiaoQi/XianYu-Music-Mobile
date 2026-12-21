@@ -9,6 +9,7 @@ import '../../src/cloud/cloud_registry.dart';
 import '../../src/cloud/cloud_types.dart';
 import '../../src/core/app_colors.dart';
 import '../../src/core/application_logger.dart';
+import '../../src/core/time_format.dart';
 import '../../src/download/download_provider.dart';
 import '../../src/i18n/i18n.dart';
 import '../../src/navigation/shell.dart'
@@ -192,15 +193,6 @@ class _CloudBrowserPageState extends ConsumerState<CloudBrowserPage> {
       return '${(size / 1024 / 1024).toStringAsFixed(1)} MB';
     }
     return '${(size / 1024 / 1024 / 1024).toStringAsFixed(2)} GB';
-  }
-
-  /// 秒 → m:ss（超 1 小时 h:mm:ss）。
-  String _fmtDuration(int secs) {
-    final h = secs ~/ 3600;
-    final m = (secs % 3600) ~/ 60;
-    final s = secs % 60;
-    final mm = h > 0 ? m.toString().padLeft(2, '0') : '$m';
-    return '${h > 0 ? '$h:' : ''}$mm:${s.toString().padLeft(2, '0')}';
   }
 
   CloudPlayContext? _contextFor(CloudFile f) {
@@ -456,7 +448,7 @@ class _CloudBrowserPageState extends ConsumerState<CloudBrowserPage> {
               : Text(
                   [
                     if (meta?.durationSecs != null)
-                      _fmtDuration(meta!.durationSecs!),
+                      formatClockDuration(meta!.durationSecs!),
                     if (f.size > 0) _sizeText(f.size),
                   ].join(' · '),
                   style: TextStyle(

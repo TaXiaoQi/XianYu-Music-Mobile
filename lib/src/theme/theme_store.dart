@@ -1,3 +1,4 @@
+import '../core/json_safe.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -44,7 +45,7 @@ String? _localPathOf(String ref) {
   return null;
 }
 
-Uint8List? _decodeDataUrl(String dataUrl) {
+Uint8List? decodeDataUrlBytes(String dataUrl) {
   final idx = dataUrl.indexOf(',');
   if (idx < 0) return null;
   try {
@@ -216,8 +217,8 @@ class ThemeLibraryNotifier extends StateNotifier<ThemeLibraryState> {
     } on FormatException {
       return pkg;
     }
-    if (decoded is! Map || decoded['payload'] is! Map) return pkg;
-    final payload = decoded['payload'] as Map;
+    final payload = decoded is Map ? jsonMap(decoded['payload']) : null;
+    if (payload == null) return pkg;
     final wallpapers = payload['wallpapers'];
     if (wallpapers is! Map || wallpapers.isEmpty) return pkg;
 
@@ -232,7 +233,7 @@ class ThemeLibraryNotifier extends StateNotifier<ThemeLibraryState> {
       final String localPath;
       final fileStem = MediaAssets.safeSegment('wall_$page');
       if (ref.startsWith('data:')) {
-        final bytes = _decodeDataUrl(ref);
+        final bytes = decodeDataUrlBytes(ref);
         if (bytes == null) throw const ThemeAssetException('页面壁纸数据无效');
         localPath = p.join(dir.path, '$fileStem.${_sniffImageExt(bytes)}');
         await File(localPath).writeAsBytes(bytes, flush: true);
@@ -278,8 +279,8 @@ class ThemeLibraryNotifier extends StateNotifier<ThemeLibraryState> {
     } on FormatException {
       return pkg;
     }
-    if (decoded is! Map || decoded['payload'] is! Map) return pkg;
-    final payload = decoded['payload'] as Map;
+    final payload = decoded is Map ? jsonMap(decoded['payload']) : null;
+    if (payload == null) return pkg;
     final dir = await _themeAssetDir(pkg.id);
     var changed = false;
     for (final (slot, prefix) in const [
@@ -295,7 +296,7 @@ class ThemeLibraryNotifier extends StateNotifier<ThemeLibraryState> {
         final String localPath;
         final fileStem = MediaAssets.safeSegment('${prefix}_$key');
         if (ref.startsWith('data:')) {
-          final bytes = _decodeDataUrl(ref);
+          final bytes = decodeDataUrlBytes(ref);
           if (bytes == null) {
             throw const ThemeAssetException('主题图标数据无效');
           }

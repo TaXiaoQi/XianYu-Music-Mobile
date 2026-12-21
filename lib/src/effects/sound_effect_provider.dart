@@ -7,8 +7,6 @@ import '../i18n/i18n.dart';
 import '../core/json_safe.dart';
 
 part 'sound_effect_provider.ext1.dart';
-part 'sound_effect_provider.ext2.dart';
-part 'sound_effect_provider.ext3.dart';
 
 const eqFreqLabels = [
   '31',
@@ -567,3 +565,200 @@ final soundEffectProvider =
     StateNotifierProvider<SoundEffectManager, SoundEffectState>((ref) {
       return SoundEffectManager();
     });
+
+extension SoundEffectSettingsPart2 on SoundEffectSettings {
+  Map<String, dynamic> toRustJson() => {
+    'pitchShift': pitchShift,
+    'playbackRate': playbackRate,
+    'preservesPitch': preservesPitch,
+    'reverbKind': reverbKind,
+    'reverbPreset': reverbPreset,
+    'reverbDry': SoundEffectSettings._clamp01(reverbDry),
+    'reverbWet': SoundEffectSettings._clamp01(reverbWet),
+    'spatialMode': spatialMode,
+    'spatialSpeed': spatialSpeed,
+    'spatialRadius': spatialRadius,
+    'spatialIntensity': spatialIntensity,
+    'virtualSurroundMode': virtualSurroundMode,
+    'virtualSurroundSpread': virtualSurroundSpread,
+    'vocalRemoval': vocalRemoval,
+    'vibrato': {
+      'enabled': vibratoEnabled,
+      'rate': vibratoRate,
+      'depth': vibratoDepth,
+    },
+    'tremolo': {
+      'enabled': tremoloEnabled,
+      'rate': tremoloRate,
+      'depth': tremoloDepth,
+    },
+    'bassBoost': {
+      'enabled': bassBoostEnabled,
+      'gain': bassBoostGain,
+      'dynamic': bassBoostDynamic,
+    },
+    'treble': {'enabled': trebleEnabled, 'gain': trebleGain},
+    'distortion': {
+      'enabled': distortionEnabled,
+      'amount': distortionAmount,
+      'distortionType': distortionType,
+    },
+    'delay': {
+      'enabled': delayEnabled,
+      'timeMs': delayTime,
+      'feedback': delayFeedback,
+      'mix': delayMix,
+      'delayType': delayType,
+    },
+    'flanger': {
+      'enabled': flangerEnabled,
+      'rate': flangerRate,
+      'depth': flangerDepth,
+      'feedback': flangerFeedback,
+      'mix': flangerMix,
+    },
+    'phaser': {
+      'enabled': phaserEnabled,
+      'rate': phaserRate,
+      'depth': phaserDepth,
+      'feedback': phaserFeedback,
+      'mix': phaserMix,
+    },
+    'compressor': {
+      'enabled': compressorEnabled,
+      'threshold': compressorThreshold,
+      'ratio': compressorRatio,
+      'attack': compressorAttack,
+      'release': compressorRelease,
+    },
+    'noiseGate': {'enabled': noiseGateEnabled, 'threshold': noiseGateThreshold},
+    'limiter': {'enabled': limiterEnabled, 'threshold': limiterThreshold},
+    'exciter': {
+      'enabled': exciterEnabled,
+      'amount': exciterAmount,
+      'frequency': exciterFrequency,
+    },
+    'subBass': {
+      'enabled': subBassEnabled,
+      'amount': subBassAmount,
+      'frequency': subBassFrequency,
+    },
+    'loFi': {
+      'enabled': loFiEnabled,
+      'sampleRate': loFiSampleRate,
+      'bitDepth': loFiBitDepth,
+    },
+    'stereoWiden': {'enabled': stereoWidenEnabled, 'amount': stereoWidenAmount},
+    'monoMerge': monoMerge,
+    'channelSwap': channelSwap,
+    'v4aEnabled': v4aEnabled,
+    'bypass': bypass,
+    'audioBoost': audioBoost,
+  };
+
+  bool get hasAudibleProcessing =>
+      (pitchShift - 100).abs() > 0.1 ||
+      (playbackRate - 100).abs() > 0.1 ||
+      reverbKind != 'none' ||
+      spatialMode != 'none' ||
+      vocalRemoval ||
+      vibratoEnabled ||
+      tremoloEnabled ||
+      bassBoostEnabled ||
+      trebleEnabled ||
+      distortionEnabled ||
+      delayEnabled ||
+      flangerEnabled ||
+      phaserEnabled ||
+      compressorEnabled ||
+      noiseGateEnabled ||
+      limiterEnabled ||
+      exciterEnabled ||
+      subBassEnabled ||
+      loFiEnabled ||
+      stereoWidenEnabled ||
+      monoMerge ||
+      channelSwap ||
+      v4aEnabled;
+}
+
+extension SoundEffectSettingsPart3 on SoundEffectSettings {
+  Map<String, dynamic> toJson() => {
+    'pitchShift': pitchShift,
+    'playbackRate': playbackRate,
+    'preservesPitch': preservesPitch,
+    'reverbKind': reverbKind,
+    'reverbPreset': reverbPreset,
+    'reverbDry': reverbDry,
+    'reverbWet': reverbWet,
+    'spatialMode': spatialMode,
+    'spatialSpeed': spatialSpeed,
+    'spatialRadius': spatialRadius,
+    'spatialIntensity': spatialIntensity,
+    'virtualSurroundMode': virtualSurroundMode,
+    'virtualSurroundSpread': virtualSurroundSpread,
+    'vocalRemoval': vocalRemoval,
+    'vibratoEnabled': vibratoEnabled,
+    'vibratoRate': vibratoRate,
+    'vibratoDepth': vibratoDepth,
+    'tremoloEnabled': tremoloEnabled,
+    'tremoloRate': tremoloRate,
+    'tremoloDepth': tremoloDepth,
+    'bassBoostEnabled': bassBoostEnabled,
+    'bassBoostGain': bassBoostGain,
+    'bassBoostDynamic': bassBoostDynamic,
+    'trebleEnabled': trebleEnabled,
+    'trebleGain': trebleGain,
+    'distortionEnabled': distortionEnabled,
+    'distortionAmount': distortionAmount,
+    'distortionType': distortionType,
+    'delayEnabled': delayEnabled,
+    'delayTime': delayTime,
+    'delayFeedback': delayFeedback,
+    'delayMix': delayMix,
+    'delayType': delayType,
+    'flangerEnabled': flangerEnabled,
+    'flangerRate': flangerRate,
+    'flangerDepth': flangerDepth,
+    'flangerFeedback': flangerFeedback,
+    'flangerMix': flangerMix,
+    'phaserEnabled': phaserEnabled,
+    'phaserRate': phaserRate,
+    'phaserDepth': phaserDepth,
+    'phaserFeedback': phaserFeedback,
+    'phaserMix': phaserMix,
+    'compressorEnabled': compressorEnabled,
+    'compressorThreshold': compressorThreshold,
+    'compressorRatio': compressorRatio,
+    'compressorAttack': compressorAttack,
+    'compressorRelease': compressorRelease,
+    'noiseGateEnabled': noiseGateEnabled,
+    'noiseGateThreshold': noiseGateThreshold,
+    'limiterEnabled': limiterEnabled,
+    'limiterThreshold': limiterThreshold,
+    'exciterEnabled': exciterEnabled,
+    'exciterAmount': exciterAmount,
+    'exciterFrequency': exciterFrequency,
+    'subBassEnabled': subBassEnabled,
+    'subBassAmount': subBassAmount,
+    'subBassFrequency': subBassFrequency,
+    'loFiEnabled': loFiEnabled,
+    'loFiSampleRate': loFiSampleRate,
+    'loFiBitDepth': loFiBitDepth,
+    'stereoWidenEnabled': stereoWidenEnabled,
+    'stereoWidenAmount': stereoWidenAmount,
+    'monoMerge': monoMerge,
+    'channelSwap': channelSwap,
+    'v4aEnabled': v4aEnabled,
+    'bypass': bypass,
+    'audioBoost': audioBoost,
+    'eqEnabled': eqEnabled,
+    'eqGains': eqGains,
+  };
+
+  Map<String, dynamic> toEqualizerRustJson() => {
+    'enabled': eqEnabled && eqGains.any((g) => g != 0),
+    'preamp': 0.0,
+    'gains': eqGains,
+  };
+}

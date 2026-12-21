@@ -124,8 +124,8 @@ extension _LyricsViewStatePart2 on _LyricsViewState {
       }
 
       if (jsonStr.isNotEmpty && jsonStr != 'null') {
-        final parsed = await compute(_parseLyricsJson, jsonStr);
-        final lines = await compute(_normalizeBoundaries, parsed);
+        final parsed = await compute(parseLyricLinesJson, jsonStr);
+        final lines = await compute(normalizeLyricLineBoundaries, parsed);
 
         if (lines.isNotEmpty && mounted && token == _fetchGen) {
           _cacheLyrics(item.path, lines);

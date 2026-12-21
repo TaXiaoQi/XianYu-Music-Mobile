@@ -258,3 +258,11 @@ final List<_ExtraField> _mobileExtrasCodecPart2 = <_ExtraField>[
     (s, v) => s.copyWith(watchLinkAskDate: _sOf(v)),
   ),
 ];
+
+final List<_ExtraField> _mobileExtrasCodecPart3 = <_ExtraField>[
+  _ExtraField(
+    'watchLinkCloudEnabled',
+    (s) => s.watchLinkCloudEnabled,
+    (s, v) => s.copyWith(watchLinkCloudEnabled: _bOf(v)),
+  ),
+];

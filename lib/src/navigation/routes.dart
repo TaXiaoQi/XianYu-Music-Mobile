@@ -1,4 +1,6 @@
 import 'dart:async';
+
+import '../core/json_safe.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
@@ -73,7 +75,6 @@ import '../i18n/i18n.dart';
 
 part 'routes_player_host.dart';
 part 'routes_shell.dart';
-part 'routes_cover.dart';
 part 'routes_player_cover.dart';
 part 'routes_cover.zoom.dart';
 part 'routes_cover.cover.dart';
@@ -239,7 +240,9 @@ final appRouter = GoRouter(
       path: '/tv-login-confirm',
       pageBuilder: (context, state) => _coverBackPage(context, (_) {
         final extra = state.extra;
-        final code = (extra is Map ? extra['code'] : null) as String? ?? '';
+        final extraMap = extra is Map ? jsonMap(extra) : null;
+        final rawCode = extraMap?['code'];
+        final code = rawCode is String ? rawCode : '';
         final info = (extra is Map ? extra['info'] : null) as TvLoginScanInfo?;
         return TvLoginConfirmPage(
           code: code,
@@ -731,4 +734,19 @@ String navTitle(BuildContext context, BottomNavItem item) {
     '/plugin' => tr('插件'),
     _ => tr('音效'),
   };
+}
+
+PageRoute<T> coverPageRoute<T>(
+  BuildContext context,
+  WidgetBuilder builder, {
+  RouteSettings? settings,
+}) {
+  return _CoverRoute<T>(
+    settings: settings ?? RouteSettings(),
+    builder: builder,
+    predictiveBack: _enablePredictiveBack(context),
+    // 播放 Navigator 上的命令式覆盖页（如音效页）经 settings.name 携带
+    // matchedLocation，喂给 RoutePageBackdrop 解析主题包每页壁纸
+    location: settings?.name,
+  );
 }

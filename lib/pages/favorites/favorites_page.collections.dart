@@ -255,7 +255,7 @@ class _FavoriteTile extends ConsumerWidget {
                 source: entry.source,
                 onlineSongJson: entry.onlineSongJson,
                 durationText: entry.durationMs > 0
-                    ? _fmtDuration(entry.durationMs)
+                    ? formatClockDurationMs(entry.durationMs)
                     : null,
                 fontSize: m.subtitleSize,
                 stale: entry.stale,
@@ -266,10 +266,4 @@ class _FavoriteTile extends ConsumerWidget {
       ),
     );
   }
-}
-
-/// 收藏行时长显示（mm:ss；durationMs 存的是毫秒）。
-String _fmtDuration(int durationMs) {
-  final total = durationMs <= 0 ? 0 : (durationMs / 1000).round();
-  return '${total ~/ 60}:${(total % 60).toString().padLeft(2, '0')}';
 }
