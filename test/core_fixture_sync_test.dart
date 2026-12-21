@@ -1,3 +1,5 @@
+// ignore_for_file: avoid_dynamic_calls
+// 兼容动态 JSON fixture 的回归测试，字段读取走动态访问。
 // Core 防漂移同步测试：移动端 Dart fallback 常量 vs Core 生成的 fixture。
 // fixture 来源：XianYu-Music-Core/tests/fixtures/quality_ladder.json 与
 // version_vectors.json（cargo test --test core_fixtures 生成）。

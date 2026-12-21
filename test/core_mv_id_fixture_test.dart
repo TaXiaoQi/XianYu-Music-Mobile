@@ -1,3 +1,5 @@
+// ignore_for_file: avoid_dynamic_calls
+// 兼容动态 JSON fixture 的回归测试，字段读取走动态访问。
 // Core 防漂移同步测试：Mobile _kMvIdKeys / _hasMvIdentityHint
 // vs Core 生成的 fixture（test/fixtures/core/mv_id_vectors.json）。
 // Core 单点：XianYu-Music-Core src/music/mv_id.rs（extract_mv_id /

@@ -26,7 +26,9 @@ void main(List<String> args) {
 
   // 1) 从 version.ts 读取 APP_VERSION
   final tsContent = versionTs.readAsStringSync();
-  final match = RegExp(r'''APP_VERSION\s*=\s*['"]([^'"]+)['"]''').firstMatch(tsContent);
+  final match = RegExp(
+    r'''APP_VERSION\s*=\s*['"]([^'"]+)['"]''',
+  ).firstMatch(tsContent);
   if (match == null) {
     stderr.writeln('ERROR: 未在 version.ts 中找到 APP_VERSION');
     exit(1);
@@ -67,17 +69,24 @@ void main(List<String> args) {
   // 已安装用户被系统判降级拦截；跨数字版本推导值天然更高，不受影响。
   final pubContent = pubspec.readAsStringSync();
   var pubUpdated = false;
-  final pubMatch = RegExp(r'^version\s*:[^\n]*', multiLine: true).firstMatch(pubContent);
+  final pubMatch = RegExp(
+    r'^version\s*:[^\n]*',
+    multiLine: true,
+  ).firstMatch(pubContent);
   if (pubMatch != null) {
     final oldLine = pubMatch.group(0)!;
     final hasCr = oldLine.endsWith('\r');
     final bareOld = hasCr ? oldLine.substring(0, oldLine.length - 1) : oldLine;
     // 从版本 token（# 注释前的第一个词）里取现值 +build 码——版本行可能带
     // 行内注释，不能用「行尾 +数字」匹配，否则注释会令解析失败、单调保护失效。
-    final oldToken = RegExp(r'^version\s*:\s*([^\s#]+)').firstMatch(bareOld)?.group(1) ?? '';
-    final oldCode = int.tryParse(RegExp(r'\+(\d+)$').firstMatch(oldToken)?.group(1) ?? '');
-    final derived =
-        version.contains('+') ? null : int.tryParse(deriveVersionCode(version));
+    final oldToken =
+        RegExp(r'^version\s*:\s*([^\s#]+)').firstMatch(bareOld)?.group(1) ?? '';
+    final oldCode = int.tryParse(
+      RegExp(r'\+(\d+)$').firstMatch(oldToken)?.group(1) ?? '',
+    );
+    final derived = version.contains('+')
+        ? null
+        : int.tryParse(deriveVersionCode(version));
     var targetCode = derived;
     if (derived != null && oldCode != null && derived < oldCode) {
       targetCode = oldCode;
@@ -91,14 +100,18 @@ void main(List<String> args) {
         : 'version: $version+$targetCode';
     final newLine = newBare + (hasCr ? '\r' : '');
     pubUpdated = bareOld != newBare;
-    if (pubUpdated) pubspec.writeAsStringSync(pubContent.replaceFirst(oldLine, newLine));
+    if (pubUpdated) {
+      pubspec.writeAsStringSync(pubContent.replaceFirst(oldLine, newLine));
+    }
   } else {
     stderr.writeln('WARNING: pubspec.yaml 中未找到 version 行');
   }
 
   // 4) 输出结果
   print('Synchronized version $version (source: version.ts)');
-  print('- lib/src/auth/account_api.dart${accUpdated ? '' : ' (already up to date)'}');
+  print(
+    '- lib/src/auth/account_api.dart${accUpdated ? '' : ' (already up to date)'}',
+  );
   print('- pubspec.yaml${pubUpdated ? '' : ' (already up to date)'}');
 }
 

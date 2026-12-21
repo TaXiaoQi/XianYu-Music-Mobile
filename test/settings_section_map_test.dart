@@ -1,3 +1,5 @@
+// ignore_for_file: avoid_dynamic_calls
+// 兼容动态 JSON fixture 的回归测试，字段读取走动态访问。
 // 设置键→分节映射 fixture 锁（Core settings_sync::section_affected 单点）。
 //
 // 数据流：Core settings_sync.rs → tests/core_fixtures.rs 生成

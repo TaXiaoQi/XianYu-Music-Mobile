@@ -52,10 +52,18 @@ void main() {
   }
   final contentW = maxX - minX + 1;
   final contentH = maxY - minY + 1;
-  stdout.writeln('内容边界: ($minX,$minY) - ($maxX,$maxY), 尺寸 ${contentW}x$contentH');
+  stdout.writeln(
+    '内容边界: ($minX,$minY) - ($maxX,$maxY), 尺寸 ${contentW}x$contentH',
+  );
 
   // 2) 裁出内容区，并把白底像素转为透明
-  final content = img.copyCrop(src, x: minX, y: minY, width: contentW, height: contentH);
+  final content = img.copyCrop(
+    src,
+    x: minX,
+    y: minY,
+    width: contentW,
+    height: contentH,
+  );
   for (var y = 0; y < content.height; y++) {
     for (var x = 0; x < content.width; x++) {
       final p = content.getPixel(x, y);
@@ -66,26 +74,50 @@ void main() {
   }
 
   // 3) 生成透明方形图（内容占比约 88%，四周仅留少量边距）
-  _composeSquare(content, marginRatio: 0.06, output: 'assets/icon/app_icon.png', background: null);
+  _composeSquare(
+    content,
+    marginRatio: 0.06,
+    output: 'assets/icon/app_icon.png',
+    background: null,
+  );
 
   // 4) 白底方形图（同布局，填白背景）
-  _composeSquare(content, marginRatio: 0.06, output: 'assets/icon/app_icon_bg.png',
-      background: img.ColorRgba8(255, 255, 255, 255));
+  _composeSquare(
+    content,
+    marginRatio: 0.06,
+    output: 'assets/icon/app_icon_bg.png',
+    background: img.ColorRgba8(255, 255, 255, 255),
+  );
 
   // 5) 自适应图标前景层：留边距约 18%，配合 xml 的 16% inset 仍在安全区内，
   //    同时让 logo 明显放大（避免叠加后过小）
-  _composeSquare(content, marginRatio: 0.18, output: 'assets/icon/app_icon_foreground.png', background: null);
+  _composeSquare(
+    content,
+    marginRatio: 0.18,
+    output: 'assets/icon/app_icon_foreground.png',
+    background: null,
+  );
 
-  stdout.writeln('完成：已生成 app_icon.png / app_icon_bg.png / app_icon_foreground.png');
+  stdout.writeln(
+    '完成：已生成 app_icon.png / app_icon_bg.png / app_icon_foreground.png',
+  );
 }
 
-void _composeSquare(img.Image content,
-    {required double marginRatio, required String output, img.Color? background}) {
+void _composeSquare(
+  img.Image content, {
+  required double marginRatio,
+  required String output,
+  img.Color? background,
+}) {
   final longSide = math.max(content.width, content.height);
   // 画布边长 = 内容长边 / (1 - 2*margin)
   final canvasSize = (longSide / (1 - 2 * marginRatio)).round();
 
-  final canvas = img.Image(width: canvasSize, height: canvasSize, numChannels: 4);
+  final canvas = img.Image(
+    width: canvasSize,
+    height: canvasSize,
+    numChannels: 4,
+  );
   if (background != null) {
     img.fill(canvas, color: background);
   } else {
