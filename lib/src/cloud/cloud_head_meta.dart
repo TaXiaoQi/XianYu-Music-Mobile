@@ -89,7 +89,12 @@ class CloudHeadMetaNotifier extends Notifier<Map<String, CloudHeadMetaEntry>> {
   @override
   Map<String, CloudHeadMetaEntry> build() {
     // 懒触发装载；失败静默（探测照常走网络）
-    unawaited(_ensureIndexLoaded());
+    unawaited(
+      guardFuture(
+        _ensureIndexLoaded(),
+        tag: 'lib/src/cloud/cloud_head_meta.dart:92',
+      ),
+    );
     return const {};
   }
 

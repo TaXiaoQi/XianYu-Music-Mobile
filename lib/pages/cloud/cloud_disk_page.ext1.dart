@@ -34,7 +34,12 @@ extension _CloudDiskPageStatePart1 on _CloudDiskPageState {
       _sort = type;
       _sortAsc = asc;
     });
-    unawaited(PageSortPrefs.save('cloud-disk', type.index, asc));
+    unawaited(
+      guardFuture(
+        PageSortPrefs.save('cloud-disk', type.index, asc),
+        tag: 'lib/pages/cloud/cloud_disk_page.ext1.dart:37',
+      ),
+    );
   }
 
   /// 进入/退出批量模式（操作行右按钮）
@@ -89,7 +94,12 @@ extension _CloudDiskPageStatePart1 on _CloudDiskPageState {
       }
     });
     if (_selectedId.isNotEmpty) {
-      unawaited(ref.read(cloudDiskCacheProvider.notifier).load(_selectedId));
+      unawaited(
+        guardFuture(
+          ref.read(cloudDiskCacheProvider.notifier).load(_selectedId),
+          tag: 'lib/pages/cloud/cloud_disk_page.ext1.dart:92',
+        ),
+      );
     }
   }
 
@@ -99,7 +109,12 @@ extension _CloudDiskPageStatePart1 on _CloudDiskPageState {
     if (id == _selectedId) return;
     _exitBatchIfNeeded();
     _setState(() => _selectedId = id);
-    unawaited(ref.read(cloudDiskCacheProvider.notifier).load(id));
+    unawaited(
+      guardFuture(
+        ref.read(cloudDiskCacheProvider.notifier).load(id),
+        tag: 'lib/pages/cloud/cloud_disk_page.ext1.dart:102',
+      ),
+    );
     _ensureVisible(id);
   }
 
@@ -109,7 +124,12 @@ extension _CloudDiskPageStatePart1 on _CloudDiskPageState {
     if (id != _selectedId) {
       _exitBatchIfNeeded();
       _setState(() => _selectedId = id);
-      unawaited(ref.read(cloudDiskCacheProvider.notifier).load(id));
+      unawaited(
+        guardFuture(
+          ref.read(cloudDiskCacheProvider.notifier).load(id),
+          tag: 'lib/pages/cloud/cloud_disk_page.ext1.dart:112',
+        ),
+      );
       final ctrl = _pageCtrl;
       if (ctrl != null && ctrl.hasClients) {
         ctrl.animateToPage(

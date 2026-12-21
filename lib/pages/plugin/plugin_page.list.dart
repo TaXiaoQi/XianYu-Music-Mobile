@@ -38,10 +38,18 @@ extension _PluginPageList on _PluginPageState {
         cloudIndexes[row.cloudProviderId!] = pluginCount;
       }
     }
-    unawaited(ref.read(pluginManagerProvider.notifier).reorder(pluginIds));
+    unawaited(
+      guardFuture(
+        ref.read(pluginManagerProvider.notifier).reorder(pluginIds),
+        tag: 'lib/pages/plugin/plugin_page.list.dart:41',
+      ),
+    );
     for (final e in cloudIndexes.entries) {
       unawaited(
-        PluginPreferences.setCloudSourcePref(e.key, sortIndex: e.value),
+        guardFuture(
+          PluginPreferences.setCloudSourcePref(e.key, sortIndex: e.value),
+          tag: 'lib/pages/plugin/plugin_page.list.dart:43',
+        ),
       );
     }
     _pageSetState(() {

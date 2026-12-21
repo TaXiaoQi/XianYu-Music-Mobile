@@ -62,7 +62,12 @@ class _RecentPageState extends ConsumerState<RecentPage> with HidesShellChrome {
   void initState() {
     super.initState();
     // 恢复上次排序档/方向（退出页面不再回落默认）
-    unawaited(_loadSortPrefs());
+    unawaited(
+      guardFuture(
+        _loadSortPrefs(),
+        tag: 'lib/pages/recent/recent_page.dart:65',
+      ),
+    );
   }
 
   Future<void> _loadSortPrefs() async {
@@ -188,7 +193,12 @@ class _RecentPageState extends ConsumerState<RecentPage> with HidesShellChrome {
   void _applySort(_RecentSort type, bool asc) {
     _sort = type;
     _sortAsc = asc;
-    unawaited(PageSortPrefs.save('recent', type.index, asc));
+    unawaited(
+      guardFuture(
+        PageSortPrefs.save('recent', type.index, asc),
+        tag: 'lib/pages/recent/recent_page.dart:191',
+      ),
+    );
     _onCriteriaChanged();
   }
 

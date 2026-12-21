@@ -71,7 +71,12 @@ extension _LibraryPageStatePart1 on _LibraryPageState {
   void _applySort(_SongSort type, bool asc) {
     _sort = type;
     _sortAsc = asc;
-    unawaited(PageSortPrefs.save('library', type.index, asc));
+    unawaited(
+      guardFuture(
+        PageSortPrefs.save('library', type.index, asc),
+        tag: 'lib/pages/library/library_page.ext1.dart:74',
+      ),
+    );
     _onCriteriaChanged();
   }
 

@@ -324,7 +324,12 @@ extension _OnlineDetailPageStatePart1 on _OnlineDetailPageState {
 
     final n = pending.length < 3 ? pending.length : 3;
     for (var i = 0; i < n; i++) {
-      unawaited(worker());
+      unawaited(
+        guardFuture(
+          worker(),
+          tag: 'lib/pages/home/online_detail_page.ext1.dart:327',
+        ),
+      );
     }
   }
 

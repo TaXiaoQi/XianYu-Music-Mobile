@@ -40,7 +40,12 @@ extension _WallpaperPreviewPageStatePart1 on _WallpaperPreviewPageState {
       _previewVideoReady = true;
     });
     await controller.setVolume(0);
-    unawaited(controller.play());
+    unawaited(
+      guardFuture(
+        controller.play(),
+        tag: 'lib/pages/wallpaper/wallpaper_center_page.gallery.ext1.dart:43',
+      ),
+    );
   }
 
   Future<void> _disposePreviewVideo() async {
@@ -222,7 +227,9 @@ extension _WallpaperPreviewPageStatePart1 on _WallpaperPreviewPageState {
         FileStat? stat;
         try {
           stat = await f.stat();
-        } catch (_) {}
+        } catch (e) {
+          AppLog.debug('wallpaper', '读取壁纸文件信息失败: $e');
+        }
         entries.add((
           file: f,
           modified: stat?.modified ?? DateTime.fromMillisecondsSinceEpoch(0),

@@ -95,7 +95,12 @@ class _PeriodBoardState extends ConsumerState<_PeriodBoard> {
       // 榜单数据源是服务端已确认的听歌流水；个人中心会叠加本地 pending，
       // 这里不先 flush 的话，「我的」时长与个人中心存在未上报差值
       // （反馈实例：2h18m vs 2h53m）。与个人中心同口径：开页先推一把
-      unawaited(ref.read(listenStatsSyncProvider.notifier).flush());
+      unawaited(
+        guardFuture(
+          ref.read(listenStatsSyncProvider.notifier).flush(),
+          tag: 'lib/pages/leaderboard/leaderboard_page.period.dart:98',
+        ),
+      );
       final data = await ref
           .read(accountApiProvider)
           .fetchLeaderboard(limit: 15, period: widget.period);

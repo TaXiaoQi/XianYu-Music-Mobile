@@ -117,6 +117,13 @@ void main() {
             'category': 'restore',
             'message': 'persisted',
           },
+          {
+            'id': 'legacy-secret',
+            'timestamp': now,
+            'level': 'warn',
+            'category': 'cloud',
+            'message': 'GET https://cdn.test/x?token=oldsecret failed',
+          },
           {'id': '2', 'timestamp': 'bad', 'level': 'error'},
           'not-a-map',
         ]),
@@ -128,9 +135,11 @@ void main() {
         await Future<void>.delayed(const Duration(milliseconds: 10));
       }
       final logs = container.read(applicationLogsProvider);
-      expect(logs.length, 1);
-      expect(logs.single.message, 'persisted');
-      expect(logs.single.level, LogLevel.error);
+      expect(logs.length, 2);
+      expect(logs.first.message, 'persisted');
+      expect(logs.first.level, LogLevel.error);
+      expect(logs.last.message, isNot(contains('oldsecret')));
+      expect(logs.last.message, contains('https://cdn.test/x?<redacted>'));
       await manager.flushPersistForTest();
     });
 
@@ -220,6 +229,20 @@ void main() {
         }),
         isNull,
       );
+    });
+
+    test('日志写入前脱敏敏感 URL', () async {
+      final manager = container.read(applicationLogsProvider.notifier);
+      manager.clear();
+      AppLog.warn(
+        'cloud',
+        'GET https://user:pw@host.test/a.flac?token=secret&sign=abc failed',
+      );
+      final live = container.read(applicationLogsProvider).last.message;
+      expect(live, isNot(contains('secret')));
+      expect(live, isNot(contains('user:pw')));
+      expect(live, contains('https://host.test/a.flac?<redacted>'));
+      await manager.flushPersistForTest();
     });
   });
 }

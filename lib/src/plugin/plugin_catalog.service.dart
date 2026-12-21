@@ -437,7 +437,7 @@ extension PluginCatalogServiceMethods on PluginCatalogService {
           // （如网易云插件用模块级缓存 + sheetItem._trackIds 续页）。原样合并回
           // item（与调用方共享同一引用），下一页调用时插件可直接拿到全量 ID，
           // 不依赖其模块缓存在沙箱里存活。
-          final resultSheet = raw['sheetItem'];
+          final resultSheet = jsonMap(raw)?['sheetItem'];
           if (resultSheet is Map) {
             try {
               item.addAll(Map<String, dynamic>.from(resultSheet));

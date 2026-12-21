@@ -9,6 +9,7 @@ import '../player/player_provider.dart';
 import 'lyric_model.dart';
 import 'lyrics_repository.dart';
 import '../i18n/i18n.dart';
+import '../core/async_guard.dart';
 
 class StatusBarLyricsController {
   StatusBarLyricsController(this._container);
@@ -162,14 +163,24 @@ class StatusBarLyricsController {
       // 原生通知构建时以「正文=歌词 / 副标题=歌手」排版渲染
       final handler = _container.read(playerRuntimeProvider).audioHandler;
       if (handler != null) {
-        unawaited(handler.setNotifLyric(line, songPath: item.path));
+        unawaited(
+          guardFuture(
+            handler.setNotifLyric(line, songPath: item.path),
+            tag: 'lib/src/lyrics/status_bar_lyrics.dart:165',
+          ),
+        );
       }
     }
     // 蓝牙歌词：写入媒体会话元数据标题，车机经蓝牙 AVRCP 读取显示
     if (s?.bluetoothLyricsEnabled == true) {
       final handler = _container.read(playerRuntimeProvider).audioHandler;
       if (handler != null) {
-        unawaited(handler.setBluetoothLyric(line, songPath: item.path));
+        unawaited(
+          guardFuture(
+            handler.setBluetoothLyric(line, songPath: item.path),
+            tag: 'lib/src/lyrics/status_bar_lyrics.dart:172',
+          ),
+        );
       }
     }
   }
@@ -179,7 +190,12 @@ class StatusBarLyricsController {
     if (item != null) {
       final handler = _container.read(playerRuntimeProvider).audioHandler;
       if (handler != null) {
-        unawaited(handler.setBluetoothLyric(null, songPath: item.path));
+        unawaited(
+          guardFuture(
+            handler.setBluetoothLyric(null, songPath: item.path),
+            tag: 'lib/src/lyrics/status_bar_lyrics.dart:182',
+          ),
+        );
       }
     }
   }
@@ -189,7 +205,12 @@ class StatusBarLyricsController {
     if (item != null) {
       final handler = _container.read(playerRuntimeProvider).audioHandler;
       if (handler != null) {
-        unawaited(handler.setNotifLyric(null, songPath: item.path));
+        unawaited(
+          guardFuture(
+            handler.setNotifLyric(null, songPath: item.path),
+            tag: 'lib/src/lyrics/status_bar_lyrics.dart:192',
+          ),
+        );
       }
     }
   }

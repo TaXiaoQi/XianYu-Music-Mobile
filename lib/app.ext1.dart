@@ -41,7 +41,7 @@ extension _XianYuAppStatePart1 on _XianYuAppState {
         _appLockAuthFailed = false;
       });
     }
-    unawaited(_authenticateAppLock());
+    unawaited(guardFuture(_authenticateAppLock(), tag: 'lib/app.ext1.dart:44'));
   }
 
   Future<void> _authenticateAppLock() async {
@@ -81,7 +81,9 @@ extension _XianYuAppStatePart1 on _XianYuAppState {
     final agreed = await ensurePrivacyConsent(navContext);
     if (!agreed || !mounted) return;
     ref.read(accountApiProvider).reportAppOpen();
-    unawaited(runStartupVersionChecks(ref));
+    unawaited(
+      guardFuture(runStartupVersionChecks(ref), tag: 'lib/app.ext1.dart:84'),
+    );
   }
 
   ColorScheme _schemeWithExactAccent({

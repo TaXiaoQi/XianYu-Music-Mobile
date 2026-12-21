@@ -178,7 +178,12 @@ class MiniBarPositionStore {
     } else {
       _portrait = pos;
     }
-    unawaited(_write(landscape ? _kLandscape : _kPortrait, pos));
+    unawaited(
+      guardFuture(
+        _write(landscape ? _kLandscape : _kPortrait, pos),
+        tag: 'lib/src/widgets/mini_player_bar.dart:181',
+      ),
+    );
   }
 
   static Future<void> _write(String key, Offset? pos) async {
@@ -298,15 +303,18 @@ class _MiniPlayerBarState extends ConsumerState<MiniPlayerBar>
     if (_lastLandscape == null) {
       // 首次进入：异步水合磁盘记忆位并恢复；锁定时由 build 走锁定位置路径
       unawaited(
-        MiniBarPositionStore.hydrate().then((_) {
-          if (!mounted) return;
-          setState(() {
-            final p = MiniBarPositionStore.get(_isLandscape);
-            if (p != null && !_posLocked) {
-              _pos = _clampToPageGeometry(p);
-            }
-          });
-        }),
+        guardFuture(
+          MiniBarPositionStore.hydrate().then((_) {
+            if (!mounted) return;
+            setState(() {
+              final p = MiniBarPositionStore.get(_isLandscape);
+              if (p != null && !_posLocked) {
+                _pos = _clampToPageGeometry(p);
+              }
+            });
+          }),
+          tag: 'lib/src/widgets/mini_player_bar.dart:300',
+        ),
       );
     } else if (_lastLandscape != landscape) {
       // 方向切换：横竖屏位置独立，恢复另一方向各自的记忆位置
@@ -590,25 +598,28 @@ class _MiniPlayerBarState extends ConsumerState<MiniPlayerBar>
           if (ro is RenderBox && ro.hasSize) {
             final from = ro.localToGlobal(Offset.zero) & ro.size;
             unawaited(
-              ref
-                  .read(flyingCoverProvider)
-                  .launch(
-                    fromRect: from,
-                    songPath: current.path,
-                    networkUrl: current.coverUrl,
-                    // 网盘条目无 URL 封面：预探/兜底命中的内嵌封面
-                    // 本地路径作为飞行源，否则飞行副本只能用占位块
-                    thumbPath: current.coverPath,
-                    radius: coverSize / 2,
-                    // 飞入播放页期间隐藏目的地真封面，落地才露出
-                    hideTarget: true,
-                    targetProvider: () =>
-                        ref
-                            .read(flyingCoverProvider)
-                            .outboundTargetProvider
-                            ?.call() ??
-                        from,
-                  ),
+              guardFuture(
+                ref
+                    .read(flyingCoverProvider)
+                    .launch(
+                      fromRect: from,
+                      songPath: current.path,
+                      networkUrl: current.coverUrl,
+                      // 网盘条目无 URL 封面：预探/兜底命中的内嵌封面
+                      // 本地路径作为飞行源，否则飞行副本只能用占位块
+                      thumbPath: current.coverPath,
+                      radius: coverSize / 2,
+                      // 飞入播放页期间隐藏目的地真封面，落地才露出
+                      hideTarget: true,
+                      targetProvider: () =>
+                          ref
+                              .read(flyingCoverProvider)
+                              .outboundTargetProvider
+                              ?.call() ??
+                          from,
+                    ),
+                tag: 'lib/src/widgets/mini_player_bar.dart:592',
+              ),
             );
           }
           openPlayer();

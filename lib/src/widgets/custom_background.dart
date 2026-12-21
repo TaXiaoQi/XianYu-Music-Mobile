@@ -1,13 +1,11 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
-
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:video_player/video_player.dart';
-
 import '../core/app_colors.dart';
 import '../core/settings.dart';
 import '../theme/page_wallpaper.dart';
@@ -21,7 +19,6 @@ final videoWallpaperColorProvider = StateProvider<Color?>((ref) => null);
 
 class WallpaperMediaAspect {
   WallpaperMediaAspect._();
-
   static final Map<String, Size> _cache = <String, Size>{};
   static final Set<String> _failed = <String>{};
 
@@ -64,7 +61,12 @@ class WallpaperMediaAspect {
     final pending = _pending.putIfAbsent(path, () => <VoidCallback>{});
     pending.add(onChanged);
     if (pending.length > 1) return;
-    unawaited(_startProbe(path));
+    unawaited(
+      guardFuture(
+        _startProbe(path),
+        tag: 'lib/src/widgets/custom_background.dart:67',
+      ),
+    );
   }
 
   static Future<void> _startProbe(String path) async {
@@ -234,9 +236,19 @@ class _CustomBackgroundLayerState extends ConsumerState<CustomBackgroundLayer>
     final tickerOn = _tickerMode?.value.enabled ?? true;
     final shouldPlay = _videoShouldAutoPlay && tickerOn && _lifecycleResumed;
     if (shouldPlay) {
-      unawaited(v.play());
+      unawaited(
+        guardFuture(
+          v.play(),
+          tag: 'lib/src/widgets/custom_background.dart:237',
+        ),
+      );
     } else {
-      unawaited(v.pause());
+      unawaited(
+        guardFuture(
+          v.pause(),
+          tag: 'lib/src/widgets/custom_background.dart:239',
+        ),
+      );
     }
   }
 
@@ -356,10 +368,22 @@ class _CustomBackgroundLayerState extends ConsumerState<CustomBackgroundLayer>
     _colorTimer = Timer.periodic(const Duration(seconds: 10), (_) {
       final v = _videoController;
       if (v == null || !v.value.isPlaying) return;
-      unawaited(_captureColor());
+      unawaited(
+        guardFuture(
+          _captureColor(),
+          tag: 'lib/src/widgets/custom_background.dart:359',
+        ),
+      );
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) unawaited(_captureColor());
+      if (mounted) {
+        unawaited(
+          guardFuture(
+            _captureColor(),
+            tag: 'lib/src/widgets/custom_background.dart:362',
+          ),
+        );
+      }
     });
   }
 

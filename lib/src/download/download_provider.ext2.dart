@@ -451,7 +451,9 @@ extension DownloadManagerPart2 on DownloadManager {
         try {
           final f = File(path);
           if (await f.exists()) await f.delete();
-        } catch (_) {}
+        } catch (e) {
+          AppLog.debug('download', '清理 SAF 临时文件失败: $e');
+        }
       }
     }
   }

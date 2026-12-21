@@ -169,26 +169,24 @@ code{background:#f2f2f2;border-radius:4px;padding:1px 5px;font-size:13px}
   Map<String, String>? _parseCookieJson(String raw) {
     final t = raw.trim();
     if (!t.startsWith('[') && !t.startsWith('{')) return null;
-    dynamic dec;
+    final Object? dec;
     try {
       dec = jsonDecode(t);
     } catch (_) {
       return null;
     }
-    if (dec is Map<String, dynamic> && dec['cookies'] is! List) {
+    final decMap = jsonMap(dec);
+    if (decMap != null && decMap['cookies'] is! List) {
       // 平面对象 {"BDUSS": "...", ...}
       final pairs = <String, String>{};
-      dec.forEach((k, v) {
+      decMap.forEach((k, v) {
         if (v != null) pairs[k] = v.toString();
       });
       return pairs;
     }
-    final List<dynamic> items;
-    if (dec is List) {
-      items = dec;
-    } else {
-      items = jsonList(dec['cookies']);
-    }
+    final List<dynamic> items = dec is List
+        ? dec
+        : jsonList(decMap?['cookies']);
     final pairs = <String, String>{};
     for (final e in items) {
       if (e is! Map) continue;

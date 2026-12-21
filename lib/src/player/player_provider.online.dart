@@ -94,23 +94,26 @@ extension PlayerNotifierOnline on PlayerNotifier {
       for (final i in targets) state.queue[i],
     ];
     unawaited(
-      Future(() async {
-        try {
-          final dbPath = await _ref.read(dbPathProvider.future);
-          final cacheRoot = await _ref.read(coverCacheRootProvider.future);
-          for (final item in items) {
-            await CoverImage.prewarm(
-              songPath: item.path,
-              networkUrl: item.coverUrl,
-              dbPath: dbPath,
-              cacheRoot: cacheRoot,
-              coverProxy: _ref.read(coverProxyProvider),
-            );
+      guardFuture(
+        Future(() async {
+          try {
+            final dbPath = await _ref.read(dbPathProvider.future);
+            final cacheRoot = await _ref.read(coverCacheRootProvider.future);
+            for (final item in items) {
+              await CoverImage.prewarm(
+                songPath: item.path,
+                networkUrl: item.coverUrl,
+                dbPath: dbPath,
+                cacheRoot: cacheRoot,
+                coverProxy: _ref.read(coverProxyProvider),
+              );
+            }
+          } catch (e) {
+            AppLog.debug('player', '封面预缓存失败: $e');
           }
-        } catch (e) {
-          AppLog.debug('player', '封面预缓存失败: $e');
-        }
-      }),
+        }),
+        tag: 'lib/src/player/player_provider.online.dart:96',
+      ),
     );
   }
 
@@ -145,14 +148,17 @@ extension PlayerNotifierOnline on PlayerNotifier {
     _lastPrecachedRemotePath = nextItem.path;
     final service = RemoteLibraryService(_ref);
     unawaited(
-      Future(() async {
-        try {
-          await service.precacheRemote(nextItem.path);
-          AppLog.info('play', '已预缓存下一首远程歌曲: ${nextItem.path}');
-        } catch (e) {
-          AppLog.warn('play', '预缓存下一首失败: $e');
-        }
-      }),
+      guardFuture(
+        Future(() async {
+          try {
+            await service.precacheRemote(nextItem.path);
+            AppLog.info('play', '已预缓存下一首远程歌曲: ${nextItem.path}');
+          } catch (e) {
+            AppLog.warn('play', '预缓存下一首失败: $e');
+          }
+        }),
+        tag: 'lib/src/player/player_provider.online.dart:147',
+      ),
     );
   }
 
@@ -356,27 +362,45 @@ extension PlayerNotifierOnline on PlayerNotifier {
             'buffered=${_player.bufferedPosition.inMilliseconds}ms '
             'dur=${_player.duration?.inMilliseconds}ms url=$clean',
       );
-      unawaited(diagProbeUrl(clean, h));
+      unawaited(
+        guardFuture(
+          diagProbeUrl(clean, h),
+          tag: 'lib/src/player/player_provider.online.dart:359',
+        ),
+      );
       await dumpPlayerThreads();
       unawaited(
-        _player
-            .stop()
-            .then((_) => AppLog.info('play', '[startOnlineUrl] 超时后 stop 成功'))
-            .catchError((Object e) {
-              AppLog.debug('async', '忽略异步异常: $e');
-            })
-            .timeout(
-              const Duration(seconds: 2),
-              onTimeout: () {
-                AppLog.warn('play', '[startOnlineUrl] 超时后 stop 也挂起（控制通道被占）');
-              },
-            ),
+        guardFuture(
+          _player
+              .stop()
+              .then((_) => AppLog.info('play', '[startOnlineUrl] 超时后 stop 成功'))
+              .catchError((Object e) {
+                AppLog.debug('async', '忽略异步异常: $e');
+              })
+              .timeout(
+                const Duration(seconds: 2),
+                onTimeout: () {
+                  AppLog.warn('play', '[startOnlineUrl] 超时后 stop 也挂起（控制通道被占）');
+                },
+              ),
+          tag: 'lib/src/player/player_provider.online.dart:361',
+        ),
       );
-      unawaited(_probeAndRebuild('[startOnlineUrl] 起播超时'));
+      unawaited(
+        guardFuture(
+          _probeAndRebuild('[startOnlineUrl] 起播超时'),
+          tag: 'lib/src/player/player_provider.online.dart:375',
+        ),
+      );
       throw _StartOnlineTimeoutException(tr('音源起播超时，已跳过'));
     } on PlatformException catch (e) {
       AppLog.error('play', '[startOnlineUrl] 平台通道异常 code=${e.code}');
-      unawaited(_probeAndRebuild('平台通道异常 ${e.code}'));
+      unawaited(
+        guardFuture(
+          _probeAndRebuild('平台通道异常 ${e.code}'),
+          tag: 'lib/src/player/player_provider.online.dart:379',
+        ),
+      );
       throw StateError(tr('播放器通道异常'));
     }
     final declaredMs = item.durationMs;

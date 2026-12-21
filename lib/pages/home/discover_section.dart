@@ -19,6 +19,7 @@ import '../../src/widgets/online_cover.dart';
 import '../../src/widgets/press_scale.dart';
 import 'online_detail_page.dart';
 import '../../src/i18n/i18n.dart';
+import '../../src/core/async_guard.dart';
 
 void openDiscoverEntry(BuildContext context, WidgetRef ref, String route) {
   if (ref.read(isLandscapeProvider)) {
@@ -59,7 +60,12 @@ class StatsSummaryCard extends ConsumerWidget {
       onTap: () {
         // 先把榜单数据拉起来：页面打开即命中缓存，转场那几百毫秒里
         // 就不会只剩一屏空骨架（"点进去先闪一下"的成因）
-        unawaited(prefetchLeaderboard(ref));
+        unawaited(
+          guardFuture(
+            prefetchLeaderboard(ref),
+            tag: 'lib/pages/home/discover_section.dart:62',
+          ),
+        );
         openDiscoverEntry(context, ref, '/leaderboard');
       },
       child: Row(

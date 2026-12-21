@@ -102,7 +102,9 @@ extension DownloadManagerPart1 on DownloadManager {
         try {
           final tmp = File(tmpPath);
           if (await tmp.exists()) await tmp.delete();
-        } catch (_) {}
+        } catch (e) {
+          AppLog.debug('download', '清理 MV 临时文件失败: $e');
+        }
       }
     }
     final destPath = await resolveDownloadPath(

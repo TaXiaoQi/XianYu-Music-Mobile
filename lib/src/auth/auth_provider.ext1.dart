@@ -99,7 +99,12 @@ extension AuthNotifierPart1 on AuthNotifier {
       // （头像/昵称在他端修改或审核刚通过），不刷新的话「我的」页
       // 头像要进过账号二级页（getProfile）才会更新
       if (_token != null && _token!.isNotEmpty) {
-        unawaited(getProfile());
+        unawaited(
+          guardFuture(
+            getProfile(),
+            tag: 'lib/src/auth/auth_provider.ext1.dart:102',
+          ),
+        );
       }
     }
   }

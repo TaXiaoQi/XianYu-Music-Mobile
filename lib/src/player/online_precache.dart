@@ -79,7 +79,12 @@ class OnlinePrecache {
       if (upcoming.isEmpty) return;
 
       final gen = ++_generation;
-      unawaited(_run(gen, ref, notifier, upcoming, preferred, fallback));
+      unawaited(
+        guardFuture(
+          _run(gen, ref, notifier, upcoming, preferred, fallback),
+          tag: 'lib/src/player/online_precache.dart:82',
+        ),
+      );
     } catch (e) {
       AppLog.debug('player', '在线预缓存调度失败: $e');
     }
@@ -161,7 +166,12 @@ class OnlinePrecache {
 
     final cover = item.coverUrl;
     if (cover != null && cover.isNotEmpty && !cover.startsWith('file:')) {
-      unawaited(ref.read(coverProxyProvider).fetch(cover));
+      unawaited(
+        guardFuture(
+          ref.read(coverProxyProvider).fetch(cover),
+          tag: 'lib/src/player/online_precache.dart:164',
+        ),
+      );
     }
 
     final headers = await withBilibiliStreamCookie(

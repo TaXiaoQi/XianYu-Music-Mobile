@@ -288,7 +288,12 @@ class _WallpaperPreviewPageState extends ConsumerState<_WallpaperPreviewPage> {
   @override
   void initState() {
     super.initState();
-    unawaited(_resolveInitialLocalPath());
+    unawaited(
+      guardFuture(
+        _resolveInitialLocalPath(),
+        tag: 'lib/pages/wallpaper/wallpaper_center_page.gallery.dart:291',
+      ),
+    );
   }
 
   @override

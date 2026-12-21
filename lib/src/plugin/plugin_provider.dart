@@ -78,9 +78,12 @@ Future<String> _readResponseTextLimited(
     finished = true;
     cleanup();
     unawaited(
-      sub.cancel().catchError((Object e) {
-        AppLog.debug('async', '忽略异步异常: $e');
-      }),
+      guardFuture(
+        sub.cancel().catchError((Object e) {
+          AppLog.debug('async', '忽略异步异常: $e');
+        }),
+        tag: 'lib/src/plugin/plugin_provider.dart:80',
+      ),
     );
     if (!completer.isCompleted) completer.completeError(error);
   }
@@ -219,7 +222,12 @@ final pluginEngineProvider = FutureProvider<PluginEngine>((ref) async {
       return null;
     }
   };
-  unawaited(engine.ensureFormatRules());
+  unawaited(
+    guardFuture(
+      engine.ensureFormatRules(),
+      tag: 'lib/src/plugin/plugin_provider.dart:222',
+    ),
+  );
   try {
     await frbPluginEngineInit(dataDir);
   } catch (e) {

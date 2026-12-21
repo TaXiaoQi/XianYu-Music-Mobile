@@ -180,9 +180,12 @@ class _CloudFolderPickerPageState extends ConsumerState<CloudFolderPickerPage> {
       });
       if (heal.isNotEmpty) {
         unawaited(
-          ref
-              .read(cloudFolderNameCacheProvider)
-              .remember(_provider.id, _accountId, heal),
+          guardFuture(
+            ref
+                .read(cloudFolderNameCacheProvider)
+                .remember(_provider.id, _accountId, heal),
+            tag: 'lib/pages/cloud/cloud_folder_picker_page.dart:182',
+          ),
         );
       }
     } catch (e) {
@@ -213,9 +216,12 @@ class _CloudFolderPickerPageState extends ConsumerState<CloudFolderPickerPage> {
     if (entries.isEmpty) return;
     _names = {..._names, ...entries};
     unawaited(
-      ref
-          .read(cloudFolderNameCacheProvider)
-          .remember(_provider.id, _accountId, entries),
+      guardFuture(
+        ref
+            .read(cloudFolderNameCacheProvider)
+            .remember(_provider.id, _accountId, entries),
+        tag: 'lib/pages/cloud/cloud_folder_picker_page.dart:215',
+      ),
     );
   }
 

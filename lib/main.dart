@@ -49,7 +49,9 @@ Future<void> main() async {
   try {
     final support = await getApplicationSupportDirectory();
     await Directory(p.join(support.path, 'xianyu')).create(recursive: true);
-  } catch (_) {}
+  } catch (e) {
+    debugPrint('应用数据目录预热失败: $e');
+  }
   // 提前挂载凭据 store，确保目录选择 store 的同步时钟回调在任何 UI 交互前已注入。
   container.read(cloudCredentialsStoreProvider);
   final logManager = container.read(applicationLogsProvider.notifier);
@@ -82,9 +84,12 @@ Future<void> main() async {
   await ensureIconSamplerPlaceholder();
 
   unawaited(
-    LiquidGlassWidgets.initialize().catchError((Object e) {
-      AppLog.debug('async', '忽略异步异常: $e');
-    }),
+    guardFuture(
+      LiquidGlassWidgets.initialize().catchError((Object e) {
+        AppLog.debug('async', '忽略异步异常: $e');
+      }),
+      tag: 'lib/main.dart:84',
+    ),
   );
 
   runApp(
@@ -137,26 +142,29 @@ Future<void> main() async {
   });
 
   unawaited(
-    AudioService.init(
-      builder: () => XianYuAudioHandler(),
-      config: const AudioServiceConfig(
-        androidNotificationChannelId: 'cc.xymusic.mobile.channel.audio',
-        androidNotificationChannelName: '弦予音乐播放控制',
-        androidNotificationOngoing: false,
-        androidStopForegroundOnPause: false,
-        androidNotificationIcon: 'drawable/ic_notification',
-        // 不设 artDownscaleWidth/Height：锁屏/通知封面按原图解码（原生侧 -1），
-        // 512 降采样在系统音乐锁屏全屏放大后明显模糊
-        androidNotificationClickStartsActivity: true,
+    guardFuture(
+      AudioService.init(
+        builder: () => XianYuAudioHandler(),
+        config: const AudioServiceConfig(
+          androidNotificationChannelId: 'cc.xymusic.mobile.channel.audio',
+          androidNotificationChannelName: '弦予音乐播放控制',
+          androidNotificationOngoing: false,
+          androidStopForegroundOnPause: false,
+          androidNotificationIcon: 'drawable/ic_notification',
+          // 不设 artDownscaleWidth/Height：锁屏/通知封面按原图解码（原生侧 -1），
+          // 512 降采样在系统音乐锁屏全屏放大后明显模糊
+          androidNotificationClickStartsActivity: true,
+        ),
+      ).then(
+        (h) {
+          container.read(playerRuntimeProvider).setAudioHandler(h);
+          AppLog.info('startup', 'AudioService 初始化完成');
+        },
+        onError: (Object e, StackTrace st) {
+          AppLog.error('startup', 'AudioService 初始化失败: $e\n$st');
+        },
       ),
-    ).then(
-      (h) {
-        container.read(playerRuntimeProvider).setAudioHandler(h);
-        AppLog.info('startup', 'AudioService 初始化完成');
-      },
-      onError: (Object e, StackTrace st) {
-        AppLog.error('startup', 'AudioService 初始化失败: $e\n$st');
-      },
+      tag: 'lib/main.dart:139',
     ),
   );
 }
@@ -186,17 +194,20 @@ void _installErrorReporting(ProviderContainer container) {
     if (!shouldReport()) return;
     try {
       unawaited(
-        container
-            .read(accountApiProvider)
-            .reportError(
-              errorType: 'flutter',
-              errorMessage: msg,
-              errorStack: stack,
-              page: 'global',
-            )
-            .catchError((Object e) {
-              AppLog.warn('startup', 'flutter error report failed: $e');
-            }),
+        guardFuture(
+          container
+              .read(accountApiProvider)
+              .reportError(
+                errorType: 'flutter',
+                errorMessage: msg,
+                errorStack: stack,
+                page: 'global',
+              )
+              .catchError((Object e) {
+                AppLog.warn('startup', 'flutter error report failed: $e');
+              }),
+          tag: 'lib/main.dart:188',
+        ),
       );
     } catch (e) {
       AppLog.warn('startup', '错误上报失败: $e');
@@ -210,17 +221,20 @@ void _installErrorReporting(ProviderContainer container) {
     if (!shouldReport()) return true;
     try {
       unawaited(
-        container
-            .read(accountApiProvider)
-            .reportError(
-              errorType: 'platform',
-              errorMessage: error.toString(),
-              errorStack: stack.toString(),
-              page: 'global',
-            )
-            .catchError((Object e) {
-              AppLog.warn('startup', 'platform error report failed: $e');
-            }),
+        guardFuture(
+          container
+              .read(accountApiProvider)
+              .reportError(
+                errorType: 'platform',
+                errorMessage: error.toString(),
+                errorStack: stack.toString(),
+                page: 'global',
+              )
+              .catchError((Object e) {
+                AppLog.warn('startup', 'platform error report failed: $e');
+              }),
+          tag: 'lib/main.dart:212',
+        ),
       );
     } catch (e) {
       AppLog.warn('startup', '错误上报失败: $e');
@@ -257,7 +271,10 @@ class _AppWarmupRunnerState extends ConsumerState<AppWarmupRunner>
       if (next.hasValue) {
         final container = ProviderScope.containerOf(context);
         unawaited(
-          container.read(dlnaCastProvider.notifier).applyRendererSetting(),
+          guardFuture(
+            container.read(dlnaCastProvider.notifier).applyRendererSetting(),
+            tag: 'lib/main.dart:259',
+          ),
         );
       }
     });
@@ -270,7 +287,9 @@ class _AppWarmupRunnerState extends ConsumerState<AppWarmupRunner>
     if (state == AppLifecycleState.inactive ||
         state == AppLifecycleState.paused ||
         state == AppLifecycleState.hidden) {
-      unawaited(flushPendingSectionMarks());
+      unawaited(
+        guardFuture(flushPendingSectionMarks(), tag: 'lib/main.dart:273'),
+      );
     }
   }
 

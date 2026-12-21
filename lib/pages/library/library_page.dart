@@ -38,6 +38,7 @@ import 'song_list_page.dart';
 import 'hidden_songs_page.dart';
 import 'trash_page.dart';
 import '../../src/i18n/i18n.dart';
+import '../../src/core/async_guard.dart';
 
 part 'library_page.tabs.dart';
 part 'library_page.ext1.dart';
@@ -108,7 +109,12 @@ class _LibraryPageState extends ConsumerState<LibraryPage>
     _mainTabCtrl = TabController(length: 2, vsync: this);
     _batch.addListener(_onBatchChanged);
     // 恢复上次排序档/方向（退出页面不再回落默认）
-    unawaited(_loadSortPrefs());
+    unawaited(
+      guardFuture(
+        _loadSortPrefs(),
+        tag: 'lib/pages/library/library_page.dart:111',
+      ),
+    );
   }
 
   @override

@@ -235,7 +235,12 @@ extension PlayerNotifierLifecycle on PlayerNotifier {
         final cur = state.current;
         if (cur == null || !cur.isOnline) return;
         if (!next.contains(cur.path) || prev.contains(cur.path)) return;
-        unawaited(_switchCurrentToLocalAfterDownload());
+        unawaited(
+          guardFuture(
+            _switchCurrentToLocalAfterDownload(),
+            tag: 'lib/src/player/player_provider.lifecycle.dart:238',
+          ),
+        );
       },
     );
     _ref.listen(volumeProvider, (_, v) {

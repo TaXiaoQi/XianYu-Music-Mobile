@@ -334,7 +334,12 @@ class _CloudTrackRow extends ConsumerWidget {
       final ctx = CloudPlayContext.tryParse(item.cloudInfoJson);
       final notifier = ref.read(cloudHeadMetaProvider.notifier);
       if (ctx != null) {
-        unawaited(Future.microtask(() => notifier.scheduleCloudContext(ctx)));
+        unawaited(
+          guardFuture(
+            Future.microtask(() => notifier.scheduleCloudContext(ctx)),
+            tag: 'lib/pages/cloud/cloud_disk_page.rows.dart:337',
+          ),
+        );
       }
     }
     BuildContext? coverCtx;
@@ -452,7 +457,7 @@ class _CloudGroupRow extends StatelessWidget {
           style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600),
         ),
         subtitle: Text(
-          '$count 首',
+          tr('{n} 首', {'n': count}),
           style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
         ),
         trailing: Icon(

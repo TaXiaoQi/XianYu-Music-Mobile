@@ -82,9 +82,12 @@ class _PlayerCoverPage extends Page<void> {
           );
           predictiveCoverReturn.returning.value = true;
           unawaited(
-            flight.whenComplete(() {
-              predictiveCoverReturn.returning.value = false;
-            }),
+            guardFuture(
+              flight.whenComplete(() {
+                predictiveCoverReturn.returning.value = false;
+              }),
+              tag: 'lib/src/navigation/routes_player_cover.dart:84',
+            ),
           );
         },
         child: builder(context),

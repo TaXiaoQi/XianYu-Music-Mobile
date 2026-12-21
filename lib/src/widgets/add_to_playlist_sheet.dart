@@ -19,6 +19,7 @@ import 'sheet_dialog.dart';
 import 'app_toast.dart';
 import 'press_scale.dart';
 import '../i18n/i18n.dart';
+import '../core/async_guard.dart';
 
 ImportedSong importedSongFromQueueItem(QueueItem item) {
   Map<String, dynamic>? musicInfo;
@@ -175,15 +176,23 @@ Future<void> showAddToPlaylistSheet(
                               .toList();
                           await manager.addSongs(p.id, marked);
                           unawaited(
-                            reportDailyLikeSignals(
-                              ref.read(authProvider.notifier),
-                              ref.read(authProvider).user?.ciyuanxiId?.trim() ??
-                                  '',
-                              signalType: 'playlist',
-                              songs: [
-                                for (final s in songs)
-                                  (songName: s.title, singer: s.artist),
-                              ],
+                            guardFuture(
+                              reportDailyLikeSignals(
+                                ref.read(authProvider.notifier),
+                                ref
+                                        .read(authProvider)
+                                        .user
+                                        ?.ciyuanxiId
+                                        ?.trim() ??
+                                    '',
+                                signalType: 'playlist',
+                                songs: [
+                                  for (final s in songs)
+                                    (songName: s.title, singer: s.artist),
+                                ],
+                              ),
+                              tag:
+                                  'lib/src/widgets/add_to_playlist_sheet.dart:177',
                             ),
                           );
                           if (!context.mounted) return;

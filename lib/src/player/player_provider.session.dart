@@ -22,7 +22,12 @@ extension PlayerNotifierSession on PlayerNotifier {
     _mediaSessionSig = sig;
     final playback = state;
     final token = ++_mediaSyncToken;
-    unawaited(_syncToSystemMediaSessionNow(playback, token));
+    unawaited(
+      guardFuture(
+        _syncToSystemMediaSessionNow(playback, token),
+        tag: 'lib/src/player/player_provider.session.dart:25',
+      ),
+    );
   }
 
   Future<void> _syncToSystemMediaSessionNow(
@@ -49,7 +54,12 @@ extension PlayerNotifierSession on PlayerNotifier {
             item = cur.copyWith(coverPath: cached);
           }
         }
-        unawaited(_materializeLocalHdCover(cur));
+        unawaited(
+          guardFuture(
+            _materializeLocalHdCover(cur),
+            tag: 'lib/src/player/player_provider.session.dart:52',
+          ),
+        );
       }
     }
     if (token != _mediaSyncToken) return;
@@ -410,7 +420,12 @@ extension PlayerNotifierSession on PlayerNotifier {
         try {
           final s = await _ref.read(settingsProvider.future);
           if (s.autoPlayOnLaunch) {
-            unawaited(toggle(origin: 'autoPlayOnLaunch'));
+            unawaited(
+              guardFuture(
+                toggle(origin: 'autoPlayOnLaunch'),
+                tag: 'lib/src/player/player_provider.session.dart:413',
+              ),
+            );
           }
         } catch (e) {
           AppLog.warn('session', '自动播放触发失败: $e');

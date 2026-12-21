@@ -294,7 +294,12 @@ extension PlayerNotifierQuality on PlayerNotifier {
               .toList(),
         );
         // 队列元数据的 onlineQuality 已变，同步落盘供重启恢复。
-        unawaited(_persistSession());
+        unawaited(
+          guardFuture(
+            _persistSession(),
+            tag: 'lib/src/player/player_provider.quality.dart:297',
+          ),
+        );
       }
       return true;
     } catch (_) {
@@ -340,7 +345,10 @@ extension PlayerNotifierQuality on PlayerNotifier {
       _ref.read(audioHeadCacheProvider).registerHeaders(clean, h);
       await _ref.read(audioProxyServerProvider).ensureStarted();
       unawaited(
-        streamCacheBeginUrlDownload(url: clean, headers: jsonEncode(h)),
+        guardFuture(
+          streamCacheBeginUrlDownload(url: clean, headers: jsonEncode(h)),
+          tag: 'lib/src/player/player_provider.quality.dart:342',
+        ),
       );
     } catch (e) {
       AppLog.debug('player', '流缓存预热失败: $e');
@@ -504,7 +512,12 @@ extension PlayerNotifierQuality on PlayerNotifier {
           availableQualities: base,
           qualityMenuProbing: true,
         );
-        unawaited(_probeInBackground(probe, declared, base));
+        unawaited(
+          guardFuture(
+            _probeInBackground(probe, declared, base),
+            tag: 'lib/src/player/player_provider.quality.dart:507',
+          ),
+        );
         return base;
       }
 

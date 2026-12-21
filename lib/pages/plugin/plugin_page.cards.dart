@@ -5,10 +5,8 @@ class _SubscriptionSection extends ConsumerWidget {
     required this.subscriptions,
     required this.onReinstall,
   });
-
   final List<PluginSubscription> subscriptions;
   final Future<void> Function(String url) onReinstall;
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = Theme.of(context).colorScheme;
@@ -792,6 +790,11 @@ class _PluginCard extends ConsumerWidget {
     WidgetRef ref,
     PluginManager manager,
   ) {
-    unawaited(confirmRemovePlugin(context, ref, source));
+    unawaited(
+      guardFuture(
+        confirmRemovePlugin(context, ref, source),
+        tag: 'lib/pages/plugin/plugin_page.cards.dart:795',
+      ),
+    );
   }
 }

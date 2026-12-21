@@ -251,7 +251,12 @@ class _WallpaperUploadSheetState extends ConsumerState<_WallpaperUploadSheet> {
     c
       ..setLooping(true)
       ..setVolume(0);
-    unawaited(c.play());
+    unawaited(
+      guardFuture(
+        c.play(),
+        tag: 'lib/pages/wallpaper/wallpaper_center_page.upload.dart:254',
+      ),
+    );
   }
 
   Future<void> _pickImage() async {

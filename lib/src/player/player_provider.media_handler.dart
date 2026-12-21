@@ -18,13 +18,16 @@ class XianYuAudioHandler extends as_pkg.BaseAudioHandler
     if (_lastSyncItem?.path != item.path) return;
     mediaItem.add(_buildMediaItem(item, durationSecs, artUri));
     unawaited(
-      _materializer.materializeOnlineArt(item).then((path) {
-        if (path != null && _lastSyncItem?.path == item.path) {
-          mediaItem.add(
-            _buildMediaItem(item, _lastSyncDuration, Uri.file(path)),
-          );
-        }
-      }),
+      guardFuture(
+        _materializer.materializeOnlineArt(item).then((path) {
+          if (path != null && _lastSyncItem?.path == item.path) {
+            mediaItem.add(
+              _buildMediaItem(item, _lastSyncDuration, Uri.file(path)),
+            );
+          }
+        }),
+        tag: 'lib/src/player/player_provider.media_handler.dart:20',
+      ),
     );
   }
 

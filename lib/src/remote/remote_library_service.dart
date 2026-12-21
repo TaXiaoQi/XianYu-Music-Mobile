@@ -477,7 +477,12 @@ class RemoteAutoSyncService {
 
   void start() {
     if (_timer != null) return;
-    unawaited(_check());
+    unawaited(
+      guardFuture(
+        _check(),
+        tag: 'lib/src/remote/remote_library_service.dart:480',
+      ),
+    );
     _timer = Timer.periodic(const Duration(hours: 1), (_) => _check());
   }
 

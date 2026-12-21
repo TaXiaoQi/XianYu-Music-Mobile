@@ -146,7 +146,12 @@ class DesktopLinkNotifier extends StateNotifier<DesktopLinkState> {
     if (host.isEmpty || port <= 0) return;
     state = state.copyWith(hasSavedTarget: true);
     // 启动自动重连（静默，不打扰用户）
-    unawaited(connect(host: host, port: port, silent: true));
+    unawaited(
+      guardFuture(
+        connect(host: host, port: port, silent: true),
+        tag: 'lib/src/desktop_link/desktop_link_provider.dart:149',
+      ),
+    );
   }
 
   // ---------------- 连接 ----------------
@@ -337,7 +342,12 @@ class DesktopLinkNotifier extends StateNotifier<DesktopLinkState> {
     _backoffStep += 1;
     _reconnectTimer = Timer(delay, () {
       if (_suppressReconnect || !mounted) return;
-      unawaited(connect(host: state.host, port: state.port, silent: true));
+      unawaited(
+        guardFuture(
+          connect(host: state.host, port: state.port, silent: true),
+          tag: 'lib/src/desktop_link/desktop_link_provider.dart:340',
+        ),
+      );
     });
   }
 

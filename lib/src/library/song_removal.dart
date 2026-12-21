@@ -146,10 +146,16 @@ class SongRemovalService {
 
       case SongRemovalMode.moveToTrash:
         if (realPaths.isNotEmpty) {
-          final report = jsonDecode(
-            await removalMoveToTrash(trashRoot: trashRoot, paths: realPaths),
-          );
-          final reportMap = jsonMap(report) ?? const <String, dynamic>{};
+          final reportMap =
+              jsonMap(
+                jsonDecode(
+                  await removalMoveToTrash(
+                    trashRoot: trashRoot,
+                    paths: realPaths,
+                  ),
+                ),
+              ) ??
+              const <String, dynamic>{};
           for (final item in jsonMapList(reportMap['outcomes'])) {
             final path = jsonString(item['path']);
             if (item['ok'] == true) {
@@ -167,7 +173,7 @@ class SongRemovalService {
               failed.add(path);
             }
           }
-          note = jsonNullableString(report['note']);
+          note = jsonNullableString(reportMap['note']);
         }
         if (safPaths.isNotEmpty) {
           // SAF 文档无法搬进应用目录也无法原样搬回：只出库，文件保留
