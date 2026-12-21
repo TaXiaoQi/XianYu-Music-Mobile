@@ -18,7 +18,7 @@ extension PluginEnginePart1 on PluginEngine {
     if (version == null || version.isEmpty) return;
     formatRulesVersion = version;
     final lx = <({String pattern, String? require})>[];
-    for (final p in (data['lxPatterns'] as List? ?? const [])) {
+    for (final p in jsonList(data['lxPatterns'])) {
       if (p is Map && (p['pattern'] ?? '').toString().isNotEmpty) {
         final require = (p['require'] ?? '').toString();
         lx.add((
@@ -37,7 +37,7 @@ extension PluginEnginePart1 on PluginEngine {
       }
     }
     final songPatterns = <String>[];
-    for (final p in (data['songLevelErrorPatterns'] as List? ?? const [])) {
+    for (final p in jsonList(data['songLevelErrorPatterns'])) {
       if (p is Map && (p['pattern'] ?? '').toString().isNotEmpty) {
         songPatterns.add(p['pattern'].toString());
       }

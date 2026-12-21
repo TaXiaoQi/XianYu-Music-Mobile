@@ -273,7 +273,7 @@ class CloudWebviewCaptureSession {
     };
     if (urls.isEmpty) return false;
     try {
-      final dynamic cookieManager = WebViewCookieManager();
+      final WebViewCookieManager cookieManager = WebViewCookieManager();
       var anyOk = false;
       // 原生通道单轮即全量快照：以本轮结果整体覆盖累积缓冲。登录跳转
       // 链中服务端会清键（PANPSC 置过期删除）与轮换（STOKEN），累积
@@ -282,9 +282,9 @@ class CloudWebviewCaptureSession {
       final snapshot = <String, String>{};
       for (final url in urls) {
         try {
-          final cookies =
-              await cookieManager.getCookies(domain: Uri.parse(url))
-                  as List<WebViewCookie>;
+          final cookies = await cookieManager.getCookies(
+            domain: Uri.parse(url),
+          );
           anyOk = true;
           AppLog.debug(
             'cloud',

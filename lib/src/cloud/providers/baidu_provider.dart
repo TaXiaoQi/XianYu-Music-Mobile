@@ -8,6 +8,7 @@
 // （或完整 token JSON），供从电脑端搬运凭据。
 // 分享解析/转存走网页 API（需 Cookie 登录态），rust 侧按凭据形态双轨。
 
+import '../../core/json_safe.dart';
 import 'dart:convert';
 
 import '../../core/application_logger.dart';
@@ -186,7 +187,7 @@ code{background:#f2f2f2;border-radius:4px;padding:1px 5px;font-size:13px}
     if (dec is List) {
       items = dec;
     } else {
-      items = dec['cookies'] as List<dynamic>;
+      items = jsonList(dec['cookies']);
     }
     final pairs = <String, String>{};
     for (final e in items) {

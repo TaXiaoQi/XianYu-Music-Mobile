@@ -124,7 +124,7 @@ Future<List<OverwriteStatRow>> _playlistCompareStats(WidgetRef ref) async {
   final cloudPls = jsonMapList(data?['playlists']);
   final cloudSongs = cloudPls.fold<int>(
     0,
-    (n, pl) => n + ((pl['songs'] as List?) ?? const []).length,
+    (n, pl) => n + jsonList(pl['songs']).length,
   );
   return [
     (label: '歌单', unit: '个', cloud: cloudPls.length, local: local.length),
@@ -154,13 +154,13 @@ Future<List<OverwriteStatRow>> _pluginsCompareStats(WidgetRef ref) async {
     (
       label: '插件',
       unit: '个',
-      cloud: ((snapshot['plugins'] as List?) ?? const []).length,
+      cloud: jsonList(snapshot['plugins']).length,
       local: localPlugins,
     ),
     (
       label: '订阅',
       unit: '条',
-      cloud: ((snapshot['subscriptions'] as List?) ?? const []).length,
+      cloud: jsonList(snapshot['subscriptions']).length,
       local: localSubs,
     ),
   ];

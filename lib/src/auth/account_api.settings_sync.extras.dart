@@ -102,16 +102,18 @@ Map<String, Object?> normalizeCloudSettingsMap(Map<String, dynamic> cloud) {
     'crossfadeEnabled': boolOf(
       pick('crossfadeEnabled', 'audio.crossfadeEnabled'),
     ),
-    'crossfadeSeconds':
-        (pick('crossfadeSeconds', 'audio.crossfadeSeconds') as num?)?.toInt(),
+    'crossfadeSeconds': (jsonNullableInt(
+      pick('crossfadeSeconds', 'audio.crossfadeSeconds'),
+    )),
     'skipSilenceEnabled': boolOf(
       pick('skipSilenceEnabled', 'audio.skipSilenceEnabled'),
     ),
-    'skipSilenceThresholdDb':
-        (pick('skipSilenceThresholdDb', 'audio.skipSilenceThresholdDb') as num?)
-            ?.toDouble(),
-    'skipSilenceKeepMs':
-        (pick('skipSilenceKeepMs', 'audio.skipSilenceKeepMs') as num?)?.toInt(),
+    'skipSilenceThresholdDb': jsonNullableDouble(
+      pick('skipSilenceThresholdDb', 'audio.skipSilenceThresholdDb'),
+    ),
+    'skipSilenceKeepMs': (jsonNullableInt(
+      pick('skipSilenceKeepMs', 'audio.skipSilenceKeepMs'),
+    )),
     'sharePlaybackFailureBehavior': strOf(pick('sharePlaybackFailureBehavior')),
     'mobileExtras': cloud['mobileExtras'] is Map
         ? (jsonMap(cloud['mobileExtras']) ?? const <String, dynamic>{})
@@ -124,14 +126,14 @@ AppSettings applySyncedSettings(AppSettings local, Map<String, dynamic> cloud) {
   // mobileExtras 分节先按编解码表逐字段落地（缺失/非法字段保持本地值），
   // 再由下方 copyWith 链覆盖扁平字段。
   var base = local;
-  final extras = m['mobileExtras'] as Map<String, dynamic>?;
+  final extras = jsonMap(m['mobileExtras']);
   if (extras != null) {
     for (final f in _mobileExtrasCodec) {
       if (!extras.containsKey(f.key)) continue;
       base = f.set(base, extras[f.key]);
     }
   }
-  final themeIdx = m['themeMode'] as int?;
+  final themeIdx = jsonNullableInt(m['themeMode']);
   final maxIdx = ThemeModePreference.values.length - 1;
   return base.copyWith(
     lyricsKeepScreenOn:
@@ -139,7 +141,7 @@ AppSettings applySyncedSettings(AppSettings local, Map<String, dynamic> cloud) {
     themeMode: themeIdx == null
         ? base.themeMode
         : ThemeModePreference.values[themeIdx.clamp(0, maxIdx)],
-    accentColor: (m['accentColor'] as int?) ?? base.accentColor,
+    accentColor: jsonNullableInt(m['accentColor']) ?? base.accentColor,
     showQualityBadges:
         (jsonNullableBool(m['showQualityBadges'])) ?? base.showQualityBadges,
     enableWordEffect:
@@ -151,13 +153,15 @@ AppSettings applySyncedSettings(AppSettings local, Map<String, dynamic> cloud) {
     organizeRule: (jsonNullableString(m['organizeRule'])) ?? base.organizeRule,
     crossfadeEnabled:
         (jsonNullableBool(m['crossfadeEnabled'])) ?? base.crossfadeEnabled,
-    crossfadeSeconds: (m['crossfadeSeconds'] as int?) ?? base.crossfadeSeconds,
+    crossfadeSeconds:
+        jsonNullableInt(m['crossfadeSeconds']) ?? base.crossfadeSeconds,
     skipSilenceEnabled:
         (jsonNullableBool(m['skipSilenceEnabled'])) ?? base.skipSilenceEnabled,
     skipSilenceThresholdDb:
-        (m['skipSilenceThresholdDb'] as double?) ?? base.skipSilenceThresholdDb,
+        jsonNullableDouble(m['skipSilenceThresholdDb']) ??
+        base.skipSilenceThresholdDb,
     skipSilenceKeepMs:
-        (m['skipSilenceKeepMs'] as int?) ?? base.skipSilenceKeepMs,
+        jsonNullableInt(m['skipSilenceKeepMs']) ?? base.skipSilenceKeepMs,
     sharePlaybackFailureBehavior:
         (jsonNullableString(m['sharePlaybackFailureBehavior'])) ??
         base.sharePlaybackFailureBehavior,

@@ -5,6 +5,7 @@
 // 后才采纳，全部逻辑固定在客户端原生实现中。模块 key 与服务端约定一致；
 // 未知 key / 未知方法在解析时忽略，新增 key 需两端同步。
 
+import '../../core/json_safe.dart';
 import 'dart:convert';
 
 /// 兜底配置的模块 key（移动端接入的五条链路）
@@ -96,7 +97,7 @@ FallbackRemoteConfig? parseFallbackConfigJson(String raw) {
     return null;
   }
   if (decoded is! Map) return null;
-  final version = (decoded['version'] as num?)?.toInt() ?? 0;
+  final version = (jsonInt(decoded['version']));
   if (version < 1) return null;
   final rawModules = decoded['modules'];
   if (rawModules is! Map) return null;
@@ -105,7 +106,7 @@ FallbackRemoteConfig? parseFallbackConfigJson(String raw) {
     final key = entry.key.toString();
     final knownMethods = fallbackModuleMethods[key];
     if (knownMethods == null || entry.value is! Map) continue;
-    final m = entry.value as Map;
+    final m = jsonMap(entry.value) ?? const <String, dynamic>{};
     final disabled = <String>{};
     final rawDisabled = m['disabledMethods'];
     if (rawDisabled is List) {
@@ -117,7 +118,7 @@ FallbackRemoteConfig? parseFallbackConfigJson(String raw) {
     List<String>? sources;
     if (fallbackModuleSourceKeys.contains(key)) {
       final rawSources = m['params'] is Map
-          ? (m['params'] as Map)['sources']
+          ? (jsonMap(m['params']) ?? const <String, dynamic>{})['sources']
           : null;
       if (rawSources is List) {
         final valid = rawSources
@@ -129,7 +130,7 @@ FallbackRemoteConfig? parseFallbackConfigJson(String raw) {
       }
     }
     modules[key] = FallbackModuleConfig(
-      version: (m['version'] as num?)?.toInt() ?? 0,
+      version: (jsonInt(m['version'])),
       disabledMethods: disabled,
       sources: sources,
     );
@@ -137,6 +138,6 @@ FallbackRemoteConfig? parseFallbackConfigJson(String raw) {
   return FallbackRemoteConfig(
     version: version,
     modules: modules,
-    expiresAt: (decoded['expiresAt'] as num?)?.toInt(),
+    expiresAt: (jsonNullableInt(decoded['expiresAt'])),
   );
 }

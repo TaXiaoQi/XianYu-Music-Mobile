@@ -129,12 +129,12 @@ class RecommendSheetsPreviewNotifier
               id: (m['id'] ?? '').toString(),
               title: (m['title'] ?? '').toString(),
               artist: (m['artist'] ?? '').toString(),
-              coverUrl: (m['coverUrl'] as String?),
-              playCount: (m['playCount'] as num?)?.toInt(),
-              trackCount: (m['trackCount'] as num?)?.toInt(),
+              coverUrl: (jsonNullableString(m['coverUrl'])),
+              playCount: (jsonNullableInt(m['playCount'])),
+              trackCount: (jsonNullableInt(m['trackCount'])),
               platform: (m['platform'] ?? '').toString(),
               pluginId: (m['pluginId'] ?? '').toString(),
-              raw: (m['raw'] as Map?)?.cast<String, dynamic>() ?? const {},
+              raw: jsonMap(m['raw']) ?? const <String, dynamic>{},
             ),
           )
           .where((s) => s.title.isNotEmpty && s.pluginId.isNotEmpty)

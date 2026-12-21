@@ -12,7 +12,7 @@ extension WatchLinkControllerMessages on WatchLinkController {
   void _onMessage(LinkMessage msg, {bool fromCloud = false}) {
     switch (msg.type) {
       case LinkMsgType.hello:
-        final ver = msg.payload['ver'] as int?;
+        final ver = jsonNullableInt(msg.payload['ver']);
         if (ver != null && ver < kLinkProtocolVersion) {
           // 仅告警：旧腕端收不到推迟后的业务推送，需升级腕上端
           AppLog.warn('watch', '腕端协议版本过低（$ver），无法完成应用层鉴权');
@@ -20,7 +20,7 @@ extension WatchLinkControllerMessages on WatchLinkController {
         // 仅作废本通道会话：蓝牙 hello 不清云端中继已通过的鉴权（反之亦然）
         _resetAuth(fromCloud: fromCloud);
         if (fromCloud) {
-          _cloudWatchName = (msg.payload['name'] as String?) ?? '';
+          _cloudWatchName = jsonString(msg.payload['name']);
           _send(
             LinkMessage.hello(
               ver: kLinkProtocolVersion,
@@ -110,9 +110,9 @@ extension WatchLinkControllerMessages on WatchLinkController {
     required bool fromCloud,
   }) async {
     final auth = fromCloud ? _cloudAuth : _btAuth;
-    final nonce = msg.payload['nonce'] as String? ?? '';
+    final nonce = jsonString(msg.payload['nonce'], '');
     if (nonce.isEmpty) return;
-    final grant = msg.payload['grant'] as String?;
+    final grant = jsonNullableString(msg.payload['grant']);
     if (grant != null && grant.isNotEmpty) {
       // 密钥授予仅出现在用户手动配对路径（手表端接受配对/重选设备后）
       try {
@@ -154,7 +154,7 @@ extension WatchLinkControllerMessages on WatchLinkController {
 
   void _onAuthProof(LinkMessage msg, {required bool fromCloud}) {
     final auth = fromCloud ? _cloudAuth : _btAuth;
-    final proof = msg.payload['proof'] as String? ?? '';
+    final proof = jsonString(msg.payload['proof'], '');
     final nonce = auth.myNonce;
     final secret = _pairSecret;
     if (nonce == null || secret == null) return;
@@ -216,11 +216,11 @@ extension WatchLinkControllerMessages on WatchLinkController {
         await notifier.cyclePlayMode();
       case LinkCmdAction.seek:
         final arg = msg.payload['arg'];
-        final pos = arg is Map ? (arg['pos'] as num?)?.toDouble() : null;
+        final pos = arg is Map ? jsonNullableDouble(arg['pos']) : null;
         if (pos != null) await notifier.seek(pos);
       case LinkCmdAction.volume:
         final arg = msg.payload['arg'];
-        final v = arg is Map ? (arg['v'] as num?)?.toDouble() : null;
+        final v = arg is Map ? jsonNullableDouble(arg['v']) : null;
         if (v != null) {
           await _container
               .read(settingsProvider.notifier)
@@ -261,12 +261,12 @@ extension WatchLinkControllerMessages on WatchLinkController {
       _send(LinkMessage.backupAck(result: 'cancelled'));
       return;
     }
-    final content = msg.payload['backup'] as String? ?? '';
+    final content = jsonString(msg.payload['backup'], '');
     if (content.isEmpty) {
       _send(LinkMessage.backupAck(result: 'cancelled'));
       return;
     }
-    final name = (msg.payload['name'] as String? ?? '').trim();
+    final name = (jsonString(msg.payload['name'], '')).trim();
     _backupDialogActive = true;
     try {
       final context = appNavigatorKey.currentContext;
@@ -297,12 +297,12 @@ extension WatchLinkControllerMessages on WatchLinkController {
       _send(LinkMessage.backupAck(result: 'cancelled'), cloud: fromCloud);
       return;
     }
-    final content = msg.payload['log'] as String? ?? '';
+    final content = jsonString(msg.payload['log'], '');
     if (content.isEmpty) {
       _send(LinkMessage.backupAck(result: 'cancelled'), cloud: fromCloud);
       return;
     }
-    final name = (msg.payload['name'] as String? ?? '').trim();
+    final name = (jsonString(msg.payload['name'], '')).trim();
     _logDialogActive = true;
     try {
       final context = appNavigatorKey.currentContext;

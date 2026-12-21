@@ -49,13 +49,13 @@ class CloudPlayContext {
   static CloudPlayContext? tryParse(String? raw) {
     if (raw == null || raw.isEmpty) return null;
     try {
-      final j = jsonDecode(raw) as Map<String, dynamic>;
+      final j = jsonMap(jsonDecode(raw)) ?? const <String, dynamic>{};
       final shareJson = j['share'];
       return CloudPlayContext(
         provider: (j['provider'] ?? '').toString(),
         accountId: (j['accountId'] ?? '').toString(),
         file: CloudFile.fromJson(
-          (j['file'] as Map<String, dynamic>?) ?? const <String, dynamic>{},
+          jsonMap(j['file']) ?? const <String, dynamic>{},
         ),
         share: shareJson is Map<String, dynamic>
             ? CloudShareParse(
@@ -64,12 +64,9 @@ class CloudPlayContext {
                 shareToken: shareJson['shareToken']?.toString(),
                 passcode: shareJson['passcode']?.toString(),
                 directPlayable: shareJson['directPlayable'] == true,
-                files:
-                    (shareJson['files'] as List?)
-                        ?.whereType<Map<String, dynamic>>()
-                        .map(CloudFile.fromJson)
-                        .toList() ??
-                    const <CloudFile>[],
+                files: jsonMapList(
+                  shareJson['files'],
+                ).map(CloudFile.fromJson).toList(),
               )
             : null,
       );
@@ -93,8 +90,8 @@ class CloudPlayContext {
         provider: rest.substring(0, p1),
         accountId: rest.substring(p1 + 1, p2),
         file: CloudFile.fromJson(
-          jsonDecode(Uri.decodeComponent(rest.substring(p2 + 1)))
-              as Map<String, dynamic>,
+          jsonMap(jsonDecode(Uri.decodeComponent(rest.substring(p2 + 1)))) ??
+              const <String, dynamic>{},
         ),
       );
     } catch (_) {

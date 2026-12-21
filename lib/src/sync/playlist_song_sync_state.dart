@@ -1,3 +1,4 @@
+import '../core/json_safe.dart';
 import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
@@ -17,7 +18,7 @@ abstract final class PlaylistSongSyncState {
     if (raw == null || raw.isEmpty) return {};
     try {
       final v = jsonDecode(raw);
-      return v is Map ? Map<String, dynamic>.from(v) : {};
+      return jsonMap(v) ?? {};
     } catch (_) {
       return {};
     }
@@ -36,11 +37,9 @@ abstract final class PlaylistSongSyncState {
 
   static Future<Map<String, String>> cloudKeepSongs(String cloudId) async {
     if (cloudId.isEmpty) return const {};
-    final bucket = (await _readMap(_cloudKeepKey))[cloudId];
-    if (bucket is! Map) return const {};
-    return bucket.cast<String, dynamic>().map(
-      (k, v) => MapEntry(k, v is String ? v : jsonEncode(v)),
-    );
+    final bucket = jsonMap((await _readMap(_cloudKeepKey))[cloudId]);
+    if (bucket == null) return const {};
+    return bucket.map((k, v) => MapEntry(k, v is String ? v : jsonEncode(v)));
   }
 
   /// 批量读取全部 cloudId 的仅删本地墓碑（v2 下载 ops 应用前预载，
@@ -50,11 +49,9 @@ abstract final class PlaylistSongSyncState {
     return map.map(
       (cloudId, bucket) => MapEntry(
         cloudId,
-        bucket is Map
-            ? bucket.cast<String, dynamic>().map(
-                (k, v) => MapEntry(k, v is String ? v : jsonEncode(v)),
-              )
-            : const <String, String>{},
+        (jsonMap(bucket) ?? const <String, dynamic>{}).map(
+          (k, v) => MapEntry(k, v is String ? v : jsonEncode(v)),
+        ),
       ),
     );
   }
@@ -76,9 +73,8 @@ abstract final class PlaylistSongSyncState {
   ) async {
     if (cloudId.isEmpty || payloadByPath.isEmpty) return;
     final map = await _readMap(_cloudKeepKey);
-    final bucket =
-        ((map[cloudId] as Map?)?.cast<String, dynamic>() ?? <String, dynamic>{})
-          ..addAll(payloadByPath);
+    final bucket = (jsonMap(map[cloudId]) ?? <String, dynamic>{})
+      ..addAll(payloadByPath);
     map[cloudId] = bucket;
     await _writeMap(_cloudKeepKey, map);
   }
@@ -89,7 +85,7 @@ abstract final class PlaylistSongSyncState {
   ) async {
     if (cloudId.isEmpty) return;
     final map = await _readMap(_cloudKeepKey);
-    final bucket = (map[cloudId] as Map?)?.cast<String, dynamic>();
+    final bucket = jsonMap(map[cloudId]);
     if (bucket == null || bucket.isEmpty) return;
     bucket.removeWhere((p, _) => localPaths.contains(p));
     if (bucket.isEmpty) {

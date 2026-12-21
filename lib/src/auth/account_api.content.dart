@@ -127,7 +127,7 @@ extension AccountApiContent on AccountApi {
   ) async {
     final payloadDevice = (payload['device_id'] ?? '').toString().trim();
     if (payloadDevice.isEmpty || payloadDevice != deviceId) return null;
-    final exp = (payload['exp'] as num?)?.toInt() ?? 0;
+    final exp = (jsonInt(payload['exp']));
     if (exp <= DateTime.now().millisecondsSinceEpoch ~/ 1000) return null;
     final signature = (payload['sig'] ?? '').toString();
     if (signature.isEmpty) return null;
@@ -174,7 +174,7 @@ extension AccountApiContent on AccountApi {
       final data = await _action('get_hot_search', {
         'limit': limit,
       }, fetchTimeoutMs: 8000);
-      final list = (data['list'] as List?) ?? const [];
+      final list = jsonList(data['list']);
       return list
           .whereType<Map<String, dynamic>>()
           .map(HotSearchItem.fromJson)

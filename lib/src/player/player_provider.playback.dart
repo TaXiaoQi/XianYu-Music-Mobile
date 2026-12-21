@@ -413,7 +413,7 @@ extension PlayerNotifierPlayback on PlayerNotifier {
           'onlineSongJson=${json?.isNotEmpty ?? false}',
     );
     if (json != null && json.isNotEmpty) {
-      final songJson = jsonDecode(json) as Map<String, dynamic>;
+      final songJson = (jsonMap(jsonDecode(json)) ?? const <String, dynamic>{});
       // 设置若仍在加载（冷启动首播），valueOrNull 为 null 会静默回退到
       // 快照/320k，导致「默认音质=母带」首播却落在 HQ——先等设置就绪
       AppSettings? s0;
@@ -521,7 +521,8 @@ extension PlayerNotifierPlayback on PlayerNotifier {
     final infoJson = item.onlineInfoJson;
     if (infoJson != null && infoJson.isNotEmpty) {
       try {
-        final infoMap = jsonDecode(infoJson) as Map<String, dynamic>;
+        final infoMap =
+            (jsonMap(jsonDecode(infoJson)) ?? const <String, dynamic>{});
         final seedKey = _songProbeKey(infoMap, item);
         onlineQualityProbeRegistry.seed(
           seedKey,

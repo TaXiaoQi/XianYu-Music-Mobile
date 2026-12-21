@@ -125,7 +125,7 @@ extension DownloadManagerPart3 on DownloadManager {
     }
     final engine = await _ref.read(pluginEngineProvider.future);
     final resolved = await engine.resolveLxUrl(info, quality);
-    final url = resolved?['url'] as String?;
+    final url = jsonNullableString(resolved?['url']);
     return (url == null || url.isEmpty) ? null : ResolvedMediaUrl(url: url);
   }
 
@@ -135,7 +135,8 @@ extension DownloadManagerPart3 on DownloadManager {
   ) async {
     final pluginId = jsonNullableString(songJson['pluginId']);
     final sourceKey = jsonString(songJson['source']);
-    final musicInfo = songJson['musicInfo'] as Map<String, dynamic>? ?? {};
+    final musicInfo =
+        jsonMap(songJson['musicInfo']) ?? const <String, dynamic>{};
     final format = jsonString(songJson['format'], 'lx');
     if (pluginId == null || pluginId.isEmpty) throw StateError(tr('插件信息缺失'));
 
@@ -162,7 +163,7 @@ extension DownloadManagerPart3 on DownloadManager {
           final resolved = await engine
               .resolveLxUrl(base, quality)
               .timeout(const Duration(seconds: 20));
-          final url = resolved?['url'] as String?;
+          final url = jsonNullableString(resolved?['url']);
           if (url == null || url.isEmpty) continue;
           final type = resolved?['type'];
           final reported = type is String && type.isNotEmpty
@@ -171,7 +172,7 @@ extension DownloadManagerPart3 on DownloadManager {
           return ResolvedMediaUrl(
             url: url,
             quality: reported,
-            headers: resolved?['headers'] as Map<String, String>?,
+            headers: jsonStringMap(resolved?['headers']),
           );
         } on TimeoutException {
           continue;
@@ -220,7 +221,7 @@ extension DownloadManagerPart3 on DownloadManager {
         musicInfo,
         quality,
       );
-      final url = result?['url'] as String? ?? '';
+      final url = jsonString(result?['url'], '');
       if (url.isEmpty || !RegExp(r'^https?://').hasMatch(url)) continue;
       final type = result?['type'];
       final reported = type is String && type.isNotEmpty
@@ -246,12 +247,10 @@ extension DownloadManagerPart3 on DownloadManager {
       songInfoJson: songInfoJson,
     );
     if (raw.isEmpty || raw == 'null') return null;
-    final obj = jsonDecode(raw) as Map<String, dynamic>;
+    final obj = (jsonMap(jsonDecode(raw)) ?? const <String, dynamic>{});
     final text = wordByWord
-        ? (obj['lxlyric'] ?? obj['yrc'] ?? obj['qrc'] ?? obj['lyric'])
-                  as String? ??
-              ''
-        : (jsonString(obj['lyric']));
+        ? jsonString(obj['lxlyric'] ?? obj['yrc'] ?? obj['qrc'] ?? obj['lyric'])
+        : jsonString(obj['lyric']);
     return text.isEmpty ? null : text;
   }
 
@@ -261,7 +260,8 @@ extension DownloadManagerPart3 on DownloadManager {
   }) async {
     final pluginId = jsonNullableString(songJson['pluginId']);
     final sourceKey = jsonString(songJson['source']);
-    final musicInfo = songJson['musicInfo'] as Map<String, dynamic>? ?? {};
+    final musicInfo =
+        jsonMap(songJson['musicInfo']) ?? const <String, dynamic>{};
     if (pluginId == null || pluginId.isEmpty) return null;
 
     final engine = await _ref.read(pluginEngineProvider.future);
@@ -272,15 +272,15 @@ extension DownloadManagerPart3 on DownloadManager {
     final lyric = await engine.getLyric(source.first, sourceKey, musicInfo);
     if (lyric == null) return null;
     final text = wordByWord
-        ? (lyric['lxlyric'] ??
-                      lyric['yrc'] ??
-                      lyric['qrc'] ??
-                      lyric['eslrc'] ??
-                      lyric['lyric'] ??
-                      lyric['rawLrc'])
-                  as String? ??
-              ''
-        : ((lyric['lyric'] ?? lyric['rawLrc']) as String?) ?? '';
+        ? jsonString(
+            lyric['lxlyric'] ??
+                lyric['yrc'] ??
+                lyric['qrc'] ??
+                lyric['eslrc'] ??
+                lyric['lyric'] ??
+                lyric['rawLrc'],
+          )
+        : jsonString(lyric['lyric'] ?? lyric['rawLrc']);
     if (text.isEmpty || pluginLyricLooksEncrypted(text)) return null;
     return text;
   }

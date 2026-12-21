@@ -58,8 +58,8 @@ extension AuthNotifierPart1 on AuthNotifier {
       // 自建服务器用户在设置页保存的自定义值不会再被启动覆盖
       final credsJson = await authGetCredentials(dataDir: dir);
       if (credsJson.trim().isNotEmpty && credsJson != 'null') {
-        final j = jsonDecode(credsJson) as Map<String, dynamic>;
-        final stored = (j['token'] as String?) ?? '';
+        final j = jsonMap(jsonDecode(credsJson)) ?? const <String, dynamic>{};
+        final stored = jsonString(j['token']);
         final userJson = j['user'];
         AuthUser? user;
         if (userJson is Map<String, dynamic>) {
@@ -125,9 +125,9 @@ extension AuthNotifierPart1 on AuthNotifier {
           ? null
           : BigInt.from(fetchTimeoutMs),
     );
-    final j = jsonDecode(res) as Map<String, dynamic>;
-    final code = (j['code'] as num?)?.toInt() ?? -1;
-    final msg = (j['msg'] as String?) ?? '';
+    final j = jsonMap(jsonDecode(res)) ?? const <String, dynamic>{};
+    final code = jsonInt(j['code'], -1);
+    final msg = jsonString(j['msg']);
     // 请求本身没带 token（未登录/恢复中被超时放行）：401 属预期，
     // 不能当会话失效清掉登录态
     if (hasToken && _isSessionExpired(code, msg)) {
@@ -136,7 +136,7 @@ extension AuthNotifierPart1 on AuthNotifier {
     if (code != 200) {
       throw AuthException(msg.isNotEmpty ? msg : '请求失败（code $code）');
     }
-    return (j['data'] as Map<String, dynamic>?) ?? const {};
+    return jsonMap(j['data']) ?? const {};
   }
 
   Future<dynamic> requestActionList(
@@ -160,9 +160,9 @@ extension AuthNotifierPart1 on AuthNotifier {
           ? null
           : BigInt.from(fetchTimeoutMs),
     );
-    final j = jsonDecode(res) as Map<String, dynamic>;
-    final code = (j['code'] as num?)?.toInt() ?? -1;
-    final msg = (j['msg'] as String?) ?? '';
+    final j = jsonMap(jsonDecode(res)) ?? const <String, dynamic>{};
+    final code = jsonInt(j['code'], -1);
+    final msg = jsonString(j['msg']);
     // 同 requestAction：无 token 的 401 不当会话失效处理
     if (hasToken && _isSessionExpired(code, msg)) {
       await _handleSessionExpired();
@@ -261,8 +261,8 @@ extension AuthNotifierPart1 on AuthNotifier {
       'type': type,
       if (captcha != null) ...captcha.toBodyFields(),
     });
-    return (data['message'] as String?) ??
-        (data['msg'] as String?) ??
+    return jsonNullableString(data['message']) ??
+        jsonNullableString(data['msg']) ??
         tr('验证码已发送到邮箱');
   }
 
@@ -392,7 +392,7 @@ extension AuthNotifierPart1 on AuthNotifier {
     });
     return TvLoginCodeInfo(
       code: (data['code'] ?? '').toString(),
-      expireSeconds: (data['expire_seconds'] as num?)?.toInt() ?? 300,
+      expireSeconds: jsonInt(data['expire_seconds'], 300),
     );
   }
 }

@@ -6,6 +6,7 @@
 // 时长；歌词供 LyricsRepository 命中内嵌优先。会话内按 path 去重、并发 4，
 // 避免直链请求风暴；本地索引（Rust 落盘）命中零网络。
 
+import '../core/json_safe.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -37,13 +38,13 @@ class CloudHeadMetaEntry {
   factory CloudHeadMetaEntry.fromJson(Map<String, dynamic> j) =>
       CloudHeadMetaEntry(
         cloudPath: (j['cloudPath'] ?? '').toString(),
-        coverPath: (j['coverPath'] as String?)?.isEmpty == true
+        coverPath: (jsonNullableString(j['coverPath']))?.isEmpty == true
             ? null
-            : j['coverPath'] as String?,
-        lyricsRaw: (j['lyricsRaw'] as String?)?.isEmpty == true
+            : jsonNullableString(j['coverPath']),
+        lyricsRaw: (jsonNullableString(j['lyricsRaw']))?.isEmpty == true
             ? null
-            : j['lyricsRaw'] as String?,
-        durationSecs: (j['durationSecs'] as num?)?.toInt(),
+            : jsonNullableString(j['lyricsRaw']),
+        durationSecs: jsonNullableInt(j['durationSecs']),
       );
 }
 
@@ -69,10 +70,12 @@ class CloudHeadMetaNotifier extends Notifier<Map<String, CloudHeadMetaEntry>> {
       try {
         final dataDir = await ref.read(appDataDirProvider.future);
         final json = await rust.cloudMetaLoadIndex(dataDir: dataDir);
-        final raw = jsonDecode(json) as Map<String, dynamic>;
+        final raw = jsonMap(jsonDecode(json)) ?? const <String, dynamic>{};
         final entries = <String, CloudHeadMetaEntry>{
           for (final e in raw.entries)
-            e.key: CloudHeadMetaEntry.fromJson(e.value as Map<String, dynamic>),
+            e.key: CloudHeadMetaEntry.fromJson(
+              jsonMap(e.value) ?? const <String, dynamic>{},
+            ),
         };
         // 只补已知键，不覆盖会话内新探测结果
         state = {...entries, ...state};
@@ -287,7 +290,7 @@ class CloudHeadMetaNotifier extends Notifier<Map<String, CloudHeadMetaEntry>> {
         durationHintSecs: durationHintSecs < 0 ? 0 : durationHintSecs,
       );
       final entry = CloudHeadMetaEntry.fromJson(
-        jsonDecode(json) as Map<String, dynamic>,
+        jsonMap(jsonDecode(json)) ?? const <String, dynamic>{},
       );
       state = {...state, cloudPath: entry};
       AppLog.debug(

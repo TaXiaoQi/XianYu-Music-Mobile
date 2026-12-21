@@ -49,8 +49,8 @@ class _MyDownloadsTabState extends ConsumerState<_MyDownloadsTab>
   Future<void> _refreshLocalExists(List<Map<String, dynamic>> list) async {
     final paths = <String>{
       for (final w in list)
-        if (((w['localPath'] as String?) ?? '').isNotEmpty)
-          w['localPath'] as String,
+        if (((jsonString(w['localPath']))).isNotEmpty)
+          jsonString(w['localPath']),
     };
     final results = <String, bool>{};
     for (final path in paths) {
@@ -85,7 +85,7 @@ class _MyDownloadsTabState extends ConsumerState<_MyDownloadsTab>
         'xianyu_downloaded_wallpapers_v1',
         jsonEncode(list),
       );
-      final localPath = removed['localPath'] as String?;
+      final localPath = jsonNullableString(removed['localPath']);
       if (localPath != null && localPath.isNotEmpty) {
         final applied = ref
             .read(settingsProvider)
@@ -129,9 +129,9 @@ class _MyDownloadsTabState extends ConsumerState<_MyDownloadsTab>
       separatorBuilder: (_, _) => const SizedBox(height: 8),
       itemBuilder: (context, i) {
         final w = _downloads[i];
-        final thumb = (w['thumbnailUrl'] as String?) ?? '';
-        final title = (w['title'] as String?) ?? '';
-        final path = (w['localPath'] as String?) ?? '';
+        final thumb = (jsonString(w['thumbnailUrl']));
+        final title = (jsonString(w['title']));
+        final path = (jsonString(w['localPath']));
         final exists = path.isNotEmpty && (_localExists[path] ?? true);
         return PressableScale(
           child: ListTile(

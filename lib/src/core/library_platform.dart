@@ -1,3 +1,4 @@
+import 'json_safe.dart';
 import 'dart:convert';
 import 'dart:io';
 
@@ -92,23 +93,25 @@ class LibraryPlatformCaps {
 
   factory LibraryPlatformCaps.fromJson(Map<String, dynamic> j) =>
       LibraryPlatformCaps(
-        platform: j['platform'] as String? ?? 'unknown',
-        folderAccess: j['folder_access'] as String? ?? 'none',
-        persistentGrant: j['persistent_grant'] as bool? ?? false,
-        canEnumerateTree: j['can_enumerate_tree'] as bool? ?? false,
-        scanStrategy: j['scan_strategy'] as String? ?? 'none',
-        hasMediaStoreIndex: j['has_media_store_index'] as bool? ?? false,
-        canDeleteOriginal: j['can_delete_original'] as bool? ?? false,
-        needsPlatformDeleteChannel:
-            j['needs_platform_delete_channel'] as bool? ?? false,
-        needsSystemDeleteConfirm:
-            j['needs_system_delete_confirm'] as bool? ?? false,
-        removalSupport: j['removal_support'] as String? ?? 'record_only',
-        exportStrategy: j['export_strategy'] as String? ?? 'none',
-        sortModes: [
-          for (final m in (j['sort_modes'] as List? ?? const [])) '$m',
-        ],
-        librarySyncOnly: j['library_sync_only'] as bool? ?? false,
+        platform: jsonString(j['platform'], 'unknown'),
+        folderAccess: jsonString(j['folder_access'], 'none'),
+        persistentGrant: jsonBool(j['persistent_grant'], false),
+        canEnumerateTree: jsonBool(j['can_enumerate_tree'], false),
+        scanStrategy: jsonString(j['scan_strategy'], 'none'),
+        hasMediaStoreIndex: jsonBool(j['has_media_store_index'], false),
+        canDeleteOriginal: jsonBool(j['can_delete_original'], false),
+        needsPlatformDeleteChannel: jsonBool(
+          j['needs_platform_delete_channel'],
+          false,
+        ),
+        needsSystemDeleteConfirm: jsonBool(
+          j['needs_system_delete_confirm'],
+          false,
+        ),
+        removalSupport: jsonString(j['removal_support'], 'record_only'),
+        exportStrategy: jsonString(j['export_strategy'], 'none'),
+        sortModes: [for (final m in jsonList(j['sort_modes'])) '$m'],
+        librarySyncOnly: jsonBool(j['library_sync_only'], false),
       );
 
   /// Rust 侧尚未就绪（app 启动早期）时的保守兜底：与 core 表同值，
@@ -204,8 +207,8 @@ class LibraryPlatformCaps {
     final platform = hostPlatformId();
     try {
       final parsed = LibraryPlatformCaps.fromJson(
-        jsonDecode(libraryCapabilities(platform: platform))
-            as Map<String, dynamic>,
+        jsonMap(jsonDecode(libraryCapabilities(platform: platform))) ??
+            const <String, dynamic>{},
       );
       _cached = parsed;
       return parsed;

@@ -1,3 +1,4 @@
+import '../core/json_safe.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:ffi' as ffi;
@@ -100,11 +101,11 @@ class UsbExclusiveService {
         final n = _formatJson(buf, 256);
         if (n > 0) {
           final map =
-              jsonDecode(utf8.decode(buf.asTypedList(n)))
-                  as Map<String, dynamic>;
-          final rate = (map['sampleRate'] as num?)?.toInt() ?? 0;
-          final ch = (map['channels'] as num?)?.toInt() ?? 0;
-          final bps = (map['bytesPerSample'] as num?)?.toInt() ?? 0;
+              jsonMap(jsonDecode(utf8.decode(buf.asTypedList(n)))) ??
+              const <String, dynamic>{};
+          final rate = jsonInt(map['sampleRate']);
+          final ch = jsonInt(map['channels']);
+          final bps = jsonInt(map['bytesPerSample']);
           if (rate > 0 && ch > 0 && bps > 0) {
             return UsbExclusiveFormat(
               sampleRate: rate,
@@ -137,9 +138,9 @@ class UsbExclusiveService {
       'channels': channels,
       'bytesPerSample': bytesPerSample,
     });
-    final map = r as Map<Object?, Object?>?;
+    final map = jsonMap(r);
     _startPushLoop();
-    return (map?['deviceName'] as String?) ?? 'USB DAC';
+    return (jsonString(map?['deviceName'], 'USB DAC'));
   }
 
   /// 停 push 定时器并释放 ArkTS 侧等时循环与接口占用（幂等）。
@@ -202,14 +203,15 @@ class UsbExclusiveService {
       case 'deviceLost':
         final cb = onDeviceLost;
         if (cb != null) {
-          cb(call.arguments is String ? call.arguments as String : 'unknown');
+          final arg = call.arguments;
+          cb(arg is String ? arg : 'unknown');
         }
         return null;
       case 'log':
         // ArkTS 关键事件双写：hilog（开发态）+ AppLog（随用户反馈上传）
-        final args = call.arguments as Map<Object?, Object?>?;
-        final level = (args?['level'] as String?) ?? 'info';
-        final msg = (args?['msg'] as String?) ?? '';
+        final args = jsonMap(call.arguments);
+        final level = jsonString(args?['level'], 'info');
+        final msg = jsonString(args?['msg']);
         switch (level) {
           case 'error':
             AppLog.error('usb-dac', msg);

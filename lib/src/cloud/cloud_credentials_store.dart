@@ -7,6 +7,7 @@
 // 结构 `{providerId: [CloudAccount]}`（每盘多账号，为二期服务端同步留位）。
 // exportForSync/importFromSync 供二期增量接入。
 
+import '../core/json_safe.dart';
 import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
@@ -134,7 +135,7 @@ class CloudCredentialsStore extends ChangeNotifier {
       final stored = await SecureStore.read(_kCloudCredsKey);
       final plain = stored == null ? null : await _unseal(stored);
       if (plain != null) {
-        final raw = jsonDecode(plain) as Map<String, dynamic>;
+        final raw = (jsonMap(jsonDecode(plain)) ?? const <String, dynamic>{});
         raw.forEach((k, v) {
           if (v is List) {
             map[k] = v
@@ -174,9 +175,9 @@ class CloudCredentialsStore extends ChangeNotifier {
     try {
       final raw = await SecureStore.read(_kCloudSyncMetaKey);
       if (raw == null || raw.isEmpty) return;
-      final meta = jsonDecode(raw) as Map<String, dynamic>;
-      _changeAt = meta['changeAt'] is int ? meta['changeAt'] as int : null;
-      _syncedAt = meta['syncedAt'] is int ? meta['syncedAt'] as int : null;
+      final meta = (jsonMap(jsonDecode(raw)) ?? const <String, dynamic>{});
+      _changeAt = jsonNullableInt(meta['changeAt']);
+      _syncedAt = jsonNullableInt(meta['syncedAt']);
     } catch (e) {
       AppLog.warn('cloud', '同步时钟读取失败: $e');
     }
@@ -371,7 +372,7 @@ class CloudCredentialsStore extends ChangeNotifier {
   ) async {
     final plain = _unsealWithKey(sealed, _syncKey(ciyuanxiId));
     if (plain == null) throw const CloudException('同步凭据解密失败');
-    final raw = jsonDecode(plain) as Map<String, dynamic>;
+    final raw = (jsonMap(jsonDecode(plain)) ?? const <String, dynamic>{});
     final tsRaw = raw.remove(_kTsSyncKey);
     final cloudTs = tsRaw is int ? tsRaw : null;
     await _ensureLoaded();
@@ -522,7 +523,7 @@ class CloudLoginHintStore {
       final stored = await SecureStore.read(_kHintKey);
       final plain = stored == null ? null : await unsealToken(stored);
       if (plain != null && plain.isNotEmpty) {
-        final raw = jsonDecode(plain) as Map<String, dynamic>;
+        final raw = (jsonMap(jsonDecode(plain)) ?? const <String, dynamic>{});
         raw.forEach((k, v) {
           if (v is Map<String, dynamic>) map[k] = CloudLoginHint.fromJson(v);
         });

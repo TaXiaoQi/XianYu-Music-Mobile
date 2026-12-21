@@ -26,10 +26,10 @@ class MvQuality {
   factory MvQuality.fromJson(Map<String, dynamic> j) => MvQuality(
     key: (j['key'] ?? j['quality'] ?? '').toString(),
     label: (j['label'] ?? j['quality'] ?? '').toString(),
-    width: (j['width'] as num?)?.toInt(),
-    height: (j['height'] as num?)?.toInt(),
-    bitrate: (j['bitrate'] as num?)?.toInt(),
-    size: (j['size'] as num?)?.toInt(),
+    width: (jsonNullableInt(j['width'])),
+    height: (jsonNullableInt(j['height'])),
+    bitrate: (jsonNullableInt(j['bitrate'])),
+    size: (jsonNullableInt(j['size'])),
     codec: j['codec']?.toString(),
     mimeType: j['mimeType']?.toString(),
   );
@@ -103,7 +103,7 @@ class MvSource {
         : <String>[];
 
     final expiresAtMs = j['expiresAt'] is num
-        ? (j['expiresAt'] as num).toInt()
+        ? (jsonInt(j['expiresAt']))
         : null;
     final expiresAt = expiresAtMs == null
         ? null
@@ -116,15 +116,13 @@ class MvSource {
       headers: headers,
       videoQuality: jsonString(j['videoQuality']),
       mimeType: jsonString(j['mimeType'], 'video/mp4'),
-      width: j['width'] is num ? (j['width'] as num).toInt() : null,
-      height: j['height'] is num ? (j['height'] as num).toInt() : null,
-      bitrate: j['bitrate'] is num ? (j['bitrate'] as num).toInt() : null,
-      size: j['size'] is num ? (j['size'] as num).toInt() : null,
+      width: j['width'] is num ? (jsonInt(j['width'])) : null,
+      height: j['height'] is num ? (jsonInt(j['height'])) : null,
+      bitrate: j['bitrate'] is num ? (jsonInt(j['bitrate'])) : null,
+      size: j['size'] is num ? (jsonInt(j['size'])) : null,
       availableVideoQualities: qualities,
       backupUrls: backups,
-      hasAudioTrack: j['hasAudioTrack'] is bool
-          ? j['hasAudioTrack'] as bool
-          : true,
+      hasAudioTrack: jsonBool(j['hasAudioTrack'], true),
       expiresAt: expiresAt,
     );
   }

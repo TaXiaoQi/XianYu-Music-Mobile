@@ -1,3 +1,4 @@
+import '../core/json_safe.dart';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -300,7 +301,8 @@ String? _shortSourceName(String lower, {bool showReal = false}) {
 String? _jsonSource(String? onlineSongJson) {
   if (onlineSongJson == null || onlineSongJson.isEmpty) return null;
   try {
-    final json = jsonDecode(onlineSongJson) as Map<String, dynamic>;
+    final json =
+        (jsonMap(jsonDecode(onlineSongJson)) ?? const <String, dynamic>{});
     final s = json['source'];
     return s is String && s.isNotEmpty ? s : null;
   } catch (_) {
@@ -311,8 +313,9 @@ String? _jsonSource(String? onlineSongJson) {
 String? _pluginIdFromJson(String? onlineSongJson) {
   if (onlineSongJson == null || onlineSongJson.isEmpty) return null;
   try {
-    final json = jsonDecode(onlineSongJson) as Map<String, dynamic>;
-    return json['pluginId'] as String?;
+    final json =
+        (jsonMap(jsonDecode(onlineSongJson)) ?? const <String, dynamic>{});
+    return jsonNullableString(json['pluginId']);
   } catch (_) {
     return null;
   }

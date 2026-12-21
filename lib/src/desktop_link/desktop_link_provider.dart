@@ -5,6 +5,7 @@
 // （Keystore/Keychain，不可用时回退 SharedPreferences 并自动迁移旧明文键），
 // 启动自动重连（指数退避），10s 心跳保活。
 
+import '../core/json_safe.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -242,17 +243,17 @@ class DesktopLinkNotifier extends StateNotifier<DesktopLinkState> {
   void _onMessage(LinkMessage msg) {
     switch (msg.type) {
       case LinkMsgType.hello:
-        final auth = (msg.payload['auth'] as String?) ?? '';
+        final auth = jsonString(msg.payload['auth']);
         if (auth == 'ok') {
           _handshakeTimer?.cancel();
           _handshakeTimer = null;
-          final token = msg.payload['token'] as String?;
+          final token = jsonNullableString(msg.payload['token']);
           if (token != null && token.isNotEmpty) {
             _saveToken(token);
           }
           state = state.copyWith(
             phase: DesktopLinkPhase.connected,
-            desktopName: (msg.payload['name'] as String?) ?? '',
+            desktopName: jsonString(msg.payload['name']),
             message: '',
           );
           _backoffStep = 0;
@@ -279,8 +280,8 @@ class DesktopLinkNotifier extends StateNotifier<DesktopLinkState> {
         );
       case LinkMsgType.nowPlaying:
         state = state.copyWith(
-          remoteTitle: (msg.payload['title'] as String?) ?? '',
-          remoteArtist: (msg.payload['artist'] as String?) ?? '',
+          remoteTitle: jsonString(msg.payload['title']),
+          remoteArtist: jsonString(msg.payload['artist']),
           remoteDuration: _asDouble(msg.payload['duration']),
           remotePosition: 0,
         );
@@ -520,7 +521,7 @@ class DesktopLinkNotifier extends StateNotifier<DesktopLinkState> {
       );
       sub.cancel();
       if (msg == null) return null;
-      final name = (msg.payload['name'] as String?) ?? '';
+      final name = jsonString(msg.payload['name']);
       return DesktopCandidate(
         host: host,
         port: port,

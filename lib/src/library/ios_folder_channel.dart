@@ -1,3 +1,4 @@
+import '../core/json_safe.dart';
 import 'dart:convert';
 import 'dart:io';
 
@@ -35,7 +36,8 @@ class IosFolderChannel {
       final support = await getApplicationSupportDirectory();
       final f = File('${support.path}/$_fileName');
       _bookmarks = await f.exists()
-          ? Map<String, String>.from(jsonDecode(await f.readAsString()) as Map)
+          ? jsonStringMap(jsonDecode(await f.readAsString())) ??
+                const <String, String>{}
           : <String, String>{};
     } catch (_) {
       _bookmarks = <String, String>{};
@@ -53,8 +55,8 @@ class IosFolderChannel {
   Future<IosPickedFolder?> pickFolder() async {
     final r = await _ch.invokeMethod<Map<dynamic, dynamic>>('pickFolder');
     if (r == null) return null;
-    final path = r['path'] as String?;
-    final bookmark = r['bookmark'] as String?;
+    final path = jsonNullableString(r['path']);
+    final bookmark = jsonNullableString(r['bookmark']);
     if (path == null || bookmark == null) return null;
     return IosPickedFolder(path: path, bookmark: bookmark);
   }
@@ -94,7 +96,7 @@ class IosFolderChannel {
       });
       if (r == null) return null;
       _started.add(bookmark);
-      final resolved = r['path'] as String?;
+      final resolved = jsonNullableString(r['path']);
       if (resolved != null && resolved != path) {
         // 真实路径漂移（iCloud 重新挂载等）：换用解析路径并同步书签 key
         _resolved[bookmark] = resolved;

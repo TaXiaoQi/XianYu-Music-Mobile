@@ -232,7 +232,7 @@ class PlaybackState {
       duration: duration ?? this.duration,
       playMode: playMode ?? this.playMode,
       resolving: resolving ?? this.resolving,
-      error: error == _noChange ? this.error : error as String?,
+      error: error == _noChange ? this.error : (error is String ? error : null),
       usbExclusive: usbExclusive ?? this.usbExclusive,
       dspActive: dspActive ?? this.dspActive,
       currentQuality: currentQuality ?? this.currentQuality,

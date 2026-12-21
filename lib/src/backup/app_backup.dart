@@ -546,7 +546,7 @@ class AppBackupService {
       playerFlowingBackground: asBool('playerFlowingBackground'),
       immersiveCover: asBool('immersiveCover'),
       scanFormats: j['scanFormats'] is List
-          ? (jsonList(j['scanFormats'])).cast<String>()
+          ? jsonList(j['scanFormats']).map(jsonString).toList()
           : null,
       floatingNavBar: asBool('floatingNavBar'),
       navBarPosition: asStr('navBarPosition') == 'side'

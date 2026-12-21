@@ -22,17 +22,15 @@ class AudioOutputDevice {
 
   factory AudioOutputDevice.fromJson(Map<String, dynamic> j) =>
       AudioOutputDevice(
-        id: (j['id'] as num).toInt(),
-        name: j['name'] as String? ?? tr('未知设备'),
-        type: j['type'] as String? ?? tr('其他'),
-        sampleRates: (j['sampleRates'] as List? ?? const [])
-            .whereType<num>()
-            .map((e) => e.toInt())
-            .toList(),
-        channelCounts: (j['channelCounts'] as List? ?? const [])
-            .whereType<num>()
-            .map((e) => e.toInt())
-            .toList(),
+        id: jsonInt(j['id']),
+        name: jsonNullableString(j['name']) ?? tr('未知设备'),
+        type: jsonNullableString(j['type']) ?? tr('其他'),
+        sampleRates: jsonList(
+          j['sampleRates'],
+        ).whereType<num>().map((e) => e.toInt()).toList(),
+        channelCounts: jsonList(
+          j['channelCounts'],
+        ).whereType<num>().map((e) => e.toInt()).toList(),
       );
 
   String get displayName => '$type · $name';

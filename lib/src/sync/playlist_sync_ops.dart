@@ -34,7 +34,7 @@ Future<List<String>> playlistSyncSongHashes(List<ImportedSong> songs) async {
   final result = await rust.playlistSongHashes(
     entriesJson: jsonEncode(entries),
   );
-  return (jsonList(jsonDecode(result))).cast<String>();
+  return jsonList(jsonDecode(result)).map(jsonString).toList();
 }
 
 /// 应用 ops 时的可变工作集：playlists 为调用方持有的工作副本，

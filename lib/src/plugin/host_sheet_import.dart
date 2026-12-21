@@ -80,13 +80,15 @@ Map<String, dynamic> _rustSongToItem(
   final id = song['id']?.toString() ?? '';
   final title = song['title']?.toString() ?? '';
   final artist = song['artist']?.toString() ?? '';
-  final durationMs = (song['duration'] as num?)?.toInt() ?? 0;
+  final durationMs = (jsonInt(song['duration']));
   final src = song['platform']?.toString() ?? platform;
   return {
     // 透传 Rust 侧保留的平台原始字段（mg copyrightId/lrcUrl、kg hash 等）：
     // 播放链 getMusicFreeUrl 拿 rawData 调插件 getMediaSource，缺了取不到链接
     ...?song['rawData'] is Map
-        ? Map<String, dynamic>.from(song['rawData'] as Map)
+        ? Map<String, dynamic>.from(
+            jsonMap(song['rawData']) ?? const <String, dynamic>{},
+          )
         : null,
     'id': id,
     'title': title,

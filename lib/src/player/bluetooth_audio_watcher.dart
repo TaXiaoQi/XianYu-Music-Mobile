@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/json_safe.dart';
 import '../core/settings.dart';
 import 'player_provider.dart';
 
@@ -35,7 +36,7 @@ class BluetoothAudioWatcher {
 
   void _onEvent(dynamic event) {
     if (event is! Map || event['connected'] is! bool) return;
-    final connected = event['connected'] as bool;
+    final connected = jsonBool(event['connected']);
     final s = _container.read(settingsProvider).valueOrNull;
     if (s == null) return;
     // 「自动跟随蓝牙接入」：连接沿自动开歌词，断开沿仅收回自动开启的部分

@@ -202,13 +202,13 @@ extension _AudioTrimPageStatePart1 on _AudioTrimPageState {
             optionsJson: options,
           );
       if (!mounted) return;
-      final r = jsonDecode(raw) as Map<String, dynamic>;
+      final r = jsonMap(jsonDecode(raw)) ?? const <String, dynamic>{};
       if (r['success'] == true) {
-        _setState(() => _outPath = r['outputPath'] as String?);
+        _setState(() => _outPath = jsonNullableString(r['outputPath']));
         if (mounted && _outPath != null) _showSuccessDialog(context, _outPath!);
       } else {
         _setState(() {
-          _error = (r['error'] as String?) ?? tr('未知错误');
+          _error = jsonNullableString(r['error']) ?? tr('未知错误');
         });
       }
     } catch (e) {

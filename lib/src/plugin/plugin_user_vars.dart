@@ -32,7 +32,7 @@ class PluginUserVar {
   bool get isPassword => type == 'password';
   bool get isSelect => type == 'select' && options.isNotEmpty;
 
-  static List<PluginUserVar> normalize(dynamic raw) {
+  static List<PluginUserVar> normalize(Object? raw) {
     List<dynamic> list;
     if (raw is List) {
       list = raw;
@@ -51,7 +51,7 @@ class PluginUserVar {
     final result = <PluginUserVar>[];
     for (final item in list) {
       if (item is! Map) continue;
-      final v = item.cast<String, dynamic>();
+      final v = jsonMap(item) ?? const <String, dynamic>{};
       final name = _toStr(v['key'] ?? v['name'] ?? v['id']);
       if (name.isEmpty) continue;
 
@@ -62,10 +62,10 @@ class PluginUserVar {
           ? 'select'
           : 'text';
 
-      final List<dynamic> rawOptions = v['options'] is List
-          ? v['options'] as List
+      final rawOptions = v['options'] is List
+          ? jsonList(v['options'])
           : v['enums'] is List
-          ? v['enums'] as List
+          ? jsonList(v['enums'])
           : const <dynamic>[];
       final options = <String>[];
       for (final opt in rawOptions) {
@@ -82,7 +82,7 @@ class PluginUserVar {
 
       final defaultValue = v['defaultValue'] ?? v['default'] ?? v['value'];
       final titleFromName = v['name'] is String && v['name'] != name
-          ? v['name'] as String
+          ? jsonString(v['name'])
           : null;
 
       result.add(
@@ -101,7 +101,7 @@ class PluginUserVar {
     return result;
   }
 
-  static String _toStr(dynamic v) => v?.toString().trim() ?? '';
+  static String _toStr(Object? v) => v?.toString().trim() ?? '';
   static String? _firstStr(List<dynamic> values) {
     for (final v in values) {
       if (v is String && v.isNotEmpty) return v;

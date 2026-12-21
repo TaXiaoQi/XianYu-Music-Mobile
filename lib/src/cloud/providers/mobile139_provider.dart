@@ -28,6 +28,7 @@
 // 分享走 outLink 免转存直链（directPlayable=true）；业务经 cloud_remote
 // 桥转发内嵌 Rust（rust/src/cloud/mobile139.rs）。
 
+import '../../core/json_safe.dart';
 import 'dart:convert';
 import 'dart:math';
 
@@ -178,7 +179,7 @@ class Mobile139Provider extends CloudProvider {
         '{"dycPwd":"$dycPwd","loginStyle":"passPwd","ifOpenAccount":1,'
             '"verType":1,"clientEnv":"3","setCookie":0,"account":"$phone"}',
       );
-      final data = (resp['data'] as Map<String, dynamic>?) ?? const {};
+      final data = (jsonMap(resp['data'])) ?? const {};
       final token = '${data['token'] ?? data['authToken'] ?? ''}';
       if (token.isEmpty) {
         throw const CloudException('登录未返回凭据，请重试');
@@ -211,7 +212,7 @@ class Mobile139Provider extends CloudProvider {
         '{"account":"$username","random":"${sess.random}","verifyCode":"$code",'
             '"recordID":"","reqType":"1","setCookie":0}',
       );
-      final data = (resp['data'] as Map<String, dynamic>?) ?? const {};
+      final data = (jsonMap(resp['data'])) ?? const {};
       final token = '${data['token'] ?? data['authToken'] ?? ''}';
       if (token.isEmpty) {
         throw const CloudException('登录未返回凭据，请重试');
@@ -268,7 +269,7 @@ class Mobile139Provider extends CloudProvider {
       'https://yun.139.com/orchestration/auth-rebuild/key/v1.0/getRsaPublicKey',
       '{}',
     );
-    final data = (resp['data'] as Map<String, dynamic>?) ?? const {};
+    final data = (jsonMap(resp['data'])) ?? const {};
     final pub = data['publicKey'];
     if (pub is! String || pub.isEmpty) {
       throw const CloudException('登录服务不可用');

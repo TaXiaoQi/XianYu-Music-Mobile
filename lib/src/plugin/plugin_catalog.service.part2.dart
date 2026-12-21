@@ -25,7 +25,7 @@ extension PluginCatalogServiceMethodsPart2 on PluginCatalogService {
     if (raw == null) return null;
     Map<String, dynamic>? item;
     if (raw is Map && (raw['id'] != null || raw['songmid'] != null)) {
-      item = raw.cast<String, dynamic>();
+      item = jsonMap(raw);
     } else {
       final list = extractMfResultList(raw);
       if (list.isNotEmpty) item = list.first;
@@ -243,7 +243,7 @@ extension PluginCatalogServiceMethodsPart2 on PluginCatalogService {
   MfSheetItem? _sheetFromAnimeImport(
     PluginSource source,
     String keyword,
-    dynamic raw,
+    Object? raw,
   ) {
     if (raw is! Map) return null;
     final list = raw['list'];
@@ -330,7 +330,7 @@ extension PluginCatalogServiceMethodsPart2 on PluginCatalogService {
       if (!methods.contains('getArtistInfo')) return '';
       final info = await _call(source, 'getArtistInfo', [item]);
       if (info is! Map) return '';
-      return _extractDescription(info.cast<String, dynamic>());
+      return _extractDescription(jsonMap(info) ?? const <String, dynamic>{});
     } catch (_) {
       return '';
     }

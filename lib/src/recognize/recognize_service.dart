@@ -1,3 +1,4 @@
+import '../core/json_safe.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -97,14 +98,15 @@ class RecognizeService {
     }
 
     final responseJson = await frb.recognizeWithPcm(pcm: chunks);
-    final response = jsonDecode(responseJson) as Map<String, dynamic>;
-    final status = (response['status'] as num?)?.toInt() ?? 0;
+    final response =
+        (jsonMap(jsonDecode(responseJson)) ?? const <String, dynamic>{});
+    final status = (jsonInt(response['status']));
     if (status != 200) {
       throw RecognizeException(
         tr('识别请求失败 (HTTP {status})', {'status': status}),
       );
     }
-    return _parseResponse(response['body'] as String? ?? '');
+    return _parseResponse(jsonString(response['body'], ''));
   }
 
   Future<void> cancel() async {
@@ -137,21 +139,21 @@ class RecognizeService {
   }
 
   List<RecognizeMatch> _parseResponse(String body) {
-    final dynamic parsed;
+    final Object? parsed;
     try {
       parsed = jsonDecode(body);
     } catch (_) {
       throw RecognizeException(tr('识别响应解析失败'));
     }
     if (parsed is! Map) return const [];
-    if ((parsed['status'] as num?)?.toInt() != 1) return const [];
+    if ((jsonNullableInt(parsed['status'])) != 1) return const [];
     final list = parsed['data'];
     if (list is! List) return const [];
 
     final matches = <RecognizeMatch>[];
     for (final raw in list) {
       if (raw is! Map) continue;
-      final match = _mapMatch(raw.cast<String, dynamic>());
+      final match = _mapMatch(jsonMap(raw) ?? const <String, dynamic>{});
       if (match != null) matches.add(match);
     }
     matches.sort((a, b) => b.confidence.compareTo(a.confidence));
@@ -175,13 +177,9 @@ class RecognizeService {
     ]);
     if (name == tr('未知歌曲') && singer == tr('未知歌手')) return null;
 
-    final albumRecord =
-        (item['album'] is List && (item['album'] as List).isNotEmpty)
-        ? (item['album'] as List).first
-        : null;
-    final albumMap = albumRecord is Map
-        ? albumRecord.cast<String, dynamic>()
-        : <String, dynamic>{};
+    final albumList = jsonList(item['album']);
+    final albumRecord = albumList.isNotEmpty ? albumList.first : null;
+    final albumMap = jsonMap(albumRecord) ?? <String, dynamic>{};
     final albumName = _pickString([
       albumMap['albumname'],
       item['album_name'],
@@ -206,11 +204,12 @@ class RecognizeService {
 
     final types = <String, dynamic>{};
     if (hash.isNotEmpty) types['128k'] = {'size': '', 'hash': hash};
-    if (item['hash_320'] is String && (item['hash_320'] as String).isNotEmpty) {
+    if (item['hash_320'] is String &&
+        (jsonString(item['hash_320'])).isNotEmpty) {
       types['320k'] = {'size': '', 'hash': item['hash_320']};
     }
     if (item['hash_flac'] is String &&
-        (item['hash_flac'] as String).isNotEmpty) {
+        (jsonString(item['hash_flac'])).isNotEmpty) {
       types['flac'] = {'size': '', 'hash': item['hash_flac']};
     }
 

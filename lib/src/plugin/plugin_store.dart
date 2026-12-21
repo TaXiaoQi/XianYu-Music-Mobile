@@ -1,3 +1,4 @@
+import '../core/json_safe.dart';
 import 'dart:convert';
 import 'dart:io';
 
@@ -22,10 +23,7 @@ class PluginStore {
     final raw = prefs.getString(_sourcesKey);
     if (raw == null || raw.isEmpty) return const [];
     try {
-      final list = jsonDecode(raw) as List;
-      return list
-          .map((e) => PluginSource.fromJson(e as Map<String, dynamic>))
-          .toList();
+      return jsonMapList(jsonDecode(raw)).map(PluginSource.fromJson).toList();
     } catch (_) {
       return const [];
     }
@@ -47,7 +45,7 @@ class PluginStore {
     final raw = prefs.getString(_aliasesKey);
     if (raw == null || raw.isEmpty) return const {};
     try {
-      final j = jsonDecode(raw) as Map<String, dynamic>;
+      final j = jsonMap(jsonDecode(raw)) ?? const <String, dynamic>{};
       return j.map((k, v) => MapEntry(k, v.toString()));
     } catch (_) {
       return const {};

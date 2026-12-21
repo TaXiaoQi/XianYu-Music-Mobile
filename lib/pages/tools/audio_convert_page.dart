@@ -1,3 +1,4 @@
+import '../../src/core/json_safe.dart';
 import 'dart:convert';
 import 'dart:io';
 
@@ -170,18 +171,18 @@ class _AudioConvertPageState extends ConsumerState<AudioConvertPage> {
             );
         sw.stop();
         item.secs = sw.elapsedMilliseconds / 1000;
-        final list = jsonDecode(raw) as List;
+        final list = jsonMapList(jsonDecode(raw));
         if (list.isEmpty) {
           item.status = _Status.failed;
           item.error = tr('转换器未返回结果');
         } else {
-          final r = list.cast<Map<String, dynamic>>().first;
+          final r = list.first;
           if (r['success'] == true) {
-            item.output = r['outputPath'] as String?;
+            item.output = jsonNullableString(r['outputPath']);
             item.status = _Status.done;
           } else {
             item.status = _Status.failed;
-            item.error = (r['error'] as String?) ?? tr('未知错误');
+            item.error = jsonNullableString(r['error']) ?? tr('未知错误');
           }
         }
       } catch (e) {

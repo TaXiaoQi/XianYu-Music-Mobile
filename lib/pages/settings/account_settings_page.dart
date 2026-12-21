@@ -24,7 +24,6 @@ import '../../src/widgets/user_avatar.dart';
 import '../../src/i18n/i18n.dart';
 import '../../src/navigation/shell.dart' show landscapeSettingsCategoryProvider;
 import '../../src/settings/settings_native_service.dart';
-part 'account_settings_page.cards.dart';
 part 'account_settings_page.sync.dart';
 
 /// 子页入口：横屏改挂设置右面板容器（/cloud、/account 已注册为嵌入

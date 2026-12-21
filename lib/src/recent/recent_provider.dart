@@ -1,3 +1,4 @@
+import '../core/json_safe.dart';
 import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -52,11 +53,9 @@ class RecentManager extends StateNotifier<RecentState> {
         dbPath: dbPath,
         limit: BigInt.from(200),
       );
-      final list = (jsonDecode(json) as List)
-          .map((e) => e as Map<String, dynamic>)
-          .toList();
+      final list = jsonMapList(jsonDecode(json));
       final paths = list
-          .map((e) => e['songPath'] as String? ?? '')
+          .map((e) => jsonString(e['songPath']))
           .where((p) => p.isNotEmpty)
           .toList();
 
@@ -68,8 +67,8 @@ class RecentManager extends StateNotifier<RecentState> {
             dbPath: dbPath,
             paths: localPaths,
           );
-          for (final e in jsonDecode(songsJson) as List) {
-            final s = Song.fromJson(e as Map<String, dynamic>);
+          for (final e in jsonMapList(jsonDecode(songsJson))) {
+            final s = Song.fromJson(e);
             songMap[s.path] = s;
           }
         } catch (e) {
@@ -84,9 +83,9 @@ class RecentManager extends StateNotifier<RecentState> {
 
       final entries = <RecentEntry>[];
       for (final e in list) {
-        final path = e['songPath'] as String? ?? '';
+        final path = jsonString(e['songPath']);
         if (path.isEmpty) continue;
-        final playedAt = (e['playedAt'] as num?)?.toInt() ?? 0;
+        final playedAt = jsonInt(e['playedAt']);
         if (_isOnline(path)) {
           final meta = onlineMeta[path];
           if (meta != null) {

@@ -128,7 +128,10 @@ _AudioChain _resolveAudioChain(WidgetRef ref, QueueItem? item) {
         // 取尾段扩展名会吐 URL 编码乱码，改从上下文里的原始文件名取；
         // 采样率/位深/码率来自起播后的直链头部探测（见 _probeCloudSourceFormat）。
         try {
-          final file = (jsonDecode(item.cloudInfoJson!) as Map)['file'] as Map?;
+          final file = jsonMap(
+            (jsonMap(jsonDecode(item.cloudInfoJson!)) ??
+                const <String, dynamic>{})['file'],
+          );
           final name = (file?['name'] ?? '').toString();
           final dot = name.lastIndexOf('.');
           if (dot >= 0 && dot < name.length - 1) {

@@ -1,3 +1,4 @@
+import '../core/json_safe.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -103,7 +104,7 @@ Future<List<ImportedSong>> _fetchSourceSongs(
     final seen = <String>{};
     var page = 1;
     var maxPageSize = 0;
-    final total = (raw['trackCount'] as num?)?.toInt() ?? 0;
+    final total = (jsonInt(raw['trackCount']));
     while (page <= 50) {
       final result = await catalog.getMusicSheetInfoWithEnd(
         source,

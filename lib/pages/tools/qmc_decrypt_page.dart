@@ -1,3 +1,4 @@
+import '../../src/core/json_safe.dart';
 import 'dart:convert';
 import 'dart:io';
 
@@ -104,13 +105,14 @@ class _QmcDecryptPageState extends ConsumerState<QmcDecryptPage> {
               filePath: item.inputPath,
               ekey: ekey.isEmpty ? null : ekey,
             );
-        final map = (jsonDecode(json) as Map).cast<String, dynamic>();
-        item.outputPath = map['outputPath'] as String?;
-        final status = map['status'] as String? ?? '';
+        final map = (jsonMap(jsonDecode(json)) ?? const <String, dynamic>{});
+        item.outputPath = jsonNullableString(map['outputPath']);
+        final status = jsonString(map['status'], '');
         if (status == 'decrypted') {
           item.status = _DecryptStatus.decrypted;
-          item.crypto = map['crypto'] as String?;
-          item.renamed = (map['renamedTo'] as String?)?.isNotEmpty ?? false;
+          item.crypto = jsonNullableString(map['crypto']);
+          item.renamed =
+              (jsonNullableString(map['renamedTo']))?.isNotEmpty ?? false;
         } else {
           item.status = _DecryptStatus.notEncrypted;
         }

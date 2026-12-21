@@ -319,7 +319,9 @@ extension PlayerNotifierOnline on PlayerNotifier {
               'proc=${_player.processingState} url=$playUrl',
         );
       } else {
-        final code = (outcome as String).substring('rejected:'.length);
+        final code = outcome is String
+            ? outcome.substring('rejected:'.length)
+            : '';
         if (code.isEmpty) {
           // 竞速窗口内未被拒：剩余窗口回到 load 通道等待
           await loadFuture.timeout(const Duration(seconds: 1));
@@ -456,11 +458,10 @@ extension PlayerNotifierOnline on PlayerNotifier {
       p.join((await getTemporaryDirectory()).path, 'xianyu_decrypt'),
     );
     await dir.create(recursive: true);
-    final list = await dir
-        .list(followLinks: false)
-        .where((e) => e is File)
-        .cast<File>()
-        .toList();
+    final list = <File>[];
+    await for (final e in dir.list(followLinks: false)) {
+      if (e is File) list.add(e);
+    }
     final stats = <({File file, DateTime modified})>[];
     for (final f in list) {
       try {

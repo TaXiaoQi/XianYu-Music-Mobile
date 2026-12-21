@@ -4,6 +4,7 @@
 // 业务（列目录/分享/直链）经 cloud_remote 桥转发内嵌 Rust
 // （rust/src/cloud/pan123.rs）。
 
+import '../../core/json_safe.dart';
 import '../cloud_http.dart';
 import '../cloud_provider.dart';
 import '../cloud_remote.dart';
@@ -58,13 +59,12 @@ class Pan123Provider extends CloudProvider {
         body: {'passport': passport, 'password': password, 'remember': true},
         headers: {'User-Agent': _ua, 'Content-Type': 'application/json'},
       );
-      final code = (resp.json['code'] as num?)?.toInt() ?? -1;
+      final code = jsonInt(resp.json['code'], -1);
       if (code != 200) {
         _loginGate.recordFailure(id);
         throw CloudException((resp.json['message'] ?? '账号或密码错误').toString());
       }
-      final token = ((resp.json['data'] as Map<String, dynamic>)['token'] ?? '')
-          .toString();
+      final token = (jsonMap(resp.json['data'])?['token'] ?? '').toString();
       if (token.isEmpty) {
         _loginGate.recordFailure(id);
         throw const CloudException('登录失败');

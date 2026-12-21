@@ -1,5 +1,6 @@
 library;
 
+import '../core/json_safe.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -133,8 +134,8 @@ Future<MvAutoSyncResult?> analyzeMvLocalForSong({
       );
       return null;
     }
-    final offsetMs = (json['offsetMs'] as num?)?.toInt() ?? 0;
-    final confidence = (json['confidence'] as num?)?.toDouble() ?? 0.0;
+    final offsetMs = (jsonInt(json['offsetMs']));
+    final confidence = (jsonDouble(json['confidence']));
     if (json['trustworthy'] != true) {
       AppLog.info(
         'mv',

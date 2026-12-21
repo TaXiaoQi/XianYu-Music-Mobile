@@ -342,12 +342,15 @@ class _PlaylistDetailPageState extends ConsumerState<PlaylistDetailPage>
     final scheme = Theme.of(context).colorScheme;
     final manager = ref.read(playlistManagerProvider.notifier);
     final favState = ref.watch(favoritesProvider);
-    final playlist = state.playlists
-        .where((p) => p.id == widget.playlistId)
-        .cast<ImportedPlaylist?>()
-        .firstWhere((_) => true, orElse: () => null);
+    ImportedPlaylist? playlistOrNull;
+    for (final p in state.playlists) {
+      if (p.id == widget.playlistId) {
+        playlistOrNull = p;
+        break;
+      }
+    }
 
-    if (playlist == null) {
+    if (playlistOrNull == null) {
       return HideShellChrome(
         child: Scaffold(
           backgroundColor: appScaffoldBackground(context, ref),
@@ -373,6 +376,7 @@ class _PlaylistDetailPageState extends ConsumerState<PlaylistDetailPage>
       );
     }
 
+    final playlist = playlistOrNull;
     final showBatch = playlist.songs.isNotEmpty;
     final floating = ref.watch(
       settingsProvider.select((s) => s.valueOrNull?.floatingSearchBar ?? false),

@@ -13,6 +13,7 @@
 // refresh_token 单次有效，rust 刷新后的轮换凭据经响应 rotated_cred
 // 带回、由 cloud_remote 统一回写本地凭据存储。
 
+import '../../core/json_safe.dart';
 import 'dart:convert';
 
 import '../cloud_provider.dart';
@@ -153,7 +154,7 @@ window.addEventListener('message', function (e) {
     }
     Map<String, dynamic> parsed;
     try {
-      parsed = jsonDecode(raw) as Map<String, dynamic>;
+      parsed = (jsonMap(jsonDecode(raw)) ?? const <String, dynamic>{});
     } catch (_) {
       // 平台通道偶发返回转义形态（{\"rt\":...}）：包回引号整体解码还原
       // 一层再试。
@@ -162,7 +163,7 @@ window.addEventListener('message', function (e) {
         try {
           final dec = jsonDecode('"$raw"');
           if (dec is String) {
-            retry = jsonDecode(dec) as Map<String, dynamic>;
+            retry = (jsonMap(jsonDecode(dec)) ?? const <String, dynamic>{});
           }
         } catch (e) {
           developer.log(
@@ -187,9 +188,7 @@ window.addEventListener('message', function (e) {
     // 新通道：官方 callback postMessage 的 tokenInfo（/token/get 响应，
     // 字段在顶层，data 里可能有包裹）；旧通道：pollScript 打包的
     // {rt, uid, nick}。两者兼容解析。
-    final data = parsed['data'] is Map<String, dynamic>
-        ? parsed['data'] as Map<String, dynamic>
-        : const <String, dynamic>{};
+    final data = jsonMap(parsed['data']) ?? const <String, dynamic>{};
     String fieldOf(List<String> keys) {
       for (final k in keys) {
         final v = parsed[k] ?? data[k];

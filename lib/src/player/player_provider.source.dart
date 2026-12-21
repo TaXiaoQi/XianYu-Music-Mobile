@@ -20,7 +20,8 @@ extension PlayerNotifierSourceSwitch on PlayerNotifier {
     List<String> candidates,
   ) async {
     final engine = await _ref.read(pluginEngineProvider.future);
-    final songInfo = jsonDecode(songInfoJson) as Map<String, dynamic>;
+    final songInfo =
+        jsonMap(jsonDecode(songInfoJson)) ?? const <String, dynamic>{};
     // qs 源走原生取流（带 CENC cek），不依赖 lx 源脚本
     if (songInfo['source'] == 'qs') {
       return resolveQsUrl(candidates.first, songInfo);
@@ -29,12 +30,12 @@ extension PlayerNotifierSourceSwitch on PlayerNotifier {
       try {
         final resolved = await engine.resolveLxUrl(songInfo, quality);
         if (resolved == null) continue;
-        final url = resolved['url'] as String?;
+        final url = jsonNullableString(resolved['url']);
         if (PlayerNotifier._isPlayableUrl(url)) {
           return ResolvedMediaUrl(
             url: url!,
             quality: quality,
-            headers: resolved['headers'] as Map<String, String>?,
+            headers: jsonStringMap(resolved['headers']),
           );
         }
       } catch (e) {
@@ -75,8 +76,7 @@ extension PlayerNotifierSourceSwitch on PlayerNotifier {
     if (failedJson != null && failedJson.isNotEmpty) {
       try {
         failedPluginId =
-            ((jsonDecode(failedJson) as Map<String, dynamic>)['pluginId']
-                as String?) ??
+            jsonNullableString(jsonMap(jsonDecode(failedJson))?['pluginId']) ??
             '';
       } catch (_) {
         // 解析失败按默认值处理
@@ -323,7 +323,7 @@ extension PlayerNotifierSourceSwitch on PlayerNotifier {
     if (infoJson == null || infoJson.isEmpty) return false;
     var info = <String, dynamic>{};
     try {
-      info = jsonDecode(infoJson) as Map<String, dynamic>;
+      info = jsonMap(jsonDecode(infoJson)) ?? const <String, dynamic>{};
     } catch (_) {
       return false;
     }
@@ -342,7 +342,7 @@ extension PlayerNotifierSourceSwitch on PlayerNotifier {
     var expectPath = state.current?.path;
     if (await _switchViaSiblingPlatform(item)) return true;
 
-    final curSource = (info['source'] as String?) ?? item.source;
+    final curSource = jsonNullableString(info['source']) ?? item.source;
     var curKey = (curSource == null || curSource.isEmpty) ? '' : curSource;
     if (curKey.isEmpty) {
       final mj = info['musicInfo'];
@@ -351,14 +351,13 @@ extension PlayerNotifierSourceSwitch on PlayerNotifier {
           : '';
       if (label.isEmpty) {
         try {
-          final sj =
-              jsonDecode(item.onlineSongJson ?? '') as Map<String, dynamic>?;
+          final sj = jsonMap(jsonDecode(item.onlineSongJson ?? ''));
           final sm = sj?['musicInfo'];
           if (sm is Map<String, dynamic>) {
             label = (sm['platform'] ?? sm['source'])?.toString() ?? '';
           }
           if (label.trim().isEmpty) {
-            final pid = sj?['pluginId'] as String?;
+            final pid = jsonNullableString(sj?['pluginId']);
             if (pid != null && pid.isNotEmpty) {
               final engine = await _ref.read(pluginEngineProvider.future);
               label = await _platformLabelFromPluginMeta(engine, pid);
@@ -424,7 +423,7 @@ extension PlayerNotifierSourceSwitch on PlayerNotifier {
       }
       final Map<String, dynamic> raw;
       try {
-        raw = jsonDecode(rawJson) as Map<String, dynamic>;
+        raw = jsonMap(jsonDecode(rawJson)) ?? const <String, dynamic>{};
       } catch (_) {
         break;
       }

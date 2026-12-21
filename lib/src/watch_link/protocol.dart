@@ -1,5 +1,6 @@
 library;
 
+import '../core/json_safe.dart';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -104,7 +105,7 @@ LinkPlayMode linkPlayModeFromInt(int m) {
 }
 
 /// 兼容解析：先按字符串（v2 wire 格式），失败再按 int（旧固件数字枚举）。
-LinkPlayMode linkPlayModeFromDynamic(dynamic v) {
+LinkPlayMode linkPlayModeFromDynamic(Object? v) {
   if (v is String) return linkPlayModeFromString(v);
   if (v is int) return linkPlayModeFromInt(v);
   return LinkPlayMode.order;
@@ -129,7 +130,7 @@ class LinkMessage {
   final int type;
   final Map<String, dynamic> payload;
 
-  String? action() => payload['action'] as String?;
+  String? action() => jsonNullableString(payload['action']);
 
   static LinkMessage hello({
     required int ver,
@@ -416,16 +417,19 @@ class FrameDecoder {
       allowMalformed: false,
     );
     if (type == LinkMsgType.chunk) return _reassembleChunk(payload);
-    return LinkMessage(type, jsonDecode(payload) as Map<String, dynamic>);
+    return LinkMessage(
+      type,
+      jsonMap(jsonDecode(payload)) ?? const <String, dynamic>{},
+    );
   }
 
   LinkMessage? _reassembleChunk(String payload) {
-    final map = jsonDecode(payload) as Map<String, dynamic>;
-    final cid = map['cid'] as int;
-    final total = map['total'] as int;
-    final idx = map['idx'] as int;
-    final innerType = map['type'] as int;
-    final data = map['data'] as String;
+    final map = (jsonMap(jsonDecode(payload)) ?? const <String, dynamic>{});
+    final cid = jsonInt(map['cid'], -1);
+    final total = jsonInt(map['total']);
+    final idx = jsonInt(map['idx'], -1);
+    final innerType = jsonInt(map['type']);
+    final data = jsonString(map['data']);
     if (total <= 0 || total > 8192) return null;
     if (idx < 0 || idx >= total) return null;
     if (_chunks.length > 8 && !_chunks.containsKey(cid)) {
@@ -442,7 +446,7 @@ class FrameDecoder {
       final full = joined.map((i) => session.parts[i]!).join();
       return LinkMessage(
         session.innerType,
-        jsonDecode(full) as Map<String, dynamic>,
+        jsonMap(jsonDecode(full)) ?? const <String, dynamic>{},
       );
     }
     return null;

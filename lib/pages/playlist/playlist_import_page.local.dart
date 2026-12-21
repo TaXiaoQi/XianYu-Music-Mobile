@@ -207,20 +207,21 @@ class _LocalFolderTabState extends ConsumerState<_LocalFolderTab> {
           pathKey: path,
           format: f.ext,
         );
-        final parsed = jsonDecode(songJson) as Map<String, dynamic>;
-        if ((parsed['duration'] as num? ?? 0) > 0) {
+        final parsed =
+            (jsonMap(jsonDecode(songJson)) ?? const <String, dynamic>{});
+        if (jsonDouble(parsed['duration']) > 0) {
           // 封面/内嵌歌词趁 fd 打开时提取（content URI 播放期无法按
           // 路径直读），随 ImportedSong 持久化，列表与播放页直接可用
           final coverPath = await _extractCoverFromFd(path, fd, cacheRoot);
           final lyricsRaw = await _extractLyricsFromFd(fd);
           songs.add(
             ImportedSong(
-              title: (parsed['title'] as String? ?? '').isNotEmpty
-                  ? parsed['title'] as String
+              title: jsonString(parsed['title']).isNotEmpty
+                  ? jsonString(parsed['title'])
                   : f.name,
-              artist: parsed['artist'] as String? ?? '',
-              album: parsed['album'] as String? ?? '',
-              duration: (parsed['duration'] as num?)?.toInt() ?? 0,
+              artist: jsonString(parsed['artist'], ''),
+              album: jsonString(parsed['album'], ''),
+              duration: jsonInt(parsed['duration']),
               coverThumbPath: coverPath,
               lyricsRaw: lyricsRaw,
               localPath: path,
@@ -281,16 +282,17 @@ class _LocalFolderTabState extends ConsumerState<_LocalFolderTab> {
           pathKey: file.path,
           format: ext,
         );
-        final parsed = jsonDecode(songJson) as Map<String, dynamic>;
-        if ((parsed['duration'] as num? ?? 0) > 0) {
+        final parsed =
+            (jsonMap(jsonDecode(songJson)) ?? const <String, dynamic>{});
+        if (jsonDouble(parsed['duration']) > 0) {
           songs.add(
             ImportedSong(
-              title: (parsed['title'] as String? ?? '').isNotEmpty
-                  ? parsed['title'] as String
+              title: jsonString(parsed['title']).isNotEmpty
+                  ? jsonString(parsed['title'])
                   : f.name,
-              artist: parsed['artist'] as String? ?? '',
-              album: parsed['album'] as String? ?? '',
-              duration: (parsed['duration'] as num?)?.toInt() ?? 0,
+              artist: jsonString(parsed['artist'], ''),
+              album: jsonString(parsed['album'], ''),
+              duration: jsonInt(parsed['duration']),
               coverThumbPath: await _extractCoverFromPath(file.path, cacheRoot),
               localPath: file.path,
               path: file.path,
@@ -351,8 +353,8 @@ class _LocalFolderTabState extends ConsumerState<_LocalFolderTab> {
   Future<String?> _extractLyricsFromFd(int fd) async {
     try {
       final editJson = await getSongLyricsForEdit(path: '/proc/self/fd/$fd');
-      final edit = jsonDecode(editJson) as Map<String, dynamic>;
-      final lyrics = (edit['lyrics'] as String?)?.trim() ?? '';
+      final edit = (jsonMap(jsonDecode(editJson)) ?? const <String, dynamic>{});
+      final lyrics = jsonNullableString(edit['lyrics'])?.trim() ?? '';
       return lyrics.isEmpty ? null : lyrics;
     } catch (_) {
       return null;

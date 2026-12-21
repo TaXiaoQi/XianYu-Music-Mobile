@@ -75,7 +75,11 @@ extension _RecognizePageStatePart1 on _RecognizePageState {
       'hash': m.hash,
       'types': [
         for (final e in m.types.entries)
-          {'type': e.key, 'size': '', 'hash': (e.value as Map)['hash']},
+          {
+            'type': e.key,
+            'size': '',
+            'hash': (jsonMap(e.value) ?? const <String, dynamic>{})['hash'],
+          },
       ],
       '_types': m.types,
     };
@@ -162,9 +166,7 @@ extension _RecognizePageStatePart1 on _RecognizePageState {
         query: m.name,
         limit: BigInt.from(50),
       );
-      final list = (jsonDecode(json) as List)
-          .map((e) => Song.fromJson(e as Map<String, dynamic>))
-          .toList();
+      final list = jsonMapList(jsonDecode(json)).map(Song.fromJson).toList();
       Song? titleOnly;
       for (final s in list) {
         if (!_RecognizePageState._titleMatches(m.name, s.title)) continue;

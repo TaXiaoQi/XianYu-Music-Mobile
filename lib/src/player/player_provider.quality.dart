@@ -11,14 +11,14 @@ extension PlayerNotifierQuality on PlayerNotifier {
     if (json == null || json.isEmpty) return;
     String key;
     try {
-      final songJson = jsonDecode(json) as Map<String, dynamic>;
+      final songJson = jsonMap(jsonDecode(json)) ?? const <String, dynamic>{};
       key = _songProbeKey(songJson, item);
     } catch (_) {
       return;
     }
     if (!_prewarmKeys.add(key)) return;
     try {
-      final songJson = jsonDecode(json) as Map<String, dynamic>;
+      final songJson = jsonMap(jsonDecode(json)) ?? const <String, dynamic>{};
       final probe = onlineQualityProbeRegistry.ensure(
         key,
         _buildResolveCallback(songJson, item),
@@ -174,7 +174,8 @@ extension PlayerNotifierQuality on PlayerNotifier {
       if (hasPlugin) {
         final u = await _resolvePluginUrl(songJson, q, itemPath: item.path);
         if (u != null && PlayerNotifier._isPlayableUrl(u.url)) return u;
-        final musicInfo = songJson['musicInfo'] as Map<String, dynamic>? ?? {};
+        final musicInfo =
+            jsonMap(songJson['musicInfo']) ?? const <String, dynamic>{};
         final fallbackInfo = <String, dynamic>{
           if ((jsonNullableString(songJson['source']))?.isNotEmpty ?? false)
             'source': songJson['source'],
@@ -194,7 +195,8 @@ extension PlayerNotifierQuality on PlayerNotifier {
   ) async {
     try {
       final engine = await _ref.read(pluginEngineProvider.future);
-      final songInfo = jsonDecode(songInfoJson) as Map<String, dynamic>;
+      final songInfo =
+          jsonMap(jsonDecode(songInfoJson)) ?? const <String, dynamic>{};
       // qs 源走原生取流（带 CENC cek），不依赖 lx 源脚本
       if (songInfo['source'] == 'qs') {
         return await resolveQsUrl(quality, songInfo);
@@ -202,7 +204,7 @@ extension PlayerNotifierQuality on PlayerNotifier {
       final resolved = await engine
           .resolveLxUrl(songInfo, quality)
           .timeout(const Duration(seconds: 8));
-      final url = resolved?['url'] as String?;
+      final url = jsonNullableString(resolved?['url']);
       if (!PlayerNotifier._isPlayableUrl(url)) {
         AppLog.warn('lx', '[lxResolve] 插件 $quality 无结果/非法直链: $url');
         return null;
@@ -210,7 +212,7 @@ extension PlayerNotifierQuality on PlayerNotifier {
       AppLog.info('lx', '[lxResolve] 插件 $quality 命中');
       return ResolvedMediaUrl(
         url: url!,
-        headers: resolved?['headers'] as Map<String, String>?,
+        headers: jsonStringMap(resolved?['headers']),
       );
     } catch (e) {
       AppLog.error('lx', '[lxResolve] 插件 $quality 异常: $e');
@@ -309,7 +311,7 @@ extension PlayerNotifierQuality on PlayerNotifier {
     if (json == null || json.isEmpty) return null;
     QualityProbeResult? resolved;
     try {
-      final songJson = jsonDecode(json) as Map<String, dynamic>;
+      final songJson = jsonMap(jsonDecode(json)) ?? const <String, dynamic>{};
       final key = _songProbeKey(songJson, item);
       final probe = onlineQualityProbeRegistry.ensure(
         key,
@@ -357,7 +359,7 @@ extension PlayerNotifierQuality on PlayerNotifier {
     final json = item?.onlineSongJson ?? item?.onlineInfoJson;
     if (item == null || json == null || json.isEmpty) return const {};
     try {
-      final songJson = jsonDecode(json) as Map<String, dynamic>;
+      final songJson = jsonMap(jsonDecode(json)) ?? const <String, dynamic>{};
       final key = _songProbeKey(songJson, item);
       final probe = onlineQualityProbeRegistry.peek(key);
       if (probe == null) return const {};
@@ -443,7 +445,7 @@ extension PlayerNotifierQuality on PlayerNotifier {
 
   Map<String, int> _metadataQualitySizes(Map<String, dynamic> songJson) {
     final out = <String, int>{};
-    void scan(dynamic raw) {
+    void scan(Object? raw) {
       if (raw is! Map) return;
       final m = (jsonMap(raw) ?? const <String, dynamic>{});
       for (final entry in m.entries) {
@@ -485,7 +487,7 @@ extension PlayerNotifierQuality on PlayerNotifier {
     );
     if (json == null || json.isEmpty) return const [];
     try {
-      final songJson = jsonDecode(json) as Map<String, dynamic>;
+      final songJson = jsonMap(jsonDecode(json)) ?? const <String, dynamic>{};
       final key = _songProbeKey(songJson, item!);
       final probe = onlineQualityProbeRegistry.ensure(
         key,
@@ -596,7 +598,7 @@ extension PlayerNotifierQuality on PlayerNotifier {
     final json = item?.onlineSongJson ?? item?.onlineInfoJson;
     if (item == null || json == null || json.isEmpty) return false;
     try {
-      final songJson = jsonDecode(json) as Map<String, dynamic>;
+      final songJson = jsonMap(jsonDecode(json)) ?? const <String, dynamic>{};
       final pid = jsonNullableString(songJson['pluginId']);
       return pid != null && pid.isNotEmpty;
     } catch (_) {
@@ -615,7 +617,7 @@ extension PlayerNotifierQuality on PlayerNotifier {
     if (item == null || json == null || json.isEmpty) return false;
     final String? pluginId;
     try {
-      final songJson = jsonDecode(json) as Map<String, dynamic>;
+      final songJson = jsonMap(jsonDecode(json)) ?? const <String, dynamic>{};
       pluginId = jsonNullableString(songJson['pluginId']);
     } catch (_) {
       return false;

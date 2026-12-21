@@ -25,9 +25,9 @@ class AudioDeviceInfoX {
   final bool isBt;
 
   static AudioDeviceInfoX fromMap(Map<dynamic, dynamic> m) => AudioDeviceInfoX(
-    id: (m['id'] as num?)?.toInt() ?? 0,
-    type: (m['type'] as num?)?.toInt() ?? 0,
-    name: (m['name'] as String?) ?? '',
+    id: (jsonInt(m['id'])),
+    type: (jsonInt(m['type'])),
+    name: (jsonString(m['name'])),
     isLeAudio: m['isLeAudio'] == true,
     isBt: m['isBt'] == true,
   );
@@ -56,8 +56,8 @@ class AudioDevicesState {
   /// codec 事件合并：只更新 codec 字段，保留设备列表快照。
   AudioDevicesState withCodec(Map<dynamic, dynamic> m) => AudioDevicesState(
     outputs: outputs,
-    codecName: m['codecName'] as String?,
-    codecSampleRate: (m['codecSampleRate'] as num?)?.toInt(),
+    codecName: jsonNullableString(m['codecName']),
+    codecSampleRate: (jsonNullableInt(m['codecSampleRate'])),
   );
 
   AudioDeviceInfoX? _firstWhere(bool Function(AudioDeviceInfoX) test) {
@@ -134,7 +134,7 @@ class AudioDevicesNotifier extends StateNotifier<AudioDevicesState> {
     );
   }
 
-  void _onEvent(dynamic event) {
+  void _onEvent(Object? event) {
     if (event is List) {
       state = state.fromList(event);
       return;

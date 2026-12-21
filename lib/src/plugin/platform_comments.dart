@@ -111,7 +111,9 @@ CommentItem _mapWy(Object? raw) {
         (jsonNullableString(au['avatarImgUrlStr']));
   }
   final user = au is Map
-      ? ((jsonMap(au) ?? const <String, dynamic>{})['nickname'] as String?) ??
+      ? jsonNullableString(
+              (jsonMap(au) ?? const <String, dynamic>{})['nickname'],
+            ) ??
             ''
       : '';
   final ip = m['ipLocation'];

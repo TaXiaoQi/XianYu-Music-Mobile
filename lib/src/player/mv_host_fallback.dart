@@ -1,5 +1,6 @@
 library;
 
+import '../core/json_safe.dart';
 import 'dart:convert';
 import '../core/app_http.dart';
 import '../core/application_logger.dart';
@@ -34,13 +35,13 @@ Iterable<String> _identityStrings(Map<String, dynamic> song) sync* {
   }
 }
 
-Map<String, dynamic>? _strMap(dynamic v) {
+Map<String, dynamic>? _strMap(Object? v) {
   if (v is! Map) return null;
   return Map<String, dynamic>.from(v);
 }
 
 /// 把 String / List 形态的备用地址里的 http(s) 链接收集进 [out]
-void _addHttpUrls(dynamic val, List<String> out) {
+void _addHttpUrls(Object? val, List<String> out) {
   if (val is String && val.toLowerCase().startsWith('http')) {
     out.add(val);
   } else if (val is List) {
@@ -210,7 +211,7 @@ Future<MvSource?> resolveKugouMvSource(String mvHash, String quality) async {
           label: e.$1,
           height: e.$2.$1,
           bitrate: e.$2.$2['bitrate'] is num
-              ? (e.$2.$2['bitrate'] as num).toInt()
+              ? jsonInt(e.$2.$2['bitrate'])
               : null,
           size: _streamSize(e.$2.$2),
           codec: codecOf(e.$2.$2),
@@ -224,7 +225,7 @@ Future<MvSource?> resolveKugouMvSource(String mvHash, String quality) async {
     videoQuality: selected.$1,
     mimeType: 'video/mp4',
     height: stream['height'] is num
-        ? (stream['height'] as num).toInt()
+        ? jsonInt(stream['height'])
         : selected.$2.$1,
     availableVideoQualities: qualities,
     backupUrls: backupUrls,
@@ -350,11 +351,11 @@ Future<MvSource?> resolveBilibiliVideoSource(
   );
   final data = _strMap(play?['data']);
   // 服务端实授档位（try_look 未登录上限 720P）
-  final dashGrantedQn = (data?['quality'] as num?)?.toInt() ?? qn;
+  final dashGrantedQn = jsonNullableInt(data?['quality']) ?? qn;
 
   final durls = <Map<String, dynamic>>[];
   if (data?['durl'] is List) {
-    for (final e in data?['durl'] as List) {
+    for (final e in jsonList(data?['durl'])) {
       final v = _strMap(e);
       if (v != null) durls.add(v);
     }
@@ -370,7 +371,7 @@ Future<MvSource?> resolveBilibiliVideoSource(
         final u2 = _firstString([() => durls[1]['url']?.toString() ?? '']);
         if (u2.toLowerCase().startsWith('http')) backupUrls.add(u2);
       }
-      final grantedQn = (data?['quality'] as num?)?.toInt() ?? qn;
+      final grantedQn = jsonNullableInt(data?['quality']) ?? qn;
       AppLog.debug('mv', 'bili durl 合流 qn=$grantedQn');
       return MvSource(
         url: url,
@@ -391,18 +392,17 @@ Future<MvSource?> resolveBilibiliVideoSource(
   final dash = _strMap(data?['dash']);
   final dashVideos = <Map<String, dynamic>>[];
   if (dash != null && dash['video'] is List) {
-    for (final e in dash['video'] as List) {
+    for (final e in jsonList(dash['video'])) {
       final v = _strMap(e);
       if (v != null) dashVideos.add(v);
     }
   }
   bool isAvc(Map<String, dynamic> v) =>
       (v['codecs']?.toString() ?? '').startsWith('avc1');
-  int qid(Map<String, dynamic> v) => (v['id'] as num?)?.toInt() ?? 0;
+  int qid(Map<String, dynamic> v) => jsonInt(v['id']);
   // 海思等硬解对宽度非 16 对齐的流（B站 480P=852 典型中招）init 会失败，
   // 优先取对齐流；width 缺失按对齐处理
-  bool aligned(Map<String, dynamic> v) =>
-      ((v['width'] as num?)?.toInt() ?? 0) % 16 == 0;
+  bool aligned(Map<String, dynamic> v) => jsonInt(v['width']) % 16 == 0;
   final compatible = dashVideos.where((v) => qid(v) <= qn).toList()
     ..sort((a, b) => qid(b).compareTo(qid(a)));
 
@@ -442,8 +442,8 @@ Future<MvSource?> resolveBilibiliVideoSource(
       headers: const {'Referer': 'https://www.bilibili.com/'},
       videoQuality: _biliQualityLabels[qid(video)] ?? quality,
       mimeType: mimeType,
-      width: video['width'] is num ? (video['width'] as num).toInt() : null,
-      height: video['height'] is num ? (video['height'] as num).toInt() : null,
+      width: video['width'] is num ? jsonInt(video['width']) : null,
+      height: video['height'] is num ? jsonInt(video['height']) : null,
       // dash 兜底同样按实得能力档标注（try_look 后 dash 也可上 720P）
       availableVideoQualities: _biliQualityPresets
           .where((p) => p.qn <= (dashGrantedQn > 64 ? 64 : dashGrantedQn))
@@ -479,7 +479,7 @@ Future<MvSource?> _resolveBiliMergedFallback(
   final mergedData = merged == null ? null : _strMap(merged['data']);
   final mergedDurls = <Map<String, dynamic>>[];
   if (mergedData?['durl'] is List) {
-    for (final e in mergedData!['durl'] as List) {
+    for (final e in jsonList(mergedData!['durl'])) {
       final v = _strMap(e);
       if (v != null) mergedDurls.add(v);
     }
@@ -494,7 +494,7 @@ Future<MvSource?> _resolveBiliMergedFallback(
   final mergedBackups = <String>[];
   _addHttpUrls(d0['backup_url'], mergedBackups);
   _addHttpUrls(d0['backupUrl'], mergedBackups);
-  final grantedQn = (mergedData?['quality'] as num?)?.toInt() ?? qn;
+  final grantedQn = jsonNullableInt(mergedData?['quality']) ?? qn;
   AppLog.debug('mv', 'bili merged durl fallback qn=$grantedQn');
   return MvSource(
     url: mergedUrl,

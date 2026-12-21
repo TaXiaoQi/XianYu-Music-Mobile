@@ -118,7 +118,7 @@ extension AccountApiSync on AccountApi {
       if (deletePaths.isNotEmpty) 'delete_paths': deletePaths,
       'merge': merge,
     }, fetchTimeoutMs: 15000);
-    return (data['song_count'] as num?)?.toInt() ?? 0;
+    return jsonInt(data['song_count']);
   }
 
   /// 下载云端收藏 + 删除广播账本：deletedPaths 为其他端「删除全部/删除云端」
@@ -133,12 +133,10 @@ extension AccountApiSync on AccountApi {
       'user_id': ciyuanxiId,
     }, fetchTimeoutMs: 15000);
     return (
-      favorites: ((data['favorites'] as List?) ?? const [])
-          .whereType<Map<String, dynamic>>()
-          .toList(),
-      deletedPaths: ((data['deleted_paths'] as List?) ?? const [])
-          .whereType<String>()
-          .toList(),
+      favorites: jsonMapList(data['favorites']),
+      deletedPaths: jsonList(
+        data['deleted_paths'],
+      ).whereType<String>().toList(),
     );
   }
 
@@ -177,7 +175,7 @@ extension AccountApiSync on AccountApi {
       'user_id': ciyuanxiId,
       'history': history,
     }, fetchTimeoutMs: 30000);
-    return (data['history_count'] as num?)?.toInt() ?? 0;
+    return jsonInt(data['history_count']);
   }
 
   Future<List<Map<String, dynamic>>> downloadHistory() async {
@@ -188,9 +186,7 @@ extension AccountApiSync on AccountApi {
     final data = await _action('history_sync_download', {
       'user_id': ciyuanxiId,
     }, fetchTimeoutMs: 15000);
-    return ((data['history'] as List?) ?? const [])
-        .whereType<Map<String, dynamic>>()
-        .toList();
+    return jsonMapList(data['history']);
   }
 
   Future<void> deleteCloudPlaylist(String playlistId) async {
@@ -221,7 +217,7 @@ extension AccountApiSync on AccountApi {
     var current = <Map<String, dynamic>>[];
     var currentSongs = 0;
     for (final p in playlists) {
-      final songs = (p['songs'] as List?) ?? const [];
+      final songs = jsonList(p['songs']);
       if (current.isNotEmpty &&
           currentSongs + songs.length > maxSongsPerChunk) {
         chunks.add(current);
@@ -246,8 +242,8 @@ extension AccountApiSync on AccountApi {
     }, fetchTimeoutMs: 50000);
     final idMap = jsonMapList(finish['id_map']);
     return (
-      playlistCount: (finish['playlist_count'] as num?)?.toInt() ?? 0,
-      songTotal: (finish['song_total'] as num?)?.toInt() ?? 0,
+      playlistCount: (jsonInt(finish['playlist_count'])),
+      songTotal: (jsonInt(finish['song_total'])),
       idMap: idMap,
     );
   }

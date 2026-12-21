@@ -7,6 +7,7 @@
 // 路径语义与浏览页一致：path 型盘存绝对路径，id 型盘存目录 id
 //（取「条目 path 非空且异于当前目录时用 path，否则用 id」）。
 
+import '../core/json_safe.dart';
 import 'dart:convert';
 
 import 'package:collection/collection.dart';
@@ -40,7 +41,7 @@ class CloudFolderNameCache {
     try {
       final stored = await SecureStore.read(_kNamesKey);
       if (stored != null && stored.isNotEmpty) {
-        final raw = jsonDecode(stored) as Map<String, dynamic>;
+        final raw = (jsonMap(jsonDecode(stored)) ?? const <String, dynamic>{});
         raw.forEach((k, v) {
           if (v is Map) {
             map[k] = v.map((kk, vv) => MapEntry('$kk', '$vv'));
@@ -172,7 +173,7 @@ class CloudFolderSelectionStore {
     try {
       final stored = await SecureStore.read(_kFolderSelKey);
       if (stored != null && stored.isNotEmpty) {
-        final raw = jsonDecode(stored) as Map<String, dynamic>;
+        final raw = (jsonMap(jsonDecode(stored)) ?? const <String, dynamic>{});
         raw.forEach((k, v) {
           if (v is List) {
             map[k] = v.whereType<String>().toList();
