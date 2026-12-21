@@ -364,7 +364,7 @@ class LibraryNotifier extends StateNotifier<LibraryState> {
 
     final tmp = await getTemporaryDirectory();
     final safScanRoot = p.join(tmp.path, 'saf_scan');
-    SafChannel.clearScannedCopiesRoot(safScanRoot);
+    await SafChannel.clearScannedCopiesRoot(safScanRoot);
 
     var total = 0;
     final errors = <String>[];

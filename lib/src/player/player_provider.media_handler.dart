@@ -11,12 +11,12 @@ class XianYuAudioHandler extends as_pkg.BaseAudioHandler
         : CoverMaterializer(notifier._ref.read(coverProxyProvider));
   }
 
-  void syncMediaItem(QueueItem item, double durationSecs) {
+  Future<void> syncMediaItem(QueueItem item, double durationSecs) async {
     _lastSyncItem = item;
     _lastSyncDuration = durationSecs;
-    mediaItem.add(
-      _buildMediaItem(item, durationSecs, _materializer.artUriFor(item)),
-    );
+    final artUri = await _materializer.artUriFor(item);
+    if (_lastSyncItem?.path != item.path) return;
+    mediaItem.add(_buildMediaItem(item, durationSecs, artUri));
     unawaited(
       _materializer.materializeOnlineArt(item).then((path) {
         if (path != null && _lastSyncItem?.path == item.path) {
@@ -28,15 +28,22 @@ class XianYuAudioHandler extends as_pkg.BaseAudioHandler
     );
   }
 
-  void syncQueue(List<QueueItem> items, Map<String, String> artCache) {
-    queue.add([
-      for (final item in items)
+  Future<void> syncQueue(
+    List<QueueItem> items,
+    Map<String, String> artCache,
+  ) async {
+    final out = <as_pkg.MediaItem>[];
+    for (final item in items) {
+      final artUri = await _materializer.artUriForWithCache(item, artCache);
+      out.add(
         _buildMediaItem(
           item,
           _lastSyncItem?.path == item.path ? _lastSyncDuration : 0,
-          _materializer.artUriForWithCache(item, artCache),
+          artUri,
         ),
-    ]);
+      );
+    }
+    queue.add(out);
   }
 
   QueueItem? _lastSyncItem;
@@ -65,7 +72,7 @@ class XianYuAudioHandler extends as_pkg.BaseAudioHandler
     );
   }
 
-  as_pkg.MediaItem _browseSong(QueueItem item) {
+  Future<as_pkg.MediaItem> _browseSong(QueueItem item) async {
     return as_pkg.MediaItem(
       id: item.path,
       title: item.title,
@@ -74,7 +81,7 @@ class XianYuAudioHandler extends as_pkg.BaseAudioHandler
       duration: item.durationMs > 0
           ? Duration(milliseconds: item.durationMs)
           : null,
-      artUri: _materializer.artUriFor(item),
+      artUri: await _materializer.artUriFor(item),
       playable: true,
     );
   }
@@ -129,7 +136,11 @@ class XianYuAudioHandler extends as_pkg.BaseAudioHandler
         ? items.sublist(0, _browseMaxChildren)
         : items;
     _browseContexts[parentMediaId] = capped;
-    return [for (final item in capped) _browseSong(item)];
+    final out = <as_pkg.MediaItem>[];
+    for (final item in capped) {
+      out.add(await _browseSong(item));
+    }
+    return out;
   }
 
   @override
@@ -150,7 +161,7 @@ class XianYuAudioHandler extends as_pkg.BaseAudioHandler
     }
     for (final items in _browseContexts.values) {
       final idx = items.indexWhere((e) => e.path == mediaId);
-      if (idx >= 0) return _browseSong(items[idx]);
+      if (idx >= 0) return await _browseSong(items[idx]);
     }
     return null;
   }
@@ -195,7 +206,10 @@ class XianYuAudioHandler extends as_pkg.BaseAudioHandler
   String? _bluetoothLyric;
   String? _bluetoothLyricPath;
 
-  void setBluetoothLyric(String? line, {required String songPath}) {
+  Future<void> setBluetoothLyric(
+    String? line, {
+    required String songPath,
+  }) async {
     if (line == null) {
       if (_bluetoothLyricPath == songPath) _bluetoothLyricPath = null;
       _bluetoothLyric = null;
@@ -205,9 +219,8 @@ class XianYuAudioHandler extends as_pkg.BaseAudioHandler
     }
     final item = _lastSyncItem;
     if (item != null) {
-      mediaItem.add(
-        _buildMediaItem(item, _lastSyncDuration, _materializer.artUriFor(item)),
-      );
+      final artUri = await _materializer.artUriFor(item);
+      mediaItem.add(_buildMediaItem(item, _lastSyncDuration, artUri));
     }
   }
 
@@ -218,7 +231,7 @@ class XianYuAudioHandler extends as_pkg.BaseAudioHandler
   String? _notifLyric;
   String? _notifLyricPath;
 
-  void setNotifLyric(String? line, {required String songPath}) {
+  Future<void> setNotifLyric(String? line, {required String songPath}) async {
     if (line == null) {
       if (_notifLyricPath == songPath) _notifLyricPath = null;
       _notifLyric = null;
@@ -228,9 +241,8 @@ class XianYuAudioHandler extends as_pkg.BaseAudioHandler
     }
     final item = _lastSyncItem;
     if (item != null) {
-      mediaItem.add(
-        _buildMediaItem(item, _lastSyncDuration, _materializer.artUriFor(item)),
-      );
+      final artUri = await _materializer.artUriFor(item);
+      mediaItem.add(_buildMediaItem(item, _lastSyncDuration, artUri));
     }
   }
 

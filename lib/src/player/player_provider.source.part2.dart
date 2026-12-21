@@ -8,9 +8,9 @@ extension PlayerNotifierSourceSwitchPart2 on PlayerNotifier {
       final json = item.onlineSongJson;
       if (json == null || json.isEmpty) return false;
       final songJson = jsonDecode(json) as Map<String, dynamic>;
-      final pluginId = songJson['pluginId'] as String?;
-      final format = songJson['format'] as String? ?? 'lx';
-      final sourceKey = songJson['source'] as String? ?? '';
+      final pluginId = jsonNullableString(songJson['pluginId']);
+      final format = jsonString(songJson['format'], 'lx');
+      final sourceKey = jsonString(songJson['source']);
       final musicInfo = songJson['musicInfo'] as Map<String, dynamic>? ?? {};
       if (pluginId == null || pluginId.isEmpty) return false;
       if (state.current?.path != item.path) return false;
@@ -53,8 +53,9 @@ extension PlayerNotifierSourceSwitchPart2 on PlayerNotifier {
         );
         if (healed != null) {
           final (plugin, newJson) = healed;
-          final newFormat = newJson['format'] as String? ?? format;
-          final newSourceKey = newJson['source'] as String? ?? sourceKey;
+          final newFormat = jsonNullableString(newJson['format']) ?? format;
+          final newSourceKey =
+              jsonNullableString(newJson['source']) ?? sourceKey;
           final newMusicInfo =
               newJson['musicInfo'] as Map<String, dynamic>? ?? musicInfo;
           if (usesMfSandboxValue(newFormat)) {
@@ -93,9 +94,9 @@ extension PlayerNotifierSourceSwitchPart2 on PlayerNotifier {
       if (healedJson != null) {
         _applyCrossFormatHealToState(
           itemPath: item.path,
-          pluginId: healedJson['pluginId'] as String? ?? pluginId,
+          pluginId: jsonNullableString(healedJson['pluginId']) ?? pluginId,
           newOnlineSongJson: jsonEncode(healedJson),
-          newSource: healedJson['source'] as String? ?? sourceKey,
+          newSource: jsonNullableString(healedJson['source']) ?? sourceKey,
           newOnlineInfoJson: jsonEncode(healedJson['musicInfo'] ?? musicInfo),
         );
       }
@@ -140,10 +141,10 @@ extension PlayerNotifierSourceSwitchPart2 on PlayerNotifier {
     String itemPath = '',
   }) async {
     try {
-      final pluginId = songJson['pluginId'] as String?;
-      var sourceKey = songJson['source'] as String? ?? '';
+      final pluginId = jsonNullableString(songJson['pluginId']);
+      var sourceKey = jsonString(songJson['source']);
       var musicInfo = songJson['musicInfo'] as Map<String, dynamic>? ?? {};
-      var format = songJson['format'] as String? ?? 'lx';
+      var format = jsonString(songJson['format'], 'lx');
       if (pluginId == null || pluginId.isEmpty) return null;
 
       final engine = await _ref.read(pluginEngineProvider.future);
@@ -195,8 +196,10 @@ extension PlayerNotifierSourceSwitchPart2 on PlayerNotifier {
             return null;
           }
           source = [healedCross.$1];
-          final newFormat = healedCross.$2['format'] as String? ?? format;
-          final newSource = healedCross.$2['source'] as String? ?? sourceKey;
+          final newFormat =
+              jsonNullableString(healedCross.$2['format']) ?? format;
+          final newSource =
+              jsonNullableString(healedCross.$2['source']) ?? sourceKey;
           final newMusicInfo =
               healedCross.$2['musicInfo'] as Map<String, dynamic>? ?? musicInfo;
           format = newFormat;

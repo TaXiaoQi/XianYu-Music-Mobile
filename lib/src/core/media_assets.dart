@@ -128,7 +128,7 @@ class MediaAssets {
     if (srcPath.isEmpty) return null;
     final src = File(srcPath);
     try {
-      if (!src.existsSync() || src.lengthSync() <= 0) return null;
+      if (!await src.exists() || await src.length() <= 0) return null;
       if (isInDir(srcPath, subdir)) return srcPath;
       final dir = await _ensure(subdir);
       final base = (stem == null || stem.isEmpty)
@@ -155,7 +155,7 @@ class MediaAssets {
       final convertedPath = converted?.path;
       if (convertedPath != null) {
         final f = File(convertedPath);
-        if (f.existsSync() && f.lengthSync() > 0) return convertedPath;
+        if (await f.exists() && await f.length() > 0) return convertedPath;
       }
       return null;
     } catch (e) {
@@ -220,14 +220,14 @@ class MediaAssets {
     final target = File(p.join(dir.path, name));
     if (target.path == src.path) return src.path;
     await src.copy(target.path);
-    if (!target.existsSync() || target.lengthSync() <= 0) return null;
+    if (!await target.exists() || await target.length() <= 0) return null;
     return target.path;
   }
 
   static Future<Directory> _ensure(String relative) async {
     final docs = await getApplicationDocumentsDirectory();
     final dir = Directory(p.join(docs.path, relative));
-    if (!dir.existsSync()) dir.createSync(recursive: true);
+    await dir.create(recursive: true);
     return dir;
   }
 }

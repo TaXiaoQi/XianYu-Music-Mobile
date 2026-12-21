@@ -20,13 +20,21 @@ extension PlayerNotifierSession on PlayerNotifier {
     if (sig == null) return;
     if (!force && sig == _mediaSessionSig) return;
     _mediaSessionSig = sig;
-    final cur = state.current;
+    final playback = state;
+    final token = ++_mediaSyncToken;
+    unawaited(_syncToSystemMediaSessionNow(playback, token));
+  }
+
+  Future<void> _syncToSystemMediaSessionNow(
+    PlaybackState playback,
+    int token,
+  ) async {
+    final cur = playback.current;
     if (cur == null) return;
     var item = cur;
     if (!cur.isOnline && cur.coverUrl?.isNotEmpty != true) {
       final hd = coverMaterializer.hdCoverCache[cur.path];
-      if (hd != null && hd.isNotEmpty && File(hd).existsSync()) {
-        // 内嵌原图（高清）：锁屏/通知放大展示不糊。
+      if (hd != null && hd.isNotEmpty && await File(hd).exists()) {
         item = cur.copyWith(coverPath: hd);
       } else {
         final cp = cur.coverPath;
@@ -34,38 +42,36 @@ extension PlayerNotifierSession on PlayerNotifier {
             cp != null &&
             cp.isNotEmpty &&
             !cp.startsWith('http') &&
-            File(cp).existsSync();
+            await File(cp).exists();
         if (!coverPathLive) {
           final cached = coverMaterializer.notifCoverCache[cur.path];
           if (cached != null && cached.isNotEmpty) {
             item = cur.copyWith(coverPath: cached);
           }
         }
-        // 缩略图先行占位，同时异步提取内嵌原图，完成后重推。
         unawaited(_materializeLocalHdCover(cur));
       }
     }
-    _ref
-        .read(playerRuntimeProvider)
-        .audioHandler
-        ?.syncMediaItem(item, state.duration);
-    if (state.queue.isNotEmpty) {
-      _ref
-          .read(playerRuntimeProvider)
-          .audioHandler
-          ?.syncQueue(state.queue, coverMaterializer.notifCoverCache);
+    if (token != _mediaSyncToken) return;
+    final handler = _ref.read(playerRuntimeProvider).audioHandler;
+    if (handler == null) return;
+    await handler.syncMediaItem(item, playback.duration);
+    if (token != _mediaSyncToken) return;
+    if (playback.queue.isNotEmpty) {
+      await handler.syncQueue(
+        playback.queue,
+        coverMaterializer.notifCoverCache,
+      );
+      if (token != _mediaSyncToken) return;
     }
-    _ref
-        .read(playerRuntimeProvider)
-        .audioHandler
-        ?.syncPlaybackState(
-          isPlaying: state.isPlaying,
-          positionSecs: state.position,
-          durationSecs: state.duration,
-          isFavorite: _ref.read(favoritesProvider).contains(cur.path),
-          playMode: state.playMode,
-          queueIndex: state.queueIndex,
-        );
+    handler.syncPlaybackState(
+      isPlaying: playback.isPlaying,
+      positionSecs: playback.position,
+      durationSecs: playback.duration,
+      isFavorite: _ref.read(favoritesProvider).contains(cur.path),
+      playMode: playback.playMode,
+      queueIndex: playback.queueIndex,
+    );
   }
 
   Future<void> _resolveNotificationCover(QueueItem item) async {

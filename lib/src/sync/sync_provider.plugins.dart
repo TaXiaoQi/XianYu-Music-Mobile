@@ -125,7 +125,7 @@ class PluginsSyncService {
           try {
             await _api.uploadPluginsBatch(items, subscriptions: subs);
             await PluginSyncState.setSyncedIds(
-              items.map((p) => p['id'] as String).toList(),
+              items.map((p) => jsonString(p['id'])).toList(),
             );
             await PluginSyncState.recordUploadedScriptHashes(batchHashes);
             _lens.item = _lens.item.copyWith(
@@ -283,12 +283,12 @@ class PluginsSyncService {
       // （覆盖下载不裁剪：云端快照即本地目标状态，账本无意义）
       if (!overwrite) {
         await _trimCloudDeleted(
-          ((snapshot['deleted_plugin_ids'] as List?) ?? const [])
-              .whereType<String>()
-              .toSet(),
-          ((snapshot['deleted_subscription_urls'] as List?) ?? const [])
-              .whereType<String>()
-              .toSet(),
+          ((jsonList(
+            snapshot['deleted_plugin_ids'],
+          ))).whereType<String>().toSet(),
+          ((jsonList(
+            snapshot['deleted_subscription_urls'],
+          ))).whereType<String>().toSet(),
         );
       }
 
@@ -336,9 +336,9 @@ class PluginsSyncService {
             .mergeFromCloud(cloudSubs);
       }
 
-      final items = ((snapshot['plugins'] as List?) ?? const [])
-          .whereType<Map<String, dynamic>>()
-          .toList();
+      final items = ((jsonList(
+        snapshot['plugins'],
+      ))).whereType<Map<String, dynamic>>().toList();
       if (items.isEmpty) {
         if (overwrite) {
           // 云端无插件：本地已清空，同步账本随之重置为空
@@ -367,14 +367,14 @@ class PluginsSyncService {
         // 软取消：下一项边界停止（清空本地后的覆盖下载同样适用——
         // 已恢复项保留、账本按实际恢复集重置，下次同步续齐剩余）
         if (manual?.cancelled == true) break;
-        final cloudId = (item['id'] as String?)?.trim() ?? '';
+        final cloudId = (jsonNullableString(item['id']))?.trim() ?? '';
         if (cloudId.isNotEmpty && downloadSkip.contains(cloudId)) {
           continue;
         }
-        final cloudName = (item['name'] as String?)?.trim() ?? '';
+        final cloudName = (jsonNullableString(item['name']))?.trim() ?? '';
         final name = cloudName.isNotEmpty ? cloudName : tr('未知插件');
         manual?.onStep?.call(idx + 1, items.length, name);
-        var script = (item['script'] as String?) ?? '';
+        var script = (jsonString(item['script']));
         if (item['scriptEncoded'] == true && script.isNotEmpty) {
           try {
             script = SyncNotifier._decodeRevBase64(script);
@@ -387,9 +387,8 @@ class PluginsSyncService {
         // 拉取失败报错跳过（对齐桌面端）
         if (script.trim().isEmpty) {
           final srcUrl =
-              ((item['sourceUrl'] as String?) ??
-                      (item['filePath'] as String?) ??
-                      '')
+              ((jsonNullableString(item['sourceUrl'])) ??
+                      (jsonString(item['filePath'])))
                   .trim();
           if (_httpPrefixRe.hasMatch(srcUrl)) {
             AppLog.info('sync', '恢复 $name：链接型插件，从源链接拉取脚本');
@@ -402,18 +401,17 @@ class PluginsSyncService {
           }
         }
         try {
-          final version = (item['version'] as String?)?.trim() ?? '';
+          final version = (jsonNullableString(item['version']))?.trim() ?? '';
           final source = await pluginManager.installFromScript(
             script,
             nameOverride: cloudName.isEmpty ? null : cloudName,
             versionOverride: version.isEmpty ? null : version,
-            sourceUrl: (item['sourceUrl'] as String?)?.trim() ?? '',
+            sourceUrl: (jsonNullableString(item['sourceUrl']))?.trim() ?? '',
           );
           // enabled LWW：云端 enabledUpdatedAt 不小于本地（缺省 0）才应用，
           // 旧端快照缺省视为 0，不会覆盖本端未同步的开关切换
-          final cloudEnabled = item['enabled'] as bool? ?? true;
-          final cloudEnabledTs =
-              (item['enabledUpdatedAt'] as num?)?.toInt() ?? 0;
+          final cloudEnabled = jsonBool(item['enabled'], true);
+          final cloudEnabledTs = (jsonInt(item['enabledUpdatedAt']));
           if (cloudEnabledTs >= source.enabledUpdatedAt &&
               cloudEnabled != source.enabled) {
             await pluginManager.toggleEnabled(source.id);
@@ -424,7 +422,7 @@ class PluginsSyncService {
             if (ciyuanxiId != null && ciyuanxiId.isNotEmpty) {
               final values = PluginUserVarCrypto.decrypt(
                 ciyuanxiId,
-                encBlock.cast<String, dynamic>(),
+                (jsonMap(encBlock) ?? const <String, dynamic>{}),
               );
               if (values != null && values.isNotEmpty) {
                 await _ref
@@ -594,15 +592,15 @@ class PluginsSyncService {
     try {
       final cloud = await _api.downloadPluginSnapshot();
       final cloudIds = jsonMapList(cloud['plugins'])
-          .map((e) => (e['id'] as String?) ?? '')
+          .map((e) => (jsonString(e['id'])))
           .where((id) => id.isNotEmpty && !localIds.contains(id))
           .toList();
       final localSubUrls = localSubs
-          .map((s) => (s['url'] as String?) ?? '')
+          .map((s) => (jsonString(s['url'])))
           .where((u) => u.isNotEmpty)
           .toSet();
       final cloudSubUrls = jsonMapList(cloud['subscriptions'])
-          .map((e) => (e['url'] as String?) ?? '')
+          .map((e) => (jsonString(e['url'])))
           .where((u) => u.isNotEmpty && !localSubUrls.contains(u))
           .toList();
       var ok = true;

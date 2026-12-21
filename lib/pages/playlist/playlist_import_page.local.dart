@@ -272,7 +272,7 @@ class _LocalFolderTabState extends ConsumerState<_LocalFolderTab> {
       final file = File(
         p.join(destDir.path, f.rel.replaceFirst(RegExp(r'^/+'), '')),
       );
-      if (!file.existsSync()) continue;
+      if (!await file.exists()) continue;
       final ext = p.extension(f.name).replaceFirst('.', '').toLowerCase();
       try {
         final songJson = await parseAudioFromPathAndroid(

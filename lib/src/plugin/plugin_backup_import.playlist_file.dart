@@ -149,8 +149,11 @@ String _normMeta(String s) {
   return s.trim().toLowerCase();
 }
 
-ImportedSong _matchLocalSong(ImportedSong song, List<LocalSongRef> localSongs) {
-  if (File(song.path).existsSync()) return song;
+Future<ImportedSong> _matchLocalSong(
+  ImportedSong song,
+  List<LocalSongRef> localSongs,
+) async {
+  if (await File(song.path).exists()) return song;
   final key = '${_normMeta(song.title)}|${_normMeta(song.artist)}';
   final candidates = localSongs
       .where((s) => '${_normMeta(s.title)}|${_normMeta(s.artist)}' == key)
@@ -193,26 +196,32 @@ ImportedSong _matchLocalSong(ImportedSong song, List<LocalSongRef> localSongs) {
   return song;
 }
 
-PreparedPluginBackupImport preparePlaylistFileImport(
+Future<PreparedPluginBackupImport> preparePlaylistFileImport(
   String content,
   String fileName, {
   List<LocalSongRef> localSongs = const [],
-}) {
+}) async {
   final isM3U = content.trimLeft().startsWith('#EXTM3U');
   var playlists = isM3U
       ? _parseM3UContent(content, fileName)
       : _parseSaltPlayerContent(content, fileName);
 
   if (localSongs.isNotEmpty) {
-    playlists = playlists
-        .map(
-          (pl) => PluginBackupPlaylist(
-            name: pl.name,
-            songs: pl.songs.map((s) => _matchLocalSong(s, localSongs)).toList(),
-            originalSongCount: pl.originalSongCount,
-          ),
-        )
-        .toList();
+    final next = <PluginBackupPlaylist>[];
+    for (final pl in playlists) {
+      final songs = <ImportedSong>[];
+      for (final s in pl.songs) {
+        songs.add(await _matchLocalSong(s, localSongs));
+      }
+      next.add(
+        PluginBackupPlaylist(
+          name: pl.name,
+          songs: songs,
+          originalSongCount: pl.originalSongCount,
+        ),
+      );
+    }
+    playlists = next;
   }
 
   final total = playlists.fold<int>(0, (sum, pl) => sum + pl.songs.length);

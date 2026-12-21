@@ -156,7 +156,7 @@ class _IncomingBackupDialogState extends State<_IncomingBackupDialog> {
       } else {
         final docs = await getApplicationDocumentsDirectory();
         final dir = Directory('${docs.path}/backups');
-        if (!dir.existsSync()) dir.createSync(recursive: true);
+        await dir.create(recursive: true);
         final path = '${dir.path}${Platform.pathSeparator}${widget.fileName}';
         await File(path).writeAsString(widget.content, flush: true);
         saved = widget.fileName;

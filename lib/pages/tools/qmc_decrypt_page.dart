@@ -60,7 +60,7 @@ class _QmcDecryptPageState extends ConsumerState<QmcDecryptPage> {
     final items = <_DecryptResult>[];
     for (final f in files) {
       String? path = f.path;
-      if (path == null || path.isEmpty || !File(path).existsSync()) {
+      if (path == null || path.isEmpty || !await File(path).exists()) {
         final bytes = await f.readAsBytes();
         if (bytes.isEmpty) continue;
         // 文件名清洗 Core 优先（toolbox/rename::sanitize_filename，7202283）；
@@ -127,7 +127,7 @@ class _QmcDecryptPageState extends ConsumerState<QmcDecryptPage> {
 
   Future<void> _share(_DecryptResult item) async {
     final path = item.outputPath;
-    if (path == null || path.isEmpty || !File(path).existsSync()) return;
+    if (path == null || path.isEmpty || !await File(path).exists()) return;
     await SharePlus.instance.share(
       ShareParams(
         files: [XFile(path)],

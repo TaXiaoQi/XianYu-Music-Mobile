@@ -240,7 +240,7 @@ class IosWidgetController {
   Future<String?> _downloadOnlineCover(String cacheRoot, String url) async {
     final digest = md5.convert(utf8.encode(url)).toString();
     try {
-      final reused = _findCoverFile(cacheRoot, digest);
+      final reused = await _findCoverFile(cacheRoot, digest);
       if (reused != null) return reused;
       final bytes = await _container.read(coverProxyProvider).fetch(url);
       if (bytes == null || bytes.isEmpty) return null;
@@ -254,11 +254,11 @@ class IosWidgetController {
     }
   }
 
-  String? _findCoverFile(String cacheRoot, String digest) {
+  Future<String?> _findCoverFile(String cacheRoot, String digest) async {
     try {
       final dir = Directory(cacheRoot);
-      if (!dir.existsSync()) return null;
-      for (final e in dir.listSync(followLinks: false)) {
+      if (!await dir.exists()) return null;
+      await for (final e in dir.list(followLinks: false)) {
         if (e is File && p.basename(e.path).startsWith('${digest}_ioswidget')) {
           return e.path;
         }

@@ -140,13 +140,12 @@ extension AccountApiStats on AccountApi {
         return {'resetAt': resetAt};
       }
       return {
-        'total': (data['server_total_duration'] as num?)?.toInt() ?? 0,
-        'daily': (data['server_daily_duration'] as num?)?.toInt() ?? 0,
-        'weekly': (data['server_weekly_duration'] as num?)?.toInt() ?? 0,
-        'acceptedTotal': (data['accepted_total'] as num?)?.toInt() ?? 0,
-        'acceptedDaily': (data['accepted_daily'] as num?)?.toInt() ?? 0,
-        'serverElapsedSecs':
-            (data['server_elapsed_secs'] as num?)?.toInt() ?? -1,
+        'total': (jsonInt(data['server_total_duration'])),
+        'daily': (jsonInt(data['server_daily_duration'])),
+        'weekly': (jsonInt(data['server_weekly_duration'])),
+        'acceptedTotal': (jsonInt(data['accepted_total'])),
+        'acceptedDaily': (jsonInt(data['accepted_daily'])),
+        'serverElapsedSecs': (jsonInt(data['server_elapsed_secs'], -1)),
       };
     } catch (_) {
       return const {};
@@ -174,10 +173,10 @@ extension AccountApiStats on AccountApi {
     return {
       'resetAt': (data['reset_at'] ?? '').toString(),
       'reason': (data['reason'] ?? '').toString(),
-      'total': (data['server_total_duration'] as num?)?.toInt() ?? 0,
-      'daily': (data['server_daily_duration'] as num?)?.toInt() ?? 0,
-      'weekly': (data['server_weekly_duration'] as num?)?.toInt() ?? 0,
-      'accepted': (data['accepted'] as num?)?.toInt() ?? 0,
+      'total': (jsonInt(data['server_total_duration'])),
+      'daily': (jsonInt(data['server_daily_duration'])),
+      'weekly': (jsonInt(data['server_weekly_duration'])),
+      'accepted': (jsonInt(data['accepted'])),
     };
   }
 
@@ -193,9 +192,9 @@ extension AccountApiStats on AccountApi {
       }, fetchTimeoutMs: 15000);
       return {
         'resetAt': (data['reset_at'] ?? '').toString(),
-        'total': (data['server_total_duration'] as num?)?.toInt() ?? 0,
-        'daily': (data['server_daily_duration'] as num?)?.toInt() ?? 0,
-        'weekly': (data['server_weekly_duration'] as num?)?.toInt() ?? 0,
+        'total': (jsonInt(data['server_total_duration'])),
+        'daily': (jsonInt(data['server_daily_duration'])),
+        'weekly': (jsonInt(data['server_weekly_duration'])),
       };
     } catch (_) {
       return const {};

@@ -114,7 +114,7 @@ Map<String, Object?> normalizeCloudSettingsMap(Map<String, dynamic> cloud) {
         (pick('skipSilenceKeepMs', 'audio.skipSilenceKeepMs') as num?)?.toInt(),
     'sharePlaybackFailureBehavior': strOf(pick('sharePlaybackFailureBehavior')),
     'mobileExtras': cloud['mobileExtras'] is Map
-        ? (cloud['mobileExtras'] as Map).cast<String, dynamic>()
+        ? (jsonMap(cloud['mobileExtras']) ?? const <String, dynamic>{})
         : null,
   };
 }
@@ -135,27 +135,31 @@ AppSettings applySyncedSettings(AppSettings local, Map<String, dynamic> cloud) {
   final maxIdx = ThemeModePreference.values.length - 1;
   return base.copyWith(
     lyricsKeepScreenOn:
-        (m['lyricsKeepScreenOn'] as bool?) ?? base.lyricsKeepScreenOn,
+        (jsonNullableBool(m['lyricsKeepScreenOn'])) ?? base.lyricsKeepScreenOn,
     themeMode: themeIdx == null
         ? base.themeMode
         : ThemeModePreference.values[themeIdx.clamp(0, maxIdx)],
     accentColor: (m['accentColor'] as int?) ?? base.accentColor,
     showQualityBadges:
-        (m['showQualityBadges'] as bool?) ?? base.showQualityBadges,
-    enableWordEffect: (m['enableWordEffect'] as bool?) ?? base.enableWordEffect,
-    downloadQuality: (m['downloadQuality'] as String?) ?? base.downloadQuality,
-    downloadLyrics: (m['downloadLyrics'] as bool?) ?? base.downloadLyrics,
-    organizeRule: (m['organizeRule'] as String?) ?? base.organizeRule,
-    crossfadeEnabled: (m['crossfadeEnabled'] as bool?) ?? base.crossfadeEnabled,
+        (jsonNullableBool(m['showQualityBadges'])) ?? base.showQualityBadges,
+    enableWordEffect:
+        (jsonNullableBool(m['enableWordEffect'])) ?? base.enableWordEffect,
+    downloadQuality:
+        (jsonNullableString(m['downloadQuality'])) ?? base.downloadQuality,
+    downloadLyrics:
+        (jsonNullableBool(m['downloadLyrics'])) ?? base.downloadLyrics,
+    organizeRule: (jsonNullableString(m['organizeRule'])) ?? base.organizeRule,
+    crossfadeEnabled:
+        (jsonNullableBool(m['crossfadeEnabled'])) ?? base.crossfadeEnabled,
     crossfadeSeconds: (m['crossfadeSeconds'] as int?) ?? base.crossfadeSeconds,
     skipSilenceEnabled:
-        (m['skipSilenceEnabled'] as bool?) ?? base.skipSilenceEnabled,
+        (jsonNullableBool(m['skipSilenceEnabled'])) ?? base.skipSilenceEnabled,
     skipSilenceThresholdDb:
         (m['skipSilenceThresholdDb'] as double?) ?? base.skipSilenceThresholdDb,
     skipSilenceKeepMs:
         (m['skipSilenceKeepMs'] as int?) ?? base.skipSilenceKeepMs,
     sharePlaybackFailureBehavior:
-        (m['sharePlaybackFailureBehavior'] as String?) ??
+        (jsonNullableString(m['sharePlaybackFailureBehavior'])) ??
         base.sharePlaybackFailureBehavior,
   );
 }

@@ -89,8 +89,8 @@ extension DownloadManagerPart3 on DownloadManager {
       final resJson = await finalizeDownloadExtras(requestJson: request);
       // rust 返回的嵌入结果此前被整体丢弃：嵌入失败用户无感知、日志也无线索
       try {
-        final res = (jsonDecode(resJson) as Map).cast<String, dynamic>();
-        final metaErr = res['metadata_error'] as String?;
+        final res = (jsonMap(jsonDecode(resJson)) ?? const <String, dynamic>{});
+        final metaErr = jsonNullableString(res['metadata_error']);
         final metaDone = res['metadata_embedded'] == true;
         if (metaErr != null && metaErr.isNotEmpty) {
           AppLog.warn('download', '元数据嵌入失败: $metaErr');
@@ -118,7 +118,7 @@ extension DownloadManagerPart3 on DownloadManager {
     String songJson,
     String quality,
   ) async {
-    final info = (jsonDecode(songJson) as Map).cast<String, dynamic>();
+    final info = (jsonMap(jsonDecode(songJson)) ?? const <String, dynamic>{});
     // qs 源走原生取流（带 CENC cek），不依赖 lx 源脚本
     if (info['source'] == 'qs') {
       return resolveQsUrl(quality, info);
@@ -133,10 +133,10 @@ extension DownloadManagerPart3 on DownloadManager {
     Map<String, dynamic> songJson,
     String quality,
   ) async {
-    final pluginId = songJson['pluginId'] as String?;
-    final sourceKey = songJson['source'] as String? ?? '';
+    final pluginId = jsonNullableString(songJson['pluginId']);
+    final sourceKey = jsonString(songJson['source']);
     final musicInfo = songJson['musicInfo'] as Map<String, dynamic>? ?? {};
-    final format = songJson['format'] as String? ?? 'lx';
+    final format = jsonString(songJson['format'], 'lx');
     if (pluginId == null || pluginId.isEmpty) throw StateError(tr('插件信息缺失'));
 
     final engine = await _ref.read(pluginEngineProvider.future);
@@ -251,7 +251,7 @@ extension DownloadManagerPart3 on DownloadManager {
         ? (obj['lxlyric'] ?? obj['yrc'] ?? obj['qrc'] ?? obj['lyric'])
                   as String? ??
               ''
-        : (obj['lyric'] as String?) ?? '';
+        : (jsonString(obj['lyric']));
     return text.isEmpty ? null : text;
   }
 
@@ -259,8 +259,8 @@ extension DownloadManagerPart3 on DownloadManager {
     Map<String, dynamic> songJson, {
     required bool wordByWord,
   }) async {
-    final pluginId = songJson['pluginId'] as String?;
-    final sourceKey = songJson['source'] as String? ?? '';
+    final pluginId = jsonNullableString(songJson['pluginId']);
+    final sourceKey = jsonString(songJson['source']);
     final musicInfo = songJson['musicInfo'] as Map<String, dynamic>? ?? {};
     if (pluginId == null || pluginId.isEmpty) return null;
 

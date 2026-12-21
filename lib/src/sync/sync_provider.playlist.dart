@@ -34,10 +34,10 @@ class PlaylistSyncService {
     Map<String, Song> byPath,
     Map<String, List<Song>> byMeta,
   ) {
-    final rawPath = j['path'] as String? ?? '';
+    final rawPath = jsonString(j['path']);
     final title = (j['title'] ?? j['name'] ?? '').toString();
     final artist = (j['artist'] ?? '').toString();
-    final durationSec = (((j['duration'] as num?) ?? 0) / 1000).round();
+    final durationSec = (jsonInt(j['duration']) / 1000).round();
 
     final isOnline =
         SyncNotifier._isOnlineSyncPath(rawPath) ||
@@ -63,7 +63,7 @@ class PlaylistSyncService {
     final isCloudLocal =
         j['syncType'] == 'local' || j['source_type'] == 'local';
     final cloudLocalPath =
-        (j['localPath'] as String?) ?? (isCloudLocal ? rawPath : null);
+        (jsonNullableString(j['localPath'])) ?? (isCloudLocal ? rawPath : null);
     final matchPath = (cloudLocalPath != null && cloudLocalPath.isNotEmpty)
         ? cloudLocalPath
         : rawPath;
@@ -175,8 +175,8 @@ class PlaylistSyncService {
       final store = PlaylistStore();
       if (res.idMap.isNotEmpty) {
         for (final entry in res.idMap) {
-          final localId = (entry['id'] as String?);
-          final cloudId = (entry['cloudId'] as String?);
+          final localId = (jsonNullableString(entry['id']));
+          final cloudId = (jsonNullableString(entry['cloudId']));
           if (localId != null && localId.isNotEmpty) {
             await store.setCloudId(localId, cloudId);
           }
@@ -262,19 +262,19 @@ class PlaylistSyncService {
     var songCount = 0;
     final now = DateTime.now().millisecondsSinceEpoch;
     for (final pl in cloudPlaylists) {
-      final deletedPaths = ((pl['deletedSongPaths'] as List?) ?? const [])
-          .whereType<String>()
-          .toSet();
+      final deletedPaths = ((jsonList(
+        pl['deletedSongPaths'],
+      ))).whereType<String>().toSet();
       final rawSongs = jsonMapList(pl['songs']);
       // 仅过滤云端自带的 deletedSongPaths，不应用本地墓碑
       final visibleRaw = rawSongs.where((e) {
-        final p = e['path'] as String?;
+        final p = jsonNullableString(e['path']);
         return p == null || !deletedPaths.contains(p);
       }).toList();
       final songs = visibleRaw
           .map(
             (e) => _songFromSyncPayload(
-              e.cast<String, dynamic>(),
+              (jsonMap(e) ?? const <String, dynamic>{}),
               index.byPath,
               index.byMeta,
             ),
@@ -285,17 +285,17 @@ class PlaylistSyncService {
       rebuilt.add(
         ImportedPlaylist(
           id: PlaylistStore.newId(usedIds),
-          name: (pl['name'] as String?) ?? tr('未命名歌单'),
+          name: (jsonNullableString(pl['name'])) ?? tr('未命名歌单'),
           songs: songs,
           importedAt: now,
-          cloudId: pl['cloudId'] as String?,
+          cloudId: jsonNullableString(pl['cloudId']),
           isCloud: true,
-          sourcePluginId: pl['sourcePluginId'] as String?,
-          sourceUrl: pl['sourceUrl'] as String?,
+          sourcePluginId: jsonNullableString(pl['sourcePluginId']),
+          sourceUrl: jsonNullableString(pl['sourceUrl']),
           sourceRaw: pl['sourceRaw'] is Map
-              ? (pl['sourceRaw'] as Map).cast<String, dynamic>()
+              ? (jsonMap(pl['sourceRaw']) ?? const <String, dynamic>{})
               : null,
-          renamedAt: (pl['renamedAt'] as num?)?.toInt() ?? 0,
+          renamedAt: (jsonInt(pl['renamedAt'])),
         ),
       );
     }
@@ -340,16 +340,16 @@ class PlaylistSyncService {
 
     final data = await _api.fileSyncV2DownloadOps(reports);
     await _trimCloudDeletedPlaylists(
-      ((data['deleted_playlist_cloud_ids'] as List?) ?? const [])
-          .whereType<String>()
-          .toSet(),
+      ((jsonList(
+        data['deleted_playlist_cloud_ids'],
+      ))).whereType<String>().toSet(),
     );
     final downloadSkip = await PlaylistSongSyncState.downloadSkipPlaylistIds();
     final ops = jsonMapList(data['ops']);
     // "仅删本地（云端保留）"的歌单：跳过 create，防止被同步拉回来
     final filteredOps = ops.where((op) {
       if (op['type'] != 'create_playlist') return true;
-      final cid = (op['playlist']?['cloudId'] as String?) ?? '';
+      final cid = (jsonString(op['playlist']?['cloudId']));
       return cid.isEmpty || !downloadSkip.contains(cid);
     }).toList();
     if (filteredOps.isEmpty) {
@@ -395,11 +395,11 @@ class PlaylistSyncService {
     // remove_songs 已被云端确认，清理对应待上报删除墓碑（对齐 v1 下载语义）
     for (final op in filteredOps) {
       if (op['type'] != 'remove_songs') continue;
-      final cloudId = (op['cloudId'] as String?) ?? '';
+      final cloudId = (jsonString(op['cloudId']));
       if (cloudId.isEmpty) continue;
       await PlaylistSongSyncState.prunePendingDeletedSongs(
         cloudId,
-        ((op['paths'] as List?) ?? const []).whereType<String>(),
+        ((jsonList(op['paths']))).whereType<String>(),
       );
     }
     await _ref.read(playlistManagerProvider.notifier).refresh();
@@ -418,14 +418,14 @@ class PlaylistSyncService {
   Future<void> _downloadViaSnapshot() async {
     final data = await _api.fileSyncDownload();
     await _trimCloudDeletedPlaylists(
-      ((data?['deleted_playlist_cloud_ids'] as List?) ?? const [])
-          .whereType<String>()
-          .toSet(),
+      ((jsonList(
+        data?['deleted_playlist_cloud_ids'],
+      ))).whereType<String>().toSet(),
     );
     final downloadSkip = await PlaylistSongSyncState.downloadSkipPlaylistIds();
     final cloudPlaylists = jsonMapList(data?['playlists']).where((pl) {
       // 与 v2 一致："仅删本地"的歌单不再从云端拉回
-      final cid = (pl['cloudId'] as String?) ?? '';
+      final cid = (jsonString(pl['cloudId']));
       return cid.isEmpty || !downloadSkip.contains(cid);
     }).toList();
     if (cloudPlaylists.isEmpty) {
@@ -444,11 +444,11 @@ class PlaylistSyncService {
     }
     final index = SyncNotifier._buildLibraryIndex(_ref);
     for (final pl in cloudPlaylists) {
-      final cloudId = (pl['cloudId'] as String?) ?? '';
-      final plName = (pl['name'] as String?) ?? tr('未命名歌单');
-      final deletedPaths = ((pl['deletedSongPaths'] as List?) ?? const [])
-          .whereType<String>()
-          .toSet();
+      final cloudId = (jsonString(pl['cloudId']));
+      final plName = (jsonNullableString(pl['name'])) ?? tr('未命名歌单');
+      final deletedPaths = ((jsonList(
+        pl['deletedSongPaths'],
+      ))).whereType<String>().toSet();
       final keepMap = cloudId.isNotEmpty
           ? await PlaylistSongSyncState.cloudKeepSongs(cloudId)
           : const <String, String>{};
@@ -457,7 +457,7 @@ class PlaylistSyncService {
           : const <String>{};
       final rawSongs = jsonMapList(pl['songs']);
       final visibleRaw = rawSongs.where((e) {
-        final p = e['path'] as String?;
+        final p = jsonNullableString(e['path']);
         if (p == null) return true;
         if (deletedPaths.contains(p) || pendingSet.contains(p)) return false;
         return !keepMap.containsKey(p);
@@ -465,7 +465,7 @@ class PlaylistSyncService {
       final songs = visibleRaw
           .map(
             (e) => _songFromSyncPayload(
-              e.cast<String, dynamic>(),
+              (jsonMap(e) ?? const <String, dynamic>{}),
               index.byPath,
               index.byMeta,
             ),
@@ -477,25 +477,25 @@ class PlaylistSyncService {
           name: plName,
           songs: songs,
           originalSongCount: songs.length,
-          cloudId: pl['cloudId'] as String?,
+          cloudId: jsonNullableString(pl['cloudId']),
           isCloud: true,
-          sourcePluginId: (pl['sourcePluginId'] as String?),
-          sourceUrl: (pl['sourceUrl'] as String?),
+          sourcePluginId: (jsonNullableString(pl['sourcePluginId'])),
+          sourceUrl: (jsonNullableString(pl['sourceUrl'])),
           sourceRaw: pl['sourceRaw'] is Map
-              ? (pl['sourceRaw'] as Map).cast<String, dynamic>()
+              ? (jsonMap(pl['sourceRaw']) ?? const <String, dynamic>{})
               : null,
-          renamedAt: (pl['renamedAt'] as num?)?.toInt() ?? 0,
+          renamedAt: (jsonInt(pl['renamedAt'])),
         ),
       );
       if (deletedPaths.isNotEmpty) {
         final removePaths = <String>{};
         for (final raw in rawSongs) {
-          final p = raw['path'] as String?;
+          final p = jsonNullableString(raw['path']);
           if (p == null || !deletedPaths.contains(p)) continue;
           removePaths.add(p);
           removePaths.add(
             _songFromSyncPayload(
-              raw.cast<String, dynamic>(),
+              (jsonMap(raw) ?? const <String, dynamic>{}),
               index.byPath,
               index.byMeta,
             ).path,

@@ -78,17 +78,17 @@ class FavoriteEntry {
   };
 
   factory FavoriteEntry.fromJson(Map<String, dynamic> j) => FavoriteEntry(
-    path: j['path'] as String? ?? '',
-    title: j['title'] as String? ?? '',
-    artist: j['artist'] as String? ?? '',
-    album: j['album'] as String? ?? '',
-    durationMs: (j['durationMs'] as num?)?.toInt() ?? 0,
-    onlineSongJson: j['onlineSongJson'] as String?,
-    onlineQuality: j['onlineQuality'] as String?,
-    coverUrl: j['coverUrl'] as String?,
-    source: j['source'] as String?,
-    onlineInfoJson: j['onlineInfoJson'] as String?,
-    addedAt: (j['addedAt'] as num?)?.toInt() ?? 0,
+    path: jsonString(j['path']),
+    title: jsonString(j['title']),
+    artist: jsonString(j['artist']),
+    album: jsonString(j['album']),
+    durationMs: (jsonInt(j['durationMs'])),
+    onlineSongJson: jsonNullableString(j['onlineSongJson']),
+    onlineQuality: jsonNullableString(j['onlineQuality']),
+    coverUrl: jsonNullableString(j['coverUrl']),
+    source: jsonNullableString(j['source']),
+    onlineInfoJson: jsonNullableString(j['onlineInfoJson']),
+    addedAt: (jsonInt(j['addedAt'])),
     stale: j['stale'] == true,
   );
 
@@ -151,14 +151,14 @@ class FavoriteCollection {
 
   factory FavoriteCollection.fromJson(Map<String, dynamic> j) =>
       FavoriteCollection(
-        key: j['key'] as String? ?? '',
-        kind: j['kind'] as String? ?? 'playlist',
-        pluginId: j['pluginId'] as String? ?? '',
-        title: j['title'] as String? ?? '',
-        subtitle: j['subtitle'] as String? ?? '',
-        coverUrl: j['coverUrl'] as String?,
+        key: jsonString(j['key']),
+        kind: jsonString(j['kind'], 'playlist'),
+        pluginId: jsonString(j['pluginId']),
+        title: jsonString(j['title']),
+        subtitle: jsonString(j['subtitle']),
+        coverUrl: jsonNullableString(j['coverUrl']),
         raw: (j['raw'] as Map? ?? const {}).cast<String, dynamic>(),
-        addedAt: (j['addedAt'] as num?)?.toInt() ?? 0,
+        addedAt: (jsonInt(j['addedAt'])),
       );
 }
 

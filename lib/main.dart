@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:ui';
 
 import 'package:audio_service/audio_service.dart';
@@ -6,6 +7,8 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 
 import 'app.dart';
 import 'src/core/application_logger.dart';
@@ -42,9 +45,16 @@ Future<void> main() async {
   imageCache.maximumSize = 800;
   imageCache.maximumSizeBytes = 120 << 20;
   final container = ProviderContainer();
+  // 提前创建应用数据目录（设置统一后端与曲库共用），避免设置初始化时同步/异步建目录阻塞首帧。
+  try {
+    final support = await getApplicationSupportDirectory();
+    await Directory(p.join(support.path, 'xianyu')).create(recursive: true);
+  } catch (_) {}
   // 提前挂载凭据 store，确保目录选择 store 的同步时钟回调在任何 UI 交互前已注入。
   container.read(cloudCredentialsStoreProvider);
-  AppLog.manager.bootstrap();
+  final logManager = container.read(applicationLogsProvider.notifier);
+  AppLog.bind(logManager);
+  logManager.bootstrap();
   WidgetsBinding.instance.addObserver(AppLogLifecycleObserver());
   WidgetsBinding.instance.addObserver(AppLogBackGestureObserver());
   // 系统返回兜底必须在 Router 挂载前注册：经典返回链路

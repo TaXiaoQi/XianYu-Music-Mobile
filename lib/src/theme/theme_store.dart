@@ -350,7 +350,7 @@ class ThemeLibraryNotifier extends StateNotifier<ThemeLibraryState> {
     // 含空格/斜杠的包 id 会留下删不掉的资产副本。
     try {
       final dir = await MediaAssets.themeDir(id);
-      if (dir.existsSync()) await dir.delete(recursive: true);
+      if (await dir.exists()) await dir.delete(recursive: true);
     } catch (e) {
       AppLog.debug('theme', '清理主题资产目录失败: $e');
     }

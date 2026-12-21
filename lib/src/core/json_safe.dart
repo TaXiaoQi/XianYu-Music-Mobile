@@ -11,6 +11,8 @@ List<dynamic> jsonList(Object? value) => value is List ? value : const [];
 bool jsonBool(Object? value, [bool fallback = false]) =>
     value is bool ? value : fallback;
 
+bool? jsonNullableBool(Object? value) => value is bool ? value : null;
+
 double jsonDouble(Object? value, [double fallback = 0]) {
   if (value is num) return value.toDouble();
   if (value is String) return double.tryParse(value.trim()) ?? fallback;

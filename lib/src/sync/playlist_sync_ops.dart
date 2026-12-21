@@ -34,7 +34,7 @@ Future<List<String>> playlistSyncSongHashes(List<ImportedSong> songs) async {
   final result = await rust.playlistSongHashes(
     entriesJson: jsonEncode(entries),
   );
-  return (jsonDecode(result) as List).cast<String>();
+  return (jsonList(jsonDecode(result))).cast<String>();
 }
 
 /// 应用 ops 时的可变工作集：playlists 为调用方持有的工作副本，
@@ -109,8 +109,9 @@ class _MetaPatch {
   });
 }
 
-Map<String, dynamic> _asMap(Object? v) =>
-    v is Map ? v.cast<String, dynamic>() : const <String, dynamic>{};
+Map<String, dynamic> _asMap(Object? v) => v is Map
+    ? (jsonMap(v) ?? const <String, dynamic>{})
+    : const <String, dynamic>{};
 
 String? _nonEmptyStr(Object? v) {
   final s = v?.toString() ?? '';
@@ -169,7 +170,7 @@ ImportedPlaylist? _findExisting(
   final expandedDeleted = <String>{...deletedPaths};
   if (deletedPaths.isNotEmpty) {
     for (final raw in cloudSongs) {
-      final p = raw['path'] as String?;
+      final p = jsonNullableString(raw['path']);
       if (p != null && deletedPaths.contains(p)) {
         expandedDeleted.add(target.resolveSong(raw).path);
       }
@@ -177,7 +178,7 @@ ImportedPlaylist? _findExisting(
   }
   final songs = <ImportedSong>[];
   for (final raw in cloudSongs) {
-    final p = raw['path'] as String?;
+    final p = jsonNullableString(raw['path']);
     if (p != null) {
       if (expandedDeleted.contains(p) ||
           target.isSongPendingDeleted(cloudId, p) ||
@@ -236,7 +237,7 @@ ImportedPlaylist _buildNewPlaylist(
       : PlaylistStore.newId(usedIds);
   return ImportedPlaylist(
     id: id,
-    name: (cloudPl['name'] as String?) ?? '',
+    name: (jsonString(cloudPl['name'])),
     songs: songs,
     importedAt: DateTime.now().millisecondsSinceEpoch,
     cloudId: _nonEmptyStr(cloudPl['cloudId']),
@@ -244,9 +245,9 @@ ImportedPlaylist _buildNewPlaylist(
     sourcePluginId: _nonEmptyStr(cloudPl['sourcePluginId']),
     sourceUrl: _nonEmptyStr(cloudPl['sourceUrl']),
     sourceRaw: cloudPl['sourceRaw'] is Map
-        ? (cloudPl['sourceRaw'] as Map).cast<String, dynamic>()
+        ? (jsonMap(cloudPl['sourceRaw']) ?? const <String, dynamic>{})
         : null,
-    renamedAt: (cloudPl['renamedAt'] as num?)?.toInt() ?? 0,
+    renamedAt: (jsonInt(cloudPl['renamedAt'])),
   );
 }
 
@@ -302,7 +303,7 @@ Future<SyncOpsOutcome?> _applySyncOpsViaCore(
       opsJson: jsonEncode(ops),
     );
     if (resultJson == null) return null;
-    final result = jsonDecode(resultJson) as Map;
+    final result = jsonMap(jsonDecode(resultJson)) ?? const <String, dynamic>{};
     final newState = result['newState'];
     if (newState is! Map) return null;
     final playlistsJson = jsonMapList(newState['playlists']);
@@ -311,7 +312,7 @@ Future<SyncOpsOutcome?> _applySyncOpsViaCore(
     final rebuilt = <ImportedPlaylist>[];
     final usedIds = originals.map((p) => p.id).toSet();
     for (var i = 0; i < playlistsJson.length; i++) {
-      final raw = playlistsJson[i].cast<String, dynamic>();
+      final raw = (jsonMap(playlistsJson[i]) ?? const <String, dynamic>{});
       final fallback = i < originals.length ? originals[i] : null;
       final pl = _playlistFromCoreJson(raw, fallback, usedIds);
       usedIds.add(pl.id);
@@ -320,7 +321,7 @@ Future<SyncOpsOutcome?> _applySyncOpsViaCore(
     target.playlists
       ..clear()
       ..addAll(rebuilt);
-    int count(String key) => (result[key] as num?)?.toInt() ?? 0;
+    int count(String key) => (jsonInt(result[key]));
     return SyncOpsOutcome(
       createdPlaylists: count('createdPlaylists'),
       mergedPlaylists: count('mergedPlaylists'),
@@ -342,28 +343,28 @@ ImportedPlaylist _playlistFromCoreJson(
   ImportedPlaylist? existing,
   Set<String> usedIds,
 ) {
-  var id = existing?.id ?? (j['id'] as String?) ?? '';
+  var id = existing?.id ?? (jsonString(j['id']));
   if (id.isEmpty || (existing == null && usedIds.contains(id))) {
     id = PlaylistStore.newId(usedIds);
   }
   final songs = jsonMapList(j['songs']).map(ImportedSong.fromJson).toList();
   return ImportedPlaylist(
     id: id,
-    name: (j['name'] as String?) ?? existing?.name ?? '',
+    name: (jsonNullableString(j['name'])) ?? existing?.name ?? '',
     songs: songs,
     importedAt:
-        (j['importedAt'] as num?)?.toInt() ??
+        (jsonNullableInt(j['importedAt'])) ??
         existing?.importedAt ??
         DateTime.now().millisecondsSinceEpoch,
-    cloudId: (j['cloudId'] as String?) ?? existing?.cloudId,
+    cloudId: (jsonNullableString(j['cloudId'])) ?? existing?.cloudId,
     isCloud: j['isCloud'] == true || (existing?.isCloud ?? false),
     sourcePluginId:
-        (j['sourcePluginId'] as String?) ?? existing?.sourcePluginId,
-    sourceUrl: (j['sourceUrl'] as String?) ?? existing?.sourceUrl,
+        (jsonNullableString(j['sourcePluginId'])) ?? existing?.sourcePluginId,
+    sourceUrl: (jsonNullableString(j['sourceUrl'])) ?? existing?.sourceUrl,
     sourceRaw: j['sourceRaw'] is Map
-        ? (j['sourceRaw'] as Map).cast<String, dynamic>()
+        ? (jsonMap(j['sourceRaw']) ?? const <String, dynamic>{})
         : existing?.sourceRaw,
-    renamedAt: (j['renamedAt'] as num?)?.toInt() ?? existing?.renamedAt ?? 0,
+    renamedAt: (jsonNullableInt(j['renamedAt'])) ?? existing?.renamedAt ?? 0,
   );
 }
 
@@ -377,7 +378,7 @@ SyncOpsOutcome _applySyncOpsDart(
   var removed = 0;
 
   for (final op in ops) {
-    switch (op['type'] as String?) {
+    switch (jsonNullableString(op['type'])) {
       case 'create_playlist':
         final cloudPl = _asMap(op['playlist']);
         if (cloudPl.isEmpty) break;
@@ -388,10 +389,9 @@ SyncOpsOutcome _applySyncOpsDart(
           _nonEmptyStr(cloudPl['id']),
         );
         final cloudSongs = jsonMapList(cloudPl['songs']).map(_asMap).toList();
-        final deletedPaths =
-            ((cloudPl['deletedSongPaths'] as List?) ?? const [])
-                .whereType<String>()
-                .toSet();
+        final deletedPaths = ((jsonList(
+          cloudPl['deletedSongPaths'],
+        ))).whereType<String>().toSet();
         final visible = _visibleLocalSongs(
           cloudSongs,
           cloudId,
@@ -406,12 +406,12 @@ SyncOpsOutcome _applySyncOpsDart(
               sourcePluginId: _nonEmptyStr(cloudPl['sourcePluginId']),
               sourceUrl: _nonEmptyStr(cloudPl['sourceUrl']),
               sourceRaw: cloudPl['sourceRaw'] is Map
-                  ? (cloudPl['sourceRaw'] as Map).cast<String, dynamic>()
+                  ? (jsonMap(cloudPl['sourceRaw']) ?? const <String, dynamic>{})
                   : null,
             ),
             existing,
             _nonEmptyStr(cloudPl['name']),
-            (cloudPl['renamedAt'] as num?)?.toInt(),
+            (jsonNullableInt(cloudPl['renamedAt'])),
           );
           _mergeIntoExisting(
             existing,
@@ -444,7 +444,7 @@ SyncOpsOutcome _applySyncOpsDart(
         final visible = <ImportedSong>[];
         for (final raw in jsonMapList(op['songs'])) {
           final payload = _asMap(raw);
-          final p = payload['path'] as String?;
+          final p = jsonNullableString(payload['path']);
           if (p != null &&
               (target.isSongPendingDeleted(effCloudId, p) ||
                   target.isSongKept(effCloudId, p))) {
@@ -459,9 +459,9 @@ SyncOpsOutcome _applySyncOpsDart(
         final cloudId = _nonEmptyStr(op['cloudId']) ?? '';
         final existing = _findExisting(target, cloudId, _nonEmptyStr(op['id']));
         if (existing == null) break;
-        final tombstones = ((op['paths'] as List?) ?? const [])
-            .whereType<String>()
-            .toSet();
+        final tombstones = ((jsonList(
+          op['paths'],
+        ))).whereType<String>().toSet();
         if (tombstones.isEmpty) break;
         final afterFilter = existing.songs
             .where((s) => !tombstones.contains(s.path))
@@ -490,7 +490,7 @@ SyncOpsOutcome _applySyncOpsDart(
           ),
           existing,
           _nonEmptyStr(op['name']),
-          (op['renamedAt'] as num?)?.toInt(),
+          (jsonNullableInt(op['renamedAt'])),
         );
         _mergeIntoExisting(existing, const [], const {}, meta, target);
         break;

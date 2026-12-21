@@ -1,5 +1,6 @@
 library;
 
+import '../core/json_safe.dart';
 import '../i18n/i18n.dart';
 
 class Announcement {
@@ -75,25 +76,17 @@ class AboutConfig {
 
   factory AboutConfig.fromJson(Map<String, dynamic> j) => AboutConfig(
     officialSiteUrl: (j['officialSiteUrl'] ?? '').toString(),
-    updateEnabled: (j['updateEnabled'] as bool?) ?? true,
+    updateEnabled: (jsonBool(j['updateEnabled'], true)),
     projectUrl:
         (j['projectUrl'] ?? 'https://github.com/TaXiaoQi/XianYu-Music-Mobile')
             .toString(),
     joinGroupUrl: (j['joinGroupUrl'] ?? '').toString(),
-    referenceProjects:
-        (j['referenceProjects'] as List?)
-            ?.map(
-              (e) => AcknowledgementItem.fromJson(e as Map<String, dynamic>),
-            )
-            .toList() ??
-        const [],
-    acknowledgements:
-        (j['acknowledgements'] as List?)
-            ?.map(
-              (e) => AcknowledgementItem.fromJson(e as Map<String, dynamic>),
-            )
-            .toList() ??
-        const [],
+    referenceProjects: jsonMapList(
+      j['referenceProjects'],
+    ).map(AcknowledgementItem.fromJson).toList(),
+    acknowledgements: jsonMapList(
+      j['acknowledgements'],
+    ).map(AcknowledgementItem.fromJson).toList(),
   );
 }
 
@@ -118,12 +111,12 @@ class LatestVersion {
   });
 
   factory LatestVersion.fromJson(Map<String, dynamic> j) => LatestVersion(
-    id: (j['id'] as num?)?.toInt() ?? 0,
+    id: (jsonInt(j['id'])),
     appName: (j['app_name'] ?? '').toString(),
     version: (j['version'] ?? '').toString(),
     content: (j['content'] ?? '').toString(),
     downloadUrl: (j['download_url'] ?? '').toString(),
-    fileSize: (j['file_size'] as num?)?.toInt() ?? 0,
+    fileSize: (jsonInt(j['file_size'])),
     status: (j['status'] ?? 'normal').toString(),
     updatedAt: (j['updated_at'] ?? '').toString(),
   );
@@ -159,13 +152,13 @@ class LeaderboardEntry {
   });
 
   factory LeaderboardEntry.fromJson(Map<String, dynamic> j) => LeaderboardEntry(
-    rank: (j['rank'] as num?)?.toInt() ?? 0,
+    rank: (jsonInt(j['rank'])),
     username: (j['username'] ?? '').toString(),
     nickname: (j['nickname'] ?? '').toString(),
     ciyuanxiId: (j['ciyuanxi_id'] ?? '').toString(),
     avatar: (j['avatar'] ?? '').toString(),
-    duration: (j['duration'] as num?)?.toInt() ?? 0,
-    isMe: (j['is_me'] as bool?) ?? false,
+    duration: (jsonInt(j['duration'])),
+    isMe: (jsonBool(j['is_me'], false)),
   );
 }
 
@@ -182,14 +175,16 @@ class LeaderboardData {
   });
 
   factory LeaderboardData.fromJson(Map<String, dynamic> j) => LeaderboardData(
-    leaderboard: ((j['leaderboard'] as List?) ?? const [])
+    leaderboard: ((jsonList(j['leaderboard'])))
         .whereType<Map<String, dynamic>>()
         .map(LeaderboardEntry.fromJson)
         .toList(),
     me: j['me'] is Map<String, dynamic>
-        ? LeaderboardEntry.fromJson(j['me'] as Map<String, dynamic>)
+        ? LeaderboardEntry.fromJson(
+            jsonMap(j['me']) ?? const <String, dynamic>{},
+          )
         : null,
-    totalUsers: (j['total_users'] as num?)?.toInt() ?? 0,
+    totalUsers: (jsonInt(j['total_users'])),
     period: (j['period'] ?? 'total').toString(),
   );
 }
@@ -233,22 +228,22 @@ class FeedbackItem {
   });
 
   factory FeedbackItem.fromJson(Map<String, dynamic> j) => FeedbackItem(
-    id: (j['id'] as num?)?.toInt() ?? 0,
+    id: (jsonInt(j['id'])),
     title: (j['title'] ?? '').toString(),
     content: (j['content'] ?? '').toString(),
     feedbackType: (j['feedbackType'] ?? 'problem').toString(),
-    images: ((j['images'] as List?) ?? const []).whereType<String>().toList(),
+    images: ((jsonList(j['images']))).whereType<String>().toList(),
     status: (j['status'] ?? '').toString(),
     category: (j['category'] ?? '').toString(),
     assignee: (j['assignee'] ?? '').toString(),
     repliedBy: (j['repliedBy'] ?? '').toString(),
     resolveNote: (j['resolveNote'] ?? '').toString(),
     rejectReason: (j['rejectReason'] ?? '').toString(),
-    resolveImages: ((j['resolveImages'] as List?) ?? const [])
-        .whereType<String>()
-        .toList(),
-    hasErrorLogs: (j['hasErrorLogs'] as bool?) ?? false,
-    hasAllLogs: (j['hasAllLogs'] as bool?) ?? false,
+    resolveImages: ((jsonList(
+      j['resolveImages'],
+    ))).whereType<String>().toList(),
+    hasErrorLogs: (jsonBool(j['hasErrorLogs'], false)),
+    hasAllLogs: (jsonBool(j['hasAllLogs'], false)),
     createdAt: (j['createdAt'] ?? '').toString(),
     repliedAt: (j['repliedAt'] ?? '').toString(),
     updatedAt: (j['updatedAt'] ?? '').toString(),
@@ -283,7 +278,7 @@ class FeedbackNotification {
 
   factory FeedbackNotification.fromJson(Map<String, dynamic> j) =>
       FeedbackNotification(
-        id: (j['id'] as num?)?.toInt() ?? 0,
+        id: (jsonInt(j['id'])),
         title: (j['title'] ?? '').toString(),
         content: (j['content'] ?? '').toString(),
         status: (j['status'] ?? '').toString(),
@@ -291,9 +286,9 @@ class FeedbackNotification {
         repliedBy: (j['repliedBy'] ?? '').toString(),
         resolveNote: (j['resolve_note'] ?? '').toString(),
         rejectReason: (j['reject_reason'] ?? '').toString(),
-        resolveImages: ((j['resolve_images'] as List?) ?? const [])
-            .whereType<String>()
-            .toList(),
+        resolveImages: ((jsonList(
+          j['resolve_images'],
+        ))).whereType<String>().toList(),
         repliedAt: (j['replied_at'] ?? '').toString(),
         updatedAt: (j['updated_at'] ?? '').toString(),
       );
@@ -317,7 +312,7 @@ class NicknameChangeNotice {
 
   factory NicknameChangeNotice.fromJson(Map<String, dynamic> j) =>
       NicknameChangeNotice(
-        id: (j['id'] as num?)?.toInt() ?? 0,
+        id: (jsonInt(j['id'])),
         oldNickname: (j['old_nickname'] ?? '').toString(),
         newNickname: (j['new_nickname'] ?? '').toString(),
         reason: (j['reason'] ?? '').toString(),
@@ -337,7 +332,7 @@ class BanStatus {
   });
 
   factory BanStatus.fromJson(Map<String, dynamic> j) => BanStatus(
-    banned: (j['banned'] as bool?) ?? false,
+    banned: (jsonBool(j['banned'], false)),
     type: (j['type'] ?? 'account').toString(),
     reason: (j['reason'] ?? '').toString(),
   );
@@ -369,10 +364,10 @@ class ServerLoadStatus {
   });
 
   factory ServerLoadStatus.fromJson(Map<String, dynamic> j) => ServerLoadStatus(
-    rateLimited: (j['rateLimited'] as bool?) ?? false,
-    activeSyncCount: (j['activeSyncCount'] as num?)?.toInt() ?? 0,
-    busy: (j['busy'] as bool?) ?? false,
-    suggestedDelaySeconds: (j['suggestedDelaySeconds'] as num?)?.toInt() ?? 60,
-    bandwidthUsagePercent: (j['bandwidthUsagePercent'] as num?)?.toInt() ?? 0,
+    rateLimited: (jsonBool(j['rateLimited'], false)),
+    activeSyncCount: (jsonInt(j['activeSyncCount'])),
+    busy: (jsonBool(j['busy'], false)),
+    suggestedDelaySeconds: (jsonInt(j['suggestedDelaySeconds'], 60)),
+    bandwidthUsagePercent: (jsonInt(j['bandwidthUsagePercent'])),
   );
 }

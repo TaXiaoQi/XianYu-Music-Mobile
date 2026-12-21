@@ -27,31 +27,33 @@ String? _inferFormatFromSongFields(List<Map<String, dynamic>> sheets) {
       if (sampleCount >= maxSamples) break;
       sampleCount++;
       final s = song is Map
-          ? song.cast<String, dynamic>()
+          ? (jsonMap(song) ?? const <String, dynamic>{})
           : <String, dynamic>{};
-      if (s['artist'] is String && (s['artist'] as String).trim().isNotEmpty) {
+      if (s['artist'] is String &&
+          (jsonString(s['artist'])).trim().isNotEmpty) {
         bakaScore += 2;
       }
       if (s['title'] is String &&
-          (s['title'] as String).trim().isNotEmpty &&
+          (jsonString(s['title'])).trim().isNotEmpty &&
           !s.containsKey('name')) {
         bakaScore += 1;
       }
       if (s['album'] is String &&
-          (s['album'] as String).trim().isNotEmpty &&
+          (jsonString(s['album'])).trim().isNotEmpty &&
           !s.containsKey('albumName')) {
         bakaScore += 1;
       }
-      if (s['singer'] is String && (s['singer'] as String).trim().isNotEmpty) {
+      if (s['singer'] is String &&
+          (jsonString(s['singer'])).trim().isNotEmpty) {
         mfScore += 2;
       }
       if (s['name'] is String &&
-          (s['name'] as String).trim().isNotEmpty &&
+          (jsonString(s['name'])).trim().isNotEmpty &&
           !s.containsKey('title')) {
         mfScore += 1;
       }
       if (s['albumName'] is String &&
-          (s['albumName'] as String).trim().isNotEmpty) {
+          (jsonString(s['albumName'])).trim().isNotEmpty) {
         mfScore += 1;
       }
       if (s.containsKey('musicId') && !s.containsKey('id')) mfScore += 2;
@@ -89,12 +91,10 @@ bool _hasMusicFreeAuthorSignature(Map<String, dynamic> data) {
 }
 
 _DetectedBackup _detectBackup(Map<String, dynamic> data) {
-  final version = data['version'] is num
-      ? (data['version'] as num).toInt()
-      : null;
+  final version = data['version'] is num ? (jsonInt(data['version'])) : null;
 
   final lxData = data['type'] == 'myList' && data['data'] is Map
-      ? (data['data'] as Map).cast<String, dynamic>()
+      ? (jsonMap(data['data']) ?? const <String, dynamic>{})
       : data['type'] == 'allData_v3' &&
             data['data'] is Map &&
             (data['data'] as Map)['lists'] is Map
@@ -266,7 +266,7 @@ PreparedPluginBackupImport preparePluginBackupImport(
     if (decoded is! Map) {
       throw FormatException(tr('备份文件不是有效的 JSON 对象'));
     }
-    data = decoded.cast<String, dynamic>();
+    data = (jsonMap(decoded) ?? const <String, dynamic>{});
   } on FormatException {
     rethrow;
   } catch (_) {

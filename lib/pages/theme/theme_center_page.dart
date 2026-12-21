@@ -64,7 +64,7 @@ class _ThemeCenterPageState extends ConsumerState<ThemeCenterPage>
 
       String content;
       final path = file.path ?? '';
-      if (path.isNotEmpty && File(path).existsSync()) {
+      if (path.isNotEmpty && await File(path).exists()) {
         content = await File(path).readAsString();
       } else {
         final bytes = await file.readAsBytes();

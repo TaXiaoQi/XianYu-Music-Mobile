@@ -1,3 +1,4 @@
+import '../core/json_safe.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
@@ -33,33 +34,28 @@ final mostPlayedProvider = FutureProvider<List<MostPlayedEntry>>((ref) async {
     dbPath: dbPath,
     timeRangeJson: '{"type":"All"}',
   );
-  final j = jsonDecode(json) as Map<String, dynamic>;
-  final top = (j['top_songs'] as List? ?? const []);
+  final j = jsonMap(jsonDecode(json)) ?? const <String, dynamic>{};
+  final top = jsonMapList(j['top_songs']);
   final songsByPath = {
     for (final s in ref.watch(libraryProvider.select((st) => st.songs)))
       s.path: s,
   };
   final onlinePaths = [
     for (final e in top)
-      if (isOnlineSongPath(
-        (e as Map<String, dynamic>)['song_path'] as String? ?? '',
-      ))
-        e['song_path'] as String,
+      if (isOnlineSongPath(jsonString(e['song_path'])))
+        jsonString(e['song_path']),
   ];
   final onlineMeta = onlinePaths.isEmpty
       ? const <String, QueueItem>{}
       : await ref.read(onlineMetaStoreProvider).getAll(onlinePaths);
   final entries = <MostPlayedEntry>[];
   for (final e in top) {
-    final m = e as Map<String, dynamic>;
-    final path = m['song_path'] as String? ?? '';
+    final m = e;
+    final path = jsonString(m['song_path']);
     final song = songsByPath[path];
     if (song != null) {
       entries.add(
-        MostPlayedEntry(
-          song: song,
-          playCount: (m['play_count'] as num?)?.toInt() ?? 0,
-        ),
+        MostPlayedEntry(song: song, playCount: (jsonInt(m['play_count']))),
       );
       continue;
     }
@@ -69,7 +65,7 @@ final mostPlayedProvider = FutureProvider<List<MostPlayedEntry>>((ref) async {
         entries.add(
           MostPlayedEntry(
             onlineItem: item,
-            playCount: (m['play_count'] as num?)?.toInt() ?? 0,
+            playCount: (jsonInt(m['play_count'])),
           ),
         );
       }
@@ -195,13 +191,13 @@ class ListenStatsSyncNotifier extends StateNotifier<ListenServerSnapshot?> {
       final prefs = await SharedPreferences.getInstance();
       final raw = prefs.getString(_queueKey);
       if (raw != null && raw.isNotEmpty) {
-        final list = jsonDecode(raw) as List? ?? const [];
+        final list = jsonList(jsonDecode(raw));
         _queue = [
           for (final e in list)
             if (e is Map &&
                 e['id'] is String &&
                 e['secs'] is num &&
-                (e['secs'] as num) > 0)
+                jsonInt(e['secs']) > 0)
               Map<String, dynamic>.from(e),
         ];
       }
@@ -260,10 +256,10 @@ class ListenStatsSyncNotifier extends StateNotifier<ListenServerSnapshot?> {
     int pendingTotal = 0;
     int pendingDaily = 0;
     for (final e in _queue) {
-      final secs = (e['secs'] as num?)?.toInt() ?? 0;
+      final secs = (jsonInt(e['secs']));
       if (secs <= 0) continue;
       pendingTotal += secs;
-      final endedAt = (e['ended_at'] as num?)?.toInt() ?? 0;
+      final endedAt = (jsonInt(e['ended_at']));
       if (_isToday(endedAt)) pendingDaily += secs;
     }
     if (pendingTotal != s.pendingTotal || pendingDaily != s.pendingDaily) {
@@ -295,10 +291,11 @@ class ListenStatsSyncNotifier extends StateNotifier<ListenServerSnapshot?> {
       final resp = await _ref
           .read(accountApiProvider)
           .reportListenEvents(batchId: _genId(), events: batch);
-      if (resp['resetAt'] is String && (resp['resetAt'] as String).isNotEmpty) {
+      if (resp['resetAt'] is String &&
+          (jsonString(resp['resetAt'])).isNotEmpty) {
         await _applyReset(
-          resp['resetAt'] as String,
-          resp['reason'] as String? ?? '',
+          jsonString(resp['resetAt']),
+          jsonString(resp['reason']),
         );
         return;
       }
@@ -333,10 +330,11 @@ class ListenStatsSyncNotifier extends StateNotifier<ListenServerSnapshot?> {
           .read(accountApiProvider)
           .fetchListenStatsSummary();
       if (resp.isEmpty) return;
-      if (resp['resetAt'] is String && (resp['resetAt'] as String).isNotEmpty) {
+      if (resp['resetAt'] is String &&
+          (jsonString(resp['resetAt'])).isNotEmpty) {
         await _applyReset(
-          resp['resetAt'] as String,
-          resp['reason'] as String? ?? '',
+          jsonString(resp['resetAt']),
+          jsonString(resp['reason']),
         );
         return;
       }
@@ -367,9 +365,9 @@ class ListenStatsSyncNotifier extends StateNotifier<ListenServerSnapshot?> {
     final uid = _uid;
     if (uid.isEmpty) return;
     state = ListenServerSnapshot(
-      total: (resp['total'] as num?)?.toInt() ?? 0,
-      daily: (resp['daily'] as num?)?.toInt() ?? 0,
-      weekly: (resp['weekly'] as num?)?.toInt() ?? 0,
+      total: (jsonInt(resp['total'])),
+      daily: (jsonInt(resp['daily'])),
+      weekly: (jsonInt(resp['weekly'])),
       uid: uid,
     );
   }
@@ -418,10 +416,11 @@ final FutureProvider<ListenStatsData> listenStatsProvider =
         int todayCount = 0;
         try {
           final durationsJson = await statsGetListenDurations(dbPath: dbPath);
-          final dj = jsonDecode(durationsJson) as Map<String, dynamic>;
-          totalSecs = (dj['total'] as num?)?.toInt() ?? 0;
-          todaySecs = (dj['daily'] as num?)?.toInt() ?? 0;
-          todayCount = (dj['today_play_count'] as num?)?.toInt() ?? 0;
+          final dj =
+              jsonMap(jsonDecode(durationsJson)) ?? const <String, dynamic>{};
+          totalSecs = (jsonInt(dj['total']));
+          todaySecs = (jsonInt(dj['daily']));
+          todayCount = (jsonInt(dj['today_play_count']));
         } catch (e) {
           AppLog.warn('home', '读取本地听歌统计失败: $e');
         }

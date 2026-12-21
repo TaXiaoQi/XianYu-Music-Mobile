@@ -9,6 +9,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
+import '../core/json_safe.dart';
 import '../i18n/i18n.dart';
 
 enum LogLevel {
@@ -47,10 +48,14 @@ class AppLogEntry {
   };
 
   static AppLogEntry? fromJson(Map<String, dynamic> json) {
-    final level = LogLevel.values
-        .where((l) => l.value == json['level'])
-        .cast<LogLevel?>()
-        .firstWhere((l) => l != null, orElse: () => null);
+    final levelValue = jsonNullableString(json['level']);
+    LogLevel? level;
+    for (final l in LogLevel.values) {
+      if (l.value == levelValue) {
+        level = l;
+        break;
+      }
+    }
     if (json['id'] is! String ||
         json['timestamp'] is! num ||
         level == null ||
@@ -59,18 +64,19 @@ class AppLogEntry {
       return null;
     }
     return AppLogEntry(
-      id: json['id'] as String,
-      timestamp: (json['timestamp'] as num).toInt(),
+      id: jsonString(json['id']),
+      timestamp: jsonInt(json['timestamp']),
       level: level,
-      category: json['category'] as String,
-      message: json['message'] as String,
+      category: jsonString(json['category']),
+      message: jsonString(json['message']),
     );
   }
 }
 
 const int kMaxAppLogEntries = 300;
 
-class ApplicationLogManager extends StateNotifier<List<AppLogEntry>> {
+class ApplicationLogManager extends StateNotifier<List<AppLogEntry>>
+    implements AppLogSink {
   ApplicationLogManager() : super(const []);
 
   Timer? _persistDebounce;
@@ -80,9 +86,17 @@ class ApplicationLogManager extends StateNotifier<List<AppLogEntry>> {
     unawaited(_restore());
   }
 
+  @override
+  void dispose() {
+    _persistDebounce?.cancel();
+    _persistDebounce = null;
+    super.dispose();
+  }
+
   bool get hasErrorLogs =>
       state.any((e) => e.level.index >= LogLevel.error.index);
 
+  @override
   void log(LogLevel level, String category, String message) {
     // debug 级为开发期探针，生产构建不记录
     if (!kDebugMode && level == LogLevel.debug) return;
@@ -216,12 +230,9 @@ class ApplicationLogManager extends StateNotifier<List<AppLogEntry>> {
       final file = await _storageFile;
       if (!await file.exists()) return;
       final text = await file.readAsString();
-      final parsed = jsonDecode(text) as List? ?? const [];
-      final entries = parsed
-          .whereType<Map<String, dynamic>>()
-          .map(AppLogEntry.fromJson)
-          .whereType<AppLogEntry>()
-          .toList();
+      final entries = jsonMapList(
+        jsonDecode(text),
+      ).map(AppLogEntry.fromJson).whereType<AppLogEntry>().toList();
       if (entries.isEmpty) return;
       state = _retain([...entries, ...state]);
       _schedulePersist();
@@ -283,26 +294,52 @@ class ApplicationLogManager extends StateNotifier<List<AppLogEntry>> {
   }
 }
 
-final ApplicationLogManager _appLogManager = ApplicationLogManager();
+/// 统一日志落点接口：由应用入口把 provider 容器中的唯一 logger 绑定进来。
+abstract interface class AppLogSink {
+  void log(LogLevel level, String category, String message);
+}
 
+class _NoopAppLogSink implements AppLogSink {
+  const _NoopAppLogSink();
+
+  @override
+  void log(LogLevel level, String category, String message) {}
+}
+
+/// 全局日志静态门面：不持有独立日志状态，只转发到 [bind] 注入的 provider 实例。
+/// 在纯单测或应用入口绑定前为 no-op，避免测试间共享可变日志状态。
 class AppLog {
-  static ApplicationLogManager get manager => _appLogManager;
+  static AppLogSink? _sink;
+
+  static void bind(AppLogSink sink) {
+    _sink = sink;
+  }
+
+  static void unbind() {
+    _sink = null;
+  }
+
+  static bool get isBound => _sink != null;
+
+  static void _write(LogLevel level, String category, String message) {
+    (_sink ?? const _NoopAppLogSink()).log(level, category, message);
+  }
 
   static void debug(String category, String m) =>
-      AppLog.manager.debug(category, m);
+      _write(LogLevel.debug, category, m);
   static void info(String category, String m) =>
-      AppLog.manager.info(category, m);
+      _write(LogLevel.info, category, m);
   static void warn(String category, String m) =>
-      AppLog.manager.warn(category, m);
+      _write(LogLevel.warn, category, m);
   static void error(String category, String m) =>
-      AppLog.manager.error(category, m);
+      _write(LogLevel.error, category, m);
   static void fatal(String category, String m) =>
-      AppLog.manager.fatal(category, m);
+      _write(LogLevel.fatal, category, m);
 }
 
 final applicationLogsProvider =
     StateNotifierProvider<ApplicationLogManager, List<AppLogEntry>>(
-      (ref) => AppLog.manager,
+      (ref) => ApplicationLogManager(),
     );
 
 /// 转场窗口帧耗时监测：push/pop 开始时开启一段采样窗口，逐帧收集

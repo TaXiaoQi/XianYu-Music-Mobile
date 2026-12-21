@@ -1,3 +1,4 @@
+import '../core/json_safe.dart';
 import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -20,7 +21,10 @@ class OnlineMetaStore {
       try {
         final map = jsonDecode(raw) as Map;
         _cache = map.map(
-          (k, v) => MapEntry(k as String, (v as Map).cast<String, dynamic>()),
+          (k, v) => MapEntry(
+            jsonString(k),
+            (jsonMap(v) ?? const <String, dynamic>{}),
+          ),
         );
       } catch (_) {
         _cache = {};
@@ -46,18 +50,18 @@ class OnlineMetaStore {
       final meta = _cache[path];
       if (meta == null) continue;
       out[path] = QueueItem(
-        path: meta['path'] as String? ?? path,
-        title: meta['title'] as String? ?? '',
-        artist: meta['artist'] as String? ?? '',
-        album: meta['album'] as String? ?? '',
-        durationMs: (meta['durationMs'] as num?)?.toInt() ?? 0,
-        coverUrl: meta['coverUrl'] as String?,
-        coverPath: meta['coverPath'] as String?,
-        source: meta['source'] as String?,
-        onlineSongJson: meta['onlineSongJson'] as String?,
-        onlineQuality: meta['onlineQuality'] as String?,
-        onlineInfoJson: meta['onlineInfoJson'] as String?,
-        cloudInfoJson: meta['cloudInfoJson'] as String?,
+        path: jsonNullableString(meta['path']) ?? path,
+        title: jsonString(meta['title']),
+        artist: jsonString(meta['artist']),
+        album: jsonString(meta['album']),
+        durationMs: (jsonInt(meta['durationMs'])),
+        coverUrl: jsonNullableString(meta['coverUrl']),
+        coverPath: jsonNullableString(meta['coverPath']),
+        source: jsonNullableString(meta['source']),
+        onlineSongJson: jsonNullableString(meta['onlineSongJson']),
+        onlineQuality: jsonNullableString(meta['onlineQuality']),
+        onlineInfoJson: jsonNullableString(meta['onlineInfoJson']),
+        cloudInfoJson: jsonNullableString(meta['cloudInfoJson']),
       );
     }
     return out;
@@ -85,7 +89,7 @@ class OnlineMetaStore {
       String? oldestKey;
       int oldest = DateTime.now().millisecondsSinceEpoch + 1;
       for (final e in _cache.entries) {
-        final t = (e.value['_updatedAt'] as num?)?.toInt() ?? 0;
+        final t = (jsonInt(e.value['_updatedAt']));
         if (t < oldest) {
           oldest = t;
           oldestKey = e.key;

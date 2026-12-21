@@ -156,7 +156,7 @@ class AppBackupService {
       );
       final rows = jsonMapList(jsonDecode(list));
       final paths = rows
-          .map((e) => e['songPath'] as String? ?? '')
+          .map((e) => jsonString(e['songPath']))
           .where((p) => p.isNotEmpty)
           .toList();
       final localPaths = paths.where((p) => !_isOnlinePath(p)).toList();
@@ -167,9 +167,9 @@ class AppBackupService {
             dbPath: dbPath,
             paths: localPaths,
           );
-          for (final e in jsonDecode(songsJson) as List) {
-            final m = (e as Map).cast<String, dynamic>();
-            songMap[m['path'] as String? ?? ''] = m;
+          for (final e in jsonList(jsonDecode(songsJson))) {
+            final m = (jsonMap(e) ?? const <String, dynamic>{});
+            songMap[jsonString(m['path'])] = m;
           }
         } catch (e) {
           AppLog.debug('backup', '读取本地歌曲信息失败: $e');
@@ -179,9 +179,9 @@ class AppBackupService {
           .read(onlineMetaStoreProvider)
           .getAll(paths.where(_isOnlinePath).toList());
       for (final row in rows) {
-        final path = row['songPath'] as String? ?? '';
+        final path = jsonString(row['songPath']);
         if (path.isEmpty) continue;
-        final playedAt = (row['playedAt'] as num?)?.toInt() ?? 0;
+        final playedAt = (jsonInt(row['playedAt']));
         final song = _isOnlinePath(path)
             ? _queueItemToSongMap(onlineMeta[path])
             : (songMap[path] ?? {});
@@ -248,7 +248,7 @@ class AppBackupService {
   // ==================== 解析 ====================
 
   Map<String, dynamic> parse(String content, {String? password}) {
-    final dynamic data;
+    final Object? data;
     try {
       data = jsonDecode(content);
     } catch (_) {
@@ -263,7 +263,7 @@ class AppBackupService {
       }
       final decrypted = PluginUserVarCrypto.decryptString(
         password,
-        data.cast<String, dynamic>(),
+        (jsonMap(data) ?? const <String, dynamic>{}),
       );
       if (decrypted == null) {
         throw FormatException(tr('解密失败：密码错误或备份已损坏'));
@@ -274,19 +274,19 @@ class AppBackupService {
     if (inner is! Map) {
       throw FormatException(tr('备份文件数据结构无效'));
     }
-    return data.cast<String, dynamic>();
+    return (jsonMap(data) ?? const <String, dynamic>{});
   }
 
   AppBackupSummary summarize(Map<String, dynamic> backup) {
-    final data = (backup['data'] as Map).cast<String, dynamic>();
-    final playlists = (data['playlists'] as List? ?? []);
-    final favorites = (data['favorites'] as List? ?? []);
-    final collections = (data['favoriteCollections'] as List? ?? []);
-    final plugins = (data['plugins'] as List? ?? []);
+    final data = (jsonMap(backup['data']) ?? const <String, dynamic>{});
+    final playlists = jsonList(data['playlists']);
+    final favorites = jsonList(data['favorites']);
+    final collections = jsonList(data['favoriteCollections']);
+    final plugins = jsonList(data['plugins']);
 
     var totalSongs = 0;
     for (final pl in playlists) {
-      if (pl is Map) totalSongs += (pl['songs'] as List? ?? []).length;
+      if (pl is Map) totalSongs += jsonList(pl['songs']).length;
     }
     return AppBackupSummary(
       playlistCount: playlists.length,
@@ -295,7 +295,7 @@ class AppBackupService {
       favoriteCollectionCount: collections.length,
       pluginCount: plugins.length,
       hasSettings: data['settings'] is Map && _selfSettings(data) != null,
-      createdAt: backup['createdAt'] as String? ?? '',
+      createdAt: jsonString(backup['createdAt']),
     );
   }
 
@@ -303,7 +303,7 @@ class AppBackupService {
     final settings = data['settings'];
     if (settings is Map) {
       final slot = settings[kBackupSelfSettingKey];
-      if (slot is Map) return slot.cast<String, dynamic>();
+      if (slot is Map) return (jsonMap(slot) ?? const <String, dynamic>{});
       return null;
     }
     return null;
@@ -320,7 +320,7 @@ class AppBackupService {
     bool includeRecent = true,
   }) async {
     final summary = summarize(backup);
-    final data = (backup['data'] as Map).cast<String, dynamic>();
+    final data = (jsonMap(backup['data']) ?? const <String, dynamic>{});
     final errors = <String>[];
     var importedPlaylists = 0;
     var importedFavorites = 0;
@@ -331,13 +331,15 @@ class AppBackupService {
     if (includePlugins) {
       final manager = _ref.read(pluginManagerProvider.notifier);
       final existing = manager.sources.map((s) => s.id).toSet();
-      for (final raw in (data['plugins'] as List? ?? [])) {
+      for (final raw in jsonList(data['plugins'])) {
         if (raw is! Map) continue;
-        final entry = raw.cast<String, dynamic>();
-        final script = entry['script'] as String? ?? '';
+        final entry = (jsonMap(raw) ?? const <String, dynamic>{});
+        final script = jsonString(entry['script']);
         final sourceRaw = entry['source'];
         if (script.trim().isEmpty || sourceRaw is! Map) continue;
-        final source = PluginSource.fromJson(sourceRaw.cast<String, dynamic>());
+        final source = PluginSource.fromJson(
+          (jsonMap(sourceRaw) ?? const <String, dynamic>{}),
+        );
         if (existing.contains(source.id)) {
           skippedPlugins++;
           continue;
@@ -369,10 +371,10 @@ class AppBackupService {
     if (includePlaylists) {
       final store = PlaylistStore();
       final entries = <PluginBackupPlaylist>[];
-      for (final raw in (data['playlists'] as List? ?? [])) {
+      for (final raw in jsonList(data['playlists'])) {
         if (raw is! Map) continue;
-        final pl = raw.cast<String, dynamic>();
-        final name = pl['name'] as String? ?? '';
+        final pl = (jsonMap(raw) ?? const <String, dynamic>{});
+        final name = jsonString(pl['name']);
         final songs = _parseSongs(pl['songs']);
         if (name.isEmpty || songs.isEmpty) continue;
         entries.add(
@@ -380,10 +382,10 @@ class AppBackupService {
             name: name,
             songs: songs,
             originalSongCount: songs.length,
-            sourcePluginId: pl['sourcePluginId'] as String?,
-            sourceUrl: pl['sourceUrl'] as String?,
+            sourcePluginId: jsonNullableString(pl['sourcePluginId']),
+            sourceUrl: jsonNullableString(pl['sourceUrl']),
             sourceRaw: pl['sourceRaw'] is Map
-                ? (pl['sourceRaw'] as Map).cast<String, dynamic>()
+                ? (jsonMap(pl['sourceRaw']) ?? const <String, dynamic>{})
                 : null,
           ),
         );
@@ -400,9 +402,11 @@ class AppBackupService {
       final existing = await store.loadAll();
       final known = existing.map((e) => e.path).toSet();
       final incoming = <FavoriteEntry>[];
-      for (final raw in (data['favorites'] as List? ?? [])) {
+      for (final raw in jsonList(data['favorites'])) {
         if (raw is! Map) continue;
-        final entry = _parseFavorite(raw.cast<String, dynamic>());
+        final entry = _parseFavorite(
+          (jsonMap(raw) ?? const <String, dynamic>{}),
+        );
         if (entry == null || known.contains(entry.path)) continue;
         incoming.add(entry);
         known.add(entry.path);
@@ -416,9 +420,11 @@ class AppBackupService {
       final existingCollections = await collectionStore.loadAll();
       final knownKeys = existingCollections.map((c) => c.key).toSet();
       final incomingCollections = <FavoriteCollection>[];
-      for (final raw in (data['favoriteCollections'] as List? ?? [])) {
+      for (final raw in jsonList(data['favoriteCollections'])) {
         if (raw is! Map) continue;
-        final item = FavoriteCollection.fromJson(raw.cast<String, dynamic>());
+        final item = FavoriteCollection.fromJson(
+          (jsonMap(raw) ?? const <String, dynamic>{}),
+        );
         if (item.key.isEmpty || knownKeys.contains(item.key)) continue;
         incomingCollections.add(item);
         knownKeys.add(item.key);
@@ -463,7 +469,7 @@ class AppBackupService {
     );
   }
 
-  Future<void> _importRecent(dynamic raw) async {
+  Future<void> _importRecent(Object? raw) async {
     final list = jsonMapList(raw);
     if (list.isEmpty) return;
     try {
@@ -475,15 +481,15 @@ class AppBackupService {
       final merged = <String, int>{};
       final existing = <String, int>{};
       for (final e in jsonMapList(jsonDecode(existingJson))) {
-        final p = e['songPath'] as String? ?? '';
+        final p = jsonString(e['songPath']);
         if (p.isNotEmpty) {
-          existing[p] = (e['playedAt'] as num?)?.toInt() ?? 0;
+          existing[p] = (jsonInt(e['playedAt']));
           merged[p] = existing[p]!;
         }
       }
       for (final e in list) {
-        final p = (e['path'] as String? ?? e['songPath'] as String? ?? '');
-        final t = (e['playedAt'] as num?)?.toInt() ?? 0;
+        final p = (jsonNullableString(e['path']) ?? jsonString(e['songPath']));
+        final t = (jsonInt(e['playedAt']));
         if (p.isEmpty) continue;
         final prev = merged[p] ?? 0;
         merged[p] = t > prev ? t : prev;
@@ -509,11 +515,11 @@ class AppBackupService {
   }
 
   AppSettings _settingsFromJson(AppSettings fallback, Map<String, dynamic> j) {
-    int? asInt(String k) => j[k] is num ? (j[k] as num).toInt() : null;
-    bool? asBool(String k) => j[k] is bool ? j[k] as bool : null;
-    String? asStr(String k) => j[k] is String ? j[k] as String : null;
+    int? asInt(String k) => j[k] is num ? (jsonInt(j[k])) : null;
+    bool? asBool(String k) => j[k] is bool ? jsonBool(j[k]) : null;
+    String? asStr(String k) => j[k] is String ? jsonString(j[k]) : null;
     return fallback.copyWith(
-      volume: j['volume'] is num ? (j['volume'] as num).toDouble() : null,
+      volume: j['volume'] is num ? (jsonDouble(j['volume'])) : null,
       playMode: asInt('playMode'),
       keepScreenOn: asBool('keepScreenOn'),
       lyricsKeepScreenOn: asBool('lyricsKeepScreenOn'),
@@ -525,7 +531,7 @@ class AppBackupService {
       onlineDefaultQuality: asStr('onlineDefaultQuality'),
       libraryMinDurationSeconds: asInt('libraryMinDurationSeconds'),
       libraryMinFileSizeMb: j['libraryMinFileSizeMb'] is num
-          ? (j['libraryMinFileSizeMb'] as num).toDouble()
+          ? (jsonDouble(j['libraryMinFileSizeMb']))
           : null,
       showLyricsTranslation: asBool('showLyricsTranslation'),
       enableWordEffect: asBool('enableWordEffect'),
@@ -540,7 +546,7 @@ class AppBackupService {
       playerFlowingBackground: asBool('playerFlowingBackground'),
       immersiveCover: asBool('immersiveCover'),
       scanFormats: j['scanFormats'] is List
-          ? (j['scanFormats'] as List).cast<String>()
+          ? (jsonList(j['scanFormats'])).cast<String>()
           : null,
       floatingNavBar: asBool('floatingNavBar'),
       navBarPosition: asStr('navBarPosition') == 'side'
@@ -563,12 +569,14 @@ class AppBackupService {
 
   // ==================== 兼容解析 ====================
 
-  List<ImportedSong> _parseSongs(dynamic raw) {
+  List<ImportedSong> _parseSongs(Object? raw) {
     if (raw is! List) return const [];
     return raw
         .map(
           (e) => e is Map
-              ? ImportedSong.fromJson(_normalizeSong(e.cast<String, dynamic>()))
+              ? ImportedSong.fromJson(
+                  _normalizeSong((jsonMap(e) ?? const <String, dynamic>{})),
+                )
               : null,
         )
         .whereType<ImportedSong>()
@@ -578,22 +586,23 @@ class AppBackupService {
 
   Map<String, dynamic> _normalizeSong(Map<String, dynamic> j) {
     if (j.containsKey('localPath') || j.containsKey('musicInfo')) return j;
-    final path = j['path'] as String? ?? '';
+    final path = jsonString(j['path']);
     final isOnline =
         path.startsWith('plugin://') ||
         path.startsWith('lx://') ||
         path.startsWith('http');
     return {
-      'title': (j['title'] ?? j['name']) as String? ?? '',
-      'artist': j['artist'] as String? ?? '',
-      'album': j['album'] as String? ?? '',
-      'duration': ((j['duration'] as num?)?.toDouble() ?? 0).round(),
-      'coverUrl': (j['coverUrl'] ?? j['cover_thumb_path']) as String?,
+      'title': jsonString(j['title'] ?? j['name']),
+      'artist': jsonString(j['artist']),
+      'album': jsonString(j['album']),
+      'duration': ((jsonDouble(j['duration']))).round(),
+      'coverUrl': jsonNullableString(j['coverUrl'] ?? j['cover_thumb_path']),
       'localPath': isOnline ? null : path,
-      'pluginId':
-          (j['pluginId'] ?? j['plugin_id'] ?? j['remote_source_id']) as String?,
-      'source': (j['source'] ?? j['source_type']) as String?,
-      'format': j['format'] as String?,
+      'pluginId': jsonNullableString(
+        j['pluginId'] ?? j['plugin_id'] ?? j['remote_source_id'],
+      ),
+      'source': jsonNullableString(j['source'] ?? j['source_type']),
+      'format': jsonNullableString(j['format']),
       'musicInfo': j['musicInfo'] is Map
           ? j['musicInfo']
           : (j['rawData'] is Map ? j['rawData'] : null),
@@ -607,16 +616,16 @@ class AppBackupService {
       return entry.path.isEmpty ? null : entry;
     }
     final normalized = _normalizeSong(j);
-    final path = normalized['path'] as String? ?? '';
+    final path = jsonString(normalized['path']);
     if (path.isEmpty) return null;
     final online =
         normalized['musicInfo'] is Map && normalized['localPath'] == null;
     return FavoriteEntry(
       path: path,
-      title: normalized['title'] as String? ?? '',
-      artist: normalized['artist'] as String? ?? '',
-      album: normalized['album'] as String? ?? '',
-      durationMs: ((normalized['duration'] as num?)?.toInt() ?? 0) * 1000,
+      title: jsonString(normalized['title']),
+      artist: jsonString(normalized['artist']),
+      album: jsonString(normalized['album']),
+      durationMs: ((jsonInt(normalized['duration']))) * 1000,
       onlineSongJson: online ? jsonEncode(normalized['musicInfo']) : null,
       addedAt: DateTime.now().millisecondsSinceEpoch,
     );
@@ -632,7 +641,7 @@ String backupFileName() {
 
 Future<String> writeBackupFile(String dirPath, String json) async {
   final dir = Directory(dirPath);
-  if (!dir.existsSync()) dir.createSync(recursive: true);
+  await dir.create(recursive: true);
   final stamp = DateTime.now();
   final name =
       'xianyu-backup-'

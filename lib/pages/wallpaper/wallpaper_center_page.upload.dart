@@ -266,7 +266,7 @@ class _WallpaperUploadSheetState extends ConsumerState<_WallpaperUploadSheet> {
       // 实况照片：提取内嵌视频后按视频壁纸走
       final tmp = await getTemporaryDirectory();
       final dir = Directory(p.join(tmp.path, 'upload_wallpapers'));
-      if (!dir.existsSync()) dir.createSync(recursive: true);
+      await dir.create(recursive: true);
       final videoTarget = p.join(
         dir.path,
         'upload_${DateTime.now().millisecondsSinceEpoch}.mp4',

@@ -163,7 +163,7 @@ extension PlayerNotifierCast on PlayerNotifier {
         p.join(tmp.path, 'saf_playback'),
       );
     }
-    if (!File(target).existsSync()) return null;
+    if (!await File(target).exists()) return null;
     return CastMediaResolution(url: target, headers: const {}, isRemote: false);
   }
 

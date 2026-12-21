@@ -16,6 +16,8 @@ void main() {
       expect(jsonBool(true), isTrue);
       expect(jsonBool('true'), isFalse);
       expect(jsonBool(null, true), isTrue);
+      expect(jsonNullableBool(true), isTrue);
+      expect(jsonNullableBool('true'), isNull);
 
       expect(jsonDouble(3), 3.0);
       expect(jsonDouble(' 2.5 '), 2.5);

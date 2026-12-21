@@ -30,7 +30,7 @@ class _BackupImportTabState extends ConsumerState<_BackupImportTab> {
       if (isPlaylist) {
         final content = utf8.decode(bytes, allowMalformed: true);
         try {
-          prepared = preparePlaylistFileImport(
+          prepared = await preparePlaylistFileImport(
             content,
             name,
             localSongs: _localSongRefs(),

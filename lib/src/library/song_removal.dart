@@ -1,3 +1,4 @@
+import '../core/json_safe.dart';
 import 'dart:convert';
 import 'dart:io';
 
@@ -48,12 +49,12 @@ class TrashEntry {
   final DateTime trashedAt;
 
   factory TrashEntry.fromJson(Map<String, dynamic> j) => TrashEntry(
-    slot: j['slot'] as String? ?? '',
-    sourcePath: j['source_path'] as String? ?? '',
-    name: j['name'] as String? ?? '',
-    size: (j['size'] as num?)?.toInt() ?? 0,
+    slot: jsonString(j['slot']),
+    sourcePath: jsonString(j['source_path']),
+    name: jsonString(j['name']),
+    size: (jsonInt(j['size'])),
     trashedAt: DateTime.fromMillisecondsSinceEpoch(
-      (j['trashed_at_ms'] as num?)?.toInt() ?? 0,
+      (jsonInt(j['trashed_at_ms'])),
     ),
   );
 }
@@ -62,7 +63,7 @@ class TrashEntry {
 Future<String> songTrashRoot() async {
   final docs = await getApplicationDocumentsDirectory();
   final dir = Directory(p.join(docs.path, 'trash'));
-  if (!dir.existsSync()) dir.createSync(recursive: true);
+  await dir.create(recursive: true);
   return dir.path;
 }
 
@@ -70,8 +71,8 @@ Future<String> songTrashRoot() async {
 final trashEntriesProvider = FutureProvider<List<TrashEntry>>((ref) async {
   final root = await songTrashRoot();
   final raw = await removalTrashList(trashRoot: root);
-  return (jsonDecode(raw) as List)
-      .map((e) => TrashEntry.fromJson(e as Map<String, dynamic>))
+  return (jsonList(jsonDecode(raw)))
+      .map((e) => TrashEntry.fromJson(jsonMap(e) ?? const <String, dynamic>{}))
       .toList();
 });
 
@@ -121,16 +122,16 @@ class SongRemovalService {
 
     // 核心负责分类：真实路径 vs SAF 文档（后者必须由平台通道处理）
     final planRaw = await removalBuildPlan(paths: paths, mode: _wireMode(mode));
-    final plan = jsonDecode(planRaw) as Map<String, dynamic>;
+    final plan = jsonMap(jsonDecode(planRaw)) ?? const <String, dynamic>{};
     final realPaths = [
-      for (final item in (plan['items'] as List))
-        if (((item as Map)['locator'] as Map)['kind'] == 'real_path')
-          item['path'] as String,
+      for (final item in jsonMapList(plan['items']))
+        if (jsonMap(item['locator'])?['kind'] == 'real_path')
+          jsonString(item['path']),
     ];
     final safPaths = [
-      for (final item in (plan['items'] as List))
-        if (((item as Map)['locator'] as Map)['kind'] == 'saf_doc')
-          item['path'] as String,
+      for (final item in jsonMapList(plan['items']))
+        if (jsonMap(item['locator'])?['kind'] == 'saf_doc')
+          jsonString(item['path']),
     ];
 
     final removed = <String>[];
@@ -145,22 +146,17 @@ class SongRemovalService {
 
       case SongRemovalMode.moveToTrash:
         if (realPaths.isNotEmpty) {
-          final report =
-              jsonDecode(
-                    await removalMoveToTrash(
-                      trashRoot: trashRoot,
-                      paths: realPaths,
-                    ),
-                  )
-                  as Map<String, dynamic>;
-          for (final o in (report['outcomes'] as List)) {
-            final item = o as Map<String, dynamic>;
-            final path = item['path'] as String;
+          final report = jsonDecode(
+            await removalMoveToTrash(trashRoot: trashRoot, paths: realPaths),
+          );
+          final reportMap = jsonMap(report) ?? const <String, dynamic>{};
+          for (final item in jsonMapList(reportMap['outcomes'])) {
+            final path = jsonString(item['path']);
             if (item['ok'] == true) {
               removed.add(path);
               trashed.add(
                 TrashEntry(
-                  slot: item['slot'] as String? ?? '',
+                  slot: jsonString(item['slot']),
                   sourcePath: path,
                   name: p.basename(path),
                   size: 0,
@@ -171,7 +167,7 @@ class SongRemovalService {
               failed.add(path);
             }
           }
-          note = report['note'] as String?;
+          note = jsonNullableString(report['note']);
         }
         if (safPaths.isNotEmpty) {
           // SAF 文档无法搬进应用目录也无法原样搬回：只出库，文件保留
@@ -207,15 +203,13 @@ class SongRemovalService {
             }
           }
           // 核心删一次：已被系统删掉的文件按 NotFound 视作已删
-          final report =
-              jsonDecode(await removalDeleteFiles(paths: realPaths))
-                  as Map<String, dynamic>;
-          for (final o in (report['outcomes'] as List)) {
-            final item = o as Map<String, dynamic>;
+          final report = jsonDecode(await removalDeleteFiles(paths: realPaths));
+          final reportMap = jsonMap(report) ?? const <String, dynamic>{};
+          for (final item in jsonMapList(reportMap['outcomes'])) {
             if (item['ok'] == true) {
-              removed.add(item['path'] as String);
+              removed.add(jsonString(item['path']));
             } else {
-              failed.add(item['path'] as String);
+              failed.add(jsonString(item['path']));
             }
           }
           if (failed.isNotEmpty) {
@@ -308,6 +302,8 @@ final songRemovalProvider = Provider<SongRemovalService>(
 final hiddenSongsProvider = FutureProvider<List<Song>>((ref) async {
   final dbPath = await ref.read(dbPathProvider.future);
   final json = await listHiddenLibrarySongs(dbPath: dbPath);
-  final list = jsonDecode(json) as List;
-  return list.map((e) => Song.fromJson(e as Map<String, dynamic>)).toList();
+  final list = jsonList(jsonDecode(json));
+  return list
+      .map((e) => Song.fromJson(jsonMap(e) ?? const <String, dynamic>{}))
+      .toList();
 });
