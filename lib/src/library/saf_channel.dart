@@ -1,3 +1,4 @@
+import '../core/json_safe.dart';
 import 'dart:convert';
 import 'dart:io';
 
@@ -19,10 +20,10 @@ class SafAudioFile {
   });
 
   factory SafAudioFile.fromJson(Map<String, dynamic> j) => SafAudioFile(
-    docId: j['docId'] as String? ?? '',
-    name: j['name'] as String? ?? '',
-    ext: j['ext'] as String? ?? '',
-    size: (j['size'] as num?)?.toInt() ?? 0,
+    docId: jsonString(j['docId'], ''),
+    name: jsonString(j['name'], ''),
+    ext: jsonString(j['ext'], ''),
+    size: jsonInt(j['size']),
   );
 }
 
@@ -32,8 +33,8 @@ class MediaFolderInfo {
   const MediaFolderInfo({required this.path, required this.count});
 
   factory MediaFolderInfo.fromJson(Map<String, dynamic> j) => MediaFolderInfo(
-    path: j['path'] as String? ?? '',
-    count: (j['count'] as num?)?.toInt() ?? 0,
+    path: jsonString(j['path'], ''),
+    count: jsonInt(j['count']),
   );
 }
 
@@ -93,9 +94,7 @@ class SafChannel {
     if (!isSupported) return const [];
     final raw =
         await _channel.invokeMethod<String>('listMediaAudioFolders') ?? '[]';
-    return (jsonDecode(raw) as List)
-        .map((e) => MediaFolderInfo.fromJson(e as Map<String, dynamic>))
-        .toList();
+    return jsonMapList(jsonDecode(raw)).map(MediaFolderInfo.fromJson).toList();
   }
 
   static Future<List<SafAudioFile>> listAudioTree(
@@ -109,10 +108,7 @@ class SafChannel {
           'extensions': extensions,
         }) ??
         '[]';
-    final list = (jsonDecode(raw) as List);
-    return list
-        .map((e) => SafAudioFile.fromJson(e as Map<String, dynamic>))
-        .toList();
+    return jsonMapList(jsonDecode(raw)).map(SafAudioFile.fromJson).toList();
   }
 
   static Future<int> openFd(String treeUri, String docId) async {
@@ -136,6 +132,29 @@ class SafChannel {
           'content': content,
         }) ??
         '';
+  }
+
+  /// 把应用临时目录中的文件流式复制到 SAF 树根目录，返回新文档 docId。
+  /// 失败返回空串；用于自定义下载目录落盘（无需所有文件访问权限）。
+  static Future<String> copyFileToTree({
+    required String treeUri,
+    required String fileName,
+    required String mime,
+    required String srcPath,
+  }) async {
+    if (!isSupported) return '';
+    try {
+      return await _channel.invokeMethod<String>('copyFileToTree', {
+            'uri': treeUri,
+            'fileName': fileName,
+            'mime': mime,
+            'srcPath': srcPath,
+          }) ??
+          '';
+    } catch (e) {
+      AppLog.warn('library', 'SAF 写入文件失败($fileName): $e');
+      return '';
+    }
   }
 
   static Future<void> closeFd(int fd) async {

@@ -43,21 +43,36 @@ class SafEngine(private val context: Context) {
         val persist = pendingTreePersist
         pendingTreePersist = true
         if (uri != null && persist) {
-            try {
-                resolver.takePersistableUriPermission(
-                    uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            } catch (_: Exception) {
-                // 权限已拥有或无法持久化均不致命
-            }
+            takePersistable(uri)
         }
         result?.success(uri?.toString() ?: "")
     }
 
-    fun persistPermission(treeUriStr: String) {
+    /**
+     * 持久化目录树读写授权。部分文档提供器只授予只读，先尝试读写双授权，
+     * 失败再退回只读，保证扫描目录等旧能力不回归。
+     */
+    private fun takePersistable(uri: Uri) {
         try {
             resolver.takePersistableUriPermission(
-                Uri.parse(treeUriStr), Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        } catch (_: Exception) { /* 已授权时抛出，忽略 */ }
+                uri,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                    Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+            )
+            return
+        } catch (_: Exception) {
+            // 只读提供器或已有授权：回退只读
+        }
+        try {
+            resolver.takePersistableUriPermission(
+                uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        } catch (_: Exception) {
+            // 权限已拥有或无法持久化均不致命
+        }
+    }
+
+    fun persistPermission(treeUriStr: String) {
+        takePersistable(Uri.parse(treeUriStr))
     }
 
     /** 该目录树的读取授权是否仍在本应用的持久化名单中（重启后依然有效的前提）。 */
@@ -91,9 +106,20 @@ class SafEngine(private val context: Context) {
 
     /** 释放目录树的持久化读取授权（移除扫描目录时调用，避免耗尽系统名额）。 */
     fun releasePermission(treeUriStr: String) {
+        val uri = Uri.parse(treeUriStr)
         try {
             resolver.releasePersistableUriPermission(
-                Uri.parse(treeUriStr), Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                uri,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                    Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+            )
+            return
+        } catch (_: Exception) {
+            // 仅有只读授权时退回按只读释放
+        }
+        try {
+            resolver.releasePersistableUriPermission(
+                uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
         } catch (_: Exception) { }
     }
 
@@ -246,6 +272,37 @@ class SafEngine(private val context: Context) {
             null
         } ?: throw IllegalStateException("无法写入所选目录")
         out.use { it.write(content.toByteArray(Charsets.UTF_8)) }
+        return DocumentsContract.getDocumentId(docUri)
+    }
+
+    /**
+     * 把应用缓存/临时目录中的二进制文件流式复制到 tree 根目录，返回新文档的 docId。
+     *
+     * 用于自定义下载目录（SAF 树）落盘音频/歌词：不依赖 MANAGE_EXTERNAL_STORAGE，
+     * 只在用户显式授权的目录内创建文件；重名由文档提供器自动追加 "(1)"。
+     */
+    fun copyFileToTree(
+        treeUriStr: String,
+        fileName: String,
+        mime: String,
+        srcPath: String,
+    ): String {
+        val treeUri = Uri.parse(treeUriStr)
+        val parentDocUri = DocumentsContract.buildDocumentUriUsingTree(
+            treeUri, DocumentsContract.getTreeDocumentId(treeUri))
+        val docUri = DocumentsContract.createDocument(
+            resolver, parentDocUri, mime, fileName)
+            ?: throw IllegalStateException("无法在所选目录创建文件")
+        try {
+            val out = resolver.openOutputStream(docUri)
+                ?: throw IllegalStateException("无法写入所选目录")
+            out.use { os ->
+                File(srcPath).inputStream().use { ins -> ins.copyTo(os) }
+            }
+        } catch (e: Exception) {
+            runCatching { DocumentsContract.deleteDocument(resolver, docUri) }
+            throw e
+        }
         return DocumentsContract.getDocumentId(docUri)
     }
 

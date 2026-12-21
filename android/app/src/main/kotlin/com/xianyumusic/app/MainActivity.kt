@@ -178,13 +178,21 @@ class MainActivity : AudioServiceActivity() {
     private fun dlnaRequestIgnoreBatteryOptimization(): Boolean {
         val pm = getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
         if (pm.isIgnoringBatteryOptimizations(packageName)) return true
+        // 打开系统电池优化列表/应用详情，由用户主动放行应用（不申请
+        // REQUEST_IGNORE_BATTERY_OPTIMIZATIONS 受限权限）。
         return try {
-            startActivity(
-                Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
-                    .setData(Uri.parse("package:$packageName"))
-            )
+            startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
             false
         } catch (_: Exception) {
+            try {
+                startActivity(
+                    Intent(
+                        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.parse("package:$packageName"),
+                    )
+                )
+            } catch (_: Exception) {
+            }
             false
         }
     }
@@ -209,8 +217,7 @@ class MainActivity : AudioServiceActivity() {
     /** 共享存储能否直接 File.delete：API<30 或已授予「所有文件访问」。 */
     @Suppress("NewApi")
     private fun canDeleteDirectFiles(): Boolean =
-        Build.VERSION.SDK_INT < Build.VERSION_CODES.R ||
-            android.os.Environment.isExternalStorageManager()
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.R
 
     /**
      * Android 11+ 系统级删除确认：弹系统的「允许删除」框，用户点允许后由
@@ -675,7 +682,7 @@ class MainActivity : AudioServiceActivity() {
      *  pending 并尝试派发。全部状态变更收敛到主线程，避免与 getInitialDeepLink
      *  的读取互踩。 */
     private fun deliver(link: String) {
-        val other = handoffTo ?: run {
+        if (handoffTo == null) {
             // 后台复制线程也会走到这里：写 pending 统一收敛主线程，
             // 与 getInitialDeepLink 的主线程读取严格串行，杜绝互踩。
             mainHandler.post {
@@ -686,12 +693,21 @@ class MainActivity : AudioServiceActivity() {
         }
         mainHandler.post {
             handoffLink = link
-            // 把存活实例的任务带回前台，由它在 onResume 领取深链并派发；
+            // 用本应用 Launcher Intent 唤起已存活任务（singleTask 复用，无需
+            // REORDER_TASKS 权限）：由存活实例在 onResume 领取深链并派发；
             // 带不回前台也无妨，用户下次进入弦予时同样领取。
             try {
-                val am = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
-                @Suppress("DEPRECATION")
-                am.moveTaskToFront(other.taskId, 0)
+                startActivity(
+                    Intent(this, MainActivity::class.java).apply {
+                        action = Intent.ACTION_MAIN
+                        addCategory(Intent.CATEGORY_LAUNCHER)
+                        addFlags(
+                            Intent.FLAG_ACTIVITY_NEW_TASK or
+                                Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                                Intent.FLAG_ACTIVITY_CLEAR_TOP,
+                        )
+                    },
+                )
             } catch (_: Exception) {
             }
             finish()
@@ -1137,6 +1153,16 @@ class MainActivity : AudioServiceActivity() {
                         val fileName = call.argument<String>("fileName") ?: ""
                         val content = call.argument<String>("content") ?: ""
                         safAsync(result) { saf.createTreeFile(uri, fileName, content) }
+                    }
+                    "copyFileToTree" -> {
+                        val uri = call.argument<String>("uri") ?: ""
+                        val fileName = call.argument<String>("fileName") ?: ""
+                        val mime = call.argument<String>("mime")
+                            ?: "application/octet-stream"
+                        val srcPath = call.argument<String>("srcPath") ?: ""
+                        safAsync(result) {
+                            saf.copyFileToTree(uri, fileName, mime, srcPath)
+                        }
                     }
                     "copyTreeDocToInternal" -> {
                         val uri = call.argument<String>("uri") ?: ""

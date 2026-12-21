@@ -8,11 +8,8 @@
     <uses-permission android:name="android.permission.VIBRATE"/>
     <!-- 自定义视频壁纸选择：Android 13+ 读取视频权限 -->
     <uses-permission android:name="android.permission.READ_MEDIA_VIDEO"/>
-    <!-- 自定义下载目录直写：MediaStore 兼容回退只能落 Music/Download 集合，
-         用户自选任意目录（如根目录/自建文件夹）必须持有「所有文件访问」才能
-         直写成功，缺失时下载会静默回落 Music/弦予（download_provider 回退链） -->
-    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
-        tools:ignore="ScopedStorage"/>
+    <!-- 下载通过 MediaStore（默认目录）或 SAF 树授权（自选目录）写入，
+         不申请 MANAGE_EXTERNAL_STORAGE；自定义下载路径由用户显式授权目录树 -->
     <!-- 在线音乐与后台/控制中心播放服务 -->
     <uses-permission android:name="android.permission.INTERNET"/>
     <!-- 手表联动：RFCOMM 服务端。Android 12+ 需运行时权限 BLUETOOTH_CONNECT；
@@ -28,9 +25,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>
     <uses-permission android:name="android.permission.WAKE_LOCK"/>
-    <!-- DLNA 投放：灭屏 Doze 的 dozable 防火墙会掐掉应用全部网络导致桌面拉流
-         中断（MagicOS 实测），投放开始时经系统授权框请求电池优化白名单 -->
-    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/>
+    <!-- DLNA 投放：不申请 REQUEST_IGNORE_BATTERY_OPTIMIZATIONS（Play 限制权限），
+         改为打开系统电池优化列表由用户手动放行 -->
     <!-- Android 13+：媒体控制通知需运行时申请通知权限，否则系统静默拦截 -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <!-- 不申请 POST_PROMOTED_NOTIFICATIONS（应用未发送 promoted ongoing 通知）。 -->
@@ -44,8 +40,7 @@
     <!-- 悬浮歌词窗：在其他应用上层显示 -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
     <!-- 双实例保险丝：外部打开（QQ 传 .js 等）异常新建第二任务时，新实例移交
-         深链后自毁，并用 moveTaskToFront 把存活实例带回前台 -->
-    <uses-permission android:name="android.permission.REORDER_TASKS"/>
+         深链后自毁，并用 launcher intent 唤起存活任务（无需 REORDER_TASKS） -->
     <application
         android:label="@string/app_name"
         android:name="${applicationName}"

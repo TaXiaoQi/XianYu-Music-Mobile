@@ -11,7 +11,7 @@ extension DownloadManagerPart1 on DownloadManager {
     try {
       final dataDir = await _ref.read(appDataDirProvider.future);
       final json = await readDownloadHistory(dataDir: dataDir);
-      final map = jsonDecode(json) as Map<String, dynamic>;
+      final map = (jsonMap(jsonDecode(json)) ?? const <String, dynamic>{});
       final history =
           jsonMapIterable(
               map.values,
@@ -65,12 +65,51 @@ extension DownloadManagerPart1 on DownloadManager {
       album: item.album,
       fileNameStyle: settings?.downloadFileNameStyle ?? 'artist-title',
     );
+    final fileName = '$base ($qualityKey).mp4';
+    final headersJson = jsonEncode(source.headers);
+    if (SafChannel.isSafTree(dir)) {
+      final cache = await getTemporaryDirectory();
+      final tmpPath = p.join(
+        cache.path,
+        'mv_saf_${DateTime.now().microsecondsSinceEpoch}.mp4',
+      );
+      Object? lastError;
+      try {
+        for (final candidate in [source.url, ...source.backupUrls]) {
+          try {
+            await downloadOnlineSong(
+              url: candidate,
+              destPath: tmpPath,
+              headersJson: headersJson,
+            );
+            lastError = null;
+            break;
+          } catch (e) {
+            lastError = e;
+            AppLog.warn('下载', 'MV 直链下载失败，尝试备用链：$e');
+          }
+        }
+        if (lastError != null) throw lastError;
+        final docId = await SafChannel.copyFileToTree(
+          treeUri: dir,
+          fileName: fileName,
+          mime: 'video/mp4',
+          srcPath: tmpPath,
+        );
+        if (docId.isEmpty) throw StateError(tr('下载目录不可用，请重新选择'));
+        return SafChannel.songPath(dir, docId);
+      } finally {
+        try {
+          final tmp = File(tmpPath);
+          if (await tmp.exists()) await tmp.delete();
+        } catch (_) {}
+      }
+    }
     final destPath = await resolveDownloadPath(
       directory: dir,
-      fileName: '$base ($qualityKey).mp4',
+      fileName: fileName,
       overwriteExisting: settings?.overwriteExisting ?? false,
     );
-    final headersJson = jsonEncode(source.headers);
     Object? lastError;
     for (final candidate in [source.url, ...source.backupUrls]) {
       try {
@@ -95,10 +134,14 @@ extension DownloadManagerPart1 on DownloadManager {
       return false;
     }
     if (Platform.isAndroid) {
-      final status = await Permission.manageExternalStorage.status;
-      if (!context.mounted) return false;
-      if (!status.isGranted) {
-        showXianYuToast(context, tr('未授予所有文件访问权限，将尝试兼容模式写入'));
+      final custom =
+          _ref.read(settingsProvider).valueOrNull?.downloadPath ?? '';
+      if (SafChannel.isSafTree(custom) &&
+          !await SafChannel.isTreeAvailable(custom)) {
+        if (context.mounted) {
+          showXianYuToast(context, tr('下载目录授权已失效，请重新选择'));
+        }
+        return false;
       }
     }
     return true;
@@ -242,6 +285,28 @@ extension DownloadManagerPart1 on DownloadManager {
     final extUrl =
         'https://cloud-download.local/${Uri.encodeComponent(ctx.file.name)}';
     final headersJson = jsonEncode(link.headers);
+    if (SafChannel.isSafTree(dir)) {
+      final safPath = await _safTreeDownload(
+        treeUri: dir,
+        url: link.url,
+        nameUrl: extUrl,
+        item: item,
+        parsed: const {},
+        settings: settings,
+        headersJson: headersJson,
+        title: task.title,
+        artist: task.artist,
+        album: task.album,
+        quality: 'source',
+        onlyIfMissing: true,
+      );
+      if (safPath == null) {
+        AppLog.error('下载', 'SAF 自定义目录写入失败：目录授权不可用');
+        throw StateError(tr('下载目录不可用，请重新选择'));
+      }
+      _updateTask(task.songPath, progressPercent: 95);
+      return (safPath, 'source');
+    }
     final (destPath, resolveFallback) = await _resolveDestPath(
       dir: dir,
       title: task.title,
@@ -334,6 +399,13 @@ extension DownloadManagerPart1 on DownloadManager {
           ..sort((a, b) => b.downloadedAt.compareTo(a.downloadedAt));
     for (final h in matched) {
       try {
+        if (SafChannel.isSafPath(h.filePath)) {
+          final split = SafChannel.splitSafPath(h.filePath);
+          if (split != null && await SafChannel.isTreeAvailable(split.$1)) {
+            return true;
+          }
+          continue;
+        }
         if (await File(h.filePath).exists()) return true;
       } catch (e) {
         AppLog.debug('download', '检查下载文件失败: $e');
@@ -354,6 +426,13 @@ extension DownloadManagerPart1 on DownloadManager {
           ..sort((a, b) => b.downloadedAt.compareTo(a.downloadedAt));
     for (final h in matched) {
       try {
+        if (SafChannel.isSafPath(h.filePath)) {
+          final split = SafChannel.splitSafPath(h.filePath);
+          if (split != null && await SafChannel.isTreeAvailable(split.$1)) {
+            return h.filePath;
+          }
+          continue;
+        }
         final f = File(h.filePath);
         if (await f.exists() && await f.length() > 0) return h.filePath;
       } catch (e) {

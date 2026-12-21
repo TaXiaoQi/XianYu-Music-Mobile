@@ -1926,6 +1926,8 @@ const Map<String, String> enDictManual = {
   '下载 MV': 'Download MV',
   '下载歌曲': 'Download song',
   '下载目录不可用，请重新选择': 'Download folder is unavailable. Please choose another one',
+  '下载目录授权已失效，请重新选择':
+      'Download folder permission has expired. Please choose it again.',
   '下载路径已更新': 'Download path updated',
   '不可恢复，会先弹系统确认': 'Not recoverable; the system will ask for confirmation first',
   '不可恢复；系统授权目录中的歌曲会请求系统删除':

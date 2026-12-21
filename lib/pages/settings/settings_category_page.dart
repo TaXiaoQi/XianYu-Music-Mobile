@@ -10,7 +10,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:path_provider/path_provider.dart';
-import 'package:permission_handler/permission_handler.dart';
 import 'package:share_plus/share_plus.dart';
 import '../../src/backup/app_backup.dart';
 import '../../src/core/app_colors.dart';
@@ -182,11 +181,11 @@ class _SettingsCategoryPageState extends ConsumerState<SettingsCategoryPage> {
     );
   }
 
-  Widget _choiceSheet(
+  Widget _choiceSheet<T>(
     BuildContext context,
-    List<_Choice> choices,
-    Object? cur, {
-    required String Function(dynamic) labelOf,
+    List<_Choice<T>> choices,
+    T? cur, {
+    required String Function(T) labelOf,
   }) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
