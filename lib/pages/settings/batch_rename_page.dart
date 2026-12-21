@@ -393,9 +393,9 @@ class _BatchRenamePageState extends ConsumerState<BatchRenamePage> {
 
   Widget _previewTile(Map<String, dynamic> p, ColorScheme scheme) {
     final ok = p['status'] == 'tags' && p['error'] == null;
-    final original = p['original_name'] as String? ?? '';
-    final newName = p['new_name'] as String? ?? '';
-    final error = p['error'] as String?;
+    final original = jsonString(p['original_name'], '');
+    final newName = jsonString(p['new_name'], '');
+    final error = jsonNullableString(p['error']);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 5),
       child: Row(

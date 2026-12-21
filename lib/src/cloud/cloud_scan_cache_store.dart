@@ -58,7 +58,7 @@ class CloudScanCacheStore {
     try {
       final stored = await SecureStore.read(_kScanCacheKey);
       if (stored != null && stored.isNotEmpty) {
-        final raw = jsonDecode(stored) as Map<String, dynamic>;
+        final raw = (jsonMap(jsonDecode(stored)) ?? const <String, dynamic>{});
         raw.forEach((k, v) {
           if (v is! Map) return;
           final savedAtMs = v['savedAt'];

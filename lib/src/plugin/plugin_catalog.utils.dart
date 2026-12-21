@@ -2,18 +2,18 @@ part of 'plugin_catalog.dart';
 
 // ==================== 顶层工具函数（供页面复用） ====================
 
-String _stripHtml(dynamic v) {
+String _stripHtml(Object? v) {
   if (v is! String) return '';
   return v.replaceAll(RegExp(r'<[^>]*>'), '').trim();
 }
 
-int? _toInt(dynamic v) {
+int? _toInt(Object? v) {
   if (v is num) return v.toInt();
   if (v is String) return int.tryParse(v);
   return null;
 }
 
-bool? extractMfIsEnd(dynamic result) {
+bool? extractMfIsEnd(Object? result) {
   if (result is! Map) return null;
   final isEnd = result['isEnd'];
   if (isEnd is bool) return isEnd;
@@ -30,7 +30,7 @@ bool? extractMfIsEnd(dynamic result) {
   return null;
 }
 
-List<Map<String, dynamic>> extractMfResultList(dynamic result) {
+List<Map<String, dynamic>> extractMfResultList(Object? result) {
   if (result is List) {
     return jsonMapList(result);
   }
@@ -135,7 +135,7 @@ String _encryptNeteasePicId(String id) {
   return base64.encode(digest.bytes).replaceAll('/', '_').replaceAll('+', '-');
 }
 
-String? _neteaseCoverUrlFromPicId(dynamic picId) {
+String? _neteaseCoverUrlFromPicId(Object? picId) {
   String? id;
   if (picId is String) {
     final t = picId.trim();
@@ -148,9 +148,9 @@ String? _neteaseCoverUrlFromPicId(dynamic picId) {
 }
 
 String? _neteaseCoverUrl(Map<String, dynamic> node) {
-  final al = node['al'] is Map ? node['al'] as Map : null;
-  final album = node['album'] is Map ? node['album'] as Map : null;
-  final candidates = <dynamic>[
+  final al = jsonMap(node['al']);
+  final album = jsonMap(node['album']);
+  final candidates = <Object?>[
     if (al != null) ...[al['picId_str'], al['pic_str'], al['picId'], al['pic']],
     if (album != null) ...[
       album['picId_str'],
@@ -189,7 +189,7 @@ String _normalizeKuwoCoverUrl(String url) {
   );
 }
 
-String? _buildKuwoShortCover(dynamic shortPath) {
+String? _buildKuwoShortCover(Object? shortPath) {
   // 空/无 `/` 分隔段仍按原规则拒绝；尺寸改写与拼主机走 Core
   // （music/cover_url::build_kuwo_album_cover_url，7202283）。
   if (shortPath is! String || shortPath.trim().isEmpty) return null;
@@ -204,20 +204,14 @@ String? _buildKuwoShortCover(dynamic shortPath) {
   return 'https://img3.kuwo.cn/star/albumcover/$short';
 }
 
-bool _looksLikeCoverUrl(dynamic v) {
+bool _looksLikeCoverUrl(Object? v) {
   if (v is! String) return false;
   final s = v.trim();
   return s.startsWith('http') || s.startsWith('//');
 }
 
 String? _extractCoverFromNode(Map<String, dynamic> node) {
-  final raw =
-      (node['rawData'] is Map
-          ? node['rawData'] as Map
-          : node['raw'] is Map
-          ? node['raw'] as Map
-          : null) ??
-      node;
+  final raw = jsonMap(node['rawData']) ?? jsonMap(node['raw']) ?? node;
   final direct = [
     'artwork',
     'cover',
@@ -234,9 +228,9 @@ String? _extractCoverFromNode(Map<String, dynamic> node) {
   ];
   for (final k in direct) {
     final v = node[k];
-    if (_looksLikeCoverUrl(v)) return v as String;
+    if (_looksLikeCoverUrl(v)) return jsonString(v);
     final rv = raw[k];
-    if (_looksLikeCoverUrl(rv)) return rv as String;
+    if (_looksLikeCoverUrl(rv)) return jsonString(rv);
   }
   const kwShortKeys = [
     'web_albumpic_short',
@@ -254,20 +248,20 @@ String? _extractCoverFromNode(Map<String, dynamic> node) {
       if (src is! Map) continue;
       for (final kk in ['picUrl', 'blurPicUrl']) {
         final u = src[kk];
-        if (_looksLikeCoverUrl(u)) return u as String;
+        if (_looksLikeCoverUrl(u)) return jsonString(u);
       }
     }
   }
   for (final k in ['picUrl', 'coverImgUrl']) {
     final v = node[k];
-    if (_looksLikeCoverUrl(v)) return v as String;
+    if (_looksLikeCoverUrl(v)) return jsonString(v);
     final rv = raw[k];
-    if (_looksLikeCoverUrl(rv)) return rv as String;
+    if (_looksLikeCoverUrl(rv)) return jsonString(rv);
   }
   final ne = _neteaseCoverUrl(node);
   if (ne != null) return ne;
-  if (raw != node) {
-    final re = _neteaseCoverUrl(Map<String, dynamic>.from(raw));
+  if (!identical(raw, node)) {
+    final re = _neteaseCoverUrl(raw);
     if (re != null) return re;
   }
   return null;
@@ -320,7 +314,7 @@ String? _extractAvatar(Map<String, dynamic> item) {
   ];
   for (final k in candidates) {
     final v = item[k];
-    if (_looksLikeCoverUrl(v)) return v as String;
+    if (_looksLikeCoverUrl(v)) return jsonString(v);
   }
   return _extractCover(item);
 }
@@ -348,7 +342,7 @@ String _extractDescription(Map<String, dynamic> raw) {
   return '';
 }
 
-int _parseDurationValue(dynamic v) {
+int _parseDurationValue(Object? v) {
   if (v == null) return 0;
   if (v is num) {
     if (!v.isFinite || v <= 0) return 0;
@@ -417,7 +411,7 @@ PluginSearchResult mfItemToSearchResult(
     albumId: _extractAlbumId(item),
     songmid: id,
     source: item['platform'] is String
-        ? item['platform'] as String
+        ? jsonString(item['platform'])
         : source.name,
     interval: interval,
     img: _extractCover(item),

@@ -1,3 +1,4 @@
+import '../core/json_safe.dart';
 import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
@@ -223,13 +224,14 @@ class PluginUpdateService {
       return [
         for (final it in list)
           if (it is Map)
-            if (it['url'] is String && (it['url'] as String).trim().isNotEmpty)
+            if (it['url'] is String &&
+                (jsonString(it['url'])).trim().isNotEmpty)
               (
-                url: (it['url'] as String).trim(),
+                url: (jsonString(it['url'])).trim(),
                 version: it['version'] is String
-                    ? (it['version'] as String).trim()
+                    ? (jsonString(it['version'])).trim()
                     : null,
-                name: it['name'] is String ? it['name'] as String : null,
+                name: it['name'] is String ? jsonString(it['name']) : null,
               )
             else if (isBakav2Url &&
                 (it['p'] ??
@@ -249,9 +251,9 @@ class PluginUpdateService {
                       .trim(),
                 )!,
                 version: it['version'] is String
-                    ? (it['version'] as String).trim()
+                    ? (jsonString(it['version'])).trim()
                     : null,
-                name: it['name'] is String ? it['name'] as String : null,
+                name: it['name'] is String ? jsonString(it['name']) : null,
               ),
       ];
     } catch (_) {
@@ -273,8 +275,7 @@ class PluginUpdateService {
     try {
       final data = await a.pluginSubscriptionResolve(subUrl);
       final items = <({String url, String? version, String? name})>[];
-      for (final it in (data['items'] as List? ?? const [])) {
-        if (it is! Map) continue;
+      for (final it in jsonMapList(data['items'])) {
         final url = (it['url'] ?? '').toString().trim();
         if (url.isEmpty) continue;
         final version = (it['version'] ?? '').toString().trim();

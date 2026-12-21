@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../auth/auth_provider.dart';
 import '../core/db_path.dart';
+import '../core/json_safe.dart';
 import '../core/settings.dart';
 import '../library/saf_channel.dart';
 import '../player/player_provider.dart';
@@ -151,7 +152,7 @@ class ShareService {
   Map<String, dynamic> _buildBody(QueueItem song, String cover) {
     final online = _decodeMap(song.onlineSongJson);
     final musicInfo = online?['musicInfo'];
-    final infoMap = musicInfo is Map ? musicInfo.cast<String, dynamic>() : null;
+    final infoMap = jsonMap(musicInfo);
 
     String hash = '';
     final hashChain = <Object? Function()>[
@@ -214,7 +215,7 @@ class ShareService {
     if (json == null || json.isEmpty) return null;
     try {
       final v = jsonDecode(json);
-      return v is Map ? v.cast<String, dynamic>() : null;
+      return jsonMap(v);
     } catch (_) {
       return null;
     }

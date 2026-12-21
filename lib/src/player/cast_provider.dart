@@ -107,7 +107,7 @@ class CastNotifier extends StateNotifier<CastState> {
 
   Future<List<Map<String, dynamic>>> scanDevices({int timeoutMs = 2500}) async {
     final json = await dlnaSearchDevices(timeoutMs: BigInt.from(timeoutMs));
-    final list = jsonDecode(json) as List;
+    final list = jsonList(jsonDecode(json));
     return list
         .map((e) => (jsonMap(e) ?? const <String, dynamic>{}))
         .where((e) => (jsonString(e['friendly_name'])).isNotEmpty)
@@ -224,7 +224,7 @@ class CastNotifier extends StateNotifier<CastState> {
       album: album,
       durationMs: BigInt.from(durationMs < 0 ? 0 : durationMs),
     );
-    final info = jsonDecode(infoJson) as Map<String, dynamic>;
+    final info = (jsonMap(jsonDecode(infoJson)) ?? const <String, dynamic>{});
     _mediaToken = jsonString(info['media_token']);
 
     await dlnaCastPlay(deviceJson: dev);
@@ -314,10 +314,10 @@ class CastNotifier extends StateNotifier<CastState> {
     }
     try {
       final stJson = await dlnaCastGetState(deviceJson: dev);
-      final st = jsonDecode(stJson) as Map<String, dynamic>;
+      final st = (jsonMap(jsonDecode(stJson)) ?? const <String, dynamic>{});
       _consecutiveErrors = 0;
-      final pos = (st['position_secs'] as num? ?? 0).toDouble();
-      final dur = (st['duration_secs'] as num? ?? 0).toDouble();
+      final pos = jsonDouble(st['position_secs']);
+      final dur = jsonDouble(st['duration_secs']);
       final tvState = jsonString(st['state'], 'STOPPED');
       final playing = tvState == 'PLAYING';
       state = state.copyWith(
@@ -471,7 +471,7 @@ class CastNotifier extends StateNotifier<CastState> {
   }
 
   Future<void> _handleDmrCommand(String cmdJson) async {
-    final cmd = jsonDecode(cmdJson) as Map<String, dynamic>;
+    final cmd = (jsonMap(jsonDecode(cmdJson)) ?? const <String, dynamic>{});
     final type = jsonString(cmd['type']);
     switch (type) {
       case 'loadUri':
@@ -496,7 +496,7 @@ class CastNotifier extends StateNotifier<CastState> {
           title: jsonString(cmd['title']),
           artist: jsonString(cmd['artist']),
           album: jsonString(cmd['album']),
-          durationMs: (cmd['duration_ms'] as num? ?? 0).toInt(),
+          durationMs: jsonInt(cmd['duration_ms']),
           coverUrl: coverUrl,
           lyricUrl: lyricUrl,
         );
@@ -524,11 +524,11 @@ class CastNotifier extends StateNotifier<CastState> {
             await player.pauseFromSystem(origin: 'castCommand');
             break;
           case 'seek':
-            final secs = (cmd['secs'] as num? ?? 0).toDouble();
+            final secs = jsonDouble(cmd['secs']);
             if (secs > 0) await player.seek(secs);
             break;
           case 'setVolume':
-            final percent = (cmd['percent'] as num? ?? 0).clamp(0, 100).toInt();
+            final percent = jsonDouble(cmd['percent']).clamp(0, 100).toInt();
             await _ref
                 .read(settingsProvider.notifier)
                 .setVolume(percent / 100.0);

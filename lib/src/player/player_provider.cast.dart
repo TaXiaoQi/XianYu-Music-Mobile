@@ -90,7 +90,8 @@ extension PlayerNotifierCast on PlayerNotifier {
     if (item.isOnline) {
       final json = item.onlineSongJson;
       if (json != null && json.isNotEmpty) {
-        final songJson = jsonDecode(json) as Map<String, dynamic>;
+        final songJson =
+            (jsonMap(jsonDecode(json)) ?? const <String, dynamic>{});
         final s0 = _ref.read(settingsProvider).valueOrNull;
         final fb0 = s0?.onlineQualityFallbackBehavior ?? 'lower';
         final preferred =

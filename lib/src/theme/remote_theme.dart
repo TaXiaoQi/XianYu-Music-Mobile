@@ -1,3 +1,5 @@
+import '../core/json_safe.dart';
+
 /// 服务端主题条目的客户端模型，对应 `/api/` 的 `list_themes`（广场）与
 /// `my_themes`（我的上传）两条 action 返回的数组元素。
 ///
@@ -64,9 +66,11 @@ class RemoteTheme {
       uploaderId: _str(j['uploaderId']),
       uploaderNickname: _str(j['uploaderNickname']),
       status: _str(j['status']),
-      reviewedAt: j['reviewedAt'] is String ? j['reviewedAt'] as String : null,
+      reviewedAt: j['reviewedAt'] is String
+          ? jsonString(j['reviewedAt'])
+          : null,
       reviewedBy: _str(j['reviewedBy']),
-      createdAt: j['createdAt'] is String ? j['createdAt'] as String : null,
+      createdAt: j['createdAt'] is String ? jsonString(j['createdAt']) : null,
     );
   }
 

@@ -1,3 +1,4 @@
+import '../../core/json_safe.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -112,10 +113,10 @@ Future<({bool valid, bool keyUnknown})> _verifySignature(
       signature: signature,
       keyId: (keyId == null || keyId.isEmpty) ? null : keyId,
     );
-    final j = jsonDecode(result) as Map<String, dynamic>;
+    final j = (jsonMap(jsonDecode(result)) ?? const <String, dynamic>{});
     return (
-      valid: j['valid'] as bool? ?? false,
-      keyUnknown: j['keyUnknown'] as bool? ?? false,
+      valid: jsonBool(j['valid'], false),
+      keyUnknown: jsonBool(j['keyUnknown'], false),
     );
   } catch (e) {
     AppLog.warn('plugin', '[FallbackConfig] 验签命令不可用，按未通过处理: $e');

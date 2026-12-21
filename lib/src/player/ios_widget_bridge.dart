@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 
 import '../core/application_logger.dart';
+import '../core/json_safe.dart';
 import '../core/db_path.dart';
 import '../library/saf_channel.dart';
 import '../lyrics/lyric_model.dart';
@@ -56,7 +57,7 @@ class IosWidgetController {
       case 'command':
       case 'onCommand':
         final args = call.arguments;
-        final action = args is Map ? args['action'] as String? : null;
+        final action = jsonNullableString(jsonMap(args)?['action']);
         if (action != null) await _handleAction(action);
     }
     return null;

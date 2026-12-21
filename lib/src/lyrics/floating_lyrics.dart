@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/application_logger.dart';
+import '../core/json_safe.dart';
 import '../core/settings.dart';
 import '../i18n/i18n.dart';
 import '../player/mv_provider.dart';
@@ -240,10 +241,9 @@ class FloatingLyricsController with WidgetsBindingObserver {
             .read(settingsProvider.notifier)
             .setFloatingLyricsLocked(false);
       case 'onPositionChanged':
-        final x =
-            (call.arguments as Map?)?.cast<String, dynamic>()['x'] as int?;
-        final y =
-            (call.arguments as Map?)?.cast<String, dynamic>()['y'] as int?;
+        final args = jsonMap(call.arguments);
+        final x = jsonNullableInt(args?['x']);
+        final y = jsonNullableInt(args?['y']);
         if (x != null && y != null) {
           await _container
               .read(settingsProvider.notifier)

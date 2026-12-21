@@ -251,14 +251,13 @@ extension PlayerNotifierSession on PlayerNotifier {
       }
 
       final Map<String, dynamic> data =
-          jsonDecode(jsonStr) as Map<String, dynamic>;
-      final String curPath = data['currentSongPath'] as String? ?? '';
-      final List<dynamic> rawQueue =
-          data['playQueuePaths'] as List? ?? const <dynamic>[];
+          (jsonMap(jsonDecode(jsonStr)) ?? const <String, dynamic>{});
+      final String curPath = jsonString(data['currentSongPath'], '');
+      final List<dynamic> rawQueue = jsonList(data['playQueuePaths']);
       final Map<String, dynamic> rawMeta =
           jsonMap(data['queueSongMeta']) ?? const <String, dynamic>{};
-      final int mode = (data['playMode'] as num?)?.toInt() ?? 0;
-      final double pos = (data['currentPositionSecs'] as num?)?.toDouble() ?? 0;
+      final int mode = jsonInt(data['playMode']);
+      final double pos = jsonDouble(data['currentPositionSecs']);
 
       if (rawQueue.isEmpty || curPath.isEmpty) {
         AppLog.info(
@@ -270,24 +269,25 @@ extension PlayerNotifierSession on PlayerNotifier {
 
       final List<QueueItem> queue = [];
       for (final p in rawQueue) {
-        final pathStr = p as String;
+        final pathStr = jsonString(p);
         final meta = jsonMap(rawMeta[pathStr]);
         if (meta != null) {
           queue.add(
             QueueItem(
               path: pathStr,
-              title: meta['title'] as String? ?? _titleFromPath(pathStr),
-              artist: meta['artist'] as String? ?? '',
-              album: meta['album'] as String? ?? '',
-              durationMs: (meta['durationMs'] as num?)?.toInt() ?? 0,
-              coverUrl: meta['coverUrl'] as String?,
-              coverPath: meta['coverPath'] as String?,
-              source: meta['source'] as String?,
-              onlineSongJson: meta['onlineSongJson'] as String?,
-              onlineQuality: meta['onlineQuality'] as String?,
-              onlineInfoJson: meta['onlineInfoJson'] as String?,
-              cloudInfoJson: meta['cloudInfoJson'] as String?,
-              fromDailyRecommend: meta['fromDailyRecommend'] as bool? ?? false,
+              title:
+                  jsonNullableString(meta['title']) ?? _titleFromPath(pathStr),
+              artist: jsonString(meta['artist'], ''),
+              album: jsonString(meta['album'], ''),
+              durationMs: (jsonInt(meta['durationMs'])),
+              coverUrl: jsonNullableString(meta['coverUrl']),
+              coverPath: jsonNullableString(meta['coverPath']),
+              source: jsonNullableString(meta['source']),
+              onlineSongJson: jsonNullableString(meta['onlineSongJson']),
+              onlineQuality: jsonNullableString(meta['onlineQuality']),
+              onlineInfoJson: jsonNullableString(meta['onlineInfoJson']),
+              cloudInfoJson: jsonNullableString(meta['cloudInfoJson']),
+              fromDailyRecommend: jsonBool(meta['fromDailyRecommend'], false),
             ),
           );
         } else {
@@ -320,7 +320,7 @@ extension PlayerNotifierSession on PlayerNotifier {
         // 恢复上次实际播放音质，否则重启后徽标/音质菜单兜底成「HQ · 默认」，
         // 用户会误以为设置的最高音质没生效（2026-10-22 反馈：牡丹亭母带放
         // 着，徽标却显示 HQ，需手动重选才恢复显示）。
-        currentQuality: data['currentQuality'] as String?,
+        currentQuality: jsonNullableString(data['currentQuality']),
       );
 
       if (!currentItem.isOnline && currentItem.coverUrl?.isNotEmpty != true) {

@@ -1,3 +1,4 @@
+import '../core/json_safe.dart';
 import 'dart:async';
 
 import 'package:flutter/services.dart';
@@ -18,10 +19,10 @@ class WatchBondedDevice {
   final String name;
 
   static WatchBondedDevice fromMap(Object? m) {
-    final map = m as Map? ?? const {};
+    final map = jsonMap(m) ?? const <String, dynamic>{};
     return WatchBondedDevice(
-      address: (map['address'] as String?) ?? '',
-      name: (map['name'] as String?) ?? '',
+      address: jsonString(map['address']),
+      name: jsonString(map['name']),
     );
   }
 }
@@ -49,11 +50,11 @@ class WatchLinkChannel {
           final bytes = call.arguments as Uint8List?;
           if (bytes != null && bytes.isNotEmpty) _rawCtrl.add(bytes);
         case 'onConnection':
-          final args = call.arguments as Map?;
+          final args = jsonMap(call.arguments);
           _connCtrl.add(
             WatchLinkConnection(
               connected: args?['connected'] == true,
-              name: (args?['name'] as String?) ?? '',
+              name: jsonString(args?['name']),
             ),
           );
         case 'onPermission':
@@ -180,9 +181,9 @@ class WearEngineDevice {
   final bool connected;
 
   static WearEngineDevice fromMap(Object? m) {
-    final map = m as Map? ?? const {};
+    final map = jsonMap(m) ?? const <String, dynamic>{};
     return WearEngineDevice(
-      name: (map['name'] as String?) ?? '',
+      name: jsonString(map['name']),
       connected: map['connected'] == true,
     );
   }
@@ -200,11 +201,11 @@ class WearAuthResult {
   final String message;
 
   static WearAuthResult fromMap(Object? m) {
-    final map = m as Map? ?? const {};
+    final map = jsonMap(m) ?? const <String, dynamic>{};
     return WearAuthResult(
       granted: map['granted'] == true,
       canceled: map['canceled'] == true,
-      message: (map['message'] as String?) ?? '',
+      message: jsonString(map['message']),
     );
   }
 }
@@ -222,11 +223,11 @@ class WearWakeResult {
   final String message;
 
   static WearWakeResult fromMap(Object? m) {
-    final map = m as Map? ?? const {};
+    final map = jsonMap(m) ?? const <String, dynamic>{};
     return WearWakeResult(
       ok: map['ok'] == true,
-      code: (map['code'] as num?)?.toInt() ?? -1,
-      message: (map['message'] as String?) ?? '',
+      code: jsonInt(map['code'], -1),
+      message: jsonString(map['message']),
     );
   }
 }

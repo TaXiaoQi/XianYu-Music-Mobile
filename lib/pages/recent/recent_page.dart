@@ -1,3 +1,4 @@
+import '../../src/core/json_safe.dart';
 import 'dart:async';
 import 'dart:convert';
 

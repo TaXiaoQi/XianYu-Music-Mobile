@@ -102,7 +102,7 @@ Future<List<String>> parseSupportedQualities(String message) async {
       ladderJson: jsonEncode(PluginEngine.qualityLadder),
     );
     final list = jsonDecode(out);
-    if (list is List) return list.cast<String>();
+    if (list is List) return list.map(jsonString).toList();
   } catch (e) {
     AppLog.debug('app', 'plugin_engine_exceptions 忽略异常: $e');
   }

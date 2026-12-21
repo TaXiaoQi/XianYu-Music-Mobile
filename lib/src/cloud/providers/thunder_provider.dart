@@ -15,6 +15,7 @@
 // XCloud 架构（与 PikPak 同构）；业务（列目录/分享/转存/直链）经
 // cloud_remote 桥转发内嵌 Rust（rust/src/cloud/thunder.rs）。
 
+import '../../core/json_safe.dart';
 import 'dart:convert';
 
 import '../../core/application_logger.dart';
@@ -290,7 +291,7 @@ class ThunderProvider extends CloudProvider {
     }
     Map<String, dynamic> parsed;
     try {
-      parsed = jsonDecode(raw) as Map<String, dynamic>;
+      parsed = (jsonMap(jsonDecode(raw)) ?? const <String, dynamic>{});
     } catch (_) {
       // 平台通道偶发返回转义形态（{\"rt\":...}）：包回引号整体解码还原。
       Map<String, dynamic>? retry;
@@ -298,7 +299,7 @@ class ThunderProvider extends CloudProvider {
         try {
           final dec = jsonDecode('"$raw"');
           if (dec is String) {
-            retry = jsonDecode(dec) as Map<String, dynamic>;
+            retry = (jsonMap(jsonDecode(dec)) ?? const <String, dynamic>{});
           }
         } catch (e) {
           AppLog.debug('app', 'thunder_provider 忽略异常: $e');

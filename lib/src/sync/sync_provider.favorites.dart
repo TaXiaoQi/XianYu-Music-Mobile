@@ -242,9 +242,9 @@ class FavoritesSyncService {
   ) {
     final path = jsonNullableString(item['path']);
     if (path == null || path.isEmpty) return null;
-    final title =
-        (item['title'] ?? item['name'] ?? path.split(RegExp(r'[\\/]')).last)
-            as String;
+    final title = jsonString(
+      item['title'] ?? item['name'] ?? path.split(RegExp(r'[\\/]')).last,
+    );
     final artist = (jsonString(item['artist']));
     final durationMs = (jsonInt(item['duration']));
 

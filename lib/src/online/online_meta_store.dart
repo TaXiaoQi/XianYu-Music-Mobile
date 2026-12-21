@@ -19,7 +19,7 @@ class OnlineMetaStore {
     final raw = prefs.getString(_key);
     if (raw != null && raw.isNotEmpty) {
       try {
-        final map = jsonDecode(raw) as Map;
+        final map = (jsonMap(jsonDecode(raw)) ?? const <String, dynamic>{});
         _cache = map.map(
           (k, v) => MapEntry(
             jsonString(k),

@@ -440,25 +440,18 @@ SettingsSectionLwwResult mergeSettingsSectionLww({
       sectionKeys: sectionKeys,
     );
     if (rJson != null) {
-      final r = jsonDecode(rJson) as Map<String, dynamic>;
-      final mergedMap = ((r['merged'] as Map?) ?? const {})
-          .cast<String, dynamic>();
+      final r = (jsonMap(jsonDecode(rJson)) ?? const <String, dynamic>{});
+      final mergedMap = jsonMap(r['merged']) ?? const <String, dynamic>{};
       final cloudWon = <String, dynamic>{};
-      for (final key in (r['cloudWonKeys'] as List? ?? const [])) {
+      for (final key in jsonList(r['cloudWonKeys'])) {
         final k = key.toString();
         if (mergedMap[k] != null) cloudWon[k] = mergedMap[k];
       }
+      final mergedTs = jsonMap(r['mergedTs']) ?? const <String, dynamic>{};
       return SettingsSectionLwwResult(
         cloudWon: cloudWon,
-        localWon: (r['localWonKeys'] as List? ?? const [])
-            .map((e) => e.toString())
-            .toList(),
-        mergedTs: {
-          for (final e
-              in (((r['mergedTs'] as Map?) ?? const {}).cast<String, dynamic>())
-                  .entries)
-            e.key: (e.value as num).toInt(),
-        },
+        localWon: [for (final e in jsonList(r['localWonKeys'])) e.toString()],
+        mergedTs: {for (final e in mergedTs.entries) e.key: jsonInt(e.value)},
       );
     }
   } catch (_) {
@@ -470,8 +463,8 @@ SettingsSectionLwwResult mergeSettingsSectionLww({
   final localWon = <String>[];
   final mergedTs = <String, int>{};
   for (final key in sectionKeys) {
-    final cts = (cloudTs[key] as num?)?.toInt() ?? 0;
-    final lts = (localTs[key] as num?)?.toInt() ?? 0;
+    final cts = jsonInt(cloudTs[key]);
+    final lts = jsonInt(localTs[key]);
     if (cts > lts && cloudPayload[key] != null) {
       cloudWon[key] = cloudPayload[key];
       mergedTs[key] = cts;

@@ -1,3 +1,4 @@
+import '../core/json_safe.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -89,13 +90,13 @@ class WatchCloudChannel {
 
   void _onText(String text) {
     try {
-      final map = jsonDecode(text) as Map<String, dynamic>;
+      final map = (jsonMap(jsonDecode(text)) ?? const <String, dynamic>{});
       switch (map['op']) {
         case 'ready':
           _eventCtrl.add(
             CloudLinkEvent._(
               CloudLinkEvent.ready,
-              peerName: (map['peer'] as String?) ?? '',
+              peerName: (jsonString(map['peer'])),
             ),
           );
         case 'peer_lost':

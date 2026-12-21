@@ -1,3 +1,4 @@
+import '../core/json_safe.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -261,7 +262,7 @@ class AudioProxyServer {
   Future<_CacheStatus?> _cacheStatus(String target) async {
     try {
       final raw = await frb.streamCacheUrlStatus(url: target);
-      final m = jsonDecode(raw) as Map<String, dynamic>;
+      final m = (jsonMap(jsonDecode(raw)) ?? const <String, dynamic>{});
       final total = m['total'];
       final downloaded = m['downloaded_bytes'];
       return _CacheStatus(

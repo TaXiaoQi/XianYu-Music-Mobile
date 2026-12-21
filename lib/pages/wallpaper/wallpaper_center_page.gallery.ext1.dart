@@ -2,13 +2,12 @@ part of 'wallpaper_center_page.dart';
 
 extension _WallpaperPreviewPageStatePart1 on _WallpaperPreviewPageState {
   bool get _isVideo {
-    final mt = (widget.wallpaper['mediaType'] as String?) ?? '';
+    final mt = (jsonString(widget.wallpaper['mediaType']));
     return mt == 'video';
   }
 
   /// 动态壁纸（含视频文件），展示形态由 mediaType 决定，可在编辑器内切换
-  bool get _hasVideo =>
-      ((widget.wallpaper['videoUrl'] as String?) ?? '').isNotEmpty;
+  bool get _hasVideo => ((jsonString(widget.wallpaper['videoUrl']))).isNotEmpty;
 
   bool get _hasLocal => _localPath != null;
 
@@ -54,7 +53,7 @@ extension _WallpaperPreviewPageStatePart1 on _WallpaperPreviewPageState {
   }
 
   Future<void> _resolveInitialLocalPath() async {
-    final lp = (widget.wallpaper['localPath'] as String?) ?? '';
+    final lp = (jsonString(widget.wallpaper['localPath']));
     if (lp.isEmpty) return;
     try {
       if (!await File(lp).exists()) return;
@@ -76,12 +75,12 @@ extension _WallpaperPreviewPageStatePart1 on _WallpaperPreviewPageState {
     if (!preferVideo && _hasLocal) return _localPath!;
     final isVideo = preferVideo || _isVideo;
     final url = isVideo
-        ? ((widget.wallpaper['videoUrl'] as String?) ?? '')
-        : ((widget.wallpaper['imageUrl'] as String?) ?? '');
+        ? ((jsonString(widget.wallpaper['videoUrl'])))
+        : ((jsonString(widget.wallpaper['imageUrl'])));
     if (url.isEmpty) throw Exception(tr('壁纸地址无效'));
     final dir = await MediaAssets.wallpaperDir();
     final id = widget.wallpaper['id'];
-    final sha = (widget.wallpaper['videoSha256'] as String?) ?? '';
+    final sha = (jsonString(widget.wallpaper['videoSha256']));
     final ext = isVideo ? 'mp4' : 'jpg';
     final cacheKey = isVideo && sha.isNotEmpty ? sha.substring(0, 8) : '';
     final file = File(
@@ -146,8 +145,8 @@ extension _WallpaperPreviewPageStatePart1 on _WallpaperPreviewPageState {
       } catch (e) {
         AppLog.debug('wallpaper', '检查壁纸封面缓存失败: $e');
       }
-      var url = (widget.wallpaper['videoPoster'] as String?) ?? '';
-      if (url.isEmpty) url = (widget.wallpaper['imageUrl'] as String?) ?? '';
+      var url = (jsonString(widget.wallpaper['videoPoster']));
+      if (url.isEmpty) url = (jsonString(widget.wallpaper['imageUrl']));
       if (url.isEmpty) return null;
       final res = await appGet(Uri.parse(url));
       if (res.statusCode != 200) return null;
@@ -162,7 +161,7 @@ extension _WallpaperPreviewPageStatePart1 on _WallpaperPreviewPageState {
   }
 
   String _safeName(Map<String, dynamic> w) {
-    final t = (w['title'] as String?) ?? 'wallpaper';
+    final t = (jsonString(w['title'], 'wallpaper'));
     return t.replaceAll(RegExp(r'[\\/:*?"<>|]'), '_');
   }
 
@@ -214,11 +213,10 @@ extension _WallpaperPreviewPageStatePart1 on _WallpaperPreviewPageState {
 
   Future<void> _evictWallpaperCache(Directory dir, {String? keepPath}) async {
     try {
-      final files = await dir
-          .list(followLinks: false)
-          .where((e) => e is File)
-          .cast<File>()
-          .toList();
+      final files = <File>[];
+      await for (final e in dir.list(followLinks: false)) {
+        if (e is File) files.add(e);
+      }
       final entries = <({File file, DateTime modified, int size})>[];
       for (final f in files) {
         FileStat? stat;

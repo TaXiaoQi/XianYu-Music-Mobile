@@ -52,18 +52,18 @@ class ImportedPlaylist {
   };
 
   factory ImportedPlaylist.fromJson(Map<String, dynamic> j) => ImportedPlaylist(
-    id: j['id'] as String? ?? '',
-    name: j['name'] as String? ?? tr('未命名歌单'),
+    id: jsonString(j['id'], ''),
+    name: jsonNullableString(j['name']) ?? tr('未命名歌单'),
     songs: jsonMapList(j['songs']).map(ImportedSong.fromJson).toList(),
-    importedAt: (j['importedAt'] as num?)?.toInt() ?? 0,
-    cloudId: j['cloudId'] as String?,
+    importedAt: (jsonInt(j['importedAt'])),
+    cloudId: jsonNullableString(j['cloudId']),
     isCloud: j['isCloud'] == true,
-    sourcePluginId: j['sourcePluginId'] as String?,
-    sourceUrl: j['sourceUrl'] as String?,
+    sourcePluginId: jsonNullableString(j['sourcePluginId']),
+    sourceUrl: jsonNullableString(j['sourceUrl']),
     sourceRaw: j['sourceRaw'] is Map
-        ? (j['sourceRaw'] as Map).cast<String, dynamic>()
+        ? (jsonMap(j['sourceRaw']) ?? const <String, dynamic>{})
         : null,
-    renamedAt: (j['renamedAt'] as num?)?.toInt() ?? 0,
+    renamedAt: (jsonInt(j['renamedAt'])),
   );
 
   ImportedPlaylist copyWith({

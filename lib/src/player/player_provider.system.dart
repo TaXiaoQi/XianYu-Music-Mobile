@@ -428,7 +428,7 @@ extension PlayerNotifierSystem on PlayerNotifier {
     final json = item.onlineSongJson ?? item.onlineInfoJson;
     if (json != null && json.isNotEmpty) {
       try {
-        final m = jsonDecode(json) as Map<String, dynamic>;
+        final m = (jsonMap(jsonDecode(json)) ?? const <String, dynamic>{});
         final pid = m['pluginId'];
         if (pid is String && pid.isNotEmpty) return 'plugin:$pid';
         final src = m['source'];

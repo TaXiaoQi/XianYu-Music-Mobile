@@ -396,7 +396,7 @@ class _RecentTile extends ConsumerWidget {
           final raw = Uri.decodeComponent(segs.sublist(4).join('/'));
           final j = jsonDecode(raw);
           if (j is Map && j['name'] is String) {
-            return parseCloudFileName(j['name'] as String).title;
+            return parseCloudFileName(jsonString(j['name'])).title;
           }
         }
       } catch (e) {

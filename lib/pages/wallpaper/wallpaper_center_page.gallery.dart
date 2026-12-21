@@ -106,16 +106,16 @@ class _WallpaperCard extends ConsumerWidget {
   final String? statusBadge;
 
   bool get _isVideo {
-    final mt = (wallpaper['mediaType'] as String?) ?? '';
+    final mt = (jsonString(wallpaper['mediaType']));
     return mt == 'video';
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = Theme.of(context).colorScheme;
-    final thumb = (wallpaper['thumbnailUrl'] as String?) ?? '';
-    final title = (wallpaper['title'] as String?) ?? '';
-    final uploader = (wallpaper['uploaderNickname'] as String?) ?? '';
+    final thumb = (jsonString(wallpaper['thumbnailUrl']));
+    final title = (jsonString(wallpaper['title']));
+    final uploader = (jsonString(wallpaper['uploaderNickname']));
     return PressableScale(
       child: Material(
         clipBehavior: Clip.antiAlias,
@@ -314,9 +314,9 @@ class _WallpaperPreviewPageState extends ConsumerState<_WallpaperPreviewPage> {
 
   @override
   Widget build(BuildContext context) {
-    final url = (widget.wallpaper['imageUrl'] as String?) ?? '';
+    final url = (jsonString(widget.wallpaper['imageUrl']));
     final hasLocal = _hasLocal;
-    final title = (widget.wallpaper['title'] as String?) ?? '';
+    final title = (jsonString(widget.wallpaper['title']));
     final video = _previewVideoReady ? _previewVideo : null;
     Widget previewContent;
     if (video != null && video.value.isInitialized) {

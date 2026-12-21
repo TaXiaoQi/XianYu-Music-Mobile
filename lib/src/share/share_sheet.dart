@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import '../core/app_http.dart';
+import '../core/json_safe.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -614,7 +615,7 @@ Map<String, dynamic>? _decodeMap(String? json) {
   if (json == null || json.isEmpty) return null;
   try {
     final v = jsonDecode(json);
-    return v is Map ? v.cast<String, dynamic>() : null;
+    return jsonMap(v);
   } catch (_) {
     return null;
   }

@@ -9,6 +9,7 @@
 // 凭据轮换：rust 刷新的凭据（如阿里 refresh_token）经响应顶层
 // rotated_cred 带回，本文件负责回写本地凭据存储。
 
+import '../core/json_safe.dart';
 import 'dart:convert';
 
 import '../rust/api.dart' as rust;
@@ -96,10 +97,7 @@ Future<Map<String, dynamic>> _callRust(
 CloudFile _fileFromJson(Map<String, dynamic> j) => CloudFile.fromJson(j);
 
 CloudListResult _listResultFromJson(Map<String, dynamic> result) {
-  final files = ((result['files'] as List?) ?? const [])
-      .whereType<Map<String, dynamic>>()
-      .map(_fileFromJson)
-      .toList();
+  final files = jsonMapList(result['files']).map(_fileFromJson).toList();
   final cursor = result['nextCursor']?.toString();
   return CloudListResult(
     files: files,
@@ -108,10 +106,7 @@ CloudListResult _listResultFromJson(Map<String, dynamic> result) {
 }
 
 CloudShareParse _shareParseFromJson(Map<String, dynamic> result) {
-  final files = ((result['files'] as List?) ?? const [])
-      .whereType<Map<String, dynamic>>()
-      .map(_fileFromJson)
-      .toList();
+  final files = jsonMapList(result['files']).map(_fileFromJson).toList();
   return CloudShareParse(
     providerId: (result['providerId'] ?? '').toString(),
     files: files,
@@ -123,14 +118,13 @@ CloudShareParse _shareParseFromJson(Map<String, dynamic> result) {
 }
 
 CloudDirectLink _directLinkFromJson(Map<String, dynamic> result) {
-  final headers = ((result['headers'] as Map<String, dynamic>?) ?? const {})
-      .map((k, v) => MapEntry(k, v.toString()));
-  final expireMs = (result['expireAt'] as num?)?.toInt();
+  final headers = jsonStringMap(result['headers']) ?? const <String, String>{};
+  final expireMs = jsonNullableInt(result['expireAt']);
   return CloudDirectLink(
     url: (result['url'] ?? '').toString(),
     headers: headers,
     fileName: result['fileName']?.toString(),
-    size: (result['size'] as num?)?.toInt(),
+    size: jsonNullableInt(result['size']),
     expireAt: expireMs == null
         ? null
         : DateTime.fromMillisecondsSinceEpoch(expireMs),
@@ -230,10 +224,7 @@ Future<List<CloudFile>> rustTransferShare(
   if (result is! Map<String, dynamic>) {
     throw const CloudException('网盘数据解析失败');
   }
-  return ((result['files'] as List?) ?? const [])
-      .whereType<Map<String, dynamic>>()
-      .map(_fileFromJson)
-      .toList();
+  return jsonMapList(result['files']).map(_fileFromJson).toList();
 }
 
 /// 我的网盘文件直链。

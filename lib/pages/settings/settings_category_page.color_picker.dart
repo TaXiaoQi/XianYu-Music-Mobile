@@ -439,9 +439,9 @@ class _HueRainbow extends StatelessWidget {
   }
 }
 
-class _Choice {
+class _Choice<T> {
   final String label;
   final String? subtitle;
-  final dynamic value;
+  final T value;
   const _Choice(this.label, this.value, {this.subtitle});
 }

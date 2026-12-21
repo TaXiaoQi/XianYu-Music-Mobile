@@ -1,3 +1,4 @@
+import '../core/json_safe.dart';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -37,13 +38,13 @@ Future<MobileDeviceInfo> fetchDeviceInfo() async {
     const channel = MethodChannel('xianyu/device_info');
     final raw = await channel.invokeMethod<String>('getDeviceInfo');
     if (raw == null || raw.isEmpty) return _fallback;
-    final j = jsonDecode(raw) as Map<String, dynamic>;
+    final j = (jsonMap(jsonDecode(raw)) ?? const <String, dynamic>{});
     _cached = MobileDeviceInfo(
-      brand: j['brand'] as String? ?? 'Android',
-      manufacturer: j['manufacturer'] as String? ?? '',
-      model: j['model'] as String? ?? '',
-      marketName: j['market_name'] as String? ?? '',
-      osVersion: j['os_version'] as String? ?? 'Android',
+      brand: jsonString(j['brand'], 'Android'),
+      manufacturer: jsonString(j['manufacturer'], ''),
+      model: jsonString(j['model'], ''),
+      marketName: jsonString(j['market_name'], ''),
+      osVersion: jsonString(j['os_version'], 'Android'),
     );
     return _cached!;
   } catch (_) {

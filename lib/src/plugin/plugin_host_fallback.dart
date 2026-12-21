@@ -242,7 +242,7 @@ Future<List<PluginSearchResult>> _fillSongDurationsBuiltin(
             r.interval.trim().isEmpty &&
             r.rawData != null &&
             r.rawData!['id'] != null &&
-            (r.rawData!['id'] as String?)?.isNotEmpty != false,
+            (jsonNullableString(r.rawData!['id']))?.isNotEmpty != false,
       )
       .toList();
   if (missing.isEmpty) return results;
@@ -291,13 +291,14 @@ PluginSearchResult lxSearchItemToResult(
   final rawTypes = m['types'];
   if (rawTypes is List) {
     for (final t in rawTypes) {
-      if (t is Map) types.add(t.cast<String, dynamic>());
+      final tm = jsonMap(t);
+      if (tm != null) types.add(tm);
     }
   }
   final lxTypes = <String, dynamic>{};
   final rawLxTypes = m['lx_types'];
   if (rawLxTypes is Map) {
-    lxTypes.addAll(rawLxTypes.cast<String, dynamic>());
+    lxTypes.addAll(jsonMap(rawLxTypes) ?? const <String, dynamic>{});
   }
   return PluginSearchResult(
     name: (m['name'] ?? '').toString(),
@@ -388,7 +389,7 @@ Future<List<Map<String, dynamic>>> lxHostPlaylistSearchFallback(
             '_lxPlaylistId': playlistId,
           };
         })
-        .where((m) => (m['title'] as String).isNotEmpty)
+        .where((m) => (jsonString(m['title'])).isNotEmpty)
         .toList();
   } catch (e, st) {
     AppLog.warn(
@@ -519,7 +520,7 @@ Future<Map<String, dynamic>?> lxRecommendSheetTagsFallback(
         .lxRecommendSheetTags(sources: ordered)
         .timeout(const Duration(seconds: 12));
     final result = jsonDecode(json);
-    return result is Map ? result.cast<String, dynamic>() : null;
+    return jsonMap(result);
   } catch (e, st) {
     AppLog.warn(
       'plugin',
@@ -553,7 +554,7 @@ Future<Map<String, dynamic>?> lxRecommendSheetsByTagFallback(
         )
         .timeout(const Duration(seconds: 15));
     final result = jsonDecode(json);
-    return result is Map ? result.cast<String, dynamic>() : null;
+    return jsonMap(result);
   } catch (e, st) {
     AppLog.warn(
       'plugin',

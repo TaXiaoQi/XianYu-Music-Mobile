@@ -120,15 +120,15 @@ class TvLoginScanInfo {
   });
 
   factory TvLoginScanInfo.fromJson(Map<String, dynamic> j) {
-    final nickname = ((j['nickname'] as String?)?.isNotEmpty ?? false)
-        ? (j['nickname'] as String)
-        : ((j['username'] as String?) ?? '');
+    final nickname = ((jsonNullableString(j['nickname']))?.isNotEmpty ?? false)
+        ? (jsonString(j['nickname']))
+        : ((jsonString(j['username'])));
     return TvLoginScanInfo(
-      appName: (j['app_name'] as String?) ?? '',
-      deviceId: (j['device_id'] as String?) ?? '',
-      location: (j['location'] as String?) ?? '',
+      appName: (jsonString(j['app_name'])),
+      deviceId: (jsonString(j['device_id'])),
+      location: (jsonString(j['location'])),
       nickname: nickname,
-      ciyuanxiId: (j['ciyuanxi_id'] as String?) ?? '',
+      ciyuanxiId: (jsonString(j['ciyuanxi_id'])),
     );
   }
 }
@@ -161,7 +161,7 @@ class HumanCaptcha {
   factory HumanCaptcha.fromJson(Map<String, dynamic> j) => HumanCaptcha(
     captchaId: (j['captcha_id'] ?? '').toString(),
     question: (j['question'] ?? '').toString(),
-    expireSeconds: (j['expire_seconds'] as num?)?.toInt(),
+    expireSeconds: (jsonNullableInt(j['expire_seconds'])),
   );
 }
 

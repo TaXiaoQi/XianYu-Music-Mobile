@@ -1,3 +1,4 @@
+import '../core/json_safe.dart';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -28,8 +29,8 @@ abstract class PluginUserVarCrypto {
   static String? decryptString(String password, Map<String, dynamic>? block) {
     if (block == null) return null;
     try {
-      final ivB64 = block['iv'] as String?;
-      final dataB64 = block['data'] as String?;
+      final ivB64 = jsonNullableString(block['iv']);
+      final dataB64 = jsonNullableString(block['data']);
       if (ivB64 == null || dataB64 == null) return null;
       final key = enc.Key(Uint8List.fromList(_key(password)));
       final iv = enc.IV.fromBase64(ivB64);
@@ -48,8 +49,8 @@ abstract class PluginUserVarCrypto {
   ) {
     if (block == null) return null;
     try {
-      final ivB64 = block['iv'] as String?;
-      final dataB64 = block['data'] as String?;
+      final ivB64 = jsonNullableString(block['iv']);
+      final dataB64 = jsonNullableString(block['data']);
       if (ivB64 == null || dataB64 == null) return null;
       final key = enc.Key(Uint8List.fromList(_key(ciyuanxiId)));
       final iv = enc.IV.fromBase64(ivB64);

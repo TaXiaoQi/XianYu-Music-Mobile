@@ -1,3 +1,4 @@
+import '../core/json_safe.dart';
 import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -47,13 +48,13 @@ class OnlineTrack {
 
   factory OnlineTrack.fromJson(Map<String, dynamic> j) {
     return OnlineTrack(
-      title: (j['name'] as String?) ?? '',
-      artist: (j['singer'] as String?) ?? '',
-      album: (j['album_name'] as String?) ?? '',
-      songmid: (j['songmid'] as String?) ?? '',
-      source: (j['source'] as String?) ?? '',
-      interval: (j['interval'] as String?) ?? '',
-      coverUrl: j['img'] as String?,
+      title: jsonString(j['name']),
+      artist: jsonString(j['singer']),
+      album: jsonString(j['album_name']),
+      songmid: jsonString(j['songmid']),
+      source: jsonString(j['source']),
+      interval: jsonString(j['interval']),
+      coverUrl: jsonNullableString(j['img']),
       raw: j,
     );
   }
@@ -72,19 +73,19 @@ class OnlineTrack {
         : '${durationSeconds ~/ 60}:${(durationSeconds % 60).toString().padLeft(2, '0')}';
     final int intervalMs = durationSeconds * 1000;
 
-    final dynamic songId =
+    final Object? songId =
         raw['song_id'] ?? raw['songId'] ?? raw['id'] ?? songmid;
-    final dynamic hash =
+    final Object? hash =
         raw['hash'] ??
         raw['FileHash'] ??
         raw['hash_flac'] ??
         raw['hash_high'] ??
         (source == 'kg' ? songmid : null);
-    final dynamic copyrightId = raw['copyright_id'] ?? raw['copyrightId'];
-    final dynamic strMediaMid =
+    final Object? copyrightId = raw['copyright_id'] ?? raw['copyrightId'];
+    final Object? strMediaMid =
         raw['str_media_mid'] ?? raw['strMediaMid'] ?? raw['media_mid'];
-    final dynamic albumMid = raw['album_mid'] ?? raw['albumMid'];
-    final dynamic albumId = raw['album_id'] ?? raw['albumId'];
+    final Object? albumMid = raw['album_mid'] ?? raw['albumMid'];
+    final Object? albumId = raw['album_id'] ?? raw['albumId'];
 
     return QueueItem(
       path: 'lx://$source/$songmid',
@@ -141,7 +142,7 @@ class OnlineSearchState {
       source: source ?? this.source,
       results: results ?? this.results,
       loading: loading ?? this.loading,
-      error: error == _noChange ? this.error : error as String?,
+      error: error == _noChange ? this.error : jsonNullableString(error),
     );
   }
 }
@@ -182,9 +183,9 @@ class OnlineSearchNotifier extends StateNotifier<OnlineSearchState> {
     try {
       final json = await lxSearch(source: state.source, keyword: q, limit: 30);
       if (!mounted || token != _token) return;
-      final list = (jsonDecode(json) as List)
-          .map((e) => OnlineTrack.fromJson(e as Map<String, dynamic>))
-          .toList();
+      final list = jsonMapList(
+        jsonDecode(json),
+      ).map(OnlineTrack.fromJson).toList();
       state = state.copyWith(results: list, loading: false);
     } catch (e) {
       if (!mounted || token != _token) return;

@@ -51,9 +51,8 @@ extension _OnlineDetailPageStatePart1 on _OnlineDetailPageState {
     _source = source.first;
     _catalog = PluginCatalogService(engine, sources);
     _searchService = PluginSearchService(engine, sources);
-    _lxSource = widget.args.raw['_lxSource'] is String
-        ? widget.args.raw['_lxSource'] as String
-        : null;
+    final rawLxSource = widget.args.raw['_lxSource'];
+    _lxSource = rawLxSource is String ? rawLxSource : null;
     await _loadSongs(reset: true, silent: _songs.isNotEmpty);
     if (widget.args.type == OnlineDetailType.artist) {
       await _loadAlbums();

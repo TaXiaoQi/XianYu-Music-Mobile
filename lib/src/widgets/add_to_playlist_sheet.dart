@@ -1,3 +1,4 @@
+import '../core/json_safe.dart';
 import 'package:xianyu_music_mobile/src/widgets/predictive_dialog_route.dart';
 import 'dart:convert';
 
@@ -27,13 +28,13 @@ ImportedSong importedSongFromQueueItem(QueueItem item) {
   final infoJson = item.onlineSongJson;
   if (infoJson != null && infoJson.isNotEmpty) {
     try {
-      final j = jsonDecode(infoJson) as Map<String, dynamic>;
+      final j = (jsonMap(jsonDecode(infoJson)) ?? const <String, dynamic>{});
       musicInfo = j['musicInfo'] is Map
-          ? (j['musicInfo'] as Map).cast<String, dynamic>()
+          ? (jsonMap(j['musicInfo']) ?? const <String, dynamic>{})
           : null;
-      pluginId = j['pluginId'] as String?;
-      source = j['source'] as String?;
-      format = j['format'] as String?;
+      pluginId = jsonNullableString(j['pluginId']);
+      source = jsonNullableString(j['source']);
+      format = jsonNullableString(j['format']);
     } catch (_) {
       // 解析失败按默认值处理
     }

@@ -542,7 +542,8 @@ extension _CatalogTabSearch on _CatalogTabState {
       final trackCount = s['trackCount'];
       final playCount = s['playCount'];
       final parts = <String>[
-        if ((s['artist'] as String?)?.isNotEmpty == true) s['artist'] as String,
+        if ((jsonNullableString(s['artist']))?.isNotEmpty == true)
+          jsonString(s['artist']),
         if (trackCount is num && trackCount > 0)
           tr('{n} 首', {'n': trackCount.toInt()}),
         if (playCount is num && playCount > 0) _formatPlayCount(playCount),
@@ -550,9 +551,9 @@ extension _CatalogTabSearch on _CatalogTabState {
       out.add(
         _CatalogItem(
           kind: 'playlist',
-          title: s['title'] as String,
+          title: jsonString(s['title']),
           subtitle: parts.join(' · '),
-          coverUrl: s['coverUrl'] as String?,
+          coverUrl: jsonNullableString(s['coverUrl']),
           sourceTag: source.name,
           onlinePlugin: source.plugin,
           onlineRaw: s,

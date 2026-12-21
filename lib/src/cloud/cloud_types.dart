@@ -1,3 +1,5 @@
+import '../core/json_safe.dart';
+
 // 网盘播放引擎——公共模型与登录范式定义。
 //
 // 播放标识：`cloud://<provider>/<accountId>/<urlEncodedFileJson>`，
@@ -182,13 +184,9 @@ class CloudAccount {
     accountId: (j['accountId'] ?? '').toString(),
     nickname: (j['nickname'] ?? '').toString(),
     cred:
-        (j['cred'] as Map<String, dynamic>?)?.map(
-          (k, v) => MapEntry(k, v.toString()),
-        ) ??
+        (jsonMap(j['cred']))?.map((k, v) => MapEntry(k, v.toString())) ??
         const {},
-    boundAt: DateTime.fromMillisecondsSinceEpoch(
-      (j['boundAt'] as num?)?.toInt() ?? 0,
-    ),
+    boundAt: DateTime.fromMillisecondsSinceEpoch((jsonInt(j['boundAt']))),
   );
 }
 
@@ -259,7 +257,7 @@ class CloudFile {
     id: (j['id'] ?? '').toString(),
     name: (j['name'] ?? '').toString(),
     isDir: j['isDir'] == true,
-    size: (j['size'] as num?)?.toInt() ?? 0,
+    size: (jsonInt(j['size'])),
     parentId: j['parentId']?.toString(),
     path: j['path']?.toString(),
     token: j['token']?.toString(),

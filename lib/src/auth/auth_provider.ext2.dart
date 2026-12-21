@@ -216,8 +216,9 @@ extension AuthNotifierPart2 on AuthNotifier {
     });
     final nicknamePending =
         data['nickname_pending'] == true || data['status'] == 'pending';
-    final nextUser = data['user'] is Map<String, dynamic>
-        ? AuthUser.fromJson(data['user'] as Map<String, dynamic>)
+    final rawUser = jsonMap(data['user']);
+    final nextUser = rawUser != null
+        ? AuthUser.fromJson(rawUser)
         : AuthUser(
             id: user.id,
             username: user.username,

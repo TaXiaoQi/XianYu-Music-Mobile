@@ -112,7 +112,7 @@ extension AccountApiStats on AccountApi {
           : null,
     );
     return LeaderboardData.fromJson(
-      jsonDecode(normalized) as Map<String, dynamic>,
+      jsonMap(jsonDecode(normalized)) ?? const <String, dynamic>{},
     );
   }
 

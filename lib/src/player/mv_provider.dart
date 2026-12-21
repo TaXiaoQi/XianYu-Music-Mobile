@@ -1,5 +1,6 @@
 library;
 
+import '../core/json_safe.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
@@ -114,10 +115,12 @@ Map<String, dynamic> mvSongOf(QueueItem c) {
   final js = c.onlineSongJson;
   if (js != null && js.isNotEmpty) {
     try {
-      final raw = jsonDecode(js) as Map<String, dynamic>;
+      final raw = (jsonMap(jsonDecode(js)) ?? const <String, dynamic>{});
       if ((raw['format'] == 'musicfree' || raw['format'] == 'anime') &&
           raw['musicInfo'] is Map) {
-        final song = Map<String, dynamic>.from(raw['musicInfo'] as Map);
+        final song = Map<String, dynamic>.from(
+          jsonMap(raw['musicInfo']) ?? const <String, dynamic>{},
+        );
         final rawMap = song['rawData'];
         if (rawMap is Map) {
           for (final k in const ['mv', 'mvVid', 'mvId', 'vid']) {
@@ -366,7 +369,7 @@ class MvNotifier extends StateNotifier<MvState> {
       rawMap?['platform'],
       song['plugin'],
       song['plugin'] is Map
-          ? (song['plugin'] as Map)['name']
+          ? (jsonMap(song['plugin']) ?? const <String, dynamic>{})['name']
           : song['plugin']?.toString(),
     ].whereType<String>().join(' ');
   }

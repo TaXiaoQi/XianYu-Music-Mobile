@@ -1,3 +1,4 @@
+import '../core/json_safe.dart';
 import 'dart:convert';
 
 import 'platform_comments.dart';
@@ -25,11 +26,11 @@ class CommentItem {
     this.replies = const [],
   });
 
-  static CommentItem normalize(dynamic raw) {
+  static CommentItem normalize(Object? raw) {
     if (raw is! Map) {
       return const CommentItem(id: '', nickName: '', comment: '');
     }
-    final m = raw.cast<String, dynamic>();
+    final m = jsonMap(raw) ?? const <String, dynamic>{};
     int? like;
     final likeRaw =
         m['like'] ?? m['likeCount'] ?? m['likes'] ?? m['like_count'];
@@ -58,15 +59,16 @@ class CommentItem {
 
     return CommentItem(
       id: (m['id'] ?? m['commentId'] ?? m['comment_id'] ?? '').toString(),
-      nickName:
-          ((m['nickName'] ?? m['nickname'] ?? m['userName'] ?? m['name'])
-              as String?) ??
-          '',
-      avatar: (m['avatar'] ?? m['userAvatar'] ?? m['headPic']) as String?,
-      comment: ((m['comment'] ?? m['content'] ?? m['text']) as String?) ?? '',
+      nickName: jsonString(
+        m['nickName'] ?? m['nickname'] ?? m['userName'] ?? m['name'],
+      ),
+      avatar: jsonNullableString(
+        m['avatar'] ?? m['userAvatar'] ?? m['headPic'],
+      ),
+      comment: jsonString(m['comment'] ?? m['content'] ?? m['text']),
       like: like,
       createAt: createAt,
-      location: (m['location'] ?? m['address']) as String?,
+      location: jsonNullableString(m['location'] ?? m['address']),
       replies: replies,
     );
   }
@@ -168,20 +170,20 @@ class PluginCommentService {
     );
   }
 
-  CommentPage _parseResult(dynamic result) {
+  CommentPage _parseResult(Object? result) {
     if (result is List) {
       final items = result.map(CommentItem.normalize).toList();
       return CommentPage(items: items, isEnd: items.isEmpty);
     }
     if (result is Map) {
-      final m = result.cast<String, dynamic>();
+      final m = jsonMap(result) ?? const <String, dynamic>{};
       final raw = m['data'];
       final items = raw is List
           ? raw.map(CommentItem.normalize).toList()
           : <CommentItem>[];
       final isEnd = m['isEnd'] is bool
-          ? m['isEnd'] as bool
-          : (m['more'] is bool ? !(m['more'] as bool) : items.isEmpty);
+          ? jsonBool(m['isEnd'])
+          : (m['more'] is bool ? !jsonBool(m['more']) : items.isEmpty);
       return CommentPage(items: items, isEnd: isEnd);
     }
     return const CommentPage(items: [], isEnd: true);
@@ -201,8 +203,9 @@ class CommentContext {
   static CommentContext? fromSongJson(String? onlineSongJson) {
     if (onlineSongJson == null || onlineSongJson.isEmpty) return null;
     try {
-      final j = jsonDecode(onlineSongJson) as Map<String, dynamic>;
-      final pluginId = j['pluginId'] as String?;
+      final j =
+          (jsonMap(jsonDecode(onlineSongJson)) ?? const <String, dynamic>{});
+      final pluginId = jsonNullableString(j['pluginId']);
       if (pluginId == null || pluginId.isEmpty) return null;
       final musicInfo = j['musicInfo'];
       if (musicInfo is! Map) return null;
@@ -213,7 +216,7 @@ class CommentContext {
       return CommentContext(
         pluginId: pluginId,
         format: format,
-        musicItem: musicInfo.cast<String, dynamic>(),
+        musicItem: jsonMap(musicInfo) ?? const <String, dynamic>{},
       );
     } catch (_) {
       return null;

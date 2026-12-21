@@ -1,3 +1,4 @@
+import '../core/json_safe.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -120,7 +121,7 @@ class OnlinePrecache {
     if (json == null || json.isEmpty) return;
     final Map<String, dynamic> songJson;
     try {
-      songJson = jsonDecode(json) as Map<String, dynamic>;
+      songJson = (jsonMap(jsonDecode(json)) ?? const <String, dynamic>{});
     } catch (_) {
       return;
     }

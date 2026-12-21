@@ -1,3 +1,4 @@
+import '../core/json_safe.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -57,7 +58,7 @@ class _DlnaDeviceDialogState extends ConsumerState<_DlnaDeviceDialog> {
   }
 
   Future<void> _connect(Map<String, dynamic> dev) async {
-    final udn = dev['udn'] as String? ?? '';
+    final udn = jsonString(dev['udn'], '');
     setState(() => _connectingUdn = udn);
     final overlay = Overlay.of(context, rootOverlay: true);
     final st = ref.read(playerProvider);
@@ -333,7 +334,7 @@ class _DeviceTile extends StatelessWidget {
   final VoidCallback onTap;
 
   IconData get _icon {
-    final model = (device['model_name'] as String? ?? '').toLowerCase();
+    final model = (jsonString(device['model_name'], '')).toLowerCase();
     if (model.contains('speaker') || model.contains('audio')) {
       return Icons.speaker;
     }
@@ -344,8 +345,8 @@ class _DeviceTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final name = device['friendly_name'] as String? ?? '';
-    final model = device['model_name'] as String? ?? '';
+    final name = jsonString(device['friendly_name'], '');
+    final model = jsonString(device['model_name'], '');
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: PressableScale(

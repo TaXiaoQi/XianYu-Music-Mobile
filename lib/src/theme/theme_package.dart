@@ -1,3 +1,4 @@
+import '../core/json_safe.dart';
 import 'dart:convert';
 
 /// 主题包 v2 的组件色块：`{ "c": "#RRGGBB", "o": 0~1 }`。
@@ -192,7 +193,7 @@ class ThemePackage {
       final color = parseHexColor(raw['c']);
       if (color == null) return;
       // o 缺省 0.5；o <= 0 视为关闭，直接不收录。
-      final opacity = raw['o'] is num ? (raw['o'] as num).toDouble() : 0.5;
+      final opacity = raw['o'] is num ? (jsonDouble(raw['o'])) : 0.5;
       if (opacity <= 0) return;
       result[key.trim()] = ThemeSurface(
         color: color,

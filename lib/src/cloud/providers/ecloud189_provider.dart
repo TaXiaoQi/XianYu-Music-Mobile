@@ -14,6 +14,7 @@
 // 老协议（paramId 空 + password 字段 + ssKey）已全面失效（-20099/-149）。
 // 业务（列目录/分享/转存/直链）经 cloud_remote 桥转发内嵌 Rust。
 
+import '../../core/json_safe.dart';
 import 'dart:io' show HttpHeaders;
 
 import '../../core/app_http.dart' show sharedHttpClient, validateHop;
@@ -125,7 +126,7 @@ class Ecloud189Provider extends CloudProvider {
       headers: {...hdr, 'Cookie': cookieHeader(jar)},
     );
     if (!confResp.isOk) throw const CloudException('登录服务不可用');
-    final acd = (confResp.json['data'] as Map<String, dynamic>?) ?? const {};
+    final acd = (jsonMap(confResp.json['data'])) ?? const {};
     if (acd.isEmpty) throw const CloudException('登录服务不可用');
     jar.addAll(confResp.setCookiePairs);
     // 3. encryptConf → pre 前缀 + pubKey（base64 SPKI）。
@@ -135,7 +136,7 @@ class Ecloud189Provider extends CloudProvider {
       headers: {...hdr, 'Cookie': cookieHeader(jar)},
     );
     if (!ecResp.isOk) throw const CloudException('登录服务不可用');
-    final ecd = (ecResp.json['data'] as Map<String, dynamic>?) ?? const {};
+    final ecd = (jsonMap(ecResp.json['data'])) ?? const {};
     final pre = (ecd['pre'] ?? '{RSA}').toString();
     final pubKey = (ecd['pubKey'] ?? '').toString();
     if (pubKey.isEmpty) throw const CloudException('登录服务不可用');
@@ -170,7 +171,7 @@ class Ecloud189Provider extends CloudProvider {
     jar.addAll(resp.setCookiePairs);
     if (!resp.isOk) throw const CloudException('登录失败');
     final body = resp.json;
-    final result = (body['result'] as num?)?.toInt() ?? -1;
+    final result = (jsonInt(body['result'], -1));
     final toUrl = (body['toUrl'] ?? '').toString();
     // 新客户端强制设备短信二次校验：用加密 mobile 发码并暂存会话。
     if (result == -133) {
@@ -260,7 +261,7 @@ class Ecloud189Provider extends CloudProvider {
       headers: {..._sessionHeadersOf(s), 'Cookie': cookieHeader(s.jar)},
     );
     if (!resp.isOk) throw const CloudException('验证码发送失败');
-    final result = (resp.json['result'] as num?)?.toInt() ?? -1;
+    final result = (jsonInt(resp.json['result'], -1));
     if (result != 0) {
       throw CloudException((resp.json['msg'] ?? '验证码发送失败').toString());
     }
@@ -286,7 +287,7 @@ class Ecloud189Provider extends CloudProvider {
     );
     if (!resp.isOk) throw const CloudException('验证码校验失败');
     final body = resp.json;
-    final result = (body['result'] as num?)?.toInt() ?? -1;
+    final result = (jsonInt(body['result'], -1));
     if (result != 0) {
       throw CloudException((body['msg'] ?? '验证码错误').toString());
     }

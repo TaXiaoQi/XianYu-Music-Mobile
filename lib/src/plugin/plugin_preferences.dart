@@ -1,3 +1,4 @@
+import '../core/json_safe.dart';
 import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
@@ -46,8 +47,8 @@ class PluginPreferences {
       decoded.forEach((k, v) {
         if (k is! String || v is! Map) return;
         out[k] = CloudSourcePref(
-          enabled: v['enabled'] is bool ? v['enabled'] as bool : true,
-          sortIndex: v['sortIndex'] is int ? v['sortIndex'] as int : null,
+          enabled: jsonBool(v['enabled'], true),
+          sortIndex: jsonNullableInt(v['sortIndex']),
         );
       });
       return out;

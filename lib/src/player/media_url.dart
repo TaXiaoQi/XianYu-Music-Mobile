@@ -1,3 +1,4 @@
+import '../core/json_safe.dart';
 import 'dart:convert';
 
 import '../core/application_logger.dart';
@@ -16,19 +17,19 @@ Future<ResolvedMediaUrl?> resolveQsUrl(
     final raw = await rust
         .resolveQsPlay(trackId: trackId, quality: quality)
         .timeout(const Duration(seconds: 10));
-    final data = jsonDecode(raw) as Map<String, dynamic>;
-    final url = data['url'] as String?;
+    final data = (jsonMap(jsonDecode(raw)) ?? const <String, dynamic>{});
+    final url = jsonNullableString(data['url']);
     if (url == null || url.isEmpty) return null;
     final h = data['headers'];
-    final cek = data['cek'] as String?;
+    final cek = jsonNullableString(data['cek']);
     AppLog.info(
       'qs',
       '[qsResolve] track=$trackId q=${data['quality']} cek=${cek != null}',
     );
     return ResolvedMediaUrl(
       url: url,
-      headers: h is Map ? h.cast<String, String>() : null,
-      quality: (data['quality'] as String?) ?? quality,
+      headers: jsonStringMap(h),
+      quality: (jsonNullableString(data['quality'])) ?? quality,
       cek: (cek == null || cek.isEmpty) ? null : cek,
     );
   } catch (e) {

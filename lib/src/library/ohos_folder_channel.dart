@@ -1,3 +1,4 @@
+import '../core/json_safe.dart';
 import 'package:flutter/services.dart';
 
 /// 鸿蒙曲库「导入文件夹」通道封装（channel: xianyu/ohos_folder）。
@@ -14,9 +15,9 @@ class OhosFolderFile {
   /// 相对 [folderUri] 的路径，以 `/` 开头，可含子目录。
   final String rel;
 
-  factory OhosFolderFile._fromMap(Map<dynamic, dynamic> map) => OhosFolderFile(
-    name: map['name'] as String? ?? '',
-    rel: map['rel'] as String? ?? '',
+  factory OhosFolderFile._fromMap(Map<String, dynamic> map) => OhosFolderFile(
+    name: jsonString(map['name'], ''),
+    rel: jsonString(map['rel'], ''),
   );
 }
 
@@ -37,8 +38,8 @@ abstract final class OhosFolderChannel {
       <String, dynamic>{'folderUri': folderUri, 'exts': exts},
     );
     return [
-      for (final e in raw ?? const <dynamic>[])
-        OhosFolderFile._fromMap(e as Map<dynamic, dynamic>),
+      for (final e in jsonMapList(raw ?? const <dynamic>[]))
+        OhosFolderFile._fromMap(e),
     ];
   }
 
@@ -57,7 +58,7 @@ abstract final class OhosFolderChannel {
         'destDir': destDir,
       },
     );
-    return (result?['imported'] as num?)?.toInt() ?? 0;
+    return jsonInt(result?['imported']);
   }
 
   /// 导出沙盒 [paths] 到授权目录 [folderUri]（「批量移动/导出」第一步）。
@@ -71,15 +72,9 @@ abstract final class OhosFolderChannel {
       <String, dynamic>{'folderUri': folderUri, 'paths': paths},
     );
     return OhosExportResult(
-      exported: (result?['exported'] as num?)?.toInt() ?? 0,
-      skipped: [
-        for (final f in (result?['skipped'] as List<dynamic>? ?? const []))
-          f as String,
-      ],
-      failed: [
-        for (final f in (result?['failed'] as List<dynamic>? ?? const []))
-          f as String,
-      ],
+      exported: jsonInt(result?['exported']),
+      skipped: [for (final f in jsonList(result?['skipped'])) jsonString(f)],
+      failed: [for (final f in jsonList(result?['failed'])) jsonString(f)],
     );
   }
 }

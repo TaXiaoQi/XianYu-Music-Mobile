@@ -1,3 +1,4 @@
+import '../core/json_safe.dart';
 import 'dart:convert';
 import 'dart:io';
 
@@ -90,10 +91,10 @@ class _SongInfoDialogState extends ConsumerState<_SongInfoDialog> {
     try {
       final dbPath = await ref.read(dbPathProvider.future);
       final json = await getSongDetail(dbPath: dbPath, path: widget.item.path);
-      final j = jsonDecode(json) as Map<String, dynamic>;
-      _trackCtrl.text = (j['trackNumber'] as String?) ?? '';
-      _discCtrl.text = (j['discNumber'] as String?) ?? '';
-      _yearCtrl.text = (j['year'] as String?) ?? '';
+      final j = (jsonMap(jsonDecode(json)) ?? const <String, dynamic>{});
+      _trackCtrl.text = jsonString(j['trackNumber']);
+      _discCtrl.text = jsonString(j['discNumber']);
+      _yearCtrl.text = jsonString(j['year']);
       if (mounted) setState(() => _detail = j);
     } catch (e) {
       AppLog.warn('ui', '读取歌曲详情失败: $e');
@@ -120,13 +121,13 @@ class _SongInfoDialogState extends ConsumerState<_SongInfoDialog> {
     if (!_lyricsLoaded) {
       try {
         final json = await getSongLyricsForEdit(path: widget.item.path);
-        final j = jsonDecode(json) as Map<String, dynamic>;
-        _lyricsCtrl.text = (j['lyrics'] as String?) ?? '';
+        final j = (jsonMap(jsonDecode(json)) ?? const <String, dynamic>{});
+        _lyricsCtrl.text = jsonString(j['lyrics']);
         _lyricsSource = LyricsStorageSource.values.firstWhere(
-          (v) => v.name == (j['source'] as String?)?.toLowerCase(),
+          (v) => v.name == jsonNullableString(j['source'])?.toLowerCase(),
           orElse: () => LyricsStorageSource.empty,
         );
-        _lyricsSourcePath = j['sourcePath'] as String?;
+        _lyricsSourcePath = jsonNullableString(j['sourcePath']);
         _lyricsLoaded = true;
         if (mounted) setState(() {});
       } catch (e) {
@@ -365,10 +366,10 @@ class _SongInfoDialogState extends ConsumerState<_SongInfoDialog> {
 
     final detail = _detail;
     if (detail != null) {
-      final genre = detail['genre'] as String?;
-      final year = detail['year'] as String?;
-      final track = detail['trackNumber'] as String?;
-      final disc = detail['discNumber'] as String?;
+      final genre = jsonNullableString(detail['genre']);
+      final year = jsonNullableString(detail['year']);
+      final track = jsonNullableString(detail['trackNumber']);
+      final disc = jsonNullableString(detail['discNumber']);
       if (genre != null && genre.isNotEmpty) {
         rows.add(_row(tr('流派'), genre, scheme));
       }
@@ -385,12 +386,12 @@ class _SongInfoDialogState extends ConsumerState<_SongInfoDialog> {
 
     if (detail != null) {
       final tech = <(String, String)>[];
-      final sr = detail['sampleRate'] as num?;
-      final bd = detail['bitDepth'] as num?;
-      final br = detail['bitrate'] as num?;
-      final fmt = (detail['format'] as String?)?.trim();
-      final container = (detail['container'] as String?)?.trim();
-      final codec = (detail['codec'] as String?)?.trim();
+      final sr = jsonNullableDouble(detail['sampleRate']);
+      final bd = jsonNullableDouble(detail['bitDepth']);
+      final br = jsonNullableDouble(detail['bitrate']);
+      final fmt = jsonNullableString(detail['format'])?.trim();
+      final container = jsonNullableString(detail['container'])?.trim();
+      final codec = jsonNullableString(detail['codec'])?.trim();
       if (sr != null && sr > 0) tech.add((tr('采样率'), _fmtSampleRate(sr)));
       if (bd != null && bd > 0) tech.add((tr('位深'), '$bd bit'));
       if (br != null && br > 0) tech.add((tr('码率'), '$br kbps'));

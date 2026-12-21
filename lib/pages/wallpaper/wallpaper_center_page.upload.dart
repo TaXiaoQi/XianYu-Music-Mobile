@@ -141,9 +141,7 @@ class _MyUploadsTabState extends ConsumerState<_MyUploadsTab>
               itemCount: _mine.length,
               itemBuilder: (context, i) => _WallpaperCard(
                 wallpaper: _mine[i],
-                statusBadge: _statusBadge(
-                  (_mine[i]['status'] as String?) ?? '',
-                ),
+                statusBadge: _statusBadge((jsonString(_mine[i]['status']))),
               ),
             ),
           ),
