@@ -72,7 +72,7 @@ extension DownloadManagerPart2 on DownloadManager {
     if (songJson == null || songJson.isEmpty) {
       throw StateError(tr('在线歌曲信息缺失'));
     }
-    final parsed = jsonDecode(songJson) as Map<String, dynamic>;
+    final parsed = (jsonMap(jsonDecode(songJson)) ?? const <String, dynamic>{});
 
     var usedQuality = task.quality;
     String? url;
@@ -131,6 +131,27 @@ extension DownloadManagerPart2 on DownloadManager {
     _updateTask(task.songPath, progressPercent: 40);
 
     final dir = await _downloadDir();
+    if (SafChannel.isSafTree(dir)) {
+      _updateTask(task.songPath, progressPercent: 60);
+      final safPath = await _safTreeDownload(
+        treeUri: dir,
+        url: url,
+        nameUrl: url,
+        item: item,
+        parsed: parsed,
+        settings: settings,
+        headersJson: headersJson,
+        title: item.title,
+        artist: item.artist,
+        album: item.album,
+        quality: usedQuality,
+        ekey: ekey,
+        cek: cek,
+      );
+      if (safPath == null) throw StateError(tr('下载目录不可用，请重新选择'));
+      _updateTask(task.songPath, progressPercent: 95);
+      return (safPath, usedQuality);
+    }
     final (destPath, resolveFallback) = await _resolveDestPath(
       dir: dir,
       title: item.title,
@@ -335,6 +356,103 @@ extension DownloadManagerPart2 on DownloadManager {
       return finalPath;
     } catch (_) {
       return null;
+    }
+  }
+
+  /// SAF 目录树落盘：先写应用缓存并完成标签/歌词收尾，再经 native 流式
+  /// 复制进用户授权的目录树。全程 MediaStore/SAF，不依赖所有文件访问权限。
+  Future<String?> _safTreeDownload({
+    required String treeUri,
+    required String url,
+    required String nameUrl,
+    required QueueItem item,
+    required Map<String, dynamic> parsed,
+    required AppSettings? settings,
+    required String headersJson,
+    required String title,
+    required String artist,
+    required String album,
+    required String quality,
+    String? ekey,
+    String? cek,
+    bool onlyIfMissing = false,
+  }) async {
+    if (!Platform.isAndroid || !SafChannel.isSafTree(treeUri)) return null;
+    String? tempPath;
+    String? tempLyricsPath;
+    try {
+      final cache = await getTemporaryDirectory();
+      final staging = await resolveDownloadFullPath(
+        directory: cache.path,
+        title: title,
+        artist: artist,
+        album: album,
+        url: nameUrl,
+        quality: quality,
+        keepSourceFilename: settings?.keepSourceFilename ?? false,
+        fileNameStyle: settings?.downloadFileNameStyle ?? 'artist-title',
+        overwriteExisting: false,
+        cek: cek,
+      );
+      final displayName = p.basename(staging);
+      final ext = p.extension(displayName);
+      tempPath = p.join(
+        cache.path,
+        'saf_${DateTime.now().microsecondsSinceEpoch}$ext',
+      );
+      await downloadOnlineSong(
+        url: url,
+        destPath: tempPath,
+        ekey: ekey,
+        cek: cek,
+        headersJson: headersJson,
+      );
+      await _finalizeExtras(
+        item,
+        tempPath,
+        parsed,
+        settings,
+        onlyIfMissing: onlyIfMissing,
+      );
+      final docId = await SafChannel.copyFileToTree(
+        treeUri: treeUri,
+        fileName: displayName,
+        mime: DownloadManager._mimeFromExtension(ext),
+        srcPath: tempPath,
+      );
+      if (docId.isEmpty) return null;
+
+      final fmt = settings?.downloadLyricsFormat ?? 'lrc';
+      final tempBase = tempPath.substring(
+        0,
+        tempPath.length - p.extension(tempPath).length,
+      );
+      tempLyricsPath = '$tempBase.$fmt';
+      final lyricsFile = File(tempLyricsPath);
+      if ((settings?.downloadLyrics ?? true) && await lyricsFile.exists()) {
+        final displayBase = displayName.substring(
+          0,
+          displayName.length - ext.length,
+        );
+        await SafChannel.copyFileToTree(
+          treeUri: treeUri,
+          fileName: '$displayBase.$fmt',
+          mime: fmt == 'txt' ? 'text/plain' : 'application/octet-stream',
+          srcPath: tempLyricsPath,
+        );
+      }
+      return SafChannel.songPath(treeUri, docId);
+    } catch (e) {
+      AppLog.warn('下载', 'SAF 自定义目录写入失败: $e');
+      return null;
+    } finally {
+      for (final path in [tempPath, tempLyricsPath]) {
+        if (path == null) continue;
+        try {
+          final f = File(path);
+          if (await f.exists()) await f.delete();
+        } catch (_) {}
+      }
     }
   }
 }

@@ -10,7 +10,7 @@ extension _SettingsCategoryPagePicksPart2 on _SettingsCategoryPageState {
     final cur = isOnline
         ? s?.onlineDefaultQuality ?? '320k'
         : s?.downloadQuality ?? '320k';
-    final choice = await showSheetDialog<_Choice>(
+    final choice = await showSheetDialog<_Choice<String>>(
       context,
       (dialogContext) => ConstrainedBox(
         constraints: BoxConstraints(
@@ -21,7 +21,7 @@ extension _SettingsCategoryPagePicksPart2 on _SettingsCategoryPageState {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              for (final c in [
+              for (final c in <_Choice<String>>[
                 _Choice(tr('低清'), 'mgg', subtitle: tr('96k · 极速云端试听')),
                 _Choice(tr('普通'), '128k', subtitle: '128k'),
                 _Choice(tr('中等'), '192k', subtitle: '192k'),
@@ -65,9 +65,9 @@ extension _SettingsCategoryPagePicksPart2 on _SettingsCategoryPageState {
     if (choice != null) {
       final n = ref.read(settingsProvider.notifier);
       if (isOnline) {
-        await n.setOnlineDefaultQuality(choice.value as String);
+        await n.setOnlineDefaultQuality(choice.value);
       } else {
-        await n.setDownloadQuality(choice.value as String);
+        await n.setDownloadQuality(choice.value);
       }
     }
   }
@@ -78,9 +78,9 @@ extension _SettingsCategoryPagePicksPart2 on _SettingsCategoryPageState {
     AppSettings? s,
   ) async {
     final cur = s?.onlineFailureBehavior ?? 'stop';
-    final choice = await showSheetDialog<_Choice>(
+    final choice = await showSheetDialog<_Choice<String>>(
       context,
-      (_) => _choiceSheet(
+      (_) => _choiceSheet<String>(
         context,
         [
           _Choice(tr('自动换源'), 'autoswitch'),
@@ -88,13 +88,13 @@ extension _SettingsCategoryPagePicksPart2 on _SettingsCategoryPageState {
           _Choice(tr('跳到下一首'), 'skip'),
         ],
         cur,
-        labelOf: (v) => _failureBehaviorLabel(v as String),
+        labelOf: _failureBehaviorLabel,
       ),
     );
     if (choice != null) {
       await ref
           .read(settingsProvider.notifier)
-          .setOnlineFailureBehavior(choice.value as String);
+          .setOnlineFailureBehavior(choice.value);
     }
   }
 
@@ -105,9 +105,9 @@ extension _SettingsCategoryPagePicksPart2 on _SettingsCategoryPageState {
     AppSettings? s,
   ) async {
     final cur = s?.preferredOnlineSource ?? '';
-    final choice = await showSheetDialog<_Choice>(
+    final choice = await showSheetDialog<_Choice<String>>(
       context,
-      (_) => _choiceSheet(
+      (_) => _choiceSheet<String>(
         context,
         [
           _Choice(
@@ -118,13 +118,13 @@ extension _SettingsCategoryPagePicksPart2 on _SettingsCategoryPageState {
           for (final src in kOnlineSources) _Choice(src.label, src.id),
         ],
         cur,
-        labelOf: (v) => _preferredSourceLabel(v as String),
+        labelOf: _preferredSourceLabel,
       ),
     );
     if (choice != null) {
       await ref
           .read(settingsProvider.notifier)
-          .setPreferredOnlineSource(choice.value as String);
+          .setPreferredOnlineSource(choice.value);
     }
   }
 
@@ -134,22 +134,22 @@ extension _SettingsCategoryPagePicksPart2 on _SettingsCategoryPageState {
     AppSettings? s,
   ) async {
     final cur = s?.sharePlaybackFailureBehavior ?? 'pause';
-    final choice = await showSheetDialog<_Choice>(
+    final choice = await showSheetDialog<_Choice<String>>(
       context,
-      (_) => _choiceSheet(
+      (_) => _choiceSheet<String>(
         context,
         [
           _Choice(tr('暂停播放'), 'pause', subtitle: tr('分享歌曲起播失败时停止并显示错误')),
           _Choice(tr('替换播放'), 'replace', subtitle: tr('按来源信息走插件换源重播同一首歌')),
         ],
         cur,
-        labelOf: (v) => _sharePlaybackFailureBehaviorLabel(v as String),
+        labelOf: _sharePlaybackFailureBehaviorLabel,
       ),
     );
     if (choice != null) {
       await ref
           .read(settingsProvider.notifier)
-          .setSharePlaybackFailureBehavior(choice.value as String);
+          .setSharePlaybackFailureBehavior(choice.value);
     }
   }
 
@@ -160,20 +160,20 @@ extension _SettingsCategoryPagePicksPart2 on _SettingsCategoryPageState {
     SettingsNotifier n,
   ) async {
     final cur = s?.crossfadeSeconds ?? 5;
-    final choice = await showSheetDialog<_Choice>(
+    final choice = await showSheetDialog<_Choice<int>>(
       context,
-      (_) => _choiceSheet(
+      (_) => _choiceSheet<int>(
         context,
         [
           for (final sec in const [2, 3, 5, 8, 12])
             _Choice('$sec s', sec, subtitle: sec == 5 ? tr('默认') : null),
         ],
         cur,
-        labelOf: (v) => '${v as int} s',
+        labelOf: (v) => '$v s',
       ),
     );
     if (choice != null) {
-      await n.setCrossfadeSeconds(choice.value as int);
+      await n.setCrossfadeSeconds(choice.value);
     }
   }
 
@@ -184,9 +184,9 @@ extension _SettingsCategoryPagePicksPart2 on _SettingsCategoryPageState {
     SettingsNotifier n,
   ) async {
     final cur = (s?.skipSilenceThresholdDb ?? -45.0).round();
-    final choice = await showSheetDialog<_Choice>(
+    final choice = await showSheetDialog<_Choice<int>>(
       context,
-      (_) => _choiceSheet(
+      (_) => _choiceSheet<int>(
         context,
         [
           _Choice('-35 dB', -35, subtitle: tr('更灵敏：较安静的段落也会被剪')),
@@ -196,11 +196,11 @@ extension _SettingsCategoryPagePicksPart2 on _SettingsCategoryPageState {
           _Choice('-55 dB', -55, subtitle: tr('更保守：只剪接近数字静音的段落')),
         ],
         cur,
-        labelOf: (v) => '${v as int} dB',
+        labelOf: (v) => '$v dB',
       ),
     );
     if (choice != null) {
-      await n.setSkipSilenceThresholdDb((choice.value as int).toDouble());
+      await n.setSkipSilenceThresholdDb(choice.value.toDouble());
     }
   }
 
@@ -211,9 +211,9 @@ extension _SettingsCategoryPagePicksPart2 on _SettingsCategoryPageState {
     SettingsNotifier n,
   ) async {
     final cur = s?.skipSilenceKeepMs ?? 500;
-    final choice = await showSheetDialog<_Choice>(
+    final choice = await showSheetDialog<_Choice<int>>(
       context,
-      (_) => _choiceSheet(
+      (_) => _choiceSheet<int>(
         context,
         [
           _Choice('200 ms', 200, subtitle: tr('激进：长静音几乎只剩一小截')),
@@ -222,11 +222,11 @@ extension _SettingsCategoryPagePicksPart2 on _SettingsCategoryPageState {
           _Choice('2000 ms', 2000, subtitle: tr('保守：只剪很长的静音段')),
         ],
         cur,
-        labelOf: (v) => '${v as int} ms',
+        labelOf: (v) => '$v ms',
       ),
     );
     if (choice != null) {
-      await n.setSkipSilenceKeepMs(choice.value as int);
+      await n.setSkipSilenceKeepMs(choice.value);
     }
   }
 
@@ -236,9 +236,9 @@ extension _SettingsCategoryPagePicksPart2 on _SettingsCategoryPageState {
     AppSettings? s,
   ) async {
     final cur = s?.onlineQualityFallbackBehavior ?? 'lower';
-    final choice = await showSheetDialog<_Choice>(
+    final choice = await showSheetDialog<_Choice<String>>(
       context,
-      (_) => _choiceSheet(
+      (_) => _choiceSheet<String>(
         context,
         [
           _Choice(tr('暂停'), 'pause'),
@@ -246,13 +246,13 @@ extension _SettingsCategoryPagePicksPart2 on _SettingsCategoryPageState {
           _Choice(tr('播放更高音质'), 'higher'),
         ],
         cur,
-        labelOf: (v) => _qualityFallbackLabel(v as String),
+        labelOf: _qualityFallbackLabel,
       ),
     );
     if (choice != null) {
       await ref
           .read(settingsProvider.notifier)
-          .setOnlineQualityFallbackBehavior(choice.value as String);
+          .setOnlineQualityFallbackBehavior(choice.value);
     }
   }
 
@@ -350,9 +350,9 @@ extension _SettingsCategoryPagePicksPart2 on _SettingsCategoryPageState {
     AppSettings? s,
   ) async {
     final cur = (s?.downloadConcurrency ?? 3).clamp(1, 5);
-    final choice = await showSheetDialog<_Choice>(
+    final choice = await showSheetDialog<_Choice<int>>(
       context,
-      (_) => _choiceSheet(
+      (_) => _choiceSheet<int>(
         context,
         const [
           _Choice('1', 1),
@@ -362,13 +362,13 @@ extension _SettingsCategoryPagePicksPart2 on _SettingsCategoryPageState {
           _Choice('5', 5),
         ],
         cur,
-        labelOf: (v) => '${v as int}',
+        labelOf: (v) => '$v',
       ),
     );
     if (choice != null) {
       await ref
           .read(settingsProvider.notifier)
-          .setDownloadConcurrency(choice.value as int);
+          .setDownloadConcurrency(choice.value);
     }
   }
 
@@ -378,9 +378,9 @@ extension _SettingsCategoryPagePicksPart2 on _SettingsCategoryPageState {
     AppSettings? s,
   ) async {
     final cur = s?.downloadFileNameStyle ?? 'artist-title';
-    final choice = await showSheetDialog<_Choice>(
+    final choice = await showSheetDialog<_Choice<String>>(
       context,
-      (_) => _choiceSheet(
+      (_) => _choiceSheet<String>(
         context,
         [
           _Choice(tr('歌手 - 标题'), 'artist-title'),
@@ -388,13 +388,13 @@ extension _SettingsCategoryPagePicksPart2 on _SettingsCategoryPageState {
           _Choice(tr('标题 - 歌手 - 专辑'), 'title-artist-album'),
         ],
         cur,
-        labelOf: (v) => _fileNameStyleLabel(v as String),
+        labelOf: _fileNameStyleLabel,
       ),
     );
     if (choice != null) {
       await ref
           .read(settingsProvider.notifier)
-          .setDownloadFileNameStyle(choice.value as String);
+          .setDownloadFileNameStyle(choice.value);
     }
   }
 
@@ -461,6 +461,9 @@ extension _SettingsCategoryPagePicksPart2 on _SettingsCategoryPageState {
   ) async {
     final curPath = s?.downloadPath ?? '';
     final isDefault = curPath.isEmpty;
+    final curDisplay = SafChannel.isSafPath(curPath)
+        ? SafChannel.friendlyFolderName(curPath)
+        : curPath;
 
     final action = await showSheetDialog<String?>(
       context,
@@ -478,7 +481,7 @@ extension _SettingsCategoryPagePicksPart2 on _SettingsCategoryPageState {
             Text(
               isDefault
                   ? tr('当前使用默认下载目录')
-                  : tr('当前路径：{path}', {'path': curPath}),
+                  : tr('当前路径：{path}', {'path': curDisplay}),
               style: TextStyle(
                 fontSize: 13,
                 color: Theme.of(ctx).colorScheme.onSurfaceVariant,
@@ -523,6 +526,18 @@ extension _SettingsCategoryPagePicksPart2 on _SettingsCategoryPageState {
 
     if (action == 'pick') {
       try {
+        if (Platform.isAndroid && SafChannel.isSupported) {
+          // Android 11+ 分区存储：以 SAF 目录树授权自选目录，不申请
+          // MANAGE_EXTERNAL_STORAGE；写入由原生文档提供器在授权树内完成。
+          final treeUri = await SafChannel.chooseFolderTree();
+          if (treeUri == null || treeUri.isEmpty) return;
+          await SafChannel.persistPermission(treeUri);
+          await ref.read(settingsProvider.notifier).setDownloadPath(treeUri);
+          if (context.mounted) {
+            showXianYuToast(context, tr('下载路径已更新'));
+          }
+          return;
+        }
         final selectedDir = await FilePicker.getDirectoryPath();
         if (selectedDir != null && selectedDir.trim().isNotEmpty) {
           final path = selectedDir.trim();
@@ -533,14 +548,6 @@ extension _SettingsCategoryPagePicksPart2 on _SettingsCategoryPageState {
             return;
           }
           await ref.read(settingsProvider.notifier).setDownloadPath(path);
-          if (Platform.isAndroid) {
-            var manage = await Permission.manageExternalStorage.request();
-            if (manage.isPermanentlyDenied) await openAppSettings();
-            await Permission.notification.request();
-            if (!manage.isGranted && context.mounted) {
-              showXianYuToast(context, tr('未授予所有文件访问权限，将尝试兼容模式写入'));
-            }
-          }
           if (context.mounted) {
             showXianYuToast(context, tr('下载路径已更新'));
           }
