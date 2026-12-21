@@ -11,7 +11,7 @@ from reportlab.pdfbase.ttfonts import TTFont
 
 ROOT = r"d:\Program Files\XianYu-Music\XianYu-Music-Mobile"
 SOFTWARE_NAME = "弦予音乐软件 V1.0.2"
-COPYRIGHT_HOLDER = "李军奇"
+COPYRIGHT_HOLDER = "弦予音乐开发组"
 CONTENT = os.path.join(ROOT, "soft-copyright", "操作说明书_内容.md")
 OUT = os.path.join(ROOT, "soft-copyright", "弦予音乐软件V1.0.2-操作说明书.pdf")
 

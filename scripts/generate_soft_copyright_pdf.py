@@ -13,7 +13,7 @@ from fontTools.ttLib import TTFont
 
 ROOT = r"d:\Program Files\XianYu-Music\XianYu-Music-Mobile"
 SOFTWARE_NAME = "弦予音乐软件 V1.0.2"
-COPYRIGHT_HOLDER = "李军奇"
+COPYRIGHT_HOLDER = "弦予音乐开发组"
 FONTS = {
     "code": r"C:\Windows\Fonts\consola.ttf",
     "cjk": r"C:\Windows\Fonts\msyh.ttc"

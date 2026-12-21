@@ -13,7 +13,7 @@ from reportlab.pdfbase.ttfonts import TTFont
 
 ROOT = "d:\\Program Files\\XianYu-Music"
 SOFTWARE_NAME = "弦予音乐软件 V1.0.2"
-COPYRIGHT_HOLDER = "李军奇"
+COPYRIGHT_HOLDER = "弦予音乐开发组"
 HTML_SRC = os.path.join(ROOT, "XianYu-Music-Website", "privacy.html")
 OUT = os.path.join(ROOT, "XianYu-Music-Mobile", "soft-copyright",
                    "弦予音乐软件V1.0.2-隐私政策.pdf")
