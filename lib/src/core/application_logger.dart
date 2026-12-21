@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:isolate' show ReceivePort, SendPort;
+import 'dart:ui' show IsolateNameServer;
 import 'dart:convert';
 import 'dart:io';
 
@@ -299,30 +301,105 @@ abstract interface class AppLogSink {
   void log(LogLevel level, String category, String message);
 }
 
-class _NoopAppLogSink implements AppLogSink {
-  const _NoopAppLogSink();
-
-  @override
-  void log(LogLevel level, String category, String message) {}
-}
-
-/// 全局日志静态门面：不持有独立日志状态，只转发到 [bind] 注入的 provider 实例。
-/// 在纯单测或应用入口绑定前为 no-op，避免测试间共享可变日志状态。
+/// 全局日志静态门面：
+/// - 不持有独立日志状态，只转发到 `bind` 注入的 provider 实例；
+/// - 支持 [runWithSink] 在 Zone 内临时覆盖，便于并行/隔离测试；
+/// - 未绑定 sink 的次 isolate（compute/后台 Isolate）会自动经
+///   [IsolateNameServer] 把日志转发回主 isolate 的绑定实例。
 class AppLog {
+  static const String _isolateForwardPortName = 'xianyu.app.log.v1';
+  static const Object _zoneSinkKey = #xianyuAppLogSink;
   static AppLogSink? _sink;
+  static ReceivePort? _forwardPort;
+  static StreamSubscription<dynamic>? _forwardSub;
 
   static void bind(AppLogSink sink) {
     _sink = sink;
+    _ensureForwardReceiver();
   }
 
   static void unbind() {
     _sink = null;
+    _forwardSub?.cancel();
+    _forwardSub = null;
+    final port = _forwardPort;
+    _forwardPort = null;
+    if (port != null) {
+      try {
+        IsolateNameServer.removePortNameMapping(_isolateForwardPortName);
+      } catch (_) {}
+      port.close();
+    }
   }
 
-  static bool get isBound => _sink != null;
+  /// 在 [Zone] 内临时使用指定 sink，不修改全局绑定。
+  static R runWithSink<R>(AppLogSink sink, R Function() body) {
+    return runZoned(body, zoneValues: {_zoneSinkKey: sink});
+  }
+
+  static bool get isBound =>
+      _sink != null || Zone.current[_zoneSinkKey] is AppLogSink;
+
+  static void _ensureForwardReceiver() {
+    if (_forwardPort != null) return;
+    try {
+      final port = ReceivePort();
+      if (!IsolateNameServer.registerPortWithName(
+        port.sendPort,
+        _isolateForwardPortName,
+      )) {
+        port.close();
+        return;
+      }
+      _forwardPort = port;
+      _forwardSub = port.listen(_onForwardMessage);
+    } catch (_) {
+      // 部分纯 Dart VM 测试宿主不提供 dart:ui native isolate name server。
+    }
+  }
+
+  static void _onForwardMessage(Object? message) {
+    if (message is! List || message.length != 3) return;
+    final index = message[0];
+    final category = message[1];
+    final msg = message[2];
+    if (index is! int ||
+        index < 0 ||
+        index >= LogLevel.values.length ||
+        category is! String ||
+        msg is! String) {
+      return;
+    }
+    _sink?.log(LogLevel.values[index], category, msg);
+  }
 
   static void _write(LogLevel level, String category, String message) {
-    (_sink ?? const _NoopAppLogSink()).log(level, category, message);
+    final zoneSink = Zone.current[_zoneSinkKey];
+    if (zoneSink is AppLogSink) {
+      zoneSink.log(level, category, message);
+      return;
+    }
+    final sink = _sink;
+    if (sink != null) {
+      sink.log(level, category, message);
+      return;
+    }
+    _forwardToMainIsolate(level, category, message);
+  }
+
+  static void _forwardToMainIsolate(
+    LogLevel level,
+    String category,
+    String message,
+  ) {
+    try {
+      final SendPort? port = IsolateNameServer.lookupPortByName(
+        _isolateForwardPortName,
+      );
+      port?.send([level.index, category, message]);
+    } catch (_) {
+      // 无 Flutter 引擎（纯 Dart VM）或未绑定时静默丢弃。
+    }
   }
 
   static void debug(String category, String m) =>
