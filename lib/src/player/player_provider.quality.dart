@@ -176,7 +176,7 @@ extension PlayerNotifierQuality on PlayerNotifier {
         if (u != null && PlayerNotifier._isPlayableUrl(u.url)) return u;
         final musicInfo = songJson['musicInfo'] as Map<String, dynamic>? ?? {};
         final fallbackInfo = <String, dynamic>{
-          if ((songJson['source'] as String?)?.isNotEmpty ?? false)
+          if ((jsonNullableString(songJson['source']))?.isNotEmpty ?? false)
             'source': songJson['source'],
           ...musicInfo,
         };
@@ -445,7 +445,7 @@ extension PlayerNotifierQuality on PlayerNotifier {
     final out = <String, int>{};
     void scan(dynamic raw) {
       if (raw is! Map) return;
-      final m = raw.cast<String, dynamic>();
+      final m = (jsonMap(raw) ?? const <String, dynamic>{});
       for (final entry in m.entries) {
         final norm = PluginEngine.normalizeQualityKey(entry.key);
         if (norm == null || out.containsKey(norm)) continue;
@@ -458,10 +458,10 @@ extension PlayerNotifierQuality on PlayerNotifier {
 
     final musicInfo = songJson['musicInfo'];
     if (musicInfo is Map) {
-      final info = musicInfo.cast<String, dynamic>();
+      final info = (jsonMap(musicInfo) ?? const <String, dynamic>{});
       final rawData = info['rawData'];
       if (rawData is Map) {
-        scan(rawData.cast<String, dynamic>()['qualities']);
+        scan((jsonMap(rawData) ?? const <String, dynamic>{})['qualities']);
       }
       scan(info['qualities']);
       scan(info['_types']);
@@ -597,7 +597,7 @@ extension PlayerNotifierQuality on PlayerNotifier {
     if (item == null || json == null || json.isEmpty) return false;
     try {
       final songJson = jsonDecode(json) as Map<String, dynamic>;
-      final pid = songJson['pluginId'] as String?;
+      final pid = jsonNullableString(songJson['pluginId']);
       return pid != null && pid.isNotEmpty;
     } catch (_) {
       return false;
@@ -616,7 +616,7 @@ extension PlayerNotifierQuality on PlayerNotifier {
     final String? pluginId;
     try {
       final songJson = jsonDecode(json) as Map<String, dynamic>;
-      pluginId = songJson['pluginId'] as String?;
+      pluginId = jsonNullableString(songJson['pluginId']);
     } catch (_) {
       return false;
     }

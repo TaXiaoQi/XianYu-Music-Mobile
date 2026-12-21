@@ -1,3 +1,4 @@
+import '../core/json_safe.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
@@ -108,8 +109,8 @@ class CastNotifier extends StateNotifier<CastState> {
     final json = await dlnaSearchDevices(timeoutMs: BigInt.from(timeoutMs));
     final list = jsonDecode(json) as List;
     return list
-        .map((e) => (e as Map).cast<String, dynamic>())
-        .where((e) => (e['friendly_name'] as String? ?? '').isNotEmpty)
+        .map((e) => (jsonMap(e) ?? const <String, dynamic>{}))
+        .where((e) => (jsonString(e['friendly_name'])).isNotEmpty)
         .toList();
   }
 
@@ -119,8 +120,8 @@ class CastNotifier extends StateNotifier<CastState> {
     state = state.copyWith(
       phase: 'connecting',
       deviceJson: jsonEncode(dev),
-      deviceName: dev['friendly_name'] as String? ?? 'DLNA',
-      deviceModel: dev['model_name'] as String? ?? '',
+      deviceName: jsonString(dev['friendly_name'], 'DLNA'),
+      deviceModel: jsonString(dev['model_name']),
     );
     try {
       final player = _ref.read(playerProvider.notifier);
@@ -224,7 +225,7 @@ class CastNotifier extends StateNotifier<CastState> {
       durationMs: BigInt.from(durationMs < 0 ? 0 : durationMs),
     );
     final info = jsonDecode(infoJson) as Map<String, dynamic>;
-    _mediaToken = info['media_token'] as String? ?? '';
+    _mediaToken = jsonString(info['media_token']);
 
     await dlnaCastPlay(deviceJson: dev);
     final startSec = startAtSecs < 0 ? 0.0 : startAtSecs;
@@ -317,7 +318,7 @@ class CastNotifier extends StateNotifier<CastState> {
       _consecutiveErrors = 0;
       final pos = (st['position_secs'] as num? ?? 0).toDouble();
       final dur = (st['duration_secs'] as num? ?? 0).toDouble();
-      final tvState = st['state'] as String? ?? 'STOPPED';
+      final tvState = jsonString(st['state'], 'STOPPED');
       final playing = tvState == 'PLAYING';
       state = state.copyWith(
         tvPosition: pos < 0 ? 0 : pos,
@@ -471,14 +472,14 @@ class CastNotifier extends StateNotifier<CastState> {
 
   Future<void> _handleDmrCommand(String cmdJson) async {
     final cmd = jsonDecode(cmdJson) as Map<String, dynamic>;
-    final type = cmd['type'] as String? ?? '';
+    final type = jsonString(cmd['type']);
     switch (type) {
       case 'loadUri':
-        final uri = (cmd['uri'] as String? ?? '').trim();
+        final uri = (jsonString(cmd['uri'])).trim();
         if (!uri.startsWith('http://') && !uri.startsWith('https://')) return;
         final player = _ref.read(playerProvider.notifier);
         if (state.isCasting) await disconnect(stopTv: false);
-        final meta = cmd['metadata_xml'] as String? ?? '';
+        final meta = jsonString(cmd['metadata_xml']);
         final artMatch = RegExp(
           r'<upnp:albumArtURI[^>]*>([^<]+)</upnp:albumArtURI>',
           caseSensitive: false,
@@ -492,9 +493,9 @@ class CastNotifier extends StateNotifier<CastState> {
         final lyricUrl = lyricMatch?.group(1)?.trim() ?? '';
         await player.playExternalUri(
           uri: uri,
-          title: cmd['title'] as String? ?? '',
-          artist: cmd['artist'] as String? ?? '',
-          album: cmd['album'] as String? ?? '',
+          title: jsonString(cmd['title']),
+          artist: jsonString(cmd['artist']),
+          album: jsonString(cmd['album']),
           durationMs: (cmd['duration_ms'] as num? ?? 0).toInt(),
           coverUrl: coverUrl,
           lyricUrl: lyricUrl,
@@ -535,7 +536,7 @@ class CastNotifier extends StateNotifier<CastState> {
           case 'setMute':
             await _ref
                 .read(settingsProvider.notifier)
-                .setVolume((cmd['on'] as bool? ?? false) ? 0.0 : 1.0);
+                .setVolume((jsonBool(cmd['on'], false)) ? 0.0 : 1.0);
             break;
         }
         break;

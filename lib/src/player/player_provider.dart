@@ -280,6 +280,7 @@ class PlayerNotifier extends StateNotifier<PlaybackState>
 
   /// 媒体会话签名（见 _syncToSystemMediaSession）：元数据未变化时短路下发
   String _mediaSessionSig = '';
+  int _mediaSyncToken = 0;
   double _stallLastPos = -1;
   int _stallTicks = 0;
 

@@ -284,7 +284,7 @@ extension WatchLinkControllerSync on WatchLinkController {
         path.isNotEmpty &&
         !path.startsWith('http') &&
         !path.startsWith('lx://') &&
-        File(path).existsSync();
+        await File(path).exists();
     if (!live) {
       final resolved = await _container
           .read(playerProvider.notifier)

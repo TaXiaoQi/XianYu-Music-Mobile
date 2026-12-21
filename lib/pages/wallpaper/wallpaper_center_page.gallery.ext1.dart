@@ -214,27 +214,37 @@ extension _WallpaperPreviewPageStatePart1 on _WallpaperPreviewPageState {
 
   Future<void> _evictWallpaperCache(Directory dir, {String? keepPath}) async {
     try {
-      final files = dir.listSync().whereType<File>().toList();
-      var total = files.fold<int>(
-        0,
-        (s, f) => s + _WallpaperPreviewPageState._fileSize(f),
-      );
+      final files = await dir
+          .list(followLinks: false)
+          .where((e) => e is File)
+          .cast<File>()
+          .toList();
+      final entries = <({File file, DateTime modified, int size})>[];
+      for (final f in files) {
+        FileStat? stat;
+        try {
+          stat = await f.stat();
+        } catch (_) {}
+        entries.add((
+          file: f,
+          modified: stat?.modified ?? DateTime.fromMillisecondsSinceEpoch(0),
+          size: await _WallpaperPreviewPageState._fileSize(f),
+        ));
+      }
+      var total = entries.fold<int>(0, (s, e) => s + e.size);
       if (total <= _WallpaperPreviewPageState._cacheLimitBytes) return;
       final keep = await _protectedWallpaperPaths(keepPath: keepPath);
       final active = _localPath;
-      files.sort(
-        (a, b) => a.statSync().modified.compareTo(b.statSync().modified),
-      );
-      for (final f in files) {
-        if (f.path == active) continue;
-        if (keep.contains(f.path)) continue;
-        final s = _WallpaperPreviewPageState._fileSize(f);
+      entries.sort((a, b) => a.modified.compareTo(b.modified));
+      for (final entry in entries) {
+        if (entry.file.path == active) continue;
+        if (keep.contains(entry.file.path)) continue;
         try {
-          await f.delete();
+          await entry.file.delete();
         } catch (e) {
-          AppLog.debug('wallpaper', '删除缓存文件失败: $e');
+          AppLog.debug('wallpaper', '清理壁纸缓存文件失败: $e');
         }
-        total -= s;
+        total -= entry.size;
         if (total <= _WallpaperPreviewPageState._cacheLimitBytes) break;
       }
     } catch (e) {
@@ -287,7 +297,7 @@ extension _WallpaperPreviewPageStatePart1 on _WallpaperPreviewPageState {
   Future<void> _apply() async {
     if (_busy) return;
     final target = _localPath;
-    if (target == null || !File(target).existsSync()) {
+    if (target == null || !await File(target).exists()) {
       if (mounted) showXianYuToast(context, tr('请先保存壁纸'));
       return;
     }

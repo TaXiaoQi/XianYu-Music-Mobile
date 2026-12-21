@@ -21,12 +21,12 @@ class CoverMaterializer {
   final BoundedSet<String> hdCoverPending = BoundedSet(128);
   final BoundedSet<String> preloadedCovers = BoundedSet(64);
 
-  Uri? artUriFor(QueueItem item) {
+  Future<Uri?> artUriFor(QueueItem item) async {
     final url = item.coverUrl;
     if (url != null && url.isNotEmpty) {
       final cached = artFileCache[url];
       if (cached != null) {
-        if (File(cached).existsSync()) return Uri.file(cached);
+        if (await File(cached).exists()) return Uri.file(cached);
         artFileCache.remove(url);
       }
       // 需代理的 CDN 不交 http URL：系统直连下载既无 Referer 易 403，
@@ -38,19 +38,24 @@ class CoverMaterializer {
     if (local != null &&
         local.isNotEmpty &&
         !local.startsWith('http') &&
-        File(local).existsSync()) {
+        await File(local).exists()) {
       return Uri.file(local);
     }
     return null;
   }
 
-  Uri? artUriForWithCache(QueueItem item, Map<String, String> artCache) {
+  Future<Uri?> artUriForWithCache(
+    QueueItem item,
+    Map<String, String> artCache,
+  ) async {
     final url = item.coverUrl;
     if (url != null && url.isNotEmpty) {
       final cached = artCache[url];
-      if (cached != null && File(cached).existsSync()) return Uri.file(cached);
+      if (cached != null && await File(cached).exists()) {
+        return Uri.file(cached);
+      }
       final art = artFileCache[url];
-      if (art != null && File(art).existsSync()) return Uri.file(art);
+      if (art != null && await File(art).exists()) return Uri.file(art);
       // 需代理的 CDN 不交 http URL：避免直连低清图与高清物化结果竞态。
       if (!_coverProxy.needsProxy(url)) return Uri.tryParse(url);
       return null;
@@ -59,7 +64,7 @@ class CoverMaterializer {
     if (local != null &&
         local.isNotEmpty &&
         !local.startsWith('http') &&
-        File(local).existsSync()) {
+        await File(local).exists()) {
       return Uri.file(local);
     }
     return null;

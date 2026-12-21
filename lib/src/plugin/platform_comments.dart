@@ -1,3 +1,4 @@
+import '../core/json_safe.dart';
 import 'dart:convert';
 import 'package:crypto/crypto.dart';
 import '../core/app_http.dart';
@@ -97,7 +98,7 @@ const _uaChrome =
 
 CommentItem _mapWy(Object? raw) {
   final m = raw is Map
-      ? raw.cast<String, dynamic>()
+      ? (jsonMap(raw) ?? const <String, dynamic>{})
       : const <String, dynamic>{};
   String? id;
   final cid = m['commentId'];
@@ -105,44 +106,45 @@ CommentItem _mapWy(Object? raw) {
   String? avatar;
   final au = m['user'];
   if (au is Map) {
-    avatar = (au['avatarUrl'] as String?) ?? (au['avatarImgUrlStr'] as String?);
+    avatar =
+        (jsonNullableString(au['avatarUrl'])) ??
+        (jsonNullableString(au['avatarImgUrlStr']));
   }
   final user = au is Map
-      ? (au.cast<String, dynamic>()['nickname'] as String?) ?? ''
+      ? ((jsonMap(au) ?? const <String, dynamic>{})['nickname'] as String?) ??
+            ''
       : '';
   final ip = m['ipLocation'];
   String? location;
-  if (ip is Map) location = ip['location'] as String?;
+  if (ip is Map) location = jsonNullableString(ip['location']);
   return CommentItem(
     id: id ?? '',
     nickName: user,
     avatar: avatar,
-    comment: (m['content'] as String?) ?? '',
-    like: (m['likedCount'] as num?)?.toInt() ?? 0,
-    createAt: (m['time'] as num?)?.toInt(),
+    comment: (jsonString(m['content'])),
+    like: (jsonInt(m['likedCount'])),
+    createAt: (jsonNullableInt(m['time'])),
     location: location,
-    replies: [
-      for (final r in (m['beReplied'] as List?) ?? const []) _mapWyReply(r),
-    ],
+    replies: [for (final r in (jsonList(m['beReplied']))) _mapWyReply(r)],
   );
 }
 
 CommentItem _mapWyReply(Object? raw) {
   final m = raw is Map
-      ? raw.cast<String, dynamic>()
+      ? (jsonMap(raw) ?? const <String, dynamic>{})
       : const <String, dynamic>{};
   final u = m['user'];
   final user = u is Map
-      ? (u.cast<String, dynamic>()['nickname'] as String?) ?? ''
+      ? (jsonString((jsonMap(u) ?? const <String, dynamic>{})['nickname']))
       : '';
   final ip = m['ipLocation'];
   String? location;
-  if (ip is Map) location = ip['location'] as String?;
+  if (ip is Map) location = jsonNullableString(ip['location']);
   return CommentItem(
-    id: (m['beRepliedCommentId'] as num?)?.toString() ?? '',
+    id: (jsonString(m['beRepliedCommentId'])),
     nickName: user,
-    comment: (m['content'] as String?) ?? '',
-    createAt: (m['time'] as num?)?.toInt(),
+    comment: (jsonString(m['content'])),
+    createAt: (jsonNullableInt(m['time'])),
     location: location,
   );
 }
@@ -158,7 +160,7 @@ Future<CommentPage?> _fetchWy(Map<String, dynamic> musicInfo, int page) async {
         '?rid=R_SO_4_$id&limit=$_pageSize&offset=$offset',
     headers: {'Referer': 'https://music.163.com/', 'User-Agent': _uaChrome},
   );
-  final m = data is Map ? data.cast<String, dynamic>() : null;
+  final m = data is Map ? (jsonMap(data) ?? const <String, dynamic>{}) : null;
   if (m == null || m['code'] != 200) return empty;
 
   final list = <CommentItem>[];
@@ -170,7 +172,7 @@ Future<CommentPage?> _fetchWy(Map<String, dynamic> musicInfo, int page) async {
   }
   if (m['comments'] is List) {
     final seen = <String>{};
-    for (final c in (m['comments'] as List)) {
+    for (final c in (jsonList(m['comments']))) {
       final item = _mapWy(c);
       if (item.id.isNotEmpty && seen.contains(item.id)) continue;
       if (item.id.isNotEmpty) seen.add(item.id);
@@ -184,7 +186,7 @@ Future<CommentPage?> _fetchWy(Map<String, dynamic> musicInfo, int page) async {
 
 CommentItem _mapTx(Object? raw) {
   final m = raw is Map
-      ? raw.cast<String, dynamic>()
+      ? (jsonMap(raw) ?? const <String, dynamic>{})
       : const <String, dynamic>{};
   String? id;
   final cid = m['CmId'];
@@ -194,30 +196,28 @@ CommentItem _mapTx(Object? raw) {
   if (pt is int) createAt = int.parse('${pt}000');
   return CommentItem(
     id: id ?? '',
-    nickName: (m['Nick'] as String?) ?? '',
-    avatar: m['Avatar'] as String?,
-    comment: (m['Content'] as String?) ?? '',
-    like: (m['PraiseNum'] as num?)?.toInt() ?? 0,
+    nickName: (jsonString(m['Nick'])),
+    avatar: jsonNullableString(m['Avatar']),
+    comment: (jsonString(m['Content'])),
+    like: (jsonInt(m['PraiseNum'])),
     createAt: createAt,
-    replies: [
-      for (final r in (m['SubComments'] as List?) ?? const []) _mapTxReply(r),
-    ],
+    replies: [for (final r in (jsonList(m['SubComments']))) _mapTxReply(r)],
   );
 }
 
 CommentItem _mapTxReply(Object? raw) {
   final m = raw is Map
-      ? raw.cast<String, dynamic>()
+      ? (jsonMap(raw) ?? const <String, dynamic>{})
       : const <String, dynamic>{};
   int? createAt;
   final pt = m['PubTime'];
   if (pt is int) createAt = int.parse('${pt}000');
   return CommentItem(
     id: (m['CmId'])?.toString() ?? '',
-    nickName: (m['Nick'] as String?) ?? '',
-    avatar: m['Avatar'] as String?,
-    comment: (m['Content'] as String?) ?? '',
-    like: (m['PraiseNum'] as num?)?.toInt() ?? 0,
+    nickName: (jsonString(m['Nick'])),
+    avatar: jsonNullableString(m['Avatar']),
+    comment: (jsonString(m['Content'])),
+    like: (jsonInt(m['PraiseNum'])),
     createAt: createAt,
   );
 }
@@ -253,7 +253,9 @@ Future<String?> _resolveTxSongId(Map<String, dynamic> musicInfo) async {
     body: body,
   );
   final req = data is Map ? data['req'] : null;
-  final reqMap = req is Map ? req.cast<String, dynamic>() : null;
+  final reqMap = req is Map
+      ? (jsonMap(req) ?? const <String, dynamic>{})
+      : null;
   final dd = reqMap?['data'];
   final tracks = dd is Map ? dd['tracks'] : null;
   final first = tracks is List && tracks.isNotEmpty ? tracks.first : null;
@@ -305,7 +307,7 @@ Future<CommentPage?> _fetchTx(Map<String, dynamic> musicInfo, int page) async {
     body: body,
   );
   final req0 = data is Map ? data['req'] : null;
-  final req = req0 is Map ? req0.cast<String, dynamic>() : null;
+  final req = req0 is Map ? (jsonMap(req0) ?? const <String, dynamic>{}) : null;
   if (req == null || req['code'] != 0) return empty;
   final commentsList = req['data'];
   final comments = commentsList is Map ? commentsList['Comments'] : null;
@@ -359,9 +361,13 @@ Future<String?> _resolveKgMixsongId(String hash) async {
     },
     body: body,
   );
-  final list = (data is Map ? data['data'] : null) as List?;
+  final list = data is Map && data['data'] is List
+      ? jsonList(data['data'])
+      : null;
   final audio = list == null || list.isEmpty ? null : list.first;
-  final cls = audio is Map ? (audio['classification'] as List?) : null;
+  final cls = audio is Map && audio['classification'] is List
+      ? jsonList(audio['classification'])
+      : null;
   final resId = cls == null || cls.isEmpty ? null : cls.first;
   if (resId == null) return null;
   return resId is Map ? resId['res_id']?.toString() : resId.toString();
@@ -404,15 +410,15 @@ Future<CommentPage?> _fetchKg(Map<String, dynamic> musicInfo, int page) async {
           'Edg/107.0.1418.24',
     },
   );
-  final m = data is Map ? data.cast<String, dynamic>() : null;
+  final m = data is Map ? (jsonMap(data) ?? const <String, dynamic>{}) : null;
   if (m == null || (m['list'] is! List)) return empty;
   final items = <CommentItem>[];
-  for (final item in (m['list'] as List)) {
+  for (final item in (jsonList(m['list']))) {
     final raw = item is Map
-        ? item.cast<String, dynamic>()
+        ? (jsonMap(item) ?? const <String, dynamic>{})
         : const <String, dynamic>{};
     final like = raw['like'] is Map
-        ? ((raw['like'] as Map)['likenum'] as num?)?.toInt()
+        ? jsonNullableInt(jsonMap(raw['like'])?['likenum'])
         : null;
     int? createAt;
     final addtime = raw['addtime'];
@@ -420,12 +426,12 @@ Future<CommentPage?> _fetchKg(Map<String, dynamic> musicInfo, int page) async {
     items.add(
       CommentItem(
         id: raw['id']?.toString() ?? '',
-        nickName: (raw['user_name'] as String?) ?? '',
-        avatar: raw['user_pic'] as String?,
-        comment: (raw['content'] as String?) ?? '',
+        nickName: (jsonString(raw['user_name'])),
+        avatar: jsonNullableString(raw['user_pic']),
+        comment: (jsonString(raw['content'])),
         like: like ?? 0,
         createAt: createAt,
-        location: raw['location'] as String?,
+        location: jsonNullableString(raw['location']),
       ),
     );
   }
@@ -436,21 +442,19 @@ Future<CommentPage?> _fetchKg(Map<String, dynamic> musicInfo, int page) async {
 
 CommentItem _mapKw(Object? raw) {
   final m = raw is Map
-      ? raw.cast<String, dynamic>()
+      ? (jsonMap(raw) ?? const <String, dynamic>{})
       : const <String, dynamic>{};
   int? createAt;
   final t = m['time'];
   if (t is num) createAt = t.toInt() * 1000;
   return CommentItem(
     id: m['id']?.toString() ?? '',
-    nickName: (m['u_name'] as String?) ?? '',
-    avatar: m['u_pic'] as String?,
-    comment: (m['msg'] as String?) ?? '',
-    like: (m['like_num'] as num?)?.toInt(),
+    nickName: (jsonString(m['u_name'])),
+    avatar: jsonNullableString(m['u_pic']),
+    comment: (jsonString(m['msg'])),
+    like: (jsonNullableInt(m['like_num'])),
     createAt: createAt,
-    replies: [
-      for (final c in (m['child_comments'] as List?) ?? const []) _mapKw(c),
-    ],
+    replies: [for (final c in (jsonList(m['child_comments']))) _mapKw(c)],
   );
 }
 
@@ -466,11 +470,11 @@ Future<CommentPage?> _fetchKw(Map<String, dynamic> musicInfo, int page) async {
         '&start=$start&msgflag=1&count=$_pageSize&newver=3&uid=0',
     headers: {'User-Agent': 'Dalvik/2.1.0 (Linux; U; Android 9;)'},
   );
-  final m = data is Map ? data.cast<String, dynamic>() : null;
+  final m = data is Map ? (jsonMap(data) ?? const <String, dynamic>{}) : null;
   if (m == null || m['code'] != '200') return empty;
   final total =
       num.tryParse((m['comments_counts'] ?? '').toString())?.toInt() ?? 0;
-  final comments = (m['comments'] as List?) ?? const [];
+  final comments = (jsonList(m['comments']));
   return CommentPage(
     items: comments.map(_mapKw).toList(),
     isEnd: page * _pageSize >= total || comments.isEmpty,
@@ -481,12 +485,12 @@ Future<CommentPage?> _fetchKw(Map<String, dynamic> musicInfo, int page) async {
 
 CommentItem _mapMg(Object? raw) {
   final m = raw is Map
-      ? raw.cast<String, dynamic>()
+      ? (jsonMap(raw) ?? const <String, dynamic>{})
       : const <String, dynamic>{};
   String? avatar;
   final au = m['author'];
   if (au is Map) {
-    final av = au.cast<String, dynamic>()['avatar'];
+    final av = (jsonMap(au) ?? const <String, dynamic>{})['avatar'];
     if (av is String && av.startsWith('//')) avatar = 'http:$av';
   }
   int? createAt;
@@ -497,15 +501,13 @@ CommentItem _mapMg(Object? raw) {
   return CommentItem(
     id: m['commentId']?.toString() ?? '',
     nickName: au is Map
-        ? (au.cast<String, dynamic>()['name'] as String?) ?? ''
+        ? (jsonString((jsonMap(au) ?? const <String, dynamic>{})['name']))
         : '',
     avatar: avatar,
-    comment: (m['body'] as String?) ?? '',
-    like: (m['praiseCount'] as num?)?.toInt(),
+    comment: (jsonString(m['body'])),
+    like: (jsonNullableInt(m['praiseCount'])),
     createAt: createAt,
-    replies: [
-      for (final r in (m['replyCommentList'] as List?) ?? const []) _mapMg(r),
-    ],
+    replies: [for (final r in (jsonList(m['replyCommentList']))) _mapMg(r)],
   );
 }
 
@@ -519,13 +521,13 @@ Future<CommentPage?> _fetchMg(Map<String, dynamic> musicInfo, int page) async {
         '?targetId=${Uri.encodeComponent(id)}&pageSize=$_pageSize&pageNo=$page',
     headers: {'User-Agent': _uaChrome, 'Referer': 'https://music.migu.cn'},
   );
-  final m = data is Map ? data.cast<String, dynamic>() : null;
+  final m = data is Map ? (jsonMap(data) ?? const <String, dynamic>{}) : null;
   if (m == null || m['returnCode'] != '000000') return empty;
   final inner = m['data'] is Map
-      ? (m['data'] as Map).cast<String, dynamic>()
+      ? (jsonMap(m['data']) ?? const <String, dynamic>{})
       : const <String, dynamic>{};
-  final items = (inner['items'] as List?) ?? const [];
-  final total = (inner['itemTotal'] as num?)?.toInt() ?? 0;
+  final items = (jsonList(inner['items']));
+  final total = (jsonInt(inner['itemTotal']));
   return CommentPage(
     items: items.map(_mapMg).toList(),
     isEnd: page * _pageSize >= total || items.isEmpty,
@@ -582,16 +584,16 @@ Future<CommentPage?> _fetchQishui(
       'x-luna-is-local-user': '0',
     },
   );
-  final m = data is Map ? data.cast<String, dynamic>() : null;
-  if (m == null || (m['status_code'] as num?)?.toInt() != 0) return empty;
-  final comments = (m['comments'] as List?) ?? const [];
+  final m = data is Map ? (jsonMap(data) ?? const <String, dynamic>{}) : null;
+  if (m == null || (jsonNullableInt(m['status_code'])) != 0) return empty;
+  final comments = (jsonList(m['comments']));
   final items = <CommentItem>[];
   for (final raw in comments) {
     final c = raw is Map
-        ? raw.cast<String, dynamic>()
+        ? (jsonMap(raw) ?? const <String, dynamic>{})
         : const <String, dynamic>{};
     final user = c['user'] is Map
-        ? (c['user'] as Map).cast<String, dynamic>()
+        ? (jsonMap(c['user']) ?? const <String, dynamic>{})
         : null;
     final av = user?['medium_avatar_url'];
     final rawTime = c['time_created'];
@@ -600,10 +602,10 @@ Future<CommentPage?> _fetchQishui(
     items.add(
       CommentItem(
         id: c['id']?.toString() ?? '',
-        nickName: (user?['nickname'] as String?) ?? '',
+        nickName: (jsonString(user?['nickname'])),
         avatar: av is String ? av : null,
-        comment: (c['content'] as String?) ?? '',
-        like: (c['count_digged'] as num?)?.toInt(),
+        comment: (jsonString(c['content'])),
+        like: (jsonNullableInt(c['count_digged'])),
         createAt: createAt > 0 ? createAt : null,
       ),
     );
@@ -630,7 +632,7 @@ String? _id(Map<String, dynamic> musicInfo, List<String> keys) {
   }
   final raw = musicInfo['rawData'];
   if (raw is Map) {
-    final rm = raw.cast<String, dynamic>();
+    final rm = (jsonMap(raw) ?? const <String, dynamic>{});
     for (final k in keys) {
       final v = pick(rm, k);
       if (v != null) return v;

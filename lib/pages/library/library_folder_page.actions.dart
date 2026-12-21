@@ -19,7 +19,7 @@ extension _LibraryFolderPageActions on _LibraryFolderPageState {
       final docs = await getApplicationDocumentsDirectory();
       for (final sub in const ['Downloads', 'Music']) {
         final dir = Directory(p.join(docs.path, sub));
-        if (!dir.existsSync()) dir.createSync(recursive: true);
+        await dir.create(recursive: true);
         await ref.read(scanFoldersProvider.notifier).addFolder(dir.path);
       }
     } catch (e) {

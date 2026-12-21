@@ -64,10 +64,27 @@ class _CustomWallpaperEditorState extends ConsumerState<CustomWallpaperEditor> {
   @override
   void initState() {
     super.initState();
+    _draft =
+        ref.read(settingsProvider).valueOrNull?.customBackground ??
+        CustomBackground.none;
     final ip = widget.initialImagePath;
-    if (ip != null && ip.isNotEmpty && File(ip).existsSync()) {
-      final vp = widget.initialVideoPath;
-      final hasMotion = vp != null && vp.isNotEmpty && File(vp).existsSync();
+    if (ip != null && ip.isNotEmpty) {
+      unawaited(_initInitialDraft(ip));
+    } else {
+      unawaited(_checkDraftImageExists());
+    }
+  }
+
+  Future<void> _initInitialDraft(String ip) async {
+    final ipExists = await File(ip).exists();
+    final vp = widget.initialVideoPath;
+    final hasMotion = vp != null && vp.isNotEmpty && await File(vp).exists();
+    if (!mounted) return;
+    if (!ipExists) {
+      unawaited(_checkDraftImageExists());
+      return;
+    }
+    setState(() {
       _draft = CustomBackground(
         imagePath: ip,
         motionVideoPath: hasMotion ? vp : '',
@@ -79,15 +96,8 @@ class _CustomWallpaperEditorState extends ConsumerState<CustomWallpaperEditor> {
         maskAlpha: 18,
       );
       _draftImageExists = true;
-      // 传入的可能是任意外部路径（深链/分享/其他页面临时文件）：先入库
-      // 再落盘设置，避免原文件被清掉后壁纸失效
-      unawaited(_adoptInitialAssets());
-    } else {
-      _draft =
-          ref.read(settingsProvider).valueOrNull?.customBackground ??
-          CustomBackground.none;
-      unawaited(_checkDraftImageExists());
-    }
+    });
+    unawaited(_adoptInitialAssets());
   }
 
   @override

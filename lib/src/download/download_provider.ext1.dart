@@ -27,7 +27,7 @@ extension DownloadManagerPart1 on DownloadManager {
     if (Platform.isIOS || PlatformCaps.isOhos) {
       final docs = await getApplicationDocumentsDirectory();
       final dir = Directory(p.join(docs.path, 'Downloads'));
-      if (!dir.existsSync()) dir.createSync(recursive: true);
+      await dir.create(recursive: true);
       return dir.path;
     }
     final settings = _ref.read(settingsProvider).valueOrNull;
@@ -41,7 +41,7 @@ extension DownloadManagerPart1 on DownloadManager {
     }
     final docs = await getApplicationDocumentsDirectory();
     final dir = Directory(p.join(docs.path, 'Downloads'));
-    if (!dir.existsSync()) dir.createSync(recursive: true);
+    await dir.create(recursive: true);
     return dir.path;
   }
 
@@ -82,9 +82,7 @@ extension DownloadManagerPart1 on DownloadManager {
         return destPath;
       } catch (e) {
         lastError = e;
-        _ref
-            .read(applicationLogsProvider.notifier)
-            .warn('下载', 'MV 直链下载失败，尝试备用链：$e');
+        AppLog.warn('下载', 'MV 直链下载失败，尝试备用链：$e');
       }
     }
     throw lastError ?? StateError(tr('MV 下载失败'));
@@ -268,14 +266,10 @@ extension DownloadManagerPart1 on DownloadManager {
         headersJson: headersJson,
       );
       if (fallback == null) {
-        _ref
-            .read(applicationLogsProvider.notifier)
-            .error('下载', 'MediaStore 回退也失败：目录 $dir 不可用');
+        AppLog.error('下载', 'MediaStore 回退也失败：目录 $dir 不可用');
         throw StateError(tr('下载目录不可用，请重新选择'));
       }
-      _ref
-          .read(applicationLogsProvider.notifier)
-          .warn('下载', '已回退写入：$fallback（目标目录 ${p.basename(dir)}）');
+      AppLog.warn('下载', '已回退写入：$fallback（目标目录 ${p.basename(dir)}）');
       _updateTask(task.songPath, progressPercent: 95);
       return (fallback, 'source');
     }
@@ -296,9 +290,7 @@ extension DownloadManagerPart1 on DownloadManager {
           msg.contains('写入文件失败') ||
           msg.contains('创建下载目录失败');
       if (!directWriteFailure) rethrow;
-      _ref
-          .read(applicationLogsProvider.notifier)
-          .warn('下载', '直写 $destPath 失败，回退 MediaStore 兼容模式：$msg');
+      AppLog.warn('下载', '直写 $destPath 失败，回退 MediaStore 兼容模式：$msg');
       final fallback = await _mediaStoreFallback(
         url: link.url,
         dir: dir,
@@ -309,14 +301,10 @@ extension DownloadManagerPart1 on DownloadManager {
         headersJson: headersJson,
       );
       if (fallback == null) {
-        _ref
-            .read(applicationLogsProvider.notifier)
-            .error('下载', 'MediaStore 回退也失败：$msg');
+        AppLog.error('下载', 'MediaStore 回退也失败：$msg');
         rethrow;
       }
-      _ref
-          .read(applicationLogsProvider.notifier)
-          .warn('下载', '已回退写入：$fallback（目标目录 ${p.basename(dir)}）');
+      AppLog.warn('下载', '已回退写入：$fallback（目标目录 ${p.basename(dir)}）');
       finalPath = fallback;
     }
 

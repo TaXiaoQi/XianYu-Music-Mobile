@@ -9,14 +9,14 @@ Future<String?> _importOpenedFileToLibrary(
   try {
     final docs = await getApplicationDocumentsDirectory();
     final destDir = Directory(p.join(docs.path, 'Music'));
-    if (!destDir.existsSync()) destDir.createSync(recursive: true);
+    await destDir.create(recursive: true);
     final base = p.basename(filePath);
     final dot = base.lastIndexOf('.');
     final stem = dot > 0 ? base.substring(0, dot) : base;
     final ext = dot > 0 ? base.substring(dot) : '';
     var dest = p.join(destDir.path, base);
     var i = 1;
-    while (File(dest).existsSync()) {
+    while (await File(dest).exists()) {
       dest = p.join(destDir.path, '$stem (${i++})$ext');
     }
     await File(filePath).copy(dest);

@@ -1,0 +1,175 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
+import 'package:xianyu_music_mobile/src/core/application_logger.dart';
+
+class _TempPathProvider extends PathProviderPlatform {
+  _TempPathProvider(this.root);
+
+  final String root;
+
+  @override
+  Future<String?> getApplicationDocumentsPath() async => root;
+
+  @override
+  Future<String?> getApplicationSupportPath() async => root;
+
+  @override
+  Future<String?> getTemporaryPath() async => root;
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  group('ApplicationLogManager / AppLog', () {
+    late Directory tmp;
+    late PathProviderPlatform saved;
+    late ProviderContainer container;
+
+    setUp(() async {
+      tmp = await Directory.systemTemp.createTemp('xianyu_log_test_');
+      saved = PathProviderPlatform.instance;
+      PathProviderPlatform.instance = _TempPathProvider(tmp.path);
+      container = ProviderContainer();
+      AppLog.unbind();
+      AppLog.bind(container.read(applicationLogsProvider.notifier));
+    });
+
+    tearDown(() async {
+      AppLog.unbind();
+      await container
+          .read(applicationLogsProvider.notifier)
+          .flushPersistForTest();
+      container.dispose();
+      PathProviderPlatform.instance = saved;
+      try {
+        if (await tmp.exists()) await tmp.delete(recursive: true);
+      } catch (_) {}
+    });
+
+    test('provider 拥有唯一日志状态，AppLog 门面只负责转发', () async {
+      final manager = container.read(applicationLogsProvider.notifier);
+      expect(AppLog.isBound, isTrue);
+      expect(
+        identical(manager, container.read(applicationLogsProvider.notifier)),
+        isTrue,
+      );
+
+      AppLog.debug('t', 'debug-msg');
+      AppLog.info('t', 'info-msg');
+      AppLog.warn('t', 'warn-msg');
+      AppLog.error('t', 'error-msg');
+      final logs = container.read(applicationLogsProvider);
+      expect(logs.map((e) => e.message).toList(), [
+        'debug-msg',
+        'info-msg',
+        'warn-msg',
+        'error-msg',
+      ]);
+      expect(logs.map((e) => e.level).toList(), [
+        LogLevel.debug,
+        LogLevel.info,
+        LogLevel.warn,
+        LogLevel.error,
+      ]);
+
+      final allText = manager.formatExport(onlyErrors: false);
+      expect(allText, contains('debug-msg'));
+      expect(allText, contains('error-msg'));
+      final errorText = manager.formatExport(onlyErrors: true);
+      expect(errorText, contains('error-msg'));
+      expect(errorText, isNot(contains('info-msg')));
+
+      AppLog.unbind();
+      expect(AppLog.isBound, isFalse);
+      AppLog.warn('t', 'ignored-after-unbind');
+      expect(container.read(applicationLogsProvider).length, 4);
+
+      AppLog.bind(manager);
+      manager.clear();
+      expect(container.read(applicationLogsProvider), isEmpty);
+      await manager.flushPersistForTest();
+    });
+
+    test('fatal 日志 5 秒窗口内同源去重', () {
+      AppLog.fatal('crash', 'same-failure');
+      AppLog.fatal('crash', 'same-failure');
+      AppLog.fatal('crash', 'other-failure');
+      final logs = container.read(applicationLogsProvider);
+      expect(logs.length, 2);
+      expect(logs[0].message, 'same-failure');
+      expect(logs[1].message, 'other-failure');
+    });
+
+    test('bootstrap 从落盘文件恢复日志，畸形条目被过滤', () async {
+      final file = File('${tmp.path}/xianyu_application_logs.json');
+      final now = DateTime.now().millisecondsSinceEpoch;
+      await file.writeAsString(
+        jsonEncode([
+          {
+            'id': '1',
+            'timestamp': now,
+            'level': 'error',
+            'category': 'restore',
+            'message': 'persisted',
+          },
+          {'id': '2', 'timestamp': 'bad', 'level': 'error'},
+          'not-a-map',
+        ]),
+      );
+      final manager = container.read(applicationLogsProvider.notifier);
+      manager.bootstrap();
+      for (var i = 0; i < 50; i++) {
+        if (container.read(applicationLogsProvider).isNotEmpty) break;
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      final logs = container.read(applicationLogsProvider);
+      expect(logs.length, 1);
+      expect(logs.single.message, 'persisted');
+      expect(logs.single.level, LogLevel.error);
+      await manager.flushPersistForTest();
+    });
+
+    test('AppLogEntry JSON 往返与非法字段过滤', () {
+      const entry = AppLogEntry(
+        id: 'id-1',
+        timestamp: 123,
+        level: LogLevel.fatal,
+        category: 'cat',
+        message: 'msg',
+      );
+      final back = AppLogEntry.fromJson(entry.toJson());
+      expect(back, isNotNull);
+      expect(back!.id, 'id-1');
+      expect(back.timestamp, 123);
+      expect(back.level, LogLevel.fatal);
+      expect(back.category, 'cat');
+      expect(back.message, 'msg');
+
+      expect(AppLogEntry.fromJson(const {}), isNull);
+      expect(
+        AppLogEntry.fromJson(const {
+          'id': 1,
+          'timestamp': 2,
+          'level': 'debug',
+          'category': 'c',
+          'message': 'm',
+        }),
+        isNull,
+      );
+      expect(
+        AppLogEntry.fromJson(const {
+          'id': '1',
+          'timestamp': 2,
+          'level': 'nope',
+          'category': 'c',
+          'message': 'm',
+        }),
+        isNull,
+      );
+    });
+  });
+}

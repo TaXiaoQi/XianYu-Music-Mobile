@@ -1,3 +1,4 @@
+import '../core/json_safe.dart';
 import 'dart:convert';
 import 'dart:io' show HttpStatus;
 import 'dart:math' as math;
@@ -47,14 +48,14 @@ class LyricsRepository {
 }
 
 String pickPluginMainText(Map<String, dynamic> res) {
-  return (res['lxlyric'] ??
-              res['yrc'] ??
-              res['qrc'] ??
-              res['eslrc'] ??
-              res['lyric'] ??
-              res['rawLrc'])
-          as String? ??
-      '';
+  return jsonString(
+    res['lxlyric'] ??
+        res['yrc'] ??
+        res['qrc'] ??
+        res['eslrc'] ??
+        res['lyric'] ??
+        res['rawLrc'],
+  );
 }
 
 bool pluginLyricLooksEncrypted(String text) {
@@ -251,24 +252,24 @@ String alignTranslationToMainLyric(String mainContent, String translation) {
 }
 
 List<LyricLine> _parseLyricsJson(String jsonStr) {
-  final map = jsonDecode(jsonStr) as Map<String, dynamic>;
-  final rawLines =
-      (map['displayLines'] as List?) ??
-      (map['display_lines'] as List?) ??
-      (map['lines'] as List?) ??
-      [];
+  final map = jsonMap(jsonDecode(jsonStr)) ?? const <String, dynamic>{};
+  final rawLines = map['displayLines'] is List
+      ? jsonList(map['displayLines'])
+      : map['display_lines'] is List
+      ? jsonList(map['display_lines'])
+      : jsonList(map['lines']);
   final lines = <LyricLine>[];
   for (final item in rawLines) {
     if (item is! Map<String, dynamic>) continue;
     double timeSec = 0.0;
     if (item['time'] is num) {
-      timeSec = (item['time'] as num).toDouble();
+      timeSec = (jsonDouble(item['time']));
     } else if (item['timeMs'] is num) {
-      timeSec = (item['timeMs'] as num).toDouble() / 1000.0;
+      timeSec = (jsonDouble(item['timeMs'])) / 1000.0;
     } else if (item['startTime'] is num) {
-      timeSec = (item['startTime'] as num).toDouble();
+      timeSec = (jsonDouble(item['startTime']));
     } else if (item['startTimeMs'] is num) {
-      timeSec = (item['startTimeMs'] as num).toDouble() / 1000.0;
+      timeSec = (jsonDouble(item['startTimeMs'])) / 1000.0;
     }
 
     double endTimeSec = 0.0;
@@ -276,21 +277,23 @@ List<LyricLine> _parseLyricsJson(String jsonStr) {
     if (rawEndTime is num) {
       endTimeSec = rawEndTime.toDouble();
     } else if (item['endTimeMs'] is num) {
-      endTimeSec = (item['endTimeMs'] as num).toDouble() / 1000.0;
+      endTimeSec = (jsonDouble(item['endTimeMs'])) / 1000.0;
     }
 
-    final text = _cleanLyricText((item['text'] as String?) ?? '');
-    final rawTrans = item['translation'] as String?;
+    final text = _cleanLyricText((jsonString(item['text'])));
+    final rawTrans = jsonNullableString(item['translation']);
     final translation = rawTrans != null && rawTrans.trim().isNotEmpty
         ? _cleanLyricText(rawTrans)
         : null;
-    final rawRomaji = (item['romaji'] as String?)?.trim();
+    final rawRomaji = (jsonNullableString(item['romaji']))?.trim();
     final romaji = (rawRomaji != null && rawRomaji.isNotEmpty)
         ? rawRomaji
         : null;
 
     final secondary = <String>[];
-    final rawSecondary = item['secondary'] as List?;
+    final rawSecondary = item['secondary'] is List
+        ? jsonList(item['secondary'])
+        : null;
     if (rawSecondary != null) {
       for (final s in rawSecondary) {
         if (s is String && s.trim().isNotEmpty) {
@@ -300,14 +303,14 @@ List<LyricLine> _parseLyricsJson(String jsonStr) {
     }
 
     final words = <LyricWord>[];
-    final rawWords = item['words'] as List?;
+    final rawWords = item['words'] is List ? jsonList(item['words']) : null;
     if (rawWords != null && rawWords.isNotEmpty) {
       for (final w in rawWords) {
         if (w is Map<String, dynamic>) {
-          final wText = _cleanLyricWordText((w['text'] as String?) ?? '');
-          final wStart = (w['start'] as num?)?.toDouble() ?? 0.0;
-          final wEnd = (w['end'] as num?)?.toDouble() ?? 0.0;
-          final wRomaji = (w['romaji'] as String?)?.trim();
+          final wText = _cleanLyricWordText((jsonString(w['text'])));
+          final wStart = (jsonDouble(w['start']));
+          final wEnd = (jsonDouble(w['end']));
+          final wRomaji = (jsonNullableString(w['romaji']))?.trim();
           if (wText.isNotEmpty) {
             words.add(
               LyricWord(
@@ -334,8 +337,9 @@ List<LyricLine> _parseLyricsJson(String jsonStr) {
           romaji: romaji,
           words: words,
           secondary: secondary,
-          speaker: (item['speaker'] as String?)?.trim().isNotEmpty == true
-              ? (item['speaker'] as String).trim()
+          speaker:
+              (jsonNullableString(item['speaker']))?.trim().isNotEmpty == true
+              ? (jsonString(item['speaker'])).trim()
               : null,
           isBg: item['isBg'] == true,
           isDuet: item['isDuet'] == true,
@@ -381,24 +385,24 @@ List<LyricLine> _normalizeBoundaries(List<LyricLine> lines) {
     );
     if (out is List) {
       return [
-        for (final m in out)
+        for (final m in jsonMapList(out))
           LyricLine(
-            timeMs: ((m['time_ms'] as num?) ?? 0).toInt(),
-            endTimeMs: ((m['end_ms'] as num?) ?? 0).toInt(),
-            text: (m['text'] as String?) ?? '',
-            translation: m['translation'] as String?,
-            romaji: m['romaji'] as String?,
+            timeMs: jsonInt(m['time_ms']),
+            endTimeMs: jsonInt(m['end_ms']),
+            text: jsonString(m['text']),
+            translation: jsonNullableString(m['translation']),
+            romaji: jsonNullableString(m['romaji']),
             words: [
-              for (final w in (m['words'] as List? ?? const []))
+              for (final w in jsonMapList(m['words']))
                 LyricWord(
-                  text: (w['text'] as String?) ?? '',
-                  start: ((w['start'] as num?) ?? 0).toDouble(),
-                  end: ((w['end'] as num?) ?? 0).toDouble(),
-                  romaji: w['romaji'] as String?,
+                  text: jsonString(w['text']),
+                  start: jsonDouble(w['start']),
+                  end: jsonDouble(w['end']),
+                  romaji: jsonNullableString(w['romaji']),
                 ),
             ],
-            secondary: (m['secondary'] as List?)?.cast<String>() ?? const [],
-            speaker: m['speaker'] as String?,
+            secondary: jsonList(m['secondary']).whereType<String>().toList(),
+            speaker: jsonNullableString(m['speaker']),
             isBg: m['isBg'] == true,
             isDuet: m['isDuet'] == true,
             isDuetPartner: m['isDuetPartner'] == true,

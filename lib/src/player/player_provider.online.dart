@@ -450,21 +450,33 @@ extension PlayerNotifierOnline on PlayerNotifier {
     final cached = _decryptPathCache[url];
     if (cached != null) {
       final f = File(cached);
-      if (f.existsSync() && f.lengthSync() > 0) return cached;
+      if (await f.exists() && await f.length() > 0) return cached;
     }
     final dir = Directory(
       p.join((await getTemporaryDirectory()).path, 'xianyu_decrypt'),
     );
-    if (!dir.existsSync()) await dir.create(recursive: true);
-    final list = dir.listSync(followLinks: false).whereType<File>().toList()
-      ..sort((a, b) => a.statSync().modified.compareTo(b.statSync().modified));
+    await dir.create(recursive: true);
+    final list = await dir
+        .list(followLinks: false)
+        .where((e) => e is File)
+        .cast<File>()
+        .toList();
+    final stats = <({File file, DateTime modified})>[];
+    for (final f in list) {
+      try {
+        stats.add((file: f, modified: (await f.stat()).modified));
+      } catch (_) {
+        stats.add((file: f, modified: DateTime.fromMillisecondsSinceEpoch(0)));
+      }
+    }
+    stats.sort((a, b) => a.modified.compareTo(b.modified));
     for (
       var i = 0;
-      i < list.length - PlayerNotifier._decryptCacheMax + 1;
+      i < stats.length - PlayerNotifier._decryptCacheMax + 1;
       i++
     ) {
       try {
-        list[i].deleteSync();
+        await stats[i].file.delete();
       } catch (e) {
         AppLog.debug('player', '解密缓存清理失败: $e');
       }
@@ -473,14 +485,14 @@ extension PlayerNotifierOnline on PlayerNotifier {
       dir.path,
       'dec_${sha256.convert(utf8.encode(url)).toString().substring(0, 24)}.tmp',
     );
-    if (File(dest).existsSync()) {
+    if (await File(dest).exists()) {
       try {
         final f = File(dest);
-        if (f.lengthSync() > 0) {
+        if (await f.length() > 0) {
           _decryptPathCache[url] = dest;
           return dest;
         }
-        f.deleteSync();
+        await f.delete();
       } catch (e) {
         AppLog.debug('player', '解密缓存校验失败: $e');
       }

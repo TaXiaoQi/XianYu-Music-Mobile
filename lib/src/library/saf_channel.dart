@@ -182,12 +182,12 @@ class SafChannel {
   static final Map<String, String> _playbackCopies = {};
   static const _maxPlaybackCopies = 3;
 
-  static void clearScannedCopiesRoot(String tempRoot) {
+  static Future<void> clearScannedCopiesRoot(String tempRoot) async {
     final dir = Directory(tempRoot);
-    if (!dir.existsSync()) return;
+    if (!await dir.exists()) return;
     try {
-      for (final e in dir.listSync()) {
-        if (e is File) e.deleteSync();
+      await for (final e in dir.list()) {
+        if (e is File) await e.delete();
       }
     } catch (e) {
       AppLog.debug('library', '清理扫描临时文件失败: $e');
@@ -201,7 +201,7 @@ class SafChannel {
     if (!isSafPath(songPath)) return songPath;
 
     final cached = _playbackCopies.remove(songPath);
-    if (cached != null && File(cached).existsSync()) {
+    if (cached != null && await File(cached).exists()) {
       _playbackCopies[songPath] = cached;
       return cached;
     }
@@ -213,11 +213,11 @@ class SafChannel {
     final docId = songPath.substring(idx + marker.length);
 
     final dir = Directory(tempRoot);
-    if (!dir.existsSync()) dir.createSync(recursive: true);
+    await dir.create(recursive: true);
     if (_playbackCopies.isEmpty) {
       try {
-        for (final e in dir.listSync()) {
-          if (e is File) e.deleteSync();
+        await for (final e in dir.list()) {
+          if (e is File) await e.delete();
         }
       } catch (e) {
         AppLog.debug('library', '清理播放缓存失败: $e');
@@ -233,7 +233,7 @@ class SafChannel {
       if (oldest != null && oldest != copied) {
         try {
           final f = File(oldest);
-          if (f.existsSync()) f.deleteSync();
+          if (await f.exists()) await f.delete();
         } catch (e) {
           AppLog.debug('library', '删除旧播放副本失败: $e');
         }

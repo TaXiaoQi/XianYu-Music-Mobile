@@ -1,3 +1,4 @@
+import '../core/json_safe.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -37,15 +38,15 @@ class RemoteSourceInfo {
   });
 
   factory RemoteSourceInfo.fromJson(Map<String, dynamic> j) => RemoteSourceInfo(
-    id: j['id'] as String? ?? '',
-    name: j['name'] as String? ?? '',
-    provider: j['provider'] as String? ?? 'webdav',
-    baseUrl: j['baseUrl'] as String? ?? '',
-    username: j['username'] as String?,
-    rootPath: j['rootPath'] as String? ?? '/',
-    enabled: j['enabled'] as bool? ?? true,
-    lastSyncAt: (j['lastSyncAt'] as num?)?.toInt(),
-    lastSyncError: j['lastSyncError'] as String?,
+    id: jsonString(j['id']),
+    name: jsonString(j['name']),
+    provider: jsonString(j['provider'], 'webdav'),
+    baseUrl: jsonString(j['baseUrl']),
+    username: jsonNullableString(j['username']),
+    rootPath: jsonString(j['rootPath'], '/'),
+    enabled: jsonBool(j['enabled'], true),
+    lastSyncAt: (jsonNullableInt(j['lastSyncAt'])),
+    lastSyncError: jsonNullableString(j['lastSyncError']),
   );
 
   String get lastSyncText {
@@ -71,8 +72,8 @@ class RemoteCacheUsageInfo {
 
   factory RemoteCacheUsageInfo.fromJson(Map<String, dynamic> j) =>
       RemoteCacheUsageInfo(
-        bytes: (j['bytes'] as num?)?.toInt() ?? 0,
-        files: (j['files'] as num?)?.toInt() ?? 0,
+        bytes: (jsonInt(j['bytes'])),
+        files: (jsonInt(j['files'])),
       );
 
   String get bytesText {
@@ -102,10 +103,10 @@ class RemoteSyncResultInfo {
 
   factory RemoteSyncResultInfo.fromJson(Map<String, dynamic> j) =>
       RemoteSyncResultInfo(
-        sourceId: j['sourceId'] as String? ?? '',
-        indexedFiles: (j['indexedFiles'] as num?)?.toInt() ?? 0,
-        audioFiles: (j['audioFiles'] as num?)?.toInt() ?? 0,
-        parsedSongs: (j['parsedSongs'] as num?)?.toInt() ?? 0,
+        sourceId: jsonString(j['sourceId']),
+        indexedFiles: (jsonInt(j['indexedFiles'])),
+        audioFiles: (jsonInt(j['audioFiles'])),
+        parsedSongs: (jsonInt(j['parsedSongs'])),
       );
 }
 
@@ -123,10 +124,10 @@ class RemoteDirEntryInfo {
 
   factory RemoteDirEntryInfo.fromJson(Map<String, dynamic> j) =>
       RemoteDirEntryInfo(
-        name: j['name'] as String? ?? '',
-        remotePath: j['remotePath'] as String? ?? '/',
-        isDir: j['isDir'] as bool? ?? false,
-        size: (j['size'] as num?)?.toInt() ?? 0,
+        name: jsonString(j['name']),
+        remotePath: jsonString(j['remotePath'], '/'),
+        isDir: jsonBool(j['isDir'], false),
+        size: (jsonInt(j['size'])),
       );
 }
 
@@ -137,8 +138,8 @@ class TranscodeResultInfo {
 
   factory TranscodeResultInfo.fromJson(Map<String, dynamic> j) =>
       TranscodeResultInfo(
-        path: j['path'] as String? ?? '',
-        decodedNow: j['decodedNow'] as bool? ?? false,
+        path: jsonString(j['path']),
+        decodedNow: jsonBool(j['decodedNow'], false),
       );
 }
 
@@ -152,16 +153,18 @@ class RemoteLibraryService {
     final base = await getTemporaryDirectory();
     final root = p.join(base.path, 'remote-audio');
     final dir = Directory(root);
-    if (!dir.existsSync()) dir.createSync(recursive: true);
+    await dir.create(recursive: true);
     return root;
   }
 
   Future<List<RemoteSourceInfo>> listSources() async {
     final json = await frb.listRemoteSources(dbPath: await _dbPath());
-    final list = jsonDecode(json) as List;
+    final list = jsonList(jsonDecode(json));
     return list
         .map(
-          (e) => RemoteSourceInfo.fromJson((e as Map).cast<String, dynamic>()),
+          (e) => RemoteSourceInfo.fromJson(
+            (jsonMap(e) ?? const <String, dynamic>{}),
+          ),
         )
         .toList();
   }
@@ -188,7 +191,7 @@ class RemoteLibraryService {
       sourceJson: jsonEncode(input),
     );
     return RemoteSourceInfo.fromJson(
-      (jsonDecode(json) as Map).cast<String, dynamic>(),
+      (jsonMap(jsonDecode(json)) ?? const <String, dynamic>{}),
     );
   }
 
@@ -241,21 +244,21 @@ class RemoteLibraryService {
       sourceId: sourceId,
     );
     return RemoteSyncResultInfo.fromJson(
-      (jsonDecode(json) as Map).cast<String, dynamic>(),
+      (jsonMap(jsonDecode(json)) ?? const <String, dynamic>{}),
     );
   }
 
   Future<RemoteCacheUsageInfo> cacheUsage() async {
     final json = await frb.getRemoteCacheUsage(cacheRoot: await _cacheRoot());
     return RemoteCacheUsageInfo.fromJson(
-      (jsonDecode(json) as Map).cast<String, dynamic>(),
+      (jsonMap(jsonDecode(json)) ?? const <String, dynamic>{}),
     );
   }
 
   Future<RemoteCacheUsageInfo> clearCache() async {
     final json = await frb.clearRemoteCache(cacheRoot: await _cacheRoot());
     return RemoteCacheUsageInfo.fromJson(
-      (jsonDecode(json) as Map).cast<String, dynamic>(),
+      (jsonMap(jsonDecode(json)) ?? const <String, dynamic>{}),
     );
   }
 
@@ -265,15 +268,15 @@ class RemoteLibraryService {
       dbPath: dbPath,
       remoteUri: remoteUri,
     );
-    final map = (jsonDecode(json) as Map).cast<String, dynamic>();
-    final kind = map['kind'] as String? ?? '';
+    final map = (jsonMap(jsonDecode(json)) ?? const <String, dynamic>{});
+    final kind = jsonString(map['kind']);
     if (kind == 'cached') {
-      return RemotePlaybackPlan.cached(map['path'] as String? ?? '');
+      return RemotePlaybackPlan.cached(jsonString(map['path']));
     }
     return RemotePlaybackPlan.stream(
-      url: map['url'] as String? ?? '',
-      username: map['username'] as String?,
-      password: map['password'] as String?,
+      url: jsonString(map['url']),
+      username: jsonNullableString(map['username']),
+      password: jsonNullableString(map['password']),
     );
   }
 
@@ -294,11 +297,12 @@ class RemoteLibraryService {
       sourceId: sourceId,
       path: path,
     );
-    final list = jsonDecode(json) as List;
+    final list = jsonList(jsonDecode(json));
     return list
         .map(
-          (e) =>
-              RemoteDirEntryInfo.fromJson((e as Map).cast<String, dynamic>()),
+          (e) => RemoteDirEntryInfo.fromJson(
+            (jsonMap(e) ?? const <String, dynamic>{}),
+          ),
         )
         .toList();
   }
@@ -320,11 +324,12 @@ class RemoteLibraryService {
       }),
       path: path,
     );
-    final list = jsonDecode(json) as List;
+    final list = jsonList(jsonDecode(json));
     return list
         .map(
-          (e) =>
-              RemoteDirEntryInfo.fromJson((e as Map).cast<String, dynamic>()),
+          (e) => RemoteDirEntryInfo.fromJson(
+            (jsonMap(e) ?? const <String, dynamic>{}),
+          ),
         )
         .toList();
   }
@@ -336,7 +341,7 @@ class RemoteLibraryService {
       srcPath: srcPath,
     );
     return TranscodeResultInfo.fromJson(
-      (jsonDecode(json) as Map).cast<String, dynamic>(),
+      (jsonMap(jsonDecode(json)) ?? const <String, dynamic>{}),
     );
   }
 }

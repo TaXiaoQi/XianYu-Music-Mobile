@@ -101,7 +101,7 @@ class _AudioConvertPageState extends ConsumerState<AudioConvertPage> {
     for (final f in files) {
       String? path = f.path;
       String originalDir;
-      if (path != null && path.isNotEmpty && File(path).existsSync()) {
+      if (path != null && path.isNotEmpty && await File(path).exists()) {
         originalDir = Directory(path).parent.path;
       } else {
         final bytes = await f.readAsBytes();
@@ -256,7 +256,7 @@ class _AudioConvertPageState extends ConsumerState<AudioConvertPage> {
 
   Future<void> _share(_Item item) async {
     final p = item.output;
-    if (p == null || p.isEmpty || !File(p).existsSync()) return;
+    if (p == null || p.isEmpty || !await File(p).exists()) return;
     await SharePlus.instance.share(
       ShareParams(
         files: [XFile(p)],

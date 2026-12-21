@@ -304,9 +304,9 @@ class _WallpaperPreviewPageState extends ConsumerState<_WallpaperPreviewPage> {
 
   static const _cacheLimitBytes = 300 * 1024 * 1024;
 
-  static int _fileSize(File f) {
+  static Future<int> _fileSize(File f) async {
     try {
-      return f.lengthSync();
+      return await f.length();
     } catch (_) {
       return 0;
     }

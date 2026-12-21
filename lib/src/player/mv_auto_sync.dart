@@ -97,7 +97,7 @@ Future<MvAutoSyncResult?> analyzeMvLocalForSong({
     String? songFile;
     if (songPath != null && songPath.isNotEmpty) {
       final f = File(songPath);
-      if (f.existsSync() && f.lengthSync() > 0) songFile = songPath;
+      if (await f.exists() && await f.length() > 0) songFile = songPath;
     }
     if (songFile == null) {
       final realUrl = _realUrlFromProxy(songUrl ?? '') ?? songUrl;

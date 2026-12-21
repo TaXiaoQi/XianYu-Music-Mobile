@@ -78,7 +78,7 @@ extension _AudioTrimPageStatePart1 on _AudioTrimPageState {
 
     String? path = f.path;
     String originalDir;
-    if (path != null && path.isNotEmpty && File(path).existsSync()) {
+    if (path != null && path.isNotEmpty && await File(path).exists()) {
       originalDir = Directory(path).parent.path;
     } else {
       final bytes = await f.readAsBytes();
@@ -273,7 +273,7 @@ extension _AudioTrimPageStatePart1 on _AudioTrimPageState {
 
   Future<void> _share() async {
     final p = _outPath;
-    if (p == null || !File(p).existsSync()) return;
+    if (p == null || !await File(p).exists()) return;
     await SharePlus.instance.share(
       ShareParams(
         files: [XFile(p)],

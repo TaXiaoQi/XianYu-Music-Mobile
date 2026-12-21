@@ -8,7 +8,7 @@ Future<String> _resolveAppDataDir() async {
   final base = await getApplicationSupportDirectory();
   final dir = p.join(base.path, 'xianyu');
   final d = Directory(dir);
-  if (!d.existsSync()) d.createSync(recursive: true);
+  await d.create(recursive: true);
   return dir;
 }
 
@@ -24,14 +24,14 @@ final appDataDirProvider = FutureProvider<String>((ref) async {
 final coverCacheRootProvider = FutureProvider<String>((ref) async {
   final appData = await _resolveAppDataDir();
   final legacy = Directory(p.join(appData, 'covers'));
-  if (legacy.existsSync()) {
+  if (await legacy.exists()) {
     try {
-      legacy.deleteSync(recursive: true);
+      await legacy.delete(recursive: true);
     } catch (_) {
       // 启动早期路径，AppLog 未必就绪；旧封面目录清理失败可安全忽略。
     }
   }
   final root = Directory(p.join(appData, 'cover_cache'));
-  if (!root.existsSync()) root.createSync(recursive: true);
+  await root.create(recursive: true);
   return root.path;
 });

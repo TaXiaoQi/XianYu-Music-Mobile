@@ -240,31 +240,32 @@ class FavoritesSyncService {
     ({Map<String, Song> byPath, Map<String, List<Song>> byMeta}) index,
     Map<String, dynamic> item,
   ) {
-    final path = item['path'] as String?;
+    final path = jsonNullableString(item['path']);
     if (path == null || path.isEmpty) return null;
     final title =
         (item['title'] ?? item['name'] ?? path.split(RegExp(r'[\\/]')).last)
             as String;
-    final artist = (item['artist'] as String?) ?? '';
-    final durationMs = (item['duration'] as num?)?.toInt() ?? 0;
+    final artist = (jsonString(item['artist']));
+    final durationMs = (jsonInt(item['duration']));
 
     final musicInfo = SyncNotifier._asMap(item['musicInfo']);
-    var source = item['source'] as String?;
-    var onlineInfoJson = item['onlineInfoJson'] as String?;
+    var source = jsonNullableString(item['source']);
+    var onlineInfoJson = jsonNullableString(item['onlineInfoJson']);
     final hasMobileJson =
-        (item['onlineSongJson'] as String?)?.isNotEmpty == true ||
+        (jsonNullableString(item['onlineSongJson']))?.isNotEmpty == true ||
         onlineInfoJson?.isNotEmpty == true;
     if (!hasMobileJson && musicInfo.isNotEmpty) {
       source ??=
-          musicInfo['source'] as String? ?? SyncNotifier._lxSourceOf(path);
+          jsonNullableString(musicInfo['source']) ??
+          SyncNotifier._lxSourceOf(path);
       final mi = <String, dynamic>{'source': source, ...musicInfo};
       if (mi['songmid'] == null) {
         mi['songmid'] = SyncNotifier._lxSongmidOf(path);
       }
       onlineInfoJson = jsonEncode(mi);
     }
-    final coverUrl = (item['coverUrl'] as String?)?.isNotEmpty == true
-        ? item['coverUrl'] as String?
+    final coverUrl = (jsonNullableString(item['coverUrl']))?.isNotEmpty == true
+        ? jsonNullableString(item['coverUrl'])
         : SyncNotifier._httpCover(musicInfo['img']) ??
               SyncNotifier._httpCover(item['cover_thumb_path']);
 
@@ -281,13 +282,13 @@ class FavoritesSyncService {
       target: matched?.path ?? path,
       title: matched?.title ?? title,
       artist: matched?.artist ?? artist,
-      album: matched?.album ?? (item['album'] as String?) ?? '',
+      album: matched?.album ?? (jsonString(item['album'])),
       durationMs: durationMs,
       coverUrl: coverUrl,
       coverPath: matched?.coverThumbPath,
       source: source,
-      onlineSongJson: item['onlineSongJson'] as String?,
-      onlineQuality: item['onlineQuality'] as String?,
+      onlineSongJson: jsonNullableString(item['onlineSongJson']),
+      onlineQuality: jsonNullableString(item['onlineQuality']),
       onlineInfoJson: onlineInfoJson,
     );
   }

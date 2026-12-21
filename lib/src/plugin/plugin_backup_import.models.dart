@@ -65,25 +65,25 @@ class ImportedSong {
   };
 
   factory ImportedSong.fromJson(Map<String, dynamic> j) => ImportedSong(
-    title: j['title'] as String? ?? '',
-    artist: j['artist'] as String? ?? '',
-    album: j['album'] as String? ?? '',
-    duration: (j['duration'] as num?)?.toInt() ?? 0,
-    coverUrl: j['coverUrl'] as String?,
-    coverThumbPath: j['coverThumbPath'] as String?,
-    lyricsRaw: j['lyricsRaw'] as String?,
-    localPath: j['localPath'] as String?,
-    pluginId: j['pluginId'] as String?,
-    source: j['source'] as String?,
-    format: j['format'] as String?,
+    title: jsonString(j['title']),
+    artist: jsonString(j['artist']),
+    album: jsonString(j['album']),
+    duration: (jsonInt(j['duration'])),
+    coverUrl: jsonNullableString(j['coverUrl']),
+    coverThumbPath: jsonNullableString(j['coverThumbPath']),
+    lyricsRaw: jsonNullableString(j['lyricsRaw']),
+    localPath: jsonNullableString(j['localPath']),
+    pluginId: jsonNullableString(j['pluginId']),
+    source: jsonNullableString(j['source']),
+    format: jsonNullableString(j['format']),
     musicInfo: j['musicInfo'] is Map
-        ? (j['musicInfo'] as Map).cast<String, dynamic>()
+        ? (jsonMap(j['musicInfo']) ?? const <String, dynamic>{})
         : null,
     addedInApp: j['addedInApp'] == true,
     addedAt: (j['addedAt'] as num?) == null
         ? null
-        : DateTime.fromMillisecondsSinceEpoch((j['addedAt'] as num).toInt()),
-    path: j['path'] as String? ?? '',
+        : DateTime.fromMillisecondsSinceEpoch((jsonInt(j['addedAt']))),
+    path: jsonString(j['path']),
     stale: j['stale'] == true,
   );
 

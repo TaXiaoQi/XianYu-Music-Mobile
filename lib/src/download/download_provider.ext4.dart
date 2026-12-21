@@ -29,7 +29,7 @@ extension DownloadManagerPart4 on DownloadManager {
   Future<void> _deleteDownloadedFile(String path) async {
     try {
       final f = File(path);
-      if (f.existsSync()) f.deleteSync();
+      if (await f.exists()) await f.delete();
     } catch (e) {
       AppLog.debug('download', '删除下载文件失败: $e');
     }

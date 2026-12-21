@@ -15,8 +15,6 @@ part of 'settings.dart';
 Future<String> _settingsDbPath() async {
   final base = await getApplicationSupportDirectory();
   final dir = p.join(base.path, 'xianyu');
-  final d = Directory(dir);
-  if (!d.existsSync()) d.createSync(recursive: true);
   return p.join(dir, 'library.db');
 }
 

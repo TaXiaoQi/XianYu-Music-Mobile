@@ -15,7 +15,7 @@ class SheetCache {
   static Future<Directory> _dir() async {
     final base = await getApplicationSupportDirectory();
     final dir = Directory('${base.path}/$_dirName');
-    if (!dir.existsSync()) dir.createSync(recursive: true);
+    await dir.create(recursive: true);
     return dir;
   }
 
@@ -47,7 +47,7 @@ class SheetCache {
     try {
       final dir = await _dir();
       final file = _fileFor(dir, key);
-      if (file == null || !file.existsSync()) return null;
+      if (file == null || !await file.exists()) return null;
       final decoded = jsonDecode(await file.readAsString());
       if (decoded is! Map) return null;
       final list = decoded['songs'];
@@ -88,7 +88,7 @@ class SheetCache {
         dir,
         keyFor(pluginId: pluginId, title: title, raw: raw),
       );
-      if (file != null && file.existsSync()) await file.delete();
+      if (file != null && await file.exists()) await file.delete();
     } catch (e) {
       AppLog.warn('plugin', '[sheetCache] delete failed: $e');
     }

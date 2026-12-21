@@ -76,8 +76,13 @@ void main(List<String> args) {
 
   // 关键基础模块最低覆盖要求（与整体门禁一起生效）。
   const requiredModuleMinimums = <String, double>{
-    'lib/src/core/json_safe.dart': 80.0,
-    'lib/src/core/bounded_cache.dart': 70.0,
+    'lib/src/core/json_safe.dart': 90.0,
+    'lib/src/core/bounded_cache.dart': 90.0,
+    'lib/src/core/application_logger.dart': 55.0,
+    'lib/src/auth/server_models.dart': 80.0,
+    'lib/src/effects/sound_effect_provider.ext1.dart': 80.0,
+    'lib/src/effects/sound_effect_provider.ext2.dart': 80.0,
+    'lib/src/effects/sound_effect_provider.ext3.dart': 80.0,
   };
   var failed = pct + 1e-9 < minPercent;
   for (final entry in requiredModuleMinimums.entries) {
