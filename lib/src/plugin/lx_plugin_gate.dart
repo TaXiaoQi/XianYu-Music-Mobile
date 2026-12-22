@@ -1,24 +1,26 @@
+import 'package:xianyu_client_shared/lx_plugin_gate.dart';
+
 import 'host_sheet_import.dart';
 import 'plugin_models.dart';
 
-/// 内置 lx 直连兜底的平台开关：对应平台需有启用插件才可用。
+/// 判断 lx 直接引擎的平台门控（对应平台有已启用插件才放开）。
 ///
-/// 与桌面端 lxPluginGate.ts 同规则——没有对应插件就不兜底，
-/// App 退化为本地播放器形态。
-/// - wy/tx/kw/kg/mg：存在启用的 lx 插件声明该音源（sources 含平台键）
-/// - qishui：存在任意已启用且匹配汽水的插件（lx 用 sources 含 qs；
-///   musicfree/anime 用 QishuiSheetImport.isQishuiSource 判定，
-///   汽水插件一般是 anime/musicfree 格式）
+/// 规则实现统一在共享 Dart 包 `xianyu_client_shared/lx_plugin_gate.dart`，
+/// 与桌面端 lxPluginGate.ts 同步；App 端只负责把本地模型映射为共享条目。
+/// - wy/tx/kw/kg/mg：必须有启用的 lx 插件且声明了该平台 source；
+/// - qishui：除 lx 的 qs source 外，还允许 musicfree/anime 源且
+///   `QishuiSheetImport.isQishuiSource` 判定命中汽水。
 bool hasEnabledLxPluginFor(List<PluginSource> plugins, String platform) {
-  final enabled = plugins.where((p) => p.enabled);
-  if (platform == 'qishui') {
-    return enabled.any(
-      (p) => p.format == PluginFormat.lx
-          ? p.sources.contains('qs')
-          : QishuiSheetImport.isQishuiSource(p.name, p.sources),
-    );
-  }
-  return enabled.any(
-    (p) => p.format == PluginFormat.lx && p.sources.contains(platform),
+  return hasEnabledLxPluginForPlatform(
+    plugins: plugins.map(
+      (p) => LxPluginGateEntry(
+        enabled: p.enabled,
+        isLx: p.format == PluginFormat.lx,
+        sources: p.sources,
+        name: p.name,
+      ),
+    ),
+    platform: platform,
+    isQishuiSource: QishuiSheetImport.isQishuiSource,
   );
 }
