@@ -210,3 +210,8 @@ graph TD
 ---
 
 *更新日期：2026-09-25*
+
+## 官方构建渠道
+
+- 社区自编译（默认）：直接 `flutter build apk --release` / `flutter build hap --release`，渠道为 `community`，默认账号服务器地址为空，需在应用内填写自部署服务器地址与 API 密钥。
+- 官方打包：构建前设置 `XY_BUILD_CHANNEL=official`、`XY_OFFICIAL_API_SECRET`（官方 `API_SECRET`，仅放 CI/本地环境变量，禁止入 Git）、`XY_BUILD_COMMIT`（可选），再执行构建。环境变量会由 Gradle 钩子传给 Cargo。
