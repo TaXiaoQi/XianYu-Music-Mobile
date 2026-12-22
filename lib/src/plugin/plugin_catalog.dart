@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import '../player/player_provider.dart';
+import '../core/queue_item.dart';
 import '../i18n/i18n.dart';
 import '../rust/api.dart' as rust;
 import 'host_sheet_import.dart';

@@ -8,11 +8,11 @@ import '../core/application_logger.dart';
 import '../core/db_path.dart';
 import '../core/json_safe.dart';
 import '../core/settings.dart';
-import '../library/saf_channel.dart';
+import '../core/saf_channel.dart';
 import '../remote/remote_library_service.dart';
-import 'media_url.dart';
+import '../core/media_url.dart';
 import 'cast_provider.dart';
-import 'online_quality_probe.dart';
+import '../core/online_quality_probe.dart';
 import '../i18n/i18n.dart';
 import 'player_provider.dart';
 

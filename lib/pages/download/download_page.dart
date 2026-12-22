@@ -1,21 +1,21 @@
-import 'package:xianyu_music_mobile/src/widgets/predictive_dialog_route.dart';
+import 'package:xianyu_music_mobile/src/ui/predictive_dialog_route.dart';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../src/download/download_provider.dart';
-import '../../src/core/app_colors.dart';
+import '../../src/theme/app_colors.dart';
 import '../../src/core/application_logger.dart';
 import '../../src/core/settings.dart';
 import '../../src/navigation/shell.dart';
 import '../../src/player/player_provider.dart';
-import '../../src/widgets/app_toast.dart';
-import '../../src/widgets/cover_image.dart';
+import '../../src/ui/app_toast.dart';
+import '../../src/ui/cover_image.dart';
 import '../../src/widgets/flying_cover.dart';
 import '../../src/widgets/glass_appbar.dart';
 import '../../src/widgets/list_metrics.dart';
-import '../../src/widgets/press_scale.dart';
+import '../../src/ui/press_scale.dart';
 import '../../src/widgets/song_list_view.dart';
 import '../../src/i18n/i18n.dart';
 

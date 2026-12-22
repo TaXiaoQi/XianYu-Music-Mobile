@@ -8,7 +8,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:xianyu_music_mobile/src/sync/sync_trigger.dart';
+import 'package:xianyu_music_mobile/src/core/sync_trigger.dart';
 
 Map<String, dynamic> loadFixture(String name) {
   var file = File('test/fixtures/core/$name');

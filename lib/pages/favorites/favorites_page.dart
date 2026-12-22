@@ -1,14 +1,14 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart' show compute;
-import 'package:xianyu_music_mobile/src/widgets/predictive_dialog_route.dart';
+import 'package:xianyu_music_mobile/src/ui/predictive_dialog_route.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../src/favorites/favorites_provider.dart';
 import '../../src/favorites/favorites_delete.dart';
-import '../../src/core/app_colors.dart';
+import '../../src/theme/app_colors.dart';
 import '../../src/core/page_sort_prefs.dart';
 import '../../src/core/pinyin_key.dart';
 import '../../src/core/settings.dart';
@@ -19,9 +19,9 @@ import '../../src/navigation/shell.dart';
 import '../../src/player/player_provider.dart';
 import '../../src/plugin/plugin_provider.dart';
 import '../../src/widgets/add_to_playlist_sheet.dart';
-import '../../src/widgets/app_toast.dart';
+import '../../src/ui/app_toast.dart';
 import '../../src/widgets/batch_action_bar.dart';
-import '../../src/widgets/cover_image.dart';
+import '../../src/ui/cover_image.dart';
 import '../../src/widgets/drag_handle.dart';
 import '../../src/widgets/floating_search_bar.dart';
 import '../../src/widgets/flying_cover.dart';
@@ -30,7 +30,7 @@ import '../../src/widgets/list_metrics.dart';
 import '../../src/widgets/stagger_in.dart';
 import '../../src/widgets/mini_player_bar.dart';
 import '../../src/widgets/floating_letter_index.dart';
-import '../../src/widgets/online_cover.dart';
+import '../../src/ui/online_cover.dart';
 import '../../src/widgets/sort_dropdown.dart';
 import '../../src/widgets/song_actions_sheet.dart';
 import '../../src/widgets/song_list_view.dart';
@@ -41,6 +41,7 @@ import '../home/online_detail_page.dart';
 import '../../src/i18n/i18n.dart';
 import '../../src/core/time_format.dart';
 import '../../src/core/async_guard.dart';
+import 'favorites_playback.dart';
 part 'favorites_page.search_sort.dart';
 part 'favorites_page.songs.dart';
 part 'favorites_page.collections.dart';
@@ -55,7 +56,6 @@ class _SongsTabState extends ConsumerState<_SongsTab> {
       if (mounted) setState(() {});
     },
   );
-
   @override
   void initState() {
     super.initState();

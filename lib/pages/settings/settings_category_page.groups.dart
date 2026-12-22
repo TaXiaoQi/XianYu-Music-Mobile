@@ -1,4 +1,4 @@
-import '../../src/widgets/predictive_dialog_route.dart';
+import '../../src/ui/predictive_dialog_route.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'package:file_picker/file_picker.dart';
@@ -8,10 +8,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import '../../src/backup/app_backup.dart';
-import '../../src/widgets/app_toast.dart';
-import '../../src/widgets/press_scale.dart';
+import '../../src/ui/app_toast.dart';
+import '../../src/ui/press_scale.dart';
 import '../../src/i18n/i18n.dart';
-import '../../src/library/saf_channel.dart';
+import '../../src/core/saf_channel.dart';
 import 'settings_page.widgets.dart';
 
 class AppBackupGroup extends ConsumerStatefulWidget {

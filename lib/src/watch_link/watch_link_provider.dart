@@ -9,37 +9,32 @@ import 'package:flutter/foundation.dart' show compute;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image/image.dart' as img;
-import 'package:path_provider/path_provider.dart';
-import 'package:share_plus/share_plus.dart';
 
 import '../auth/auth_provider.dart';
 import '../backup/app_backup.dart';
 import '../core/application_logger.dart';
 import '../core/link_crypto.dart';
+import '../core/navigation_keys.dart';
 import '../core/platform_caps.dart';
 import '../core/settings.dart';
 import '../desktop_link/desktop_link_provider.dart';
 import '../effects/sound_effect_provider.dart';
 import '../favorites/favorites_provider.dart';
-import '../home/recommend_events.dart';
+import '../analytics/recommend_events.dart';
 import '../i18n/i18n.dart';
-import '../library/saf_channel.dart';
 import '../lyrics/lyrics_repository.dart';
-import '../navigation/routes.dart';
-import '../online/cover_proxy.dart';
+import '../core/cover_proxy.dart';
 import '../player/mv_provider.dart';
 import '../player/player_provider.dart';
-import '../widgets/app_toast.dart';
-import '../widgets/modern_dialog.dart';
-import '../widgets/predictive_dialog_route.dart';
-import '../widgets/press_scale.dart';
+import '../ui/app_toast.dart';
+import '../ui/predictive_dialog_route.dart';
 import 'cloud_channel.dart';
 import 'link_auth.dart';
-import 'protocol.dart';
+import '../core/link_protocol.dart';
 import 'watch_link_channel.dart';
+import 'watch_link_provider_dialogs.dart';
 
 part 'watch_link_provider_connection.dart';
-part 'watch_link_provider_dialogs.dart';
 part 'watch_link_provider_messages.dart';
 part 'watch_link_provider_playback.dart';
 part 'watch_link_provider_sync.dart';
@@ -244,7 +239,8 @@ Future<String?> showTransferConfirmDialog(
   return showPredictiveDialog<String>(
     context: context,
     barrierDismissible: true,
-    builder: (_) => _TransferConfirmDialog(watchName: watchName ?? tr('测试手表')),
+    builder: (_) =>
+        WatchTransferConfirmDialog(watchName: watchName ?? tr('测试手表')),
   );
 }
 

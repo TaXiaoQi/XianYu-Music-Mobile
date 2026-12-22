@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show PipelineOwner, RenderProxyBox;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../theme/theme_icon.dart';
-import '../widgets/press_scale.dart';
+import '../ui/press_scale.dart';
 import 'routes.dart';
 import 'shell_sliding_nav.dart';
 

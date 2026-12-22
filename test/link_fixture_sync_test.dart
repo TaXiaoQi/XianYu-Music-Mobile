@@ -7,7 +7,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:xianyu_music_mobile/src/watch_link/protocol.dart';
+import 'package:xianyu_music_mobile/src/core/link_protocol.dart';
 
 Uint8List hexToBytes(String hex) {
   final out = Uint8List(hex.length ~/ 2);

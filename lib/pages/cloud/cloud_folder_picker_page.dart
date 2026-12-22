@@ -11,13 +11,13 @@ import '../../src/cloud/cloud_folder_selection_store.dart';
 import '../../src/cloud/cloud_provider.dart';
 import '../../src/cloud/cloud_registry.dart';
 import '../../src/cloud/cloud_types.dart';
-import '../../src/core/app_colors.dart';
+import '../../src/theme/app_colors.dart';
 import '../../src/core/application_logger.dart';
 import '../../src/i18n/i18n.dart';
 import '../../src/navigation/shell.dart';
-import '../../src/widgets/app_toast.dart';
+import '../../src/ui/app_toast.dart';
 import '../../src/widgets/glass_appbar.dart';
-import '../../src/widgets/glass_settings.dart';
+import '../../src/ui/glass_settings.dart';
 
 /// 网盘文件夹选择页：浏览当前账号网盘目录，勾选一个或多个文件夹路径。
 ///

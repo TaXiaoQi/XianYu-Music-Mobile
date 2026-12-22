@@ -27,7 +27,7 @@ import '../plugin/plugin_models.dart';
 import '../plugin/plugin_provider.dart';
 import '../rust/api.dart';
 import '../i18n/i18n.dart';
-import 'recommend_events.dart';
+import '../analytics/recommend_events.dart';
 part 'daily_recommend.model.dart';
 part 'daily_recommend.engine.dart';
 part 'daily_recommend.search.dart';
@@ -326,37 +326,4 @@ void trackDailyRecommendClickItem(
   final meta = _metaForDailyItem(item, path: path, position: position);
   registerRecommendMeta(meta, path: path);
   trackRecommendClick(auth.requestAction, ciyuanxiId, meta);
-}
-
-Future<void> reportDailyLikeSignals(
-  AuthNotifier auth,
-  String ciyuanxiId, {
-  required String signalType,
-  required List<({String songName, String singer})> songs,
-}) async {
-  if (ciyuanxiId.isEmpty) return;
-  final payload = [
-    for (final s in songs)
-      if (s.songName.trim().isNotEmpty)
-        {'song_name': s.songName.trim(), 'singer': s.singer.trim()},
-  ];
-  if (payload.isEmpty) return;
-  try {
-    await auth.requestAction('report_daily_like', {
-      'ciyuanxi_id': ciyuanxiId,
-      'signal_type': signalType,
-      'songs': payload,
-    });
-  } catch (e) {
-    AppLog.debug('home', '上报每日推荐喜欢信号失败: $e');
-  }
-  for (final song in songs) {
-    trackRecommendFeedback(
-      auth.requestAction,
-      ciyuanxiId,
-      songName: song.songName,
-      singer: song.singer,
-      eventType: signalType == 'playlist' ? 'playlist' : 'favorite',
-    );
-  }
 }

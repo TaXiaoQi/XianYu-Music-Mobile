@@ -1,4 +1,4 @@
-import 'package:xianyu_music_mobile/src/widgets/predictive_dialog_route.dart';
+import 'package:xianyu_music_mobile/src/ui/predictive_dialog_route.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -9,7 +9,7 @@ import '../auth/server_models.dart';
 import '../core/application_logger.dart';
 import '../core/safe_image_cache.dart';
 import '../i18n/i18n.dart';
-import '../widgets/press_scale.dart';
+import '../ui/press_scale.dart';
 
 const _announcementDismissedKey = 'announcement_dismissed_id';
 

@@ -12,10 +12,11 @@ import '../../src/plugin/plugin_host_fallback.dart';
 import '../../src/plugin/plugin_models.dart';
 import '../../src/plugin/plugin_provider.dart';
 import '../../src/playlist/playlist_provider.dart';
-import '../../src/widgets/cover_image.dart';
+import '../../src/player/player_provider.dart';
+import '../../src/ui/cover_image.dart';
 import '../../src/widgets/stagger_in.dart';
-import '../../src/widgets/online_cover.dart';
-import '../../src/widgets/press_scale.dart';
+import '../../src/ui/online_cover.dart';
+import '../../src/ui/press_scale.dart';
 import '../home/online_detail_page.dart';
 import '../library/song_list_page.dart';
 import '../../src/i18n/i18n.dart';
@@ -618,7 +619,7 @@ extension _CatalogTabSearch on _CatalogTabState {
     _loadNextLxPage();
   }
 
-  void _open(CatalogItem item) {
+  Future<void> _open(CatalogItem item) async {
     FocusScope.of(context).unfocus();
     final landscape = useLandscape(ref);
     if (item.localArtist != null) {
@@ -653,7 +654,11 @@ extension _CatalogTabSearch on _CatalogTabState {
       return;
     }
     if (item.localPlaylist != null) {
-      ref.read(playlistManagerProvider.notifier).play(item.localPlaylist!, 0);
+      final playlist = item.localPlaylist!;
+      final items = playlist.songs.map(importedSongToQueueItem).toList();
+      if (items.isNotEmpty) {
+        await ref.read(playerProvider.notifier).playQueue(items, startIndex: 0);
+      }
       return;
     }
     final engine = ref.read(pluginEngineProvider).valueOrNull;

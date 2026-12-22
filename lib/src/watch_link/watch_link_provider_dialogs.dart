@@ -1,7 +1,20 @@
-part of 'watch_link_provider.dart';
+import 'dart:convert';
+import 'dart:io';
 
-class _TransferConfirmDialog extends StatelessWidget {
-  const _TransferConfirmDialog({required this.watchName});
+import 'package:flutter/material.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
+
+import '../i18n/i18n.dart';
+import '../core/saf_channel.dart';
+import '../ui/modern_dialog.dart';
+import '../ui/press_scale.dart';
+
+// 手表互联弹窗组件（从 watch_link_provider.dart 的 part 提升为独立 library：
+// 分离 UI 与控制器，同时把 provider library 行数降回冻结预算内）。
+
+class WatchTransferConfirmDialog extends StatelessWidget {
+  const WatchTransferConfirmDialog({super.key, required this.watchName});
 
   final String watchName;
 
@@ -116,17 +129,21 @@ class _TransferConfirmDialog extends StatelessWidget {
   }
 }
 
-class _IncomingBackupDialog extends StatefulWidget {
-  const _IncomingBackupDialog({required this.fileName, required this.content});
+class IncomingBackupDialog extends StatefulWidget {
+  const IncomingBackupDialog({
+    super.key,
+    required this.fileName,
+    required this.content,
+  });
 
   final String fileName;
   final String content;
 
   @override
-  State<_IncomingBackupDialog> createState() => _IncomingBackupDialogState();
+  State<IncomingBackupDialog> createState() => _IncomingBackupDialogState();
 }
 
-class _IncomingBackupDialogState extends State<_IncomingBackupDialog> {
+class _IncomingBackupDialogState extends State<IncomingBackupDialog> {
   bool _saving = false;
 
   bool _sharing = false;
@@ -372,18 +389,22 @@ class _IncomingBackupDialogState extends State<_IncomingBackupDialog> {
   }
 }
 
-class _IncomingLogDialog extends StatefulWidget {
-  const _IncomingLogDialog({required this.fileName, required this.content});
+class IncomingLogDialog extends StatefulWidget {
+  const IncomingLogDialog({
+    super.key,
+    required this.fileName,
+    required this.content,
+  });
 
   final String fileName;
 
   final String content;
 
   @override
-  State<_IncomingLogDialog> createState() => _IncomingLogDialogState();
+  State<IncomingLogDialog> createState() => _IncomingLogDialogState();
 }
 
-class _IncomingLogDialogState extends State<_IncomingLogDialog> {
+class _IncomingLogDialogState extends State<IncomingLogDialog> {
   bool _sharing = false;
 
   String? _error;

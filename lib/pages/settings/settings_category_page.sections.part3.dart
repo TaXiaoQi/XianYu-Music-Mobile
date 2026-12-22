@@ -4,7 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../src/core/platform_caps.dart';
 import '../../src/core/system_ui.dart';
 import '../../src/core/settings.dart';
-import '../../src/widgets/app_toast.dart';
+import '../../src/ui/app_toast.dart';
 import '../../src/i18n/i18n.dart';
 import '../../src/navigation/shell.dart' show landscapeSettingsCategoryProvider;
 import 'settings_category_page.dart';

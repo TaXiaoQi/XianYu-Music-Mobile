@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/settings.dart';
 import '../core/application_logger.dart';
-import '../widgets/predictive_back_transitions.dart';
+import '../ui/predictive_back_transitions.dart';
 import '../widgets/ios_edge_back_driver.dart';
 import '../widgets/predictive_cover_return.dart';
 import '../widgets/custom_background.dart';

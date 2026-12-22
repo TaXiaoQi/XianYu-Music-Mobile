@@ -2,7 +2,7 @@
 // （Dart Uri 严格校验会抛 Invalid argument），解析辅助方法必须不抛，
 // 扫描链路据此走「删除后重新添加」提示而不是中途崩溃。
 import 'package:flutter_test/flutter_test.dart';
-import 'package:xianyu_music_mobile/src/library/saf_channel.dart';
+import 'package:xianyu_music_mobile/src/core/saf_channel.dart';
 
 void main() {
   // 合法 URI（系统选择器标准形态）

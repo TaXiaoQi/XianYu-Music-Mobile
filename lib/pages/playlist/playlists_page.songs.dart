@@ -291,7 +291,9 @@ class _PlaylistSongsState extends ConsumerState<_PlaylistSongs> {
                       );
                       if (!ok) return;
                       // 失效本地条目点播：插件转在线激活后播放；无插件/未命中提示
-                      final started = await widget.manager.playActivated(
+                      final started = await playImportedPlaylistEntry(
+                        ref,
+                        widget.manager,
                         widget.playlist,
                         orig,
                       );

@@ -7,9 +7,9 @@ import '../plugin/plugin_backup_import.dart';
 import '../plugin/plugin_catalog.dart';
 import '../plugin/plugin_models.dart';
 import '../plugin/plugin_provider.dart';
-import '../widgets/add_to_playlist_sheet.dart' show importedSongFromQueueItem;
-import '../widgets/app_toast.dart';
-import '../widgets/sheet_dialog.dart';
+import 'imported_song_codec.dart';
+import '../ui/app_toast.dart';
+import '../ui/sheet_dialog.dart';
 import 'playlist_provider.dart';
 import 'playlist_store.dart';
 

@@ -3,8 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../src/cloud/cloud_head_meta.dart';
 import '../../src/player/player_provider.dart';
-import '../../src/widgets/cover_image.dart';
-import '../../src/widgets/press_scale.dart';
+import '../../src/ui/cover_image.dart';
+import '../../src/ui/press_scale.dart';
 
 class AnimatedPlayerCover extends ConsumerStatefulWidget {
   const AnimatedPlayerCover({

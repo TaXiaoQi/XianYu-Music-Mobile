@@ -1,14 +1,14 @@
-import 'package:xianyu_music_mobile/src/widgets/predictive_dialog_route.dart';
+import 'package:xianyu_music_mobile/src/ui/predictive_dialog_route.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../src/library/library_provider.dart';
 import '../../src/remote/remote_library_service.dart';
 import '../../src/widgets/glass_appbar.dart';
-import '../../src/widgets/press_scale.dart';
-import '../../src/widgets/sheet_dialog.dart';
-import '../../src/core/app_colors.dart';
-import '../../src/widgets/app_toast.dart';
+import '../../src/ui/press_scale.dart';
+import '../../src/ui/sheet_dialog.dart';
+import '../../src/theme/app_colors.dart';
+import '../../src/ui/app_toast.dart';
 import '../../src/i18n/i18n.dart';
 
 part 'remote_library_page.source_card.dart';

@@ -1,4 +1,4 @@
-import '../../src/widgets/predictive_dialog_route.dart';
+import '../../src/ui/predictive_dialog_route.dart';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -7,11 +7,12 @@ import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import '../../src/responsive/landscape.dart';
 import '../../src/core/application_logger.dart';
+import '../../src/share/log_export.dart';
 import '../../src/core/settings.dart';
 import '../../src/remote/remote_library_service.dart';
-import '../../src/widgets/glass_settings.dart';
-import '../../src/widgets/app_toast.dart';
-import '../../src/widgets/press_scale.dart';
+import '../../src/ui/glass_settings.dart';
+import '../../src/ui/app_toast.dart';
+import '../../src/ui/press_scale.dart';
 import '../../src/i18n/i18n.dart';
 import '../../src/settings/settings_native_service.dart';
 
@@ -361,13 +362,12 @@ class _LogGroupState extends ConsumerState<LogGroup> {
     if (busy) return;
     setState(() => busy = true);
     try {
-      final manager = ref.read(applicationLogsProvider.notifier);
       final logs = ref.read(applicationLogsProvider);
       if (logs.isEmpty) {
         if (mounted) toast(tr('暂无日志'));
         return;
       }
-      final content = manager.formatExport(onlyErrors: false);
+      final content = formatAppLogExport(logs, onlyErrors: false);
       final docs = await getApplicationDocumentsDirectory();
       final fileName =
           'xianyu_all_logs_${DateTime.now().millisecondsSinceEpoch}.txt';

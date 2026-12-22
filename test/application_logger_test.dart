@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:xianyu_music_mobile/src/core/application_logger.dart';
+import 'package:xianyu_music_mobile/src/share/log_export.dart';
 
 class _TempPathProvider extends PathProviderPlatform {
   _TempPathProvider(this.root);
@@ -77,10 +78,10 @@ void main() {
         LogLevel.error,
       ]);
 
-      final allText = manager.formatExport(onlyErrors: false);
+      final allText = formatAppLogExport(logs, onlyErrors: false);
       expect(allText, contains('debug-msg'));
       expect(allText, contains('error-msg'));
-      final errorText = manager.formatExport(onlyErrors: true);
+      final errorText = formatAppLogExport(logs, onlyErrors: true);
       expect(errorText, contains('error-msg'));
       expect(errorText, isNot(contains('info-msg')));
 

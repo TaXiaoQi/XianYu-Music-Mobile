@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../core/application_logger.dart';
 import '../auth/auth_provider.dart';
-import '../widgets/predictive_dialog_route.dart';
+import '../ui/predictive_dialog_route.dart';
 import '../notifications/notification_service.dart';
 import '../sync/auto_sync.dart';
 import '../sync/sync_provider.dart' show syncProvider;

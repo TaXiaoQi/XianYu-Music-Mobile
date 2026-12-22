@@ -12,10 +12,10 @@ import '../core/application_logger.dart';
 // 顶层水滴下沉机制：纹理类型与底栏通道来自液态水滴效果库
 import 'package:liquid_droplet_glass/liquid_droplet_glass.dart'
     show DropletTexture, bottomBarDropletChannel;
-import 'blur_budget.dart';
+import '../ui/blur_budget.dart';
 import 'chrome_glass_frame.dart';
-import 'squircle.dart';
-import 'glass_settings.dart';
+import '../ui/squircle.dart';
+import '../ui/glass_settings.dart';
 import 'liquid_wave.dart';
 part 'xianyu_glass.backing.dart';
 part 'xianyu_glass.rim.dart';

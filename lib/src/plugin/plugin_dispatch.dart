@@ -1,4 +1,4 @@
-import '../player/media_url.dart';
+import '../core/media_url.dart';
 import 'baka_plugin_manager.dart';
 import 'plugin_engine.dart';
 import 'plugin_models.dart';

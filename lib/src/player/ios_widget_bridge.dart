@@ -10,10 +10,10 @@ import 'package:path/path.dart' as p;
 import '../core/application_logger.dart';
 import '../core/json_safe.dart';
 import '../core/db_path.dart';
-import '../library/saf_channel.dart';
-import '../lyrics/lyric_model.dart';
+import '../core/saf_channel.dart';
+import '../core/lyric_model.dart';
 import '../lyrics/lyrics_repository.dart';
-import '../online/cover_proxy.dart';
+import '../core/cover_proxy.dart';
 import '../rust/api.dart';
 import 'player_provider.dart';
 

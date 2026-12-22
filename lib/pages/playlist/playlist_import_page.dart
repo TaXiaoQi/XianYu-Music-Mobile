@@ -1,4 +1,4 @@
-import 'package:xianyu_music_mobile/src/widgets/predictive_dialog_route.dart';
+import 'package:xianyu_music_mobile/src/ui/predictive_dialog_route.dart';
 import 'dart:convert';
 import 'dart:io';
 
@@ -10,7 +10,7 @@ import 'package:go_router/go_router.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
-import '../../src/core/app_colors.dart';
+import '../../src/theme/app_colors.dart';
 import '../../src/core/application_logger.dart';
 import '../../src/core/db_path.dart';
 import '../../src/core/json_safe.dart';
@@ -21,23 +21,24 @@ import '../../src/cloud/cloud_provider.dart';
 import '../../src/cloud/cloud_registry.dart';
 import '../../src/cloud/cloud_scoped_query.dart';
 import '../../src/library/library_provider.dart';
+import '../../src/library/local_import_service.dart';
 import '../../src/library/ohos_folder_channel.dart';
-import '../../src/library/saf_channel.dart';
+import '../../src/core/saf_channel.dart';
 import '../../src/plugin/plugin_backup_file.dart';
 import '../../src/plugin/plugin_backup_import.dart';
 import '../../src/plugin/plugin_catalog.dart';
 import '../../src/plugin/plugin_models.dart';
 import '../../src/plugin/plugin_provider.dart';
 import '../../src/playlist/playlist_provider.dart';
-import '../../src/rust/api.dart';
 import '../../src/widgets/add_to_playlist_sheet.dart'
     show importedSongFromQueueItem;
-import '../../src/widgets/app_toast.dart';
-import '../../src/widgets/online_cover.dart';
-import '../../src/widgets/press_scale.dart';
+import '../../src/ui/app_toast.dart';
+import '../../src/ui/online_cover.dart';
+import '../../src/ui/press_scale.dart';
 import '../../src/widgets/glass_dialog_shell.dart';
 import '../../src/i18n/i18n.dart';
 import '../../src/player/player_provider.cloud.dart';
+import 'playlist_import_helpers.dart';
 
 part 'playlist_import_page.backup.dart';
 part 'playlist_import_page.local.dart';

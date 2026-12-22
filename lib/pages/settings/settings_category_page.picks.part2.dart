@@ -1,15 +1,15 @@
-import '../../src/widgets/modern_dialog.dart';
+import '../../src/ui/modern_dialog.dart';
 import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../src/core/settings.dart';
-import '../../src/widgets/sheet_dialog.dart';
-import '../../src/widgets/app_toast.dart';
+import '../../src/ui/sheet_dialog.dart';
+import '../../src/ui/app_toast.dart';
 import '../../src/audio/audio_devices.dart';
 import '../../src/i18n/i18n.dart';
-import '../../src/library/saf_channel.dart';
+import '../../src/core/saf_channel.dart';
 import '../../src/online/online_search_provider.dart';
 import 'settings_category_page.dart';
 

@@ -3,7 +3,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart' show compute;
-import 'package:xianyu_music_mobile/src/widgets/predictive_dialog_route.dart';
+import 'package:xianyu_music_mobile/src/ui/predictive_dialog_route.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,7 +11,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../src/navigation/shell.dart';
 import '../../src/cloud/cloud_filename.dart';
-import '../../src/core/app_colors.dart';
+import '../../src/theme/app_colors.dart';
 import '../../src/core/page_sort_prefs.dart';
 import '../../src/core/pinyin_key.dart';
 import '../../src/core/settings.dart';
@@ -19,7 +19,7 @@ import '../../src/responsive/landscape.dart';
 import '../../src/theme/theme_tint.dart';
 import '../../src/player/player_provider.dart';
 import '../../src/recent/recent_provider.dart';
-import '../../src/widgets/cover_image.dart';
+import '../../src/ui/cover_image.dart';
 import '../../src/widgets/drag_handle.dart';
 import '../../src/widgets/floating_search_bar.dart';
 import '../../src/widgets/flying_cover.dart';

@@ -9,7 +9,7 @@ import '../library/library_provider.dart';
 import '../playlist/playlist_provider.dart';
 import '../playlist/playlist_store.dart';
 import '../plugin/plugin_backup_import.dart';
-import 'playlist_song_sync_state.dart';
+import '../core/playlist_song_sync_state.dart';
 import 'playlist_sync_ops.dart';
 import '../i18n/i18n.dart';
 import 'sync_provider.dart';

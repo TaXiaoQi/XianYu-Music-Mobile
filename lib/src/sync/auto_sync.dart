@@ -5,9 +5,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../auth/account_api.dart';
 import '../auth/auth_provider.dart';
 import '../core/application_logger.dart';
-import '../home/home_providers.dart' show pullListenServerSnapshot;
+import '../analytics/listen_stats.dart' show pullListenServerSnapshot;
 import 'sync_provider.dart';
-import 'sync_trigger.dart';
+import '../core/sync_trigger.dart';
 
 class AutoSyncService {
   AutoSyncService(this._ref);

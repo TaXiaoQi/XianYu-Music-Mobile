@@ -4,7 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../src/auth/auth_provider.dart';
 import '../../src/auth/server_models.dart';
-import '../../src/core/app_colors.dart';
+import '../../src/theme/app_colors.dart';
 import '../../src/core/developer_mode.dart';
 import '../../src/deeplink/share_link_dialog.dart';
 import '../../src/notifications/notification_service.dart';
@@ -16,17 +16,16 @@ import '../../src/share/share_sheet.dart';
 import '../../src/sync/settings_conflict_dialog.dart';
 import '../../src/update/app_update.dart';
 import '../../src/widgets/add_to_playlist_sheet.dart';
-import '../../src/widgets/app_toast.dart';
-import '../../src/widgets/dlna_device_dialog.dart';
+import '../../src/ui/app_toast.dart';
+import '../../src/player/dlna_device_dialog.dart';
 import '../../src/widgets/glass_appbar.dart';
-import '../../src/widgets/privacy_policy.dart';
+import '../../src/legal/legal_dialogs.dart';
 import '../../src/widgets/song_actions_sheet.dart';
 import '../../src/widgets/song_info_dialog.dart';
-import '../../src/widgets/user_agreement.dart';
 import '../../src/watch_link/watch_link_provider.dart';
 import '../../pages/account/account_dialogs.dart';
 import '../../src/i18n/i18n.dart';
-import '../../src/widgets/press_scale.dart';
+import '../../src/ui/press_scale.dart';
 
 class DebugPage extends ConsumerWidget {
   const DebugPage({super.key});

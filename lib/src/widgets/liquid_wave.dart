@@ -7,7 +7,7 @@ import 'package:flutter/scheduler.dart' show SchedulerBinding;
 import '../core/application_logger.dart';
 import 'package:liquid_droplet_glass/liquid_droplet_glass.dart'
     show DropletAmbience;
-import 'blur_budget.dart';
+import '../ui/blur_budget.dart';
 import 'chrome_glass_frame.dart' show captureRegionSync;
 
 final ValueNotifier<double> globalScrollOffset = ValueNotifier<double>(0);

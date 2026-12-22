@@ -7,8 +7,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/settings.dart';
 import '../theme/theme_tint.dart';
 import 'floating_search_bar.dart';
-import 'glass_settings.dart';
-import 'press_scale.dart';
+import '../ui/glass_settings.dart';
+import '../ui/press_scale.dart';
 
 /// 玻璃底带材质链（GlassTopBar 与行级 GlassBand 共用）：壁纸/毛玻璃口径
 /// 填充 + BackdropFilter，毛玻璃关且非壁纸时实底兜底；壁纸模式不 solid，

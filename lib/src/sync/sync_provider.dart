@@ -14,7 +14,7 @@ import '../core/application_logger.dart';
 import '../core/text_norm.dart';
 import '../core/json_safe.dart';
 import '../favorites/favorites_provider.dart';
-import '../home/home_providers.dart' show pullListenServerSnapshot;
+import '../analytics/listen_stats.dart' show pullListenServerSnapshot;
 import '../library/library_provider.dart';
 import '../notifications/notification_service.dart';
 import '../playlist/playlist_provider.dart';

@@ -1,17 +1,16 @@
-import 'package:xianyu_music_mobile/src/widgets/predictive_dialog_route.dart';
+import 'package:xianyu_music_mobile/src/ui/predictive_dialog_route.dart';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../src/core/db_path.dart';
-import '../../src/core/app_colors.dart';
+import '../../src/theme/app_colors.dart';
 import '../../src/core/json_safe.dart';
-import '../../src/widgets/app_toast.dart';
+import '../../src/ui/app_toast.dart';
 import '../../src/widgets/glass_appbar.dart';
 import '../../src/library/library_provider.dart';
-import '../../src/rust/api.dart';
 import '../../src/i18n/i18n.dart';
+import '../../src/library/batch_rename_service.dart';
 
 class BatchRenamePage extends ConsumerStatefulWidget {
   const BatchRenamePage({super.key, this.embedded = false});
@@ -78,7 +77,9 @@ class _BatchRenamePageState extends ConsumerState<BatchRenamePage> {
         'remove_track_prefix': _removeTrackPrefix,
         'remove_source_prefix': _removeSourcePrefix,
       });
-      final json = await previewRename(rootPath: folder, configJson: config);
+      final json = await ref
+          .read(batchRenameServiceProvider)
+          .preview(folder, config);
       final list = jsonMapList(jsonDecode(json));
       if (!mounted) return;
       setState(() {
@@ -130,9 +131,9 @@ class _BatchRenamePageState extends ConsumerState<BatchRenamePage> {
             },
           )
           .toList();
-      final count = await applyRename(operationsJson: jsonEncode(ops));
-      final dbPath = await ref.read(dbPathProvider.future);
-      await refreshFolderSongs(dbPath: dbPath, folderPath: _folder!);
+      final service = ref.read(batchRenameServiceProvider);
+      final count = await service.apply(jsonEncode(ops));
+      await service.refreshFolder(_folder!);
       await ref.read(libraryProvider.notifier).load();
       if (!mounted) return;
       setState(() {

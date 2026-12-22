@@ -1,10 +1,10 @@
 import 'dart:async';
 
-import 'package:xianyu_music_mobile/src/widgets/predictive_dialog_route.dart';
+import 'package:xianyu_music_mobile/src/ui/predictive_dialog_route.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../src/widgets/squircle.dart';
+import '../../src/ui/squircle.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../src/auth/auth_provider.dart';
@@ -21,19 +21,19 @@ import '../../src/playlist/playlist_delete.dart';
 import '../../src/playlist/playlist_provider.dart';
 import '../../src/playlist/playlist_store.dart';
 import '../../src/recent/recent_provider.dart';
-import '../../src/widgets/app_toast.dart';
-import '../../src/widgets/cover_image.dart';
+import '../../src/ui/app_toast.dart';
+import '../../src/ui/cover_image.dart';
 import '../../src/widgets/drag_handle.dart';
-import '../../src/widgets/glass_settings.dart';
+import '../../src/ui/glass_settings.dart';
 import '../../src/widgets/glass_appbar.dart';
-import '../../src/widgets/online_cover.dart';
+import '../../src/ui/online_cover.dart';
 import '../../src/widgets/page_search_bar.dart';
-import '../../src/widgets/press_scale.dart';
-import '../../src/widgets/sheet_dialog.dart';
+import '../../src/ui/press_scale.dart';
+import '../../src/ui/sheet_dialog.dart';
 import '../../src/widgets/user_avatar.dart';
 import '../home/discover_section.dart' show StatsSummaryCard;
 import '../home/online_detail_page.dart';
-import '../search/search_page.dart' show searchSessionProvider;
+import '../../src/search/search_session.dart' show searchSessionProvider;
 import '../../src/responsive/landscape.dart';
 import '../../src/i18n/i18n.dart';
 part 'mine_page.cards.dart';

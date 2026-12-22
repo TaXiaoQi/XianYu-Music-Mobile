@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../navigation/shell.dart' show isLandscapeProvider;
+import '../core/layout_state.dart' show isLandscapeProvider;
 
 class LandscapeGate extends ConsumerWidget {
   const LandscapeGate({

@@ -7,7 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../src/auth/auth_provider.dart';
-import '../../src/core/app_colors.dart';
+import '../../src/theme/app_colors.dart';
 import '../../src/core/settings.dart';
 import '../../src/i18n/i18n.dart';
 import '../../src/theme/remote_theme.dart';
@@ -16,9 +16,9 @@ import '../../src/theme/remote_theme_tile.dart';
 import '../../src/theme/theme_icon.dart';
 import '../../src/theme/theme_package.dart';
 import '../../src/theme/theme_store.dart';
-import '../../src/widgets/app_toast.dart';
+import '../../src/ui/app_toast.dart';
 import '../../src/widgets/glass_appbar.dart';
-import '../../src/widgets/press_scale.dart';
+import '../../src/ui/press_scale.dart';
 
 /// 主题中心：本地导入 + 应用，并接入广场与我的上传。
 /// 「我的下载」已按产品决定删除——主题层无来源信息，做出来只会是「本地」的重复页。

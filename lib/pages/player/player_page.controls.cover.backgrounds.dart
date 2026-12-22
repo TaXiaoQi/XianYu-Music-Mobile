@@ -5,7 +5,7 @@ import '../../src/cloud/cloud_head_meta.dart';
 import '../../src/player/player_provider.dart';
 import '../../src/widgets/cover_hero.dart';
 import '../../src/widgets/flying_cover.dart';
-import '../../src/widgets/cover_image.dart';
+import '../../src/ui/cover_image.dart';
 import '../../src/theme/page_wallpaper.dart' show themedPageWallpaperProvider;
 import '../../src/widgets/predictive_cover_return.dart';
 import 'player_page.controls.cover.dart';

@@ -9,7 +9,7 @@ import 'package:path_provider/path_provider.dart';
 import '../core/application_logger.dart';
 import '../core/settings.dart';
 import '../effects/sound_effect_provider.dart';
-import '../library/saf_channel.dart';
+import '../core/saf_channel.dart';
 import '../rust/api.dart' hide normalizeMediaRequestHeaders, sanitizeMediaUrl;
 import 'mv_auto_sync.dart';
 import 'usb_exclusive_service.dart';

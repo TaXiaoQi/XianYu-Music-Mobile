@@ -10,7 +10,7 @@ import '../plugin/plugin_dispatch.dart';
 import '../plugin/plugin_engine.dart';
 import '../plugin/plugin_models.dart';
 import '../plugin/plugin_provider.dart';
-import 'media_url.dart';
+import '../core/media_url.dart';
 import '../i18n/i18n.dart';
 import 'player_provider.dart';
 

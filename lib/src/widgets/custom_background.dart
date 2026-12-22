@@ -6,10 +6,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:video_player/video_player.dart';
-import '../core/app_colors.dart';
+import '../theme/app_colors.dart';
 import '../core/settings.dart';
 import '../theme/page_wallpaper.dart';
-import 'glass_settings.dart';
+import '../ui/glass_settings.dart';
 import '../core/application_logger.dart';
 
 /// 视频壁纸帧平均色（含遮罩/模糊后的实际观感）：

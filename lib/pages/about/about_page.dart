@@ -3,16 +3,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../src/auth/account_api.dart';
 import '../../src/auth/server_models.dart';
-import '../../src/core/app_colors.dart';
+import '../../src/theme/app_colors.dart';
 import '../../src/core/developer_mode.dart';
 import '../../src/core/platform_caps.dart';
 import '../../src/core/settings.dart';
 import '../../src/update/app_update.dart';
 import '../../src/widgets/app_logo.dart';
-import '../../src/widgets/app_toast.dart';
+import '../../src/ui/app_toast.dart';
 import '../../src/widgets/glass_appbar.dart';
-import '../../src/widgets/press_scale.dart';
-import '../../src/widgets/sheet_dialog.dart';
+import '../../src/ui/press_scale.dart';
+import '../../src/ui/sheet_dialog.dart';
 import '../../src/i18n/i18n.dart';
 
 class AboutPage extends ConsumerStatefulWidget {

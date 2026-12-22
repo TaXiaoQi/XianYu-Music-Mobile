@@ -7,13 +7,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../src/favorites/favorites_provider.dart';
 import '../../src/core/application_logger.dart';
+import '../../src/core/text_match.dart';
 import '../../src/core/haptics.dart';
-import '../../src/core/app_colors.dart';
+import '../../src/theme/app_colors.dart';
 import '../../src/theme/theme_icon.dart';
 import '../../src/theme/theme_tint.dart';
-import '../../src/core/db_path.dart';
 import '../../src/library/library_provider.dart';
 import '../../src/online/online_search_provider.dart';
+import '../../src/online/online_search_service.dart';
 import '../../src/plugin/plugin_backup_import.dart';
 import '../../src/plugin/plugin_dispatch.dart';
 import '../../src/plugin/plugin_engine.dart';
@@ -22,13 +23,12 @@ import '../../src/plugin/plugin_provider.dart';
 import '../../src/player/player_provider.dart';
 import '../../src/recognize/recognize_service.dart';
 import '../../src/navigation/shell.dart';
-import '../../src/rust/api.dart';
 import '../../src/widgets/add_to_playlist_sheet.dart';
-import '../../src/widgets/app_toast.dart';
+import '../../src/ui/app_toast.dart';
 import '../../src/widgets/glass_appbar.dart';
 import '../../src/widgets/flying_cover.dart';
-import '../../src/widgets/online_cover.dart';
-import '../../src/widgets/press_scale.dart';
+import '../../src/ui/online_cover.dart';
+import '../../src/ui/press_scale.dart';
 import '../../src/i18n/i18n.dart';
 part 'recognize_page.widgets.dart';
 part 'recognize_page.ext1.dart';
@@ -72,7 +72,7 @@ class _RecognizePageState extends ConsumerState<RecognizePage>
   static String _normTitle(String s) {
     // Core 优先（music/match_norm::loose_norm，7202283）；桥异常回退 Dart 原实现
     try {
-      return looseNorm(text: s);
+      return looseMatchNormText(s);
     } catch (e) {
       AppLog.debug('app', 'recognize_page 忽略异常: $e');
     }
@@ -85,7 +85,7 @@ class _RecognizePageState extends ConsumerState<RecognizePage>
   static bool _titleMatches(String a, String b) {
     // Core 优先（music/match_norm::loose_contains：归一后为空 → false、双方 ≥3 字互含）
     try {
-      return looseContains(a: a, b: b);
+      return looseMatchContainsText(a, b);
     } catch (e) {
       AppLog.debug('app', 'recognize_page 忽略异常: $e');
     }

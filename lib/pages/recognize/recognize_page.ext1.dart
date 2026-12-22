@@ -107,7 +107,9 @@ extension _RecognizePageStatePart1 on _RecognizePageState {
     final notifier = ref.read(playerProvider.notifier);
     final local = await _findLocalMatch(m);
     if (local != null) {
-      await ref.read(libraryProvider.notifier).playList([local], 0);
+      await ref.read(playerProvider.notifier).playQueue([
+        local.toQueueItem(),
+      ], startIndex: 0);
       if (mounted) {
         showXianYuToast(
           context,
@@ -160,13 +162,9 @@ extension _RecognizePageStatePart1 on _RecognizePageState {
 
   Future<Song?> _findLocalMatch(RecognizeMatch m) async {
     try {
-      final dbPath = await ref.read(dbPathProvider.future);
-      final json = await searchLibrarySongs(
-        dbPath: dbPath,
-        query: m.name,
-        limit: BigInt.from(50),
-      );
-      final list = jsonMapList(jsonDecode(json)).map(Song.fromJson).toList();
+      final list = await ref
+          .read(libraryProvider.notifier)
+          .searchSongs(m.name, limit: 50);
       Song? titleOnly;
       for (final s in list) {
         if (!_RecognizePageState._titleMatches(m.name, s.title)) continue;

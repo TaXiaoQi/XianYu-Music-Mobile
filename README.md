@@ -169,20 +169,66 @@ flutter build app                        # 商店包（AppGallery 上架用）
 
 ## 📐 技术架构
 
-移动端采用 Flutter + Rust 双层架构：Flutter 负责 UI 与状态，Rust 核心（`xianyu_core`）负责音频引擎、音乐库、插件运行时等高性能计算，两者通过 [flutter_rust_bridge](https://github.com/fzyzcjy/flutter_rust_bridge) 类型安全桥接，Rust 代码与桌面端同源复用。
+移动端采用 **Flutter（表现/状态）+ Rust Core（业务/高性能计算）** 双层架构：
+Flutter 负责 UI、导航与 Riverpod 状态，Rust `xianyu_core` 负责音频引擎、音乐库、插件运行时等高性能计算，
+两者通过 [flutter_rust_bridge](https://github.com/fzyzcjy/flutter_rust_bridge) 类型安全桥接，Rust 代码与桌面端同源复用。
 
 ```mermaid
-graph TD
-    A[Flutter UI<br/>pages + widgets] --> B[Riverpod 状态层<br/>player_provider + 各域 Provider]
-    B --> C[flutter_rust_bridge 桥接]
-    C --> D[Rust 核心 xianyu_core<br/>player / music / plugins / toolbox ...]
-    D --> E[平台层<br/>Android / HarmonyOS]
+flowchart TB
+    subgraph APP[入口与导航]
+        main["lib/main.dart<br/>启动初始化 · 平台适配 · runApp"]
+        app["lib/app.dart<br/>MaterialApp · 主题 · 全局浮层"]
+        nav["lib/src/navigation/<br/>路由 · 导航状态 · 页面壳"]
+    end
 
-    style A fill:#f5faff,stroke:#3178C6;
-    style B fill:#fff7e6,stroke:#ffa940;
-    style D fill:#f6ffed,stroke:#52c41a;
-    style E fill:#fff0f6,stroke:#eb2f96;
+    subgraph UI[表现层]
+        pages["lib/pages/<br/>25 个功能页域：home / library / player / cloud / plugin / settings / ..."]
+        widgets["lib/src/widgets/ · responsive · theme<br/>液态玻璃 · 毛玻璃 · 弹窗/Toast/滑条 · 响应式适配"]
+        glass["liquid_droplet_glass/<br/>水滴指示器独立 UI 包"]
+    end
+
+    subgraph DOMAIN[状态与业务域 lib/src]
+        biz["业务域 Provider / Notifier / Repository<br/>player · library · search · playlist · sync · plugin<br/>cloud · auth · download · effects · lyrics · home · remote · watch_link · trial ..."]
+        core["core<br/>settings · secure_store · app_http · json_parse · 安全/日志/基础模型"]
+    end
+
+    subgraph BRIDGE[跨语言桥接]
+        frb["lib/src/rust/<br/>flutter_rust_bridge 2.12.0 生成绑定（不手改）"]
+        api["rust/src/api/<br/>统一 JSON 命令出口"]
+        shell["rust/ 薄壳 crate<br/>xianyu_core 子模块集成 · libxianyu_core.so"]
+    end
+
+    subgraph CORE[Rust 共享核心]
+        xcore["xianyu_core（full）<br/>player / music / cloud / remote / plugins / toolbox<br/>database / statistics / recognize / download ..."]
+        guard["xy-plugin-host + xy-net-guard<br/>QuickJS 沙箱 · SSRF 校验 / DNS pinning"]
+    end
+
+    subgraph PLATFORM[平台原生层]
+        android["android/ Kotlin<br/>MediaSession / audio_service · WatchLink 服务端 · 预测性返回"]
+        ohos["ohos/ ArkTS<br/>屏形探测 · 表冠 RotaryDispatcher · 保活 · 返回收口"]
+        ios["ios/ Swift<br/>音频会话 · 后台与权限适配"]
+    end
+
+    main --> app --> nav --> pages
+    pages --> widgets
+    widgets --> glass
+    pages --> biz
+    biz --> core
+    biz --> frb --> api --> shell --> xcore
+    xcore --> guard
+    xcore --> android
+    xcore --> ohos
+    xcore --> ios
 ```
+
+**分层依赖约束：**
+
+- **表现层（`lib/pages/`、`lib/src/widgets/`、`lib/src/responsive/`）** 只调用 `lib/src/<domain>/` 暴露的 Provider / Notifier，不直接访问 `lib/src/rust/api.dart`（既有少量直连不再扩散，新代码经 service/provider）。
+- **业务域（`lib/src/{player,library,search,playlist,sync,plugin,cloud,auth,download,effects,lyrics,...}`）** 依赖 `lib/src/core/` 与生成绑定；跨域协作优先走 service/provider 注入，避免 UI 反向依赖。
+- **core** 只提供设置/安全存储/HTTP/JSON/日志等基础能力，不依赖业务域或页面。
+- **Rust 侧**：`rust/src/api/` 是跨语言命令唯一出口；共享业务逻辑下沉 `xianyu_core` / `xy-plugin-host`，平台壳只做适配，不复制共享规则。
+- **平台原生层**：Android / HarmonyOS / iOS 仅承载生命周期、媒体会话、权限、蓝牙/表冠等系统能力；缺失时 Dart 侧有降级路径。
+- 上述约束与文件规模/异步/错误处理门禁由 `docs/coding_standards.md` 与 `test/architecture_invariants_test.dart` 共同校验。
 
 ### 模块划分
 

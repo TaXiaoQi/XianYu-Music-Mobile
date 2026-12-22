@@ -2,8 +2,8 @@ import 'dart:ui';
 
 import 'package:flutter/material.dart';
 
-import 'cover_image.dart';
-import 'squircle.dart';
+import '../ui/cover_image.dart';
+import '../ui/squircle.dart';
 
 class PlayerCoverShuttle extends StatelessWidget {
   const PlayerCoverShuttle({

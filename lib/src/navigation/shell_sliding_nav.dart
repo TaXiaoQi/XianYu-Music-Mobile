@@ -17,7 +17,7 @@ import 'package:liquid_droplet_glass/liquid_droplet_glass.dart'
         kDropletRefractBoost,
         kDropletVelocityGain;
 import '../core/settings.dart';
-import '../widgets/glass_settings.dart';
+import '../ui/glass_settings.dart';
 import 'page_switch_tab_view.dart' show tabSwipePageFraction;
 import '../widgets/mini_player_bar.dart' show LiveLiquidSurface;
 import '../widgets/liquid_glass_tab_indicator.dart' show DropletEdgePainter;

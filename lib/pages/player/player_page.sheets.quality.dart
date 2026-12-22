@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../src/player/mv_source.dart';
+import '../../src/core/mv_source.dart';
 import '../../src/player/mv_provider.dart';
-import '../../src/player/online_quality_probe.dart';
+import '../../src/core/online_quality_probe.dart';
 import '../../src/player/player_provider.dart';
-import '../../src/widgets/app_toast.dart';
-import '../../src/widgets/modern_dialog.dart';
-import '../../src/widgets/press_scale.dart';
+import '../../src/ui/app_toast.dart';
+import '../../src/ui/modern_dialog.dart';
+import '../../src/ui/press_scale.dart';
 import '../../src/i18n/i18n.dart';
 import 'dart:async';
 import 'player_page.controls.audio.dart';

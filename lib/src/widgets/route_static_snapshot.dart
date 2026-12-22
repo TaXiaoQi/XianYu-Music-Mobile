@@ -4,7 +4,7 @@ import 'ui_image_safe_dispose.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'glass_settings.dart';
+import '../ui/glass_settings.dart';
 
 class RouteStaticSnapshot extends ConsumerStatefulWidget {
   const RouteStaticSnapshot({

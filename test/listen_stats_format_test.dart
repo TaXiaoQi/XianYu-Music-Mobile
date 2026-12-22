@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:xianyu_music_mobile/src/home/home_providers.dart';
+import 'package:xianyu_music_mobile/src/analytics/listen_stats.dart';
 
 /// 统计卡与横屏封面轮播共用的时长文案。
 ///

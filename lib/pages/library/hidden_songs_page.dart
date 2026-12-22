@@ -3,14 +3,12 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../src/core/app_colors.dart';
+import '../../src/theme/app_colors.dart';
 import '../../src/core/application_logger.dart';
-import '../../src/core/db_path.dart';
 import '../../src/i18n/i18n.dart';
 import '../../src/library/library_provider.dart';
 import '../../src/library/song_removal.dart';
-import '../../src/rust/api.dart';
-import '../../src/widgets/app_toast.dart';
+import '../../src/ui/app_toast.dart';
 import '../../src/widgets/glass_appbar.dart';
 
 /// 「已隐藏的歌曲」：从曲库移除但文件仍在磁盘上的条目。
@@ -29,12 +27,9 @@ class _HiddenSongsPageState extends ConsumerState<HiddenSongsPage> {
     if (songs.isEmpty || _busy) return;
     setState(() => _busy = true);
     try {
-      final dbPath = await ref.read(dbPathProvider.future);
-      await setLibrarySongsHidden(
-        dbPath: dbPath,
-        paths: songs.map((s) => s.path).toList(),
-        hidden: false,
-      );
+      await ref
+          .read(libraryProvider.notifier)
+          .setSongsHidden(songs.map((s) => s.path).toList(), hidden: false);
       if (!mounted) return;
       ref.invalidate(hiddenSongsProvider);
       await ref.read(libraryProvider.notifier).load();

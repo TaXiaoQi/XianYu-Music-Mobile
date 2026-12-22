@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:xianyu_music_mobile/src/library/saf_channel.dart';
+import 'package:xianyu_music_mobile/src/core/saf_channel.dart';
 
 /// SAF 路径反解单测：曲库删除要靠它把 `content://…/document/<docId>`
 /// 还原成 (treeUri, docId) 才能调 DocumentsContract.deleteDocument。

@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../core/application_logger.dart';
-import '../widgets/predictive_back_transitions.dart';
+import '../ui/predictive_back_transitions.dart';
 import '../widgets/ios_edge_back_driver.dart';
 import '../widgets/flying_cover.dart';
 import '../widgets/predictive_cover_return.dart';

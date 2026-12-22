@@ -2,14 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../src/effects/sound_effect_provider.dart';
-import '../../src/core/app_colors.dart';
+import '../../src/theme/app_colors.dart';
 import '../../src/core/settings.dart';
 import '../../src/player/player_provider.dart';
 import '../../src/player/spatial_audio.dart';
-import '../../src/widgets/app_toast.dart';
+import '../../src/ui/app_toast.dart';
 import '../../src/widgets/glass_appbar.dart';
-import '../../src/widgets/press_scale.dart';
-import '../../src/widgets/sheet_dialog.dart';
+import '../../src/ui/press_scale.dart';
+import '../../src/ui/sheet_dialog.dart';
 import '../../src/i18n/i18n.dart';
 
 part 'effects_page.eq.dart';

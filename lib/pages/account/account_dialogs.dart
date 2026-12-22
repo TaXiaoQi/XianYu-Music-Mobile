@@ -1,12 +1,12 @@
-import 'package:xianyu_music_mobile/src/widgets/predictive_dialog_route.dart';
+import 'package:xianyu_music_mobile/src/ui/predictive_dialog_route.dart';
 import 'package:flutter/material.dart';
 
 import '../../src/auth/auth_provider.dart';
-import '../../src/rust/api.dart';
+import '../../src/auth/account_validators.dart';
 import 'human_captcha_dialog.dart';
 import '../../src/i18n/i18n.dart';
-import '../../src/widgets/app_toast.dart';
-import '../../src/widgets/press_scale.dart';
+import '../../src/ui/app_toast.dart';
+import '../../src/ui/press_scale.dart';
 import '../../src/core/application_logger.dart';
 
 part 'account_dialogs.password.dart';

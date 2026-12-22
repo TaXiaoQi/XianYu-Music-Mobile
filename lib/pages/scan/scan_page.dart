@@ -13,9 +13,9 @@ import '../../src/auth/auth_provider.dart';
 import '../../src/core/application_logger.dart';
 import '../../src/i18n/i18n.dart';
 import '../../src/navigation/shell.dart';
-import '../../src/widgets/app_toast.dart';
-import '../../src/widgets/predictive_dialog_route.dart';
-import '../../src/widgets/press_scale.dart';
+import '../../src/ui/app_toast.dart';
+import '../../src/ui/predictive_dialog_route.dart';
+import '../../src/ui/press_scale.dart';
 part 'scan_page.ext1.dart';
 part 'scan_page.ext2.dart';
 

@@ -33,8 +33,14 @@ CI 执行同样四步。任何新增告警都必须在当次改动内解决，�
   `account_api`）的独立 library 拆分。
 - 函数/方法建议 ≤ 70 行，`build` 方法建议 ≤ 120 行；超长 `build` 按区域拆成私有
   `StatelessWidget` / `StatefulWidget`（同时缩小重建范围）。
-- 依赖方向：`pages → src/{domain} → src/core`；页面不直接调用 `src/rust/api.dart`
-  （既有代码中的少量直连不再扩散，新代码走对应 service/provider）。
+- 依赖方向：`入口 → 表现层 → 业务域（DAG）→ ui 组件层 → core → rust/i18n`；
+  页面**禁止**直连 `src/rust/api.dart` 或 `src/rust/frb_generated.dart`，统一走领域 service/provider。
+  分层模型与已完成的解耦见 `docs/architecture_dependencies.md`：
+  - `src/core` 只允许依赖 `src/core` 与 `src/rust`，不得反向依赖 i18n/theme/auth/lyrics/sync/UI 等上层；
+  - 业务域不得依赖表现层（`pages` / `src/widgets` / `src/navigation` / `src/overlay`）；
+  - `src/ui` 为纯组件层，仅允许依赖 `ui/core/theme/i18n/rust`；
+  - 业务域之间按 `src/<domain>` 分组必须构成无环 DAG；非 `src/home` 模块不得依赖 `home`；`plugin`/`cloud` 不得依赖 `player`；
+  - 以上规则均已在 `test/architecture_invariants_test.dart` 中写成可执行断言。
 
 ## 3. 异步与错误处理
 

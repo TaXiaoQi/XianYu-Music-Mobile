@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../src/navigation/shell.dart' show landscapeSettingsCategoryProvider;
 import '../../src/widgets/floating_search_bar.dart';
-import '../../src/widgets/press_scale.dart';
+import '../../src/ui/press_scale.dart';
 import '../../src/i18n/i18n.dart';
 import '../../src/cloud/cloud_registry.dart';
 import '../../src/cloud/cloud_types.dart';

@@ -6,7 +6,7 @@
 import 'dart:convert';
 
 import '../core/link_crypto.dart';
-import '../watch_link/protocol.dart';
+import '../core/link_protocol.dart';
 
 const int kDesktopLinkProtocolVersion = 4;
 const String kDesktopLinkEncAlgo = kLinkEncAlgo;

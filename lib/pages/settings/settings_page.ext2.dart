@@ -2,14 +2,14 @@ import 'dart:math' show min;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import '../../src/core/app_colors.dart';
+import '../../src/theme/app_colors.dart';
 import '../../src/core/settings.dart';
 import '../../src/theme/theme_tint.dart';
 import '../../src/navigation/shell.dart' show landscapeSettingsCategoryProvider;
 import '../../src/widgets/glass_appbar.dart';
 import '../../src/widgets/floating_search_bar.dart';
 import '../../src/widgets/landscape_page_fade.dart';
-import '../../src/widgets/press_scale.dart';
+import '../../src/ui/press_scale.dart';
 import '../../src/i18n/i18n.dart';
 import 'settings_page.dart';
 

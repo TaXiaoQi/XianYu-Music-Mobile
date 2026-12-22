@@ -8,19 +8,20 @@ import '../core/application_logger.dart';
 import '../core/app_http.dart';
 import '../core/db_path.dart';
 import '../cloud/cloud_credentials_store.dart';
+import '../cloud/cloud_play_context.dart';
 import '../cloud/cloud_filename.dart';
 import '../cloud/cloud_head_meta.dart';
 import '../cloud/cloud_registry.dart';
 import '../cloud/cloud_types.dart';
 import '../i18n/i18n.dart';
-import '../player/player_provider.dart';
+import '../core/queue_item.dart';
 import '../plugin/plugin_backup_import.dart';
 import '../plugin/fallback_modules/registry.dart';
 import '../plugin/fallback_modules/types.dart';
 import '../plugin/plugin_provider.dart';
 import '../plugin/plugin_search.dart';
 import '../rust/api.dart';
-import 'lyric_model.dart';
+import '../core/lyric_model.dart';
 import 'lyric_parser.dart';
 import '../core/network_policy.dart';
 part 'lyrics_repository.ext1.dart';
@@ -44,6 +45,16 @@ class LyricsRepository {
   final Ref _ref;
 
   static const _nativeLyricSources = {'tx', 'wy', 'kw', 'kg', 'mg'};
+
+  /// 解析原始歌词文本为歌词 JSON（页面不直接调用 Rust FFI）。
+  Future<String> parseRawLyricsJson(String rawLyrics) =>
+      parseLyrics(rawLyrics: rawLyrics);
+
+  /// 读取本地歌曲歌词载荷 JSON（页面不直接调用 Rust FFI）。
+  Future<String> lyricsPayloadJsonForPath(String path) async {
+    final dbPath = await _ref.read(dbPathProvider.future);
+    return getSongLyricsPayload(dbPath: dbPath, path: path);
+  }
 }
 
 String pickPluginMainText(Map<String, dynamic> res) {

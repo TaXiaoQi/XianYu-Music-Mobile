@@ -13,13 +13,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../src/cloud/cloud_types.dart';
-import '../../src/core/app_colors.dart';
+import '../../src/theme/app_colors.dart';
 import '../../src/core/application_logger.dart';
 import '../../src/i18n/i18n.dart';
-import '../../src/widgets/app_toast.dart';
+import '../../src/ui/app_toast.dart';
 import '../../src/widgets/glass_appbar.dart';
-import '../../src/widgets/predictive_dialog_route.dart';
-import '../../src/widgets/press_scale.dart';
+import '../../src/ui/predictive_dialog_route.dart';
+import '../../src/ui/press_scale.dart';
 
 /// 登录输入框默认态边框：16 圆角无边框（填充底色裸露）。
 OutlineInputBorder cloudLoginBorder() => OutlineInputBorder(

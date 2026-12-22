@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../auth/account_api.dart';
 import '../core/application_logger.dart';
 import '../core/db_path.dart';
-import '../home/home_providers.dart';
+import '../analytics/listen_stats.dart';
 import '../online/online_meta_store.dart';
 import '../recent/recent_provider.dart';
 import '../rust/api.dart' hide normalizeMediaRequestHeaders, sanitizeMediaUrl;
@@ -125,7 +125,6 @@ class PlayStatsReporter {
         });
         await statsRecordPlay(dbPath: dbPath, payloadJson: payloadJson);
         stateRef.invalidate(listenStatsProvider);
-        stateRef.invalidate(mostPlayedProvider);
       } catch (e) {
         AppLog.warn('stats', 'record_play_stats 失败: $e');
       }

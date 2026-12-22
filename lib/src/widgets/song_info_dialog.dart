@@ -14,9 +14,9 @@ import '../rust/api.dart';
 // 经 api.dart 无导出，需单独引入（见 frb 生成物结构）
 import '../rust/music/types.dart' show LyricsStorageSource;
 
-import 'predictive_dialog_route.dart';
-import 'app_toast.dart';
-import 'press_scale.dart';
+import '../ui/predictive_dialog_route.dart';
+import '../ui/app_toast.dart';
+import '../ui/press_scale.dart';
 import '../i18n/i18n.dart';
 
 Future<void> showSongInfoDialog(

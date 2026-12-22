@@ -50,6 +50,18 @@ class _AllSongsTabState extends ConsumerState<_AllSongsTab> {
       hasRealFile: hasReal,
     );
     if (mode == null || !mounted) return;
+    final paths = target.map((s) => s.path).toList();
+    final currentPath = ref.read(playerProvider).current?.path;
+    if (currentPath != null && paths.contains(currentPath)) {
+      try {
+        await ref.read(playerProvider.notifier).next();
+        await ref
+            .read(playerProvider.notifier)
+            .pauseFromSystem(origin: 'song_removal');
+      } catch (e) {
+        AppLog.warn('library', '删除前暂停播放失败: $e');
+      }
+    }
     final outcome = await ref.read(songRemovalProvider).apply(target, mode);
     if (!mounted) return;
     widget.batch.exit();
@@ -206,8 +218,12 @@ class _AllSongsTabState extends ConsumerState<_AllSongsTab> {
                 batch: widget.batch,
                 padding: EdgeInsets.only(top: topPad, bottom: bottomPad),
                 onRemoveSong: (s) => _removeSongs([s]),
-                onPlay: (list, i) =>
-                    ref.read(libraryProvider.notifier).playList(list, i),
+                onPlay: (list, i) => ref
+                    .read(playerProvider.notifier)
+                    .playQueue(
+                      list.map((s) => s.toQueueItem()).toList(),
+                      startIndex: i,
+                    ),
                 onReorder: (oldIndex, newIndex) {
                   if (newIndex < 0 ||
                       newIndex >= songs.length ||
@@ -233,8 +249,12 @@ class _AllSongsTabState extends ConsumerState<_AllSongsTab> {
                 batch: widget.batch,
                 padding: EdgeInsets.only(top: topPad, bottom: bottomPad),
                 onRemoveSong: (s) => _removeSongs([s]),
-                onPlay: (list, i) =>
-                    ref.read(libraryProvider.notifier).playList(list, i),
+                onPlay: (list, i) => ref
+                    .read(playerProvider.notifier)
+                    .playQueue(
+                      list.map((s) => s.toQueueItem()).toList(),
+                      startIndex: i,
+                    ),
               );
 
         return Stack(

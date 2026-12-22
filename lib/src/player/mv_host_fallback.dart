@@ -4,7 +4,7 @@ import '../core/json_safe.dart';
 import 'dart:convert';
 import '../core/app_http.dart';
 import '../core/application_logger.dart';
-import 'mv_source.dart';
+import '../core/mv_source.dart';
 
 String _firstString(List<dynamic Function()> getters) {
   for (final g in getters) {

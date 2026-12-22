@@ -1,4 +1,6 @@
 import '../core/json_safe.dart';
+import '../core/navigation_keys.dart';
+export '../core/navigation_keys.dart';
 
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -6,7 +8,7 @@ import 'package:go_router/go_router.dart';
 import '../core/application_logger.dart';
 import '../auth/auth_provider.dart';
 import '../widgets/predictive_back_tab_switch.dart';
-import '../widgets/blur_budget.dart';
+import '../ui/blur_budget.dart';
 
 import '../../pages/home/home_page.dart';
 import '../../pages/home/daily_recommend_page.dart';
@@ -64,8 +66,6 @@ export 'routes_cover.zoom.dart';
 export 'routes_player_cover.dart';
 export 'routes_player_host.dart';
 export 'routes_shell.dart';
-
-final appNavigatorKey = GlobalKey<NavigatorState>();
 
 final _branchKeys = <GlobalKey>[GlobalKey(), GlobalKey(), GlobalKey()];
 final appRouter = GoRouter(

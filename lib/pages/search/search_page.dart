@@ -1,25 +1,21 @@
-import '../../src/core/json_safe.dart';
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../src/auth/account_api.dart';
-import '../../src/core/app_colors.dart';
+import '../../src/theme/app_colors.dart';
 import '../../src/core/application_logger.dart';
-import '../../src/core/db_path.dart';
 import '../../src/core/settings.dart';
 import '../../src/library/library_provider.dart';
 import '../../src/navigation/shell.dart';
 import '../../src/plugin/plugin_provider.dart';
-import '../../src/rust/api.dart';
 import '../../src/search/search_history_store.dart';
 import '../../src/widgets/glass_appbar.dart';
-import '../../src/widgets/glass_settings.dart';
+import '../../src/ui/glass_settings.dart';
 import '../../src/widgets/floating_search_bar.dart';
-import '../../src/widgets/press_scale.dart';
+import '../../src/ui/press_scale.dart';
 import '../../src/widgets/custom_background.dart';
 import '../../src/i18n/i18n.dart';
 import 'search_page.catalog_tab.dart';
@@ -27,6 +23,9 @@ import 'search_page.models.dart';
 import 'search_page.result_bar.dart';
 import 'search_page.track_tab.dart';
 import 'search_page.idle.dart';
+import '../../src/search/search_session.dart';
+export '../../src/navigation/landscape_search_state.dart';
+export '../../src/search/search_session.dart';
 export 'search_page.catalog_tab.dart';
 export 'search_page.idle.dart';
 export 'search_page.models.dart';
@@ -584,13 +583,9 @@ extension _SearchPageInput on _SearchPageState {
       feed(h);
     }
     try {
-      final dbPath = await ref.read(dbPathProvider.future);
-      final json = await searchLibrarySongs(
-        dbPath: dbPath,
-        query: q,
-        limit: BigInt.from(10),
-      );
-      final list = jsonMapList(jsonDecode(json)).map(Song.fromJson).toList();
+      final list = await ref
+          .read(libraryProvider.notifier)
+          .searchSongs(q, limit: 10);
       for (final s in list) {
         feed(s.title);
         feed(s.artist);
@@ -632,59 +627,3 @@ extension _SearchPageInput on _SearchPageState {
 }
 
 // ==================== 在线搜索会话 ====================
-
-class SearchSession {
-  final String query;
-  final String sourceId;
-  const SearchSession({this.query = '', this.sourceId = ''});
-}
-
-final searchSessionProvider =
-    NotifierProvider<SearchSessionNotifier, SearchSession>(
-      SearchSessionNotifier.new,
-    );
-
-class SearchSessionNotifier extends Notifier<SearchSession> {
-  @override
-  SearchSession build() => const SearchSession();
-
-  void startSearch(String query, String sourceId) =>
-      state = SearchSession(query: query, sourceId: sourceId);
-
-  void setSource(String id) =>
-      state = SearchSession(query: state.query, sourceId: id);
-}
-
-// ==================== 横屏搜索容器 ====================
-
-final landscapeSearchOpenProvider = StateProvider<bool>((ref) => false);
-
-final landscapeSearchResultsProvider = StateProvider<bool>((ref) => false);
-
-final landscapeSearchCtrlProvider = Provider<TextEditingController>((ref) {
-  final ctrl = TextEditingController();
-  ref.onDispose(ctrl.dispose);
-  return ctrl;
-});
-
-final landscapeSearchFocusProvider = Provider<FocusNode>((ref) {
-  final node = FocusNode();
-  ref.onDispose(node.dispose);
-  return node;
-});
-
-void closeLandscapeSearch(WidgetRef ref) {
-  ref.read(landscapeSearchOpenProvider.notifier).state = false;
-  ref.read(landscapeSearchResultsProvider.notifier).state = false;
-}
-
-void submitLandscapeSearch(WidgetRef ref, String raw) {
-  final q = raw.trim();
-  if (q.isEmpty) return;
-  FocusManager.instance.primaryFocus?.unfocus();
-  ref.read(landscapeSearchCtrlProvider).text = q;
-  ref.read(searchHistoryProvider.notifier).add(q);
-  final sourceId = ref.read(searchSessionProvider).sourceId;
-  ref.read(searchSessionProvider.notifier).startSearch(q, sourceId);
-  ref.read(landscapeSearchResultsProvider.notifier).state = true;
-}

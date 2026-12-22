@@ -4,12 +4,10 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../src/cloud/cloud_head_meta.dart';
 import '../../src/core/application_logger.dart';
-import '../../src/core/db_path.dart';
 import '../../src/lyrics/lyrics_repository.dart';
 import '../../src/lyrics/lyric_parser.dart';
 import '../../src/player/player_provider.dart';
-import '../../src/rust/api.dart';
-import '../../src/widgets/press_scale.dart';
+import '../../src/ui/press_scale.dart';
 import 'dart:async';
 import 'player_page.dart';
 
@@ -237,7 +235,9 @@ class _LyricPreviewState extends ConsumerState<LyricPreview>
                 if (!mounted || raw == null || raw.trim().isEmpty) return;
                 final emb = await compute(
                   parseLyricLinesJson,
-                  await parseLyrics(rawLyrics: raw),
+                  await ref
+                      .read(lyricsRepositoryProvider)
+                      .parseRawLyricsJson(raw),
                 );
                 if (!mounted || emb.isEmpty || path != widget.current?.path) {
                   return;
@@ -251,16 +251,16 @@ class _LyricPreviewState extends ConsumerState<LyricPreview>
           );
         }
       } else {
-        final dbPath = await ref.read(dbPathProvider.future);
-        var jsonStr = await getSongLyricsPayload(
-          dbPath: dbPath,
-          path: item.path,
-        );
+        var jsonStr = await ref
+            .read(lyricsRepositoryProvider)
+            .lyricsPayloadJsonForPath(item.path);
         // 本地导入曲目（SAF content URI）DB 查不到内嵌歌词，回落导入期
         // 提取的原文
         if ((jsonStr.isEmpty || jsonStr == 'null') &&
             (item.localLyricsRaw?.trim().isNotEmpty ?? false)) {
-          jsonStr = await parseLyrics(rawLyrics: item.localLyricsRaw!);
+          jsonStr = await ref
+              .read(lyricsRepositoryProvider)
+              .parseRawLyricsJson(item.localLyricsRaw!);
         }
         final parsed = (jsonStr.isNotEmpty && jsonStr != 'null')
             ? await compute(parseLyricLinesJson, jsonStr)

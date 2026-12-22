@@ -6,7 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/app_http.dart' show appRequest;
 import '../core/application_logger.dart';
-import 'media_url.dart';
+import '../core/media_url.dart';
 import '../core/network_policy.dart';
 
 class AudioHeadEntry {

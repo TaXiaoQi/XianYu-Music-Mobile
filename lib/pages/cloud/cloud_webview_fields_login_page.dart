@@ -16,8 +16,8 @@ import '../../src/cloud/providers/webview_login_support.dart';
 import '../../src/core/application_logger.dart';
 import '../../src/i18n/i18n.dart';
 import '../../src/navigation/shell.dart' show landscapeSettingsCategoryProvider;
-import '../../src/widgets/app_toast.dart';
-import '../../src/widgets/press_scale.dart';
+import '../../src/ui/app_toast.dart';
+import '../../src/ui/press_scale.dart';
 import 'cloud_login_form_kit.dart';
 
 /// 自绘账密登录页（webviewFields 范式，现役迅雷预填辅助通道）。

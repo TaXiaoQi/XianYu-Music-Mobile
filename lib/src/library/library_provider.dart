@@ -11,13 +11,13 @@ import '../core/json_safe.dart';
 import '../core/db_path.dart';
 import '../core/platform_caps.dart';
 import '../core/settings.dart';
+import '../core/queue_item.dart';
 import '../favorites/favorites_provider.dart';
-import '../player/player_provider.dart';
 import '../plugin/plugin_backup_import.dart';
 import '../playlist/playlist_provider.dart';
 import '../rust/api.dart';
 import 'ios_folder_channel.dart';
-import 'saf_channel.dart';
+import '../core/saf_channel.dart';
 
 class FolderUnauthorizedException implements Exception {
   final String folder;
@@ -700,24 +700,6 @@ class LibraryNotifier extends StateNotifier<LibraryState> {
     return _parseSongs(songsJson);
   }
 
-  Future<void> playFrom(int index) async {
-    final songs = state.songs;
-    if (songs.isEmpty) return;
-    await _playList(songs, index);
-  }
-
-  Future<void> playList(List<Song> songs, int index) async {
-    if (songs.isEmpty) return;
-    await _playList(songs, index);
-  }
-
-  Future<void> _playList(List<Song> songs, int index) async {
-    final items = songs.map((s) => s.toQueueItem()).toList();
-    await _ref
-        .read(playerProvider.notifier)
-        .playQueue(items, startIndex: index);
-  }
-
   Future<int> importFolderAsPlaylist(String path, {String? name}) async {
     final songs = await songsByFolder(path);
     if (songs.isEmpty) return 0;
@@ -758,3 +740,21 @@ final songByPathProvider = Provider<Map<String, Song>>((ref) {
   final songs = ref.watch(libraryProvider.select((s) => s.songs));
   return {for (final s in songs) s.path: s};
 });
+
+/// 曲库维护/检索统一出口：页面不直接调用 Rust FFI。
+extension LibraryMaintenance on LibraryNotifier {
+  Future<int> setSongsHidden(List<String> paths, {required bool hidden}) async {
+    final dbPath = await _ref.read(dbPathProvider.future);
+    return setLibrarySongsHidden(dbPath: dbPath, paths: paths, hidden: hidden);
+  }
+
+  Future<List<Song>> searchSongs(String query, {int limit = 10}) async {
+    final dbPath = await _ref.read(dbPathProvider.future);
+    final json = await searchLibrarySongs(
+      dbPath: dbPath,
+      query: query,
+      limit: BigInt.from(limit),
+    );
+    return jsonMapList(jsonDecode(json)).map(Song.fromJson).toList();
+  }
+}

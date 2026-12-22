@@ -201,19 +201,26 @@ class _LocalFolderTabState extends ConsumerState<_LocalFolderTab> {
       final fd = await SafChannel.openFd(treeUri, f.docId);
       if (fd < 0) continue;
       try {
-        final songJson = await parseAudioFromFdAndroid(
-          fd: fd,
-          fileName: f.name,
-          pathKey: path,
-          format: f.ext,
-        );
+        final songJson = await ref
+            .read(localImportServiceProvider)
+            .parseAudioFromFdAndroid(
+              fd: fd,
+              fileName: f.name,
+              pathKey: path,
+              format: f.ext,
+            );
         final parsed =
             (jsonMap(jsonDecode(songJson)) ?? const <String, dynamic>{});
         if (jsonDouble(parsed['duration']) > 0) {
           // 封面/内嵌歌词趁 fd 打开时提取（content URI 播放期无法按
           // 路径直读），随 ImportedSong 持久化，列表与播放页直接可用
-          final coverPath = await _extractCoverFromFd(path, fd, cacheRoot);
-          final lyricsRaw = await _extractLyricsFromFd(fd);
+          final coverPath = await extractLocalCoverFromFd(
+            ref,
+            path,
+            fd,
+            cacheRoot,
+          );
+          final lyricsRaw = await extractLocalLyricsFromFd(ref, fd);
           songs.add(
             ImportedSong(
               title: jsonString(parsed['title']).isNotEmpty
@@ -276,12 +283,14 @@ class _LocalFolderTabState extends ConsumerState<_LocalFolderTab> {
       if (!await file.exists()) continue;
       final ext = p.extension(f.name).replaceFirst('.', '').toLowerCase();
       try {
-        final songJson = await parseAudioFromPathAndroid(
-          filePath: file.path,
-          fileName: f.name,
-          pathKey: file.path,
-          format: ext,
-        );
+        final songJson = await ref
+            .read(localImportServiceProvider)
+            .parseAudioFromPathAndroid(
+              filePath: file.path,
+              fileName: f.name,
+              pathKey: file.path,
+              format: ext,
+            );
         final parsed =
             (jsonMap(jsonDecode(songJson)) ?? const <String, dynamic>{});
         if (jsonDouble(parsed['duration']) > 0) {
@@ -293,7 +302,11 @@ class _LocalFolderTabState extends ConsumerState<_LocalFolderTab> {
               artist: jsonString(parsed['artist'], ''),
               album: jsonString(parsed['album'], ''),
               duration: jsonInt(parsed['duration']),
-              coverThumbPath: await _extractCoverFromPath(file.path, cacheRoot),
+              coverThumbPath: await extractLocalCoverFromPath(
+                ref,
+                file.path,
+                cacheRoot,
+              ),
               localPath: file.path,
               path: file.path,
             ),
@@ -305,60 +318,6 @@ class _LocalFolderTabState extends ConsumerState<_LocalFolderTab> {
       if (mounted) setState(() => _parsed = songs.length);
     }
     return songs;
-  }
-
-  /// fd 打开期间提取内嵌封面缩略图：缓存别名按 source path（SAF content
-  /// URI / 沙盒真实路径）哈希，展示时 `get_song_cover_thumbnail` 同键命中。
-  /// 失败（无内嵌图等）返回 null，歌曲照常入库。
-  Future<String?> _extractCoverFromFd(
-    String path,
-    int fd,
-    String cacheRoot,
-  ) async {
-    try {
-      final p = await extractSongCoverThumbnailFromFd(
-        cacheRoot: cacheRoot,
-        path: path,
-        fd: fd,
-      );
-      return p.isEmpty ? null : p;
-    } catch (e) {
-      AppLog.debug('playlist', '提取歌曲封面失败: $e');
-      return null;
-    }
-  }
-
-  /// 从已物化的真实文件路径提取内嵌封面缩略图（鸿蒙导入用），失败返回 null。
-  Future<String?> _extractCoverFromPath(
-    String realPath,
-    String cacheRoot,
-  ) async {
-    try {
-      final p = await extractSongCoverThumbnailFromPath(
-        cacheRoot: cacheRoot,
-        sourceKey: realPath,
-        realPath: realPath,
-      );
-      return p.isEmpty ? null : p;
-    } catch (e) {
-      AppLog.debug('playlist', '提取歌曲封面失败: $e');
-      return null;
-    }
-  }
-
-  /// SAF content URI 播放期无法按路径读内嵌歌词（Rust 歌词读取只认真实
-  /// 文件路径），借 `/proc/self/fd/<fd>` 在 fd 打开期间读取内嵌歌词原文，
-  /// 随 ImportedSong 持久化兜底。侧车 LRC 在临时目录语义下不可能命中，
-  /// 只取内嵌结果。失败返回 null。
-  Future<String?> _extractLyricsFromFd(int fd) async {
-    try {
-      final editJson = await getSongLyricsForEdit(path: '/proc/self/fd/$fd');
-      final edit = (jsonMap(jsonDecode(editJson)) ?? const <String, dynamic>{});
-      final lyrics = jsonNullableString(edit['lyrics'])?.trim() ?? '';
-      return lyrics.isEmpty ? null : lyrics;
-    } catch (_) {
-      return null;
-    }
   }
 
   /// 网盘导入：递归收集所选文件夹（含子目录）音频，歌曲以 cloud:// 引用

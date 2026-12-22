@@ -4,7 +4,7 @@ import 'package:flutter/services.dart' show PredictiveBackEvent;
 import 'package:flutter/widgets.dart';
 
 import '../core/application_logger.dart';
-import 'predictive_back_transitions.dart';
+import '../ui/predictive_back_transitions.dart';
 
 /// iOS 左边缘滑动返回作用域：包在每条路由的转场层外侧（Cupertino
 /// 同款布局——左缘窄带覆盖条位于页面内容之上，成为 hit-test 链中

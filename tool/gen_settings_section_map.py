@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """从 test/fixtures/core/settings_section_map.json 生成
-lib/src/sync/settings_section_map.generated.dart。
+lib/src/core/settings_section_map.generated.dart。
 
 数据流：Core settings_sync.rs → tests/core_fixtures.rs 生成
 settings_section_map.json → 移动端拷贝 test/fixtures/core/ → 本脚本。
@@ -17,7 +17,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 FIXTURE = ROOT / "test" / "fixtures" / "core" / "settings_section_map.json"
-OUT = ROOT / "lib" / "src" / "sync" / "settings_section_map.generated.dart"
+OUT = ROOT / "lib" / "src" / "core" / "settings_section_map.generated.dart"
 
 
 def dart_list_str(values):

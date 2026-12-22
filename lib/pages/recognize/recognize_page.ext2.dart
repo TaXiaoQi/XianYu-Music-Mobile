@@ -88,7 +88,9 @@ extension _RecognizePageStatePart2 on _RecognizePageState {
       );
       if (plugin == null) continue;
       try {
-        final res = await lxSearch(source: src.id, keyword: keyword, limit: 10);
+        final res = await ref
+            .read(onlineSearchServiceProvider)
+            .lxSearch(source: src.id, keyword: keyword, limit: 10);
         final list = jsonMapList(jsonDecode(res));
         final matches = <Map<String, dynamic>>[];
         for (final raw in list) {

@@ -7,10 +7,10 @@ import '../player/player_provider.dart';
 import '../core/settings.dart';
 import 'add_to_playlist_sheet.dart';
 import '../share/share_sheet.dart';
-import 'sheet_dialog.dart';
+import '../ui/sheet_dialog.dart';
 import 'song_info_dialog.dart';
-import 'app_toast.dart';
-import 'press_scale.dart';
+import '../ui/app_toast.dart';
+import '../ui/press_scale.dart';
 import '../i18n/i18n.dart';
 
 Future<void> showSongActionsSheet(

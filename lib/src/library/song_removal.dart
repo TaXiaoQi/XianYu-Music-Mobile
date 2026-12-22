@@ -9,11 +9,10 @@ import 'package:path_provider/path_provider.dart';
 import '../core/application_logger.dart';
 import '../core/db_path.dart';
 import '../favorites/favorites_provider.dart';
-import '../player/player_provider.dart';
 import '../playlist/playlist_provider.dart';
 import '../rust/api.dart';
 import 'library_provider.dart';
-import 'saf_channel.dart';
+import '../core/saf_channel.dart';
 import 'song_delete_channel.dart';
 
 /// 曲库「移除」的三档动作，风险从低到高（语义与核心 `RemovalMode` 一一对应）：
@@ -116,7 +115,6 @@ class SongRemovalService {
       );
     }
     final paths = songs.map((s) => s.path).toList();
-    await _guardPlaying(paths);
     final dbPath = await _ref.read(dbPathProvider.future);
     final trashRoot = await songTrashRoot();
 
@@ -259,21 +257,6 @@ class SongRemovalService {
     await _refreshLibrary();
   }
 
-  /// 正在播放的曲目若在移除列表里，先切走并暂停：
-  /// 否则 Android 上文件被删后播放器仍持有失效 fd，seek/切歌会报错。
-  Future<void> _guardPlaying(List<String> paths) async {
-    final current = _ref.read(playerProvider).current?.path;
-    if (current == null || !paths.contains(current)) return;
-    try {
-      await _ref.read(playerProvider.notifier).next();
-      await _ref
-          .read(playerProvider.notifier)
-          .pauseFromSystem(origin: 'song_removal');
-    } catch (e) {
-      AppLog.warn('library', '删除前停放失败: $e');
-    }
-  }
-
   Future<void> _refreshLibrary() async {
     try {
       await _ref.read(libraryProvider.notifier).load();
@@ -313,3 +296,21 @@ final hiddenSongsProvider = FutureProvider<List<Song>>((ref) async {
       .map((e) => Song.fromJson(jsonMap(e) ?? const <String, dynamic>{}))
       .toList();
 });
+
+/// 回收站操作统一出口：恢复/隐藏/清空回收站槽位，页面不直接调用 Rust FFI。
+extension SongRemovalTrashActions on SongRemovalService {
+  Future<String> restoreTrashSlot(String slot) async {
+    final root = await songTrashRoot();
+    return removalTrashRestore(trashRoot: root, slot: slot);
+  }
+
+  Future<int> setHiddenPaths(List<String> paths, {required bool hidden}) async {
+    final dbPath = await _ref.read(dbPathProvider.future);
+    return removalSetHidden(dbPath: dbPath, paths: paths, hidden: hidden);
+  }
+
+  Future<int> purgeTrashSlots(List<String> slots) async {
+    final root = await songTrashRoot();
+    return removalTrashPurge(trashRoot: root, slots: slots);
+  }
+}

@@ -6,8 +6,8 @@ import '../core/platform_caps.dart';
 import '../core/settings.dart';
 import '../i18n/i18n.dart';
 import '../library/song_removal.dart';
-import 'press_scale.dart';
-import 'sheet_dialog.dart';
+import '../ui/press_scale.dart';
+import '../ui/sheet_dialog.dart';
 
 /// 曲库移除的三段式选择：从曲库移除 / 移入回收站 / 彻底删除文件。
 ///

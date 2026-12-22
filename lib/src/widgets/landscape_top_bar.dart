@@ -4,7 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../pages/search/search_page.dart';
+import '../navigation/landscape_search_state.dart';
 import '../auth/account_api.dart';
 import '../i18n/i18n.dart';
 import '../theme/theme_icon.dart';
@@ -23,9 +23,9 @@ import '../navigation/shell.dart'
         landscapePlaylistOpenProvider;
 import 'glass_appbar.dart';
 import 'floating_search_bar.dart';
-import 'glass_settings.dart';
+import '../ui/glass_settings.dart';
 import 'page_search_bar.dart';
-import 'press_scale.dart';
+import '../ui/press_scale.dart';
 import 'skin_icon.dart';
 
 class LandscapeSearchBar extends ConsumerWidget {

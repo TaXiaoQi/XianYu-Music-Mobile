@@ -1,4 +1,6 @@
 import '../core/json_safe.dart';
+import '../core/queue_item.dart';
+import '../cloud/cloud_play_context.dart';
 import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,9 +10,8 @@ import '../core/text_norm.dart';
 import '../plugin/plugin_backup_import.dart';
 import '../plugin/plugin_provider.dart';
 import '../plugin/plugin_search.dart';
-import '../player/player_provider.dart';
 import '../rust/api.dart' as rust;
-import '../sync/sync_trigger.dart';
+import '../core/sync_trigger.dart';
 import 'playlist_store.dart';
 
 class ImportedPlaylistState {
@@ -138,43 +139,31 @@ class PlaylistManager extends StateNotifier<ImportedPlaylistState> {
     SyncTrigger.markDirty(const {SyncTrigger.playlists});
   }
 
-  Future<void> play(ImportedPlaylist playlist, int index) async {
-    final items = playlist.songs.map((s) => _toQueueItem(s)).toList();
-    await _ref
-        .read(playerProvider.notifier)
-        .playQueue(items, startIndex: index);
-  }
-
-  /// 点播歌单曲目，返回是否已开始播放。已标失效的本地条目（文件丢失）先
-  /// 尝试插件转在线：命中即把歌单条目改写为在线形态并持久化（歌单不丢、
-  /// 不删条目），随后按在线链路播放；无插件/未命中返回 false 由 UI 提示。
-  Future<bool> playActivated(ImportedPlaylist playlist, int index) async {
+  /// 失效歌单条目在列表中的索引处尝试插件转在线，并持久化替换；返回更新后的歌单。
+  /// 失败返回 null。播放动作由页面层负责，避免 playlist 域反向依赖 player。
+  Future<ImportedPlaylist?> activateStaleAt(
+    ImportedPlaylist playlist,
+    int index,
+  ) async {
     final songs = playlist.songs;
-    if (index < 0 || index >= songs.length) return false;
-    var playSongs = songs;
+    if (index < 0 || index >= songs.length) return null;
     final target = songs[index];
-    if (target.stale && target.isLocal) {
-      final activated = await _activateStaleViaPlugin(target);
-      if (activated == null) return false;
-      final nextSongs = [...songs];
-      nextSongs[index] = activated;
-      final updated = playlist.copyWith(songs: nextSongs);
-      await _store.updatePlaylist(updated);
-      state = ImportedPlaylistState(
-        playlists: [
-          for (final p in state.playlists) p.id == updated.id ? updated : p,
-        ],
-        loading: false,
-      );
-      SyncTrigger.markDirty(const {SyncTrigger.playlists});
-      AppLog.info('playlist', '失效歌单曲目已转在线激活: ${target.title}');
-      playSongs = nextSongs;
-    }
-    final items = playSongs.map((s) => _toQueueItem(s)).toList();
-    await _ref
-        .read(playerProvider.notifier)
-        .playQueue(items, startIndex: index);
-    return true;
+    if (!(target.stale && target.isLocal)) return playlist;
+    final activated = await _activateStaleViaPlugin(target);
+    if (activated == null) return null;
+    final nextSongs = [...songs];
+    nextSongs[index] = activated;
+    final updated = playlist.copyWith(songs: nextSongs);
+    await _store.updatePlaylist(updated);
+    state = ImportedPlaylistState(
+      playlists: [
+        for (final p in state.playlists) p.id == updated.id ? updated : p,
+      ],
+      loading: false,
+    );
+    SyncTrigger.markDirty(const {SyncTrigger.playlists});
+    AppLog.info('playlist', '失效歌单条目转在线: ${target.title}');
+    return updated;
   }
 
   /// 失效本地条目转在线：插件搜索「曲名 歌手」，标题归一化全等才采纳
@@ -416,8 +405,6 @@ class PlaylistManager extends StateNotifier<ImportedPlaylistState> {
     path: s.path,
     stale: stale,
   );
-
-  QueueItem _toQueueItem(ImportedSong song) => importedSongToQueueItem(song);
 }
 
 /// ImportedSong → QueueItem 公开转换：播放器媒体会话（Android Auto 浏览树）

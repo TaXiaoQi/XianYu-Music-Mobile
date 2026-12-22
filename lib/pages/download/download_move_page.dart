@@ -4,18 +4,18 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../src/core/app_colors.dart';
+import '../../src/theme/app_colors.dart';
 import '../../src/core/application_logger.dart';
+import '../../src/download/download_file_actions.dart';
 import '../../src/download/download_provider.dart';
 import '../../src/library/library_provider.dart';
 import '../../src/library/ohos_folder_channel.dart';
 import '../../src/navigation/shell.dart';
-import '../../src/rust/api.dart';
-import '../../src/widgets/app_toast.dart';
-import '../../src/widgets/cover_image.dart';
+import '../../src/ui/app_toast.dart';
+import '../../src/ui/cover_image.dart';
 import '../../src/widgets/glass_appbar.dart';
-import '../../src/widgets/predictive_dialog_route.dart';
-import '../../src/widgets/press_scale.dart';
+import '../../src/ui/predictive_dialog_route.dart';
+import '../../src/ui/press_scale.dart';
 import '../../src/i18n/i18n.dart';
 
 /// 鸿蒙「批量移动」：把下载到沙盒的歌曲批量移动/导出到公共目录。
@@ -387,7 +387,7 @@ class _DownloadMovePageState extends ConsumerState<DownloadMovePage> {
         for (final e in entries) {
           if (!okPaths.contains(e.filePath)) continue;
           try {
-            await deleteMusicFile(path: e.filePath);
+            await notifier.deleteDownloadedFile(e.filePath);
             notifier.removeHistory(e.songPath);
             moved++;
           } catch (err) {

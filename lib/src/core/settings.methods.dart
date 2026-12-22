@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'package:shared_preferences/shared_preferences.dart';
-import '../auth/account_api.dart'
+import 'settings_sync.dart'
     show
         changedCommonSettingKeys,
         changedSyncableSettingKeys,

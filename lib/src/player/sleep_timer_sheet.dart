@@ -3,8 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../i18n/i18n.dart';
-import '../widgets/press_scale.dart';
-import '../widgets/sheet_dialog.dart';
+import '../ui/press_scale.dart';
+import '../ui/sheet_dialog.dart';
 import 'sleep_timer.dart';
 
 /// 常用时长的快捷档（分钟）。用户也可在下方自定义任意时长。

@@ -3,7 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'cover_image.dart';
+import '../ui/cover_image.dart';
 import 'flying_cover.dart';
 
 final predictiveCoverReturnProvider = Provider<PredictiveCoverReturn>(

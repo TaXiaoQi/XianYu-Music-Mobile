@@ -1,6 +1,4 @@
-import '../../src/core/json_safe.dart';
 import 'dart:async';
-import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../src/auth/account_api.dart';
@@ -13,7 +11,6 @@ import '../../src/cloud/cloud_registry.dart';
 import '../../src/cloud/cloud_scoped_query.dart';
 import '../../src/theme/theme_tint.dart';
 import '../../src/core/application_logger.dart';
-import '../../src/core/db_path.dart';
 import '../../src/favorites/favorites_provider.dart';
 import '../../src/library/library_provider.dart';
 import '../../src/player/player_provider.dart';
@@ -21,15 +18,14 @@ import '../../src/plugin/plugin_catalog.dart';
 import '../../src/plugin/plugin_models.dart';
 import '../../src/plugin/plugin_provider.dart';
 import '../../src/plugin/plugin_search.dart';
-import '../../src/widgets/app_toast.dart';
-import '../../src/rust/api.dart';
+import '../../src/ui/app_toast.dart';
 import '../../src/widgets/drag_handle.dart';
 import '../../src/widgets/flying_cover.dart';
 import '../../src/widgets/stagger_in.dart';
 import '../../src/widgets/list_metrics.dart';
 import '../../src/widgets/source_tag.dart';
-import '../../src/widgets/online_cover.dart';
-import '../../src/widgets/press_scale.dart';
+import '../../src/ui/online_cover.dart';
+import '../../src/ui/press_scale.dart';
 import '../../src/widgets/song_actions_sheet.dart';
 import '../../src/widgets/song_list_scroll_fabs.dart';
 import '../../src/widgets/song_list_view.dart';
@@ -511,13 +507,9 @@ extension _TrackTabActions on TrackTabState {
     loadingMore = false;
     try {
       if (src.isLocal) {
-        final dbPath = await container.read(dbPathProvider.future);
-        final json = await searchLibrarySongs(
-          dbPath: dbPath,
-          query: q,
-          limit: BigInt.from(100),
-        );
-        final list = jsonMapList(jsonDecode(json)).map(Song.fromJson).toList();
+        final list = await container
+            .read(libraryProvider.notifier)
+            .searchSongs(q, limit: 100);
         out.addAll(list.map((s) => TrackEntry(isLocal: true, localSong: s)));
         container
             .read(accountApiProvider)
@@ -733,7 +725,9 @@ extension _TrackTabActions on TrackTabState {
     FocusScope.of(context).unfocus();
     final e = _results[index];
     if (e.isLocal) {
-      ref.read(libraryProvider.notifier).playList([e.localSong!], 0);
+      ref.read(playerProvider.notifier).playQueue([
+        e.localSong!.toQueueItem(),
+      ], startIndex: 0);
       return;
     }
     // 网盘条目：预构造的 QueueItem 直接入队（播放层按 cloud:// 直连）

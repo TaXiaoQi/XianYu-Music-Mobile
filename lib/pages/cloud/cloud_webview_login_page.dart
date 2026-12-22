@@ -15,9 +15,9 @@ import '../../src/cloud/cloud_types.dart';
 import '../../src/cloud/providers/webview_login_support.dart';
 import '../../src/core/application_logger.dart';
 import '../../src/i18n/i18n.dart';
-import '../../src/widgets/app_toast.dart';
+import '../../src/ui/app_toast.dart';
 import '../../src/widgets/glass_appbar.dart';
-import '../../src/widgets/press_scale.dart';
+import '../../src/ui/press_scale.dart';
 
 /// WebView 网盘登录页（webviewCookie / webviewToken 范式）。
 ///

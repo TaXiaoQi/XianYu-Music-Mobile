@@ -8,7 +8,7 @@ import '../core/application_logger.dart';
 import '../core/json_safe.dart';
 import '../favorites/favorites_provider.dart';
 import '../library/library_provider.dart';
-import 'favorites_sync_state.dart';
+import '../core/favorites_sync_state.dart';
 import '../i18n/i18n.dart';
 import 'sync_provider.dart';
 import '../player/player_provider.types.dart';

@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/settings.dart';
 import 'floating_search_bar.dart';
-import 'press_scale.dart';
+import '../ui/press_scale.dart';
 
 class FlatTopBar extends ConsumerWidget {
   const FlatTopBar({

@@ -7,10 +7,10 @@ import '../auth/account_api.dart';
 import '../core/application_logger.dart';
 import '../i18n/i18n.dart';
 import '../plugin/plugin_backup_import.dart';
-import '../sync/playlist_song_sync_state.dart';
-import '../sync/sync_trigger.dart';
-import '../widgets/app_toast.dart';
-import '../widgets/sheet_dialog.dart';
+import '../core/playlist_song_sync_state.dart';
+import '../core/sync_trigger.dart';
+import '../ui/app_toast.dart';
+import '../ui/sheet_dialog.dart';
 import 'playlist_store.dart';
 
 Future<String?> resolvePlaylistSongDeleteScope(

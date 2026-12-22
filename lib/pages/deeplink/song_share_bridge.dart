@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../src/i18n/i18n.dart';
 import '../../src/player/player_provider.dart';
 import '../../src/share/share_sheet.dart';
-import '../../src/widgets/app_toast.dart';
+import '../../src/ui/app_toast.dart';
 
 class SongShareBridgePage extends ConsumerStatefulWidget {
   const SongShareBridgePage({super.key});

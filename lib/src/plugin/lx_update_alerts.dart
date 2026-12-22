@@ -7,10 +7,10 @@ import 'package:url_launcher/url_launcher.dart';
 import '../core/application_logger.dart';
 import '../auth/account_api.dart';
 import '../i18n/i18n.dart';
-import '../navigation/routes.dart';
-import '../widgets/app_toast.dart';
-import '../widgets/press_scale.dart';
-import '../widgets/user_agreement.dart' show agreementDialogInsetPadding;
+import '../core/navigation_keys.dart';
+import '../ui/app_toast.dart';
+import '../ui/press_scale.dart';
+import '../legal/legal_dialogs.dart' show agreementDialogInsetPadding;
 import 'plugin_models.dart';
 // ignore: unnecessary_import
 import 'plugin_engine.dart';

@@ -6,10 +6,10 @@ import '../cloud/cloud_filename.dart';
 import '../cloud/cloud_head_meta.dart';
 import '../cloud/cloud_registry.dart';
 import '../cloud/cloud_types.dart';
+export '../cloud/cloud_play_context.dart';
 import '../cloud/direct_link_cache.dart';
 import '../core/application_logger.dart';
 import '../core/app_http.dart';
-import '../core/json_safe.dart';
 import '../plugin/plugin_search.dart';
 import '../plugin/plugin_provider.dart';
 import '../i18n/i18n.dart';
@@ -21,99 +21,6 @@ import 'player_provider.dart';
 // 是唯一标识兼直链缓存键；cloudInfoJson 为结构化上下文（CloudPlayContext），
 // 会话恢复/跨页传递不依赖 path 反解。直链失效（起播超时/内容不符）清缓存
 // 重取一次，重试仍失败按普通播放失败处理，不触发插件换源。
-
-/// 网盘播放上下文：QueueItem.cloudInfoJson 的载荷。
-class CloudPlayContext {
-  const CloudPlayContext({
-    required this.provider,
-    required this.accountId,
-    required this.file,
-    this.share,
-  });
-
-  /// 网盘注册 id（cloud_registry）。
-  final String provider;
-
-  /// 绑定账号 id；分享免登录直链（无需凭据的盘）传 '_'。
-  final String accountId;
-
-  final CloudFile file;
-
-  /// 分享上下文：免转存直链（directPlayable）播放时携带。
-  final CloudShareParse? share;
-
-  /// 播放标识：`cloud://<provider>/<accountId>/<urlEncodedFileJson>`。
-  String get path =>
-      'cloud://$provider/$accountId/${Uri.encodeComponent(jsonEncode(file.toJson()))}';
-
-  Map<String, dynamic> toJson() => {
-    'provider': provider,
-    'accountId': accountId,
-    'file': file.toJson(),
-    if (share != null)
-      'share': {
-        'providerId': share!.providerId,
-        'shareId': share!.shareId,
-        'shareToken': share!.shareToken,
-        'passcode': share!.passcode,
-        'directPlayable': share!.directPlayable,
-        'files': share!.files.map((f) => f.toJson()).toList(),
-      },
-  };
-
-  static CloudPlayContext? tryParse(String? raw) {
-    if (raw == null || raw.isEmpty) return null;
-    try {
-      final j = jsonMap(jsonDecode(raw)) ?? const <String, dynamic>{};
-      final shareJson = j['share'];
-      return CloudPlayContext(
-        provider: (j['provider'] ?? '').toString(),
-        accountId: (j['accountId'] ?? '').toString(),
-        file: CloudFile.fromJson(
-          jsonMap(j['file']) ?? const <String, dynamic>{},
-        ),
-        share: shareJson is Map<String, dynamic>
-            ? CloudShareParse(
-                providerId: (shareJson['providerId'] ?? '').toString(),
-                shareId: shareJson['shareId']?.toString(),
-                shareToken: shareJson['shareToken']?.toString(),
-                passcode: shareJson['passcode']?.toString(),
-                directPlayable: shareJson['directPlayable'] == true,
-                files: jsonMapList(
-                  shareJson['files'],
-                ).map(CloudFile.fromJson).toList(),
-              )
-            : null,
-      );
-    } catch (e) {
-      AppLog.warn('cloud', '网盘播放上下文解析失败: $e');
-      return null;
-    }
-  }
-
-  /// 仅凭 cloud:// path 反解上下文（歌单条目等只存 path 的场景）。
-  /// 分享上下文（share）无法从 path 恢复，恒为 null。
-  static CloudPlayContext? fromPath(String path) {
-    if (!path.startsWith('cloud://')) return null;
-    final rest = path.substring('cloud://'.length);
-    final p1 = rest.indexOf('/');
-    if (p1 <= 0) return null;
-    final p2 = rest.indexOf('/', p1 + 1);
-    if (p2 <= 0) return null;
-    try {
-      return CloudPlayContext(
-        provider: rest.substring(0, p1),
-        accountId: rest.substring(p1 + 1, p2),
-        file: CloudFile.fromJson(
-          jsonMap(jsonDecode(Uri.decodeComponent(rest.substring(p2 + 1)))) ??
-              const <String, dynamic>{},
-        ),
-      );
-    } catch (_) {
-      return null;
-    }
-  }
-}
 
 /// 网盘浏览页/链接导入页构造可播放队列条目（时长由播放器实测回填）。
 QueueItem cloudPlayQueueItem(
@@ -185,19 +92,19 @@ extension PlayerNotifierCloud on PlayerNotifier {
       unawaited(
         guardFuture(
           _enrichCloudCover(item),
-          tag: 'lib/src/player/player_provider.cloud.dart:186',
+          tag: 'lib/src/player/player_provider.cloud.dart:93',
         ),
       );
       unawaited(
         guardFuture(
           _probeCloudSourceFormat(link, item),
-          tag: 'lib/src/player/player_provider.cloud.dart:192',
+          tag: 'lib/src/player/player_provider.cloud.dart:99',
         ),
       );
       unawaited(
         guardFuture(
           _probeCloudHeadMeta(link, item),
-          tag: 'lib/src/player/player_provider.cloud.dart:198',
+          tag: 'lib/src/player/player_provider.cloud.dart:105',
         ),
       );
     } catch (e) {
@@ -221,19 +128,19 @@ extension PlayerNotifierCloud on PlayerNotifier {
       unawaited(
         guardFuture(
           _enrichCloudCover(item),
-          tag: 'lib/src/player/player_provider.cloud.dart:222',
+          tag: 'lib/src/player/player_provider.cloud.dart:129',
         ),
       );
       unawaited(
         guardFuture(
           _probeCloudSourceFormat(fresh, item),
-          tag: 'lib/src/player/player_provider.cloud.dart:228',
+          tag: 'lib/src/player/player_provider.cloud.dart:135',
         ),
       );
       unawaited(
         guardFuture(
           _probeCloudHeadMeta(fresh, item),
-          tag: 'lib/src/player/player_provider.cloud.dart:234',
+          tag: 'lib/src/player/player_provider.cloud.dart:141',
         ),
       );
     }
@@ -265,7 +172,7 @@ extension PlayerNotifierCloud on PlayerNotifier {
           resp?.listen(null).cancel().catchError((Object e) {
             AppLog.debug('async', '忽略异步异常: $e');
           }),
-          tag: 'lib/src/player/player_provider.cloud.dart:264',
+          tag: 'lib/src/player/player_provider.cloud.dart:171',
         ),
       );
     }

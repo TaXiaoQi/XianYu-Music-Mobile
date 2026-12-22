@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'mini_player_bar.dart';
 import '../i18n/i18n.dart';
-import 'press_scale.dart';
+import '../ui/press_scale.dart';
 
 class SongBatchController extends ChangeNotifier {
   bool _batchMode = false;

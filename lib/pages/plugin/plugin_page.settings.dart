@@ -5,7 +5,7 @@ import '../../src/core/application_logger.dart';
 import '../../src/core/settings.dart';
 import '../../src/plugin/plugin_preferences.dart';
 import '../../src/plugin/plugin_provider.dart';
-import '../../src/widgets/sheet_dialog.dart';
+import '../../src/ui/sheet_dialog.dart';
 import '../../src/i18n/i18n.dart';
 import 'plugin_page.dart';
 

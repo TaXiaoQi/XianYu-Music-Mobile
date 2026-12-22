@@ -7,7 +7,7 @@ import '../../src/cloud/cloud_head_meta.dart';
 import '../../src/cloud/cloud_provider.dart';
 import '../../src/cloud/cloud_registry.dart';
 import '../../src/cloud/cloud_types.dart';
-import '../../src/core/app_colors.dart';
+import '../../src/theme/app_colors.dart';
 import '../../src/core/application_logger.dart';
 import '../../src/core/time_format.dart';
 import '../../src/download/download_provider.dart';
@@ -16,9 +16,9 @@ import '../../src/navigation/shell.dart'
     show landscapeDetailProvider, LandscapeCloudManageDetail;
 import '../../src/player/player_provider.dart';
 import '../../src/responsive/landscape.dart';
-import '../../src/widgets/app_toast.dart';
+import '../../src/ui/app_toast.dart';
 import '../../src/widgets/glass_appbar.dart';
-import '../../src/widgets/online_cover.dart';
+import '../../src/ui/online_cover.dart';
 
 /// 网盘浏览页：我的网盘目录浏览 + 下载音频文件。
 ///

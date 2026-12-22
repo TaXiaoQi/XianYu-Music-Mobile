@@ -4,12 +4,12 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../home/home_providers.dart';
-import 'squircle.dart';
+import '../analytics/listen_stats.dart';
+import '../ui/squircle.dart';
 import '../theme/theme_tint.dart';
 import '../player/player_provider.dart';
-import 'cover_image.dart';
-import 'press_scale.dart';
+import '../ui/cover_image.dart';
+import '../ui/press_scale.dart';
 import '../i18n/i18n.dart';
 import '../navigation/routes_player_host.dart';
 

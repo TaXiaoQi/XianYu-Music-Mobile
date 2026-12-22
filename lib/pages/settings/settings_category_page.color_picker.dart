@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../src/widgets/press_scale.dart';
+import '../../src/ui/press_scale.dart';
 import '../../src/i18n/i18n.dart';
 
 class AccentColorSheet extends StatefulWidget {

@@ -9,7 +9,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../core/application_logger.dart';
 import '../rust/api.dart';
-import 'mv_source.dart';
+import '../core/mv_source.dart';
 
 class LastAudioSource {
   LastAudioSource._();

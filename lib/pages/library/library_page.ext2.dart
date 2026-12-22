@@ -73,7 +73,9 @@ extension _LibraryPageStatePart2 on _LibraryPageState {
                 : 16.0) +
             MediaQuery.paddingOf(context).bottom,
       ),
-      onPlay: (list, i) => ref.read(libraryProvider.notifier).playList(list, i),
+      onPlay: (list, i) => ref
+          .read(playerProvider.notifier)
+          .playQueue(list.map((s) => s.toQueueItem()).toList(), startIndex: i),
     );
   }
 
