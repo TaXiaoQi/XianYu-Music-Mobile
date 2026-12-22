@@ -1,9 +1,9 @@
 import '../core/json_safe.dart';
+import '../core/queue_item.dart';
 import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../player/player_provider.dart';
 import '../rust/api.dart';
 import '../i18n/i18n.dart';
 
@@ -150,9 +150,7 @@ class OnlineSearchState {
 const Object _noChange = Object();
 
 class OnlineSearchNotifier extends StateNotifier<OnlineSearchState> {
-  OnlineSearchNotifier(this._ref) : super(const OnlineSearchState());
-
-  final Ref _ref;
+  OnlineSearchNotifier() : super(const OnlineSearchState());
 
   int _token = 0;
 
@@ -201,17 +199,9 @@ class OnlineSearchNotifier extends StateNotifier<OnlineSearchState> {
     _token++;
     state = const OnlineSearchState();
   }
-
-  Future<void> play(int index) async {
-    final items = state.results.map((t) => t.toQueueItem()).toList();
-    if (items.isEmpty) return;
-    await _ref
-        .read(playerProvider.notifier)
-        .playQueue(items, startIndex: index);
-  }
 }
 
 final onlineSearchProvider =
     StateNotifierProvider<OnlineSearchNotifier, OnlineSearchState>((ref) {
-      return OnlineSearchNotifier(ref);
+      return OnlineSearchNotifier();
     });

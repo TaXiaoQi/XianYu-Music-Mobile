@@ -9,8 +9,8 @@ import '../core/application_logger.dart';
 import '../core/settings.dart';
 import '../i18n/i18n.dart';
 import 'xianyu_glass.dart';
-import 'glass_settings.dart';
-import 'press_scale.dart';
+import '../ui/glass_settings.dart';
+import '../ui/press_scale.dart';
 
 /// 日志用 path 尾段（cloud:// 等长 path 全打会刷屏）。
 String _tail24(String s) =>

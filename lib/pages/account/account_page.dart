@@ -1,4 +1,4 @@
-import 'package:xianyu_music_mobile/src/widgets/predictive_dialog_route.dart';
+import 'package:xianyu_music_mobile/src/ui/predictive_dialog_route.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -10,21 +10,21 @@ import 'package:image_picker/image_picker.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../src/auth/auth_provider.dart';
-import '../../src/rust/api.dart';
-import '../../src/core/app_colors.dart';
+import '../../src/theme/app_colors.dart';
 import '../../src/core/application_logger.dart';
 import '../../src/core/settings.dart';
 import '../../src/navigation/shell.dart';
 import '../../src/sync/sync_provider.dart' show syncProvider;
 import '../../src/widgets/glass_appbar.dart';
 import '../../src/widgets/app_logo.dart';
-import '../../src/widgets/user_agreement.dart';
+import '../../src/legal/legal_dialogs.dart';
 import '../../src/widgets/user_avatar.dart';
-import '../../src/widgets/app_toast.dart';
-import '../../src/widgets/press_scale.dart';
+import '../../src/ui/app_toast.dart';
+import '../../src/ui/press_scale.dart';
 import 'account_dialogs.dart';
 import 'human_captcha_dialog.dart';
 import '../../src/i18n/i18n.dart';
+import '../../src/auth/account_validators.dart';
 
 part 'account_page.auth_actions.dart';
 part 'account_page.auth_forms.dart';

@@ -11,7 +11,7 @@ import '../plugin/plugin_provider.dart';
 import '../plugin/plugin_subscriptions.dart';
 import '../plugin/plugin_sync_crypto.dart';
 import '../plugin/plugin_user_vars.dart';
-import 'plugin_sync_state.dart';
+import '../core/plugin_sync_state.dart';
 import '../rust/api.dart' as rust;
 import '../i18n/i18n.dart';
 import 'sync_provider.dart';

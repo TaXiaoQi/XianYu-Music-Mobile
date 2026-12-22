@@ -7,7 +7,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
-import 'blur_budget.dart';
+import '../ui/blur_budget.dart';
 
 /// chrome 液态玻璃「最后一帧」缓存。
 ///

@@ -144,9 +144,10 @@ extension _FeedbackPageStatePart1 on _FeedbackPageState {
     final title = _feedbackType == 'suggestion' ? tr('功能建议') : tr('问题反馈');
     final isProblem = _feedbackType == 'problem';
     final allLogs = isProblem && _attachAllLogs
-        ? ref
-              .read(applicationLogsProvider.notifier)
-              .formatExport(onlyErrors: false)
+        ? formatAppLogExport(
+            ref.read(applicationLogsProvider),
+            onlyErrors: false,
+          )
         : null;
     final attachments = [..._images];
     _setState(() => _submitting = true);

@@ -7,17 +7,17 @@ import '../../src/cloud/cloud_folder_selection_store.dart';
 import '../../src/cloud/cloud_provider.dart';
 import '../../src/cloud/cloud_registry.dart';
 import '../../src/cloud/cloud_types.dart';
-import '../../src/core/app_colors.dart';
+import '../../src/theme/app_colors.dart';
 import '../../src/i18n/i18n.dart';
 import '../../src/navigation/shell.dart'
     show
         landscapeSettingsCategoryProvider,
         landscapeDetailProvider,
         LandscapeCloudPickerDetail;
-import '../../src/widgets/app_toast.dart';
+import '../../src/ui/app_toast.dart';
 import '../../src/widgets/glass_appbar.dart';
-import '../../src/widgets/glass_settings.dart';
-import '../../src/widgets/predictive_dialog_route.dart';
+import '../../src/ui/glass_settings.dart';
+import '../../src/ui/predictive_dialog_route.dart';
 
 /// 网盘绑定页：支持网盘列表 + 已绑定账号管理。
 ///

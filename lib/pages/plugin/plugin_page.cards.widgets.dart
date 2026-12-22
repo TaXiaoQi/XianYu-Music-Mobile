@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
-import '../../src/core/app_colors.dart';
+import '../../src/theme/app_colors.dart';
 import '../../src/core/haptics.dart';
 import '../../src/i18n/i18n.dart';
 

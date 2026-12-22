@@ -15,7 +15,7 @@ import 'package:liquid_droplet_glass/liquid_droplet_glass.dart'
 import 'src/core/rust_init.dart';
 import 'src/core/settings.dart';
 import 'src/core/application_logger.dart';
-import 'src/core/app_colors.dart';
+import 'src/theme/app_colors.dart';
 import 'src/core/system_ui.dart' show androidSdkIntProvider;
 import 'src/auth/account_api.dart';
 import 'src/i18n/i18n.dart';
@@ -30,17 +30,17 @@ import 'src/navigation/shell.dart'
 import 'src/plugin/lx_update_alerts.dart';
 import 'src/security/app_lock.dart';
 import 'src/update/app_update.dart';
-import 'src/widgets/app_toast.dart' show appToastOverlayKey;
+import './src/ui/app_toast.dart' show appToastOverlayKey;
 import 'src/widgets/flying_cover.dart';
-import 'src/widgets/glass_settings.dart';
+import './src/ui/glass_settings.dart';
 import 'src/widgets/list_metrics.dart';
-import 'src/widgets/privacy_policy.dart';
+import './src/legal/legal_dialogs.dart';
 import 'src/widgets/custom_background.dart';
 import 'src/widgets/chrome_glass_frame.dart';
 import 'src/widgets/liquid_wave.dart';
 import 'src/widgets/xianyu_glass.dart';
-import 'src/widgets/press_scale.dart';
-import 'src/widgets/blur_budget.dart'
+import './src/ui/press_scale.dart';
+import './src/ui/blur_budget.dart'
     show
         BlurSurfaceType,
         watchBlurBudget,

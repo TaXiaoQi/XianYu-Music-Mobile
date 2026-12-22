@@ -15,10 +15,10 @@ import '../auth/server_models.dart';
 import '../core/platform_caps.dart';
 import '../core/settings.dart';
 import '../device/device_info.dart';
-import '../navigation/routes.dart';
-import '../widgets/app_toast.dart';
-import '../widgets/press_scale.dart';
-import '../widgets/predictive_dialog_route.dart';
+import '../core/navigation_keys.dart';
+import '../ui/app_toast.dart';
+import '../ui/press_scale.dart';
+import '../ui/predictive_dialog_route.dart';
 import '../i18n/i18n.dart';
 
 const _lastPromptKey = 'app_update_last_prompt_date';

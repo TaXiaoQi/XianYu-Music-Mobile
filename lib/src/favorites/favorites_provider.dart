@@ -8,13 +8,13 @@ import '../auth/auth_provider.dart';
 import '../core/application_logger.dart';
 import '../core/text_norm.dart';
 import '../core/json_safe.dart';
-import '../home/daily_recommend.dart';
-import '../player/player_provider.dart';
+import '../core/queue_item.dart';
+import '../analytics/recommend_events.dart';
 import '../plugin/plugin_provider.dart';
 import '../plugin/plugin_search.dart';
 import '../plugin/sheet_cache.dart';
 import '../rust/api.dart' as rust;
-import '../sync/sync_trigger.dart';
+import '../core/sync_trigger.dart';
 
 class FavoriteEntry {
   final String path;
@@ -245,6 +245,9 @@ class FavoritesManager extends StateNotifier<FavoritesState> {
   }
 
   final Ref _ref;
+
+  /// 当前收藏快照（供页面播放联动等只读访问）。
+  FavoritesState get currentState => state;
   final FavoritesStore _store = FavoritesStore();
   final FavoritesCollectionStore _collectionStore = FavoritesCollectionStore();
   Future<void> _persistQueue = Future<void>.value();
@@ -313,12 +316,12 @@ class FavoritesManager extends StateNotifier<FavoritesState> {
     unawaited(
       guardFuture(
         reportDailyLikeSignals(
-          _ref.read(authProvider.notifier),
+          _ref.read(authProvider.notifier).requestAction,
           _ref.read(authProvider).user?.ciyuanxiId?.trim() ?? '',
           signalType: 'favorite',
           songs: [(songName: item.title, singer: item.artist)],
         ),
-        tag: 'lib/src/favorites/favorites_provider.dart:314',
+        tag: 'lib/src/favorites/favorites_provider.dart:317',
       ),
     );
   }
@@ -358,12 +361,12 @@ class FavoritesManager extends StateNotifier<FavoritesState> {
       unawaited(
         guardFuture(
           reportDailyLikeSignals(
-            _ref.read(authProvider.notifier),
+            _ref.read(authProvider.notifier).requestAction,
             _ref.read(authProvider).user?.ciyuanxiId?.trim() ?? '',
             signalType: 'favorite',
             songs: signalSongs,
           ),
-          tag: 'lib/src/favorites/favorites_provider.dart:359',
+          tag: 'lib/src/favorites/favorites_provider.dart:362',
         ),
       );
     }
@@ -619,41 +622,31 @@ class FavoritesManager extends StateNotifier<FavoritesState> {
   /// 先尝试插件转在线：按「曲名+歌手」搜索，命中即把条目改写为在线形态
   ///（path=lx://|plugin://，收藏不丢）并直接播放；无插件/未命中返回
   /// false 由 UI 提示「失效」。
-  Future<bool> playEntry(FavoriteEntry entry) async {
-    final entries = state.entries;
-    if (entries.isEmpty) return false;
-    final index = entries.indexWhere((e) => e.path == entry.path);
-    if (index < 0) return false;
-    var current = entries[index];
-    if (current.stale && !current.isOnline) {
-      final activated = await _activateStaleViaPlugin(current);
-      if (activated == null) return false;
-      final replaced = [...entries];
-      final at = replaced.indexWhere((e) => e.path == current.path);
-      if (at < 0) return false;
-      replaced[at] = activated;
-      state = FavoritesState(
-        entries: replaced,
-        collections: state.collections,
-        loading: false,
-      );
-      await _persist(replaced);
-      SyncTrigger.markDirty(const {SyncTrigger.favorites});
-      AppLog.info('favorites', '失效收藏已转在线激活: ${current.title}');
-      current = activated;
-    }
-    final items = state.entries.map((e) => e.toQueueItem()).toList();
-    final startAt = state.entries.indexWhere((e) => e.path == current.path);
-    await _ref
-        .read(playerProvider.notifier)
-        .playQueue(items, startIndex: startAt < 0 ? 0 : startAt);
-    return true;
-  }
 
   /// 失效本地条目转在线：插件搜索「曲名 歌手」，标题归一化全等才采纳
   ///（防张冠李戴），按插件顺序取首个命中。返回在线形态条目；无插件/
+  /// 失效收藏条目转在线并落盘/标记同步，返回替换后的条目；失败返回 null。
+  Future<FavoriteEntry?> activateStaleEntry(FavoriteEntry entry) async {
+    final activated = await _findReplacementForStale(entry);
+    if (activated == null) return null;
+    final entries = state.entries;
+    final at = entries.indexWhere((e) => e.path == entry.path);
+    if (at < 0) return null;
+    final replaced = [...entries];
+    replaced[at] = activated;
+    state = FavoritesState(
+      entries: replaced,
+      collections: state.collections,
+      loading: false,
+    );
+    await _persist(replaced);
+    SyncTrigger.markDirty(const {SyncTrigger.favorites});
+    AppLog.info('favorites', '失效收藏转在线: ');
+    return activated;
+  }
+
   /// 未命中/异常返回 null。
-  Future<FavoriteEntry?> _activateStaleViaPlugin(FavoriteEntry entry) async {
+  Future<FavoriteEntry?> _findReplacementForStale(FavoriteEntry entry) async {
     try {
       final manager = _ref.read(pluginManagerProvider);
       if (!manager.sources.any((s) => s.enabled)) return null;

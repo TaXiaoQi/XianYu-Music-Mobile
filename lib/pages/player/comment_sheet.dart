@@ -2,12 +2,12 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../src/core/app_colors.dart';
+import '../../src/theme/app_colors.dart';
 import '../../src/plugin/plugin_comments.dart';
 import '../../src/plugin/plugin_engine.dart';
 import '../../src/plugin/plugin_provider.dart';
 import '../../src/i18n/i18n.dart';
-import '../../src/widgets/press_scale.dart';
+import '../../src/ui/press_scale.dart';
 
 class CommentSheet extends ConsumerStatefulWidget {
   const CommentSheet({super.key, required this.songJson});

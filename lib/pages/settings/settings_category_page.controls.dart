@@ -1,12 +1,12 @@
-import '../../src/widgets/predictive_dialog_route.dart';
+import '../../src/ui/predictive_dialog_route.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../src/core/settings.dart';
-import '../../src/widgets/sheet_dialog.dart';
+import '../../src/ui/sheet_dialog.dart';
 import '../../src/widgets/committed_slider.dart';
-import '../../src/widgets/press_scale.dart';
+import '../../src/ui/press_scale.dart';
 import '../../src/audio/audio_devices.dart';
-import '../../src/lyrics/floating_lyrics.dart';
+import '../../src/overlay/floating_lyrics.dart';
 import '../../src/i18n/i18n.dart';
 import '../../src/online/online_search_provider.dart';
 import 'settings_category_page.dart';

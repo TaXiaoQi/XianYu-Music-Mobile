@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/settings.dart';
@@ -101,3 +102,20 @@ final themeWallpaperAnyProvider = Provider<bool>((ref) {
     ),
   );
 });
+
+/// 壁纸/磨砂模式下的卡片底色（按自定义背景透明度与明暗主题取值）。
+Color wallpaperBlockFill(BuildContext context, WidgetRef ref) {
+  final cb = ref.watch(
+    settingsProvider.select((s) => s.valueOrNull?.customBackground),
+  );
+  final alpha = ((cb?.widgetAlpha ?? 30).clamp(0, 90)) / 100.0;
+  if (alpha <= 0) return const Color(0x00000000);
+  // 深色主题恒深色块（壁纸模式深色适配）：暗色字体（dark）是为浅色壁纸
+  // 配浅色 UI 而设，深色主题下仍翻白块会整片发白与主题脱节；仅浅色
+  // 主题按文字模式选底色（亮字体配深块，暗字体/默认配白块）
+  final darkish =
+      Theme.of(context).brightness == Brightness.light &&
+      cb?.textMode != WallpaperTextColor.light;
+  final base = darkish ? const Color(0xFFFFFFFF) : const Color(0xFF202020);
+  return base.withValues(alpha: alpha);
+}

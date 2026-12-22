@@ -7,12 +7,12 @@ import '../i18n/i18n.dart';
 import '../plugin/plugin_provider.dart';
 import '../theme/theme_tint.dart';
 import 'xianyu_glass.dart';
-import 'blur_budget.dart';
-import 'glass_settings.dart';
+import '../ui/blur_budget.dart';
+import '../ui/glass_settings.dart';
 import 'liquid_droplet_lens.dart';
 import 'liquid_glass_tab_indicator.dart';
 import 'page_search_bar.dart';
-import 'press_scale.dart';
+import '../ui/press_scale.dart';
 
 part 'floating_search_bar.bars.dart';
 part 'floating_search_bar.fields.dart';

@@ -13,14 +13,14 @@ import 'package:path_provider/path_provider.dart';
 import 'package:video_player/video_player.dart';
 import '../../src/auth/account_api.dart';
 import '../../src/auth/auth_provider.dart';
-import '../../src/core/app_colors.dart';
+import '../../src/theme/app_colors.dart';
 import '../../src/core/json_safe.dart';
 import '../../src/core/motion_photo.dart';
 import '../../src/core/settings.dart';
-import '../../src/widgets/sheet_dialog.dart';
-import '../../src/widgets/app_toast.dart';
+import '../../src/ui/sheet_dialog.dart';
+import '../../src/ui/app_toast.dart';
 import '../../src/i18n/i18n.dart';
-import '../../src/widgets/press_scale.dart';
+import '../../src/ui/press_scale.dart';
 import 'wallpaper_center_page.dart';
 
 class MyUploadsTab extends ConsumerStatefulWidget {

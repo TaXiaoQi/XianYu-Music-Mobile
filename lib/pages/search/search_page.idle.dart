@@ -4,7 +4,7 @@ import '../../src/auth/account_api.dart';
 import '../../src/theme/theme_tint.dart';
 import '../../src/search/search_history_store.dart';
 import '../../src/widgets/stagger_in.dart';
-import '../../src/widgets/press_scale.dart';
+import '../../src/ui/press_scale.dart';
 import '../../src/widgets/song_list_view.dart';
 import '../../src/i18n/i18n.dart';
 

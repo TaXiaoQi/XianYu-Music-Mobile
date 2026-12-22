@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import '../core/application_logger.dart';
-import '../player/player_provider.dart';
+import '../core/queue_item.dart';
 import 'plugin_catalog.dart';
 import 'plugin_engine.dart';
 import 'plugin_models.dart';

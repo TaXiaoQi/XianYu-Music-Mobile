@@ -18,12 +18,13 @@ import '../core/application_logger.dart';
 import '../core/link_crypto.dart';
 import '../core/secure_store.dart';
 import '../i18n/i18n.dart';
-import '../watch_link/protocol.dart';
+import '../core/link_protocol.dart';
+import 'desktop_link_discovery.dart';
+import 'desktop_link_state.dart';
+export 'desktop_link_state.dart';
 import 'desktop_link_crypto.dart';
 
 /// 桌面端 SSDP 通告的服务类型（与桌面 control_channel/discovery.rs 对齐）。
-const String kDesktopLinkControlSt = 'urn:xianyu-music:control:1';
-
 const String _prefsHostKey = 'desktopLink.host';
 const String _prefsPortKey = 'desktopLink.port';
 const String _prefsTokenKey = 'desktopLink.token';
@@ -32,92 +33,6 @@ const Duration _handshakeTimeout = Duration(seconds: 10);
 const Duration _heartbeatInterval = Duration(seconds: 10);
 const Duration _connectTimeout = Duration(seconds: 5);
 const Duration _maxBackoff = Duration(seconds: 60);
-const Duration _scanWindow = Duration(milliseconds: 2500);
-
-enum DesktopLinkPhase { idle, connecting, pairing, connected, reconnecting }
-
-/// SSDP 扫描发现的桌面端候选。
-class DesktopCandidate {
-  const DesktopCandidate({
-    required this.host,
-    required this.port,
-    required this.name,
-  });
-
-  final String host;
-  final int port;
-  final String name;
-}
-
-class DesktopLinkState {
-  const DesktopLinkState({
-    this.phase = DesktopLinkPhase.idle,
-    this.scanning = false,
-    this.scanResults = const [],
-    this.desktopName = '',
-    this.host = '',
-    this.port = 0,
-    this.hasSavedTarget = false,
-    this.message = '',
-    this.remotePlaying = false,
-    this.remoteVolume = 0,
-    this.remoteTitle = '',
-    this.remoteArtist = '',
-    this.remotePosition = 0,
-    this.remoteDuration = 0,
-  });
-
-  final DesktopLinkPhase phase;
-  final bool scanning;
-  final List<DesktopCandidate> scanResults;
-  final String desktopName;
-  final String host;
-  final int port;
-  final bool hasSavedTarget;
-
-  /// 用户可读的最近一次错误/提示（已 tr 本地化）。
-  final String message;
-
-  // 远端（桌面端）播放状态，由 state/nowPlaying/position 帧驱动。
-  final bool remotePlaying;
-  final double remoteVolume;
-  final String remoteTitle;
-  final String remoteArtist;
-  final double remotePosition;
-  final double remoteDuration;
-
-  DesktopLinkState copyWith({
-    DesktopLinkPhase? phase,
-    bool? scanning,
-    List<DesktopCandidate>? scanResults,
-    String? desktopName,
-    String? host,
-    int? port,
-    bool? hasSavedTarget,
-    String? message,
-    bool? remotePlaying,
-    double? remoteVolume,
-    String? remoteTitle,
-    String? remoteArtist,
-    double? remotePosition,
-    double? remoteDuration,
-  }) => DesktopLinkState(
-    phase: phase ?? this.phase,
-    scanning: scanning ?? this.scanning,
-    scanResults: scanResults ?? this.scanResults,
-    desktopName: desktopName ?? this.desktopName,
-    host: host ?? this.host,
-    port: port ?? this.port,
-    hasSavedTarget: hasSavedTarget ?? this.hasSavedTarget,
-    message: message ?? this.message,
-    remotePlaying: remotePlaying ?? this.remotePlaying,
-    remoteVolume: remoteVolume ?? this.remoteVolume,
-    remoteTitle: remoteTitle ?? this.remoteTitle,
-    remoteArtist: remoteArtist ?? this.remoteArtist,
-    remotePosition: remotePosition ?? this.remotePosition,
-    remoteDuration: remoteDuration ?? this.remoteDuration,
-  );
-}
 
 class DesktopLinkNotifier extends StateNotifier<DesktopLinkState> {
   DesktopLinkNotifier() : super(const DesktopLinkState()) {
@@ -185,7 +100,7 @@ class DesktopLinkNotifier extends StateNotifier<DesktopLinkState> {
     unawaited(
       guardFuture(
         connect(host: host, port: port, silent: true),
-        tag: 'lib/src/desktop_link/desktop_link_provider.dart:150',
+        tag: 'lib/src/desktop_link/desktop_link_provider.dart:101',
       ),
     );
   }
@@ -576,7 +491,7 @@ class DesktopLinkNotifier extends StateNotifier<DesktopLinkState> {
       unawaited(
         guardFuture(
           connect(host: state.host, port: state.port, silent: true),
-          tag: 'lib/src/desktop_link/desktop_link_provider.dart:346',
+          tag: 'lib/src/desktop_link/desktop_link_provider.dart:492',
         ),
       );
     });
@@ -602,11 +517,9 @@ class DesktopLinkNotifier extends StateNotifier<DesktopLinkState> {
     if (state.scanning) return;
     state = state.copyWith(scanning: true, scanResults: const []);
     try {
-      // SSDP 组播与 TCP 直连扫描并行；部分手机/路由会吞组播（Android 组播
-      // 路由、AP 隔离、双频不互转），TCP 直连完全不依赖组播，必有一条走通。
       final both = await Future.wait<List<DesktopCandidate>>([
-        _ssdpScan(),
-        _tcpSweep(),
+        ssdpScanDesktop(),
+        tcpSweepDesktop(),
       ]);
       final found = <String, DesktopCandidate>{};
       for (final c in both.expand((l) => l)) {
@@ -623,198 +536,6 @@ class DesktopLinkNotifier extends StateNotifier<DesktopLinkState> {
     }
   }
 
-  /// SSDP 组播发现（读 XY-CONTROL/XY-NAME 自定义头识别本家族桌面端）。
-  Future<List<DesktopCandidate>> _ssdpScan() async {
-    RawDatagramSocket? socket;
-    try {
-      socket = await _bindScanSocket();
-      final found = <String, DesktopCandidate>{};
-      final packet = _mSearchPacket();
-      final target = InternetAddress('239.255.255.250');
-      final sub = socket.listen((event) {
-        if (event != RawSocketEvent.read) return;
-        final dg = socket!.receive();
-        if (dg == null) return;
-        final candidate = _parseSsdpReply(
-          utf8.decode(dg.data, allowMalformed: true),
-        );
-        if (candidate != null) {
-          found['${candidate.host}:${candidate.port}'] = candidate;
-        }
-      });
-      // 发两轮提升可靠性（SSDP 是 UDP，允许丢包）
-      socket.send(utf8.encode(packet), target, 1900);
-      Timer(const Duration(milliseconds: 400), () {
-        try {
-          socket?.send(utf8.encode(packet), target, 1900);
-        } catch (e) {
-          AppLog.debug('link', 'SSDP 二次探测发送失败: $e');
-        }
-      });
-      await Future<void>.delayed(_scanWindow);
-      sub.cancel();
-      return found.values.toList();
-    } catch (_) {
-      return const [];
-    } finally {
-      socket?.close();
-    }
-  }
-
-  /// 优先绑到 WLAN 所在私网地址：Android 上绑 anyIPv4 时组播常从蜂窝接口
-  /// 发出导致 M-SEARCH 出不了局域网，绑具体地址强制走对网卡。
-  Future<RawDatagramSocket> _bindScanSocket() async {
-    final lan = await _privateLanAddress();
-    if (lan != null) {
-      try {
-        return await RawDatagramSocket.bind(InternetAddress(lan), 0);
-      } catch (_) {
-        // 个别机型拒绝绑具体地址，回退通配
-      }
-    }
-    return RawDatagramSocket.bind(InternetAddress.anyIPv4, 0);
-  }
-
-  /// 本机私网 IPv4（10.x / 172.16-31.x / 192.168.x），无则 null。
-  Future<String?> _privateLanAddress() async {
-    try {
-      final list = await NetworkInterface.list(
-        includeLoopback: false,
-        includeLinkLocal: false,
-        type: InternetAddressType.IPv4,
-      );
-      for (final addr in list.expand((i) => i.addresses)) {
-        final o = addr.address.split('.');
-        if (o.length != 4) continue;
-        final a = int.tryParse(o[0]) ?? 0;
-        final b = int.tryParse(o[1]) ?? -1;
-        final priv =
-            a == 10 ||
-            (a == 172 && b >= 16 && b <= 31) ||
-            (a == 192 && b == 168);
-        if (priv) return addr.address;
-      }
-    } catch (e) {
-      AppLog.debug('app', 'desktop_link_provider 忽略异常: $e');
-    }
-    return null;
-  }
-
-  /// TCP 直连扫描兜底：对所在 /24 私网逐个连桌面控制端口（9979 主端口；
-  /// 端口顺延属罕见场景，仍由 SSDP/手动连接覆盖），并发探测约 1s。
-  Future<List<DesktopCandidate>> _tcpSweep() async {
-    final lan = await _privateLanAddress();
-    if (lan == null) return const [];
-    final o = lan.split('.').map(int.parse).toList();
-    final probes = <Future<DesktopCandidate?>>[];
-    for (var i = 1; i <= 254; i++) {
-      probes.add(_probeDesktop('${o[0]}.${o[1]}.${o[2]}.$i', 9979));
-    }
-    final out = <DesktopCandidate>[];
-    for (final c in await Future.wait(probes)) {
-      if (c != null) out.add(c);
-    }
-    return out;
-  }
-
-  /// 探测单个地址：TCP 连上后发无凭据 hello，凭桌面端握手应答识别。
-  /// 未配对探测只收到 auth=bad_token 的 hello 即被断开，不留任何状态。
-  Future<DesktopCandidate?> _probeDesktop(String host, int port) async {
-    Socket? sock;
-    try {
-      sock = await Socket.connect(
-        host,
-        port,
-        timeout: const Duration(milliseconds: 350),
-      );
-      final decoder = FrameDecoder();
-      final reply = Completer<LinkMessage?>();
-      final sub = sock.listen(
-        (data) {
-          if (reply.isCompleted) return;
-          for (final msg in decoder.feed(data)) {
-            if (msg.type == LinkMsgType.hello && !reply.isCompleted) {
-              reply.complete(msg);
-            }
-          }
-        },
-        onDone: () {
-          if (!reply.isCompleted) reply.complete(null);
-        },
-        onError: (_) {
-          if (!reply.isCompleted) reply.complete(null);
-        },
-      );
-      final gen = makeSeqGenerator();
-      final probe = LinkMessage.hello(
-        ver: kDesktopLinkProtocolVersion,
-        role: 'remote',
-        name: _deviceName,
-      );
-      probe.payload['enc'] = kDesktopLinkEncAlgo;
-      probe.payload['nonce'] = desktopLinkRandomNonceHex();
-      probe.payload['mode'] = 'probe';
-      for (final frame in encodeFrames(probe, nextSeq: gen)) {
-        sock.add(frame);
-      }
-      final msg = await reply.future.timeout(
-        const Duration(milliseconds: 800),
-        onTimeout: () => null,
-      );
-      sub.cancel();
-      if (msg == null) return null;
-      final name = jsonString(msg.payload['name']);
-      return DesktopCandidate(
-        host: host,
-        port: port,
-        name: name.isEmpty ? '$host:$port' : name,
-      );
-    } catch (_) {
-      return null;
-    } finally {
-      sock?.destroy();
-    }
-  }
-
-  String _mSearchPacket() =>
-      'M-SEARCH * HTTP/1.1\r\n'
-      'HOST: 239.255.255.250:1900\r\n'
-      'MAN: "ssdp:discover"\r\n'
-      'MX: 2\r\n'
-      'ST: $kDesktopLinkControlSt\r\n'
-      '\r\n';
-
-  DesktopCandidate? _parseSsdpReply(String reply) {
-    if (!reply.startsWith('HTTP/1.1 200')) return null;
-    String? control;
-    String? name;
-    for (final line in reply.split('\r\n')) {
-      final idx = line.indexOf(':');
-      if (idx <= 0) continue;
-      final key = line.substring(0, idx).trim().toUpperCase();
-      final value = line.substring(idx + 1).trim();
-      if (key == 'XY-CONTROL') {
-        control = value;
-      } else if (key == 'XY-NAME') {
-        name = value;
-      }
-    }
-    if (control == null || control.isEmpty) return null;
-    final parts = control.split(':');
-    if (parts.length < 2) return null;
-    final host = parts[0];
-    final port = int.tryParse(parts[1]);
-    if (host.isEmpty || port == null || port <= 0) return null;
-    return DesktopCandidate(
-      host: host,
-      port: port,
-      name: (name == null || name.isEmpty) ? '$host:$port' : name,
-    );
-  }
-
-  // ---------------- 断开/忘记 ----------------
-
-  /// 主动断开（不自动重连）。
   void disconnect() {
     _suppressReconnect = true;
     _reconnectTimer?.cancel();

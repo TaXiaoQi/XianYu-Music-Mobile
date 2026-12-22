@@ -4,11 +4,11 @@ import '../../src/core/application_logger.dart';
 import '../../src/auth/account_api.dart';
 import '../../src/plugin/plugin_models.dart';
 import '../../src/plugin/plugin_provider.dart';
-import '../../src/widgets/app_toast.dart';
-import '../../src/widgets/predictive_dialog_route.dart';
-import '../../src/widgets/sheet_dialog.dart';
+import '../../src/ui/app_toast.dart';
+import '../../src/ui/predictive_dialog_route.dart';
+import '../../src/ui/sheet_dialog.dart';
 import '../../src/i18n/i18n.dart';
-import '../../src/sync/plugin_sync_state.dart';
+import '../../src/core/plugin_sync_state.dart';
 import 'plugin_page.dart';
 
 // 插件批量操作：对齐桌面端「批量操作」（多选 + 批量启用/禁用/更新/卸载），

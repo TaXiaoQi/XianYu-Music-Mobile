@@ -23,7 +23,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../library/library_provider.dart';
 import '../library/scan_settings_provider.dart';
-import '../navigation/routes.dart'
+import '../core/navigation_keys.dart'
     show appNavigatorKey, openPlayer, playerOpenNotifier;
 import '../online/online_search_provider.dart';
 import '../player/player_provider.dart';
@@ -33,7 +33,7 @@ import '../plugin/plugin_search.dart';
 import '../core/application_logger.dart';
 import '../core/rust_init.dart';
 import '../theme/theme_store.dart';
-import '../widgets/app_toast.dart';
+import '../ui/app_toast.dart';
 import 'share_link_dialog.dart';
 import '../i18n/i18n.dart';
 part 'deep_link_handler.static2.dart';

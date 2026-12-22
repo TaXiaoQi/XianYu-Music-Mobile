@@ -12,8 +12,8 @@ import '../plugin/plugin_provider.dart';
 import '../rust/api.dart' hide normalizeMediaRequestHeaders, sanitizeMediaUrl;
 import 'audio_head_cache.dart';
 import 'audio_proxy_server.dart';
-import 'media_url.dart';
-import 'online_quality_probe.dart';
+import '../core/media_url.dart';
+import '../core/online_quality_probe.dart';
 import '../i18n/i18n.dart';
 import 'player_provider.dart';
 

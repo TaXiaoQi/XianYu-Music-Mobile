@@ -1,8 +1,8 @@
-import '../../src/widgets/modern_dialog.dart';
+import '../../src/ui/modern_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../src/core/settings.dart';
-import '../../src/widgets/sheet_dialog.dart';
+import '../../src/ui/sheet_dialog.dart';
 import '../../src/i18n/i18n.dart';
 import 'settings_category_page.dart';
 

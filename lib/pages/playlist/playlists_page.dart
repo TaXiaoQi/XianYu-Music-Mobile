@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:xianyu_music_mobile/src/widgets/predictive_dialog_route.dart';
+import 'package:xianyu_music_mobile/src/ui/predictive_dialog_route.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,7 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'playlist_import_page.dart' show openPlaylistImport;
 
 import '../../src/auth/account_api.dart';
-import '../../src/core/app_colors.dart';
+import '../../src/theme/app_colors.dart';
 import '../../src/theme/theme_tint.dart';
 import '../../src/core/settings.dart';
 import '../../src/download/download_provider.dart';
@@ -24,17 +24,17 @@ import '../../src/playlist/playlist_source_update.dart';
 import '../../src/playlist/playlist_store.dart';
 import '../../src/plugin/plugin_backup_import.dart';
 import '../../src/widgets/add_to_playlist_sheet.dart';
-import '../../src/widgets/app_toast.dart';
+import '../../src/ui/app_toast.dart';
 import '../../src/widgets/batch_action_bar.dart';
-import '../../src/widgets/cover_image.dart';
+import '../../src/ui/cover_image.dart';
 import '../../src/widgets/drag_handle.dart';
 import '../../src/widgets/flying_cover.dart';
 import '../../src/widgets/floating_search_bar.dart';
 import '../../src/widgets/glass_appbar.dart';
 import '../../src/widgets/list_metrics.dart';
 import '../../src/widgets/mini_player_bar.dart';
-import '../../src/widgets/press_scale.dart';
-import '../../src/widgets/sheet_dialog.dart';
+import '../../src/ui/press_scale.dart';
+import '../../src/ui/sheet_dialog.dart';
 import '../../src/widgets/song_list_scroll_fabs.dart';
 import '../../src/widgets/song_list_view.dart';
 import '../../src/widgets/sort_dropdown.dart';
@@ -43,6 +43,7 @@ import '../../src/widgets/source_tag.dart';
 import '../../src/widgets/song_actions_sheet.dart';
 import '../../src/i18n/i18n.dart';
 import '../../src/responsive/landscape.dart';
+import 'playlist_playback.dart';
 part 'playlists_page.actions.dart';
 part 'playlists_page.list.dart';
 part 'playlists_page.songs.dart';
@@ -57,7 +58,6 @@ class PlaylistsPage extends ConsumerWidget {
   /// 解耦（切导航分支时该状态先于退场动画清空，会导致淡出中重建成
   /// 路由态头部闪烁），见 LibraryPage.paneEmbedded
   final bool paneEmbedded;
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(playlistManagerProvider);
@@ -84,7 +84,6 @@ class PlaylistsPage extends ConsumerWidget {
         !inMusicPane &&
         MediaQuery.orientationOf(context) == Orientation.landscape &&
         !floating;
-
     return HideShellChrome(
       child: Scaffold(
         backgroundColor: appScaffoldBackground(context, ref),
@@ -408,7 +407,7 @@ class _PlaylistDetailPageState extends ConsumerState<PlaylistDetailPage>
                     count: playlist.songs.length,
                     onPlayAll: playlist.songs.isEmpty
                         ? null
-                        : () => manager.play(playlist, 0),
+                        : () => playImportedPlaylist(ref, playlist, 0),
                     onUpdate: playlist.hasSource
                         ? () => _updateFromSource(playlist)
                         : null,
@@ -501,7 +500,6 @@ class _PlaylistDetailPageState extends ConsumerState<PlaylistDetailPage>
                             // 删除入口补齐：此前删除只在「我的」页歌单行更多
                             // 菜单里，详情页找不到删除（用户反馈「整个歌单无法
                             // 删除」）。删除后 provider state 移除该歌单，
-                            // build 自动落到「歌单已不存在」占位页
                             const SizedBox(width: 10),
                             XianyuIconButton(
                               icon: Icons.delete_outline,

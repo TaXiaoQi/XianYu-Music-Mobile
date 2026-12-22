@@ -16,12 +16,43 @@ List<File> _dartFiles(String root) {
       .toList();
 }
 
+final RegExp _importDirectiveRe = RegExp(
+  r'''^\s*(?:import|export)\s+['"]([^'"]+)['"]''',
+  multiLine: true,
+);
+
+String? _resolveLocalImport(String fromRel, String spec) {
+  if (spec.startsWith('package:xianyu_music_mobile/')) {
+    return 'lib/${spec.substring('package:xianyu_music_mobile/'.length)}';
+  }
+  if (!spec.startsWith('.')) return null;
+  return p.posix.normalize(p.posix.join(p.posix.dirname(fromRel), spec));
+}
+
+List<({String from, String to})> _localImportEdges(
+  String repoRoot,
+  List<File> files,
+) {
+  final edges = <({String from, String to})>[];
+  for (final f in files) {
+    final from = p.relative(f.path, from: repoRoot).replaceAll('\\', '/');
+    final text = f.readAsStringSync();
+    for (final m in _importDirectiveRe.allMatches(text)) {
+      final to = _resolveLocalImport(from, m.group(1)!);
+      if (to == null) continue;
+      edges.add((from: from, to: to));
+    }
+  }
+  return edges;
+}
+
 void main() {
   final repoRoot = Directory.current.path;
   final libRoot = p.join(repoRoot, 'lib');
   final sourceFiles = _dartFiles(libRoot)
       .where((f) => !p.posix.joinAll(p.split(f.path)).contains('/src/rust/'))
       .toList();
+  final importEdges = _localImportEdges(repoRoot, sourceFiles);
 
   test('lib 中不存在同步文件 I/O 调用（全部改用异步 API）', () {
     final syncIo = RegExp(
@@ -375,6 +406,167 @@ void main() {
       over,
       isEmpty,
       reason: 'library 规模超预算：请拆成独立 library / 私有 Widget，不要继续加 part',
+    );
+  });
+
+  test('分层依赖：src/core 仅允许依赖 core 与 rust 桥接，不得反向依赖业务/UI 层', () {
+    final bad = <String>[];
+    for (final e in importEdges) {
+      if (!e.from.startsWith('lib/src/core/')) continue;
+      final allowed =
+          e.to.startsWith('lib/src/core/') || e.to.startsWith('lib/src/rust/');
+      if (!allowed) bad.add('${e.from} -> ${e.to}');
+    }
+    expect(
+      bad,
+      isEmpty,
+      reason: 'core 是基础层（仅可依赖 core/rust）；本地化、主题、业务能力应由上层注入或上移',
+    );
+  });
+
+  test('分层依赖：业务域不得反向依赖表现层（pages/widgets/navigation/overlay）', () {
+    const presentation = <String>[
+      'lib/pages/',
+      'lib/src/widgets/',
+      'lib/src/navigation/',
+      'lib/src/overlay/',
+    ];
+    bool isPresentation(String rel) => presentation.any(rel.startsWith);
+    final bad = <String>[];
+    for (final e in importEdges) {
+      if (!e.from.startsWith('lib/src/')) continue;
+      if (isPresentation(e.from)) continue;
+      if (isPresentation(e.to)) bad.add('${e.from} -> ${e.to}');
+    }
+    expect(
+      bad,
+      isEmpty,
+      reason: 'src 业务域/基础层不得 import 页面、共享组件、导航或浮层；共享状态请下沉到 core/领域层',
+    );
+  });
+
+  test('分层依赖：src/ui 为纯组件层，仅依赖 core/theme/i18n/rust/ui', () {
+    const allowed = <String>[
+      'lib/src/ui/',
+      'lib/src/core/',
+      'lib/src/theme/',
+      'lib/src/i18n/',
+      'lib/src/rust/',
+    ];
+    final bad = <String>[];
+    for (final e in importEdges) {
+      if (!e.from.startsWith('lib/src/ui/')) continue;
+      if (!allowed.any(e.to.startsWith)) bad.add('${e.from} -> ${e.to}');
+    }
+    expect(bad, isEmpty, reason: 'ui 组件层必须保持无业务依赖，业务组件放 src/widgets 或对应页面特性域');
+  });
+
+  test('分层依赖：业务域依赖图无环（按 src/<domain> 分组，忽略同组内部引用）', () {
+    const presentationGroups = <String>{
+      'src/navigation',
+      'src/widgets',
+      'src/overlay',
+    };
+    String groupOf(String rel) {
+      final parts = rel.split('/');
+      return parts.length >= 3 ? '${parts[1]}/${parts[2]}' : 'src';
+    }
+
+    final graph = <String, Set<String>>{};
+    for (final e in importEdges) {
+      if (!e.from.startsWith('lib/src/') || !e.to.startsWith('lib/src/')) {
+        continue;
+      }
+      final from = groupOf(e.from);
+      final to = groupOf(e.to);
+      if (presentationGroups.contains(from) ||
+          presentationGroups.contains(to) ||
+          from == to) {
+        continue;
+      }
+      graph.putIfAbsent(from, () => <String>{}).add(to);
+    }
+    final visiting = <String>{};
+    final visited = <String>{};
+    final stack = <String>[];
+    String? cycle;
+    void dfs(String node) {
+      if (cycle != null || visited.contains(node)) return;
+      if (!visiting.add(node)) {
+        cycle = [...stack, node].join(' -> ');
+        return;
+      }
+      stack.add(node);
+      for (final next in graph[node] ?? const <String>{}) {
+        dfs(next);
+        if (cycle != null) break;
+      }
+      stack.removeLast();
+      visiting.remove(node);
+      visited.add(node);
+    }
+
+    for (final node in graph.keys) {
+      dfs(node);
+      if (cycle != null) break;
+    }
+    expect(cycle, isNull, reason: '检测到业务域循环依赖: $cycle');
+  });
+
+  test('分层依赖：home 特性域不被其他 src 模块反向依赖', () {
+    final bad = <String>[];
+    for (final e in importEdges) {
+      if (!e.from.startsWith('lib/src/')) continue;
+      if (e.from.startsWith('lib/src/home/')) continue;
+      if (e.to.startsWith('lib/src/home/')) bad.add('${e.from} -> ${e.to}');
+    }
+    expect(bad, isEmpty, reason: 'home 是页面特性域，通用能力请放在 analytics/core 等领域模块');
+  });
+
+  test('分层依赖：plugin 与 cloud 不反向依赖 player', () {
+    final bad = <String>[];
+    for (final e in importEdges) {
+      final producer =
+          e.from.startsWith('lib/src/plugin/') ||
+          e.from.startsWith('lib/src/cloud/');
+      if (producer && e.to.startsWith('lib/src/player/')) {
+        bad.add('${e.from} -> ${e.to}');
+      }
+    }
+    expect(
+      bad,
+      isEmpty,
+      reason: '模型/URL 工具应位于 core，避免 plugin/cloud 与 player 形成循环依赖',
+    );
+  });
+
+  test('分层依赖：src 模块不得依赖应用入口 root 文件', () {
+    const roots = <String>{
+      'lib/app.dart',
+      'lib/app.ext1.dart',
+      'lib/app.ext2.dart',
+      'lib/app.widgets.dart',
+      'lib/main.dart',
+    };
+    final bad = <String>[];
+    for (final e in importEdges) {
+      if (e.from.startsWith('lib/src/') && roots.contains(e.to)) {
+        bad.add('${e.from} -> ${e.to}');
+      }
+    }
+    expect(bad, isEmpty, reason: '应用入口/组合根只能单向依赖 src，不得被 src 反向引用');
+  });
+
+  test('分层依赖：页面不得直连 Rust API（全部经领域 service/provider）', () {
+    final bad = <String>[];
+    for (final e in importEdges) {
+      if (!e.from.startsWith('lib/pages/')) continue;
+      if (e.to.startsWith('lib/src/rust/')) bad.add('${e.from} -> ${e.to}');
+    }
+    expect(
+      bad,
+      isEmpty,
+      reason: '页面不得直连 src/rust/api.dart，请走对应 service/provider',
     );
   });
 }

@@ -19,7 +19,7 @@ import 'cloud_credentials_store.dart';
 import 'cloud_registry.dart';
 import 'cloud_types.dart';
 import 'direct_link_cache.dart';
-import '../player/player_provider.dart' show CloudPlayContext;
+import 'cloud_play_context.dart';
 
 /// 单条网盘曲目元数据（对齐 Rust cloud_meta payload，camelCase）。
 class CloudHeadMetaEntry {

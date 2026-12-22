@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../i18n/i18n.dart';
-import '../widgets/app_toast.dart';
+import '../ui/app_toast.dart';
 import 'store_purchase_service.dart';
 import 'trial_service.dart';
 

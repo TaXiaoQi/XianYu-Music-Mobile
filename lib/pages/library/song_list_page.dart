@@ -2,11 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../src/library/library_provider.dart';
-import '../../src/core/app_colors.dart';
+import '../../src/theme/app_colors.dart';
 import '../../src/core/settings.dart';
 import '../../src/widgets/glass_appbar.dart';
 import '../../src/widgets/song_list_view.dart';
 import '../../src/i18n/i18n.dart';
+import '../../src/player/player_provider.dart';
 
 class SongListArgs {
   const SongListArgs({required this.title, required this.loader});
@@ -182,8 +183,12 @@ class _SongListPageState extends ConsumerState<SongListPage> {
                   top: contentTop,
                   bottom: MediaQuery.paddingOf(context).bottom,
                 ),
-          onPlay: (list, i) =>
-              ref.read(libraryProvider.notifier).playList(list, i),
+          onPlay: (list, i) => ref
+              .read(playerProvider.notifier)
+              .playQueue(
+                list.map((s) => s.toQueueItem()).toList(),
+                startIndex: i,
+              ),
         );
       },
     );

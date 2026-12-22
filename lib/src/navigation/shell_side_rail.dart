@@ -3,9 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/settings.dart';
 import '../theme/theme_icon.dart';
-import '../widgets/glass_settings.dart';
-import '../widgets/blur_budget.dart';
-import '../widgets/press_scale.dart';
+import '../ui/glass_settings.dart';
+import '../ui/blur_budget.dart';
+import '../ui/press_scale.dart';
 import '../widgets/xianyu_glass.dart';
 import 'routes.dart';
 

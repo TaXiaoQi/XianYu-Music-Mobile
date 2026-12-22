@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../src/library/saf_channel.dart';
+import '../../src/core/saf_channel.dart';
 import '../../src/library/scan_settings_provider.dart';
 import '../../src/navigation/shell.dart';
-import '../../src/core/app_colors.dart';
-import '../../src/widgets/app_toast.dart';
+import '../../src/theme/app_colors.dart';
+import '../../src/ui/app_toast.dart';
 import '../../src/widgets/glass_appbar.dart';
 import '../../src/i18n/i18n.dart';
 

@@ -12,8 +12,10 @@ import 'package:liquid_droplet_glass/liquid_droplet_glass.dart'
     show topTabDropletChannel;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../core/application_logger.dart';
+import '../core/layout_state.dart';
 import '../core/settings.dart';
-import '../widgets/app_toast.dart';
+export '../core/layout_state.dart' show isLandscapeProvider;
+import '../ui/app_toast.dart';
 import '../widgets/xianyu_glass.dart';
 import '../../pages/home/online_detail_page.dart';
 import '../library/library_provider.dart' show Song;
@@ -125,7 +127,7 @@ class ShellScaffoldState extends ConsumerState<ShellScaffold>
       ).receiveBroadcastStream().listen(onRotationEvent, onError: (_) {});
     }
     unawaited(
-      guardFuture(restoreRailWidth(), tag: 'lib/src/navigation/shell.dart:128'),
+      guardFuture(restoreRailWidth(), tag: 'lib/src/navigation/shell.dart:130'),
     );
   }
 
@@ -218,8 +220,6 @@ const double kLandscapeBrandShortMinRail = 100;
 
 /// 品牌胶囊全称档最小 rail 宽：低于此降「弦予」短档（100-150 区间）
 const double kLandscapeBrandFullMinRail = 150;
-
-final isLandscapeProvider = StateProvider<bool>((ref) => false);
 
 final landscapeLibraryProvider = StateProvider<int?>((ref) => null);
 

@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 
-import '../widgets/online_cover.dart';
-import '../widgets/modern_dialog.dart';
-import '../widgets/predictive_dialog_route.dart';
-import '../widgets/press_scale.dart';
+import '../ui/online_cover.dart';
+import '../ui/modern_dialog.dart';
+import '../ui/predictive_dialog_route.dart';
+import '../ui/press_scale.dart';
 import '../i18n/i18n.dart';
 
 enum ShareLinkPreviewAction { play, playNext, cancel, import }

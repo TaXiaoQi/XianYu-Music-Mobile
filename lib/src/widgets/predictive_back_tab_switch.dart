@@ -12,7 +12,7 @@ import '../navigation/shell.dart'
         isLandscapeProvider,
         landscapePaneOpenProvider,
         landscapeLibraryProvider;
-import 'predictive_back_transitions.dart';
+import '../ui/predictive_back_transitions.dart';
 
 class PredictiveBackTabContainer extends ConsumerStatefulWidget {
   const PredictiveBackTabContainer({

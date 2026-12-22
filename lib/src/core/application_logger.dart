@@ -12,7 +12,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import '../core/json_safe.dart';
-import '../i18n/i18n.dart';
 import 'log_redaction.dart';
 
 enum LogLevel {
@@ -266,46 +265,6 @@ class ApplicationLogManager extends StateNotifier<List<AppLogEntry>>
     } catch (e) {
       debugPrint('application_logger 忽略异常: $e');
     }
-  }
-
-  String formatExport({required bool onlyErrors}) {
-    final selected = onlyErrors
-        ? state.where((e) => e.level.index >= LogLevel.error.index).toList()
-        : state;
-    final counts = <LogLevel, int>{for (final l in LogLevel.values) l: 0};
-    for (final e in state) {
-      counts[e.level] = (counts[e.level] ?? 0) + 1;
-    }
-    final fatalCount = counts[LogLevel.fatal]!;
-    final errorCount = counts[LogLevel.error]!;
-    final headline = fatalCount > 0
-        ? '检测到 $fatalCount 条致命崩溃'
-              '${errorCount > 0 ? '、$errorCount 条错误日志' : ''}'
-        : errorCount > 0
-        ? '检测到 $errorCount 条错误日志'
-        : counts[LogLevel.warn]! > 0
-        ? '检测到 ${counts[LogLevel.warn]} 条警告日志'
-        : tr('未发现明显异常');
-    final buffer = StringBuffer()
-      ..writeln(tr('弦予音乐调试日志'))
-      ..writeln('导出范围：${onlyErrors ? '错误日志' : '全部日志'}')
-      ..writeln('导出时间：${DateTime.now().toIso8601String()}')
-      ..writeln('日志数量：${selected.length}')
-      ..writeln('自动分析：$headline')
-      ..writeln(
-        '日志级别：debug=${counts[LogLevel.debug]} info=${counts[LogLevel.info]} '
-        'warn=${counts[LogLevel.warn]} error=$errorCount fatal=$fatalCount',
-      )
-      ..writeln('');
-    for (final e in selected) {
-      buffer.writeln(
-        // 本地时间（与导出时间一致）；带 isUtc 会输出 UTC 并带 Z 后缀，
-        // 看起来像晚 8 小时，排查问题时易误判时段
-        '[${DateTime.fromMillisecondsSinceEpoch(e.timestamp).toIso8601String()}] '
-        '[${e.level.value.toUpperCase()}] [${e.category}] ${e.message}',
-      );
-    }
-    return buffer.toString().trimRight();
   }
 }
 

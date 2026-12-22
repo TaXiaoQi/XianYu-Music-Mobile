@@ -5,8 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../src/auth/account_api.dart';
-import '../../src/home/home_providers.dart';
-import '../../src/core/app_colors.dart';
+import '../../src/analytics/listen_stats.dart';
+import '../../src/theme/app_colors.dart';
 import '../../src/core/application_logger.dart';
 import '../../src/auth/auth_provider.dart';
 import '../../src/auth/server_models.dart';
@@ -17,7 +17,7 @@ import '../../src/responsive/landscape.dart';
 import '../../src/widgets/stagger_in.dart';
 import '../../src/widgets/user_avatar.dart';
 import '../../src/widgets/glass_appbar.dart';
-import '../../src/widgets/press_scale.dart';
+import '../../src/ui/press_scale.dart';
 import '../../src/i18n/i18n.dart';
 
 part 'leaderboard_page.period.dart';

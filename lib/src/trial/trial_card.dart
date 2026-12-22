@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../i18n/i18n.dart';
-import '../widgets/glass_settings.dart';
+import '../ui/glass_settings.dart';
 import 'trial_service.dart';
 
 /// 账号设置页的完整版/试用状态卡片。

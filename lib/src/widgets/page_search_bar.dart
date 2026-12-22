@@ -5,8 +5,8 @@ import '../i18n/i18n.dart';
 import '../cloud/cloud_credentials_store.dart';
 import '../plugin/plugin_provider.dart';
 import '../theme/theme_icon.dart';
-import 'glass_settings.dart';
-import 'press_scale.dart';
+import '../ui/glass_settings.dart';
+import '../ui/press_scale.dart';
 
 class PageSearchBarBottom extends StatelessWidget
     implements PreferredSizeWidget {

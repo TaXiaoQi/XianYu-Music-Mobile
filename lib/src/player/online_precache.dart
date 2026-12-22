@@ -7,10 +7,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/application_logger.dart';
 import '../core/db_path.dart';
 import '../lyrics/lyrics_repository.dart';
-import '../online/cover_proxy.dart';
+import '../core/cover_proxy.dart';
 import 'audio_head_cache.dart';
-import 'media_url.dart';
-import 'online_quality_probe.dart';
+import '../core/media_url.dart';
+import '../core/online_quality_probe.dart';
 import 'player_provider.dart';
 
 const int _maxPrefetchSongs = 5;

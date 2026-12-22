@@ -7,10 +7,10 @@ import '../../src/cloud/cloud_provider.dart';
 import '../../src/cloud/cloud_registry.dart';
 import '../../src/cloud/cloud_types.dart';
 import '../../src/cloud/share_link_parser.dart';
-import '../../src/core/app_colors.dart';
+import '../../src/theme/app_colors.dart';
 import '../../src/i18n/i18n.dart';
 import '../../src/player/player_provider.dart';
-import '../../src/widgets/app_toast.dart';
+import '../../src/ui/app_toast.dart';
 import '../../src/widgets/glass_appbar.dart';
 
 /// 分享链接导入页：粘贴链接 → 识别盘 → 解析文件列表 → 播放/转存播放。

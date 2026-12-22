@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/application_logger.dart';
 import '../favorites/favorites_provider.dart';
 import '../playlist/playlist_provider.dart';
-import '../online/cover_proxy.dart';
+import '../core/cover_proxy.dart';
 import '../recent/recent_provider.dart';
 import '../i18n/i18n.dart';
 import 'player_provider.dart';

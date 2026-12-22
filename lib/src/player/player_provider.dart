@@ -9,13 +9,13 @@ import '../core/application_logger.dart';
 import '../core/bounded_cache.dart';
 import '../core/platform_caps.dart';
 import '../core/settings.dart';
-import '../home/home_providers.dart';
-import '../online/cover_proxy.dart';
+import '../analytics/listen_stats.dart';
+import '../core/cover_proxy.dart';
 import '../rust/api.dart' hide normalizeMediaRequestHeaders, sanitizeMediaUrl;
 import 'mv_auto_sync.dart';
 import 'mv_provider.dart';
 import 'sleep_timer.dart';
-import 'player_provider.cover_materializer.dart';
+import '../core/cover_materializer.dart';
 import 'player_provider.media_handler.dart';
 import 'player_provider.report.dart';
 import 'player_provider.session.dart';
@@ -26,7 +26,7 @@ export 'player_provider.audio_chain.dart';
 export 'player_provider.audio_chain.part2.dart';
 export 'player_provider.cast.dart';
 export 'player_provider.cloud.dart';
-export 'player_provider.cover_materializer.dart';
+export '../core/cover_materializer.dart';
 export 'player_provider.lifecycle.dart';
 export 'player_provider.media_handler.dart';
 export 'player_provider.online.dart';
@@ -51,8 +51,6 @@ bool playerBuiltSimultaneous = false;
 final BoundedCache<String, int> qualitySizeByUrl = BoundedCache(200);
 
 final BoundedSet<String> prewarmKeys = BoundedSet(16);
-
-const Object noChange = Object();
 
 typedef BeforePlayGate = Future<void> Function();
 
@@ -340,7 +338,7 @@ class PlayerNotifier extends StateNotifier<PlaybackState>
       unawaited(
         guardFuture(
           notifier.probeQueueMvs(upcoming),
-          tag: 'lib/src/player/player_provider.dart:341',
+          tag: 'lib/src/player/player_provider.dart:339',
         ),
       );
     } catch (e) {

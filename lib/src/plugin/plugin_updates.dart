@@ -8,7 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/application_logger.dart';
 import '../auth/account_api.dart';
 import '../rust/api.dart' as rust;
-import '../sync/plugin_sync_state.dart';
+import '../core/plugin_sync_state.dart';
 import 'plugin_engine.dart';
 import 'plugin_models.dart';
 import 'plugin_preferences.dart';

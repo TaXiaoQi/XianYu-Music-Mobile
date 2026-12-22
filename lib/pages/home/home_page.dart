@@ -4,22 +4,21 @@ import 'package:go_router/go_router.dart';
 
 import '../../src/core/settings.dart';
 import '../../src/core/system_ui.dart';
-import '../../src/home/home_providers.dart';
+import '../../src/home/most_played.dart';
 import '../../src/home/recommend_sheets_preview_provider.dart';
-import '../../src/library/library_provider.dart';
 import '../../src/navigation/shell.dart';
 import '../../src/player/player_provider.dart';
 import '../../src/plugin/plugin_provider.dart';
 import '../../src/widgets/flying_cover.dart';
 import '../../src/responsive/landscape.dart';
 import '../../src/widgets/cover_carousel.dart';
-import '../../src/widgets/cover_image.dart';
+import '../../src/ui/cover_image.dart';
 import '../../src/widgets/glass_appbar.dart';
-import '../../src/widgets/glass_settings.dart';
+import '../../src/ui/glass_settings.dart';
 import '../../src/widgets/page_search_bar.dart';
 import 'discover_section.dart';
 import '../../src/i18n/i18n.dart';
-import '../../src/widgets/press_scale.dart';
+import '../../src/ui/press_scale.dart';
 
 class HomePage extends ConsumerStatefulWidget {
   const HomePage({super.key});
@@ -332,7 +331,9 @@ class _MostPlayedRow extends ConsumerWidget {
                 radius: 10,
               );
               if (song != null) {
-                container.read(libraryProvider.notifier).playList([song], 0);
+                container.read(playerProvider.notifier).playQueue([
+                  song.toQueueItem(),
+                ], startIndex: 0);
               } else if (item != null) {
                 container.read(playerProvider.notifier).playQueue([
                   item,

@@ -14,7 +14,7 @@ import 'package:video_player/video_player.dart';
 
 import '../../src/auth/account_api.dart';
 import '../../src/auth/auth_provider.dart';
-import '../../src/core/app_colors.dart';
+import '../../src/theme/app_colors.dart';
 import '../../src/core/app_http.dart';
 import '../../src/core/json_safe.dart';
 import '../../src/core/media_assets.dart';
@@ -24,9 +24,9 @@ import '../../src/navigation/shell.dart';
 import '../../src/theme/page_wallpaper.dart'
     show PageWallpaper, themeLibraryProvider;
 import '../../src/widgets/glass_appbar.dart';
-import '../../src/widgets/app_toast.dart';
+import '../../src/ui/app_toast.dart';
 import '../../src/i18n/i18n.dart';
-import '../../src/widgets/press_scale.dart';
+import '../../src/ui/press_scale.dart';
 import 'wallpaper_center_page.editor.dart';
 import 'wallpaper_center_page.upload.dart';
 import 'wallpaper_center_page.downloads.dart';

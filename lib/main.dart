@@ -28,8 +28,9 @@ import 'src/player/ios_spotlight.dart';
 import 'src/player/player_provider.dart';
 import 'src/player/player_widget_bridge.dart';
 import 'src/deeplink/deep_link_handler.dart';
-import 'src/lyrics/floating_lyrics.dart';
-import 'src/lyrics/status_bar_lyrics.dart';
+import './src/overlay/floating_lyrics.dart';
+import 'src/lyrics/lyric_font.dart';
+import './src/overlay/status_bar_lyrics.dart';
 import 'src/navigation/routes.dart';
 import 'src/trial/trial_gate.dart';
 import 'src/watch_link/watch_link_provider.dart';
@@ -71,6 +72,8 @@ Future<void> main() async {
   AppLog.info('startup', '应用启动（main 开始）');
 
   container.read(rustInitProvider);
+  // 歌词字体属于 lyrics 域：由该域监听设置加载，core/settings 不再反向依赖 lyrics。
+  container.read(lyricFontBootstrapProvider);
 
   // 水滴独立库 shader 注入先于采样器占位启动：AssetManifest 校验 + 程序
   // 编译走 IO 线程，与下方 await 的占位图预热并行（串行会在 runApp 前
@@ -91,7 +94,7 @@ Future<void> main() async {
       LiquidGlassWidgets.initialize().catchError((Object e) {
         AppLog.debug('async', '忽略异步异常: $e');
       }),
-      tag: 'lib/main.dart:90',
+      tag: 'lib/main.dart:93',
     ),
   );
 
@@ -167,7 +170,7 @@ Future<void> main() async {
           AppLog.error('startup', 'AudioService 初始化失败: $e\n$st');
         },
       ),
-      tag: 'lib/main.dart:148',
+      tag: 'lib/main.dart:151',
     ),
   );
 }
@@ -209,7 +212,7 @@ void _installErrorReporting(ProviderContainer container) {
               .catchError((Object e) {
                 AppLog.warn('startup', 'flutter error report failed: $e');
               }),
-          tag: 'lib/main.dart:200',
+          tag: 'lib/main.dart:203',
         ),
       );
     } catch (e) {
@@ -236,7 +239,7 @@ void _installErrorReporting(ProviderContainer container) {
               .catchError((Object e) {
                 AppLog.warn('startup', 'platform error report failed: $e');
               }),
-          tag: 'lib/main.dart:227',
+          tag: 'lib/main.dart:230',
         ),
       );
     } catch (e) {
@@ -276,7 +279,7 @@ class _AppWarmupRunnerState extends ConsumerState<AppWarmupRunner>
         unawaited(
           guardFuture(
             container.read(dlnaCastProvider.notifier).applyRendererSetting(),
-            tag: 'lib/main.dart:277',
+            tag: 'lib/main.dart:280',
           ),
         );
       }
@@ -291,7 +294,7 @@ class _AppWarmupRunnerState extends ConsumerState<AppWarmupRunner>
         state == AppLifecycleState.paused ||
         state == AppLifecycleState.hidden) {
       unawaited(
-        guardFuture(flushPendingSectionMarks(), tag: 'lib/main.dart:294'),
+        guardFuture(flushPendingSectionMarks(), tag: 'lib/main.dart:297'),
       );
     }
   }

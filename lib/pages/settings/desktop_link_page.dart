@@ -6,8 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../src/desktop_link/desktop_link_provider.dart';
 import '../../src/i18n/i18n.dart';
-import '../../src/widgets/app_toast.dart';
-import '../../src/widgets/glass_settings.dart';
+import '../../src/ui/app_toast.dart';
+import '../../src/ui/glass_settings.dart';
 
 class DesktopLinkSection extends ConsumerStatefulWidget {
   const DesktopLinkSection({super.key});

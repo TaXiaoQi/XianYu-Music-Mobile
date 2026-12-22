@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import '../core/app_colors.dart';
+import '../theme/app_colors.dart';
 import '../core/settings.dart';
 import '../core/system_ui.dart';
 import '../theme/theme_icon.dart';
-import '../widgets/glass_settings.dart';
+import '../ui/glass_settings.dart';
 import 'landscape_tab_switcher.dart';
-import '../widgets/blur_budget.dart';
+import '../ui/blur_budget.dart';
 import '../widgets/orientation_transition.dart';
 import '../widgets/page_search_bar.dart';
 import '../widgets/chrome_glass_frame.dart';

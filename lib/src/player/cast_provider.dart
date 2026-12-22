@@ -10,8 +10,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../core/application_logger.dart';
 import '../core/settings.dart';
 import '../rust/api.dart';
-import '../widgets/app_toast.dart';
-import '../navigation/routes.dart';
+import '../ui/app_toast.dart';
+import '../core/navigation_keys.dart';
 import '../i18n/i18n.dart';
 import 'player_provider.dart';
 

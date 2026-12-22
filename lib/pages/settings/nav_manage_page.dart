@@ -6,14 +6,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../src/cloud/cloud_registry.dart';
-import '../../src/core/app_colors.dart';
+import '../../src/theme/app_colors.dart';
 import '../../src/core/haptics.dart';
 import '../../src/core/settings.dart';
 import '../../src/i18n/i18n.dart';
 import '../../src/navigation/routes.dart';
 import '../../src/widgets/glass_appbar.dart'
     show GlassTopBar, landscapePanelBand;
-import '../../src/widgets/glass_settings.dart' show frostedCardSurface;
+import '../../src/ui/glass_settings.dart' show frostedCardSurface;
 
 /// 导航栏管理：竖屏/横屏导航页签排序（长按拖拽）+ 插件页签显隐。
 /// 对齐桌面端"侧边栏管理"；首页/我的为固定页签不提供隐藏。

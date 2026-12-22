@@ -113,13 +113,16 @@ extension _LyricsViewStatePart2 on LyricsViewState {
           return;
         }
       } else {
-        final dbPath = await ref.read(dbPathProvider.future);
-        jsonStr = await getSongLyricsPayload(dbPath: dbPath, path: item.path);
+        jsonStr = await ref
+            .read(lyricsRepositoryProvider)
+            .lyricsPayloadJsonForPath(item.path);
         // 本地导入曲目（SAF content URI）DB 查不到内嵌歌词，回落导入期
         // 提取的原文
         if ((jsonStr.isEmpty || jsonStr == 'null') &&
             (item.localLyricsRaw?.trim().isNotEmpty ?? false)) {
-          jsonStr = await parseLyrics(rawLyrics: item.localLyricsRaw!);
+          jsonStr = await ref
+              .read(lyricsRepositoryProvider)
+              .parseRawLyricsJson(item.localLyricsRaw!);
         }
       }
 

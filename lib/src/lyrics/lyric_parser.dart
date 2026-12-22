@@ -3,7 +3,7 @@ import 'dart:math' as math;
 
 import '../core/json_safe.dart';
 import '../rust/api.dart' as rust;
-import 'lyric_model.dart';
+import '../core/lyric_model.dart';
 
 /// 清洗歌词正文：去除 LRC 元信息标签、QRC 时长标签与富文本标签。
 String cleanLyricText(String raw) {

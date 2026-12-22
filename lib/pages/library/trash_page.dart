@@ -1,14 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../src/core/app_colors.dart';
+import '../../src/theme/app_colors.dart';
 import '../../src/core/application_logger.dart';
-import '../../src/core/db_path.dart';
 import '../../src/i18n/i18n.dart';
 import '../../src/library/library_provider.dart';
 import '../../src/library/song_removal.dart';
-import '../../src/rust/api.dart';
-import '../../src/widgets/app_toast.dart';
+import '../../src/ui/app_toast.dart';
 import '../../src/widgets/glass_appbar.dart';
 
 /// 回收站：曲库「移入回收站」删除的歌曲副本，可恢复或永久清空。
@@ -27,14 +25,11 @@ class _SongTrashPageState extends ConsumerState<SongTrashPage> {
   Future<void> _restore(List<TrashEntry> entries) async {
     if (entries.isEmpty || _busy) return;
     setState(() => _busy = true);
-    final root = await songTrashRoot();
+    final service = ref.read(songRemovalProvider);
     var ok = 0;
     for (final entry in entries) {
       try {
-        final raw = await removalTrashRestore(
-          trashRoot: root,
-          slot: entry.slot,
-        );
+        final raw = await service.restoreTrashSlot(entry.slot);
         if (raw.contains('restored')) ok++;
       } catch (e) {
         AppLog.warn('library', '恢复回收站条目失败 ${entry.sourcePath}: $e');
@@ -43,10 +38,8 @@ class _SongTrashPageState extends ConsumerState<SongTrashPage> {
     try {
       if (ok > 0) {
         // 记录层可能已被扫描清掉：恢复文件后重扫才能回到曲库
-        final dbPath = await ref.read(dbPathProvider.future);
-        await removalSetHidden(
-          dbPath: dbPath,
-          paths: entries.map((e) => e.sourcePath).toList(),
+        await service.setHiddenPaths(
+          entries.map((e) => e.sourcePath).toList(),
           hidden: false,
         );
         await ref.read(libraryProvider.notifier).scanAllFolders();
@@ -94,11 +87,9 @@ class _SongTrashPageState extends ConsumerState<SongTrashPage> {
     );
     if (confirmed != true || !mounted) return;
     setState(() => _busy = true);
-    final root = await songTrashRoot();
-    final n = await removalTrashPurge(
-      trashRoot: root,
-      slots: entries.map((e) => e.slot).toList(),
-    );
+    final n = await ref
+        .read(songRemovalProvider)
+        .purgeTrashSlots(entries.map((e) => e.slot).toList());
     ref.invalidate(trashEntriesProvider);
     if (mounted) {
       setState(() => _busy = false);

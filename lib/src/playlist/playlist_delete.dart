@@ -4,11 +4,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../auth/account_api.dart';
 import '../core/application_logger.dart';
 import '../i18n/i18n.dart';
-import '../sync/playlist_song_sync_state.dart';
-import '../widgets/app_toast.dart';
-import '../widgets/predictive_dialog_route.dart';
-import '../widgets/press_scale.dart';
-import '../widgets/sheet_dialog.dart';
+import '../core/playlist_song_sync_state.dart';
+import '../ui/app_toast.dart';
+import '../ui/predictive_dialog_route.dart';
+import '../ui/press_scale.dart';
+import '../ui/sheet_dialog.dart';
 import 'playlist_provider.dart';
 import 'playlist_store.dart';
 

@@ -9,9 +9,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../src/core/json_safe.dart';
 import '../../src/core/settings.dart';
 import '../../src/navigation/routes.dart' show coverPageRoute;
-import '../../src/widgets/app_toast.dart';
+import '../../src/ui/app_toast.dart';
 import '../../src/i18n/i18n.dart';
-import '../../src/widgets/press_scale.dart';
+import '../../src/ui/press_scale.dart';
 import 'wallpaper_center_page.dart';
 
 class MyDownloadsTab extends ConsumerStatefulWidget {

@@ -2,8 +2,8 @@ import 'dart:async';
 import '../auth/auth_provider.dart';
 import '../core/application_logger.dart';
 import '../core/settings.dart';
-import '../home/recommend_events.dart';
-import 'online_quality_probe.dart';
+import '../analytics/recommend_events.dart';
+import '../core/online_quality_probe.dart';
 import 'player_provider.dart';
 
 extension PlayerNotifierQueue on PlayerNotifier {

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:xianyu_music_mobile/pages/cloud/cloud_login_form_kit.dart';
-import 'package:xianyu_music_mobile/src/widgets/modern_dialog.dart';
+import 'package:xianyu_music_mobile/src/ui/modern_dialog.dart';
 
 void main() {
   testWidgets('showModernInputDialog 确认返回输入值，退场动画不因 controller 释放报错', (

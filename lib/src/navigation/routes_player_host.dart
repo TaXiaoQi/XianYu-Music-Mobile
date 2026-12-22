@@ -12,18 +12,7 @@ import 'routes.dart';
 /// 播放页开合状态（五级模型第二级：顶层播放 Navigator）。
 /// 播放页不经过 go_router（appRouter），独立在播放条之上，
 /// 转场时物理盖过播放条；本通知供条显隐/深链接/投屏判断。
-final playerOpenNotifier = ValueNotifier<bool>(false);
-
-final playerNavigatorKey = GlobalKey<NavigatorState>();
-
-/// 打开播放页（顶层 Navigator，物理盖过播放条）。
-/// 替代原 appRouter.push('/player')：入口只翻转通知，
-/// 真正插页由 PlayerNavigatorHost 的监听器完成——
-/// 不持有从未挂载的孤儿 GlobalKey（那会让 openPlayer 静默失效）。
-void openPlayer() {
-  if (playerOpenNotifier.value) return;
-  playerOpenNotifier.value = true;
-}
+export '../core/navigation_keys.dart';
 
 /// 播放页独立 Navigator 宿主：挂在 MaterialApp.builder 的 Stack 中，
 /// 层级在 MiniPlayerOverlay（播放条）之上、飞行封面 Overlay 之下。

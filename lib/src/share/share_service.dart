@@ -7,7 +7,7 @@ import '../auth/auth_provider.dart';
 import '../core/db_path.dart';
 import '../core/json_safe.dart';
 import '../core/settings.dart';
-import '../library/saf_channel.dart';
+import '../core/saf_channel.dart';
 import '../player/player_provider.dart';
 import '../plugin/plugin_provider.dart';
 import '../rust/api.dart';

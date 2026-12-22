@@ -5,15 +5,15 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import '../auth/auth_provider.dart';
 import '../core/application_logger.dart';
-import '../home/recommend_events.dart';
+import '../analytics/recommend_events.dart';
 import '../core/json_safe.dart';
 import '../core/settings.dart';
 import '../download/download_provider.dart';
-import '../library/saf_channel.dart';
+import '../core/saf_channel.dart';
 import '../plugin/plugin_engine.dart';
 import '../remote/remote_library_service.dart';
 import 'cast_provider.dart';
-import 'online_quality_probe.dart';
+import '../core/online_quality_probe.dart';
 import '../i18n/i18n.dart';
 import 'player_provider.dart';
 

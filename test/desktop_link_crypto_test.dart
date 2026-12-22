@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:xianyu_music_mobile/src/core/link_crypto.dart';
 import 'package:xianyu_music_mobile/src/desktop_link/desktop_link_crypto.dart';
-import 'package:xianyu_music_mobile/src/watch_link/protocol.dart';
+import 'package:xianyu_music_mobile/src/core/link_protocol.dart';
 
 const String _sharedHex =
     '4a5d9d5ba4ce2de1728e3bf480350f25e07e21c947d19e3376f09b3c1e161742';

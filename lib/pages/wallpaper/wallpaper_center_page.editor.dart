@@ -9,9 +9,9 @@ import '../../src/core/media_assets.dart';
 import '../../src/core/motion_photo.dart';
 import '../../src/core/settings.dart';
 import '../../src/widgets/custom_background.dart';
-import '../../src/widgets/app_toast.dart';
+import '../../src/ui/app_toast.dart';
 import '../../src/i18n/i18n.dart';
-import '../../src/widgets/press_scale.dart';
+import '../../src/ui/press_scale.dart';
 
 part 'wallpaper_center_page.editor.ext1.dart';
 part 'wallpaper_center_page.editor.ext2.dart';

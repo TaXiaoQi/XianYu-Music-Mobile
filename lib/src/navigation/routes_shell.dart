@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import '../widgets/predictive_back_transitions.dart';
+import '../ui/predictive_back_transitions.dart';
 import '../widgets/custom_background.dart';
 import '../widgets/route_static_snapshot.dart';
 import 'shell.dart';

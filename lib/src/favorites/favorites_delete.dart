@@ -4,10 +4,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../auth/account_api.dart';
 import '../i18n/i18n.dart';
-import '../sync/favorites_sync_state.dart';
-import '../widgets/app_toast.dart';
-import '../widgets/press_scale.dart';
-import '../widgets/sheet_dialog.dart';
+import '../core/favorites_sync_state.dart';
+import '../ui/app_toast.dart';
+import '../ui/press_scale.dart';
+import '../ui/sheet_dialog.dart';
 
 Future<bool> shouldAskFavoriteDeleteScope(
   WidgetRef ref,

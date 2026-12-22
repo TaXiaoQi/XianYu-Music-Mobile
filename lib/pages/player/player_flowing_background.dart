@@ -3,7 +3,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
-import '../../src/widgets/blur_budget.dart' show globalIsTabSwitching;
+import '../../src/ui/blur_budget.dart' show globalIsTabSwitching;
 
 /// 播放页高级模式的低开销多边形流光叠层。
 ///

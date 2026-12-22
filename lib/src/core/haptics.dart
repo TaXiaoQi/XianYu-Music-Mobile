@@ -1,15 +1,6 @@
 import 'package:flutter/services.dart';
-import '../i18n/i18n.dart';
 
-enum HapticStrength {
-  light('轻'),
-  normal('正常'),
-  heavy('重');
-
-  const HapticStrength(this._label);
-  final String _label;
-  String get label => tr(_label);
-}
+enum HapticStrength { light, normal, heavy }
 
 HapticStrength hapticStrengthFromInt(int? v) => switch (v) {
   0 => HapticStrength.light,

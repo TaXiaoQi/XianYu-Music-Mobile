@@ -7,7 +7,7 @@ import 'package:go_router/go_router.dart';
 
 import '../core/settings.dart';
 import '../core/system_ui.dart';
-import '../widgets/blur_budget.dart';
+import '../ui/blur_budget.dart';
 import '../widgets/chrome_glass_frame.dart'
     show
         addChromeFrameRollingExtraRegion,

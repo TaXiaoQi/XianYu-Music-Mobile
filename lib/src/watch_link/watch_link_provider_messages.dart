@@ -348,7 +348,7 @@ extension WatchLinkControllerMessages on WatchLinkController {
       final result = await showPredictiveDialog<String>(
         context: context,
         barrierDismissible: false,
-        builder: (_) => _IncomingBackupDialog(
+        builder: (_) => IncomingBackupDialog(
           fileName: name.isEmpty ? backupFileName() : name,
           content: content,
         ),
@@ -384,7 +384,7 @@ extension WatchLinkControllerMessages on WatchLinkController {
       final result = await showPredictiveDialog<String>(
         context: context,
         barrierDismissible: false,
-        builder: (_) => _IncomingLogDialog(
+        builder: (_) => IncomingLogDialog(
           fileName: name.isEmpty ? 'xianyu-watch-log.txt' : name,
           content: content,
         ),

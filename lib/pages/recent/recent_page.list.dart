@@ -36,6 +36,17 @@ class _RecentList extends ConsumerStatefulWidget {
 }
 
 class _RecentListState extends ConsumerState<_RecentList> {
+  Future<void> _playEntry(RecentEntry entry) async {
+    final items = widget.recent.entries
+        .map((e) => e.toQueueItem())
+        .whereType<QueueItem>()
+        .toList();
+    if (items.isEmpty) return;
+    final index = items.indexWhere((q) => q.path == entry.songPath);
+    if (index < 0) return;
+    await ref.read(playerProvider.notifier).playQueue(items, startIndex: index);
+  }
+
   final ScrollController _controller = ScrollController();
   late final StaggerWindow _stagger = StaggerWindow(
     onClosed: () {
@@ -150,7 +161,7 @@ class _RecentListState extends ConsumerState<_RecentList> {
                         padding: const EdgeInsets.only(left: 34),
                         child: _RecentTile(
                           entry: entry,
-                          onPlay: () => widget.notifier.playEntry(entry),
+                          onPlay: () => _playEntry(entry),
                           onRemove: () =>
                               widget.notifier.remove(entry.songPath),
                         ),
@@ -194,7 +205,7 @@ class _RecentListState extends ConsumerState<_RecentList> {
                       padding: const EdgeInsets.only(left: 34),
                       child: _RecentTile(
                         entry: entry,
-                        onPlay: () => widget.notifier.playEntry(entry),
+                        onPlay: () => _playEntry(entry),
                         onRemove: () => widget.notifier.remove(entry.songPath),
                       ),
                     ),

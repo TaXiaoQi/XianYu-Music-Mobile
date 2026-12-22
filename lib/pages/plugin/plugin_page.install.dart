@@ -4,8 +4,8 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import '../../src/plugin/plugin_engine.dart';
 import '../../src/plugin/plugin_provider.dart';
-import '../../src/widgets/app_toast.dart';
-import '../../src/widgets/sheet_dialog.dart';
+import '../../src/ui/app_toast.dart';
+import '../../src/ui/sheet_dialog.dart';
 import '../../src/i18n/i18n.dart';
 import 'plugin_page.dart';
 

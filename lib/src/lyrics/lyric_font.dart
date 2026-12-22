@@ -1,8 +1,13 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
+
+import '../core/application_logger.dart';
+import '../core/settings.dart';
 
 class LyricFontManager {
   static const _familyPrefix = 'XianYuLyricFont';
@@ -67,3 +72,24 @@ class LyricFontManager {
     return cleaned.isEmpty ? 'lyric_font' : cleaned;
   }
 }
+
+/// 监听设置里保存的歌词字体并在启动/变更时加载注册。
+/// 放在 lyrics 域而非 core/settings，避免 core 反向依赖 lyrics。
+final lyricFontBootstrapProvider = Provider<void>((ref) {
+  ref.listen(settingsProvider, (prev, next) {
+    final s = next.valueOrNull;
+    if (s == null) return;
+    final p = prev?.valueOrNull;
+    if (p != null &&
+        p.lyricFontName == s.lyricFontName &&
+        p.lyricFontPath == s.lyricFontPath) {
+      return;
+    }
+    unawaited(
+      guardFuture(
+        LyricFontManager.loadSavedFont(s.lyricFontName, s.lyricFontPath),
+        tag: 'lib/src/lyrics/lyric_font.dart:89',
+      ),
+    );
+  }, fireImmediately: true);
+});

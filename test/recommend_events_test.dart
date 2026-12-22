@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:xianyu_music_mobile/src/core/json_safe.dart';
-import 'package:xianyu_music_mobile/src/home/recommend_events.dart';
+import 'package:xianyu_music_mobile/src/analytics/recommend_events.dart';
 
 class _FakeSender {
   final List<({String action, Map<String, dynamic> body})> calls = [];

@@ -16,7 +16,7 @@ import '../plugin/plugin_provider.dart';
 import 'audio_proxy_server.dart';
 import 'mv_auto_sync.dart';
 import 'mv_host_fallback.dart';
-import 'mv_source.dart';
+import '../core/mv_source.dart';
 import 'player_provider.dart';
 part 'mv_provider.ext1.dart';
 part 'mv_provider.ext2.dart';

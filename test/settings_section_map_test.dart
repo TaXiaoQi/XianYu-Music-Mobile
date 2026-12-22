@@ -4,7 +4,7 @@
 //
 // 数据流：Core settings_sync.rs → tests/core_fixtures.rs 生成
 // settings_section_map.json → 移动端拷贝 test/fixtures/core/；
-// lib/src/sync/settings_section_map.generated.dart 由该 fixture 生成。
+// lib/src/core/settings_section_map.generated.dart 由该 fixture 生成。
 // 本测试锁定：生成常量 == fixture == account_api.dart 原表（kCommonSettingKeys）。
 
 import 'dart:convert';
@@ -14,7 +14,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:xianyu_music_mobile/src/auth/account_api.dart'
     show kCommonSettingKeys;
-import 'package:xianyu_music_mobile/src/sync/settings_section_map.generated.dart';
+import 'package:xianyu_music_mobile/src/core/settings_section_map.generated.dart';
 
 Map<String, dynamic> loadFixture() {
   final raw = File(
