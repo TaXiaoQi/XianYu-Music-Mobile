@@ -36,6 +36,10 @@ dependencies:
   flutter:
     sdk: flutter
 
+  # Mobile/Watch 共享 Dart 工具（安全存储 / 链路加密 / 试用状态）
+  xianyu_client_shared:
+    path: rust/core/packages/xianyu_client_shared
+
   # 液态玻璃水滴指示器独立效果库（本地仓，同根目录）
   liquid_droplet_glass:
     path: ../liquid_droplet_glass

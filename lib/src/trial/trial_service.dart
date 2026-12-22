@@ -3,78 +3,18 @@ import 'dart:math';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:xianyu_client_shared/trial_state.dart';
 
 import '../auth/auth_provider.dart';
 import '../core/secure_store.dart';
+
+export 'package:xianyu_client_shared/trial_state.dart';
 
 /// 30 天全功能试用 + 一次性买断（不分 Pro）的客户端状态服务。
 ///
 /// - 本地状态存 [SecureStore]（Android Keystore / iOS Keychain / 鸿蒙安全存储）
 /// - 在线时调用服务端 `trial_status` 合并最早开始时间与最大时间，防重装/回拨
 /// - 已登录时调用 `get_my_entitlements` 刷新买断/赞助权益
-class TrialState {
-  const TrialState({
-    required this.trialStartMs,
-    required this.maxSeenMs,
-    required this.effectiveNowMs,
-    required this.expiresAtMs,
-    required this.remainingMs,
-    required this.expired,
-    required this.clockRollbackSuspected,
-    required this.unlocked,
-    required this.allPlatform,
-  });
-
-  final int trialStartMs;
-  final int maxSeenMs;
-  final int effectiveNowMs;
-  final int expiresAtMs;
-  final int remainingMs;
-  final bool expired;
-  final bool clockRollbackSuspected;
-  final bool unlocked;
-  final bool allPlatform;
-
-  int get remainingDays {
-    if (unlocked || expired || remainingMs <= 0) return 0;
-    return (remainingMs + kTrialDayMs - 1) ~/ kTrialDayMs;
-  }
-
-  /// 是否允许继续使用客户端：已买断/赞助，或仍在 30 天试用期内。
-  bool get usable => unlocked || !expired;
-}
-
-const int kTrialDayMs = 24 * 60 * 60 * 1000;
-const int kTrialDays = 30;
-const int kTrialDurationMs = kTrialDays * kTrialDayMs;
-const int kTrialClockRollbackToleranceMs = 5 * 60 * 1000;
-
-TrialState evaluateTrialState({
-  required int trialStartMs,
-  required int maxSeenMs,
-  required int nowMs,
-  bool unlocked = false,
-  bool allPlatform = false,
-}) {
-  final safeMaxSeen = max(maxSeenMs, trialStartMs);
-  final rollback = nowMs + kTrialClockRollbackToleranceMs < safeMaxSeen;
-  final effectiveNow = max(nowMs, safeMaxSeen);
-  final expiresAt = trialStartMs + kTrialDurationMs;
-  final expired = effectiveNow >= expiresAt;
-  final remaining = expired ? 0 : expiresAt - effectiveNow;
-  return TrialState(
-    trialStartMs: trialStartMs,
-    maxSeenMs: safeMaxSeen,
-    effectiveNowMs: effectiveNow,
-    expiresAtMs: expiresAt,
-    remainingMs: remaining,
-    expired: expired,
-    clockRollbackSuspected: rollback,
-    unlocked: unlocked,
-    allPlatform: allPlatform,
-  );
-}
-
 int? _asInt(dynamic value) {
   if (value is int) return value;
   if (value is num) return value.toInt();

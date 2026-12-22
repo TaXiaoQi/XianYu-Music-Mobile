@@ -1581,6 +1581,13 @@ packages:
       url: "https://pub.flutter-io.cn"
     source: hosted
     version: "1.1.0"
+  xianyu_client_shared:
+    dependency: "direct main"
+    description:
+      path: "rust/core/packages/xianyu_client_shared"
+      relative: true
+    source: path
+    version: "0.1.0"
   xml:
     dependency: transitive
     description:
