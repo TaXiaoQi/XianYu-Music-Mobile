@@ -145,24 +145,7 @@ extension PluginEnginePart3 on PluginEngine {
   ) async {
     await ensureLoaded(source);
     if (songInfo.isEmpty) return null;
-    final raw = songInfo['rawData'];
-    final musicItem = raw is Map<String, dynamic>
-        ? Map<String, dynamic>.from(raw)
-        : Map<String, dynamic>.from(songInfo);
-    if (musicItem['platform'] == null) {
-      musicItem['platform'] = source.name;
-    }
-    if (!musicItem.containsKey('title') && songInfo.containsKey('name')) {
-      musicItem['title'] = songInfo['name'];
-    }
-    if (!musicItem.containsKey('artist') && songInfo.containsKey('singer')) {
-      musicItem['artist'] = songInfo['singer'];
-    }
-    if (!musicItem.containsKey('id') &&
-        ((musicItem['id'] as dynamic)?.toString() ?? '').isEmpty &&
-        songInfo.containsKey('songmid')) {
-      musicItem['id'] = songInfo['songmid'];
-    }
+    final musicItem = normalizePluginMusicItem(source.name, songInfo);
     try {
       final response = await call(source.id, 'getLyric', [
         musicItem,

@@ -1,7 +1,10 @@
-part of 'settings_category_page.dart';
+import 'package:flutter/material.dart';
+import '../../src/widgets/press_scale.dart';
+import '../../src/i18n/i18n.dart';
 
-class _AccentColorSheet extends StatefulWidget {
-  const _AccentColorSheet({
+class AccentColorSheet extends StatefulWidget {
+  const AccentColorSheet({
+    super.key,
     required this.current,
     this.title = '主题色',
     this.presets,
@@ -40,10 +43,10 @@ class _AccentColorSheet extends StatefulWidget {
   };
 
   @override
-  State<_AccentColorSheet> createState() => _AccentColorSheetState();
+  State<AccentColorSheet> createState() => _AccentColorSheetState();
 }
 
-class _AccentColorSheetState extends State<_AccentColorSheet> {
+class _AccentColorSheetState extends State<AccentColorSheet> {
   late HSVColor _hsv;
   final _hexCtrl = TextEditingController();
   bool _hexError = false;
@@ -124,7 +127,7 @@ class _AccentColorSheetState extends State<_AccentColorSheet> {
                   for (final entry in [
                     if (widget.autoLabel != null)
                       MapEntry(0, widget.autoLabel!),
-                    ...(widget.presets ?? _AccentColorSheet._defaultPresets)
+                    ...(widget.presets ?? AccentColorSheet._defaultPresets)
                         .entries,
                   ])
                     PressableScale(
@@ -402,7 +405,7 @@ class _SvBoxPainter extends CustomPainter {
     final horizontal = LinearGradient(
       colors: [Colors.white, baseColor],
     ).createShader(rect);
-    final vertical = LinearGradient(
+    final vertical = const LinearGradient(
       begin: Alignment.topCenter,
       end: Alignment.bottomCenter,
       colors: [Colors.transparent, Colors.black],
@@ -439,9 +442,9 @@ class _HueRainbow extends StatelessWidget {
   }
 }
 
-class _Choice<T> {
+class Choice<T> {
   final String label;
   final String? subtitle;
   final T value;
-  const _Choice(this.label, this.value, {this.subtitle});
+  const Choice(this.label, this.value, {this.subtitle});
 }

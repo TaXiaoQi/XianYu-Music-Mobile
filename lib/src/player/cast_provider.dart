@@ -139,7 +139,7 @@ class CastNotifier extends StateNotifier<CastState> {
       unawaited(
         guardFuture(
           _ensureCastNetworkAlive(),
-          tag: 'lib/src/player/cast_provider.dart:139',
+          tag: 'lib/src/player/cast_provider.dart:140',
         ),
       );
     } catch (e) {
@@ -184,7 +184,7 @@ class CastNotifier extends StateNotifier<CastState> {
     unawaited(
       guardFuture(
         _releaseCastNetwork(),
-        tag: 'lib/src/player/cast_provider.dart:179',
+        tag: 'lib/src/player/cast_provider.dart:185',
       ),
     );
     if (dev != null && stopTv) {
@@ -308,7 +308,7 @@ class CastNotifier extends StateNotifier<CastState> {
     if (_pollTimer != null) return;
     _pollTimer = Timer.periodic(const Duration(seconds: 1), (_) {
       unawaited(
-        guardFuture(_pollOnce(), tag: 'lib/src/player/cast_provider.dart:300'),
+        guardFuture(_pollOnce(), tag: 'lib/src/player/cast_provider.dart:311'),
       );
     });
   }
@@ -341,7 +341,7 @@ class CastNotifier extends StateNotifier<CastState> {
       unawaited(
         guardFuture(
           _pushVolumeIfChanged(),
-          tag: 'lib/src/player/cast_provider.dart:329',
+          tag: 'lib/src/player/cast_provider.dart:342',
         ),
       );
 
@@ -445,7 +445,7 @@ class CastNotifier extends StateNotifier<CastState> {
     final udn = await _rendererUdn();
     final port = await dlnaEnableRenderer(friendlyName: name, udn: udn);
     unawaited(
-      guardFuture(_dmrLoop(), tag: 'lib/src/player/cast_provider.dart:430'),
+      guardFuture(_dmrLoop(), tag: 'lib/src/player/cast_provider.dart:448'),
     );
     _startReportTimer();
     return port;
@@ -568,7 +568,7 @@ class CastNotifier extends StateNotifier<CastState> {
       unawaited(
         guardFuture(
           _reportPlayback(),
-          tag: 'lib/src/player/cast_provider.dart:549',
+          tag: 'lib/src/player/cast_provider.dart:569',
         ),
       );
     });
@@ -610,7 +610,7 @@ class CastNotifier extends StateNotifier<CastState> {
     unawaited(
       guardFuture(
         _releaseCastNetwork(),
-        tag: 'lib/src/player/cast_provider.dart:586',
+        tag: 'lib/src/player/cast_provider.dart:611',
       ),
     );
     super.dispose();

@@ -32,92 +32,30 @@ class _DesktopLinkSectionState extends ConsumerState<DesktopLinkSection> {
         .connect(host: host, port: port, pairingCode: code);
   }
 
-  Future<String?> _askPairingCode() async {
-    final controller = TextEditingController();
-    try {
-      return await showDialog<String>(
-        context: context,
-        builder: (dialogContext) => AlertDialog(
-          title: Text(tr('输入配对码')),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                tr('在电脑端「设置 → 联动 → 桌面联动」中查看 6 位配对码'),
-                style: Theme.of(dialogContext).textTheme.bodySmall,
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: controller,
-                autofocus: true,
-                keyboardType: TextInputType.number,
-                maxLength: 6,
-                decoration: InputDecoration(
-                  counterText: '',
-                  hintText: tr('6 位数字'),
-                ),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(),
-              child: Text(tr('取消')),
-            ),
-            FilledButton(
-              onPressed: () =>
-                  Navigator.of(dialogContext).pop(controller.text.trim()),
-              child: Text(tr('连接')),
-            ),
-          ],
-        ),
-      );
-    } finally {
-      controller.dispose();
-    }
+  Future<String?> _askPairingCode() {
+    return showDialog<String>(
+      context: context,
+      builder: (_) => _TextPromptDialog(
+        title: tr('输入配对码'),
+        description: tr('在电脑端「设置 → 联动 → 桌面联动」中查看 12 位配对码'),
+        hintText: tr('12 位配对码'),
+        keyboardType: TextInputType.number,
+        maxLength: 6,
+        counterText: '',
+      ),
+    );
   }
 
   Future<void> _askManualAddress() async {
-    final controller = TextEditingController();
-    String? address;
-    try {
-      address = await showDialog<String>(
-        context: context,
-        builder: (dialogContext) => AlertDialog(
-          title: Text(tr('手动连接桌面端')),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                tr('输入电脑端显示的地址，如 192.168.1.5:9979'),
-                style: Theme.of(dialogContext).textTheme.bodySmall,
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: controller,
-                autofocus: true,
-                keyboardType: TextInputType.url,
-                decoration: InputDecoration(hintText: '192.168.1.5:9979'),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(),
-              child: Text(tr('取消')),
-            ),
-            FilledButton(
-              onPressed: () =>
-                  Navigator.of(dialogContext).pop(controller.text.trim()),
-              child: Text(tr('连接')),
-            ),
-          ],
-        ),
-      );
-    } finally {
-      controller.dispose();
-    }
+    final address = await showDialog<String>(
+      context: context,
+      builder: (_) => _TextPromptDialog(
+        title: tr('手动连接桌面端'),
+        description: tr('输入电脑端显示的地址，如 192.168.1.5:9979'),
+        hintText: '192.168.1.5:9979',
+        keyboardType: TextInputType.url,
+      ),
+    );
     if (address == null || address.isEmpty) return;
     final parts = address.split(':');
     final host = parts.first.trim();
@@ -467,4 +405,76 @@ class _DesktopLinkSectionState extends ConsumerState<DesktopLinkSection> {
     thickness: 0.5,
     color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.08),
   );
+}
+
+/// 桌面联动文本输入弹窗：controller 由 State 持有并在 dispose 释放。
+/// 不在 showDialog 的 finally 里释放——路由 Future 早于退场动画完成，
+/// 提前 dispose 会让退场帧里的 TextField 访问已释放 controller。
+class _TextPromptDialog extends StatefulWidget {
+  const _TextPromptDialog({
+    required this.title,
+    required this.description,
+    required this.hintText,
+    required this.keyboardType,
+    this.maxLength,
+    this.counterText,
+  });
+
+  final String title;
+  final String description;
+  final String hintText;
+  final TextInputType keyboardType;
+  final int? maxLength;
+  final String? counterText;
+
+  @override
+  State<_TextPromptDialog> createState() => _TextPromptDialogState();
+}
+
+class _TextPromptDialogState extends State<_TextPromptDialog> {
+  final TextEditingController _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(widget.title),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            widget.description,
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _controller,
+            autofocus: true,
+            keyboardType: widget.keyboardType,
+            maxLength: widget.maxLength,
+            decoration: InputDecoration(
+              counterText: widget.counterText,
+              hintText: widget.hintText,
+            ),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(tr('取消')),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(context).pop(_controller.text.trim()),
+          child: Text(tr('连接')),
+        ),
+      ],
+    );
+  }
 }

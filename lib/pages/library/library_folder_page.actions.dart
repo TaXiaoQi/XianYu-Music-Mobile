@@ -296,7 +296,10 @@ extension _LibraryFolderPageActions on _LibraryFolderPageState {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(tr('按时长过滤'), style: TextStyle(fontWeight: FontWeight.w600)),
+              Text(
+                tr('按时长过滤'),
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
               const SizedBox(height: 4),
               Text(
                 tr('过滤掉时长小于阈值的音频文件，重新扫描后生效'),
@@ -345,7 +348,7 @@ extension _LibraryFolderPageActions on _LibraryFolderPageState {
             children: [
               Text(
                 tr('按文件大小过滤'),
-                style: TextStyle(fontWeight: FontWeight.w600),
+                style: const TextStyle(fontWeight: FontWeight.w600),
               ),
               const SizedBox(height: 4),
               Text(

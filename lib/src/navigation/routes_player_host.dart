@@ -1,4 +1,13 @@
-part of 'routes.dart';
+import 'dart:async';
+import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../core/settings.dart';
+import '../widgets/flying_cover.dart';
+import '../widgets/predictive_cover_return.dart';
+import '../../pages/player/player_page.dart';
+import 'routes.dart';
 
 /// 播放页开合状态（五级模型第二级：顶层播放 Navigator）。
 /// 播放页不经过 go_router（appRouter），独立在播放条之上，
@@ -107,7 +116,7 @@ class _PlayerNavigatorHostState extends ConsumerState<PlayerNavigatorHost>
       pages: [
         const _PlayerIdlePage(),
         if (_pageOpen)
-          _PlayerCoverPage(
+          PlayerCoverPage(
             key: const ValueKey('player-page'),
             predictiveBack: predictiveBack,
             flyingCover: ref.read(flyingCoverProvider),

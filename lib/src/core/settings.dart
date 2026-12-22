@@ -1,28 +1,19 @@
-import 'dart:convert';
-import 'dart:io' show Platform;
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'dart:async';
 
-import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../lyrics/lyric_font.dart';
-import '../rust/api.dart' as frb;
 import 'application_logger.dart';
 // 与 account_api 存在库级循环引用（account_api 使用 AppSettings），
 // Dart 支持该形态；仅用其顶层函数做设置分节变更打点
-import '../auth/account_api.dart'
-    show
-        changedCommonSettingKeys,
-        changedSyncableSettingKeys,
-        markSettingsSectionsChanged;
-part 'settings.methods.dart';
-part 'settings.backend.dart';
-
-part 'settings.types.dart';
-part 'settings.ext1.dart';
+import 'settings.backend.dart';
+import 'settings.methods.dart';
+import 'settings.types.dart';
+export 'settings.backend.dart';
+export 'settings.ext1.dart';
+export 'settings.methods.dart';
+export 'settings.types.dart';
 
 class AppSettings {
   const AppSettings({
@@ -477,11 +468,11 @@ class SettingsNotifier extends AsyncNotifier<AppSettings> {
   // ---- 设置存储服务装配 ----
   /// AsyncNotifier.state 带 @protected，扩展/服务不能直接触碰。
   /// 状态提交与落盘经此处注入的闭包收口，替代 ignore_for_file 压制。
-  late final SettingsStore _settingsStore = SettingsStore(
+  late final SettingsStore settingsStore = SettingsStore(
     current: () => state.valueOrNull ?? const AppSettings(),
     commit: (next) async {
       state = AsyncData(next);
-      await _settingsStore.persist(next);
+      await settingsStore.persist(next);
     },
   );
 
@@ -489,18 +480,18 @@ class SettingsNotifier extends AsyncNotifier<AppSettings> {
   Future<AppSettings> build() async {
     // 统一后端优先：core settings_kv 有数据（本端曾写入或已完成迁移）时，
     // 用 _KvPrefsReader 跑同一套 getX 链；否则走本端 prefs 并后台迁移进后端
-    final kvDoc = await _loadKvBackend();
+    final kvDoc = await loadKvBackend();
     final SettingsPrefsReader r;
     SharedPreferences? legacy;
     if (kvDoc != null) {
       r = KvPrefsReader(kvDoc);
     } else {
-      legacy = await _prefs();
+      legacy = await sharedPrefs();
       r = PrefsReader(legacy);
       unawaited(
         guardFuture(
-          _migratePrefsIntoKvBackend(legacy),
-          tag: 'lib/src/core/settings.dart:500',
+          migratePrefsIntoKvBackend(legacy),
+          tag: 'lib/src/core/settings.dart:492',
         ),
       );
     }
@@ -509,7 +500,7 @@ class SettingsNotifier extends AsyncNotifier<AppSettings> {
     unawaited(
       guardFuture(
         LyricFontManager.loadSavedFont(savedName, savedPath),
-        tag: 'lib/src/core/settings.dart:504',
+        tag: 'lib/src/core/settings.dart:501',
       ),
     );
     final liquidGlass = r.getBool('liquidGlass') ?? false;
@@ -521,7 +512,7 @@ class SettingsNotifier extends AsyncNotifier<AppSettings> {
       lastTab: r.getInt('lastTab') ?? 0,
       keepScreenOn: r.getBool('keepScreenOn') ?? true,
       lyricsKeepScreenOn: r.getBool('lyricsKeepScreenOn') ?? true,
-      themeMode: _themeFromInt(r.getInt('themeMode') ?? 0),
+      themeMode: themeFromInt(r.getInt('themeMode') ?? 0),
       accentColor: r.getInt('accentColor') ?? 0xFFEC4141,
       showQualityBadges: r.getBool('showQualityBadges') ?? true,
       enableScrollToTopButton: r.getBool('enableScrollToTopButton') ?? true,
@@ -562,21 +553,19 @@ class SettingsNotifier extends AsyncNotifier<AppSettings> {
       lyricAlignment: r.getString('lyricAlignment') ?? 'center',
       liquidGlass: liquidGlass,
       frostedGlass: frostedGlass,
-      frostedGlassLevel: _fglFromString(
+      frostedGlassLevel: fglFromString(
         r.getString('frostedGlassLevel') ?? 'medium',
       ),
       playerLiquidGlass: r.getBool('playerLiquidGlass') ?? false,
       playerFlowingBackground: r.getBool('playerFlowingBackground') ?? true,
-      liquidGlassQuality: _lgqFromString(
+      liquidGlassQuality: lgqFromString(
         r.getString('liquidGlassQuality') ?? 'medium',
       ),
-      performanceMode: _perfFromString(
-        r.getString('performanceMode') ?? 'auto',
-      ),
+      performanceMode: perfFromString(r.getString('performanceMode') ?? 'auto'),
       hapticStrength: r.getInt('hapticStrength') ?? 1,
       updateCheckMode: r.getString('updateCheckMode') ?? 'startup',
       streamCacheSizeMB: r.getInt('streamCacheSizeMB') ?? 500,
-      scanFormats: _mergeScanFormats(r.getStringList('scanFormats')),
+      scanFormats: mergeScanFormats(r.getStringList('scanFormats')),
       floatingNavBar: r.getBool('floatingNavBar') ?? false,
       floatingSearchBar: r.getBool('floatingSearchBar') ?? false,
       navShowPlugins: r.getBool('navShowPlugins') ?? false,
@@ -625,22 +614,22 @@ class SettingsNotifier extends AsyncNotifier<AppSettings> {
           : 'stop',
       onlineQualityFallbackBehavior:
           r.getString('onlineQualityFallbackBehavior') ?? 'lower',
-      preferredOnlineSource: _preferredSourceValid(
+      preferredOnlineSource: preferredSourceValid(
         r.getString('preferredOnlineSource') ?? '',
       ),
       usbExclusiveDeviceId: r.getInt('usbExclusiveDeviceId') ?? -1,
       songClickAction: r.getString('songClickAction') ?? 'single',
       enablePredictiveBack: r.getBool('enablePredictiveBack') ?? false,
-      language: _langFromString(r.getString('language') ?? 'system'),
-      listSize: _listSizeFromString(r.getString('listSize') ?? 'medium'),
-      fontSize: _fontSizeFromString(r.getString('fontSize') ?? 'standard'),
+      language: langFromString(r.getString('language') ?? 'system'),
+      listSize: listSizeFromString(r.getString('listSize') ?? 'medium'),
+      fontSize: fontSizeFromString(r.getString('fontSize') ?? 'standard'),
       uiScaleIndex: r.getInt('uiScaleIndex') ?? 1,
       uiScaleUnified: r.getBool('uiScaleUnified') ?? true,
       uiScaleIndexLandscape: r.getInt('uiScaleIndexLandscape') ?? 1,
       shareLinkValidityMinutes: r.getInt('shareLinkValidityMinutes') ?? 120,
       sharePlaybackFailureBehavior:
           r.getString('sharePlaybackFailureBehavior') ?? 'pause',
-      playerStyle: _playerStyleFromString(
+      playerStyle: playerStyleFromString(
         r.getString('playerStyle') ?? 'traditional',
       ),
       immersiveCover: r.getBool('immersiveCover') ?? false,

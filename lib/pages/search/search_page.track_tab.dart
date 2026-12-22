@@ -1,50 +1,62 @@
-part of 'search_page.dart';
+import '../../src/core/json_safe.dart';
+import 'dart:async';
+import 'dart:convert';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../src/auth/account_api.dart';
+import '../../src/cloud/cloud_scan_cache_store.dart';
+import '../../src/cloud/cloud_credentials_store.dart';
+import '../../src/cloud/cloud_filename.dart';
+import '../../src/cloud/cloud_folder_selection_store.dart';
+import '../../src/cloud/cloud_head_meta.dart';
+import '../../src/cloud/cloud_registry.dart';
+import '../../src/cloud/cloud_scoped_query.dart';
+import '../../src/theme/theme_tint.dart';
+import '../../src/core/application_logger.dart';
+import '../../src/core/db_path.dart';
+import '../../src/favorites/favorites_provider.dart';
+import '../../src/library/library_provider.dart';
+import '../../src/player/player_provider.dart';
+import '../../src/plugin/plugin_catalog.dart';
+import '../../src/plugin/plugin_models.dart';
+import '../../src/plugin/plugin_provider.dart';
+import '../../src/plugin/plugin_search.dart';
+import '../../src/widgets/app_toast.dart';
+import '../../src/rust/api.dart';
+import '../../src/widgets/drag_handle.dart';
+import '../../src/widgets/flying_cover.dart';
+import '../../src/widgets/stagger_in.dart';
+import '../../src/widgets/list_metrics.dart';
+import '../../src/widgets/source_tag.dart';
+import '../../src/widgets/online_cover.dart';
+import '../../src/widgets/press_scale.dart';
+import '../../src/widgets/song_actions_sheet.dart';
+import '../../src/widgets/song_list_scroll_fabs.dart';
+import '../../src/widgets/song_list_view.dart';
+import '../../src/i18n/i18n.dart';
+import '../../src/core/time_format.dart';
+import 'search_page.dart';
+export 'search_page.track_tab_widget.dart';
 
 // ==================== 单曲 tab ====================
 
-class _TrackTab extends ConsumerStatefulWidget {
-  final String keyword;
-  final _SourceItem source;
-
-  const _TrackTab({required this.keyword, required this.source});
-
-  @override
-  ConsumerState<_TrackTab> createState() => _TrackTabState();
-}
-
-class _ContentTopInsetScope extends InheritedWidget {
-  const _ContentTopInsetScope({required this.inset, required super.child});
-
-  final double inset;
-
-  static double of(BuildContext context) =>
-      context
-          .dependOnInheritedWidgetOfExactType<_ContentTopInsetScope>()
-          ?.inset ??
-      0;
-
-  @override
-  bool updateShouldNotify(_ContentTopInsetScope oldWidget) =>
-      oldWidget.inset != inset;
-}
-
-class _TrackTabState extends ConsumerState<_TrackTab>
+class TrackTabState extends ConsumerState<TrackTab>
     with AutomaticKeepAliveClientMixin {
-  void _pageSetState(VoidCallback fn) => setState(fn);
-  List<_TrackEntry> _results = const [];
-  bool _loading = false;
-  String _searchedHash = '';
+  void pageSetState(VoidCallback fn) => setState(fn);
+  List<TrackEntry> _results = const [];
+  bool loading = false;
+  String searchedHash = '';
   List<String> _paths = const [];
   final ScrollController _scroll = ScrollController();
   String _searchError = '';
   // 加载更多：在线源滚到底自动以更大 limit 重取（Rust 按页缓存保证旧页
   // 零重复请求），直到某次无新增即认为该源已取完
-  bool _loadingMore = false;
-  bool _hasMore = false;
+  bool loadingMore = false;
+  bool hasMore = false;
   String _lastQuery = '';
   late final StaggerWindow _stagger = StaggerWindow(
     onClosed: () {
-      if (mounted) _pageSetState(() {});
+      if (mounted) pageSetState(() {});
     },
   );
 
@@ -57,17 +69,17 @@ class _TrackTabState extends ConsumerState<_TrackTab>
     _scroll.addListener(_onScroll);
     if (widget.keyword.trim().isNotEmpty) {
       final q = widget.keyword.trim();
-      _search(q, '${widget.source.id}|$q');
+      search(q, '${widget.source.id}|$q');
     }
   }
 
   @override
-  void didUpdateWidget(covariant _TrackTab oldWidget) {
+  void didUpdateWidget(covariant TrackTab oldWidget) {
     super.didUpdateWidget(oldWidget);
     final q = widget.keyword.trim();
     if (q.isEmpty) return;
     final hash = '${widget.source.id}|$q';
-    if (hash != _searchedHash) _search(q, hash);
+    if (hash != searchedHash) search(q, hash);
   }
 
   @override
@@ -86,26 +98,26 @@ class _TrackTabState extends ConsumerState<_TrackTab>
     final favorites = ref.watch(favoritesProvider);
 
     if (q.isEmpty) {
-      return _emptyHint(tr('输入关键词搜索音乐'), scheme, source: widget.source.name);
+      return emptyHint(tr('输入关键词搜索音乐'), scheme, source: widget.source.name);
     }
-    if (_loading && _results.isEmpty) {
+    if (loading && _results.isEmpty) {
       return const Center(child: CircularProgressIndicator());
     }
     if (_searchError.isNotEmpty && _results.isEmpty) {
-      return _emptyHint(
+      return emptyHint(
         tr('搜索失败：{e}', {'e': _searchError}),
         scheme,
         source: widget.source.name,
         actionLabel: tr('重试'),
-        onAction: () => _search(q, '${widget.source.id}|$q'),
+        onAction: () => search(q, '${widget.source.id}|$q'),
       );
     }
     if (_results.isEmpty) {
-      return _emptyHint(tr('没有找到相关歌曲'), scheme, source: widget.source.name);
+      return emptyHint(tr('没有找到相关歌曲'), scheme, source: widget.source.name);
     }
 
     final bottomInset = 92.0 + MediaQuery.paddingOf(context).bottom;
-    final topInset = _ContentTopInsetScope.of(context);
+    final topInset = ContentTopInsetScope.of(context);
     final rowExtent = m.songCover + 2 * m.vPad;
     // 装有启用的音源插件时不展示「本地」来源后缀（与桌面端对齐：在线歌随时
     // 可播，本地匹配行的来源标记意义不大），插件装卸即时刷新
@@ -117,7 +129,7 @@ class _TrackTabState extends ConsumerState<_TrackTab>
         ListView.builder(
           controller: _scroll,
           padding: EdgeInsets.only(top: topInset, bottom: bottomInset),
-          itemCount: _results.length + ((_hasMore || _loadingMore) ? 1 : 0),
+          itemCount: _results.length + ((hasMore || loadingMore) ? 1 : 0),
           itemBuilder: (context, i) {
             if (i >= _results.length) {
               return _loadMoreFooter(scheme);
@@ -470,14 +482,14 @@ class _TrackTabState extends ConsumerState<_TrackTab>
   );
 }
 
-extension _TrackTabActions on _TrackTabState {
-  List<PluginSource> _plugins() => ref.read(pluginManagerProvider).sources;
+extension _TrackTabActions on TrackTabState {
+  List<PluginSource> plugins() => ref.read(pluginManagerProvider).sources;
 
-  Future<void> _search(String q, String hash) async {
+  Future<void> search(String q, String hash) async {
     final src = widget.source;
-    _pageSetState(() {
-      _searchedHash = hash;
-      _loading = q.isNotEmpty;
+    pageSetState(() {
+      searchedHash = hash;
+      loading = q.isNotEmpty;
       _searchError = '';
       // 换关键词/换源的新搜索发起时立即清掉上一轮结果，避免旧关键词/旧源
       // 的结果在新搜索期间被误点播或误显示「已加载全部」
@@ -492,11 +504,11 @@ extension _TrackTabActions on _TrackTabState {
     // "Cannot use ref after the widget was disposed"（云盘搜索分支曾踩坑），
     // 统一在搜索发起前捕获容器，后续一律走容器读取
     final container = ProviderScope.containerOf(context, listen: false);
-    final List<_TrackEntry> out = [];
+    final List<TrackEntry> out = [];
     // 新一轮搜索重置加载更多状态并记录查询词（滚动追加用它对齐当前结果）
     _lastQuery = q;
-    _hasMore = false;
-    _loadingMore = false;
+    hasMore = false;
+    loadingMore = false;
     try {
       if (src.isLocal) {
         final dbPath = await container.read(dbPathProvider.future);
@@ -506,11 +518,11 @@ extension _TrackTabActions on _TrackTabState {
           limit: BigInt.from(100),
         );
         final list = jsonMapList(jsonDecode(json)).map(Song.fromJson).toList();
-        out.addAll(list.map((s) => _TrackEntry(isLocal: true, localSong: s)));
+        out.addAll(list.map((s) => TrackEntry(isLocal: true, localSong: s)));
         container
             .read(accountApiProvider)
             .reportSearch(q, 'local', list.length);
-      } else if (src.type == _SourceType.cloud) {
+      } else if (src.type == SourceType.cloud) {
         // 网盘来源：取该盘首个账号凭据做文件名搜索，逐个预构造可播放条目。
         // 有已选文件夹的账号只遍历选定范围，避免全盘搜索
         final pid = src.cloudProviderId!;
@@ -545,7 +557,7 @@ extension _TrackTabActions on _TrackTabState {
               .scheduleCloudContext(ctx);
           final parts = parseCloudFileName(f.name);
           out.add(
-            _TrackEntry(
+            TrackEntry(
               isLocal: false,
               cloudItem: cloudPlayQueueItem(
                 ctx,
@@ -561,7 +573,7 @@ extension _TrackTabActions on _TrackTabState {
       } else {
         final engine = await container.read(pluginEngineProvider.future);
         List<PluginSearchResult> items;
-        if (src.type == _SourceType.musicfree) {
+        if (src.type == SourceType.musicfree) {
           final catalog = PluginCatalogService(
             engine,
             container.read(pluginManagerProvider).sources,
@@ -572,7 +584,7 @@ extension _TrackTabActions on _TrackTabState {
         }
         out.addAll(
           items.map(
-            (r) => _TrackEntry(
+            (r) => TrackEntry(
               isLocal: false,
               pluginSource: src.plugin,
               pluginResult: r,
@@ -586,24 +598,24 @@ extension _TrackTabActions on _TrackTabState {
     } catch (e) {
       AppLog.warn('search', '音源搜索失败 source=${src.id} q=$q error=$e');
       if (!mounted) return;
-      if (_searchedHash != hash) return;
-      _pageSetState(() {
-        _searchedHash = '';
+      if (searchedHash != hash) return;
+      pageSetState(() {
+        searchedHash = '';
         _searchError = e.toString();
         _results = const [];
-        _loading = false;
+        loading = false;
       });
       return;
     }
     if (!mounted) return;
-    if (_searchedHash != hash) return;
-    final online = !src.isLocal && src.type != _SourceType.cloud;
-    _pageSetState(() {
+    if (searchedHash != hash) return;
+    final online = !src.isLocal && src.type != SourceType.cloud;
+    pageSetState(() {
       _results = out;
       _paths = _buildPaths(out);
-      _loading = false;
+      loading = false;
       // 首批结果不足 90 条说明上游已在末页（Rust 翻页提前收敛），没有更多
-      _hasMore = online && out.length >= 90;
+      hasMore = online && out.length >= 90;
       // 结果就位时开窗重播入场（换音源/换关键词等同理）
       _stagger.start();
     });
@@ -612,25 +624,25 @@ extension _TrackTabActions on _TrackTabState {
   /// 滚动近底部触发追加：以「当前条数+90」重取，旧页命中按页缓存，
   /// 只拉新页；某次结果无增长即判定该源已取完
   void _onScroll() {
-    if (!_hasMore || _loadingMore || _loading) return;
+    if (!hasMore || loadingMore || loading) return;
     if (!_scroll.hasClients) return;
     if (_scroll.position.extentAfter < 600) _loadMore();
   }
 
   Future<void> _loadMore() async {
-    if (_loadingMore || !_hasMore) return;
+    if (loadingMore || !hasMore) return;
     final src = widget.source;
-    if (src.isLocal || src.type == _SourceType.cloud) return;
+    if (src.isLocal || src.type == SourceType.cloud) return;
     final q = _lastQuery;
     if (q.isEmpty) return;
     final hash = '${src.id}|$q';
-    if (hash != _searchedHash) return;
+    if (hash != searchedHash) return;
     final container = ProviderScope.containerOf(context, listen: false);
     final want = _results.length + 90;
-    _pageSetState(() => _loadingMore = true);
+    pageSetState(() => loadingMore = true);
     try {
       List<PluginSearchResult> items;
-      if (src.type == _SourceType.musicfree) {
+      if (src.type == SourceType.musicfree) {
         final catalog = PluginCatalogService(
           await container.read(pluginEngineProvider.future),
           container.read(pluginManagerProvider).sources,
@@ -646,40 +658,36 @@ extension _TrackTabActions on _TrackTabState {
         );
       }
       if (!mounted) return;
-      if (_searchedHash != hash) return;
+      if (searchedHash != hash) return;
       final entries = [
         for (final r in items)
-          _TrackEntry(
-            isLocal: false,
-            pluginSource: src.plugin,
-            pluginResult: r,
-          ),
+          TrackEntry(isLocal: false, pluginSource: src.plugin, pluginResult: r),
       ];
       if (entries.length <= _results.length) {
-        _pageSetState(() {
-          _hasMore = false;
-          _loadingMore = false;
+        pageSetState(() {
+          hasMore = false;
+          loadingMore = false;
         });
       } else {
-        _pageSetState(() {
+        pageSetState(() {
           _results = entries;
           _paths = _buildPaths(entries);
-          _loadingMore = false;
-          _hasMore = entries.length >= want;
+          loadingMore = false;
+          hasMore = entries.length >= want;
         });
       }
     } catch (e) {
       AppLog.warn('search', '加载更多失败 source=${src.id} q=$q error=$e');
       if (!mounted) return;
-      _pageSetState(() {
-        _loadingMore = false;
-        _hasMore = false;
+      pageSetState(() {
+        loadingMore = false;
+        hasMore = false;
       });
     }
   }
 
   Widget _loadMoreFooter(ColorScheme scheme) {
-    if (_loadingMore) {
+    if (loadingMore) {
       return const Padding(
         padding: EdgeInsets.symmetric(vertical: 18),
         child: Center(
@@ -691,7 +699,7 @@ extension _TrackTabActions on _TrackTabState {
         ),
       );
     }
-    if (_hasMore) return const SizedBox.shrink();
+    if (hasMore) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 14),
       child: Center(
@@ -703,7 +711,7 @@ extension _TrackTabActions on _TrackTabState {
     );
   }
 
-  List<String> _buildPaths(List<_TrackEntry> out) {
+  List<String> _buildPaths(List<TrackEntry> out) {
     final engine = ref.read(pluginEngineProvider).valueOrNull;
     if (engine == null) {
       return [
@@ -711,7 +719,7 @@ extension _TrackTabActions on _TrackTabState {
           e.isLocal ? (e.localSong?.path ?? '') : (e.cloudItem?.path ?? ''),
       ];
     }
-    final service = PluginSearchService(engine, _plugins());
+    final service = PluginSearchService(engine, plugins());
     return [
       for (final e in out)
         e.isLocal
@@ -736,7 +744,7 @@ extension _TrackTabActions on _TrackTabState {
     }
     final engine = ref.read(pluginEngineProvider).valueOrNull;
     if (engine == null) return;
-    final service = PluginSearchService(engine, _plugins());
+    final service = PluginSearchService(engine, plugins());
     final item = service.toQueueItem(e.pluginSource!, e.pluginResult!);
     ref.read(playerProvider.notifier).playQueue([item], startIndex: 0);
   }
@@ -778,7 +786,7 @@ extension _TrackTabActions on _TrackTabState {
     if (engine == null) return null;
     return PluginSearchService(
       engine,
-      _plugins(),
+      plugins(),
     ).toQueueItem(e.pluginSource!, e.pluginResult!);
   }
 }

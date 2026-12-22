@@ -287,7 +287,7 @@ class FloatingSourcePill extends ConsumerWidget {
       child: Container(
         height: height,
         constraints: BoxConstraints(minWidth: height + 12),
-        padding: EdgeInsets.symmetric(horizontal: 14),
+        padding: const EdgeInsets.symmetric(horizontal: 14),
         alignment: Alignment.center,
         // sr.pill 的底色画在这层内层 Container 上，不必改公共玻璃原语 XianyuPill。
         // 未启用主题时 themeTintOrNull 返回 null，即不上色——观感与接线前一致。

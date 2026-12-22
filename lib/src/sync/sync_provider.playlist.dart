@@ -1,13 +1,27 @@
-part of 'sync_provider.dart';
+import 'dart:async';
+import 'dart:convert';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../auth/account_api.dart';
+import '../auth/auth_provider.dart';
+import '../core/application_logger.dart';
+import '../core/json_safe.dart';
+import '../library/library_provider.dart';
+import '../playlist/playlist_provider.dart';
+import '../playlist/playlist_store.dart';
+import '../plugin/plugin_backup_import.dart';
+import 'playlist_song_sync_state.dart';
+import 'playlist_sync_ops.dart';
+import '../i18n/i18n.dart';
+import 'sync_provider.dart';
 
 /// 歌单同步服务：由 [SyncNotifier] 装配，状态经 [SyncDomainLens] 读写。
 class PlaylistSyncService {
-  PlaylistSyncService(this._ref, this._lens);
+  PlaylistSyncService(this.stateRef, this.lens);
 
-  final Ref _ref;
-  final SyncDomainLens _lens;
+  final Ref stateRef;
+  final SyncDomainLens lens;
 
-  AccountApi get _api => _ref.read(accountApiProvider);
+  AccountApi get api => stateRef.read(accountApiProvider);
 
   // ==================== 歌单同步 ====================
 
@@ -15,7 +29,7 @@ class PlaylistSyncService {
     ...s.toJson(),
     'name': s.title,
     'duration': s.duration * 1000,
-    'syncType': SyncNotifier._classifySyncSong(s),
+    'syncType': SyncNotifier.classifySyncSong(s),
     'song_hash': songHash,
   };
 
@@ -40,7 +54,7 @@ class PlaylistSyncService {
     final durationSec = (jsonInt(j['duration']) / 1000).round();
 
     final isOnline =
-        SyncNotifier._isOnlineSyncPath(rawPath) ||
+        SyncNotifier.isOnlineSyncPath(rawPath) ||
         j['syncType'] == 'online' ||
         j['source_type'] == 'remote' ||
         j['source_type'] == 'plugin';
@@ -67,8 +81,8 @@ class PlaylistSyncService {
     final matchPath = (cloudLocalPath != null && cloudLocalPath.isNotEmpty)
         ? cloudLocalPath
         : rawPath;
-    final matched = SyncNotifier._isLocalFilePath(matchPath)
-        ? SyncNotifier._matchLocalLibrarySong(
+    final matched = SyncNotifier.isLocalFilePath(matchPath)
+        ? SyncNotifier.matchLocalLibrarySong(
             byPath,
             byMeta,
             matchPath,
@@ -96,12 +110,12 @@ class PlaylistSyncService {
   }
 
   Future<void> upload({bool overwrite = false}) async {
-    _lens.item = _lens.item.copyWith(syncing: true, errors: []);
+    lens.item = lens.item.copyWith(syncing: true, errors: []);
     try {
       final local = await PlaylistStore().loadAll();
       // 覆盖上传不早退：本地为空也上传空快照（merge=false），即快捷清空云端歌单
       if (local.isEmpty && !overwrite) {
-        _lens.item = _lens.item.copyWith(
+        lens.item = lens.item.copyWith(
           syncing: false,
           lastSummary: tr('本地暂无可上传的歌单'),
           lastTime: DateTime.now(),
@@ -171,7 +185,7 @@ class PlaylistSyncService {
           'deletedSongPaths': ?deletedSongPaths,
         });
       }
-      final res = await _api.fileSyncUpload(payload, merge: !overwrite);
+      final res = await api.fileSyncUpload(payload, merge: !overwrite);
       final store = PlaylistStore();
       if (res.idMap.isNotEmpty) {
         for (final entry in res.idMap) {
@@ -188,7 +202,7 @@ class PlaylistSyncService {
           }
         }
       }
-      _lens.item = _lens.item.copyWith(
+      lens.item = lens.item.copyWith(
         syncing: false,
         lastSummary: tr('已上传 {pcount} 个歌单 / {scount} 首', {
           'pcount': res.playlistCount,
@@ -199,7 +213,7 @@ class PlaylistSyncService {
       );
     } catch (e) {
       AppLog.warn('sync', '歌单上传失败: $e');
-      _fail(e is AuthException ? e.message : tr('上传失败: {e}', {'e': e}));
+      fail(e is AuthException ? e.message : tr('上传失败: {e}', {'e': e}));
     }
   }
 
@@ -208,7 +222,7 @@ class PlaylistSyncService {
   static const _useSyncV2 = true;
 
   Future<void> download({bool overwrite = false}) async {
-    _lens.item = _lens.item.copyWith(syncing: true, errors: []);
+    lens.item = lens.item.copyWith(syncing: true, errors: []);
     try {
       if (overwrite) {
         await _downloadOverwriteSnapshot();
@@ -219,7 +233,7 @@ class PlaylistSyncService {
       }
     } catch (e) {
       AppLog.warn('sync', '歌单下载失败: $e');
-      _fail(e is AuthException ? e.message : tr('下载失败: {e}', {'e': e}));
+      fail(e is AuthException ? e.message : tr('下载失败: {e}', {'e': e}));
     }
   }
 
@@ -227,21 +241,21 @@ class PlaylistSyncService {
   /// 不走 v2 diff、不应用墓碑/删除账本，本地独有歌单将被移除；
   /// 被替换歌单的墓碑随之清除，避免下次上传把覆盖前的删除重放到云端。
   Future<void> _downloadOverwriteSnapshot() async {
-    final data = await _api.fileSyncDownload();
+    final data = await api.fileSyncDownload();
     final cloudPlaylists = jsonMapList(data?['playlists']);
     if (cloudPlaylists.isEmpty) {
-      _lens.item = _lens.item.copyWith(
+      lens.item = lens.item.copyWith(
         syncing: false,
         lastSummary: tr('云端暂无歌单数据'),
         lastTime: DateTime.now(),
       );
       return;
     }
-    final library = _ref.read(libraryProvider);
+    final library = stateRef.read(libraryProvider);
     if (library.loading) {
-      await _ref.read(libraryProvider.notifier).load();
+      await stateRef.read(libraryProvider.notifier).load();
     }
-    final index = SyncNotifier._buildLibraryIndex(_ref);
+    final index = SyncNotifier.buildLibraryIndex(stateRef);
 
     // 本地歌单整体被替换：旧歌单的墓碑与下载跳过记录全部失效，一并清空
     final store = PlaylistStore();
@@ -300,8 +314,8 @@ class PlaylistSyncService {
       );
     }
     await store.saveAll(rebuilt);
-    await _ref.read(playlistManagerProvider.notifier).refresh();
-    _lens.item = _lens.item.copyWith(
+    await stateRef.read(playlistManagerProvider.notifier).refresh();
+    lens.item = lens.item.copyWith(
       syncing: false,
       lastSummary: tr('已导入 {n} 个歌单 / {scount} 首', {
         'n': rebuilt.length,
@@ -316,11 +330,11 @@ class PlaylistSyncService {
   Future<void> _downloadViaOps() async {
     final store = PlaylistStore();
     final working = await store.loadAll();
-    final library = _ref.read(libraryProvider);
+    final library = stateRef.read(libraryProvider);
     if (library.loading) {
-      await _ref.read(libraryProvider.notifier).load();
+      await stateRef.read(libraryProvider.notifier).load();
     }
-    final index = SyncNotifier._buildLibraryIndex(_ref);
+    final index = SyncNotifier.buildLibraryIndex(stateRef);
     final reports = <Map<String, dynamic>>[];
     for (final p in working) {
       final reportHashes = await playlistSyncSongHashes(p.songs);
@@ -338,7 +352,7 @@ class PlaylistSyncService {
       });
     }
 
-    final data = await _api.fileSyncV2DownloadOps(reports);
+    final data = await api.fileSyncV2DownloadOps(reports);
     await _trimCloudDeletedPlaylists(
       ((jsonList(
         data['deleted_playlist_cloud_ids'],
@@ -353,7 +367,7 @@ class PlaylistSyncService {
       return cid.isEmpty || !downloadSkip.contains(cid);
     }).toList();
     if (filteredOps.isEmpty) {
-      _lens.item = _lens.item.copyWith(
+      lens.item = lens.item.copyWith(
         syncing: false,
         lastSummary: tr('云端无变更'),
         lastTime: DateTime.now(),
@@ -402,8 +416,8 @@ class PlaylistSyncService {
         ((jsonList(op['paths']))).whereType<String>(),
       );
     }
-    await _ref.read(playlistManagerProvider.notifier).refresh();
-    _lens.item = _lens.item.copyWith(
+    await stateRef.read(playlistManagerProvider.notifier).refresh();
+    lens.item = lens.item.copyWith(
       syncing: false,
       lastSummary: tr('已导入 {n} 个歌单 / {scount} 首', {
         'n': outcome.createdPlaylists + outcome.mergedPlaylists,
@@ -416,7 +430,7 @@ class PlaylistSyncService {
 
   /// v1 路径：全量快照下载 + 本地合并（回退开关用）。
   Future<void> _downloadViaSnapshot() async {
-    final data = await _api.fileSyncDownload();
+    final data = await api.fileSyncDownload();
     await _trimCloudDeletedPlaylists(
       ((jsonList(
         data?['deleted_playlist_cloud_ids'],
@@ -429,7 +443,7 @@ class PlaylistSyncService {
       return cid.isEmpty || !downloadSkip.contains(cid);
     }).toList();
     if (cloudPlaylists.isEmpty) {
-      _lens.item = _lens.item.copyWith(
+      lens.item = lens.item.copyWith(
         syncing: false,
         lastSummary: tr('云端暂无歌单数据'),
         lastTime: DateTime.now(),
@@ -438,11 +452,11 @@ class PlaylistSyncService {
     }
     final toImport = <PluginBackupPlaylist>[];
     var songCount = 0;
-    final library = _ref.read(libraryProvider);
+    final library = stateRef.read(libraryProvider);
     if (library.loading) {
-      await _ref.read(libraryProvider.notifier).load();
+      await stateRef.read(libraryProvider.notifier).load();
     }
-    final index = SyncNotifier._buildLibraryIndex(_ref);
+    final index = SyncNotifier.buildLibraryIndex(stateRef);
     for (final pl in cloudPlaylists) {
       final cloudId = (jsonString(pl['cloudId']));
       final plName = (jsonNullableString(pl['name'])) ?? tr('未命名歌单');
@@ -510,8 +524,8 @@ class PlaylistSyncService {
       }
     }
     await PlaylistStore().addPlaylists(toImport);
-    await _ref.read(playlistManagerProvider.notifier).refresh();
-    _lens.item = _lens.item.copyWith(
+    await stateRef.read(playlistManagerProvider.notifier).refresh();
+    lens.item = lens.item.copyWith(
       syncing: false,
       lastSummary: tr('已导入 {n} 个歌单 / {scount} 首', {
         'n': toImport.length,
@@ -542,7 +556,7 @@ class PlaylistSyncService {
     }).toList();
     if (next.length == all.length) return;
     await store.saveAll(next);
-    await _ref.read(playlistManagerProvider.notifier).refresh();
+    await stateRef.read(playlistManagerProvider.notifier).refresh();
   }
 
   Future<void> _propagateDeletedSongsToLocal(
@@ -567,11 +581,11 @@ class PlaylistSyncService {
     }).toList();
     if (changed) {
       await store.saveAll(next);
-      await _ref.read(playlistManagerProvider.notifier).refresh();
+      await stateRef.read(playlistManagerProvider.notifier).refresh();
     }
   }
 
-  void _fail(String err) {
-    _lens.item = _lens.item.copyWith(syncing: false, errors: [err]);
+  void fail(String err) {
+    lens.item = lens.item.copyWith(syncing: false, errors: [err]);
   }
 }

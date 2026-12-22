@@ -1,4 +1,31 @@
-part of 'shell.dart';
+import 'dart:math' as math;
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
+import 'package:liquid_droplet_glass/liquid_droplet_glass.dart'
+    show
+        DropletOverlaySnapshot,
+        DropletDeformSpring,
+        bottomBarDropletChannel,
+        dropletBand,
+        dropletHoleActive,
+        dropletRefractBase,
+        dropletVelocityMf,
+        kDropletBulge,
+        kDropletPressCap,
+        kDropletPressGain,
+        kDropletRefractBoost,
+        kDropletVelocityGain;
+import '../core/settings.dart';
+import '../widgets/glass_settings.dart';
+import 'page_switch_tab_view.dart' show tabSwipePageFraction;
+import '../widgets/mini_player_bar.dart' show LiveLiquidSurface;
+import '../widgets/liquid_glass_tab_indicator.dart' show DropletEdgePainter;
+import '../widgets/xianyu_glass.dart';
+import 'routes.dart';
+import 'shell_sliding_nav.ext1.dart';
+import 'shell_sliding_nav.ext2.dart';
+import 'shell_sliding_nav.widgets.dart';
 
 /// 顶层水滴快照（旧名兼容）：实现已下沉液态水滴效果库
 /// liquid_droplet_glass 的 DropletOverlaySnapshot——底栏/顶栏 tab 水
@@ -20,7 +47,7 @@ const double kNavDropletStiffness = 460;
 /// 长飞「冲过头」观感远猛于短飞（用户实测）。按距离反解 ζ：
 /// f=exp(-πζ/√(1-ζ²)) → ζ=ln(1/f)/√(π²+ln²(1/f))；钳在 [0.5, 0.78]
 /// ——0.5 保短程仍有明显回弹，0.78 保证长程不变成纯平移
-SpringDescription _flightSpringFor(double dist) {
+SpringDescription flightSpringFor(double dist) {
   final f = (0.06 / dist.abs()).clamp(0.026, 0.7);
   final lnf = -math.log(f);
   final zeta = (lnf / math.sqrt(math.pi * math.pi + lnf * lnf)).clamp(
@@ -49,8 +76,9 @@ const Tolerance kNavDropletTolerance = Tolerance(
 double get navBarContentHeight =>
     !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS ? 80.0 : 70.0;
 
-class _SlidingNavBottom extends StatefulWidget {
-  const _SlidingNavBottom({
+class SlidingNavBottom extends StatefulWidget {
+  const SlidingNavBottom({
+    super.key,
     required this.index,
     required this.items,
     required this.onSelect,
@@ -76,57 +104,57 @@ class _SlidingNavBottom extends StatefulWidget {
   final Widget Function(Widget content)? glassBuilder;
 
   @override
-  State<_SlidingNavBottom> createState() => _SlidingNavBottomState();
+  State<SlidingNavBottom> createState() => SlidingNavBottomState();
 }
 
-class _SlidingNavBottomState extends State<_SlidingNavBottom>
+class SlidingNavBottomState extends State<SlidingNavBottom>
     with TickerProviderStateMixin {
-  void _setState(VoidCallback fn) => setState(fn);
+  void setPageState(VoidCallback fn) => setState(fn);
 
-  AnimationController? _pressC;
+  AnimationController? pressC;
 
-  AnimationController? _moveC;
+  AnimationController? moveC;
 
-  Ticker? _springTickerC;
+  Ticker? springTickerC;
 
-  Duration _springLast = Duration.zero;
+  Duration springLast = Duration.zero;
 
-  bool _dragging = false;
+  bool navDragging = false;
 
-  double _dragPos = 0;
+  double dragPos = 0;
 
-  double _dragVel = 0;
+  double dragVel = 0;
 
   // 横向拉伸/纵向压扁形变弹簧（库内配方）
-  final DropletDeformSpring _defX = DropletDeformSpring();
+  final DropletDeformSpring defX = DropletDeformSpring();
 
-  final DropletDeformSpring _defY = DropletDeformSpring();
+  final DropletDeformSpring defY = DropletDeformSpring();
 
-  Duration? _lastDragTime;
+  Duration? lastDragTime;
 
   // ---- 手动拖拽换页的水滴跟手（消费 PageSwitchTabView.tabSwipePageFraction）----
   // 页面横拖时水滴在相邻页签间等比插值+保持液态胀大，随页面实时移动；
   // 松手（弹滚边界，fraction 归 -1）即刻脱钩交还弹簧动画，收敛到预测
   // 落定页签（tabSwipeReleasePage）
-  bool _pageDrag = false;
+  bool pageDrag = false;
 
-  double _pageDragPos = 0;
+  double pageDragPos = 0;
 
-  double _pageDragVel = 0;
+  double pageDragVel = 0;
 
   /// 拖拽末段运动方向（缓速松手时回弹方向兜底用）
-  double _pageDragDir = 1;
+  double pageDragDir = 1;
 
-  int _lastPageUs = 0;
+  int lastPageUs = 0;
 
   /// 底栏玻璃胶囊定位键：顶层水滴快照在帧末用它实测栏的屏幕位置
-  final GlobalKey _barKey = GlobalKey();
+  final GlobalKey barKey = GlobalKey();
 
   /// 页签内容组锚点（每 tab 一把，包住「图标+文字」竖排整组）：水滴
   /// 垂直中心跟随实测组中心——视觉居中要以整组为准，锚图标中心会把
   /// 文字压在圆的下缘（观感偏上），锚 bar 算术中心与组中心等价但经
   /// 组锚点实测免受内容布局变化影响
-  List<GlobalKey> _anchorKeys = const [];
+  List<GlobalKey> anchorKeys = const [];
 
   /// 树内水滴（降级路径）用的内容组中心纵坐标缓存（NaN=未量到，回退 bar 中心）
   double _anchorCyLocal = double.nan;
@@ -134,78 +162,78 @@ class _SlidingNavBottomState extends State<_SlidingNavBottom>
   /// 栏内容捕获键：包住 tabRow（图标+文字）的 RepaintBoundary。液态
   /// 期间低频 toImage 成纹理喂底栏玻璃 shader 采样器 1（Xianyu
   /// tabsBackdrop 等价物），水滴圆内折射出整个底部栏图标
-  final GlobalKey _tabCaptureKey = GlobalKey();
+  final GlobalKey tabCaptureKey = GlobalKey();
 
   /// 最近一次栏内容捕获（null=尚未捕获，shader uIconOn=0 仅折射玻璃面）
-  NavDropletTabTexture? _tabTex;
+  NavDropletTabTexture? tabTex;
 
   /// 上次捕获时刻（120ms 节流：图标 accent 变色/布局微动重捕获）
-  DateTime _tabTexAt = DateTime.fromMillisecondsSinceEpoch(0);
+  DateTime tabTexAt = DateTime.fromMillisecondsSinceEpoch(0);
 
-  bool _tabCaptureScheduled = false;
+  bool tabCaptureScheduled = false;
 
   /// 上一帧帧末实测的 tabRow 屏幕矩形（几何稳定门）：与当前帧不同 =
   /// 入场动画/视图尺寸未定，localToGlobal rect 与 toImage 内容不一致
-  Rect? _lastTabRect;
+  Rect? lastTabRect;
 
   /// 几何稳定探测续帧计数（上限 40 帧 ≈ 670ms，防动画永不落定时空旋）
-  int _tabRectRetries = 0;
+  int tabRectRetries = 0;
 
   /// State 装载时刻：冷启动入场动画（栏内容 stagger/pop，图标内容级
   /// 放大，rect 稳定门探不到）结束前的首捕会把放大帧烘焙进纹理并被静
   /// 息水滴永久沿用（用户截图：巨大红图标+双胶囊弧+黑缺口）——首捕
   /// 推迟到装载 2.5s 后
-  final DateTime _bornAt = DateTime.now();
+  final DateTime bornAt = DateTime.now();
 
   /// 本页被覆盖路由的转场动画。壳层视差平移（_SmoothFadeForwards 的
   /// -25% 平移）由它驱动：转场每帧 tick 重建底栏 → _syncSnapshot 帧末
   /// 量到实时几何 → 顶层水滴全程跟随，不会把转场中间几何烙进快照。
   /// 没有它，pop 首帧 rebuild 时几何尚未变化（与冻结值相同）→ 追帧链
   /// 不续 → 转场全程盲区，快照停在错误位置，直到下一次交互才飞回。
-  Animation<double>? _coverAnim;
+  Animation<double>? coverAnim;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     final anim = ModalRoute.of(context)?.secondaryAnimation;
-    if (!identical(anim, _coverAnim)) {
-      _coverAnim?.removeStatusListener(_onCoverAnimStatus);
-      _coverAnim = anim;
-      anim?.addStatusListener(_onCoverAnimStatus);
+    if (!identical(anim, coverAnim)) {
+      coverAnim?.removeStatusListener(onCoverAnimStatus);
+      coverAnim = anim;
+      anim?.addStatusListener(onCoverAnimStatus);
     }
   }
 
   @override
   void initState() {
     super.initState();
-    _move.value = _dispIndexOf(widget.index).toDouble();
-    _move.addStatusListener(_onMoveStatus);
+    move.value = dispIndexOf(widget.index).toDouble();
+    move.addStatusListener(onMoveStatus);
     // 并行起飞的收缩兜底：点击换页胀大与位置弹簧同帧并行（对齐 Xianyu
     // animateToValue），弹簧先落定时 _onMoveStatus 会被 _press.isAnimating
     // 守卫放过——胀大 completed 在此补触发收缩；反之（胀大 150ms 先完成）
     // 仍由 _onMoveStatus 常规路径收缩
-    _press.addStatusListener(_onPressStatus);
-    tabSwipePageFraction.addListener(_onPageFraction);
+    pressController.addStatusListener(onPressStatus);
+    tabSwipePageFraction.addListener(onPageFraction);
   }
 
   /// 点击换页的「放大飞行」态：true=水滴应保持液态放大，直到换页
   /// 弹簧自然落定（completed）再收缩归位——与横滑换页同语言
-  bool _flight = false;
+  bool flight = false;
 
   @override
-  void didUpdateWidget(covariant _SlidingNavBottom oldWidget) {
+  void didUpdateWidget(covariant SlidingNavBottom oldWidget) {
     super.didUpdateWidget(oldWidget);
     // 导航栏管理改排序后 items 顺序变了但 index（分支索引）可能不变，
     // 水珠必须跟随新显示位，否则停在上一个顺序的旧位置
-    final orderChanged = !_sameDisplayOrder(widget.items, oldWidget.items);
+    final orderChanged = !sameDisplayOrder(widget.items, oldWidget.items);
     // 页面横拖中：水滴由 tabSwipePageFraction 逐帧驱动，index 半程变更
     // 的弹簧不得抢写 _move（拖拽落定的收敛由 _onPageFraction 统一接管）
-    if (!_dragging && !_pageDrag) {
+    if (!navDragging && !pageDrag) {
       if (orderChanged) {
-        _flight = false;
-        _move.stop();
-        _move.value = _dispIndexOf(widget.index).toDouble();
-        _press.reverse();
+        flight = false;
+        move.stop();
+        move.value = dispIndexOf(widget.index).toDouble();
+        pressController.reverse();
       } else if (widget.index != oldWidget.index) {
         // 点击换页对齐 Xianyu DampedDragAnimation.animateToValue（2026-11-27
         // 用户对照源码定稿）：胀大（pressSpec）与位置弹簧「同帧并行」——
@@ -213,15 +241,15 @@ class _SlidingNavBottomState extends State<_SlidingNavBottom>
         // 已撤。半胀连点改靶同语言：直接换靶、带旧弹簧当前速度接力（上游
         // mutatorMutex cancel + animateTo(initialVelocity) 同构）；收缩由
         // _onMoveStatus / _onPressStatus 双兜底触发（谁后完成谁触发）
-        _flight = true;
-        _startFlightSpring(_move.isAnimating ? _move.velocity : 0);
+        flight = true;
+        startFlightSpring(move.isAnimating ? move.velocity : 0);
         // 点击换页 bloom 对齐 BiliPai LiquidIndicatorMotion
         // pagerPressProgress：绽放跟随 sin(π·frac(position))——中途绽放
         // 一次、两端点回归（不全程满按压，用户对照 BiliPai 反馈）。此
         // 处回撤 tap-down 已起的按压量，飞行中由 build 的 flightBloom
         // 接管；旧「press 顶满 1 全程飞行」观感即「完全体从静态放大到
         // 按压大小才移动」
-        _press.reverse();
+        pressController.reverse();
       }
     }
   }
@@ -238,11 +266,11 @@ class _SlidingNavBottomState extends State<_SlidingNavBottom>
     // 卸载帧），同步写 ValueNotifier 会通知顶层水滴宿主在锁定树中
     // setState 抛「widget tree was locked」异常
     bottomBarDropletChannel.clearSnapshotDeferred();
-    tabSwipePageFraction.removeListener(_onPageFraction);
-    _coverAnim?.removeStatusListener(_onCoverAnimStatus);
-    _moveC?.dispose();
-    _springTickerC?.dispose();
-    _pressC?.dispose();
+    tabSwipePageFraction.removeListener(onPageFraction);
+    coverAnim?.removeStatusListener(onCoverAnimStatus);
+    moveC?.dispose();
+    springTickerC?.dispose();
+    pressC?.dispose();
     super.dispose();
   }
 
@@ -252,7 +280,7 @@ class _SlidingNavBottomState extends State<_SlidingNavBottom>
     return AnimatedBuilder(
       // _coverAnim（被覆盖路由转场）参与驱动：转场期间每帧重建并实测
       // 栏几何，快照水滴跟随壳层视差全程移动，不再冻结在转场中间值
-      animation: Listenable.merge([_move, _press, _coverAnim]),
+      animation: Listenable.merge([move, pressController, coverAnim]),
       builder: (context, _) => LayoutBuilder(
         builder: (context, constraints) {
           final overlayDroplet = widget.lens && widget.glassBuilder != null;
@@ -267,11 +295,11 @@ class _SlidingNavBottomState extends State<_SlidingNavBottom>
           // 太紧，Xianyu 水滴几乎占满栏内容高）。按压胀大走 overlay 不受
           // 此限；树内降级路径的 k 钳（maxH/dropH）仅兜底防溢出
           final dropH = (maxH * 0.95).clamp(56.0, 72.0);
-          final pos = _dragging
-              ? _dragPos
-              : _pageDrag
-              ? _pageDragPos
-              : _move.value;
+          final pos = navDragging
+              ? dragPos
+              : pageDrag
+              ? pageDragPos
+              : move.value;
 
           // 自愈兜底：水珠静息位必须等于选中页签的显示位。didUpdateWidget
           // 的弹簧动画可能被转场锁帧/外部 stop 等打断而停在半途，这里检测
@@ -285,43 +313,43 @@ class _SlidingNavBottomState extends State<_SlidingNavBottom>
           // 放大飞行窗口（_flight，弹簧未启动）同样豁免：此时
           // !_move.isAnimating 成立，兜底会把水滴瞬移到目标页签，
           // 「先放大再移动」的分相就被打穿成直接平移
-          if (!_dragging && !_pageDrag && !_flight && !_move.isAnimating) {
-            final target = _dispIndexOf(widget.index).toDouble();
-            if ((_move.value - target).abs() > 0.001) {
+          if (!navDragging && !pageDrag && !flight && !move.isAnimating) {
+            final target = dispIndexOf(widget.index).toDouble();
+            if ((move.value - target).abs() > 0.001) {
               WidgetsBinding.instance.addPostFrameCallback((_) {
                 if (!mounted ||
-                    _dragging ||
-                    _pageDrag ||
-                    _flight ||
-                    _move.isAnimating) {
+                    navDragging ||
+                    pageDrag ||
+                    flight ||
+                    move.isAnimating) {
                   return;
                 }
-                final now = _dispIndexOf(widget.index).toDouble();
-                if ((_move.value - now).abs() > 0.001) {
-                  _move.value = now;
+                final now = dispIndexOf(widget.index).toDouble();
+                if ((move.value - now).abs() > 0.001) {
+                  move.value = now;
                 }
               });
             }
           }
 
-          final pageDragging = _dragging || _pageDrag;
+          final pageDragging = navDragging || pageDrag;
           // 速度接力：拖拽中用触点速度；松手后弹簧飞行速度接管，水滴
           // 随减速自然收缩，避免落定瞬间形态突变
           final velTab = pageDragging
-              ? _dragVel.abs()
-              : (_move.isAnimating ? _move.velocity.abs() : 0.0);
+              ? dragVel.abs()
+              : (move.isAnimating ? move.velocity.abs() : 0.0);
           final velPx = velTab * tabW;
           final dragMf = pageDragging
               ? math.max(0.18, (velPx / 2600).clamp(0.0, 1.0))
               : dropletVelocityMf(velPx);
-          final pressG = Curves.easeOut.transform(_press.value);
+          final pressG = Curves.easeOut.transform(pressController.value);
           // 点击换页飞行 bloom（BiliPai LiquidIndicatorMotion
           // .pagerPressProgress 同构）：sin(π·frac(position))——源/靶两
           // 端点 0、相邻页签之间绽放一次峰值 1。配 _startFlightSpring 的
           // press 回撤，「静态→完全体→移动」的旧分相改为「边移边绽」
-          final flightBloom = (_flight && !_dragging && !_pageDrag)
+          final flightBloom = (flight && !navDragging && !pageDrag)
               ? math
-                    .sin(math.pi * (_move.value - _move.value.floorToDouble()))
+                    .sin(math.pi * (move.value - move.value.floorToDouble()))
                     .clamp(0.0, 1.0)
               : 0.0;
           // 页面横拖没有 _press 按压量（那是页签自身的按下动画），水滴
@@ -329,11 +357,11 @@ class _SlidingNavBottomState extends State<_SlidingNavBottom>
           // 让滑动水滴与点击水滴观感一致（速度分量继续叠加，甩动更胀）
           final effPress = math.max(
             math.max(pressG, flightBloom),
-            _pageDrag ? 1.0 : 0.0,
+            pageDrag ? 1.0 : 0.0,
           );
           final mf = math.max(effPress, dragMf);
 
-          if (pageDragging && !_springTicker.isActive) _ensureTicker();
+          if (pageDragging && !springTicker.isActive) ensureTicker();
 
           // 按压胀大系数：恢复原档（2026-11-26 用户定稿「水滴大小也恢复」）
           // ——按压/速度增益与上限在库内配方（kDropletPressGain 0.39、
@@ -349,8 +377,8 @@ class _SlidingNavBottomState extends State<_SlidingNavBottom>
           } else {
             k = math.min(k, kDropletPressCap);
           }
-          final stretchX = pageDragging ? _defX.x : 0.0;
-          final stretchY = pageDragging ? _defY.x : 0.0;
+          final stretchX = pageDragging ? defX.x : 0.0;
+          final stretchY = pageDragging ? defY.x : 0.0;
           // 红色胶囊（非液态）样式：滑动选择时长度收一点，松手回到原长。
           // 用 _press 驱动，收和放都是 150ms 平滑过渡，不会在松手瞬间硬跳；
           // 横向也不再跟着 k 变长，否则快速拖动时反而比静止时更长。
@@ -447,8 +475,8 @@ class _SlidingNavBottomState extends State<_SlidingNavBottom>
           // 连续曲率圆角矩形（「和底栏一样的长方形圆」，纯椭圆已否决）
           final indicatorW = widget.lens ? d * 1.30 : (tabW - 8);
 
-          if (_anchorKeys.length != items.length) {
-            _anchorKeys = List.generate(items.length, (_) => GlobalKey());
+          if (anchorKeys.length != items.length) {
+            anchorKeys = List.generate(items.length, (_) => GlobalKey());
           }
 
           final tabRow = Center(
@@ -459,7 +487,7 @@ class _SlidingNavBottomState extends State<_SlidingNavBottom>
                 children: [
                   for (var i = 0; i < items.length; i++)
                     Expanded(
-                      child: _NavTab(
+                      child: NavTab(
                         item: items[i],
                         // 液态模式基础行全灰（Xianyu glass 模式同构："In
                         // glass mode the moving capture owns the accent"，
@@ -475,8 +503,8 @@ class _SlidingNavBottomState extends State<_SlidingNavBottom>
                                   ? 1.0
                                   : 0.0),
                         solidGray: widget.lens,
-                        anchorKey: _anchorKeys.length == items.length
-                            ? _anchorKeys[i]
+                        anchorKey: anchorKeys.length == items.length
+                            ? anchorKeys[i]
                             : null,
                         // 图标恒自然尺寸（2026-11-27 用户定稿「按压水滴内
                         // 图标与真实图标同尺寸，类似 xianyu」）：旧树内水
@@ -513,10 +541,10 @@ class _SlidingNavBottomState extends State<_SlidingNavBottom>
           // 玻璃面折射的是无图标栏面（按压亦然），捕获图标 1:1 原位合成。
           // 旧「液态关孔、实图标留在 backdrop 里随透镜弯折」作废
           final tabRowVisible = overlayDroplet
-              ? _PaintOnlyHoleClip(
-                  clipper: _DropletHoleClipper(
-                    contentKey: _tabCaptureKey,
-                    barKey: _barKey,
+              ? PaintOnlyHoleClip(
+                  clipper: DropletHoleClipper(
+                    contentKey: tabCaptureKey,
+                    barKey: barKey,
                     // 开孔门控=库内 dropletHoleActive（顶栏 pill 同语义）：
                     // 液态恒开孔（真实图标让位折射图标）；冷启动首捕窗口
                     // （_tabTex 未到货）且非液态时不裁孔——此刻静息 overlay
@@ -524,26 +552,26 @@ class _SlidingNavBottomState extends State<_SlidingNavBottom>
                     // 图标裁没 = 灰色空泡
                     active: dropletHoleActive(
                       liquid: dropletOn,
-                      textureReady: _tabTex != null,
+                      textureReady: tabTex != null,
                     ),
                   ),
-                  child: RepaintBoundary(key: _tabCaptureKey, child: tabRow),
+                  child: RepaintBoundary(key: tabCaptureKey, child: tabRow),
                 )
               : tabRow;
 
           final gestures = Listener(
             onPointerDown: widget.lens
-                ? (e) => _onPointerDown(e, tabW, items.length)
+                ? (e) => onPointerDown(e, tabW, items.length)
                 : null,
-            onPointerUp: widget.lens ? (_) => _setPressed(false) : null,
-            onPointerCancel: widget.lens ? (_) => _onPressCancel() : null,
+            onPointerUp: widget.lens ? (_) => setPressed(false) : null,
+            onPointerCancel: widget.lens ? (_) => onPressCancel() : null,
             child: GestureDetector(
               behavior: HitTestBehavior.translucent,
-              onHorizontalDragStart: (d) => _onDragStart(d, tabW, items.length),
+              onHorizontalDragStart: (d) => onDragStart(d, tabW, items.length),
               onHorizontalDragUpdate: (d) =>
-                  _onDragUpdate(d, tabW, items.length),
-              onHorizontalDragEnd: (d) => _onDragEnd(d, tabW, items.length - 1),
-              onHorizontalDragCancel: () => _onDragCancel(items.length - 1),
+                  onDragUpdate(d, tabW, items.length),
+              onHorizontalDragEnd: (d) => onDragEnd(d, tabW, items.length - 1),
+              onHorizontalDragCancel: () => onDragCancel(items.length - 1),
               child: Stack(
                 children: [
                   // 树内水滴渲染在 tabRow 之下（Xianyu 同构：indicator 在
@@ -561,10 +589,10 @@ class _SlidingNavBottomState extends State<_SlidingNavBottom>
                         WidgetsBinding.instance.addPostFrameCallback((_) {
                           if (!mounted) return;
                           final b =
-                              _barKey.currentContext?.findRenderObject()
+                              barKey.currentContext?.findRenderObject()
                                   as RenderBox?;
                           if (b == null || !b.attached || !b.hasSize) return;
-                          final measured = _anchorGroupCyLocal(
+                          final measured = anchorGroupCyLocal(
                             b,
                             fallback: maxH / 2,
                           );
@@ -581,11 +609,8 @@ class _SlidingNavBottomState extends State<_SlidingNavBottom>
                           child: IgnorePointer(
                             child: Transform(
                               alignment: Alignment.center,
-                              transform: Matrix4.diagonal3Values(
-                                sx,
-                                sy,
-                                1,
-                              )..setEntry(0, 1, _dragVel.sign * _defX.x * 0.15),
+                              transform: Matrix4.diagonal3Values(sx, sy, 1)
+                                ..setEntry(0, 1, dragVel.sign * defX.x * 0.15),
                               child: indicator,
                             ),
                           ),
@@ -628,7 +653,7 @@ class _SlidingNavBottomState extends State<_SlidingNavBottom>
             // 栏缘、覆盖并折射上方内容，不再被顶层播放条盖住上缘。
             // rect 在帧末实测（此时布局已定，localToGlobal 含显隐动画变换）。
             final isDark = Theme.of(context).brightness == Brightness.dark;
-            _syncSnapshot(
+            syncSnapshot(
               cx: cx,
               w: w,
               h: h,
@@ -649,7 +674,7 @@ class _SlidingNavBottomState extends State<_SlidingNavBottom>
               //（用户否决）
               band: dropletBand(d, mf, edgeBoost: widget.edgeBoost),
               chroma: widget.dropletChroma,
-              shear: _dragVel.sign * _defX.x * 0.12,
+              shear: dragVel.sign * defX.x * 0.12,
               depth: 1.0 * mf,
               press: pressG.clamp(0.0, 1.0),
               isDark: isDark,
@@ -658,9 +683,9 @@ class _SlidingNavBottomState extends State<_SlidingNavBottom>
             // 静息也捕获——静息水滴已并入 overlay 同一管线（图标来自
             // 纹理，实图标被孔裁剪让位），只在液态捕获会让静息玻璃面
             // 空白无图标（用户截图否决）
-            _scheduleTabCapture(liquid: overlayDroplet);
+            scheduleTabCapture(liquid: overlayDroplet);
             return widget.glassBuilder!(
-              SizedBox(key: _barKey, height: maxH, child: gestures),
+              SizedBox(key: barKey, height: maxH, child: gestures),
             );
           }
           if (navDropletSnapshot.value != null) {

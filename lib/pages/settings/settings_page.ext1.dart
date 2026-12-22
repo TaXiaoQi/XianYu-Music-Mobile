@@ -1,9 +1,21 @@
-part of 'settings_page.dart';
+import 'dart:async' show Timer;
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import '../../src/core/app_colors.dart';
+import '../../src/core/settings.dart';
+import '../../src/core/platform_caps.dart';
+import '../../src/widgets/glass_appbar.dart';
+import '../../src/widgets/glass_settings.dart';
+import '../../src/widgets/floating_search_bar.dart';
+import '../../src/widgets/press_scale.dart';
+import '../../src/i18n/i18n.dart';
+import 'settings_page.dart';
 
-extension _SettingsPageStatePart1 on _SettingsPageState {
-  Future<void> _restoreNavWidth() async {
+extension SettingsPageStatePart1 on SettingsPageState {
+  Future<void> restoreNavWidth() async {
     final prefs = await SharedPreferences.getInstance();
-    final saved = prefs.getDouble(_SettingsPageState._navWidthKey);
+    final saved = prefs.getDouble(SettingsPageState.navWidthKey);
     if (saved == null || !mounted) return;
     final maxW = MediaQuery.sizeOf(context).width * 0.5;
     // num.clamp 契约：lower > upper 时抛 ArgumentError(lower)——竖屏宽 < 420
@@ -11,24 +23,24 @@ extension _SettingsPageStatePart1 on _SettingsPageState {
     // 竖屏下横屏左列不可见，跳过恢复保持默认即可。
     if (maxW < 210.0) return;
     final restored = saved.clamp(210.0, maxW).toDouble();
-    if (restored != _navWidth) {
-      _setState(() => _navWidth = restored);
+    if (restored != navWidth) {
+      setPageState(() => navWidth = restored);
     }
   }
 
-  void _scheduleNavWidthPersist() {
-    _navWidthPersistTimer?.cancel();
-    _navWidthPersistTimer = Timer(const Duration(milliseconds: 300), () {
+  void scheduleNavWidthPersist() {
+    navWidthPersistTimer?.cancel();
+    navWidthPersistTimer = Timer(const Duration(milliseconds: 300), () {
       SharedPreferences.getInstance().then(
-        (prefs) => prefs.setDouble(_SettingsPageState._navWidthKey, _navWidth),
+        (prefs) => prefs.setDouble(SettingsPageState.navWidthKey, navWidth),
       );
     });
   }
 
-  void _scheduleCenterSelected(String sel, {required double topInset}) {
-    if (_lastCenteredSel == sel) return;
-    _lastCenteredSel = sel;
-    final key = _tileKeys[sel];
+  void scheduleCenterSelected(String sel, {required double topInset}) {
+    if (lastCenteredSel == sel) return;
+    lastCenteredSel = sel;
+    final key = tileKeys[sel];
     if (key == null) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -64,9 +76,9 @@ extension _SettingsPageStatePart1 on _SettingsPageState {
     });
   }
 
-  Widget _buildPortrait(
+  Widget buildPortrait(
     BuildContext context,
-    List<(String, List<_CategoryEntry>)> groups,
+    List<(String, List<CategoryEntry>)> groups,
   ) {
     // 悬浮口径与主题/壁纸中心一致:竖屏且开了悬浮搜索条时表头悬浮
     final floating =
@@ -102,10 +114,10 @@ extension _SettingsPageStatePart1 on _SettingsPageState {
               16,
               92 + MediaQuery.paddingOf(context).bottom,
             ),
-            itemCount: _query.trim().isEmpty ? groups.length : 1,
+            itemCount: query.trim().isEmpty ? groups.length : 1,
             itemBuilder: (context, i) {
-              if (_query.trim().isNotEmpty) {
-                return Column(children: _buildSearchResults(context));
+              if (query.trim().isNotEmpty) {
+                return Column(children: buildSearchResults(context));
               }
               final (header, entries) = groups[i];
               // stretch 对齐原 ListView children 的 tight 全宽口径：
@@ -113,10 +125,10 @@ extension _SettingsPageStatePart1 on _SettingsPageState {
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _sectionHeader(context, header),
-                  _CardGroup(
+                  sectionHeader(context, header),
+                  CardGroup(
                     children: [
-                      for (final entry in entries) _CategoryTile(entry: entry),
+                      for (final entry in entries) CategoryTile(entry: entry),
                     ],
                   ),
                 ],
@@ -143,7 +155,7 @@ extension _SettingsPageStatePart1 on _SettingsPageState {
   /// 玻璃搜索胶囊(Expanded)同行,搜索框不再单独占一行;列表顶距按一行算
   Widget _buildPortraitFloating(
     BuildContext context,
-    List<(String, List<_CategoryEntry>)> groups,
+    List<(String, List<CategoryEntry>)> groups,
   ) {
     final statusBar = MediaQuery.paddingOf(context).top;
     return Scaffold(
@@ -159,20 +171,20 @@ extension _SettingsPageStatePart1 on _SettingsPageState {
               16,
               92 + MediaQuery.paddingOf(context).bottom,
             ),
-            itemCount: _query.trim().isEmpty ? groups.length : 1,
+            itemCount: query.trim().isEmpty ? groups.length : 1,
             itemBuilder: (context, i) {
-              if (_query.trim().isNotEmpty) {
-                return Column(children: _buildSearchResults(context));
+              if (query.trim().isNotEmpty) {
+                return Column(children: buildSearchResults(context));
               }
               final (header, entries) = groups[i];
               // stretch 同普通态：分组头保持原 tight 全宽左对齐口径
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _sectionHeader(context, header),
-                  _CardGroup(
+                  sectionHeader(context, header),
+                  CardGroup(
                     children: [
-                      for (final entry in entries) _CategoryTile(entry: entry),
+                      for (final entry in entries) CategoryTile(entry: entry),
                     ],
                   ),
                 ],
@@ -217,13 +229,13 @@ extension _SettingsPageStatePart1 on _SettingsPageState {
                 const SizedBox(width: 10),
                 Expanded(
                   child: FloatingGlassSearchField(
-                    controller: _searchCtrl,
+                    controller: searchCtrl,
                     hint: tr('搜索设置'),
-                    onChanged: (v) => _setState(() => _query = v),
-                    showClear: _query.isNotEmpty,
+                    onChanged: (v) => setPageState(() => query = v),
+                    showClear: query.isNotEmpty,
                     onClear: () {
-                      _searchCtrl.clear();
-                      _setState(() => _query = '');
+                      searchCtrl.clear();
+                      setPageState(() => query = '');
                     },
                   ),
                 ),
@@ -256,8 +268,8 @@ extension _SettingsPageStatePart1 on _SettingsPageState {
         const SizedBox(width: 8),
         Expanded(
           child: TextField(
-            controller: _searchCtrl,
-            onChanged: (v) => _setState(() => _query = v),
+            controller: searchCtrl,
+            onChanged: (v) => setPageState(() => query = v),
             style: const TextStyle(fontSize: 15),
             decoration: InputDecoration(
               hintText: tr('搜索设置'),
@@ -267,7 +279,7 @@ extension _SettingsPageStatePart1 on _SettingsPageState {
             ),
           ),
         ),
-        if (_query.isNotEmpty)
+        if (query.isNotEmpty)
           PressableScale(
             pressScale: 0.88,
             child: IconButton(
@@ -275,8 +287,8 @@ extension _SettingsPageStatePart1 on _SettingsPageState {
               padding: EdgeInsets.zero,
               constraints: const BoxConstraints.tightFor(width: 32, height: 40),
               onPressed: () {
-                _searchCtrl.clear();
-                _setState(() => _query = '');
+                searchCtrl.clear();
+                setPageState(() => query = '');
               },
             ),
           ),
@@ -284,12 +296,12 @@ extension _SettingsPageStatePart1 on _SettingsPageState {
     );
   }
 
-  List<Widget> _buildSearchResults(
+  List<Widget> buildSearchResults(
     BuildContext context, {
     bool compact = false,
-    void Function(_SearchItem)? onTapOverride,
+    void Function(SearchItem)? onTapOverride,
   }) {
-    final results = _searchSettings(_query.trim(), context);
+    final results = _searchSettings(query.trim(), context);
     if (results.isEmpty) {
       final scheme = Theme.of(context).colorScheme;
       return [
@@ -309,11 +321,11 @@ extension _SettingsPageStatePart1 on _SettingsPageState {
       ];
     }
     return [
-      _sectionHeader(context, tr('搜索结果'), compact: compact),
-      _CardGroup(
+      sectionHeader(context, tr('搜索结果'), compact: compact),
+      CardGroup(
         children: [
           for (final r in results)
-            _SearchResultTile(
+            SearchResultTile(
               item: r,
               compact: compact,
               onTapOverride: onTapOverride == null
@@ -325,14 +337,14 @@ extension _SettingsPageStatePart1 on _SettingsPageState {
     ];
   }
 
-  List<_SearchItem> _searchSettings(String q, BuildContext context) {
+  List<SearchItem> _searchSettings(String q, BuildContext context) {
     final qn = q.trim().toLowerCase();
     if (qn.isEmpty) return const [];
     final tokens = qn.split(RegExp(r'\s+')).where((t) => t.isNotEmpty).toList();
     if (tokens.isEmpty) return const [];
 
-    final scored = <(int, _SearchItem)>[];
-    for (final item in _settingsSearchItems) {
+    final scored = <(int, SearchItem)>[];
+    for (final item in settingsSearchItems) {
       if (!_searchItemVisible(item)) continue;
       final hay =
           '${tr(item.label)} ${tr(item.section)} ${tr(item.categoryName)} ${item.keywords}'
@@ -363,7 +375,7 @@ extension _SettingsPageStatePart1 on _SettingsPageState {
     return scored.map((e) => e.$2).take(30).toList();
   }
 
-  bool _searchItemVisible(_SearchItem item) {
+  bool _searchItemVisible(SearchItem item) {
     if (!PlatformCaps.supportsFloatingLyrics && item.section == '桌面歌词') {
       return false;
     }

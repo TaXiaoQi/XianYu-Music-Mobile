@@ -1,13 +1,19 @@
-part of 'plugin_catalog.dart';
+import 'dart:convert';
+import 'package:crypto/crypto.dart';
+import '../core/json_safe.dart';
+import '../core/application_logger.dart';
+import '../i18n/i18n.dart';
+import '../rust/api.dart' as rust;
+import 'plugin_models.dart';
 
 // ==================== 顶层工具函数（供页面复用） ====================
 
-String _stripHtml(Object? v) {
+String stripHtml(Object? v) {
   if (v is! String) return '';
   return v.replaceAll(RegExp(r'<[^>]*>'), '').trim();
 }
 
-int? _toInt(Object? v) {
+int? toInt(Object? v) {
   if (v is num) return v.toInt();
   if (v is String) return int.tryParse(v);
   return null;
@@ -69,11 +75,11 @@ List<Map<String, dynamic>> extractMfResultList(Object? result) {
   return const [];
 }
 
-String _extractArtistText(Map<String, dynamic> item) {
+String extractArtistText(Map<String, dynamic> item) {
   final artist = item['artist'];
-  if (artist is String) return _stripHtml(artist);
+  if (artist is String) return stripHtml(artist);
   final singer = item['singer'];
-  if (singer is String) return _stripHtml(singer);
+  if (singer is String) return stripHtml(singer);
   for (final key in ['artists', 'ar']) {
     final v = item[key];
     if (v is List) {
@@ -88,14 +94,14 @@ String _extractArtistText(Map<String, dynamic> item) {
 
 String _extractAlbumText(Map<String, dynamic> item) {
   final album = item['album'];
-  if (album is String) return _stripHtml(album);
+  if (album is String) return stripHtml(album);
   if (album is Map && album['name'] is String) {
-    return _stripHtml(album['name']);
+    return stripHtml(album['name']);
   }
   for (final key in ['albumName', 'al']) {
     final v = item[key];
-    if (v is String) return _stripHtml(v);
-    if (v is Map && v['name'] is String) return _stripHtml(v['name']);
+    if (v is String) return stripHtml(v);
+    if (v is Map && v['name'] is String) return stripHtml(v['name']);
   }
   return '';
 }
@@ -267,7 +273,7 @@ String? _extractCoverFromNode(Map<String, dynamic> node) {
   return null;
 }
 
-String? _extractCover(Map<String, dynamic> item) {
+String? extractCover(Map<String, dynamic> item) {
   const nestedKeys = ['song', 'data', 'music', 'musicInfo', 'detail'];
   var url = _extractCoverFromNode(item);
   for (final k in nestedKeys) {
@@ -295,9 +301,9 @@ String? _extractCover(Map<String, dynamic> item) {
   return out;
 }
 
-String? resolveSongCoverUrl(Map<String, dynamic> item) => _extractCover(item);
+String? resolveSongCoverUrl(Map<String, dynamic> item) => extractCover(item);
 
-String? _extractAvatar(Map<String, dynamic> item) {
+String? extractAvatar(Map<String, dynamic> item) {
   const candidates = [
     'avatarUrl',
     'avatar',
@@ -316,10 +322,10 @@ String? _extractAvatar(Map<String, dynamic> item) {
     final v = item[k];
     if (_looksLikeCoverUrl(v)) return jsonString(v);
   }
-  return _extractCover(item);
+  return extractCover(item);
 }
 
-String _extractDescription(Map<String, dynamic> raw) {
+String extractDescription(Map<String, dynamic> raw) {
   const candidates = [
     'artistDesc',
     'artistIntro',
@@ -335,7 +341,7 @@ String _extractDescription(Map<String, dynamic> raw) {
     final v = raw[k];
     if (v is String && v.trim().isNotEmpty) return v.trim();
     if (v is Map) {
-      final inner = _extractDescription(Map<String, dynamic>.from(v));
+      final inner = extractDescription(Map<String, dynamic>.from(v));
       if (inner.isNotEmpty) return inner;
     }
   }
@@ -405,8 +411,8 @@ PluginSearchResult mfItemToSearchResult(
             '${((durationMs ~/ 1000) % 60).toString().padLeft(2, '0')}'
       : '';
   return PluginSearchResult(
-    name: _stripHtml(item['title'] ?? item['name'] ?? item['songname'] ?? ''),
-    singer: _extractArtistText(item),
+    name: stripHtml(item['title'] ?? item['name'] ?? item['songname'] ?? ''),
+    singer: extractArtistText(item),
     albumName: _extractAlbumText(item),
     albumId: _extractAlbumId(item),
     songmid: id,
@@ -414,13 +420,13 @@ PluginSearchResult mfItemToSearchResult(
         ? jsonString(item['platform'])
         : source.name,
     interval: interval,
-    img: _extractCover(item),
+    img: extractCover(item),
     songId: item['id'],
     rawData: Map<String, dynamic>.from(item),
   );
 }
 
-int _parseIntervalMs(String interval) {
+int parseIntervalMs(String interval) {
   final m = RegExp(r'^(\d+):(\d+)$').firstMatch(interval.trim());
   if (m == null) return 0;
   return (int.parse(m.group(1)!) * 60 + int.parse(m.group(2)!)) * 1000;

@@ -92,7 +92,7 @@ class CloudHeadMetaNotifier extends Notifier<Map<String, CloudHeadMetaEntry>> {
     unawaited(
       guardFuture(
         _ensureIndexLoaded(),
-        tag: 'lib/src/cloud/cloud_head_meta.dart:92',
+        tag: 'lib/src/cloud/cloud_head_meta.dart:93',
       ),
     );
     return const {};

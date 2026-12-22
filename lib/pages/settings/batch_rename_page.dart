@@ -267,7 +267,10 @@ class _BatchRenamePageState extends ConsumerState<BatchRenamePage> {
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
                     dense: true,
-                    title: Text(tr('移除轨道号前缀'), style: TextStyle(fontSize: 13)),
+                    title: Text(
+                      tr('移除轨道号前缀'),
+                      style: const TextStyle(fontSize: 13),
+                    ),
                     value: _removeTrackPrefix,
                     onChanged: (v) => setState(() {
                       _removeTrackPrefix = v;
@@ -277,7 +280,10 @@ class _BatchRenamePageState extends ConsumerState<BatchRenamePage> {
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
                     dense: true,
-                    title: Text(tr('移除来源前缀'), style: TextStyle(fontSize: 13)),
+                    title: Text(
+                      tr('移除来源前缀'),
+                      style: const TextStyle(fontSize: 13),
+                    ),
                     value: _removeSourcePrefix,
                     onChanged: (v) => setState(() {
                       _removeSourcePrefix = v;

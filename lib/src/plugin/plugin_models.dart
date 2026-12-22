@@ -2,6 +2,41 @@ import 'dart:convert';
 import '../core/json_safe.dart';
 import '../i18n/i18n.dart';
 
+/// 插件协议歌曲条目归一化：rawData 展开，platform / title / artist /
+/// id / songmid 补齐。
+///
+/// mf / baka / 评论等宿主路径共用这一份实现，避免多份拷贝行为漂移。
+/// 边界取值统一走 `json_safe`，不做 `as dynamic` 强转。
+Map<String, dynamic> normalizePluginMusicItem(
+  String platformName,
+  Map<String, dynamic> songInfo,
+) {
+  final raw = songInfo['rawData'];
+  final musicItem = raw is Map<String, dynamic>
+      ? Map<String, dynamic>.from(raw)
+      : Map<String, dynamic>.from(songInfo);
+  if (musicItem['platform'] == null) {
+    musicItem['platform'] = platformName;
+  }
+  if (!musicItem.containsKey('title') && songInfo.containsKey('name')) {
+    musicItem['title'] = songInfo['name'];
+  }
+  if (!musicItem.containsKey('artist') && songInfo.containsKey('singer')) {
+    musicItem['artist'] = songInfo['singer'];
+  }
+  final songmid = jsonString(songInfo['songmid']).trim();
+  if (songmid.isNotEmpty) {
+    // 按“值是否为空”判断：id 键存在但值为空串/空白时同样回填，
+    // 不能写成 `!containsKey('id') && value.isEmpty`（前者成立时后者恒真）。
+    final hasId = jsonString(musicItem['id']).trim().isNotEmpty;
+    if (!hasId) musicItem['id'] = songInfo['songmid'];
+    if (!musicItem.containsKey('songmid')) {
+      musicItem['songmid'] = songInfo['songmid'];
+    }
+  }
+  return musicItem;
+}
+
 enum PluginFormat {
   lx('lx'),
   musicfree('musicfree'),

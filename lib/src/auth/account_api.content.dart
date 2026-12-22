@@ -1,11 +1,19 @@
-part of 'account_api.dart';
+import 'dart:async';
+import 'dart:convert';
+import 'package:shared_preferences/shared_preferences.dart';
+import '../core/application_logger.dart';
+import '../core/json_safe.dart';
+import '../rust/api.dart' as frb;
+import 'auth_provider.dart';
+import 'server_models.dart';
+import 'account_api.dart';
 
 extension AccountApiContent on AccountApi {
   Future<Announcement?> fetchAnnouncement() async {
     try {
-      final data = await _action('get_announcement', {
-        'ciyuanxi_id': _ciyuanxiId ?? '',
-        'device_id': await _auth.deviceId(),
+      final data = await actionRequest('get_announcement', {
+        'ciyuanxi_id': currentCiyuanxiId ?? '',
+        'device_id': await auth.deviceId(),
         'platform': 'mobile',
       }, fetchTimeoutMs: 15000);
       if (data['id'] == null ||
@@ -20,19 +28,19 @@ extension AccountApiContent on AccountApi {
   }
 
   Future<void> confirmAnnouncement(Announcement ann) async {
-    await _action('confirm_announcement', {
+    await actionRequest('confirm_announcement', {
       'announcement_id': ann.id,
       'announcement_updated_at': ann.updatedAt,
-      'ciyuanxi_id': _ciyuanxiId ?? '',
-      'device_id': await _auth.deviceId(),
+      'ciyuanxi_id': currentCiyuanxiId ?? '',
+      'device_id': await auth.deviceId(),
     }, fetchTimeoutMs: 15000);
   }
 
   Future<PrivacyPolicyRemote?> fetchPrivacyPolicy() async {
     try {
-      final data = await _action('get_privacy_policy', {
-        'ciyuanxi_id': _ciyuanxiId ?? '',
-        'device_id': await _auth.deviceId(),
+      final data = await actionRequest('get_privacy_policy', {
+        'ciyuanxi_id': currentCiyuanxiId ?? '',
+        'device_id': await auth.deviceId(),
         'platform': 'mobile',
       }, fetchTimeoutMs: 6000);
       final id = (data['id'] ?? '').toString();
@@ -51,11 +59,11 @@ extension AccountApiContent on AccountApi {
 
   Future<void> confirmPrivacyPolicy(PrivacyPolicyRemote policy) async {
     try {
-      await _action('confirm_privacy_policy', {
+      await actionRequest('confirm_privacy_policy', {
         'policy_id': policy.id,
         'policy_updated_at': policy.updatedAt,
-        'ciyuanxi_id': _ciyuanxiId ?? '',
-        'device_id': await _auth.deviceId(),
+        'ciyuanxi_id': currentCiyuanxiId ?? '',
+        'device_id': await auth.deviceId(),
       }, fetchTimeoutMs: 6000);
     } catch (e) {
       AppLog.debug('auth', '上报隐私政策确认失败: $e');
@@ -64,7 +72,7 @@ extension AccountApiContent on AccountApi {
 
   Future<AboutConfig> fetchAboutConfig() async {
     try {
-      final data = await _action('get_about_config', {
+      final data = await actionRequest('get_about_config', {
         'platform': 'mobile',
       }, fetchTimeoutMs: 8000);
       return AboutConfig.fromJson(data);
@@ -74,9 +82,9 @@ extension AccountApiContent on AccountApi {
   }
 
   Future<LatestVersion?> fetchServerUpdate() async {
-    final data = await _auth.requestActionList('get_latest_version', {
+    final data = await auth.requestActionList('get_latest_version', {
       'platform': 'mobile',
-      'device_id': await _auth.deviceId(),
+      'device_id': await auth.deviceId(),
     }, fetchTimeoutMs: 15000);
     if (data is! Map || data['version'] == null) return null;
     return LatestVersion.fromJson(Map<String, dynamic>.from(data));
@@ -97,20 +105,20 @@ extension AccountApiContent on AccountApi {
   /// 3) 两者皆不可用返回 null，调用方应锁定（无法验证 ≠ 放行）。
   /// 返回 (allowed, pending)。
   Future<(bool, bool)?> verifyBetaAccess() async {
-    final deviceId = (await _auth.deviceId()).trim();
+    final deviceId = (await auth.deviceId()).trim();
     try {
-      final data = await _auth.requestActionList('check_beta_access', {
+      final data = await auth.requestActionList('check_beta_access', {
         'device_id': deviceId,
         // 账号维度判定：携带登录 token（服务端按账号白名单 + 活跃设备数上限校验；
         // 未登录/旧客户端为空，服务端回退设备白名单，向后兼容）
-        'token': _auth.authToken ?? '',
+        'token': auth.authToken ?? '',
       }, fetchTimeoutMs: 15000);
       if (data is Map) {
         final payload = Map<String, dynamic>.from(data);
         final parsed = await _parseSignedBetaAccess(payload, deviceId);
         if (parsed != null) {
           final prefs = await SharedPreferences.getInstance();
-          await prefs.setString(_betaAccessCacheKey, jsonEncode(payload));
+          await prefs.setString(betaAccessCacheKey, jsonEncode(payload));
           return parsed;
         }
       }
@@ -151,7 +159,7 @@ extension AccountApiContent on AccountApi {
   Future<(bool, bool)?> _readCachedBetaAccess(String deviceId) async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final raw = prefs.getString(_betaAccessCacheKey);
+      final raw = prefs.getString(betaAccessCacheKey);
       if (raw == null || raw.isEmpty) return null;
       final decoded = jsonDecode(raw);
       if (decoded is! Map) return null;
@@ -165,13 +173,13 @@ extension AccountApiContent on AccountApi {
   }
 
   Future<UserAgreement> getUserAgreement() async {
-    final data = await _action('get_user_agreement', {});
+    final data = await actionRequest('get_user_agreement', {});
     return UserAgreement.fromJson(data);
   }
 
   Future<List<HotSearchItem>> fetchHotSearch({int limit = 10}) async {
     try {
-      final data = await _action('get_hot_search', {
+      final data = await actionRequest('get_hot_search', {
         'limit': limit,
       }, fetchTimeoutMs: 8000);
       final list = jsonList(data['list']);
@@ -186,5 +194,5 @@ extension AccountApiContent on AccountApi {
 
   /// 拉取服务端下发的兜底行为配置（签名配置 JSON，无可执行代码）
   Future<Map<String, dynamic>> fetchFallbackModules() =>
-      _action('get_fallback_modules', {}, fetchTimeoutMs: 15000);
+      actionRequest('get_fallback_modules', {}, fetchTimeoutMs: 15000);
 }

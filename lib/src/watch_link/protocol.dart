@@ -4,7 +4,7 @@ import '../core/json_safe.dart';
 import 'dart:convert';
 import 'dart:typed_data';
 
-const int kLinkProtocolVersion = 2;
+const int kLinkProtocolVersion = 4;
 
 const String kWatchLinkServiceUuid = 'f7a24b6c-9d3e-4f8a-b1c2-2e5d8a7f6b3a';
 
@@ -68,6 +68,12 @@ class LinkMsgType {
       t == chunk ||
       t == cloudBind;
 }
+
+/// v3 握手帧类型：明文传输（只含 nonce/HMAC 证明），其余帧鉴权后一律加密。
+bool kIsLinkHandshakeType(int t) =>
+    t == LinkMsgType.hello ||
+    t == LinkMsgType.authChallenge ||
+    t == LinkMsgType.authProof;
 
 enum LinkPlayMode { order, shuffle, one }
 
@@ -139,14 +145,29 @@ class LinkMessage {
   }) =>
       LinkMessage(LinkMsgType.hello, {'ver': ver, 'role': role, 'name': name});
 
-  static LinkMessage authChallenge({required String nonce, String? grant}) =>
-      LinkMessage(LinkMsgType.authChallenge, {'nonce': nonce, 'grant': ?grant});
+  static LinkMessage authChallenge({
+    required String nonce,
+    String? grant,
+    String? eph,
+    String? proof,
+  }) => LinkMessage(LinkMsgType.authChallenge, {
+    'nonce': nonce,
+    'grant': ?grant,
+    'eph': ?eph,
+    'proof': ?proof,
+  });
 
-  static LinkMessage authProof({required String proof, bool request = false}) =>
-      LinkMessage(LinkMsgType.authProof, {
-        'proof': proof,
-        if (request) 'request': true,
-      });
+  static LinkMessage authProof({
+    required String proof,
+    bool request = false,
+    String? nonce,
+    String? eph,
+  }) => LinkMessage(LinkMsgType.authProof, {
+    'proof': proof,
+    if (request) 'request': true,
+    'nonce': ?nonce,
+    'eph': ?eph,
+  });
 
   static LinkMessage state({
     required bool isPlaying,

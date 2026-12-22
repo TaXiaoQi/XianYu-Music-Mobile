@@ -1,7 +1,47 @@
-part of 'player_page.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../src/core/settings.dart';
+import '../../src/core/system_ui.dart';
+import '../../src/player/mv_provider.dart';
+import '../../src/player/player_provider.dart';
+import '../../src/responsive/landscape.dart';
+import '../../src/navigation/shell.dart' show isLandscapeProvider;
+import '../../src/widgets/predictive_cover_return.dart';
+import '../../src/widgets/press_scale.dart';
+import '../../src/widgets/sheet_dialog.dart';
+import '../../src/i18n/i18n.dart';
+import 'dart:math' as math;
+import 'package:shared_preferences/shared_preferences.dart';
+import '../../src/navigation/routes.dart'
+    show playerNavigatorKey, coverPageRoute;
+import '../../src/theme/theme_icon.dart';
+import '../../src/widgets/app_toast.dart';
+import '../../src/widgets/cover_hero.dart';
+import '../../src/widgets/auto_hide_chrome.dart';
+import 'dart:async';
+import '../../src/core/application_logger.dart';
+import 'player_page.dart';
+import '../../src/widgets/blur_budget.dart';
+import '../../src/widgets/flying_cover.dart';
+import '../../src/favorites/favorites_provider.dart';
+import '../../src/home/recommend_events.dart';
+import '../../src/player/spatial_audio.dart';
+import '../../src/auth/auth_provider.dart';
+import '../../src/effects/sound_effect_provider.dart';
+import '../../src/download/download_provider.dart';
+import '../effects/effects_page.dart';
+import 'comment_sheet.dart';
+import '../../src/player/sleep_timer.dart';
+import '../../src/player/sleep_timer_sheet.dart';
+import '../../src/widgets/add_to_playlist_sheet.dart';
 
-class _PlayerShell extends StatelessWidget {
-  const _PlayerShell({
+part 'player_page.traditional.ext1.dart';
+part 'player_page.traditional.ext2.dart';
+part 'player_page.traditional.ext3.dart';
+
+class PlayerShell extends StatelessWidget {
+  const PlayerShell({
+    super.key,
     this.current,
     this.isLandscape = false,
     this.top = _noSlots,
@@ -61,8 +101,9 @@ class _PlayerShell extends StatelessWidget {
   }
 }
 
-class _TraditionalPlayerLayout extends ConsumerStatefulWidget {
-  const _TraditionalPlayerLayout({
+class TraditionalPlayerLayout extends ConsumerStatefulWidget {
+  const TraditionalPlayerLayout({
+    super.key,
     required this.notifier,
     required this.current,
     this.chromeVisible = true,
@@ -100,16 +141,16 @@ class _TraditionalPlayerLayout extends ConsumerStatefulWidget {
   final VoidCallback? onContentAreaTap;
 
   @override
-  ConsumerState<_TraditionalPlayerLayout> createState() =>
-      _TraditionalPlayerLayoutState();
+  ConsumerState<TraditionalPlayerLayout> createState() =>
+      TraditionalPlayerLayoutState();
 }
 
-class _TraditionalPlayerLayoutState
-    extends ConsumerState<_TraditionalPlayerLayout>
+class TraditionalPlayerLayoutState
+    extends ConsumerState<TraditionalPlayerLayout>
     with SingleTickerProviderStateMixin {
-  void _setState(VoidCallback fn) => setState(fn);
+  void setPageState(VoidCallback fn) => setState(fn);
 
-  bool _showLyrics = false;
+  bool showLyrics = false;
 
   bool _wasLandscape = false;
 
@@ -117,9 +158,9 @@ class _TraditionalPlayerLayoutState
 
   bool? _reportedHideMv;
 
-  bool _lyricsViewHasRomaji = false;
+  bool lyricsViewHasRomaji = false;
 
-  final GlobalKey _lyricsKey = GlobalKey();
+  final GlobalKey lyricsKey = GlobalKey();
 
   String _coverLyricAlign = 'left';
 
@@ -158,8 +199,8 @@ class _TraditionalPlayerLayoutState
     final mvReady = ref.watch(mvProvider.select((s) => s.ready));
     if (!isLandscape && _wasLandscape) {
       _wasLandscape = false;
-      if (_showLyrics) {
-        _showLyrics = false;
+      if (showLyrics) {
+        showLyrics = false;
         ref.read(predictiveCoverReturnProvider).lyricsActive.value = false;
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) _pageController.jumpToPage(0);
@@ -168,7 +209,7 @@ class _TraditionalPlayerLayoutState
     } else {
       _wasLandscape = isLandscape;
     }
-    if (!mvReady && _wasMvReady && !isLandscape && _showLyrics) {
+    if (!mvReady && _wasMvReady && !isLandscape && showLyrics) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted &&
             _pageController.hasClients &&
@@ -177,12 +218,12 @@ class _TraditionalPlayerLayoutState
         }
       });
     }
-    if (mvReady && !_wasMvReady && _showLyrics) {
-      _showLyrics = false;
+    if (mvReady && !_wasMvReady && showLyrics) {
+      showLyrics = false;
       ref.read(predictiveCoverReturnProvider).lyricsActive.value = false;
     }
     _wasMvReady = mvReady;
-    final hideMv = mvReady && _showLyrics && !isLandscape;
+    final hideMv = mvReady && showLyrics && !isLandscape;
     if (_reportedHideMv != hideMv) {
       _reportedHideMv = hideMv;
       final onHideMvChanged = widget.onHideMvChanged;
@@ -198,7 +239,7 @@ class _TraditionalPlayerLayoutState
     );
   }
 
-  static void _showLyricAdjustMenu(
+  static void showLyricAdjustMenu(
     BuildContext context,
     WidgetRef ref, {
     required bool hasRomaji,
@@ -206,11 +247,11 @@ class _TraditionalPlayerLayoutState
   }) {
     showSheetDialog<void>(
       context,
-      (_) => _LyricsAdjustDialog(hasRomaji: hasRomaji, showAlign: showAlign),
+      (_) => LyricsAdjustDialog(hasRomaji: hasRomaji, showAlign: showAlign),
     );
   }
 
-  static Widget _buildAlignSegmented(
+  static Widget buildAlignSegmented(
     BuildContext ctx,
     String align,
     SettingsNotifier notifier,
@@ -267,7 +308,7 @@ class _TraditionalPlayerLayoutState
     );
   }
 
-  static Widget _buildLyricMenuAction(
+  static Widget buildLyricMenuAction(
     BuildContext ctx, {
     required IconData icon,
     required String label,
@@ -305,7 +346,7 @@ class _TraditionalPlayerLayoutState
     );
   }
 
-  static Widget _buildLyricMenuSwitch(
+  static Widget buildLyricMenuSwitch(
     BuildContext ctx, {
     required IconData icon,
     required String label,

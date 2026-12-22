@@ -1,8 +1,8 @@
-part of 'player_page.dart';
+part of 'player_page.lyrics.view.dart';
 
-extension _LyricsViewStatePart2 on _LyricsViewState {
+extension _LyricsViewStatePart2 on LyricsViewState {
   void _updateDraggingIndex() {
-    if (!_scrollCtrl.hasClients || _lines.isEmpty) return;
+    if (!_scrollCtrl.hasClients || lyricLines.isEmpty) return;
 
     final offset = _scrollCtrl.offset;
     final viewport = _scrollCtrl.position.viewportDimension;
@@ -19,14 +19,14 @@ extension _LyricsViewStatePart2 on _LyricsViewState {
     });
 
     if (best != null) {
-      final idx = best!.clamp(0, _lines.length - 1);
+      final idx = best!.clamp(0, lyricLines.length - 1);
       if (_draggingIndex != idx) {
-        _setState(() => _draggingIndex = idx);
+        setPageState(() => _draggingIndex = idx);
       }
       _draggingIndexTimer?.cancel();
       _draggingIndexTimer = Timer(const Duration(seconds: 2), () {
         if (mounted && _draggingIndex != null) {
-          _setState(() => _draggingIndex = null);
+          setPageState(() => _draggingIndex = null);
         }
       });
     }
@@ -34,16 +34,16 @@ extension _LyricsViewStatePart2 on _LyricsViewState {
 
   void _seekToDraggingLine() {
     final idx = _draggingIndex;
-    if (idx == null || idx < 0 || idx >= _lines.length) return;
+    if (idx == null || idx < 0 || idx >= lyricLines.length) return;
 
-    _seekAudioWithMv(
+    seekAudioWithMv(
       ref,
       ref.read(playerProvider.notifier),
-      _lines[idx].timeMs / 1000.0,
+      lyricLines[idx].timeMs / 1000.0,
     );
 
     _draggingIndexTimer?.cancel();
-    _setState(() {
+    setPageState(() {
       _draggingIndex = null;
       _userInteracted = false;
     });
@@ -52,8 +52,8 @@ extension _LyricsViewStatePart2 on _LyricsViewState {
 
   String _draggingTimeLabel() {
     final idx = _draggingIndex;
-    if (idx == null || idx < 0 || idx >= _lines.length) return '00:00';
-    final s = _lines[idx].timeMs / 1000.0;
+    if (idx == null || idx < 0 || idx >= lyricLines.length) return '00:00';
+    final s = lyricLines[idx].timeMs / 1000.0;
     final m = s ~/ 60;
     final sec = (s % 60).floor();
     return '${m.toString().padLeft(2, '0')}:${sec.toString().padLeft(2, '0')}';
@@ -62,16 +62,16 @@ extension _LyricsViewStatePart2 on _LyricsViewState {
   Future<void> _fetchLyrics() async {
     final item = widget.current;
     if (item == null) return;
-    if (_loadedPath == item.path && _lines.isNotEmpty) return;
+    if (_loadedPath == item.path && lyricLines.isNotEmpty) return;
 
     final token = ++_fetchGen;
-    final cached = _lyricsCache[item.path];
+    final cached = lyricsCache[item.path];
     if (cached != null && cached.isNotEmpty) {
       if (mounted && token == _fetchGen) {
-        _setState(() {
+        setPageState(() {
           _loading = false;
           _loadedPath = item.path;
-          _lines = cached;
+          lyricLines = cached;
         });
         _reportRomaji();
         _lastActiveIndex = -1;
@@ -83,7 +83,7 @@ extension _LyricsViewStatePart2 on _LyricsViewState {
     }
 
     if (mounted && token == _fetchGen) {
-      _setState(() {
+      setPageState(() {
         _loading = true;
         _loadedPath = item.path;
       });
@@ -98,11 +98,11 @@ extension _LyricsViewStatePart2 on _LyricsViewState {
         final repoLines = await ref
             .read(lyricsRepositoryProvider)
             .fetchLyrics(item);
-        final viewLines = _lyricLinesToViewItems(repoLines);
+        final viewLines = lyricLinesToViewItems(repoLines);
         if (viewLines.isNotEmpty && mounted && token == _fetchGen) {
-          _cacheLyrics(item.path, viewLines);
-          _setState(() {
-            _lines = viewLines;
+          cacheLyrics(item.path, viewLines);
+          setPageState(() {
+            lyricLines = viewLines;
             _loading = false;
           });
           _reportRomaji();
@@ -128,9 +128,9 @@ extension _LyricsViewStatePart2 on _LyricsViewState {
         final lines = await compute(normalizeLyricLineBoundaries, parsed);
 
         if (lines.isNotEmpty && mounted && token == _fetchGen) {
-          _cacheLyrics(item.path, lines);
-          _setState(() {
-            _lines = lines;
+          cacheLyrics(item.path, lines);
+          setPageState(() {
+            lyricLines = lines;
             _loading = false;
           });
           _reportRomaji();
@@ -143,16 +143,16 @@ extension _LyricsViewStatePart2 on _LyricsViewState {
       }
 
       if (mounted && token == _fetchGen) {
-        _setState(() {
-          _lines = [];
+        setPageState(() {
+          lyricLines = [];
           _loading = false;
         });
         _reportRomaji();
       }
     } catch (_) {
       if (mounted && token == _fetchGen) {
-        _setState(() {
-          _lines = [];
+        setPageState(() {
+          lyricLines = [];
           _loading = false;
         });
         _reportRomaji();
@@ -161,7 +161,7 @@ extension _LyricsViewStatePart2 on _LyricsViewState {
   }
 
   void _reportRomaji() {
-    final has = _lines.any((l) => l.romaji != null && l.romaji!.isNotEmpty);
+    final has = lyricLines.any((l) => l.romaji != null && l.romaji!.isNotEmpty);
     if (has != _hasRomaji) {
       _hasRomaji = has;
       widget.onRomajiAvailable(has);
@@ -171,8 +171,8 @@ extension _LyricsViewStatePart2 on _LyricsViewState {
   int _activeIndexFor(double pos) {
     final curMs = ((pos - _offsetMs / 1000.0) * 1000).toInt();
     int activeIndex = -1;
-    for (int i = 0; i < _lines.length; i++) {
-      if (_lines[i].timeMs <= curMs) {
+    for (int i = 0; i < lyricLines.length; i++) {
+      if (lyricLines[i].timeMs <= curMs) {
         activeIndex = i;
       } else {
         break;
@@ -183,15 +183,15 @@ extension _LyricsViewStatePart2 on _LyricsViewState {
 
   void _tryPendingCenterJump() {
     if (_userInteracted) return;
-    if (_lines.isEmpty || !_scrollCtrl.hasClients) return;
+    if (lyricLines.isEmpty || !_scrollCtrl.hasClients) return;
     final idx = _activeIndexFor(_displayPos);
     final viewport = _scrollCtrl.position.viewportDimension;
     if (viewport <= 0) return;
     final layout = _lineLayouts[idx];
     if (layout == null) {
-      if (idx >= 0 && _lines.length > 1) {
+      if (idx >= 0 && lyricLines.length > 1) {
         final maxScroll = _scrollCtrl.position.maxScrollExtent;
-        final target = (maxScroll * idx / (_lines.length - 1)).clamp(
+        final target = (maxScroll * idx / (lyricLines.length - 1)).clamp(
           0.0,
           maxScroll,
         );
@@ -222,7 +222,7 @@ extension _LyricsViewStatePart2 on _LyricsViewState {
   }
 
   void _autoScrollToActiveLine({bool force = false}) {
-    if (_lines.isEmpty || !_scrollCtrl.hasClients) return;
+    if (lyricLines.isEmpty || !_scrollCtrl.hasClients) return;
     if (_userInteracted && !force) return;
 
     if (_pendingCenterJump && !force) {
@@ -233,8 +233,8 @@ extension _LyricsViewStatePart2 on _LyricsViewState {
     final curMs = ((_displayPos - _offsetMs / 1000.0) * 1000).toInt();
 
     int activeIndex = 0;
-    for (int i = 0; i < _lines.length; i++) {
-      if (_lines[i].timeMs <= curMs) {
+    for (int i = 0; i < lyricLines.length; i++) {
+      if (lyricLines[i].timeMs <= curMs) {
         activeIndex = i;
       } else {
         break;
@@ -255,7 +255,7 @@ extension _LyricsViewStatePart2 on _LyricsViewState {
     } else {
       targetOffset =
           maxScroll *
-          (activeIndex / (_lines.length > 1 ? (_lines.length - 1) : 1));
+          (activeIndex / (lyricLines.length > 1 ? (lyricLines.length - 1) : 1));
     }
     targetOffset = targetOffset.clamp(0.0, maxScroll);
 

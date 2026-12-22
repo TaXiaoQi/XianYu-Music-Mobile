@@ -1,4 +1,4 @@
-part of 'wallpaper_center_page.dart';
+part of 'wallpaper_center_page.editor.dart';
 
 extension _CustomWallpaperEditorStatePart2 on _CustomWallpaperEditorState {
   Widget _buildPreviewCard(BuildContext context, bool hasImage, bool isDark) {

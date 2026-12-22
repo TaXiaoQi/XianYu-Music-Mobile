@@ -1,4 +1,10 @@
-part of 'account_api.dart';
+import 'dart:async';
+import '../core/json_safe.dart';
+import '../core/settings.dart';
+import 'auth_provider.dart';
+import 'server_models.dart';
+import '../i18n/i18n.dart';
+import 'account_api.dart';
 
 extension AccountApiSync on AccountApi {
   Future<void> uploadSettings(
@@ -6,12 +12,12 @@ extension AccountApiSync on AccountApi {
     Map<String, int>? sectionTs,
     String platform = 'mobile',
   }) async {
-    final ciyuanxiId = _ciyuanxiId;
+    final ciyuanxiId = currentCiyuanxiId;
     if (ciyuanxiId == null || ciyuanxiId.isEmpty) {
       throw AuthException(tr('请先登录后再同步设置'));
     }
     // 分节时间戳账本随载荷上云（服务端按不透明 JSON 存取），供其他端按分节 LWW
-    await _action('settings_sync_upload', {
+    await actionRequest('settings_sync_upload', {
       'user_id': ciyuanxiId,
       'platform': platform,
       'settings': {
@@ -27,11 +33,11 @@ extension AccountApiSync on AccountApi {
     Map<String, dynamic> payload, {
     required Map<String, int> sectionTs,
   }) async {
-    final ciyuanxiId = _ciyuanxiId;
+    final ciyuanxiId = currentCiyuanxiId;
     if (ciyuanxiId == null || ciyuanxiId.isEmpty) {
       throw AuthException(tr('请先登录后再同步设置'));
     }
-    await _action('settings_sync_upload', {
+    await actionRequest('settings_sync_upload', {
       'user_id': ciyuanxiId,
       'platform': 'common',
       'settings': {...payload, '__sectionTs__': sectionTs},
@@ -60,11 +66,11 @@ extension AccountApiSync on AccountApi {
     )
   >
   _downloadSettingsSnapshot(String platform) async {
-    final ciyuanxiId = _ciyuanxiId;
+    final ciyuanxiId = currentCiyuanxiId;
     if (ciyuanxiId == null || ciyuanxiId.isEmpty) {
       throw AuthException(tr('请先登录后再同步设置'));
     }
-    final data = await _action('settings_sync_download', {
+    final data = await actionRequest('settings_sync_download', {
       'user_id': ciyuanxiId,
       'platform': platform,
     }, fetchTimeoutMs: 15000);
@@ -90,10 +96,10 @@ extension AccountApiSync on AccountApi {
   }
 
   Future<ServerLoadStatus?> getServerLoad() async {
-    final ciyuanxiId = _ciyuanxiId;
+    final ciyuanxiId = currentCiyuanxiId;
     if (ciyuanxiId == null || ciyuanxiId.isEmpty) return null;
     try {
-      final data = await _action('get_server_load', {
+      final data = await actionRequest('get_server_load', {
         'user_id': ciyuanxiId,
       }, fetchTimeoutMs: 8000);
       return ServerLoadStatus.fromJson(data);
@@ -108,11 +114,11 @@ extension AccountApiSync on AccountApi {
     // merge=false 为手动覆盖上传：服务端用本次上传全量替换（默认合并，自动同步不受影响）
     bool merge = true,
   }) async {
-    final ciyuanxiId = _ciyuanxiId;
+    final ciyuanxiId = currentCiyuanxiId;
     if (ciyuanxiId == null || ciyuanxiId.isEmpty) {
       throw AuthException(tr('请先登录后再同步收藏'));
     }
-    final data = await _action('favorites_sync_upload', {
+    final data = await actionRequest('favorites_sync_upload', {
       'user_id': ciyuanxiId,
       'favorites': favorites,
       if (deletePaths.isNotEmpty) 'delete_paths': deletePaths,
@@ -125,11 +131,11 @@ extension AccountApiSync on AccountApi {
   /// 的 path 列表，拉取端据此裁剪本地副本（向后兼容：旧服务端缺省为空）。
   Future<({List<Map<String, dynamic>> favorites, List<String> deletedPaths})>
   downloadFavorites() async {
-    final ciyuanxiId = _ciyuanxiId;
+    final ciyuanxiId = currentCiyuanxiId;
     if (ciyuanxiId == null || ciyuanxiId.isEmpty) {
       throw AuthException(tr('请先登录后再同步收藏'));
     }
-    final data = await _action('favorites_sync_download', {
+    final data = await actionRequest('favorites_sync_download', {
       'user_id': ciyuanxiId,
     }, fetchTimeoutMs: 15000);
     return (
@@ -142,11 +148,11 @@ extension AccountApiSync on AccountApi {
 
   /// 上传本地密封的网盘凭据串（`xy1:<iv>:<密文>`，服务端只见密文）。
   Future<void> uploadCloudCreds(String sealed) async {
-    final ciyuanxiId = _ciyuanxiId;
+    final ciyuanxiId = currentCiyuanxiId;
     if (ciyuanxiId == null || ciyuanxiId.isEmpty) {
       throw AuthException(tr('请先登录后再同步网盘账号'));
     }
-    await _action('cloud_creds_upload', {
+    await actionRequest('cloud_creds_upload', {
       'user_id': ciyuanxiId,
       'sealed': sealed,
     }, fetchTimeoutMs: 20000);
@@ -154,11 +160,11 @@ extension AccountApiSync on AccountApi {
 
   /// 拉取云端网盘凭据串；云端无数据返回 null。
   Future<String?> downloadCloudCreds() async {
-    final ciyuanxiId = _ciyuanxiId;
+    final ciyuanxiId = currentCiyuanxiId;
     if (ciyuanxiId == null || ciyuanxiId.isEmpty) {
       throw AuthException(tr('请先登录后再同步网盘账号'));
     }
-    final data = await _action('cloud_creds_download', {
+    final data = await actionRequest('cloud_creds_download', {
       'user_id': ciyuanxiId,
     }, fetchTimeoutMs: 15000);
     final sealed = data['sealed'];
@@ -167,11 +173,11 @@ extension AccountApiSync on AccountApi {
   }
 
   Future<int> uploadHistory(List<Map<String, dynamic>> history) async {
-    final ciyuanxiId = _ciyuanxiId;
+    final ciyuanxiId = currentCiyuanxiId;
     if (ciyuanxiId == null || ciyuanxiId.isEmpty) {
       throw AuthException(tr('请先登录后再同步播放历史'));
     }
-    final data = await _action('history_sync_upload', {
+    final data = await actionRequest('history_sync_upload', {
       'user_id': ciyuanxiId,
       'history': history,
     }, fetchTimeoutMs: 30000);
@@ -179,22 +185,22 @@ extension AccountApiSync on AccountApi {
   }
 
   Future<List<Map<String, dynamic>>> downloadHistory() async {
-    final ciyuanxiId = _ciyuanxiId;
+    final ciyuanxiId = currentCiyuanxiId;
     if (ciyuanxiId == null || ciyuanxiId.isEmpty) {
       throw AuthException(tr('请先登录后再同步播放历史'));
     }
-    final data = await _action('history_sync_download', {
+    final data = await actionRequest('history_sync_download', {
       'user_id': ciyuanxiId,
     }, fetchTimeoutMs: 15000);
     return jsonMapList(data['history']);
   }
 
   Future<void> deleteCloudPlaylist(String playlistId) async {
-    final ciyuanxiId = _ciyuanxiId;
+    final ciyuanxiId = currentCiyuanxiId;
     if (ciyuanxiId == null || ciyuanxiId.isEmpty) {
       throw AuthException(tr('请先登录后再同步歌单'));
     }
-    await _action('file_sync_delete_playlist', {
+    await actionRequest('file_sync_delete_playlist', {
       'user_id': ciyuanxiId,
       'cloud_ids': [playlistId],
     }, fetchTimeoutMs: 15000);
@@ -205,11 +211,11 @@ extension AccountApiSync on AccountApi {
     List<Map<String, dynamic>> playlists, {
     /* merge=false 为手动覆盖上传：服务端用本次上传全量替换快照 */ bool merge = true,
   }) async {
-    final ciyuanxiId = _ciyuanxiId;
+    final ciyuanxiId = currentCiyuanxiId;
     if (ciyuanxiId == null || ciyuanxiId.isEmpty) {
       throw AuthException(tr('请先登录后再同步歌单'));
     }
-    await _action('file_sync_upload_start', {
+    await actionRequest('file_sync_upload_start', {
       'user_id': ciyuanxiId,
     }, fetchTimeoutMs: 50000);
     const maxSongsPerChunk = 1500;
@@ -229,14 +235,14 @@ extension AccountApiSync on AccountApi {
     }
     if (current.isNotEmpty) chunks.add(current);
     for (var i = 0; i < chunks.length; i++) {
-      await _action('file_sync_upload_chunk', {
+      await actionRequest('file_sync_upload_chunk', {
         'user_id': ciyuanxiId,
         'chunk_index': i,
         'total_chunks': chunks.length,
         'chunk_data': chunks[i],
       }, fetchTimeoutMs: 65000);
     }
-    final finish = await _action('file_sync_upload_finish', {
+    final finish = await actionRequest('file_sync_upload_finish', {
       'user_id': ciyuanxiId,
       'merge': merge,
     }, fetchTimeoutMs: 50000);
@@ -249,11 +255,11 @@ extension AccountApiSync on AccountApi {
   }
 
   Future<Map<String, dynamic>?> fileSyncDownload() async {
-    final ciyuanxiId = _ciyuanxiId;
+    final ciyuanxiId = currentCiyuanxiId;
     if (ciyuanxiId == null || ciyuanxiId.isEmpty) {
       throw AuthException(tr('请先登录后再同步歌单'));
     }
-    final data = await _action('file_sync_download', {
+    final data = await actionRequest('file_sync_download', {
       'user_id': ciyuanxiId,
     }, fetchTimeoutMs: 30000);
     return data.isEmpty ? null : data;
@@ -263,11 +269,11 @@ extension AccountApiSync on AccountApi {
   Future<Map<String, dynamic>> fileSyncV2DownloadOps(
     List<Map<String, dynamic>> localPlaylists,
   ) async {
-    final ciyuanxiId = _ciyuanxiId;
+    final ciyuanxiId = currentCiyuanxiId;
     if (ciyuanxiId == null || ciyuanxiId.isEmpty) {
       throw AuthException(tr('请先登录后再同步歌单'));
     }
-    return _action('file_sync_v2_download_ops', {
+    return actionRequest('file_sync_v2_download_ops', {
       'user_id': ciyuanxiId,
       'local_playlists': localPlaylists,
     }, fetchTimeoutMs: 30000);
@@ -278,11 +284,11 @@ extension AccountApiSync on AccountApi {
     bool isFirst = false,
     List<Map<String, dynamic>>? subscriptions,
   }) async {
-    final ciyuanxiId = _ciyuanxiId;
+    final ciyuanxiId = currentCiyuanxiId;
     if (ciyuanxiId == null || ciyuanxiId.isEmpty) {
       throw AuthException(tr('请先登录后再同步插件'));
     }
-    await _action('plugin_sync_upload_one', {
+    await actionRequest('plugin_sync_upload_one', {
       'user_id': ciyuanxiId,
       'plugin': plugin,
       'is_first': isFirst,
@@ -296,11 +302,11 @@ extension AccountApiSync on AccountApi {
     List<Map<String, dynamic>> plugins, {
     required List<Map<String, dynamic>> subscriptions,
   }) async {
-    final ciyuanxiId = _ciyuanxiId;
+    final ciyuanxiId = currentCiyuanxiId;
     if (ciyuanxiId == null || ciyuanxiId.isEmpty) {
       throw AuthException(tr('请先登录后再同步插件'));
     }
-    await _action('plugin_sync_upload_batch', {
+    await actionRequest('plugin_sync_upload_batch', {
       'user_id': ciyuanxiId,
       'plugins': plugins,
       'subscriptions': subscriptions,
@@ -308,11 +314,11 @@ extension AccountApiSync on AccountApi {
   }
 
   Future<Map<String, dynamic>> downloadPluginSnapshot() async {
-    final ciyuanxiId = _ciyuanxiId;
+    final ciyuanxiId = currentCiyuanxiId;
     if (ciyuanxiId == null || ciyuanxiId.isEmpty) {
       throw AuthException(tr('请先登录后再同步插件'));
     }
-    return _action('plugin_sync_download', {
+    return actionRequest('plugin_sync_download', {
       'user_id': ciyuanxiId,
     }, fetchTimeoutMs: 15000);
   }
@@ -325,7 +331,7 @@ extension AccountApiSync on AccountApi {
     String script, {
     int? fetchTimeoutMs,
   }) async {
-    return _action('plugin_format_detect', {
+    return actionRequest('plugin_format_detect', {
       'script': script,
     }, fetchTimeoutMs: fetchTimeoutMs ?? 15000);
   }
@@ -335,7 +341,7 @@ extension AccountApiSync on AccountApi {
     String url, {
     int? fetchTimeoutMs,
   }) async {
-    return _action('plugin_subscription_resolve', {
+    return actionRequest('plugin_subscription_resolve', {
       'url': url,
     }, fetchTimeoutMs: fetchTimeoutMs ?? 20000);
   }
@@ -346,7 +352,7 @@ extension AccountApiSync on AccountApi {
     List<Map<String, dynamic>> plugins, {
     int? fetchTimeoutMs,
   }) async {
-    return _action('plugin_update_check', {
+    return actionRequest('plugin_update_check', {
       'plugins': plugins,
     }, fetchTimeoutMs: fetchTimeoutMs ?? 60000);
   }
@@ -354,7 +360,7 @@ extension AccountApiSync on AccountApi {
   /// 格式判定规则下发：data {rulesVersion, lxPatterns, bakaV2Marker,
   /// songLevelErrorPatterns}。
   Future<Map<String, dynamic>> pluginFormatRules({int? fetchTimeoutMs}) async {
-    return _action(
+    return actionRequest(
       'plugin_format_rules',
       {},
       fetchTimeoutMs: fetchTimeoutMs ?? 15000,
@@ -363,11 +369,11 @@ extension AccountApiSync on AccountApi {
 
   Future<void> deleteCloudPlugins(List<String> pluginIds) async {
     if (pluginIds.isEmpty) return;
-    final ciyuanxiId = _ciyuanxiId;
+    final ciyuanxiId = currentCiyuanxiId;
     if (ciyuanxiId == null || ciyuanxiId.isEmpty) {
       throw AuthException(tr('请先登录后再同步插件'));
     }
-    await _action('plugin_sync_delete', {
+    await actionRequest('plugin_sync_delete', {
       'user_id': ciyuanxiId,
       'plugin_ids': pluginIds,
     }, fetchTimeoutMs: 15000);
@@ -377,11 +383,11 @@ extension AccountApiSync on AccountApi {
   /// 本地移除时须调用否则会被其他端重新合并回来。
   Future<void> deleteCloudSubscriptions(List<String> urls) async {
     if (urls.isEmpty) return;
-    final ciyuanxiId = _ciyuanxiId;
+    final ciyuanxiId = currentCiyuanxiId;
     if (ciyuanxiId == null || ciyuanxiId.isEmpty) {
       throw AuthException(tr('请先登录后再同步插件'));
     }
-    await _action('plugin_sync_delete', {
+    await actionRequest('plugin_sync_delete', {
       'user_id': ciyuanxiId,
       'subscription_urls': urls,
     }, fetchTimeoutMs: 15000);

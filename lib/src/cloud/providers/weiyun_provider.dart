@@ -11,7 +11,7 @@ import '../cloud_provider.dart';
 import '../cloud_remote.dart';
 import '../cloud_types.dart';
 import 'http_login_support.dart';
-import 'dart:developer' as developer;
+import '../../core/application_logger.dart';
 
 class WeiyunProvider extends CloudProvider {
   WeiyunProvider({super.credentialsStore});
@@ -70,11 +70,7 @@ class WeiyunProvider extends CloudProvider {
           openid = ((j['qq'] ?? j['wx']) ?? '').toString();
         }
       } catch (e) {
-        developer.log(
-          'weiyun_provider 忽略异常',
-          name: 'weiyun_provider',
-          error: e,
-        );
+        AppLog.debug('weiyun_provider', 'weiyun_provider 忽略异常: $e');
       }
     }
     final cookie = cookieHeader(captured.cookies);

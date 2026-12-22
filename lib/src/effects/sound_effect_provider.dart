@@ -382,7 +382,7 @@ class SoundEffectState {
 
 class SoundEffectManager extends StateNotifier<SoundEffectState> {
   SoundEffectManager()
-    : super(SoundEffectState(settings: const SoundEffectSettings())) {
+    : super(const SoundEffectState(settings: SoundEffectSettings())) {
     _load();
   }
 

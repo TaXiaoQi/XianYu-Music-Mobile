@@ -1,22 +1,18 @@
 import 'dart:convert';
 
-import 'package:crypto/crypto.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-
-import '../core/json_safe.dart';
 import '../player/player_provider.dart';
-import '../core/application_logger.dart';
 import '../i18n/i18n.dart';
 import '../rust/api.dart' as rust;
 import 'host_sheet_import.dart';
 import 'lx_plugin_gate.dart';
 import 'plugin_backup_import.dart' show lxSourceKeyForPlatform;
 import 'plugin_engine.dart';
-import 'plugin_host_fallback.dart';
 import 'plugin_models.dart';
-part 'plugin_catalog.service.dart';
-part 'plugin_catalog.utils.dart';
-part 'plugin_catalog.service.part2.dart';
+import 'plugin_catalog.service.part2.dart';
+import 'plugin_catalog.utils.dart';
+export 'plugin_catalog.service.dart';
+export 'plugin_catalog.service.part2.dart';
+export 'plugin_catalog.utils.dart';
 
 class PluginCatalogService {
   final PluginEngine engine;
@@ -143,23 +139,23 @@ class PluginCatalogService {
       if (exact != null) return [exact];
     }
     for (final type in ['sheet', 'playlist', 'album']) {
-      final list = await _tryCallRawList(source, 'search', [keyword, 1, type]);
+      final list = await tryCallRawList(source, 'search', [keyword, 1, type]);
       if (list.isEmpty) continue;
       final sheets = list
           .map((m) {
             if (type == 'album') m['_isAlbum'] = true;
-            return _toSheet(m, source);
+            return toSheet(m, source);
           })
           .where((s) => s.title.isNotEmpty)
           .toList();
       if (sheets.isNotEmpty) return sheets;
     }
     if (!linkLike) {
-      final rawTracks = await _tryCallRawList(source, 'importMusicSheet', [
+      final rawTracks = await tryCallRawList(source, 'importMusicSheet', [
         keyword,
       ]);
       if (rawTracks.isNotEmpty) {
-        return _sheetFromImportedTracks(source, keyword, rawTracks);
+        return sheetFromImportedTracks(source, keyword, rawTracks);
       }
     }
     return const [];
@@ -167,7 +163,7 @@ class PluginCatalogService {
 
   /// 酷狗歌单宿主兜底：插件 importMusicSheet 失败后调用。
   /// 链接类输入直接尝试；纯数字 ID 仅在酷狗系插件下尝试。
-  Future<MfSheetItem?> _kgFallbackSheet(
+  Future<MfSheetItem?> kgFallbackSheet(
     PluginSource source,
     String keyword,
   ) async {
@@ -179,11 +175,11 @@ class PluginCatalogService {
     if (!applicable || !hasEnabledLxPluginFor(sources, 'kg')) return null;
     final kg = await KgSheetImport.import(keyword);
     if (kg == null || kg.tracks.isEmpty) return null;
-    return _hostImportSheetItem(source, keyword, kg);
+    return hostImportSheetItem(source, keyword, kg);
   }
 
   /// 汽水歌单宿主兜底：插件 importMusicSheet 返回空后调用。
-  Future<MfSheetItem?> _qsFallbackSheet(
+  Future<MfSheetItem?> qsFallbackSheet(
     PluginSource source,
     String keyword,
   ) async {
@@ -195,11 +191,11 @@ class PluginCatalogService {
     if (!applicable || !hasEnabledLxPluginFor(sources, 'qishui')) return null;
     final qs = await QishuiSheetImport.import(keyword);
     if (qs == null || qs.tracks.isEmpty) return null;
-    return _hostImportSheetItem(source, keyword, qs);
+    return hostImportSheetItem(source, keyword, qs);
   }
 
   /// 网易云歌单宿主兜底：插件 importMusicSheet 返回空后调用。
-  Future<MfSheetItem?> _wyFallbackSheet(
+  Future<MfSheetItem?> wyFallbackSheet(
     PluginSource source,
     String keyword,
   ) async {
@@ -211,11 +207,11 @@ class PluginCatalogService {
     if (!applicable || !hasEnabledLxPluginFor(sources, 'wy')) return null;
     final wy = await WySheetImport.import(keyword);
     if (wy == null || wy.tracks.isEmpty) return null;
-    return _hostImportSheetItem(source, keyword, wy);
+    return hostImportSheetItem(source, keyword, wy);
   }
 
   /// QQ 音乐歌单宿主兜底：插件 importMusicSheet 返回空后调用。
-  Future<MfSheetItem?> _txFallbackSheet(
+  Future<MfSheetItem?> txFallbackSheet(
     PluginSource source,
     String keyword,
   ) async {
@@ -227,11 +223,11 @@ class PluginCatalogService {
     if (!applicable || !hasEnabledLxPluginFor(sources, 'tx')) return null;
     final tx = await TxSheetImport.import(keyword);
     if (tx == null || tx.tracks.isEmpty) return null;
-    return _hostImportSheetItem(source, keyword, tx);
+    return hostImportSheetItem(source, keyword, tx);
   }
 
   /// 酷我歌单宿主兜底：插件 importMusicSheet 返回空后调用。
-  Future<MfSheetItem?> _kwFallbackSheet(
+  Future<MfSheetItem?> kwFallbackSheet(
     PluginSource source,
     String keyword,
   ) async {
@@ -243,11 +239,11 @@ class PluginCatalogService {
     if (!applicable || !hasEnabledLxPluginFor(sources, 'kw')) return null;
     final kw = await KwSheetImport.import(keyword);
     if (kw == null || kw.tracks.isEmpty) return null;
-    return _hostImportSheetItem(source, keyword, kw);
+    return hostImportSheetItem(source, keyword, kw);
   }
 
   /// 咪咕歌单宿主兜底：插件 importMusicSheet 返回空后调用。
-  Future<MfSheetItem?> _mgFallbackSheet(
+  Future<MfSheetItem?> mgFallbackSheet(
     PluginSource source,
     String keyword,
   ) async {
@@ -259,7 +255,7 @@ class PluginCatalogService {
     if (!applicable || !hasEnabledLxPluginFor(sources, 'mg')) return null;
     final mg = await MgSheetImport.import(keyword);
     if (mg == null || mg.tracks.isEmpty) return null;
-    return _hostImportSheetItem(source, keyword, mg);
+    return hostImportSheetItem(source, keyword, mg);
   }
 
   // ==================== 队列项转换 ====================
@@ -286,7 +282,7 @@ class PluginCatalogService {
       title: r.name,
       artist: r.singer,
       album: r.albumName,
-      durationMs: _parseIntervalMs(r.interval),
+      durationMs: parseIntervalMs(r.interval),
       coverUrl: r.img,
       onlineSongJson: songJson,
       onlineQuality: '320k',

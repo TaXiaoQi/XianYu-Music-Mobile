@@ -48,6 +48,14 @@ linter:
     cancel_subscriptions: true
     close_sinks: true
     avoid_dynamic_calls: true
+    # 以下为 2026-12 规范整改新增：先接入零告警/可自动修复的规则；
+    # unawaited_futures / discarded_futures / directives_ordering /
+    # avoid_catches_without_on_clauses 存量较大，见 docs/coding_standards.md 的迁移计划。
+    prefer_const_constructors: true
+    require_trailing_commas: true
+    always_declare_return_types: true
+    use_super_parameters: true
+    prefer_final_fields: true
 
 # Additional information about this file can be found at
 # https://dart.dev/guides/language/analysis-options

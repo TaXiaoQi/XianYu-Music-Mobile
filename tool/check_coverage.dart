@@ -3,9 +3,9 @@ import 'dart:io';
 /// 覆盖率门禁：读取 `flutter test --coverage` 生成的 lcov.info，
 /// 在整体行覆盖率低于阈值时失败退出。
 ///
-/// 用法：dart run tool/check_coverage.dart [--min 4.0] [--lcov coverage/lcov.info]
+/// 用法：dart run tool/check_coverage.dart [--min 6.2] [--lcov coverage/lcov.info]
 void main(List<String> args) {
-  var minPercent = 4.0;
+  var minPercent = 6.2;
   var lcovPath = 'coverage/lcov.info';
   for (var i = 0; i < args.length; i++) {
     final arg = args[i];
@@ -82,7 +82,10 @@ void main(List<String> args) {
     'lib/src/core/time_format.dart': 90.0,
     'lib/src/core/text_norm.dart': 90.0,
     'lib/src/core/log_redaction.dart': 85.0,
+    'lib/src/core/secure_store.dart': 30.0,
+    'lib/src/home/recommend_events.dart': 90.0,
     'lib/src/auth/server_models.dart': 80.0,
+    'lib/src/plugin/plugin_models.dart': 50.0,
     'lib/src/effects/sound_effect_provider.dart': 70.0,
     'lib/src/effects/sound_effect_provider.ext1.dart': 80.0,
     'lib/src/lyrics/lyric_parser.dart': 75.0,

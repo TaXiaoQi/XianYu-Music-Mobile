@@ -1,4 +1,4 @@
-part of 'player_provider.dart';
+import 'player_provider.dart';
 
 class QueueItem {
   final String path;
@@ -209,7 +209,7 @@ class PlaybackState {
     double? duration,
     int? playMode,
     bool? resolving,
-    Object? error = _noChange,
+    Object? error = noChange,
     bool? usbExclusive,
     bool? dspActive,
     String? currentQuality,
@@ -232,7 +232,7 @@ class PlaybackState {
       duration: duration ?? this.duration,
       playMode: playMode ?? this.playMode,
       resolving: resolving ?? this.resolving,
-      error: error == _noChange ? this.error : (error is String ? error : null),
+      error: error == noChange ? this.error : (error is String ? error : null),
       usbExclusive: usbExclusive ?? this.usbExclusive,
       dspActive: dspActive ?? this.dspActive,
       currentQuality: currentQuality ?? this.currentQuality,

@@ -74,7 +74,7 @@ extension _LibraryPageStatePart1 on _LibraryPageState {
     unawaited(
       guardFuture(
         PageSortPrefs.save('library', type.index, asc),
-        tag: 'lib/pages/library/library_page.ext1.dart:74',
+        tag: 'lib/pages/library/library_page.ext1.dart:75',
       ),
     );
     _onCriteriaChanged();
@@ -104,7 +104,7 @@ extension _LibraryPageStatePart1 on _LibraryPageState {
           children: [
             Text(
               tr('曲库统计'),
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
             ),
             const SizedBox(height: 14),
             _StatRow(label: tr('歌曲总数'), value: '$total 首'),

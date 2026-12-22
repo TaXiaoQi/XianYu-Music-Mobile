@@ -384,10 +384,10 @@ class ProfileEditGateDialog extends StatelessWidget {
                 ),
                 child: Row(
                   children: [
-                    Icon(
+                    const Icon(
                       Icons.info_outline,
                       size: 15,
-                      color: const Color(0xFFB45309),
+                      color: Color(0xFFB45309),
                     ),
                     const SizedBox(width: 8),
                     Expanded(

@@ -20,7 +20,7 @@ class _ReorderCard extends ConsumerWidget {
     final reorderCard = Material(
       color: Colors.transparent,
       clipBehavior: Clip.antiAlias,
-      shape: SquircleBorder(radius: 16),
+      shape: const SquircleBorder(radius: 16),
       child: ReorderableListView.builder(
         shrinkWrap: true,
         physics: const NeverScrollableScrollPhysics(),
@@ -144,7 +144,7 @@ class _MyPlaylistsSection extends ConsumerWidget {
     return OutlinedButton.icon(
       onPressed: onTap,
       icon: themeSlotIcon(ref, themeSlot, fallback: icon, size: 15),
-      label: Text(tr(label), style: TextStyle(fontSize: 13)),
+      label: Text(tr(label), style: const TextStyle(fontSize: 13)),
       style: OutlinedButton.styleFrom(
         visualDensity: VisualDensity.compact,
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 0),
@@ -168,31 +168,60 @@ class _MyPlaylistsSection extends ConsumerWidget {
 }
 
 Future<String?> _promptPlaylistName(BuildContext context, String title) {
-  final controller = TextEditingController();
   return showPredictiveDialog<String>(
     context: context,
-    builder: (ctx) => AlertDialog(
-      title: Text(title),
+    builder: (_) => _PlaylistNameDialog(title: title),
+  );
+}
+
+/// 歌单命名弹窗：controller 由 State 持有并在 dispose 释放（不能放在
+/// show*Dialog 的 finally 里——路由 Future 早于退场动画完成，提前释放
+/// 会让退场帧里的 TextField 访问已释放 controller）。
+class _PlaylistNameDialog extends StatefulWidget {
+  const _PlaylistNameDialog({required this.title});
+
+  final String title;
+
+  @override
+  State<_PlaylistNameDialog> createState() => _PlaylistNameDialogState();
+}
+
+class _PlaylistNameDialogState extends State<_PlaylistNameDialog> {
+  final TextEditingController _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(widget.title),
       content: ConstrainedBox(
         // 撑到标准弹窗宽（与 Dialog 系弹窗一致，防内容短时收缩）
         constraints: const BoxConstraints(minWidth: double.infinity),
         child: TextField(
-          controller: controller,
+          controller: _controller,
           autofocus: true,
           maxLength: 40,
           decoration: InputDecoration(hintText: tr('歌单名称')),
-          onSubmitted: (v) => Navigator.pop(ctx, v),
+          onSubmitted: (v) => Navigator.pop(context, v),
         ),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('取消'))),
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(tr('取消')),
+        ),
         FilledButton(
-          onPressed: () => Navigator.pop(ctx, controller.text),
+          onPressed: () => Navigator.pop(context, _controller.text),
           child: Text(tr('确定')),
         ),
       ],
-    ),
-  );
+    );
+  }
 }
 
 class _PlaylistRow extends ConsumerWidget {
@@ -223,7 +252,7 @@ class _PlaylistRow extends ConsumerWidget {
                     height: 56,
                     decoration: ShapeDecoration(
                       color: scheme.primary.withValues(alpha: 0.12),
-                      shape: SquircleBorder(radius: 12),
+                      shape: const SquircleBorder(radius: 12),
                     ),
                     child: Icon(
                       Icons.queue_music,
@@ -305,9 +334,9 @@ class _PlaylistRow extends ConsumerWidget {
                 },
               ),
               ListTile(
-                leading: Icon(
+                leading: const Icon(
                   Icons.delete_outline,
-                  color: const Color(0xFFEC4141),
+                  color: Color(0xFFEC4141),
                   size: 22,
                 ),
                 title: Text(tr('删除歌单')),

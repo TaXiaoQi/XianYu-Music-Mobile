@@ -58,11 +58,11 @@ class _DailyRecommendPageState extends ConsumerState<DailyRecommendPage>
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    CircularProgressIndicator(strokeWidth: 2),
-                    SizedBox(height: 14),
+                    const CircularProgressIndicator(strokeWidth: 2),
+                    const SizedBox(height: 14),
                     Text(
                       tr('正在为你生成今日推荐…'),
-                      style: TextStyle(fontSize: 13, color: Colors.grey),
+                      style: const TextStyle(fontSize: 13, color: Colors.grey),
                     ),
                   ],
                 ),
@@ -233,7 +233,7 @@ class _Header extends ConsumerWidget {
           FilledButton.icon(
             onPressed: () => ref.read(dailyRecommendProvider.notifier).play(0),
             icon: const Icon(Icons.play_arrow, size: 18),
-            label: Text(tr('播放全部'), style: TextStyle(fontSize: 13)),
+            label: Text(tr('播放全部'), style: const TextStyle(fontSize: 13)),
             style: FilledButton.styleFrom(
               padding: const EdgeInsets.symmetric(horizontal: 14),
               minimumSize: const Size(0, 36),
@@ -244,7 +244,7 @@ class _Header extends ConsumerWidget {
             onPressed: () =>
                 ref.read(dailyRecommendProvider.notifier).refresh(),
             icon: const Icon(Icons.refresh, size: 16),
-            label: Text(tr('换一批'), style: TextStyle(fontSize: 13)),
+            label: Text(tr('换一批'), style: const TextStyle(fontSize: 13)),
             style: OutlinedButton.styleFrom(
               padding: const EdgeInsets.symmetric(horizontal: 12),
               minimumSize: const Size(0, 36),
@@ -277,6 +277,9 @@ class _RecommendListState extends ConsumerState<_RecommendList> {
   void initState() {
     super.initState();
     _stagger.start();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) trackDailyRecommendExposures(ref, widget.state.items);
+    });
   }
 
   @override
@@ -286,6 +289,9 @@ class _RecommendListState extends ConsumerState<_RecommendList> {
     // 封面回填等同一批 items 的更新（同一 List 实例）不重播
     if (!identical(oldWidget.state.items, widget.state.items)) {
       _stagger.start();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) trackDailyRecommendExposures(ref, widget.state.items);
+      });
     }
   }
 
@@ -350,7 +356,7 @@ class _RecommendListState extends ConsumerState<_RecommendList> {
           controller: _scroll,
           padding: EdgeInsets.only(top: 6, bottom: bottomPad),
           itemCount: state.items.length,
-          separatorBuilder: (_, _) => SizedBox(height: 4),
+          separatorBuilder: (_, _) => const SizedBox(height: 4),
           itemBuilder: (context, i) {
             final item = state.items[i];
             final q = item.toQueueItem(quality);

@@ -1,9 +1,9 @@
-// 蓝牙链路应用层鉴权（两端同构）：
-// 蓝牙层认证的是配对设备的 MAC，同一手机上任意持 BLUETOOTH_CONNECT
-// 权限的应用都可连本服务的 RFCOMM 通道——链路建立后先用共享密钥做
-// HMAC-SHA256 挑战-应答，未通过前丢弃全部业务帧（fail-closed）。
-// 密钥 32B base64 存 SecureStore；手表是密钥唯一授予方（授予仅限
-// 用户手动发起），手机端只采纳 grant、从不生成。
+// 蓝牙/云端联动链路应用层鉴权与会话加密（v4，两端同构）：
+// 链路建立后手表发起挑战（随机 nonce + X25519 临时公钥）；手机回应
+// 「密钥证明 + 己方临时公钥」；手表验证后回发己方证明。双方用
+// 「长期配对密钥 + X25519 共享密钥 + 两端 nonce/临时公钥」派生方向独立的
+// 帧加密器（AES-256-CTR + HMAC-SHA256，内置防重放计数器）。
+// 未完成鉴权前丢弃全部业务帧（fail-closed）；密钥 32B base64 存 SecureStore。
 
 import 'dart:async';
 import 'dart:convert';
@@ -11,14 +11,11 @@ import 'dart:math';
 
 import 'package:crypto/crypto.dart';
 
+import '../core/link_crypto.dart';
 import '../core/secure_store.dart';
 
 /// 单条传输通道（蓝牙 SPP / 云端中继 WS）各自的鉴权会话状态。
-///
-/// 两条通道的握手完全独立：蓝牙断连/重连只允许作废蓝牙侧会话，
-/// 绝不能连带清掉云端中继已通过的鉴权——否则手机 BT 连接事件一抖，
-/// 云链路的业务帧（腕表控制命令）会被「未鉴权丢弃」，而状态推送仍在
-/// 云链路上正常下发，表现为「表上能看、控不了」。
+/// 两条通道的握手完全独立：蓝牙断连/重连只允许作废蓝牙侧会话。
 class LinkChannelAuth {
   LinkChannelAuth(this.fromCloud);
 
@@ -28,6 +25,19 @@ class LinkChannelAuth {
   bool authed = false;
   String? myNonce;
   Timer? timer;
+
+  // ---- v4 握手上下文（仅握手期存活） ----
+  String? watchNonce;
+  String? watchEph;
+  String? phoneNonce;
+  String? phoneEph;
+  LinkX25519KeyPair? pendingKeyPair;
+  List<int>? sharedSecret;
+
+  /// v4 链路加密：鉴权通过后启用（手机侧 send=p2w / recv=w2p），
+  /// reset 时随本通道会话一起作废（蓝牙与云端互不影响）。
+  LinkFrameCipher? sendCipher;
+  LinkFrameCipher? recvCipher;
 
   void startTimeout(void Function() onTimeout, Duration timeout) {
     timer?.cancel();
@@ -43,11 +53,52 @@ class LinkChannelAuth {
     authed = true;
   }
 
+  void clearHandshakeSecrets() {
+    pendingKeyPair?.wipe();
+    pendingKeyPair = null;
+    sharedSecret = null;
+    watchNonce = null;
+    watchEph = null;
+    phoneNonce = null;
+    phoneEph = null;
+  }
+
+  /// 鉴权通过后由配对密钥 + X25519 共享密钥 + 握手记录派生双向加密器。
+  void enableEncryption(String secretBase64) {
+    final base = _decodePairSecret(secretBase64);
+    final shared = sharedSecret;
+    final wN = watchNonce;
+    final wE = watchEph;
+    final pN = phoneNonce;
+    final pE = phoneEph;
+    if (shared == null ||
+        wN == null ||
+        wE == null ||
+        pN == null ||
+        pE == null) {
+      throw const FormatException('握手上下文不完整');
+    }
+    final master = watchLinkMasterKey(
+      secret: base,
+      sharedSecret: shared,
+      watchNonce: wN,
+      watchEph: wE,
+      phoneNonce: pN,
+      phoneEph: pE,
+    );
+    sendCipher = LinkFrameCipher.derive(master, 'xy-link-v4|p2w');
+    recvCipher = LinkFrameCipher.derive(master, 'xy-link-v4|w2p');
+    clearHandshakeSecrets();
+  }
+
   void reset() {
     timer?.cancel();
     timer = null;
     authed = false;
     myNonce = null;
+    sendCipher = null;
+    recvCipher = null;
+    clearHandshakeSecrets();
   }
 }
 
@@ -63,14 +114,64 @@ String randomNonceHex() {
   return bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
 }
 
-/// 计算 HMAC-SHA256(key=密钥原始字节, msg=nonceHex) 的 hex 证明。
+List<int> _decodePairSecret(String secretBase64) {
+  final key = base64Decode(secretBase64);
+  if (key.length != 32) {
+    throw const FormatException('配对密钥长度异常');
+  }
+  return key;
+}
+
+String _hexOf(List<int> bytes) =>
+    bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
+
+/// 手表 → 手机链路会话 master key（两端同构）。
+List<int> watchLinkMasterKey({
+  required List<int> secret,
+  required List<int> sharedSecret,
+  required String watchNonce,
+  required String watchEph,
+  required String phoneNonce,
+  required String phoneEph,
+}) => linkHmacSha256(
+  secret,
+  utf8.encode(
+    'xy-link-v4|master|${_hexOf(sharedSecret)}|$watchNonce|$watchEph|$phoneNonce|$phoneEph',
+  ),
+);
+
+/// 手机对挑战的应答证明。
+String phoneAuthProofHex({
+  required String secretBase64,
+  required String watchNonce,
+  required String watchEph,
+  required String phoneNonce,
+  required String phoneEph,
+}) => linkHmacSha256Hex(
+  _decodePairSecret(secretBase64),
+  utf8.encode('xy-link-v4|phone|$watchNonce|$watchEph|$phoneNonce|$phoneEph'),
+);
+
+/// 手表对手机应答的确认证明。
+String watchAuthProofHex({
+  required String secretBase64,
+  required String watchNonce,
+  required String watchEph,
+  required String phoneNonce,
+  required String phoneEph,
+}) => linkHmacSha256Hex(
+  _decodePairSecret(secretBase64),
+  utf8.encode('xy-link-v4|watch|$watchNonce|$watchEph|$phoneNonce|$phoneEph'),
+);
+
+/// 兼容 v2/v3 旧调用：计算 HMAC-SHA256(key=密钥原始字节, msg=nonceHex) 的 hex 证明。
 String authProofHex({required String nonceHex, required String secretBase64}) {
   final key = base64Decode(secretBase64);
   final msg = utf8.encode(nonceHex);
   return Hmac(sha256, key).convert(msg).toString();
 }
 
-/// 常数时间比较校验证明；密钥/nonce 为空或密钥长度异常返回 false。
+/// 兼容校验（旧测试/旧消息格式）：常数时间比较校验证明。
 bool verifyAuthProof({
   required String nonceHex,
   required String secretBase64,
@@ -85,12 +186,7 @@ bool verifyAuthProof({
   }
   if (key.length != 32) return false;
   final expect = authProofHex(nonceHex: nonceHex, secretBase64: secretBase64);
-  if (expect.length != proofHex.length) return false;
-  var diff = 0;
-  for (var i = 0; i < expect.length; i++) {
-    diff |= expect.codeUnitAt(i) ^ proofHex.codeUnitAt(i);
-  }
-  return diff == 0;
+  return linkConstantTimeEqualsStr(expect, proofHex);
 }
 
 /// 读取配对密钥；缺失或损坏（非 32B）按无密钥处理。

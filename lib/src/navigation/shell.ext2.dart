@@ -1,7 +1,12 @@
-part of 'shell.dart';
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import '../../pages/library/song_list_page.dart';
+import '../../pages/home/online_detail_page.dart';
+import '../../pages/search/search_page.dart';
+import 'shell.dart';
 
-extension _ShellScaffoldStatePart2 on _ShellScaffoldState {
-  void _handleMetricsChanged() {
+extension ShellScaffoldStatePart2 on ShellScaffoldState {
+  void handleMetricsChanged() {
     final view = WidgetsBinding.instance.platformDispatcher.implicitView;
     if (view == null || !mounted) return;
     final size = view.physicalSize / view.devicePixelRatio;
@@ -11,8 +16,8 @@ extension _ShellScaffoldStatePart2 on _ShellScaffoldState {
       noti.state = landscape;
     }
     final flipped =
-        _lastPhysicalLandscape != null && _lastPhysicalLandscape != landscape;
-    _lastPhysicalLandscape = landscape;
+        lastPhysicalLandscape != null && lastPhysicalLandscape != landscape;
+    lastPhysicalLandscape = landscape;
     if (!flipped) return;
 
     // 横竖屏切换会重建/迁移部分页面；先释放后层账号等输入框的残留焦点，
@@ -39,13 +44,13 @@ extension _ShellScaffoldStatePart2 on _ShellScaffoldState {
         ref.read(landscapeDetailProvider.notifier).state = null;
       }
 
-      final back = _rotateBackPath;
-      _rotateBackPath = null;
+      final back = rotateBackPath;
+      rotateBackPath = null;
       closeAll();
-      final top = _ShellScaffoldState._routerTopPath(
-        _router.routerDelegate.currentConfiguration,
+      final top = ShellScaffoldState.routerTopPath(
+        shellRouter.routerDelegate.currentConfiguration,
       );
-      final onShell = _ShellScaffoldState._isRootPathOf(top);
+      final onShell = ShellScaffoldState.isRootPathOf(top);
       final onSettings = top == '/settings';
       if (onSettings && kLandscapeSettingPaths.contains(back)) {
         final category = ref.read(landscapeSettingsCategoryProvider);
@@ -98,8 +103,8 @@ extension _ShellScaffoldStatePart2 on _ShellScaffoldState {
       }
       return;
     }
-    final path = _ShellScaffoldState._routerTopPath(
-      _router.routerDelegate.currentConfiguration,
+    final path = ShellScaffoldState.routerTopPath(
+      shellRouter.routerDelegate.currentConfiguration,
     );
     const libRoutes = [
       '/library',
@@ -110,7 +115,7 @@ extension _ShellScaffoldStatePart2 on _ShellScaffoldState {
       '/library/folders',
     ];
     if (path == '/search' || path == '/search/result') {
-      _rotateBackPath = path;
+      rotateBackPath = path;
       ref.read(landscapeSearchOpenProvider.notifier).state = true;
       ref.read(landscapeSearchResultsProvider.notifier).state =
           path == '/search/result';
@@ -118,9 +123,9 @@ extension _ShellScaffoldStatePart2 on _ShellScaffoldState {
         context.pop();
       }
     } else if (kLandscapeSettingPaths.contains(path)) {
-      _rotateBackPath = path;
+      rotateBackPath = path;
       ref.read(landscapeSettingsCategoryProvider.notifier).state = path;
-      final hasSettingsBelow = _router
+      final hasSettingsBelow = shellRouter
           .routerDelegate
           .currentConfiguration
           .matches
@@ -131,8 +136,8 @@ extension _ShellScaffoldStatePart2 on _ShellScaffoldState {
         context.go('/settings');
       }
     } else if (libRoutes.contains(path)) {
-      _rotateBackPath = path;
-      _deferLibPaneMount();
+      rotateBackPath = path;
+      deferLibPaneMount();
       ref.read(landscapeLibraryProvider.notifier).state = libRoutes.indexOf(
         path,
       );
@@ -143,25 +148,25 @@ extension _ShellScaffoldStatePart2 on _ShellScaffoldState {
         path == '/home/toplists' ||
         path == '/home/recommend-sheets' ||
         path == '/leaderboard') {
-      _rotateBackPath = path;
+      rotateBackPath = path;
       ref.read(landscapeContentPathProvider.notifier).state = path;
       while (context.canPop()) {
         context.pop();
       }
     } else if (path == '/download') {
-      _rotateBackPath = path;
+      rotateBackPath = path;
       ref.read(landscapeDownloadOpenProvider.notifier).state = true;
       while (context.canPop()) {
         context.pop();
       }
     } else if (path == '/account') {
-      _rotateBackPath = path;
+      rotateBackPath = path;
       ref.read(landscapeAccountOpenProvider.notifier).state = true;
       while (context.canPop()) {
         context.pop();
       }
     } else if (path.startsWith('/playlist/')) {
-      _rotateBackPath = path;
+      rotateBackPath = path;
       ref.read(landscapePlaylistOpenProvider.notifier).state = path
           .split('/')
           .last;
@@ -170,7 +175,7 @@ extension _ShellScaffoldStatePart2 on _ShellScaffoldState {
       }
     } else if (path == '/song-list' || path == '/online-detail') {
       // 竖屏打开的二级详情旋进横屏：转二级面板（载荷从路由 extra 取）
-      final extra = _router.routerDelegate.currentConfiguration.extra;
+      final extra = shellRouter.routerDelegate.currentConfiguration.extra;
       if (extra is SongListArgs) {
         ref.read(landscapeDetailProvider.notifier).state =
             LandscapeSongListDetail(title: extra.title, loader: extra.loader);
@@ -182,23 +187,23 @@ extension _ShellScaffoldStatePart2 on _ShellScaffoldState {
         context.pop();
       }
     } else if (path == '/remote-library') {
-      _rotateBackPath = path;
+      rotateBackPath = path;
       ref.read(landscapeDetailProvider.notifier).state =
           const LandscapeRemoteLibraryDetail();
       while (context.canPop()) {
         context.pop();
       }
     } else if (path == '/cloud') {
-      _rotateBackPath = path;
+      rotateBackPath = path;
       ref.read(landscapeDetailProvider.notifier).state =
           const LandscapeCloudManageDetail();
       while (context.canPop()) {
         context.pop();
       }
     } else if (path.startsWith('/cloud/folder-picker/')) {
-      _rotateBackPath = path;
+      rotateBackPath = path;
       // _routerTopPath 只含 path 无 query，account 从完整 uri 取
-      final account = _router
+      final account = shellRouter
           .routerDelegate
           .currentConfiguration
           .uri
@@ -212,9 +217,9 @@ extension _ShellScaffoldStatePart2 on _ShellScaffoldState {
       while (context.canPop()) {
         context.pop();
       }
-    } else if (!_ShellScaffoldState._noRotateRedirectPaths.contains(path) &&
+    } else if (!ShellScaffoldState.noRotateRedirectPaths.contains(path) &&
         path != '/settings') {
-      _rotateBackPath = path;
+      rotateBackPath = path;
       while (context.canPop()) {
         context.pop();
       }

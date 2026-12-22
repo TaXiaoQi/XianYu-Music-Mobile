@@ -1,4 +1,16 @@
-part of 'sync_provider.dart';
+import 'dart:async';
+import 'dart:convert';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../auth/account_api.dart';
+import '../auth/auth_provider.dart';
+import '../cloud/cloud_credentials_store.dart';
+import '../core/application_logger.dart';
+import '../core/db_path.dart';
+import '../core/json_safe.dart';
+import '../recent/recent_provider.dart';
+import '../rust/api.dart' as rust;
+import '../i18n/i18n.dart';
+import 'sync_provider.dart';
 
 /// 网盘凭据云同步（v2 对比流程）。
 ///
@@ -9,21 +21,21 @@ part of 'sync_provider.dart';
 ///   防止轮换类盘（阿里 refresh_token 单次有效）新凭据被云端旧包打回；
 /// - 旧格式串（无时间戳）回退并集合并。
 class CloudCredsSyncService {
-  CloudCredsSyncService(this._ref, this._lens);
+  CloudCredsSyncService(this.stateRef, this.lens);
 
-  final Ref _ref;
-  final SyncDomainLens _lens;
+  final Ref stateRef;
+  final SyncDomainLens lens;
 
-  AccountApi get _api => _ref.read(accountApiProvider);
+  AccountApi get api => stateRef.read(accountApiProvider);
 
-  String get _ciyuanxiId => _ref.read(authProvider).user?.ciyuanxiId ?? '';
+  String get _ciyuanxiId => stateRef.read(authProvider).user?.ciyuanxiId ?? '';
 
   Future<void> upload() async {
-    _lens.item = _lens.item.copyWith(syncing: true, errors: []);
+    lens.item = lens.item.copyWith(syncing: true, errors: []);
     try {
       final uid = _ciyuanxiId;
       if (uid.isEmpty) {
-        _lens.item = _lens.item.copyWith(
+        lens.item = lens.item.copyWith(
           syncing: false,
           lastSummary: tr('未登录，跳过上传'),
           lastTime: DateTime.now(),
@@ -31,10 +43,10 @@ class CloudCredsSyncService {
         );
         return;
       }
-      final store = _ref.read(cloudCredentialsStoreProvider);
+      final store = stateRef.read(cloudCredentialsStoreProvider);
       await store.ensureLoaded();
       if (!store.needsUpload) {
-        _lens.item = _lens.item.copyWith(
+        lens.item = lens.item.copyWith(
           syncing: false,
           lastSummary: tr('网盘账号无变化，跳过上传'),
           lastTime: DateTime.now(),
@@ -44,7 +56,7 @@ class CloudCredsSyncService {
       }
       final sealed = await store.exportForSync(uid);
       if (sealed == null) {
-        _lens.item = _lens.item.copyWith(
+        lens.item = lens.item.copyWith(
           syncing: false,
           lastSummary: tr('未绑定网盘账号，跳过上传'),
           lastTime: DateTime.now(),
@@ -52,9 +64,9 @@ class CloudCredsSyncService {
         );
         return;
       }
-      await _api.uploadCloudCreds(sealed);
+      await api.uploadCloudCreds(sealed);
       await store.markSynced();
-      _lens.item = _lens.item.copyWith(
+      lens.item = lens.item.copyWith(
         syncing: false,
         lastSummary: tr('网盘账号已上传'),
         lastTime: DateTime.now(),
@@ -62,26 +74,26 @@ class CloudCredsSyncService {
       );
     } catch (e) {
       AppLog.warn('sync', '网盘凭据上传失败: $e');
-      _fail(e is AuthException ? e.message : tr('上传失败: {e}', {'e': e}));
+      fail(e is AuthException ? e.message : tr('上传失败: {e}', {'e': e}));
     }
   }
 
   Future<void> download() async {
-    _lens.item = _lens.item.copyWith(syncing: true, errors: []);
+    lens.item = lens.item.copyWith(syncing: true, errors: []);
     try {
-      final sealed = await _api.downloadCloudCreds();
+      final sealed = await api.downloadCloudCreds();
       if (sealed == null) {
-        _lens.item = _lens.item.copyWith(
+        lens.item = lens.item.copyWith(
           syncing: false,
           lastSummary: tr('云端暂无网盘账号'),
           lastTime: DateTime.now(),
         );
         return;
       }
-      final r = await _ref
+      final r = await stateRef
           .read(cloudCredentialsStoreProvider)
           .importFromSync(sealed, _ciyuanxiId);
-      _lens.item = _lens.item.copyWith(
+      lens.item = lens.item.copyWith(
         syncing: false,
         lastSummary: r.applied
             ? (r.changed ? tr('已应用云端网盘账号') : tr('网盘账号与云端一致'))
@@ -91,37 +103,37 @@ class CloudCredsSyncService {
       );
     } catch (e) {
       AppLog.warn('sync', '网盘凭据下载失败: $e');
-      _fail(e is AuthException ? e.message : tr('下载失败: {e}', {'e': e}));
+      fail(e is AuthException ? e.message : tr('下载失败: {e}', {'e': e}));
     }
   }
 
-  void _fail(String err) {
-    _lens.item = _lens.item.copyWith(syncing: false, errors: [err]);
+  void fail(String err) {
+    lens.item = lens.item.copyWith(syncing: false, errors: [err]);
   }
 }
 
 /// 播放历史同步服务：由 [SyncNotifier] 装配，状态经 [SyncDomainLens] 读写。
 class HistorySyncService {
-  HistorySyncService(this._ref, this._lens);
+  HistorySyncService(this.stateRef, this.lens);
 
-  final Ref _ref;
-  final SyncDomainLens _lens;
+  final Ref stateRef;
+  final SyncDomainLens lens;
 
-  AccountApi get _api => _ref.read(accountApiProvider);
+  AccountApi get api => stateRef.read(accountApiProvider);
 
   // ==================== 播放历史同步 ====================
 
   Future<void> upload() async {
-    _lens.item = _lens.item.copyWith(syncing: true, errors: []);
+    lens.item = lens.item.copyWith(syncing: true, errors: []);
     try {
-      final dbPath = await _ref.read(dbPathProvider.future);
+      final dbPath = await stateRef.read(dbPathProvider.future);
       final json = await rust.statsGetRecentHistory(
         dbPath: dbPath,
         limit: BigInt.from(200),
       );
       final list = jsonMapList(jsonDecode(json));
       if (list.isEmpty) {
-        _lens.item = _lens.item.copyWith(
+        lens.item = lens.item.copyWith(
           syncing: false,
           lastSummary: tr('本地暂无播放历史'),
           lastTime: DateTime.now(),
@@ -137,8 +149,8 @@ class HistorySyncService {
           )
           .where((e) => jsonString(e['songPath']).isNotEmpty)
           .toList();
-      final count = await _api.uploadHistory(payload);
-      _lens.item = _lens.item.copyWith(
+      final count = await api.uploadHistory(payload);
+      lens.item = lens.item.copyWith(
         syncing: false,
         lastSummary: tr('已上传 {n} 条播放记录', {'n': count}),
         lastTime: DateTime.now(),
@@ -146,23 +158,23 @@ class HistorySyncService {
       );
     } catch (e) {
       AppLog.warn('sync', '播放历史上传失败: $e');
-      _fail(e is AuthException ? e.message : tr('上传失败: {e}', {'e': e}));
+      fail(e is AuthException ? e.message : tr('上传失败: {e}', {'e': e}));
     }
   }
 
   Future<void> download() async {
-    _lens.item = _lens.item.copyWith(syncing: true, errors: []);
+    lens.item = lens.item.copyWith(syncing: true, errors: []);
     try {
-      final history = await _api.downloadHistory();
+      final history = await api.downloadHistory();
       if (history.isEmpty) {
-        _lens.item = _lens.item.copyWith(
+        lens.item = lens.item.copyWith(
           syncing: false,
           lastSummary: tr('云端暂无播放历史'),
           lastTime: DateTime.now(),
         );
         return;
       }
-      final dbPath = await _ref.read(dbPathProvider.future);
+      final dbPath = await stateRef.read(dbPathProvider.future);
       // 恢复历史前先看本地时间：本地已有记录且不早于云端时间则跳过，
       // 避免 statsAddToHistory 把旧记录的 playedAt 重置为当前时刻
       final existingJson = await rust.statsGetRecentHistory(
@@ -184,8 +196,8 @@ class HistorySyncService {
         await rust.statsAddToHistory(dbPath: dbPath, songPath: path);
         added++;
       }
-      await _ref.read(recentProvider.notifier).refresh();
-      _lens.item = _lens.item.copyWith(
+      await stateRef.read(recentProvider.notifier).refresh();
+      lens.item = lens.item.copyWith(
         syncing: false,
         lastSummary: tr('已恢复 {n} 条播放历史', {'n': added}),
         lastTime: DateTime.now(),
@@ -193,11 +205,11 @@ class HistorySyncService {
       );
     } catch (e) {
       AppLog.warn('sync', '播放历史下载失败: $e');
-      _fail(e is AuthException ? e.message : tr('下载失败: {e}', {'e': e}));
+      fail(e is AuthException ? e.message : tr('下载失败: {e}', {'e': e}));
     }
   }
 
-  void _fail(String err) {
-    _lens.item = _lens.item.copyWith(syncing: false, errors: [err]);
+  void fail(String err) {
+    lens.item = lens.item.copyWith(syncing: false, errors: [err]);
   }
 }

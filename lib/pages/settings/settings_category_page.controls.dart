@@ -1,9 +1,20 @@
-part of 'settings_category_page.dart';
+import '../../src/widgets/predictive_dialog_route.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../src/core/settings.dart';
+import '../../src/widgets/sheet_dialog.dart';
+import '../../src/widgets/committed_slider.dart';
+import '../../src/widgets/press_scale.dart';
+import '../../src/audio/audio_devices.dart';
+import '../../src/lyrics/floating_lyrics.dart';
+import '../../src/i18n/i18n.dart';
+import '../../src/online/online_search_provider.dart';
+import 'settings_category_page.dart';
 
-extension _SettingsCategoryPageControls on _SettingsCategoryPageState {
+extension SettingsCategoryPageControls on SettingsCategoryPageState {
   // ============ 通用 UI 部件 ============
 
-  Widget _sectionHeader(BuildContext context, String title) => Padding(
+  Widget sectionHeader(BuildContext context, String title) => Padding(
     padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
     child: Text(
       title,
@@ -15,7 +26,7 @@ extension _SettingsCategoryPageControls on _SettingsCategoryPageState {
     ),
   );
 
-  Widget _tile(
+  Widget buildTile(
     BuildContext context, {
     required IconData icon,
     required String title,
@@ -105,7 +116,7 @@ extension _SettingsCategoryPageControls on _SettingsCategoryPageState {
     return onTap == null ? tile : PressableScale(child: tile);
   }
 
-  Widget _switchTile(
+  Widget switchTile(
     BuildContext context, {
     required IconData icon,
     required String title,
@@ -114,7 +125,7 @@ extension _SettingsCategoryPageControls on _SettingsCategoryPageState {
     String? subtitle,
     bool enabled = true,
   }) {
-    return _tile(
+    return buildTile(
       context,
       icon: icon,
       title: title,
@@ -133,7 +144,7 @@ extension _SettingsCategoryPageControls on _SettingsCategoryPageState {
     );
   }
 
-  Widget _themeLabel(AppSettings? s) {
+  Widget themeLabel(AppSettings? s) {
     return Text(switch (s?.themeMode ?? ThemeModePreference.system) {
       ThemeModePreference.system => tr('跟随系统'),
       ThemeModePreference.light => tr('浅色'),
@@ -141,7 +152,7 @@ extension _SettingsCategoryPageControls on _SettingsCategoryPageState {
     });
   }
 
-  String _fontSizeLabel(AppFontSize v) => switch (v) {
+  String fontSizeLabel(AppFontSize v) => switch (v) {
     AppFontSize.system => tr('跟随系统'),
     AppFontSize.small => tr('小'),
     AppFontSize.standard => tr('标准'),
@@ -149,25 +160,25 @@ extension _SettingsCategoryPageControls on _SettingsCategoryPageState {
     AppFontSize.larger => tr('更大'),
   };
 
-  String _languageLabel(AppLanguage v) => switch (v) {
+  String languageLabel(AppLanguage v) => switch (v) {
     AppLanguage.system => tr('跟随系统'),
     AppLanguage.zhCN => tr('简体中文'),
     AppLanguage.zhTW => tr('繁體中文'),
     AppLanguage.en => 'English',
   };
 
-  String _hapticLabel(int v) => switch (v) {
+  String hapticLabel(int v) => switch (v) {
     0 => tr('轻'),
     2 => tr('重'),
     _ => tr('正常'),
   };
 
-  String _updateModeLabel(String mode) => switch (mode) {
+  String updateModeLabel(String mode) => switch (mode) {
     'never' => tr('从不检测'),
     _ => tr('启动检测'),
   };
 
-  Widget _volumeSlider(
+  Widget volumeSlider(
     AppSettings? s,
     SettingsNotifier n, {
     required bool locked,
@@ -183,7 +194,7 @@ extension _SettingsCategoryPageControls on _SettingsCategoryPageState {
     );
   }
 
-  Widget _gainOffsetSlider(AppSettings? s, SettingsNotifier n) {
+  Widget gainOffsetSlider(AppSettings? s, SettingsNotifier n) {
     final db = s?.volumeBalanceGainOffsetDb ?? 0;
     return Row(
       mainAxisSize: MainAxisSize.min,
@@ -212,7 +223,7 @@ extension _SettingsCategoryPageControls on _SettingsCategoryPageState {
 
   // ---- 桌面歌词 ----
 
-  Future<void> _toggleFloatingLyrics(
+  Future<void> toggleFloatingLyrics(
     BuildContext context,
     WidgetRef ref,
     SettingsNotifier n,
@@ -261,7 +272,7 @@ extension _SettingsCategoryPageControls on _SettingsCategoryPageState {
     }
   }
 
-  Future<void> _pickFloatingLyricsColor(
+  Future<void> pickFloatingLyricsColor(
     BuildContext context,
     WidgetRef ref,
     AppSettings? s,
@@ -269,10 +280,10 @@ extension _SettingsCategoryPageControls on _SettingsCategoryPageState {
     final cur = s?.floatingLyricsTextColor ?? 0xFFFFFFFF;
     final choice = await showSheetDialog<int>(
       context,
-      (ctx) => _AccentColorSheet(
+      (ctx) => AccentColorSheet(
         current: cur,
         title: tr('歌词文字颜色'),
-        presets: _AccentColorSheet.lyricPresets,
+        presets: AccentColorSheet.lyricPresets,
       ),
     );
     if (choice != null) {
@@ -282,7 +293,7 @@ extension _SettingsCategoryPageControls on _SettingsCategoryPageState {
     }
   }
 
-  Future<void> _pickFloatingLyricsUnplayedColor(
+  Future<void> pickFloatingLyricsUnplayedColor(
     BuildContext context,
     WidgetRef ref,
     AppSettings? s,
@@ -292,10 +303,10 @@ extension _SettingsCategoryPageControls on _SettingsCategoryPageState {
     final cur = s?.floatingLyricsUnplayedColor ?? 0;
     final choice = await showSheetDialog<int>(
       context,
-      (ctx) => _AccentColorSheet(
+      (ctx) => AccentColorSheet(
         current: cur,
         title: tr('未播放文字颜色'),
-        presets: _AccentColorSheet.lyricPresets,
+        presets: AccentColorSheet.lyricPresets,
         autoLabel: tr('跟随主色'),
         autoColor: Color(mainColor).withValues(alpha: 0.38),
       ),
@@ -309,17 +320,17 @@ extension _SettingsCategoryPageControls on _SettingsCategoryPageState {
 
   /// 播放页歌词颜色（对齐桌面端「主歌词 已播放/未播放」槽位）；
   /// 0 = 默认白系（历史行为）
-  Future<void> _pickLyricsPlayedColor(
+  Future<void> pickLyricsPlayedColor(
     BuildContext context,
     WidgetRef ref,
     AppSettings? s,
   ) async {
     final choice = await showSheetDialog<int>(
       context,
-      (ctx) => _AccentColorSheet(
+      (ctx) => AccentColorSheet(
         current: s?.lyricsPlayedColor ?? 0,
         title: tr('播放页歌词 · 已播放颜色'),
-        presets: _AccentColorSheet.lyricPresets,
+        presets: AccentColorSheet.lyricPresets,
         autoLabel: tr('默认'),
         autoColor: Colors.white,
       ),
@@ -329,17 +340,17 @@ extension _SettingsCategoryPageControls on _SettingsCategoryPageState {
     }
   }
 
-  Future<void> _pickLyricsUnplayedColor(
+  Future<void> pickLyricsUnplayedColor(
     BuildContext context,
     WidgetRef ref,
     AppSettings? s,
   ) async {
     final choice = await showSheetDialog<int>(
       context,
-      (ctx) => _AccentColorSheet(
+      (ctx) => AccentColorSheet(
         current: s?.lyricsUnplayedColor ?? 0,
         title: tr('播放页歌词 · 未播放颜色'),
-        presets: _AccentColorSheet.lyricPresets,
+        presets: AccentColorSheet.lyricPresets,
         autoLabel: tr('默认'),
         autoColor: Colors.white.withValues(alpha: 0.38),
       ),
@@ -349,10 +360,10 @@ extension _SettingsCategoryPageControls on _SettingsCategoryPageState {
     }
   }
 
-  Widget _floatingLyricsOpacitySlider(AppSettings? s, SettingsNotifier n) {
+  Widget floatingLyricsOpacitySlider(AppSettings? s, SettingsNotifier n) {
     final enabled = s?.floatingLyricsEnabled ?? false;
     final v = (s?.floatingLyricsOpacity ?? 100).toDouble();
-    return _StepperSliderRow(
+    return StepperSliderRow(
       enabled: enabled,
       readValue: () => (s?.floatingLyricsOpacity ?? 100).toDouble(),
       step: 5,
@@ -371,10 +382,10 @@ extension _SettingsCategoryPageControls on _SettingsCategoryPageState {
     );
   }
 
-  Widget _floatingLyricsFontSlider(AppSettings? s, SettingsNotifier n) {
+  Widget floatingLyricsFontSlider(AppSettings? s, SettingsNotifier n) {
     final enabled = s?.floatingLyricsEnabled ?? false;
     final v = (s?.floatingLyricsFontScale ?? 100).toDouble();
-    return _StepperSliderRow(
+    return StepperSliderRow(
       enabled: enabled,
       readValue: () => (s?.floatingLyricsFontScale ?? 100).toDouble(),
       step: 5,
@@ -393,9 +404,9 @@ extension _SettingsCategoryPageControls on _SettingsCategoryPageState {
     );
   }
 
-  Widget _lyricsSyncOffsetSlider(AppSettings? s, SettingsNotifier n) {
+  Widget lyricsSyncOffsetSlider(AppSettings? s, SettingsNotifier n) {
     final v = (s?.lyricOffsetMs ?? 0).toDouble();
-    return _StepperSliderRow(
+    return StepperSliderRow(
       enabled: true,
       readValue: () => (s?.lyricOffsetMs ?? 0).toDouble(),
       step: 5,
@@ -418,10 +429,10 @@ extension _SettingsCategoryPageControls on _SettingsCategoryPageState {
     );
   }
 
-  Widget _floatingLyricsSecondarySlider(AppSettings? s, SettingsNotifier n) {
+  Widget floatingLyricsSecondarySlider(AppSettings? s, SettingsNotifier n) {
     final enabled = s?.floatingLyricsEnabled ?? false;
     final v = (s?.floatingLyricsSecondaryScale ?? 88).toDouble();
-    return _StepperSliderRow(
+    return StepperSliderRow(
       enabled: enabled,
       readValue: () => (s?.floatingLyricsSecondaryScale ?? 88).toDouble(),
       step: 5,
@@ -440,10 +451,10 @@ extension _SettingsCategoryPageControls on _SettingsCategoryPageState {
     );
   }
 
-  Widget _floatingLyricsWidthSlider(AppSettings? s, SettingsNotifier n) {
+  Widget floatingLyricsWidthSlider(AppSettings? s, SettingsNotifier n) {
     final enabled = s?.floatingLyricsEnabled ?? false;
     final v = (s?.floatingLyricsWidthPercent ?? 92).toDouble();
-    return _StepperSliderRow(
+    return StepperSliderRow(
       enabled: enabled,
       readValue: () => (s?.floatingLyricsWidthPercent ?? 92).toDouble(),
       step: 5,
@@ -462,7 +473,7 @@ extension _SettingsCategoryPageControls on _SettingsCategoryPageState {
     );
   }
 
-  Widget _floatingLyricsXSlider(
+  Widget floatingLyricsXSlider(
     BuildContext context,
     AppSettings? s,
     SettingsNotifier n,
@@ -479,7 +490,7 @@ extension _SettingsCategoryPageControls on _SettingsCategoryPageState {
     double norm(double x) =>
         maxX <= 0 ? 0.0 : (x / maxX * 100).clamp(-100.0, 100.0);
     final v = norm((s?.floatingLyricsX ?? 0).toDouble());
-    return _StepperSliderRow(
+    return StepperSliderRow(
       enabled: enabled,
       readValue: () => norm((s?.floatingLyricsX ?? 0).toDouble()),
       step: 5,
@@ -505,7 +516,7 @@ extension _SettingsCategoryPageControls on _SettingsCategoryPageState {
     );
   }
 
-  Widget _floatingLyricsYSlider(
+  Widget floatingLyricsYSlider(
     BuildContext context,
     AppSettings? s,
     SettingsNotifier n,
@@ -521,7 +532,7 @@ extension _SettingsCategoryPageControls on _SettingsCategoryPageState {
         ? 0.0
         : ((y - minY) / (maxY - minY) * 100).clamp(0.0, 100.0);
     final v = norm((s?.floatingLyricsY ?? 96).toDouble());
-    return _StepperSliderRow(
+    return StepperSliderRow(
       enabled: enabled,
       readValue: () => norm((s?.floatingLyricsY ?? 96).toDouble()),
       step: 5,
@@ -546,12 +557,12 @@ extension _SettingsCategoryPageControls on _SettingsCategoryPageState {
     );
   }
 
-  Future<void> _resetFloatingLyricsPosition() async {
+  Future<void> resetFloatingLyricsPosition() async {
     await FloatingLyricsController.resetPosition();
     await ref.read(settingsProvider.notifier).setFloatingLyricsPosition(0, 96);
   }
 
-  Widget _shareValidityTile(
+  Widget shareValidityTile(
     BuildContext context,
     AppSettings? s,
     SettingsNotifier n,
@@ -561,7 +572,7 @@ extension _SettingsCategoryPageControls on _SettingsCategoryPageState {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _tile(
+        buildTile(
           context,
           icon: Icons.timer_outlined,
           title: tr('分享链接有效时长'),
@@ -592,13 +603,13 @@ extension _SettingsCategoryPageControls on _SettingsCategoryPageState {
   String _shareValidityLabel(int v) =>
       v % 60 == 0 ? tr('{h} 小时', {'h': v ~/ 60}) : tr('{m} 分钟', {'m': v});
 
-  String _failureBehaviorLabel(String v) => switch (v) {
+  String failureBehaviorLabel(String v) => switch (v) {
     'autoswitch' => tr('自动换源'),
     'stop' => tr('停止播放'),
     _ => tr('跳到下一首'),
   };
 
-  String _preferredSourceLabel(String v) {
+  String preferredSourceLabel(String v) {
     if (v.isEmpty) return tr('自动');
     for (final s in kOnlineSources) {
       if (s.id == v) return s.label;
@@ -606,18 +617,18 @@ extension _SettingsCategoryPageControls on _SettingsCategoryPageState {
     return tr('自动');
   }
 
-  String _sharePlaybackFailureBehaviorLabel(String v) =>
+  String sharePlaybackFailureBehaviorLabel(String v) =>
       v == 'pause' ? tr('暂停播放') : tr('替换播放');
 
-  String _qualityFallbackLabel(String v) => switch (v) {
+  String qualityFallbackLabel(String v) => switch (v) {
     'pause' => tr('暂停'),
     'higher' => tr('播放更高音质'),
     _ => tr('播放更低音质'),
   };
 
-  String _outputDeviceLabel(int id) => id == -1 ? tr('默认设备') : '设备 #$id';
+  String outputDeviceLabel(int id) => id == -1 ? tr('默认设备') : '设备 #$id';
 
-  String? _deviceFormatSubtitle(AudioOutputDevice? d) {
+  String? deviceFormatSubtitle(AudioOutputDevice? d) {
     if (d == null) return null;
     final rates = d.sampleRates
         .map((r) => r >= 1000 ? '${(r / 1000).toStringAsFixed(1)}kHz' : '$r Hz')
@@ -638,26 +649,26 @@ extension _SettingsCategoryPageControls on _SettingsCategoryPageState {
     return parts.isEmpty ? null : parts.join(' · ');
   }
 
-  String _fileNameStyleLabel(String v) => switch (v) {
+  String fileNameStyleLabel(String v) => switch (v) {
     'title-artist' => tr('标题 - 歌手'),
     'title-artist-album' => tr('标题 - 歌手 - 专辑'),
     _ => tr('歌手 - 标题'),
   };
 
   // MV 画质档位展示（存储键保持小写旧值，仅展示层映射；对齐桌面端 META 文案）
-  String _mvQualityKeyLabel(String v) => switch (v) {
+  String mvQualityKeyLabel(String v) => switch (v) {
     'uhd' => tr('超高清'),
     _ => v.toUpperCase(),
   };
 
-  String _mvQualityDescLabel(String v) => switch (v) {
+  String mvQualityDescLabel(String v) => switch (v) {
     '480p' => tr('清晰'),
     '720p' => tr('高清'),
     '1080p' => tr('全高清'),
     _ => tr('4K 规格'),
   };
 
-  String _uiScaleLabel(int index) => switch (index) {
+  String uiScaleLabel(int index) => switch (index) {
     -1 => tr('跟随系统'),
     0 => tr('小'),
     2 => tr('大'),

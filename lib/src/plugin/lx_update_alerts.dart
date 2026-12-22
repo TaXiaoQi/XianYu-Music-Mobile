@@ -17,6 +17,18 @@ import 'plugin_engine.dart';
 import 'plugin_provider.dart';
 import 'plugin_updates.dart';
 
+/// 插件自报更新链接的安全校验：仅接受带主机名的 http/https 绝对地址。
+/// 返回规范化后的 [Uri]；空值、自定义 scheme、`intent://`、空主机等返回 null。
+Uri? parseSafeUpdateUri(String? raw) {
+  final text = (raw ?? '').trim();
+  if (text.isEmpty) return null;
+  final uri = Uri.tryParse(text);
+  if (uri == null) return null;
+  if (uri.scheme != 'http' && uri.scheme != 'https') return null;
+  if (uri.host.isEmpty) return null;
+  return uri;
+}
+
 /// LX 插件自报更新事件流（源自引擎 load/call 结果）。
 final lxUpdateAlertEventsProvider = StreamProvider<LxUpdateAlertPayload>((
   ref,
@@ -141,7 +153,9 @@ class _LxUpdateAlertDialogState extends ConsumerState<_LxUpdateAlertDialog> {
 
   Future<void> _applyUpdate(LxUpdateAlertPayload alert) async {
     final source = _sourceFor(alert.pluginId);
-    final url = alert.updateUrl;
+    // url 来自插件自报的 updateAlert，属外部输入：仅接受 http/https 绝对
+    // 地址，拒绝 intent://、自定义 scheme 等可能拉起本机组件或越权跳转的链接。
+    final uri = parseSafeUpdateUri(alert.updateUrl);
     if (mounted) setState(() => _updating = true);
     void toastRoot(String msg) {
       final nav = appNavigatorKey.currentState;
@@ -159,10 +173,10 @@ class _LxUpdateAlertDialogState extends ConsumerState<_LxUpdateAlertDialog> {
 
     try {
       // 对齐桌面端：脚本直链原位替换；非脚本（网页）回退打开更新页
-      final script = url == null
+      final script = uri == null
           ? null
           : await fetchPluginScriptWithRetry(
-              url,
+              uri.toString(),
               connectionTimeout: const Duration(seconds: 10),
               responseTimeout: const Duration(seconds: 15),
               userAgent: 'Mozilla/5.0 (Linux; Android 12) AppleWebKit/537.36',
@@ -188,7 +202,7 @@ class _LxUpdateAlertDialogState extends ConsumerState<_LxUpdateAlertDialog> {
               currentVersion: source.version,
               newVersion: newVersion,
               newScript: script,
-              updateUrl: url!,
+              updateUrl: uri.toString(),
             ),
           );
           toastRoot(outcome.message);
@@ -197,15 +211,20 @@ class _LxUpdateAlertDialogState extends ConsumerState<_LxUpdateAlertDialog> {
             '[lxUpdateAlert] ${source.name} 更新完成: ${outcome.success}',
           );
         }
-      } else if (url != null) {
+      } else if (uri != null) {
         // 非脚本链接：交给浏览器打开（LX 官方行为）
         try {
-          await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+          await launchUrl(uri, mode: LaunchMode.externalApplication);
         } catch (e) {
           AppLog.warn('plugin', '[lxUpdateAlert] 打开更新页失败: $e');
         }
       } else {
-        toastRoot(tr('无法获取更新脚本'));
+        if (alert.updateUrl != null) {
+          AppLog.warn('plugin', '[lxUpdateAlert] 拒绝非 http(s) 更新链接');
+          toastRoot(tr('无法打开链接'));
+        } else {
+          toastRoot(tr('无法获取更新脚本'));
+        }
       }
     } catch (e) {
       AppLog.warn('plugin', '[lxUpdateAlert] 应用更新失败: $e');
@@ -220,7 +239,7 @@ class _LxUpdateAlertDialogState extends ConsumerState<_LxUpdateAlertDialog> {
     final source = _sourceFor(widget.alert.pluginId);
     final name = source?.name ?? tr('LX 音源插件');
     final version = source?.version ?? '';
-    final hasUrl = (widget.alert.updateUrl ?? '').isNotEmpty;
+    final hasUrl = parseSafeUpdateUri(widget.alert.updateUrl) != null;
     return AlertDialog(
       // 宽屏上钳制在 560dp 居中，避免更新日志被拉满整行
       insetPadding: agreementDialogInsetPadding(context),

@@ -1,9 +1,18 @@
-part of 'search_page.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../src/auth/account_api.dart';
+import '../../src/theme/theme_tint.dart';
+import '../../src/search/search_history_store.dart';
+import '../../src/widgets/stagger_in.dart';
+import '../../src/widgets/press_scale.dart';
+import '../../src/widgets/song_list_view.dart';
+import '../../src/i18n/i18n.dart';
 
 // ==================== 输入关键词联想视图 ====================
 
-class _SuggestionView extends StatelessWidget {
-  const _SuggestionView({
+class SuggestionView extends StatelessWidget {
+  const SuggestionView({
+    super.key,
     required this.query,
     required this.keywords,
     required this.topPadding,

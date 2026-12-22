@@ -34,7 +34,7 @@ Future<ShareLinkPreviewAction> showShareLinkPreviewDialog({
               Text(
                 tr('分享歌曲'),
                 textAlign: TextAlign.center,
-                style: TextStyle(
+                style: const TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
                   letterSpacing: 0.2,

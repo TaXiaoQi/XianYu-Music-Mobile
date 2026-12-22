@@ -464,7 +464,7 @@ class _LocalFolderTabState extends ConsumerState<_LocalFolderTab> {
           decoration: InputDecoration(
             labelText: tr('歌单名称 *'),
             hintText: tr('请输入新歌单名称'),
-            border: OutlineInputBorder(),
+            border: const OutlineInputBorder(),
             isDense: true,
           ),
         ),

@@ -13,8 +13,8 @@ class _WallpaperBrowseTab extends ConsumerStatefulWidget {
 class _WallpaperBrowseTabState extends ConsumerState<_WallpaperBrowseTab>
     with AutomaticKeepAliveClientMixin {
   List<Map<String, dynamic>> _wallpapers = [];
-  bool _loading = true;
-  String? _error;
+  bool loading = true;
+  String? lastError;
 
   @override
   bool get wantKeepAlive => true;
@@ -22,26 +22,26 @@ class _WallpaperBrowseTabState extends ConsumerState<_WallpaperBrowseTab>
   @override
   void initState() {
     super.initState();
-    _load();
+    load();
   }
 
-  Future<void> _load() async {
+  Future<void> load() async {
     setState(() {
-      _loading = true;
-      _error = null;
+      loading = true;
+      lastError = null;
     });
     try {
       final list = await ref.read(accountApiProvider).fetchWallpapers();
       if (!mounted) return;
       setState(() {
         _wallpapers = list;
-        _loading = false;
+        loading = false;
       });
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = e.toString().replaceFirst(RegExp(r'^AuthException: '), '');
-        _loading = false;
+        lastError = e.toString().replaceFirst(RegExp(r'^AuthException: '), '');
+        loading = false;
       });
     }
   }
@@ -50,22 +50,19 @@ class _WallpaperBrowseTabState extends ConsumerState<_WallpaperBrowseTab>
   Widget build(BuildContext context) {
     super.build(context);
     final scheme = Theme.of(context).colorScheme;
-    if (_loading) {
+    if (loading) {
       return const Center(child: CircularProgressIndicator());
     }
-    if (_error != null) {
+    if (lastError != null) {
       return Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(_error!, style: TextStyle(color: scheme.error)),
+            Text(lastError!, style: TextStyle(color: scheme.error)),
             const SizedBox(height: 12),
             PressableScale(
               pressScale: 0.92,
-              child: FilledButton.tonal(
-                onPressed: _load,
-                child: Text(tr('重试')),
-              ),
+              child: FilledButton.tonal(onPressed: load, child: Text(tr('重试'))),
             ),
           ],
         ),
@@ -80,7 +77,7 @@ class _WallpaperBrowseTabState extends ConsumerState<_WallpaperBrowseTab>
       );
     }
     return RefreshIndicator(
-      onRefresh: _load,
+      onRefresh: load,
       child: GridView.builder(
         padding: EdgeInsets.fromLTRB(12, 12 + widget.topInset, 12, 12),
         gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
@@ -92,15 +89,15 @@ class _WallpaperBrowseTabState extends ConsumerState<_WallpaperBrowseTab>
         itemCount: _wallpapers.length,
         itemBuilder: (context, i) {
           final w = _wallpapers[i];
-          return _WallpaperCard(wallpaper: w);
+          return WallpaperCard(wallpaper: w);
         },
       ),
     );
   }
 }
 
-class _WallpaperCard extends ConsumerWidget {
-  const _WallpaperCard({required this.wallpaper, this.statusBadge});
+class WallpaperCard extends ConsumerWidget {
+  const WallpaperCard({super.key, required this.wallpaper, this.statusBadge});
 
   final Map<String, dynamic> wallpaper;
   final String? statusBadge;
@@ -256,24 +253,24 @@ class _WallpaperCard extends ConsumerWidget {
     Navigator.of(context).push(
       coverPageRoute<void>(
         context,
-        (_) => _WallpaperPreviewPage(wallpaper: wallpaper),
+        (_) => WallpaperPreviewPage(wallpaper: wallpaper),
       ),
     );
   }
 }
 
-class _WallpaperPreviewPage extends ConsumerStatefulWidget {
-  const _WallpaperPreviewPage({required this.wallpaper});
+class WallpaperPreviewPage extends ConsumerStatefulWidget {
+  const WallpaperPreviewPage({super.key, required this.wallpaper});
 
   final Map<String, dynamic> wallpaper;
 
   @override
-  ConsumerState<_WallpaperPreviewPage> createState() =>
+  ConsumerState<WallpaperPreviewPage> createState() =>
       _WallpaperPreviewPageState();
 }
 
-class _WallpaperPreviewPageState extends ConsumerState<_WallpaperPreviewPage> {
-  void _setState(VoidCallback fn) => setState(fn);
+class _WallpaperPreviewPageState extends ConsumerState<WallpaperPreviewPage> {
+  void setPageState(VoidCallback fn) => setState(fn);
 
   String? _localPath;
 
@@ -291,7 +288,7 @@ class _WallpaperPreviewPageState extends ConsumerState<_WallpaperPreviewPage> {
     unawaited(
       guardFuture(
         _resolveInitialLocalPath(),
-        tag: 'lib/pages/wallpaper/wallpaper_center_page.gallery.dart:291',
+        tag: 'lib/pages/wallpaper/wallpaper_center_page.gallery.dart:289',
       ),
     );
   }
@@ -429,7 +426,7 @@ class _WallpaperPreviewPageState extends ConsumerState<_WallpaperPreviewPage> {
                       child: PressableScale(
                         pressScale: 0.92,
                         child: FilledButton.icon(
-                          onPressed: _busy ? null : _apply,
+                          onPressed: _busy ? null : apply,
                           icon: const Icon(Icons.tune),
                           label: Text(tr('应用壁纸')),
                         ),

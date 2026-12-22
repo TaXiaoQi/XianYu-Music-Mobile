@@ -1,23 +1,31 @@
-part of 'settings_category_page.dart';
+import '../../src/widgets/modern_dialog.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../src/core/settings.dart';
+import '../../src/widgets/app_toast.dart';
+import '../../src/i18n/i18n.dart';
+import '../../src/watch_link/watch_link_channel.dart';
+import '../../src/watch_link/watch_link_provider.dart';
+import 'settings_category_page.dart';
 
-extension _SettingsCategoryPageWatch on _SettingsCategoryPageState {
-  List<Widget> _watch(
+extension SettingsCategoryPageWatch on SettingsCategoryPageState {
+  List<Widget> buildWatchSection(
     BuildContext context,
     WidgetRef ref,
     AppSettings? s,
     SettingsNotifier n,
   ) {
     return [
-      _sectionHeader(context, tr('腕上联动')),
-      _CardGroup(
+      sectionHeader(context, tr('腕上联动')),
+      CardGroup(
         children: [
           _watchLinkageTile(context, ref, s, n),
           _watchCloudTile(context, s, n),
           _watchTransferTile(context, ref, s),
         ],
       ),
-      _sectionHeader(context, tr('设备管理')),
-      _CardGroup(
+      sectionHeader(context, tr('设备管理')),
+      CardGroup(
         children: [
           _watchLinkStatusTile(context, ref, s),
           _watchConnectTile(context, ref, s),
@@ -42,7 +50,7 @@ extension _SettingsCategoryPageWatch on _SettingsCategoryPageState {
         : watchName.isNotEmpty
         ? tr('已连接：{name}', {'name': watchName})
         : tr('连接手机时可用手表遥控播放');
-    return _switchTile(
+    return switchTile(
       context,
       icon: Icons.watch_outlined,
       title: tr('腕上联动'),
@@ -67,7 +75,7 @@ extension _SettingsCategoryPageWatch on _SettingsCategoryPageState {
   ) {
     final enabled = s?.watchLinkCloudEnabled ?? true;
     final subtitle = !enabled ? tr('关闭后手表仅在蓝牙连接时可用') : tr('蓝牙不可用时经服务器中继保持连接');
-    return _switchTile(
+    return switchTile(
       context,
       icon: Icons.cloud_sync_outlined,
       title: tr('云端兜底通道'),
@@ -82,7 +90,7 @@ extension _SettingsCategoryPageWatch on _SettingsCategoryPageState {
     WidgetRef ref,
     AppSettings? s,
   ) {
-    return _tile(
+    return buildTile(
       context,
       icon: Icons.send_outlined,
       title: tr('传递给腕上设备'),
@@ -115,7 +123,7 @@ extension _SettingsCategoryPageWatch on _SettingsCategoryPageState {
         ? tr('已连接 {name}', {'name': name})
         : tr('未连接');
     final cloud = !cloudEnabled ? tr('未开启') : (cloudOn ? tr('在线') : tr('离线'));
-    return _tile(
+    return buildTile(
       context,
       icon: Icons.connect_without_contact,
       title: tr('联动状态'),
@@ -133,7 +141,7 @@ extension _SettingsCategoryPageWatch on _SettingsCategoryPageState {
     final name = ref.watch(watchLinkConnectedNameProvider);
     final cloudOn = ref.watch(watchLinkCloudOnlineProvider);
     final connected = name.isNotEmpty || cloudOn;
-    return _tile(
+    return buildTile(
       context,
       icon: Icons.link_off_outlined,
       title: tr('断开连接'),
@@ -162,7 +170,7 @@ extension _SettingsCategoryPageWatch on _SettingsCategoryPageState {
     AppSettings? s,
   ) {
     final connectedName = ref.watch(watchLinkConnectedNameProvider);
-    return _tile(
+    return buildTile(
       context,
       icon: Icons.add_link_outlined,
       title: tr('主动连接手表'),
@@ -226,7 +234,7 @@ extension _SettingsCategoryPageWatch on _SettingsCategoryPageState {
   }
 
   Widget _watchWakeTile(BuildContext context, WidgetRef ref) {
-    return _tile(
+    return buildTile(
       context,
       icon: Icons.ring_volume_outlined,
       title: tr('唤醒手表应用'),
@@ -301,7 +309,7 @@ extension _SettingsCategoryPageWatch on _SettingsCategoryPageState {
     final today =
         '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
     final hasAuth = mode == 'remember' || (s?.watchLinkAskDate == today);
-    return _tile(
+    return buildTile(
       context,
       icon: Icons.restart_alt_outlined,
       title: tr('重置联动授权'),

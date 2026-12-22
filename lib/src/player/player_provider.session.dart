@@ -1,4 +1,18 @@
-part of 'player_provider.dart';
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:permission_handler/permission_handler.dart';
+import '../core/application_logger.dart';
+import '../core/db_path.dart';
+import '../core/json_safe.dart';
+import '../core/settings.dart';
+import '../favorites/favorites_provider.dart';
+import '../library/saf_channel.dart';
+import '../online/cover_proxy.dart';
+import '../remote/remote_library_service.dart';
+import '../rust/api.dart' hide normalizeMediaRequestHeaders, sanitizeMediaUrl;
+import 'player_provider.dart';
 
 extension PlayerNotifierSession on PlayerNotifier {
   /// 媒体会话内容签名：元数据没变就绝不下发。
@@ -9,23 +23,23 @@ extension PlayerNotifierSession on PlayerNotifier {
   String? _mediaSessionSignature() {
     final cur = state.current;
     if (cur == null) return null;
-    final fav = _ref.read(favoritesProvider).contains(cur.path);
+    final fav = stateRef.read(favoritesProvider).contains(cur.path);
     return '${cur.path}|${cur.coverPath}|${cur.coverUrl}'
         '|${state.duration}|${state.isPlaying}|${state.queueIndex}'
         '|${state.playMode}|${state.queue.length}|$fav';
   }
 
-  void _syncToSystemMediaSession({bool force = false}) {
+  void syncToSystemMediaSession({bool force = false}) {
     final sig = _mediaSessionSignature();
     if (sig == null) return;
-    if (!force && sig == _mediaSessionSig) return;
-    _mediaSessionSig = sig;
+    if (!force && sig == mediaSessionSig) return;
+    mediaSessionSig = sig;
     final playback = state;
-    final token = ++_mediaSyncToken;
+    final token = ++mediaSyncToken;
     unawaited(
       guardFuture(
         _syncToSystemMediaSessionNow(playback, token),
-        tag: 'lib/src/player/player_provider.session.dart:25',
+        tag: 'lib/src/player/player_provider.session.dart:40',
       ),
     );
   }
@@ -57,34 +71,34 @@ extension PlayerNotifierSession on PlayerNotifier {
         unawaited(
           guardFuture(
             _materializeLocalHdCover(cur),
-            tag: 'lib/src/player/player_provider.session.dart:52',
+            tag: 'lib/src/player/player_provider.session.dart:72',
           ),
         );
       }
     }
-    if (token != _mediaSyncToken) return;
-    final handler = _ref.read(playerRuntimeProvider).audioHandler;
+    if (token != mediaSyncToken) return;
+    final handler = stateRef.read(playerRuntimeProvider).audioHandler;
     if (handler == null) return;
     await handler.syncMediaItem(item, playback.duration);
-    if (token != _mediaSyncToken) return;
+    if (token != mediaSyncToken) return;
     if (playback.queue.isNotEmpty) {
       await handler.syncQueue(
         playback.queue,
         coverMaterializer.notifCoverCache,
       );
-      if (token != _mediaSyncToken) return;
+      if (token != mediaSyncToken) return;
     }
     handler.syncPlaybackState(
       isPlaying: playback.isPlaying,
       positionSecs: playback.position,
       durationSecs: playback.duration,
-      isFavorite: _ref.read(favoritesProvider).contains(cur.path),
+      isFavorite: stateRef.read(favoritesProvider).contains(cur.path),
       playMode: playback.playMode,
       queueIndex: playback.queueIndex,
     );
   }
 
-  Future<void> _resolveNotificationCover(QueueItem item) async {
+  Future<void> resolveNotificationCover(QueueItem item) async {
     if (item.isOnline) return;
     if (item.coverUrl?.isNotEmpty == true) return;
     final cp = item.coverPath;
@@ -113,8 +127,8 @@ extension PlayerNotifierSession on PlayerNotifier {
     if (coverMaterializer.hdCoverCache.containsKey(item.path)) return;
     coverMaterializer.hdCoverPending.add(item.path);
     try {
-      final dbPath = await _ref.read(dbPathProvider.future);
-      final cacheRoot = await _ref.read(coverCacheRootProvider.future);
+      final dbPath = await stateRef.read(dbPathProvider.future);
+      final cacheRoot = await stateRef.read(coverCacheRootProvider.future);
       final p = await getSongCover(
         dbPath: dbPath,
         cacheRoot: cacheRoot,
@@ -123,7 +137,7 @@ extension PlayerNotifierSession on PlayerNotifier {
       if (p.isEmpty) return;
       coverMaterializer.hdCoverCache[item.path] = p;
       if (state.current?.path == item.path) {
-        _syncToSystemMediaSession();
+        syncToSystemMediaSession();
       }
     } catch (_) {
       // 提取失败保持缩略图占位，下次播放重新尝试。
@@ -136,8 +150,8 @@ extension PlayerNotifierSession on PlayerNotifier {
     final n = state.queue.length;
     if (n == 0 || count <= 0 || state.playMode == 1) return const [];
     if (state.playMode == 2) {
-      if (_shuffleFuture.isEmpty) return const [];
-      final i = state.queue.indexWhere((q) => q.path == _shuffleFuture.last);
+      if (shuffleFuture.isEmpty) return const [];
+      final i = state.queue.indexWhere((q) => q.path == shuffleFuture.last);
       return i >= 0 ? [state.queue[i]] : const [];
     }
     final start = state.queueIndex < 0 ? 0 : state.queueIndex + 1;
@@ -152,7 +166,7 @@ extension PlayerNotifierSession on PlayerNotifier {
   Future<String?> resolveLinkCoverPath(QueueItem item) async {
     if (item.isOnline || item.coverUrl?.isNotEmpty == true) return null;
     try {
-      await _resolveNotificationCover(item);
+      await resolveNotificationCover(item);
     } catch (_) {
       return null;
     }
@@ -167,8 +181,8 @@ extension PlayerNotifierSession on PlayerNotifier {
     }
     coverMaterializer.notifCoverCache[item.path] = '';
     try {
-      final dbPath = await _ref.read(dbPathProvider.future);
-      final cacheRoot = await _ref.read(coverCacheRootProvider.future);
+      final dbPath = await stateRef.read(dbPathProvider.future);
+      final cacheRoot = await stateRef.read(coverCacheRootProvider.future);
       var p = await getSongCoverThumbnail(
         dbPath: dbPath,
         cacheRoot: cacheRoot,
@@ -189,7 +203,7 @@ extension PlayerNotifierSession on PlayerNotifier {
       }
       coverMaterializer.notifCoverCache[item.path] = p;
       if (p.isNotEmpty && state.current?.path == item.path) {
-        _syncToSystemMediaSession();
+        syncToSystemMediaSession();
       } else if (p.isEmpty) {
         AppLog.info('media_cover', '缩略图兜底为空: ${item.path}');
       }
@@ -200,14 +214,14 @@ extension PlayerNotifierSession on PlayerNotifier {
     }
   }
 
-  void _preloadQueueCovers() {
+  void preloadQueueCovers() {
     final targets = <QueueItem>{};
     for (var k = 1; k <= 6 && state.queueIndex + k < state.queue.length; k++) {
       targets.add(state.queue[state.queueIndex + k]);
     }
     if (state.playMode == 2 && state.queue.length > 1) {
       for (var i = 0; i < 3; i++) {
-        final idx = _rand.nextInt(state.queue.length);
+        final idx = rand.nextInt(state.queue.length);
         if (idx != state.queueIndex) targets.add(state.queue[idx]);
       }
     }
@@ -226,15 +240,15 @@ extension PlayerNotifierSession on PlayerNotifier {
     try {
       if (item.isOnline) {
         final url = item.coverUrl;
-        final coverProxy = _ref.read(coverProxyProvider);
+        final coverProxy = stateRef.read(coverProxyProvider);
         if (url != null && url.isNotEmpty && coverProxy.needsProxy(url)) {
           await coverProxy.fetch(url);
         }
         return;
       }
       if (item.coverUrl?.isNotEmpty == true) return;
-      final dbPath = await _ref.read(dbPathProvider.future);
-      final cacheRoot = await _ref.read(coverCacheRootProvider.future);
+      final dbPath = await stateRef.read(dbPathProvider.future);
+      final cacheRoot = await stateRef.read(coverCacheRootProvider.future);
       await getSongCoverThumbnail(
         dbPath: dbPath,
         cacheRoot: cacheRoot,
@@ -245,11 +259,11 @@ extension PlayerNotifierSession on PlayerNotifier {
     }
   }
 
-  Future<void> _restoreSession() async {
+  Future<void> restoreSession() async {
     try {
       String jsonStr = '';
       try {
-        final dbPath = await _ref.read(dbPathProvider.future);
+        final dbPath = await stateRef.read(dbPathProvider.future);
         jsonStr = await loadPlaybackSession(dbPath: dbPath);
       } catch (e) {
         AppLog.warn('session', '读取数据库播放会话失败: $e');
@@ -335,37 +349,37 @@ extension PlayerNotifierSession on PlayerNotifier {
 
       if (!currentItem.isOnline && currentItem.coverUrl?.isNotEmpty != true) {
         try {
-          await _resolveNotificationCover(currentItem);
+          await resolveNotificationCover(currentItem);
         } catch (e) {
           AppLog.debug('player', '恢复封面解析失败: $e');
         }
       }
-      _syncToSystemMediaSession();
+      syncToSystemMediaSession();
 
-      final vol = _ref.read(settingsProvider).valueOrNull?.volume ?? 1.0;
-      await _player.setVolume(vol);
+      final vol = stateRef.read(settingsProvider).valueOrNull?.volume ?? 1.0;
+      await player.setVolume(vol);
 
       if (!currentItem.isOnline) {
         if (currentItem.path.startsWith('cloud://')) {
           // 网盘曲目：直链需起播时经 _playCloud 现取，恢复阶段不能预载——
           // cloud:// 不是文件路径，喂给 DSP/ExoPlayer 只会「文件不存在」，
           // 还会白烧 60s DSP 冷却，污染紧随其后的真实起播（2026-10-17 实测）
-          _restoredLocalPending = pos;
-        } else if (PlayerNotifier._isRemotePath(currentItem.path)) {
-          final cached = await _preloadRemote(currentItem);
-          await _updateRgGain(cached);
+          restoredLocalPending = pos;
+        } else if (PlayerNotifier.isRemotePath(currentItem.path)) {
+          final cached = await preloadRemote(currentItem);
+          await updateRgGain(cached);
           await seek(pos);
-          await _player.setVolume(_effectiveVolume());
+          await player.setVolume(effectiveVolume());
         } else if (SafChannel.isSafPath(currentItem.path)) {
-          _restoredLocalPending = pos;
+          restoredLocalPending = pos;
         } else {
-          await _updateRgGain(currentItem.path);
+          await updateRgGain(currentItem.path);
           final useExclusive =
-              _ref.read(settingsProvider).valueOrNull?.usbExclusiveOutput ??
+              stateRef.read(settingsProvider).valueOrNull?.usbExclusiveOutput ??
               false;
           var restored = false;
           if (useExclusive) {
-            restored = await _tryStartExclusive(
+            restored = await tryStartExclusive(
               currentItem.path,
               startAtSecs: pos,
               isPlaying: false,
@@ -375,18 +389,18 @@ extension PlayerNotifierSession on PlayerNotifier {
             var path = currentItem.path;
             final isHttpSource =
                 path.startsWith('http://') || path.startsWith('https://');
-            if (PlayerNotifier._isTranscodePath(path) && !isHttpSource) {
+            if (PlayerNotifier.isTranscodePath(path) && !isHttpSource) {
               try {
                 path = (await RemoteLibraryService(
-                  _ref,
+                  stateRef,
                 ).transcodeToWav(path)).path;
-                await _updateRgGain(path);
+                await updateRgGain(path);
               } catch (e) {
                 AppLog.warn('session', '转码预载失败: $e');
               }
             }
             if (!isHttpSource) {
-              restored = await _tryStartDspPipeline(
+              restored = await tryStartDspPipeline(
                 path,
                 startAtSecs: pos,
                 isPlaying: false,
@@ -394,17 +408,17 @@ extension PlayerNotifierSession on PlayerNotifier {
             }
             if (!restored) {
               try {
-                await _setLocalSource(path);
+                await setLocalSource(path);
                 await seek(pos);
               } catch (e) {
                 AppLog.warn('session', '本地曲目预加载失败: $e');
               }
-              await _player.setVolume(_effectiveVolume());
+              await player.setVolume(effectiveVolume());
             }
           }
         }
       } else {
-        _restoredOnlinePending = pos;
+        restoredOnlinePending = pos;
       }
       AppLog.info(
         'session',
@@ -418,12 +432,12 @@ extension PlayerNotifierSession on PlayerNotifier {
       // 续播类，与蓝牙自动续播互斥防双触发。
       if (state.current != null) {
         try {
-          final s = await _ref.read(settingsProvider.future);
+          final s = await stateRef.read(settingsProvider.future);
           if (s.autoPlayOnLaunch) {
             unawaited(
               guardFuture(
                 toggle(origin: 'autoPlayOnLaunch'),
-                tag: 'lib/src/player/player_provider.session.dart:413',
+                tag: 'lib/src/player/player_provider.session.dart:438',
               ),
             );
           }
@@ -442,17 +456,17 @@ extension PlayerNotifierSession on PlayerNotifier {
     return dot > 0 ? name.substring(0, dot) : name;
   }
 
-  void _persistPositionDebounced() {
+  void persistPositionDebounced() {
     final current = state.current;
     if (current == null) return;
     final now = DateTime.now();
-    if (now.difference(_lastPosPersist).inSeconds < 5) return;
-    _lastPosPersist = now;
+    if (now.difference(lastPosPersist).inSeconds < 5) return;
+    lastPosPersist = now;
     final pos = state.position;
     final isPlaying = state.isPlaying;
     Future(() async {
       try {
-        final dbPath = await _ref.read(dbPathProvider.future);
+        final dbPath = await stateRef.read(dbPathProvider.future);
         await updatePlaybackPosition(
           dbPath: dbPath,
           positionSecs: pos,
@@ -464,9 +478,9 @@ extension PlayerNotifierSession on PlayerNotifier {
     });
   }
 
-  Future<void> _ensureNotificationPermission() async {
-    if (_notifPermissionAsked) return;
-    _notifPermissionAsked = true;
+  Future<void> ensureNotificationPermission() async {
+    if (notifPermissionAsked) return;
+    notifPermissionAsked = true;
     if (!Platform.isAndroid) return;
     try {
       final status = await Permission.notification.status;
@@ -476,10 +490,10 @@ extension PlayerNotifierSession on PlayerNotifier {
     }
   }
 
-  Future<void> _persistSession() async {
+  Future<void> persistSession() async {
     try {
-      final dbPath = await _ref.read(dbPathProvider.future);
-      final settings = _ref.read(settingsProvider).valueOrNull;
+      final dbPath = await stateRef.read(dbPathProvider.future);
+      final settings = stateRef.read(settingsProvider).valueOrNull;
       final item = state.current;
       if (item == null || state.queue.isEmpty) {
         await savePlaybackSession(

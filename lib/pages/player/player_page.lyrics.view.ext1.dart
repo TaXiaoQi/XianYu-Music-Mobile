@@ -1,6 +1,6 @@
-part of 'player_page.dart';
+part of 'player_page.lyrics.view.dart';
 
-extension _LyricsViewStatePart1 on _LyricsViewState {
+extension _LyricsViewStatePart1 on LyricsViewState {
   bool get _blurSteady =>
       !_userInteracted &&
       DateTime.now().millisecondsSinceEpoch >= _blurSteadyAtMs;
@@ -9,7 +9,7 @@ extension _LyricsViewStatePart1 on _LyricsViewState {
     _blurSteadyAtMs = DateTime.now().millisecondsSinceEpoch + 700;
     _blurSteadyTimer?.cancel();
     _blurSteadyTimer = Timer(const Duration(milliseconds: 700), () {
-      if (mounted) _setState(() {});
+      if (mounted) setPageState(() {});
     });
   }
 
@@ -25,7 +25,7 @@ extension _LyricsViewStatePart1 on _LyricsViewState {
         '|a${_align.index}';
   }
 
-  _BlurredLineSnapshot? _findFallbackSnapshot(
+  BlurredLineSnapshot? _findFallbackSnapshot(
     int index,
     double sigma,
     double mainFont,
@@ -36,7 +36,7 @@ extension _LyricsViewStatePart1 on _LyricsViewState {
         '|f${mainFont.toStringAsFixed(1)}|w$widthBucket'
         '|t${_showTranslation ? 1 : 0}|r${_showRomaji ? 1 : 0}'
         '|a${_align.index}';
-    _BlurredLineSnapshot? best;
+    BlurredLineSnapshot? best;
     var bestDiff = 1.5;
     for (final entry in _blurSnapshots.entries) {
       final k = entry.key;
@@ -58,7 +58,7 @@ extension _LyricsViewStatePart1 on _LyricsViewState {
     if (_blurCapturing.contains(key)) return;
     _blurCapturing.add(key);
     _blurCaptureQueue.add(
-      _BlurCaptureTask(index: index, key: key, sigma: sigma),
+      BlurCaptureTask(index: index, key: key, sigma: sigma),
     );
     _pumpBlurCaptures();
   }
@@ -82,7 +82,7 @@ extension _LyricsViewStatePart1 on _LyricsViewState {
     });
   }
 
-  Future<void> _captureBlurLine(_BlurCaptureTask task) async {
+  Future<void> _captureBlurLine(BlurCaptureTask task) async {
     if (!mounted || !_blurSteady) return;
     final gk = _blurBoundaryKeys[task.index];
     final boundary =
@@ -123,16 +123,16 @@ extension _LyricsViewStatePart1 on _LyricsViewState {
       blurred.dispose();
       return;
     }
-    while (_blurSnapshots.length >= _LyricsViewState._blurSnapshotCap) {
+    while (_blurSnapshots.length >= LyricsViewState._blurSnapshotCap) {
       _blurSnapshots.remove(_blurSnapshots.keys.first)?.dispose();
     }
     _blurSnapshots.remove(task.key)?.dispose();
-    _blurSnapshots[task.key] = _BlurredLineSnapshot(
+    _blurSnapshots[task.key] = BlurredLineSnapshot(
       image: blurred,
       width: boundary.size.width,
       height: boundary.size.height,
     );
-    if (mounted) _setState(() {});
+    if (mounted) setPageState(() {});
   }
 
   void _clearBlurSnapshots() {
@@ -174,18 +174,18 @@ extension _LyricsViewStatePart1 on _LyricsViewState {
     if (!_pullActive) return;
     const durationMs = 550;
     final t = _pullWatch.elapsedMilliseconds;
-    final globalE = _pullEase(t / durationMs);
+    final globalE = pullEase(t / durationMs);
     final contribution = _pullDistance * globalE;
     var changed = _pullOffsets.isNotEmpty;
     var previous = 0.0;
     for (var i = _pullAnchor + 1; i <= _pullAnchor + 16; i++) {
-      if (i >= _lines.length) break;
+      if (i >= lyricLines.length) break;
       final startMs = _pullDelayMs * (i - _pullAnchor);
       double offset;
       if (t < startMs) {
         offset = contribution;
       } else {
-        final itemE = _pullEase((t - startMs) / durationMs);
+        final itemE = pullEase((t - startMs) / durationMs);
         offset = (contribution - _pullDistance * itemE).clamp(
           0.0,
           double.infinity,
@@ -209,17 +209,17 @@ extension _LyricsViewStatePart1 on _LyricsViewState {
   void _onPositionChanged(double next) {
     final isPlaying = ref.read(playerProvider).isPlaying;
     final jumped = (next - _displayPos).abs() > 1.2;
-    _anchorPos = next;
-    _anchorWatch.reset();
+    anchorPos = next;
+    anchorWatch.reset();
     if (jumped) {
       _recenterTimer?.cancel();
       _userInteracted = false;
       _displayPos = next;
-      _progress.value = next;
+      playbackProgress.value = next;
       _autoScrollToActiveLine(force: true);
     } else if (!isPlaying) {
       _displayPos = next;
-      _progress.value = next;
+      playbackProgress.value = next;
     }
     _syncTicker();
     _autoScrollToActiveLine();
@@ -228,44 +228,44 @@ extension _LyricsViewStatePart1 on _LyricsViewState {
       _prevActiveIndex = _renderActiveIndex;
       _renderActiveIndex = idx;
       _enterBlurTransition();
-      if (mounted) _setState(() {});
+      if (mounted) setPageState(() {});
     }
   }
 
   void _onTick(Duration _) {
     _advancePull();
-    final next = _anchorPos + _anchorWatch.elapsedMilliseconds / 1000.0;
+    final next = anchorPos + anchorWatch.elapsedMilliseconds / 1000.0;
     if ((next - _displayPos).abs() < 0.002) return;
     _displayPos = next;
-    _progress.value = next;
+    playbackProgress.value = next;
     _autoScrollToActiveLine();
     final idx = _activeIndexFor(_displayPos);
     if (idx != _renderActiveIndex) {
       _prevActiveIndex = _renderActiveIndex;
       _renderActiveIndex = idx;
-      if (mounted) _setState(() {});
+      if (mounted) setPageState(() {});
     }
   }
 
   void _syncTicker() {
     final st = ref.read(playerProvider);
     final shouldRun = st.isPlaying && widget.visible;
-    if (shouldRun && !_ticker.isActive) {
-      _anchorPos = st.position;
-      _displayPos = _anchorPos;
-      _progress.value = _anchorPos;
+    if (shouldRun && !ticker.isActive) {
+      anchorPos = st.position;
+      _displayPos = anchorPos;
+      playbackProgress.value = anchorPos;
       _pendingCenterJump = true;
       _pendingCenterFallback?.cancel();
-      _anchorWatch
+      anchorWatch
         ..reset()
         ..start();
-      _ticker.start();
-    } else if (!shouldRun && _ticker.isActive) {
-      _ticker.stop();
-      _anchorWatch.stop();
+      ticker.start();
+    } else if (!shouldRun && ticker.isActive) {
+      ticker.stop();
+      anchorWatch.stop();
       if (!st.isPlaying) {
-        _displayPos = _anchorPos;
-        _progress.value = _anchorPos;
+        _displayPos = anchorPos;
+        playbackProgress.value = anchorPos;
         _cancelPull();
       }
     }
@@ -275,7 +275,7 @@ extension _LyricsViewStatePart1 on _LyricsViewState {
     _recenterTimer?.cancel();
     _cancelPull();
     if (!_userInteracted) {
-      _setState(() {
+      setPageState(() {
         _userInteracted = true;
       });
     }
@@ -293,7 +293,7 @@ extension _LyricsViewStatePart1 on _LyricsViewState {
   void _recenterToActiveLine() {
     _recenterTimer?.cancel();
     if (mounted) {
-      _setState(() {
+      setPageState(() {
         _userInteracted = false;
       });
       _enterBlurTransition();

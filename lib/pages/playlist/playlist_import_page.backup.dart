@@ -138,7 +138,10 @@ class _BackupImportTabState extends ConsumerState<_BackupImportTab> {
                 const SizedBox(height: 12),
                 Text(
                   tr('关联插件：'),
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
                 const SizedBox(height: 4),
                 for (final assoc in prepared.associations)
@@ -213,8 +216,14 @@ class _BackupImportTabState extends ConsumerState<_BackupImportTab> {
               onPressed: _loading ? null : _pickLocalFile,
               icon: const Icon(Icons.folder_open, size: 24),
               label: Padding(
-                padding: EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                child: Text(tr('选择本地备份文件'), style: TextStyle(fontSize: 15)),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 12,
+                ),
+                child: Text(
+                  tr('选择本地备份文件'),
+                  style: const TextStyle(fontSize: 15),
+                ),
               ),
             ),
           ),

@@ -1,294 +1,294 @@
-part of 'settings_page.dart';
+import 'settings_page.widgets.dart';
 
-const List<_SearchItem> _settingsSearchItemsPart2 = <_SearchItem>[
-  _SearchItem(
+const List<SearchItem> settingsSearchItemsPart2 = <SearchItem>[
+  SearchItem(
     label: '列表大小',
     section: '列表',
     path: '/settings/appearance',
     categoryName: '外观',
     keywords: '歌曲 歌手 专辑 歌单 尺寸',
   ),
-  _SearchItem(
+  SearchItem(
     label: '字体大小',
     section: '字体',
     path: '/settings/appearance',
     categoryName: '外观',
     keywords: '字号 字体 文字 大小 缩放 跟随系统',
   ),
-  _SearchItem(
+  SearchItem(
     label: '显示翻译',
     section: '歌词显示',
     path: '/settings/lyrics',
     categoryName: '歌词',
     keywords: '翻译 translation',
   ),
-  _SearchItem(
+  SearchItem(
     label: '已播放颜色',
     section: '歌词显示',
     path: '/settings/lyrics',
     categoryName: '歌词',
     keywords: '歌词颜色 已播放',
   ),
-  _SearchItem(
+  SearchItem(
     label: '未播放颜色',
     section: '歌词显示',
     path: '/settings/lyrics',
     categoryName: '歌词',
     keywords: '歌词颜色 未播放',
   ),
-  _SearchItem(
+  SearchItem(
     label: '逐字动效',
     section: '歌词显示',
     path: '/settings/lyrics',
     categoryName: '歌词',
     keywords: '卡拉OK 逐字 动画',
   ),
-  _SearchItem(
+  SearchItem(
     label: '桌面歌词窗',
     section: '桌面歌词',
     path: '/settings/lyrics',
     categoryName: '歌词',
     keywords: '桌面 悬浮 卡拉OK 逐字 歌词窗',
   ),
-  _SearchItem(
+  SearchItem(
     label: '文字颜色',
     section: '桌面歌词',
     path: '/settings/lyrics',
     categoryName: '歌词',
     keywords: '歌词颜色',
   ),
-  _SearchItem(
+  SearchItem(
     label: '未播放颜色',
     section: '桌面歌词',
     path: '/settings/lyrics',
     categoryName: '歌词',
     keywords: '未播放 歌词颜色',
   ),
-  _SearchItem(
+  SearchItem(
     label: '不透明度',
     section: '桌面歌词',
     path: '/settings/lyrics',
     categoryName: '歌词',
     keywords: '透明度 opacity',
   ),
-  _SearchItem(
+  SearchItem(
     label: '字号',
     section: '桌面歌词',
     path: '/settings/lyrics',
     categoryName: '歌词',
     keywords: '字体大小',
   ),
-  _SearchItem(
+  SearchItem(
     label: '副行字号',
     section: '桌面歌词',
     path: '/settings/lyrics',
     categoryName: '歌词',
     keywords: '字体',
   ),
-  _SearchItem(
+  SearchItem(
     label: '使用歌词字体',
     section: '桌面歌词',
     path: '/settings/lyrics',
     categoryName: '歌词',
     keywords: '字体 播放页',
   ),
-  _SearchItem(
+  SearchItem(
     label: '显示罗马音',
     section: '桌面歌词',
     path: '/settings/lyrics',
     categoryName: '歌词',
     keywords: '罗马音 romaji',
   ),
-  _SearchItem(
+  SearchItem(
     label: '显示背景歌词',
     section: '桌面歌词',
     path: '/settings/lyrics',
     categoryName: '歌词',
     keywords: '背景 歌词',
   ),
-  _SearchItem(
+  SearchItem(
     label: '暂停时隐藏',
     section: '桌面歌词',
     path: '/settings/lyrics',
     categoryName: '歌词',
     keywords: '隐藏 暂停',
   ),
-  _SearchItem(
+  SearchItem(
     label: '横屏时隐藏',
     section: '桌面歌词',
     path: '/settings/lyrics',
     categoryName: '歌词',
     keywords: '横屏 隐藏',
   ),
-  _SearchItem(
+  SearchItem(
     label: '宽度',
     section: '桌面歌词',
     path: '/settings/lyrics',
     categoryName: '歌词',
     keywords: '宽',
   ),
-  _SearchItem(
+  SearchItem(
     label: '水平位置',
     section: '桌面歌词',
     path: '/settings/lyrics',
     categoryName: '歌词',
     keywords: '左右 位置',
   ),
-  _SearchItem(
+  SearchItem(
     label: '垂直位置',
     section: '桌面歌词',
     path: '/settings/lyrics',
     categoryName: '歌词',
     keywords: '上下 位置',
   ),
-  _SearchItem(
+  SearchItem(
     label: '锁定位置',
     section: '桌面歌词',
     path: '/settings/lyrics',
     categoryName: '歌词',
     keywords: '锁定 拖动',
   ),
-  _SearchItem(
+  SearchItem(
     label: '重置位置',
     section: '桌面歌词',
     path: '/settings/lyrics',
     categoryName: '歌词',
     keywords: '重置 还原',
   ),
-  _SearchItem(
+  SearchItem(
     label: '车机歌词',
     section: '车机歌词',
     path: '/settings/lyrics',
     categoryName: '歌词',
     keywords: '通知栏 锁屏 车机 蓝牙 状态栏',
   ),
-  _SearchItem(
+  SearchItem(
     label: '蓝牙歌词',
     section: '车机歌词',
     path: '/settings/lyrics',
     categoryName: '歌词',
     keywords: '车机 汽车 AVRCP 媒体会话 蓝牙播放',
   ),
-  _SearchItem(
+  SearchItem(
     label: '音量',
     section: '播放',
     path: '/settings/playback',
     categoryName: '播放',
     keywords: 'volume 声音',
   ),
-  _SearchItem(
+  SearchItem(
     label: '双击播放歌曲',
     section: '播放',
     path: '/settings/playback',
     categoryName: '播放',
     keywords: '双击 单击 播放',
   ),
-  _SearchItem(
+  SearchItem(
     label: '音量平衡',
     section: '音量平衡',
     path: '/settings/playback',
     categoryName: '播放',
     keywords: 'ReplayGain 响度 标准化',
   ),
-  _SearchItem(
+  SearchItem(
     label: '整体增益偏移',
     section: '音量平衡',
     path: '/settings/playback',
     categoryName: '播放',
     keywords: 'ReplayGain dB 增益',
   ),
-  _SearchItem(
+  SearchItem(
     label: '防削波破音保护',
     section: '音量平衡',
     path: '/settings/playback',
     categoryName: '播放',
     keywords: '峰值 clipping 破音',
   ),
-  _SearchItem(
+  SearchItem(
     label: '播放默认音质',
     section: '播放行为',
     path: '/settings/playback',
     categoryName: '播放',
     keywords: '无损 Hi-Res 320k 音质',
   ),
-  _SearchItem(
+  SearchItem(
     label: '起播失败行为',
     section: '播放行为',
     path: '/settings/playback',
     categoryName: '播放',
     keywords: '播放失败 换源',
   ),
-  _SearchItem(
+  SearchItem(
     label: '音质回退行为',
     section: '播放行为',
     path: '/settings/playback',
     categoryName: '播放',
     keywords: '降级 回退 音质',
   ),
-  _SearchItem(
+  SearchItem(
     label: '分享链接有效时长',
     section: '分享',
     path: '/settings/playback',
     categoryName: '播放',
     keywords: '分享 过期',
   ),
-  _SearchItem(
+  SearchItem(
     label: '分享链接播放失败行为',
     section: '分享',
     path: '/settings/playback',
     categoryName: '播放',
     keywords: '分享 失败',
   ),
-  _SearchItem(
+  SearchItem(
     label: '输出设备',
     section: '输出',
     path: '/settings/playback',
     categoryName: '播放',
     keywords: 'USB DAC 声卡 扬声器 耳机',
   ),
-  _SearchItem(
+  SearchItem(
     label: 'USB 独占输出 (Bit-perfect)',
     section: '输出',
     path: '/settings/playback',
     categoryName: '播放',
     keywords: '独占 绕过混音 位完美',
   ),
-  _SearchItem(
+  SearchItem(
     label: 'Bit-perfect 直出',
     section: '输出',
     path: '/settings/playback',
     categoryName: '播放',
     keywords: '位完美 直出 DAC 独占',
   ),
-  _SearchItem(
+  SearchItem(
     label: 'DSD 原生直出',
     section: '输出',
     path: '/settings/playback',
     categoryName: '播放',
     keywords: 'DSD DoP 直通 独占',
   ),
-  _SearchItem(
+  SearchItem(
     label: '下载路径',
     section: '下载',
     path: '/settings/download',
     categoryName: '下载',
     keywords: '保存 文件夹 目录',
   ),
-  _SearchItem(
+  SearchItem(
     label: '下载音质',
     section: '下载',
     path: '/settings/download',
     categoryName: '下载',
     keywords: '无损 Hi-Res 320k',
   ),
-  _SearchItem(
+  SearchItem(
     label: '下载独立歌词',
     section: '下载',
     path: '/settings/download',
     categoryName: '下载',
     keywords: '歌词 lrc 独立 内嵌',
   ),
-  _SearchItem(
+  SearchItem(
     label: '批量并发数',
     section: '下载',
     path: '/settings/download',

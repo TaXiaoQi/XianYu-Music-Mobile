@@ -1,19 +1,27 @@
-part of 'plugin_page.dart';
+import 'dart:async';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../src/plugin/plugin_models.dart';
+import '../../src/plugin/plugin_provider.dart';
+import '../../src/plugin/plugin_user_vars.dart';
+import '../../src/widgets/app_toast.dart';
+import '../../src/i18n/i18n.dart';
 
-class _PluginDetailSheet extends ConsumerStatefulWidget {
-  const _PluginDetailSheet({required this.source});
+class PluginDetailSheet extends ConsumerStatefulWidget {
+  const PluginDetailSheet({super.key, required this.source});
   final PluginSource source;
 
   @override
-  ConsumerState<_PluginDetailSheet> createState() => _PluginDetailSheetState();
+  ConsumerState<PluginDetailSheet> createState() => _PluginDetailSheetState();
 }
 
-class _PluginDetailSheetState extends ConsumerState<_PluginDetailSheet> {
+class _PluginDetailSheetState extends ConsumerState<PluginDetailSheet> {
   List<PluginUserVar> _vars = [];
   final Map<String, TextEditingController> _controllers = {};
   final Map<String, String> _selectValues = {};
   final Set<String> _visiblePasswords = {};
-  bool _loading = true;
+  bool loading = true;
   bool _saving = false;
 
   PluginSource get source => widget.source;
@@ -40,7 +48,7 @@ class _PluginDetailSheetState extends ConsumerState<_PluginDetailSheet> {
       if (vars.isEmpty) {
         setState(() {
           _vars = const [];
-          _loading = false;
+          loading = false;
         });
         return;
       }
@@ -61,13 +69,13 @@ class _PluginDetailSheetState extends ConsumerState<_PluginDetailSheet> {
       if (!mounted) return;
       setState(() {
         _vars = vars;
-        _loading = false;
+        loading = false;
       });
     } catch (_) {
       if (!mounted) return;
       setState(() {
         _vars = const [];
-        _loading = false;
+        loading = false;
       });
     }
   }
@@ -311,7 +319,7 @@ class _PluginDetailSheetState extends ConsumerState<_PluginDetailSheet> {
                   },
                 ),
               ),
-              if (!_loading && _vars.isNotEmpty) ...[
+              if (!loading && _vars.isNotEmpty) ...[
                 const Divider(height: 8),
                 const SizedBox(height: 8),
                 Row(
@@ -321,7 +329,7 @@ class _PluginDetailSheetState extends ConsumerState<_PluginDetailSheet> {
                     Expanded(
                       child: Text(
                         tr('用户变量'),
-                        style: TextStyle(
+                        style: const TextStyle(
                           fontSize: 14.5,
                           fontWeight: FontWeight.w600,
                         ),

@@ -478,7 +478,10 @@ class _FeedbackDetailDialog extends ConsumerWidget {
               const SizedBox(height: 14),
               Text(
                 tr('完成说明'),
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
               const SizedBox(height: 4),
               Text(
@@ -490,7 +493,10 @@ class _FeedbackDetailDialog extends ConsumerWidget {
               const SizedBox(height: 14),
               Text(
                 tr('处理图片'),
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
               const SizedBox(height: 8),
               Wrap(

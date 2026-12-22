@@ -339,120 +339,147 @@ Future<String?> showCloudSmsCodeDialog(
   required Future<void> Function() onSend,
   String? hint,
   Widget? webviewHost,
-}) async {
-  final controller = TextEditingController();
-  // 弹窗内状态放外层闭包：StatefulBuilder 重建不会重置。
-  var cooldown = 0;
-  var sending = false;
-  Timer? timer;
-  var setDlg = null as void Function(void Function())?;
-  void safeSet(void Function() fn) => setDlg?.call(fn);
+}) {
+  return showPredictiveDialog<String>(
+    context: context,
+    builder: (_) => _CloudSmsCodeDialog(
+      onSend: onSend,
+      hint: hint,
+      webviewHost: webviewHost,
+    ),
+  );
+}
 
-  Future<void> send() async {
-    if (sending || cooldown > 0) return;
-    safeSet(() => sending = true);
+/// 验证码弹窗本体：controller 与冷却 Timer 由 State 持有并在 dispose 释放。
+/// 不能放在 show*Dialog 的 finally 里释放——路由 Future 在退场动画开始前
+/// 已完成，提前 dispose 会让退场帧里的 TextField 访问已释放 controller。
+class _CloudSmsCodeDialog extends StatefulWidget {
+  const _CloudSmsCodeDialog({
+    required this.onSend,
+    this.hint,
+    this.webviewHost,
+  });
+
+  final Future<void> Function() onSend;
+  final String? hint;
+  final Widget? webviewHost;
+
+  @override
+  State<_CloudSmsCodeDialog> createState() => _CloudSmsCodeDialogState();
+}
+
+class _CloudSmsCodeDialogState extends State<_CloudSmsCodeDialog> {
+  final TextEditingController _controller = TextEditingController();
+  Timer? _timer;
+  int _cooldown = 0;
+  bool _sending = false;
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _timer = null;
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _send() async {
+    if (_sending || _cooldown > 0) return;
+    setState(() => _sending = true);
     try {
-      await onSend();
-      if (!context.mounted) return;
+      await widget.onSend();
+      if (!mounted) return;
       showXianYuToast(context, tr('验证码已发送'));
-      safeSet(() => cooldown = 60);
-      timer?.cancel();
-      timer = Timer.periodic(const Duration(seconds: 1), (t) {
-        if (!context.mounted) {
+      setState(() => _cooldown = 60);
+      _timer?.cancel();
+      _timer = Timer.periodic(const Duration(seconds: 1), (t) {
+        if (!mounted) {
           t.cancel();
           return;
         }
-        safeSet(() {
-          if (--cooldown <= 0) {
-            cooldown = 0;
+        setState(() {
+          if (--_cooldown <= 0) {
+            _cooldown = 0;
             t.cancel();
           }
         });
       });
     } catch (e) {
       AppLog.warn('cloud', '发送验证码失败: $e');
-      if (!context.mounted) return;
+      if (!mounted) return;
       showXianYuToast(context, e is CloudException ? e.message : tr('验证码发送失败'));
     } finally {
-      safeSet(() => sending = false);
+      if (mounted) setState(() => _sending = false);
     }
   }
 
-  try {
-    return await showPredictiveDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(tr(webviewHost == null ? '输入短信验证码' : '完成安全验证')),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (webviewHost != null) ...[
-              Text(hint ?? tr('若出现滑块请在下方页面内拖动，然后发送验证码')),
-              const SizedBox(height: 10),
-              // 官方盾/发码区域小窗：脚本已缩放并滚动到发码/盾位置。
-              ClipRRect(
-                borderRadius: BorderRadius.circular(12),
-                child: Container(
-                  height: 230,
-                  width: double.maxFinite,
-                  decoration: BoxDecoration(
-                    border: Border.all(color: Colors.black12),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: webviewHost,
+  @override
+  Widget build(BuildContext context) {
+    final webviewHost = widget.webviewHost;
+    final hint = widget.hint;
+    return AlertDialog(
+      title: Text(tr(webviewHost == null ? '输入短信验证码' : '完成安全验证')),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (webviewHost != null) ...[
+            Text(hint ?? tr('若出现滑块请在下方页面内拖动，然后发送验证码')),
+            const SizedBox(height: 10),
+            // 官方盾/发码区域小窗：脚本已缩放并滚动到发码/盾位置。
+            ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: Container(
+                height: 230,
+                width: double.maxFinite,
+                decoration: BoxDecoration(
+                  border: Border.all(color: Colors.black12),
+                  borderRadius: BorderRadius.circular(12),
                 ),
+                child: webviewHost,
               ),
-              const SizedBox(height: 12),
-            ] else
-              Text(hint ?? tr('检测到新设备登录，验证码将发送至 {username}', {'username': ''})),
-            TextField(
-              controller: controller,
-              autofocus: webviewHost == null,
-              keyboardType: TextInputType.number,
-              maxLength: 6,
-              decoration: InputDecoration(hintText: tr('短信验证码')),
-              onSubmitted: (v) => Navigator.pop(ctx, v),
             ),
-          ],
-        ),
-        actions: [
-          PressableScale(
-            pressScale: 0.92,
-            child: TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: Text(tr('取消')),
-            ),
-          ),
-          PressableScale(
-            pressScale: 0.92,
-            child: StatefulBuilder(
-              builder: (ctx, setSb) {
-                setDlg = setSb;
-                return TextButton(
-                  onPressed: (sending || cooldown > 0) ? null : send,
-                  child: Text(
-                    sending
-                        ? tr('发送中…')
-                        : (cooldown > 0
-                              ? tr('{s} 秒', {'s': '$cooldown'})
-                              : tr('发送验证码')),
-                  ),
-                );
-              },
-            ),
-          ),
-          PressableScale(
-            pressScale: 0.92,
-            child: FilledButton(
-              onPressed: () => Navigator.pop(ctx, controller.text.trim()),
-              child: Text(tr('确定')),
-            ),
+            const SizedBox(height: 12),
+          ] else
+            Text(hint ?? tr('检测到新设备登录，验证码将发送至 {username}', {'username': ''})),
+          TextField(
+            controller: _controller,
+            autofocus: webviewHost == null,
+            keyboardType: TextInputType.number,
+            maxLength: 6,
+            decoration: InputDecoration(hintText: tr('短信验证码')),
+            onSubmitted: (v) => Navigator.pop(context, v),
           ),
         ],
       ),
+      actions: [
+        PressableScale(
+          pressScale: 0.92,
+          child: TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(tr('取消')),
+          ),
+        ),
+        PressableScale(
+          pressScale: 0.92,
+          child: TextButton(
+            onPressed: (_sending || _cooldown > 0) ? null : _send,
+            child: Text(
+              _sending
+                  ? tr('发送中…')
+                  : (_cooldown > 0
+                        ? tr('{s} 秒', {'s': '$_cooldown'})
+                        : tr('发送验证码')),
+            ),
+          ),
+        ),
+        PressableScale(
+          pressScale: 0.92,
+          child: FilledButton(
+            onPressed: () => Navigator.pop(context, _controller.text.trim()),
+            child: Text(tr('确定')),
+          ),
+        ),
+      ],
     );
-  } finally {
-    timer?.cancel();
   }
 }

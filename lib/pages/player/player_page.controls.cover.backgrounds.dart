@@ -1,12 +1,26 @@
-part of 'player_page.dart';
+import 'dart:ui';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../src/cloud/cloud_head_meta.dart';
+import '../../src/player/player_provider.dart';
+import '../../src/widgets/cover_hero.dart';
+import '../../src/widgets/flying_cover.dart';
+import '../../src/widgets/cover_image.dart';
+import '../../src/theme/page_wallpaper.dart' show themedPageWallpaperProvider;
+import '../../src/widgets/predictive_cover_return.dart';
+import 'player_page.controls.cover.dart';
 
 /// 沉浸式封面：竖屏播放页顶部大幅清晰封面。
 ///
 /// 与桌面端一致的「大图铺满 + 向下渐变」观感：封面自身透明度沿纵向递减
 /// （dstIn 遮罩），自然过渡到下方的封面模糊底图，不做二次调色以避免偏色。
 /// 顶部另叠一层轻微压暗，保证顶栏图标与标题在浅色封面上依旧可读。
-class _ImmersiveCoverBackdrop extends ConsumerWidget {
-  const _ImmersiveCoverBackdrop({required this.current, required this.height});
+class ImmersiveCoverBackdrop extends ConsumerWidget {
+  const ImmersiveCoverBackdrop({
+    super.key,
+    required this.current,
+    required this.height,
+  });
 
   final QueueItem? current;
   final double height;
@@ -32,7 +46,7 @@ class _ImmersiveCoverBackdrop extends ConsumerWidget {
                     colors: [Colors.white, Colors.white, Colors.transparent],
                     stops: [0.0, 0.52, 1.0],
                   ).createShader(rect),
-                  child: _AnimatedPlayerCover(
+                  child: AnimatedPlayerCover(
                     current: item,
                     role: 'immersive',
                     builder: (context, cur) => cur == null
@@ -131,8 +145,8 @@ class _ImmersiveCoverBackdrop extends ConsumerWidget {
   }
 }
 
-class _BlurredCoverBackground extends ConsumerWidget {
-  const _BlurredCoverBackground({required this.current});
+class BlurredCoverBackground extends ConsumerWidget {
+  const BlurredCoverBackground({super.key, required this.current});
 
   final QueueItem? current;
 
@@ -156,7 +170,7 @@ class _BlurredCoverBackground extends ConsumerWidget {
         fit: StackFit.expand,
         children: [
           Container(color: Color.lerp(scheme.surface, Colors.black, 0.6)),
-          _AnimatedPlayerCover(
+          AnimatedPlayerCover(
             current: current,
             role: 'bg',
             builder: (context, cur) => _blurCoverLayer(context, cur, scheme),
@@ -306,8 +320,8 @@ class _AmbientBackground extends StatelessWidget {
   );
 }
 
-class _BigCover extends StatelessWidget {
-  const _BigCover({required this.current, this.size});
+class BigCover extends StatelessWidget {
+  const BigCover({super.key, required this.current, this.size});
 
   final QueueItem? current;
 
@@ -316,7 +330,7 @@ class _BigCover extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return _AnimatedPlayerCover(
+    return AnimatedPlayerCover(
       current: current,
       builder: (context, cur) {
         final coverSize = size ?? MediaQuery.sizeOf(context).width * 0.68;

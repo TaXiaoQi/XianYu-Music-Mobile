@@ -312,7 +312,7 @@ class _CloudLinkImportPageState extends ConsumerState<CloudLinkImportPage> {
             f.name,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: 14),
+            style: const TextStyle(fontSize: 14),
           ),
           subtitle: f.isDir
               ? Text(

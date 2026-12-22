@@ -7,59 +7,31 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../src/auth/account_api.dart';
-import '../../src/cloud/cloud_scan_cache_store.dart';
-import '../../src/cloud/cloud_credentials_store.dart';
-import '../../src/cloud/cloud_filename.dart';
-import '../../src/cloud/cloud_folder_selection_store.dart';
-import '../../src/cloud/cloud_head_meta.dart';
-import '../../src/cloud/cloud_registry.dart';
-import '../../src/cloud/cloud_scoped_query.dart';
-import '../../src/theme/theme_tint.dart';
 import '../../src/core/app_colors.dart';
 import '../../src/core/application_logger.dart';
 import '../../src/core/db_path.dart';
 import '../../src/core/settings.dart';
-import '../../src/favorites/favorites_provider.dart';
 import '../../src/library/library_provider.dart';
 import '../../src/navigation/shell.dart';
-import '../../src/responsive/landscape.dart';
-import '../../src/player/player_provider.dart';
-import '../../src/plugin/plugin_catalog.dart';
-import '../../src/plugin/plugin_host_fallback.dart';
-import '../../src/plugin/plugin_models.dart';
-import '../../src/plugin/plugin_preferences.dart';
 import '../../src/plugin/plugin_provider.dart';
-import '../../src/plugin/plugin_search.dart';
-import '../../src/playlist/playlist_provider.dart';
-import '../../src/playlist/playlist_store.dart';
-import '../../src/widgets/app_toast.dart';
 import '../../src/rust/api.dart';
 import '../../src/search/search_history_store.dart';
-import '../../src/widgets/cover_image.dart';
-import '../../src/widgets/drag_handle.dart';
-import '../../src/widgets/flying_cover.dart';
 import '../../src/widgets/glass_appbar.dart';
-import '../../src/widgets/stagger_in.dart';
 import '../../src/widgets/glass_settings.dart';
 import '../../src/widgets/floating_search_bar.dart';
-import '../../src/widgets/list_metrics.dart';
-import '../../src/widgets/source_tag.dart';
-import '../../src/widgets/online_cover.dart';
 import '../../src/widgets/press_scale.dart';
-import '../../src/widgets/song_actions_sheet.dart';
-import '../../src/widgets/song_list_scroll_fabs.dart';
-import '../../src/widgets/song_list_view.dart';
-import '../home/online_detail_page.dart';
-import '../library/song_list_page.dart';
 import '../../src/widgets/custom_background.dart';
 import '../../src/i18n/i18n.dart';
-import '../../src/core/time_format.dart';
-
-part 'search_page.models.dart';
-part 'search_page.idle.dart';
-part 'search_page.result_bar.dart';
-part 'search_page.track_tab.dart';
-part 'search_page.catalog_tab.dart';
+import 'search_page.catalog_tab.dart';
+import 'search_page.models.dart';
+import 'search_page.result_bar.dart';
+import 'search_page.track_tab.dart';
+import 'search_page.idle.dart';
+export 'search_page.catalog_tab.dart';
+export 'search_page.idle.dart';
+export 'search_page.models.dart';
+export 'search_page.result_bar.dart';
+export 'search_page.track_tab.dart';
 
 // ==================== 搜索页 ====================
 
@@ -74,7 +46,7 @@ class SearchPage extends ConsumerStatefulWidget {
 
 class _SearchPageState extends ConsumerState<SearchPage>
     with HidesShellChrome, HideMiniBar {
-  void _pageSetState(VoidCallback fn) => setState(fn);
+  void pageSetState(VoidCallback fn) => setState(fn);
   final TextEditingController _ctrl = TextEditingController();
 
   @override
@@ -117,7 +89,7 @@ class _SearchPageState extends ConsumerState<SearchPage>
       body: Stack(
         children: [
           if (_suggestQuery.isNotEmpty && _keywords.isNotEmpty)
-            _SuggestionView(
+            SuggestionView(
               query: _suggestQuery,
               keywords: _keywords,
               topPadding: floating
@@ -233,45 +205,45 @@ class SearchResultPage extends ConsumerStatefulWidget {
   final bool embedded;
 
   @override
-  ConsumerState<SearchResultPage> createState() => _SearchResultPageState();
+  ConsumerState<SearchResultPage> createState() => SearchResultPageState();
 }
 
-class _SearchResultPageState extends ConsumerState<SearchResultPage>
+class SearchResultPageState extends ConsumerState<SearchResultPage>
     with TickerProviderStateMixin, HidesShellChrome {
-  void _pageSetState(VoidCallback fn) => setState(fn);
+  void pageSetState(VoidCallback fn) => setState(fn);
   @override
   bool get hidesChrome => !widget.embedded;
 
-  late final TabController _tab;
+  late final TabController tab;
   final TextEditingController _queryCtrl = TextEditingController();
 
-  List<_SourceItem> _sources = const [];
-  String _selectedSourceId = '';
-  int _activeIndex = 0;
+  List<SourceItem> sources = const [];
+  String selectedSourceId = '';
+  int activeIndex = 0;
 
-  PageController? _pageCtrl;
-  final Map<String, GlobalKey> _sourceKeys = {};
+  PageController? pageCtrl;
+  final Map<String, GlobalKey> sourceKeys = {};
 
   @override
   void initState() {
     super.initState();
     _queryCtrl.text = ref.read(searchSessionProvider).query;
-    _tab = TabController(length: 4, vsync: this);
-    _tab.addListener(_onTabChanged);
-    ref.listenManual(pluginManagerProvider, (_, _) => _refreshSources());
+    tab = TabController(length: 4, vsync: this);
+    tab.addListener(onTabChanged);
+    ref.listenManual(pluginManagerProvider, (_, _) => refreshSources());
     ref.listenManual(searchSessionProvider, (prev, next) {
       if (next.query != _queryCtrl.text) {
         _queryCtrl.text = next.query;
       }
     });
-    _refreshSources();
+    refreshSources();
   }
 
   @override
   void dispose() {
-    _tab.removeListener(_onTabChanged);
-    _tab.dispose();
-    _pageCtrl?.dispose();
+    tab.removeListener(onTabChanged);
+    tab.dispose();
+    pageCtrl?.dispose();
     _queryCtrl.dispose();
     super.dispose();
   }
@@ -280,10 +252,10 @@ class _SearchResultPageState extends ConsumerState<SearchResultPage>
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final keyword = ref.watch(searchSessionProvider).query;
-    final selected = _selected;
+    final selected = selectedSource;
 
     final tabBar = TabBar(
-      controller: _tab,
+      controller: tab,
       dividerColor: Colors.transparent,
       tabs: [
         Tab(text: tr('单曲')),
@@ -293,29 +265,29 @@ class _SearchResultPageState extends ConsumerState<SearchResultPage>
       ],
     );
 
-    final Widget contentArea = _pageCtrl != null
+    final Widget contentArea = pageCtrl != null
         ? PageView.builder(
-            controller: _pageCtrl,
-            onPageChanged: _onSourcePageChanged,
-            itemCount: _sources.length,
-            itemBuilder: (context, i) => _buildSourceContent(_sources[i]),
+            controller: pageCtrl,
+            onPageChanged: onSourcePageChanged,
+            itemCount: sources.length,
+            itemBuilder: (context, i) => _buildSourceContent(sources[i]),
           )
         : TabBarView(
-            controller: _tab,
+            controller: tab,
             children: [
-              _TrackTab(keyword: keyword, source: selected),
-              _CatalogTab(
-                kind: _CatalogKind.artist,
+              TrackTab(keyword: keyword, source: selected),
+              CatalogTab(
+                kind: CatalogKind.artist,
                 keyword: keyword,
                 source: selected,
               ),
-              _CatalogTab(
-                kind: _CatalogKind.album,
+              CatalogTab(
+                kind: CatalogKind.album,
                 keyword: keyword,
                 source: selected,
               ),
-              _CatalogTab(
-                kind: _CatalogKind.playlist,
+              CatalogTab(
+                kind: CatalogKind.playlist,
                 keyword: keyword,
                 source: selected,
               ),
@@ -341,13 +313,13 @@ class _SearchResultPageState extends ConsumerState<SearchResultPage>
                 const SizedBox(height: 8),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 12),
-                  child: FloatingTabPill(controller: _tab, child: tabBar),
+                  child: FloatingTabPill(controller: tab, child: tabBar),
                 ),
                 const SizedBox(height: 10),
-                _buildSourceBar(floating: true),
+                buildSourceBar(floating: true),
               ] else ...[
                 tabBar,
-                _buildSourceBar(),
+                buildSourceBar(),
               ],
               Expanded(child: contentArea),
             ],
@@ -368,7 +340,7 @@ class _SearchResultPageState extends ConsumerState<SearchResultPage>
         children: [
           tabBar,
           SizedBox(height: wallpaperGap),
-          _buildSourceBar(),
+          buildSourceBar(),
         ],
       ),
     );
@@ -407,8 +379,8 @@ class _SearchResultPageState extends ConsumerState<SearchResultPage>
                       onTap: _goToSearchPage,
                     ),
                   ),
-                  tabPill: FloatingTabPill(controller: _tab, child: tabBar),
-                  bottomPill: _buildSourceBar(floating: true),
+                  tabPill: FloatingTabPill(controller: tab, child: tabBar),
+                  bottomPill: buildSourceBar(floating: true),
                 ),
               )
             else
@@ -464,32 +436,32 @@ class _SearchResultPageState extends ConsumerState<SearchResultPage>
   }
 
   Widget _withContentTopInset(Widget contentArea, double inset) {
-    return _ContentTopInsetScope(inset: inset, child: contentArea);
+    return ContentTopInsetScope(inset: inset, child: contentArea);
   }
 
-  Widget _buildSourceContent(_SourceItem source) {
+  Widget _buildSourceContent(SourceItem source) {
     final keyword = ref.watch(searchSessionProvider).query;
-    switch (_tab.index) {
+    switch (tab.index) {
       case 1:
-        return _CatalogTab(
-          kind: _CatalogKind.artist,
+        return CatalogTab(
+          kind: CatalogKind.artist,
           keyword: keyword,
           source: source,
         );
       case 2:
-        return _CatalogTab(
-          kind: _CatalogKind.album,
+        return CatalogTab(
+          kind: CatalogKind.album,
           keyword: keyword,
           source: source,
         );
       case 3:
-        return _CatalogTab(
-          kind: _CatalogKind.playlist,
+        return CatalogTab(
+          kind: CatalogKind.playlist,
           keyword: keyword,
           source: source,
         );
       default:
-        return _TrackTab(keyword: keyword, source: source);
+        return TrackTab(keyword: keyword, source: source);
     }
   }
 
@@ -501,7 +473,7 @@ class _SearchResultPageState extends ConsumerState<SearchResultPage>
 
 // ==================== 公共组件 ====================
 
-Widget _emptyHint(
+Widget emptyHint(
   String message,
   ColorScheme scheme, {
   required String source,
@@ -542,7 +514,7 @@ Widget _emptyHint(
   );
 }
 
-Widget _letterLeading(String name, ColorScheme scheme) {
+Widget letterLeading(String name, ColorScheme scheme) {
   return DecoratedBox(
     decoration: BoxDecoration(
       color: scheme.primaryContainer,
@@ -559,7 +531,7 @@ Widget _letterLeading(String name, ColorScheme scheme) {
 
 extension _SearchPageInput on _SearchPageState {
   void _onChanged(String keyword) {
-    _pageSetState(() {});
+    pageSetState(() {});
 
     final len = keyword.length;
     final delta = len - _lastQueryLength;
@@ -580,7 +552,7 @@ extension _SearchPageInput on _SearchPageState {
     final q = keyword.trim();
     if (q.isEmpty) {
       if (_suggestQuery.isNotEmpty || _keywords.isNotEmpty) {
-        _pageSetState(() {
+        pageSetState(() {
           _suggestQuery = '';
           _keywords = const [];
         });
@@ -628,7 +600,7 @@ extension _SearchPageInput on _SearchPageState {
     }
 
     if (!mounted || _ctrl.text.trim() != q) return;
-    _pageSetState(() {
+    pageSetState(() {
       _suggestQuery = q;
       _keywords = [...starts, ...contains].take(10).toList();
     });
@@ -655,7 +627,7 @@ extension _SearchPageInput on _SearchPageState {
 
   void _clearInput() {
     if (_ctrl.text.isNotEmpty) _ctrl.clear();
-    _pageSetState(() {});
+    pageSetState(() {});
   }
 }
 

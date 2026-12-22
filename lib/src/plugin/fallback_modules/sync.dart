@@ -72,7 +72,7 @@ void initFallbackModuleSync(ProviderContainer container) {
                   errorMessage: detail,
                   page: 'fallback_module',
                 ),
-            tag: 'lib/src/plugin/fallback_modules/sync.dart:66',
+            tag: 'lib/src/plugin/fallback_modules/sync.dart:67',
           ),
         );
       } catch (_) {
@@ -87,16 +87,16 @@ void initFallbackModuleSync(ProviderContainer container) {
       unawaited(
         guardFuture(
           syncFallbackModules(container.read(accountApiProvider)),
-          tag: 'lib/src/plugin/fallback_modules/sync.dart:83',
+          tag: 'lib/src/plugin/fallback_modules/sync.dart:88',
         ),
       );
-    }(), tag: 'lib/src/plugin/fallback_modules/sync.dart:80'),
+    }(), tag: 'lib/src/plugin/fallback_modules/sync.dart:88'),
   );
   _timer = Timer.periodic(_syncInterval, (_) {
     unawaited(
       guardFuture(
         syncFallbackModules(container.read(accountApiProvider)),
-        tag: 'lib/src/plugin/fallback_modules/sync.dart:86',
+        tag: 'lib/src/plugin/fallback_modules/sync.dart:97',
       ),
     );
   });

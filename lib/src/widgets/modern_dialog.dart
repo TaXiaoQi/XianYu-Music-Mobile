@@ -165,106 +165,152 @@ Future<String?> showModernInputDialog({
   String cancelText = '取消',
   TextInputType keyboardType = TextInputType.text,
 }) {
-  final controller = TextEditingController(text: initialValue);
   return showPredictiveDialog<String>(
     context: context,
     barrierDismissible: true,
-    builder: (ctx) {
-      final scheme = Theme.of(ctx).colorScheme;
-      return ModernDialogCard(
-        child: Padding(
-          padding: const EdgeInsets.all(22),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
+    builder: (_) => _ModernInputDialog(
+      title: title,
+      subtitle: subtitle,
+      initialValue: initialValue,
+      hintText: hintText,
+      confirmText: confirmText,
+      cancelText: cancelText,
+      keyboardType: keyboardType,
+    ),
+  );
+}
+
+/// 输入弹窗本体：controller 由 State 持有并在 dispose 释放。
+/// 不能放在 show*Dialog 的 finally 里释放——路由 Future 在退场动画开始前
+/// 已完成，提前 dispose 会让退场帧里的 TextField 访问已释放 controller。
+class _ModernInputDialog extends StatefulWidget {
+  const _ModernInputDialog({
+    required this.title,
+    this.subtitle,
+    required this.initialValue,
+    this.hintText,
+    required this.confirmText,
+    required this.cancelText,
+    required this.keyboardType,
+  });
+
+  final String title;
+  final String? subtitle;
+  final String initialValue;
+  final String? hintText;
+  final String confirmText;
+  final String cancelText;
+  final TextInputType keyboardType;
+
+  @override
+  State<_ModernInputDialog> createState() => _ModernInputDialogState();
+}
+
+class _ModernInputDialogState extends State<_ModernInputDialog> {
+  late final TextEditingController _controller = TextEditingController(
+    text: widget.initialValue,
+  );
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final subtitle = widget.subtitle;
+    return ModernDialogCard(
+      child: Padding(
+        padding: const EdgeInsets.all(22),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              widget.title,
+              style: const TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+                letterSpacing: 0.2,
+              ),
+            ),
+            if (subtitle != null && subtitle.isNotEmpty) ...[
+              const SizedBox(height: 4),
               Text(
-                title,
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: 0.2,
+                subtitle,
+                style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+              ),
+            ],
+            const SizedBox(height: 16),
+            TextField(
+              controller: _controller,
+              autofocus: true,
+              keyboardType: widget.keyboardType,
+              decoration: InputDecoration(
+                hintText: widget.hintText,
+                filled: true,
+                fillColor: scheme.surfaceContainerHighest.withValues(
+                  alpha: 0.5,
+                ),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 14,
+                ),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  borderSide: BorderSide.none,
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  borderSide: BorderSide(color: scheme.primary, width: 1.5),
                 ),
               ),
-              if (subtitle != null && subtitle.isNotEmpty) ...[
-                const SizedBox(height: 4),
-                Text(
-                  subtitle,
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: scheme.onSurfaceVariant,
+            ),
+            const SizedBox(height: 20),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                PressableScale(
+                  child: TextButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 18,
+                        vertical: 11,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    child: Text(tr(widget.cancelText)),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                PressableScale(
+                  child: FilledButton(
+                    onPressed: () =>
+                        Navigator.of(context).pop(_controller.text.trim()),
+                    style: FilledButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 22,
+                        vertical: 11,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    child: Text(tr(widget.confirmText)),
                   ),
                 ),
               ],
-              const SizedBox(height: 16),
-              TextField(
-                controller: controller,
-                autofocus: true,
-                keyboardType: keyboardType,
-                decoration: InputDecoration(
-                  hintText: hintText,
-                  filled: true,
-                  fillColor: scheme.surfaceContainerHighest.withValues(
-                    alpha: 0.5,
-                  ),
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 14,
-                  ),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    borderSide: BorderSide.none,
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    borderSide: BorderSide(color: scheme.primary, width: 1.5),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 20),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  PressableScale(
-                    child: TextButton(
-                      onPressed: () => Navigator.of(ctx).pop(),
-                      style: TextButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 18,
-                          vertical: 11,
-                        ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                      child: Text(tr(cancelText)),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  PressableScale(
-                    child: FilledButton(
-                      onPressed: () =>
-                          Navigator.of(ctx).pop(controller.text.trim()),
-                      style: FilledButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 22,
-                          vertical: 11,
-                        ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                      child: Text(tr(confirmText)),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
-      );
-    },
-  );
+      ),
+    );
+  }
 }
 
 // ==================== 内部私有现代化组件 ====================

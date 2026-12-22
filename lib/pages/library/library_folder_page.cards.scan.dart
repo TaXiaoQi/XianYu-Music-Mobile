@@ -44,7 +44,7 @@ class _ScanHero extends StatelessWidget {
         const SizedBox(height: 14),
         Text(
           tr('一键扫描手机内的歌曲文件'),
-          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
         ),
         const SizedBox(height: 14),
         SizedBox(

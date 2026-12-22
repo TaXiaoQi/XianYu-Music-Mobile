@@ -1,7 +1,7 @@
 // 桌面联动：移动端作 TCP client，经桌面控制通道（WatchLink 同款帧协议）遥控桌面端。
 // 发现：SSDP M-SEARCH 搜自家 ST（urn:xianyu-music:control:1，纯 Dart RawDatagramSocket）
 // + TCP 直连扫描 /24 兜底（组播被吞的环境仍可发现），手动 IP:端口 再兜底；
-// 鉴权：首配 6 位配对码换 token，安全存储持久化
+// 鉴权：首配 12 位配对码换 token，安全存储持久化
 // （Keystore/Keychain，不可用时回退 SharedPreferences 并自动迁移旧明文键），
 // 启动自动重连（指数退避），10s 心跳保活。
 
@@ -15,9 +15,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/application_logger.dart';
+import '../core/link_crypto.dart';
 import '../core/secure_store.dart';
 import '../i18n/i18n.dart';
 import '../watch_link/protocol.dart';
+import 'desktop_link_crypto.dart';
 
 /// 桌面端 SSDP 通告的服务类型（与桌面 control_channel/discovery.rs 对齐）。
 const String kDesktopLinkControlSt = 'urn:xianyu-music:control:1';
@@ -135,6 +137,40 @@ class DesktopLinkNotifier extends StateNotifier<DesktopLinkState> {
   /// 主动断开/忘记后不再自动重连，直到下一次显式 connect。
   bool _suppressReconnect = false;
 
+  // ---- v4 加密握手会话状态（X25519 临时密钥仅握手期存活，用完即擦除） ----
+  static const String _deviceName = '弦予音乐';
+  DesktopLinkSession? _session;
+  LinkX25519KeyPair? _pendingKeyPair;
+  String? _pendingClientNonce;
+  String? _pendingClientEph;
+  String? _pendingToken;
+  String? _pendingPairingCode;
+  List<int>? _pendingPairBaseKey;
+  String? _pendingPairServerNonce;
+  String? _pendingPairServerEph;
+
+  void _resetSession() {
+    _pendingKeyPair?.wipe();
+    _pendingKeyPair = null;
+    _session = null;
+    _pendingClientNonce = null;
+    _pendingClientEph = null;
+    _pendingToken = null;
+    _pendingPairingCode = null;
+    _pendingPairBaseKey = null;
+    _pendingPairServerNonce = null;
+    _pendingPairServerEph = null;
+  }
+
+  void _wipeEphemeral() {
+    _pendingKeyPair?.wipe();
+    _pendingKeyPair = null;
+    _pendingPairBaseKey = null;
+    _pendingPairServerNonce = null;
+    _pendingPairServerEph = null;
+    _pendingPairingCode = null;
+  }
+
   /// 连接代际：并发 connect/teardown 时，旧 await 里的后续赋值失效，
   /// 避免后到的旧连接把新 socket/decoder 覆盖掉
   int _connectGen = 0;
@@ -149,7 +185,7 @@ class DesktopLinkNotifier extends StateNotifier<DesktopLinkState> {
     unawaited(
       guardFuture(
         connect(host: host, port: port, silent: true),
-        tag: 'lib/src/desktop_link/desktop_link_provider.dart:149',
+        tag: 'lib/src/desktop_link/desktop_link_provider.dart:150',
       ),
     );
   }
@@ -179,7 +215,11 @@ class DesktopLinkNotifier extends StateNotifier<DesktopLinkState> {
       message: silent ? state.message : '',
     );
 
-    final token = pairingCode == null || pairingCode.isEmpty
+    // 配对码归一化：忽略分隔符并转大写（配对码为无歧义大写字母数字）
+    final normalizedCode =
+        pairingCode?.replaceAll(RegExp(r'[^A-Za-z0-9]'), '').toUpperCase() ??
+        '';
+    final token = normalizedCode.isEmpty
         ? await SecureStore.read(_prefsTokenKey, legacyPrefsKey: _prefsTokenKey)
         : null;
     if (gen != _connectGen) return;
@@ -194,6 +234,7 @@ class DesktopLinkNotifier extends StateNotifier<DesktopLinkState> {
       }
       _socket = socket;
       _decoder = FrameDecoder();
+      _resetSession();
       _socketSub = socket.listen(
         _onData,
         onError: (_) => _onLinkLost(),
@@ -211,15 +252,42 @@ class DesktopLinkNotifier extends StateNotifier<DesktopLinkState> {
         return;
       }
 
+      // v4：hello 只携带 nonce / X25519 临时公钥 / HMAC 证明，
+      // 不再明文发送 token 或配对码
+      final clientNonce = desktopLinkRandomNonceHex();
+      _pendingClientNonce = clientNonce;
+      final keyPair = LinkX25519KeyPair.generate();
+      _pendingKeyPair = keyPair;
+      final clientEph = keyPair.publicKeyBase64;
+      _pendingClientEph = clientEph;
       final hello = LinkMessage.hello(
-        ver: kLinkProtocolVersion,
+        ver: kDesktopLinkProtocolVersion,
         role: 'remote',
-        name: '弦予音乐',
+        name: _deviceName,
       );
-      if (pairingCode != null && pairingCode.isNotEmpty) {
-        hello.payload['pairing_code'] = pairingCode;
+      hello.payload['enc'] = kDesktopLinkEncAlgo;
+      hello.payload['nonce'] = clientNonce;
+      hello.payload['eph'] = clientEph;
+      if (normalizedCode.isNotEmpty) {
+        hello.payload['mode'] = 'pairing';
+        _pendingPairingCode = normalizedCode;
       } else if (token != null && token.isNotEmpty) {
-        hello.payload['token'] = token;
+        final proof = desktopTokenClientProof(
+          token,
+          clientNonce,
+          _deviceName,
+          clientEph,
+        );
+        if (proof == null) {
+          // 本机 token 损坏：按未配对处理，走配对码流程
+          hello.payload['mode'] = 'pairing';
+        } else {
+          hello.payload['mode'] = 'token';
+          hello.payload['proof'] = proof;
+          _pendingToken = token;
+        }
+      } else {
+        hello.payload['mode'] = 'pairing';
       }
       _send(hello);
       _handshakeTimer = Timer(_handshakeTimeout, () {
@@ -240,8 +308,86 @@ class DesktopLinkNotifier extends StateNotifier<DesktopLinkState> {
   }
 
   void _onData(Uint8List bytes) {
-    for (final msg in _decoder.feed(bytes)) {
+    for (final raw in _decoder.feed(bytes)) {
+      LinkMessage? msg = raw;
+      if (_session != null) {
+        // 会话建立后所有入站帧都必须是合法加密信封，解密/验签失败直接丢弃
+        msg = _session!.openMessage(raw);
+        if (msg == null) {
+          // 配对握手尚未完成时，桌面端配对证明失败会回明文 bad_token（此时
+          // 客户端已按配对码派生密钥）；识别该错误帧以进入重新配对提示。
+          if (state.phase != DesktopLinkPhase.connected &&
+              raw.type == LinkMsgType.hello &&
+              jsonString(raw.payload['auth']) == 'bad_token') {
+            _requirePairing();
+          }
+          continue;
+        }
+      }
       _onMessage(msg);
+    }
+  }
+
+  void _requirePairing() {
+    _handshakeTimer?.cancel();
+    _handshakeTimer = null;
+    _teardown(keepTarget: true);
+    // token 失效（被忘记/被挤掉）或协议不兼容，要求重新配对
+    _clearToken();
+    state = state.copyWith(
+      phase: DesktopLinkPhase.pairing,
+      message: tr('需要配对码，请在桌面端「设置 → 桌面联动」查看'),
+    );
+  }
+
+  /// 校验桌面端握手接受证明（双向认证：确认服务端持有密钥与一致握手记录）。
+  bool _verifyAcceptProof(Map<String, dynamic> payload) {
+    final proof = jsonString(payload['proof']);
+    final clientNonce = _pendingClientNonce ?? '';
+    final clientEph = _pendingClientEph ?? '';
+    if (proof.isEmpty || clientNonce.isEmpty || clientEph.isEmpty) {
+      return false;
+    }
+    final pairBase = _pendingPairBaseKey;
+    if (pairBase != null) {
+      final serverNonce = _pendingPairServerNonce ?? '';
+      final serverEph = _pendingPairServerEph ?? '';
+      if (serverNonce.isEmpty || serverEph.isEmpty) return false;
+      final expected = desktopPairServerProof(
+        pairBase,
+        clientNonce,
+        serverNonce,
+        clientEph,
+        serverEph,
+      );
+      return linkConstantTimeEqualsStr(expected, proof);
+    }
+    final token = _pendingToken;
+    final serverNonce = jsonString(payload['nonce']);
+    final serverEph = jsonString(payload['eph']);
+    if (token == null || serverNonce.isEmpty || serverEph.isEmpty) {
+      return false;
+    }
+    final expected = desktopTokenServerProof(
+      token,
+      clientNonce,
+      serverNonce,
+      clientEph,
+      serverEph,
+    );
+    return expected != null && linkConstantTimeEqualsStr(expected, proof);
+  }
+
+  /// 用临时私钥与对端临时公钥协商 X25519 共享密钥（hex）；失败返回 null。
+  String? _agreeSharedHex(String peerEphBase64) {
+    final keyPair = _pendingKeyPair;
+    if (keyPair == null) return null;
+    try {
+      final peerPub = base64Decode(peerEphBase64);
+      final shared = keyPair.agree(peerPub);
+      return shared == null ? null : desktopLinkHex(shared);
+    } catch (_) {
+      return null;
     }
   }
 
@@ -250,12 +396,50 @@ class DesktopLinkNotifier extends StateNotifier<DesktopLinkState> {
       case LinkMsgType.hello:
         final auth = jsonString(msg.payload['auth']);
         if (auth == 'ok') {
+          if (!_verifyAcceptProof(msg.payload)) {
+            AppLog.warn('link', '桌面端握手接受证明校验失败');
+            _requirePairing();
+            return;
+          }
+          // token 重连：接受帧为明文，验明服务端证明后协商共享密钥并派生会话密钥
+          if (_session == null) {
+            final token = _pendingToken;
+            final serverNonce = jsonString(msg.payload['nonce']);
+            final serverEph = jsonString(msg.payload['eph']);
+            final clientNonce = _pendingClientNonce ?? '';
+            if (token == null ||
+                serverNonce.isEmpty ||
+                serverEph.isEmpty ||
+                _pendingKeyPair == null) {
+              _requirePairing();
+              return;
+            }
+            final sharedHex = _agreeSharedHex(serverEph);
+            final master = sharedHex == null
+                ? null
+                : desktopTokenMasterKey(
+                    token,
+                    clientNonce,
+                    serverNonce,
+                    sharedHex,
+                  );
+            if (master == null) {
+              _requirePairing();
+              return;
+            }
+            _session = DesktopLinkSession.client(
+              master,
+              clientNonce,
+              serverNonce,
+            );
+          }
           _handshakeTimer?.cancel();
           _handshakeTimer = null;
           final token = jsonNullableString(msg.payload['token']);
           if (token != null && token.isNotEmpty) {
             _saveToken(token);
           }
+          _wipeEphemeral();
           state = state.copyWith(
             phase: DesktopLinkPhase.connected,
             desktopName: jsonString(msg.payload['name']),
@@ -263,16 +447,62 @@ class DesktopLinkNotifier extends StateNotifier<DesktopLinkState> {
           );
           _backoffStep = 0;
           _startHeartbeat();
-        } else {
-          _handshakeTimer?.cancel();
-          _handshakeTimer = null;
-          _teardown(keepTarget: true);
-          // token 失效（被忘记/被挤掉），要求重新配对
-          _clearToken();
-          state = state.copyWith(
-            phase: DesktopLinkPhase.pairing,
-            message: tr('需要配对码，请在桌面端「设置 → 桌面联动」查看'),
+        } else if (auth == 'challenge') {
+          // 配对挑战：结合 X25519 共享密钥与配对码派生基础密钥并回发配对证明
+          final serverNonce = jsonString(msg.payload['nonce']);
+          final serverEph = jsonString(msg.payload['eph']);
+          final code = _pendingPairingCode;
+          final clientNonce = _pendingClientNonce;
+          final clientEph = _pendingClientEph;
+          if (code == null ||
+              code.isEmpty ||
+              serverNonce.isEmpty ||
+              serverEph.isEmpty ||
+              clientNonce == null ||
+              clientEph == null ||
+              _pendingKeyPair == null) {
+            _requirePairing();
+            return;
+          }
+          final sharedHex = _agreeSharedHex(serverEph);
+          if (sharedHex == null) {
+            _requirePairing();
+            return;
+          }
+          final base = desktopPairBaseKey(
+            code,
+            clientNonce,
+            serverNonce,
+            clientEph,
+            serverEph,
+            sharedHex,
           );
+          _pendingPairBaseKey = base;
+          _pendingPairServerNonce = serverNonce;
+          _pendingPairServerEph = serverEph;
+          _session = DesktopLinkSession.client(
+            desktopPairMasterKey(base),
+            clientNonce,
+            serverNonce,
+          );
+          final proof = desktopPairClientProof(
+            base,
+            clientNonce,
+            serverNonce,
+            clientEph,
+            serverEph,
+          );
+          _send(
+            LinkMessage(LinkMsgType.hello, {
+              'ver': kDesktopLinkProtocolVersion,
+              'role': 'remote',
+              'name': _deviceName,
+              'auth': 'pair',
+              'proof': proof,
+            }),
+          );
+        } else {
+          _requirePairing();
         }
       case LinkMsgType.ping:
         _send(LinkMessage(LinkMsgType.pong, {'t': msg.payload['t']}));
@@ -324,6 +554,7 @@ class DesktopLinkNotifier extends StateNotifier<DesktopLinkState> {
     _socketSub = null;
     _socket?.destroy();
     _socket = null;
+    _resetSession();
     if (_suppressReconnect || !mounted) return;
     if (state.phase == DesktopLinkPhase.idle) return;
     _scheduleReconnect();
@@ -345,7 +576,7 @@ class DesktopLinkNotifier extends StateNotifier<DesktopLinkState> {
       unawaited(
         guardFuture(
           connect(host: state.host, port: state.port, silent: true),
-          tag: 'lib/src/desktop_link/desktop_link_provider.dart:340',
+          tag: 'lib/src/desktop_link/desktop_link_provider.dart:346',
         ),
       );
     });
@@ -515,14 +746,15 @@ class DesktopLinkNotifier extends StateNotifier<DesktopLinkState> {
         },
       );
       final gen = makeSeqGenerator();
-      for (final frame in encodeFrames(
-        LinkMessage.hello(
-          ver: kLinkProtocolVersion,
-          role: 'remote',
-          name: '弦予音乐',
-        ),
-        nextSeq: gen,
-      )) {
+      final probe = LinkMessage.hello(
+        ver: kDesktopLinkProtocolVersion,
+        role: 'remote',
+        name: _deviceName,
+      );
+      probe.payload['enc'] = kDesktopLinkEncAlgo;
+      probe.payload['nonce'] = desktopLinkRandomNonceHex();
+      probe.payload['mode'] = 'probe';
+      for (final frame in encodeFrames(probe, nextSeq: gen)) {
         sock.add(frame);
       }
       final msg = await reply.future.timeout(
@@ -621,7 +853,9 @@ class DesktopLinkNotifier extends StateNotifier<DesktopLinkState> {
     final socket = _socket;
     if (socket == null) return;
     try {
-      for (final frame in encodeFrames(msg, nextSeq: _nextSeq)) {
+      // 会话建立后所有业务帧封进加密信封（握手 HELLO 保持明文）
+      final outbound = _session?.sealMessage(msg) ?? msg;
+      for (final frame in encodeFrames(outbound, nextSeq: _nextSeq)) {
         socket.add(frame);
       }
     } catch (_) {
@@ -655,6 +889,7 @@ class DesktopLinkNotifier extends StateNotifier<DesktopLinkState> {
     _socketSub = null;
     _socket?.destroy();
     _socket = null;
+    _resetSession();
     if (!keepTarget) {
       state = state.copyWith(hasSavedTarget: false, host: '', port: 0);
     }

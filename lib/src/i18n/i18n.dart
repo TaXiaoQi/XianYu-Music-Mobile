@@ -1,5 +1,5 @@
 import 'dart:convert' show jsonEncode;
-import 'dart:developer' as developer;
+import '../core/application_logger.dart';
 
 import 'package:flutter/foundation.dart' show ValueNotifier;
 
@@ -93,7 +93,7 @@ String _convertS2t(String text) {
           stage1;
     }
   } catch (e) {
-    developer.log('i18n convert fallback: $e', name: 'i18n', error: e);
+    AppLog.debug('i18n', 'i18n convert fallback: $e: $e');
   }
   _maxS2tPhraseLen ??= _maxKeyLen(s2tPhrases);
   final stage1 = _mapSegments(text, s2tPhrases, _maxS2tPhraseLen!, s2tChars);

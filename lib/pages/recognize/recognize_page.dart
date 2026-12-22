@@ -171,11 +171,11 @@ class _RecognizePageState extends ConsumerState<RecognizePage>
               title: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(Icons.mic, size: 18, color: const Color(0xFFEC4141)),
+                  const Icon(Icons.mic, size: 18, color: Color(0xFFEC4141)),
                   const SizedBox(width: 8),
                   Text(
                     tr('听歌识曲'),
-                    style: TextStyle(fontWeight: FontWeight.w700),
+                    style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
                 ],
               ),

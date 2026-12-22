@@ -167,7 +167,7 @@ class EffectsPage extends ConsumerWidget {
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(
+                            const Icon(
                               Icons.surround_sound_rounded,
                               size: 16,
                               color: Colors.orange,

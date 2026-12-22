@@ -1,27 +1,35 @@
-part of 'plugin_catalog.dart';
+import '../core/json_safe.dart';
+import '../core/application_logger.dart';
+import '../i18n/i18n.dart';
+import 'host_sheet_import.dart';
+import 'lx_plugin_gate.dart';
+import 'plugin_engine.dart';
+import 'plugin_host_fallback.dart';
+import 'plugin_models.dart';
+import 'plugin_catalog.dart';
 
 extension PluginCatalogServiceMethodsPart2 on PluginCatalogService {
   Future<List<PluginSearchResult>> importMusicSheet(
     PluginSource source,
     String urlLike,
   ) async {
-    final raw = await _importSheetRaw(source, urlLike);
+    final raw = await importSheetRaw(source, urlLike);
     if (raw.isEmpty) return const [];
     final songs = raw
         .map((e) => mfItemToSearchResult(e, source))
         .where((r) => r.name.isNotEmpty)
         .take(2000)
         .toList();
-    return _maybeFillQqDurations(source, songs);
+    return maybeFillQqDurations(source, songs);
   }
 
   Future<PluginSearchResult?> importMusicItem(
     PluginSource source,
     String urlLike,
   ) async {
-    final methods = await _availableMethods(source);
+    final methods = await availableMethods(source);
     if (!methods.contains('importMusicItem')) return null;
-    final raw = await _tryCallRaw(source, 'importMusicItem', [urlLike]);
+    final raw = await tryCallRaw(source, 'importMusicItem', [urlLike]);
     if (raw == null) return null;
     Map<String, dynamic>? item;
     if (raw is Map && (raw['id'] != null || raw['songmid'] != null)) {
@@ -44,9 +52,9 @@ extension PluginCatalogServiceMethodsPart2 on PluginCatalogService {
   ) async {
     // am 插件（animemusic/1）歌单导入：importPlaylist 返回真实歌单
     // 名/封面/创建者，优先走它
-    final methods = await _availableMethods(source);
+    final methods = await availableMethods(source);
     if (methods.contains('importPlaylist')) {
-      final raw = await _tryCallRaw(source, 'importPlaylist', [keyword]);
+      final raw = await tryCallRaw(source, 'importPlaylist', [keyword]);
       final sheet = _sheetFromAnimeImport(source, keyword, raw);
       if (sheet != null) return sheet;
     }
@@ -60,11 +68,11 @@ extension PluginCatalogServiceMethodsPart2 on PluginCatalogService {
     // 先试宿主 QQ 抓取（taoge 短链 302 后带 id 的形态可命中），仍失败
     // 即终止该音源精确导入（调用方回退搜索链路）。
     if (PluginCatalogService.qqShareLinkMissingId(keyword)) {
-      final txSheet = await _txFallbackSheet(source, keyword);
+      final txSheet = await txFallbackSheet(source, keyword);
       if (txSheet != null) return txSheet;
       return null;
     }
-    final directRaw = await _tryCallRaw(source, 'importMusicSheet', [
+    final directRaw = await tryCallRaw(source, 'importMusicSheet', [
       importKeyword,
     ]);
     final directTracks = <Map<String, dynamic>>[];
@@ -79,7 +87,7 @@ extension PluginCatalogServiceMethodsPart2 on PluginCatalogService {
       }
     }
     if (directTracks.isNotEmpty) {
-      final sheet = _sheetFromImportedTracks(
+      final sheet = sheetFromImportedTracks(
         source,
         importKeyword,
         directTracks,
@@ -97,22 +105,22 @@ extension PluginCatalogServiceMethodsPart2 on PluginCatalogService {
       );
     }
     // 插件对部分平台歌单解析失败或返回空：宿主兜底
-    final kgSheet = await _kgFallbackSheet(source, keyword);
+    final kgSheet = await kgFallbackSheet(source, keyword);
     if (kgSheet != null) return kgSheet;
-    final qsSheet = await _qsFallbackSheet(source, keyword);
+    final qsSheet = await qsFallbackSheet(source, keyword);
     if (qsSheet != null) return qsSheet;
-    final wySheet = await _wyFallbackSheet(source, keyword);
+    final wySheet = await wyFallbackSheet(source, keyword);
     if (wySheet != null) return wySheet;
-    final txSheet = await _txFallbackSheet(source, keyword);
+    final txSheet = await txFallbackSheet(source, keyword);
     if (txSheet != null) return txSheet;
-    final kwSheet = await _kwFallbackSheet(source, keyword);
+    final kwSheet = await kwFallbackSheet(source, keyword);
     if (kwSheet != null) return kwSheet;
-    final mgSheet = await _mgFallbackSheet(source, keyword);
+    final mgSheet = await mgFallbackSheet(source, keyword);
     if (mgSheet != null) return mgSheet;
     return null;
   }
 
-  List<MfSheetItem> _sheetFromImportedTracks(
+  List<MfSheetItem> sheetFromImportedTracks(
     PluginSource source,
     String keyword,
     List<Map<String, dynamic>> tracks,
@@ -122,7 +130,7 @@ extension PluginCatalogServiceMethodsPart2 on PluginCatalogService {
       MfSheetItem(
         id: keyword,
         title: title,
-        coverUrl: _extractCover(tracks.first),
+        coverUrl: extractCover(tracks.first),
         trackCount: tracks.length,
         platform: source.name,
         pluginId: source.id,
@@ -131,7 +139,7 @@ extension PluginCatalogServiceMethodsPart2 on PluginCatalogService {
     ];
   }
 
-  Future<MfSheetItem> _hostImportSheetItem(
+  Future<MfSheetItem> hostImportSheetItem(
     PluginSource source,
     String keyword,
     HostSheetImportResult result,
@@ -150,7 +158,7 @@ extension PluginCatalogServiceMethodsPart2 on PluginCatalogService {
       coverUrl: result.cover.isNotEmpty
           ? result.cover
           : (result.tracks.isNotEmpty
-                ? _extractCover(result.tracks.first)
+                ? extractCover(result.tracks.first)
                 : null),
       trackCount: songs.isNotEmpty ? songs.length : result.tracks.length,
       platform: source.name,
@@ -250,7 +258,7 @@ extension PluginCatalogServiceMethodsPart2 on PluginCatalogService {
     if (list is! List || list.isEmpty) return null;
     final tracks = jsonMapList(list);
     final title = (raw['title'] ?? '').toString().trim();
-    final total = _toInt(raw['total']) ?? 0;
+    final total = toInt(raw['total']) ?? 0;
     return MfSheetItem(
       id: keyword,
       title: title.isNotEmpty ? title : tr('{name}歌单', {'name': source.name}),
@@ -269,11 +277,7 @@ extension PluginCatalogServiceMethodsPart2 on PluginCatalogService {
     PluginSource source,
     String keyword,
   ) async {
-    final list = await _tryCallRawList(source, 'search', [
-      keyword,
-      1,
-      'artist',
-    ]);
+    final list = await tryCallRawList(source, 'search', [keyword, 1, 'artist']);
     return list
         .map((m) => _toArtist(m, source))
         .where((a) => a.name.isNotEmpty)
@@ -285,21 +289,21 @@ extension PluginCatalogServiceMethodsPart2 on PluginCatalogService {
     Map<String, dynamic> item, {
     int page = 1,
   }) async {
-    final methods = await _availableMethods(source);
+    final methods = await availableMethods(source);
     if (methods.contains('getArtistWorks')) {
-      final list = await _tryCallList(source, 'getArtistWorks', [
+      final list = await tryCallList(source, 'getArtistWorks', [
         item,
         page,
         'music',
       ]);
-      if (list.isNotEmpty) return _maybeFillQqDurations(source, list);
+      if (list.isNotEmpty) return maybeFillQqDurations(source, list);
     }
     if (page == 1 && methods.contains('search')) {
-      final name = _stripHtml(
+      final name = stripHtml(
         item['name'] ?? item['title'] ?? item['artist'] ?? '',
       );
       if (name.isNotEmpty) {
-        return _tryCallList(source, 'search', [name, 1, 'music']);
+        return tryCallList(source, 'search', [name, 1, 'music']);
       }
     }
     return const [];
@@ -310,7 +314,7 @@ extension PluginCatalogServiceMethodsPart2 on PluginCatalogService {
     Map<String, dynamic> item, {
     int page = 1,
   }) async {
-    final list = await _tryCallRawList(source, 'getArtistWorks', [
+    final list = await tryCallRawList(source, 'getArtistWorks', [
       item,
       page,
       'album',
@@ -326,11 +330,11 @@ extension PluginCatalogServiceMethodsPart2 on PluginCatalogService {
     Map<String, dynamic> item,
   ) async {
     try {
-      final methods = await _availableMethods(source);
+      final methods = await availableMethods(source);
       if (!methods.contains('getArtistInfo')) return '';
-      final info = await _call(source, 'getArtistInfo', [item]);
+      final info = await callPlugin(source, 'getArtistInfo', [item]);
       if (info is! Map) return '';
-      return _extractDescription(jsonMap(info) ?? const <String, dynamic>{});
+      return extractDescription(jsonMap(info) ?? const <String, dynamic>{});
     } catch (_) {
       return '';
     }
@@ -342,7 +346,7 @@ extension PluginCatalogServiceMethodsPart2 on PluginCatalogService {
     PluginSource source,
     String keyword,
   ) async {
-    var list = await _tryCallRawList(source, 'search', [keyword, 1, 'album']);
+    var list = await tryCallRawList(source, 'search', [keyword, 1, 'album']);
     var albums = list.map((m) => _toAlbum(m, source)).toList();
     if (albums.isEmpty && isQqMusicPluginSource(source, _platformOf(source))) {
       final fb = await qqHostAlbumSearchFallback(source, keyword);
@@ -358,14 +362,14 @@ extension PluginCatalogServiceMethodsPart2 on PluginCatalogService {
     Map<String, dynamic> item, {
     int page = 1,
   }) async {
-    final methods = await _availableMethods(source);
+    final methods = await availableMethods(source);
     if (!methods.contains('getAlbumInfo')) {
       if (methods.contains('search')) {
-        final title = _stripHtml(
+        final title = stripHtml(
           item['title'] ?? item['name'] ?? item['album'] ?? '',
         );
         if (title.isNotEmpty) {
-          final songs = await _tryCallList(source, 'search', [
+          final songs = await tryCallList(source, 'search', [
             title,
             1,
             'music',
@@ -380,7 +384,7 @@ extension PluginCatalogServiceMethodsPart2 on PluginCatalogService {
     if (albumMid != null && req['albumMID'] == null) {
       req['albumMID'] = albumMid;
     }
-    final raw = await _tryCallRaw(source, 'getAlbumInfo', [req, page]);
+    final raw = await tryCallRaw(source, 'getAlbumInfo', [req, page]);
     var songs = const <PluginSearchResult>[];
     bool? isEnd;
     if (raw != null) {
@@ -400,7 +404,7 @@ extension PluginCatalogServiceMethodsPart2 on PluginCatalogService {
         isEnd = songs.length < 30;
       }
     }
-    return (songs: await _maybeFillQqDurations(source, songs), isEnd: isEnd);
+    return (songs: await maybeFillQqDurations(source, songs), isEnd: isEnd);
   }
 
   // ==================== 单曲搜索（MusicFree） ====================
@@ -411,7 +415,7 @@ extension PluginCatalogServiceMethodsPart2 on PluginCatalogService {
     return p is String && p.isNotEmpty ? p : null;
   }
 
-  Future<List<PluginSearchResult>> _maybeFillQqDurations(
+  Future<List<PluginSearchResult>> maybeFillQqDurations(
     PluginSource source,
     List<PluginSearchResult> list,
   ) async => qqFillSongDurations(source, _platformOf(source), list);
@@ -428,7 +432,7 @@ extension PluginCatalogServiceMethodsPart2 on PluginCatalogService {
     final pageCount = ((limit / 30).ceil()).clamp(1, 10);
     final pages = await Future.wait([
       for (var p = 1; p <= pageCount; p++)
-        _tryCallList(source, 'search', [keyword, p, 'music'], limit: limit),
+        tryCallList(source, 'search', [keyword, p, 'music'], limit: limit),
     ]);
     final seen = <String>{};
     final results = <PluginSearchResult>[];
@@ -449,13 +453,13 @@ extension PluginCatalogServiceMethodsPart2 on PluginCatalogService {
 
   // ==================== 内部工具 ====================
 
-  Future<List<PluginSearchResult>> _tryCallList(
+  Future<List<PluginSearchResult>> tryCallList(
     PluginSource source,
     String method,
     List<dynamic> args, {
     int limit = 100,
   }) async {
-    final raw = await _tryCallRawList(source, method, args);
+    final raw = await tryCallRawList(source, method, args);
     final mapped = raw
         .map((e) => mfItemToSearchResult(e, source))
         .where((r) => r.name.isNotEmpty)
@@ -463,26 +467,26 @@ extension PluginCatalogServiceMethodsPart2 on PluginCatalogService {
     return mapped.length > limit ? mapped.sublist(0, limit) : mapped;
   }
 
-  Future<dynamic> _tryCallRaw(
+  Future<dynamic> tryCallRaw(
     PluginSource source,
     String method,
     List<dynamic> args,
   ) async {
     try {
-      return await _call(source, method, args);
+      return await callPlugin(source, method, args);
     } catch (e) {
       AppLog.warn('plugin', '[catalog] ${source.name} $method 调用失败: $e');
       return null;
     }
   }
 
-  Future<List<Map<String, dynamic>>> _tryCallRawList(
+  Future<List<Map<String, dynamic>>> tryCallRawList(
     PluginSource source,
     String method,
     List<dynamic> args,
   ) async {
     try {
-      final result = await _call(source, method, args);
+      final result = await callPlugin(source, method, args);
       final list = extractMfResultList(result);
       AppLog.debug(
         'plugin',
@@ -495,7 +499,7 @@ extension PluginCatalogServiceMethodsPart2 on PluginCatalogService {
     }
   }
 
-  MfSheetItem _toSheet(
+  MfSheetItem toSheet(
     Map<String, dynamic> m,
     PluginSource source, {
     dynamic categoryTitle,
@@ -504,15 +508,13 @@ extension PluginCatalogServiceMethodsPart2 on PluginCatalogService {
         .toString();
     return MfSheetItem(
       id: id,
-      title: _stripHtml(m['title'] ?? m['name'] ?? m['album'] ?? ''),
-      artist: _stripHtml(
+      title: stripHtml(m['title'] ?? m['name'] ?? m['album'] ?? ''),
+      artist: stripHtml(
         categoryTitle ?? m['artist'] ?? m['author'] ?? m['singer'] ?? '',
       ),
-      coverUrl: _extractCover(m),
-      playCount: _toInt(m['playCount'] ?? m['playcount'] ?? m['play_count']),
-      trackCount: _toInt(
-        m['trackCount'] ?? m['trackcount'] ?? m['track_count'],
-      ),
+      coverUrl: extractCover(m),
+      playCount: toInt(m['playCount'] ?? m['playcount'] ?? m['play_count']),
+      trackCount: toInt(m['trackCount'] ?? m['trackcount'] ?? m['track_count']),
       platform: source.name,
       pluginId: source.id,
       isTopList: m['_isTopList'] == true,
@@ -525,8 +527,8 @@ extension PluginCatalogServiceMethodsPart2 on PluginCatalogService {
     final id = (m['id'] ?? m['artistId'] ?? '').toString();
     return MfArtistItem(
       id: id,
-      name: _stripHtml(m['name'] ?? m['title'] ?? m['artist'] ?? ''),
-      avatarUrl: _extractAvatar(m),
+      name: stripHtml(m['name'] ?? m['title'] ?? m['artist'] ?? ''),
+      avatarUrl: extractAvatar(m),
       platform: source.name,
       pluginId: source.id,
       raw: m,
@@ -537,9 +539,9 @@ extension PluginCatalogServiceMethodsPart2 on PluginCatalogService {
     final id = (m['id'] ?? m['albumId'] ?? m['albumMid'] ?? '').toString();
     return MfAlbumItem(
       id: id,
-      name: _stripHtml(m['title'] ?? m['name'] ?? m['album'] ?? ''),
-      artist: _extractArtistText(m),
-      coverUrl: _extractCover(m),
+      name: stripHtml(m['title'] ?? m['name'] ?? m['album'] ?? ''),
+      artist: extractArtistText(m),
+      coverUrl: extractCover(m),
       platform: source.name,
       pluginId: source.id,
       raw: m,

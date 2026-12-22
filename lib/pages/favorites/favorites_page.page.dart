@@ -42,7 +42,7 @@ class _FavoritesPageState extends ConsumerState<FavoritesPage>
     unawaited(
       guardFuture(
         _loadSortPrefs(),
-        tag: 'lib/pages/favorites/favorites_page.page.dart:42',
+        tag: 'lib/pages/favorites/favorites_page.page.dart:43',
       ),
     );
   }

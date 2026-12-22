@@ -5,7 +5,38 @@ extension WatchLinkControllerMessages on WatchLinkController {
 
   void _onRaw(Uint8List bytes) {
     for (final msg in _decoder.feed(bytes)) {
-      _onMessage(msg);
+      for (final opened in _openInbound(msg, fromCloud: false)) {
+        _onMessage(opened);
+      }
+    }
+  }
+
+  /// 入站解密（fail-closed）：握手帧明文放行；通道鉴权通过后，其余帧必须
+  /// 是合法加密信封，明文/篡改/错密钥帧一律丢弃。
+  Iterable<LinkMessage> _openInbound(
+    LinkMessage msg, {
+    required bool fromCloud,
+  }) sync* {
+    if (kIsLinkHandshakeType(msg.type)) {
+      yield msg;
+      return;
+    }
+    final auth = fromCloud ? _cloudAuth : _btAuth;
+    if (!auth.authed) {
+      // 未鉴权阶段保持明文（心跳保活；业务帧仍由 _requireAuthed 丢弃）
+      yield msg;
+      return;
+    }
+    final cipher = auth.recvCipher;
+    if (cipher == null) return;
+    final plain = cipher.openPayload(msg.type, msg.payload);
+    if (plain == null) return;
+    try {
+      final decoded = jsonDecode(plain);
+      if (decoded is! Map) return;
+      yield LinkMessage(msg.type, Map<String, dynamic>.from(decoded));
+    } catch (_) {
+      return;
     }
   }
 
@@ -81,7 +112,7 @@ extension WatchLinkControllerMessages on WatchLinkController {
     return false;
   }
 
-  /// 回完 hello 后发起己方质询（有密钥才发）；业务推送推迟到鉴权通过。
+  /// 回完 hello 后等待手表发起 v4 挑战（手表为配对密钥授予方与握手发起方）。
   Future<void> _startAuth({required bool fromCloud}) async {
     final auth = fromCloud ? _cloudAuth : _btAuth;
     auth.startTimeout(() {
@@ -95,29 +126,31 @@ extension WatchLinkControllerMessages on WatchLinkController {
         _pairSecret = await readPairSecret();
       } catch (e) {
         AppLog.warn('watch', '读取配对密钥失败: $e');
-        return;
       }
     }
-    final secret = _pairSecret;
-    if (secret == null) return;
-    final nonce = randomNonceHex();
-    auth.myNonce = nonce;
-    _send(LinkMessage.authChallenge(nonce: nonce), cloud: fromCloud);
   }
 
+  /// 手表挑战（nonce + X25519 临时公钥，可选 grant）：
+  /// 生成手机临时密钥并回应「配对密钥证明 + 己方临时公钥」。
   Future<void> _onAuthChallenge(
     LinkMessage msg, {
     required bool fromCloud,
   }) async {
     final auth = fromCloud ? _cloudAuth : _btAuth;
-    final nonce = jsonString(msg.payload['nonce'], '');
-    if (nonce.isEmpty) return;
+    // 已鉴权后到达的重复/重放挑战一律忽略（不得重置已建立的加密会话）
+    if (auth.authed) return;
+    final watchNonce = jsonString(msg.payload['nonce'], '');
+    final watchEph = jsonString(msg.payload['eph'], '');
+    if (watchNonce.isEmpty || watchEph.isEmpty) {
+      // 旧版 v2/v3 腕端挑战（无临时公钥）不兼容，忽略等待超时
+      return;
+    }
     final grant = jsonNullableString(msg.payload['grant']);
     if (grant != null && grant.isNotEmpty) {
       // 密钥授予仅出现在用户手动配对路径（手表端接受配对/重选设备后）
       try {
         if (base64Decode(grant).length != 32) {
-          throw FormatException('密钥长度异常');
+          throw const FormatException('密钥长度异常');
         }
         await writePairSecret(grant);
         _pairSecret = grant;
@@ -126,6 +159,31 @@ extension WatchLinkControllerMessages on WatchLinkController {
         return;
       }
     }
+    List<int> watchPub;
+    try {
+      watchPub = base64Decode(watchEph);
+    } catch (_) {
+      return;
+    }
+    if (watchPub.length != 32) return;
+    // 每个挑战使用全新临时密钥与 nonce（旧临时私钥立即擦除）
+    auth.pendingKeyPair?.wipe();
+    final keyPair = LinkX25519KeyPair.generate();
+    final phoneNonce = randomNonceHex();
+    final phoneEph = keyPair.publicKeyBase64;
+    final shared = keyPair.agree(watchPub);
+    if (shared == null) {
+      keyPair.wipe();
+      return;
+    }
+    auth
+      ..watchNonce = watchNonce
+      ..watchEph = watchEph
+      ..phoneNonce = phoneNonce
+      ..phoneEph = phoneEph
+      ..pendingKeyPair = keyPair
+      ..sharedSecret = shared;
+
     var secret = _pairSecret;
     if (secret == null) {
       try {
@@ -136,43 +194,65 @@ extension WatchLinkControllerMessages on WatchLinkController {
       }
     }
     if (secret == null) {
-      // 无密钥：请求授予（手表仅用户手动发起时才会授予）
+      // 无密钥：请求手表授予（仅用户手动发起时才会授予）
       _send(LinkMessage.authProof(proof: '', request: true), cloud: fromCloud);
       return;
     }
+    final proof = phoneAuthProofHex(
+      secretBase64: secret,
+      watchNonce: watchNonce,
+      watchEph: watchEph,
+      phoneNonce: phoneNonce,
+      phoneEph: phoneEph,
+    );
     _send(
-      LinkMessage.authProof(
-        proof: authProofHex(nonceHex: nonce, secretBase64: secret),
-      ),
+      LinkMessage.authChallenge(nonce: phoneNonce, eph: phoneEph, proof: proof),
       cloud: fromCloud,
     );
-    // 反向质询：验证手表确实持有同一密钥
-    final myNonce = randomNonceHex();
-    auth.myNonce = myNonce;
-    _send(LinkMessage.authChallenge(nonce: myNonce), cloud: fromCloud);
   }
 
+  /// 手表对手机应答的确认证明：验证通过后启用链路加密并补发业务推送。
   void _onAuthProof(LinkMessage msg, {required bool fromCloud}) {
     final auth = fromCloud ? _cloudAuth : _btAuth;
+    if (auth.authed) return;
     final proof = jsonString(msg.payload['proof'], '');
-    final nonce = auth.myNonce;
     final secret = _pairSecret;
-    if (nonce == null || secret == null) return;
-    if (!verifyAuthProof(
-      nonceHex: nonce,
+    final wN = auth.watchNonce;
+    final wE = auth.watchEph;
+    final pN = auth.phoneNonce;
+    final pE = auth.phoneEph;
+    if (proof.isEmpty ||
+        secret == null ||
+        wN == null ||
+        wE == null ||
+        pN == null ||
+        pE == null) {
+      return;
+    }
+    final expected = watchAuthProofHex(
       secretBase64: secret,
-      proofHex: proof,
-    )) {
+      watchNonce: wN,
+      watchEph: wE,
+      phoneNonce: pN,
+      phoneEph: pE,
+    );
+    if (!linkConstantTimeEqualsStr(expected, proof)) {
       AppLog.warn('watch', '腕端配对密钥校验失败[${fromCloud ? "cloud" : "bt"}]，忽略本次鉴权');
+      return;
+    }
+    try {
+      auth.enableEncryption(secret);
+    } catch (e) {
+      AppLog.warn('watch', '派生链路会话密钥失败: $e');
       return;
     }
     _onAuthed(fromCloud: fromCloud);
   }
 
-  /// 鉴权通过：补发握手期推迟的业务推送（与旧 hello 直推时序等价）。
+  /// 鉴权通过：标记会话已鉴权并补发握手期推迟的业务推送。
   void _onAuthed({required bool fromCloud}) {
     (fromCloud ? _cloudAuth : _btAuth).markAuthed();
-    AppLog.debug('watch', '链路鉴权通过[${fromCloud ? "cloud" : "bt"}]');
+    AppLog.debug('watch', '链路鉴权通过（已启用 v4 加密）[${fromCloud ? "cloud" : "bt"}]');
     if (fromCloud) {
       _pushSnapshot(cloud: true);
       _sendEffects();
@@ -240,18 +320,12 @@ extension WatchLinkControllerMessages on WatchLinkController {
     final ciyuanxiId =
         _container.read(authProvider).user?.ciyuanxiId?.trim() ?? '';
     if (ciyuanxiId.isNotEmpty) {
-      try {
-        await _container.read(authProvider.notifier).requestAction(
-          'report_daily_dislike',
-          {
-            'ciyuanxi_id': ciyuanxiId,
-            'song_name': item.title,
-            'singer': item.artist,
-          },
-        );
-      } catch (e) {
-        AppLog.warn('watch', '上报不喜爱失败: $e');
-      }
+      await reportDailyDislike(
+        _container.read(authProvider.notifier).requestAction,
+        ciyuanxiId,
+        item.title,
+        item.artist,
+      );
     }
     await _container.read(playerProvider.notifier).next();
   }

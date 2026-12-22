@@ -48,7 +48,7 @@ class BluetoothAudioWatcher {
         unawaited(
           guardFuture(
             notifier.setBluetoothLyricsEnabled(true),
-            tag: 'lib/src/player/bluetooth_audio_watcher.dart:47',
+            tag: 'lib/src/player/bluetooth_audio_watcher.dart:49',
           ),
         );
       } else if (!connected && _autoEnabledByUs) {
@@ -56,7 +56,7 @@ class BluetoothAudioWatcher {
         unawaited(
           guardFuture(
             notifier.setBluetoothLyricsEnabled(false),
-            tag: 'lib/src/player/bluetooth_audio_watcher.dart:50',
+            tag: 'lib/src/player/bluetooth_audio_watcher.dart:57',
           ),
         );
       }
@@ -74,7 +74,7 @@ class BluetoothAudioWatcher {
             _container
                 .read(playerProvider.notifier)
                 .toggle(origin: 'btAutoResume'),
-            tag: 'lib/src/player/bluetooth_audio_watcher.dart:61',
+            tag: 'lib/src/player/bluetooth_audio_watcher.dart:73',
           ),
         );
       }

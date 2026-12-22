@@ -1,13 +1,26 @@
-part of 'settings_page.dart';
+import 'dart:math' show min;
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import '../../src/core/app_colors.dart';
+import '../../src/core/settings.dart';
+import '../../src/theme/theme_tint.dart';
+import '../../src/navigation/shell.dart' show landscapeSettingsCategoryProvider;
+import '../../src/widgets/glass_appbar.dart';
+import '../../src/widgets/floating_search_bar.dart';
+import '../../src/widgets/landscape_page_fade.dart';
+import '../../src/widgets/press_scale.dart';
+import '../../src/i18n/i18n.dart';
+import 'settings_page.dart';
 
-extension _SettingsPageStatePart2 on _SettingsPageState {
-  Widget _buildLandscape(
+extension SettingsPageStatePart2 on SettingsPageState {
+  Widget buildLandscape(
     BuildContext context,
-    List<(String, List<_CategoryEntry>)> groups,
+    List<(String, List<CategoryEntry>)> groups,
   ) {
     final sel =
         ref.watch(landscapeSettingsCategoryProvider) ?? '/settings/account';
-    final detail = _detailFor(sel);
+    final detail = detailFor(sel);
     // 悬浮顶栏口径：左列头部与右面板标题走竖屏同款玻璃胶囊形态
     final floating = ref.watch(
       settingsProvider.select((s) => s.valueOrNull?.floatingSearchBar ?? false),
@@ -24,9 +37,9 @@ extension _SettingsPageStatePart2 on _SettingsPageState {
       '/audio-trim' => tr('音频剪辑'),
       '/qmc-decrypt' => tr('QMC 文件解密'),
       '/batch-rename' => tr('批量重命名'),
-      _ => _prefixTitle(sel) ?? _titleOf(groups, sel) ?? tr('设置'),
+      _ => prefixTitle(sel) ?? titleOf(groups, sel) ?? tr('设置'),
     };
-    _scheduleCenterSelected(
+    scheduleCenterSelected(
       sel,
       // 与下方 _navListView 的 topInset 同源：tile 对齐带下内容区顶
       topInset: floating ? 100 : GlassTopBar.height(context, topInset: 8) + 54,
@@ -39,7 +52,7 @@ extension _SettingsPageStatePart2 on _SettingsPageState {
     // 插件面板自带带 actions 的头，统一带只铺到分割条右缘与其相接
     final bandRight = sel == '/plugin-manage'
         ? MediaQuery.sizeOf(context).width -
-              _navWidth -
+              navWidth -
               kLandscapeSettingsDividerWidth
         : 0.0;
     return Scaffold(
@@ -55,7 +68,7 @@ extension _SettingsPageStatePart2 on _SettingsPageState {
                     themeTintOrNull(ref, 'ls-settings.nav') ??
                     Colors.transparent,
                 child: SizedBox(
-                  width: _navWidth,
+                  width: navWidth,
                   child: SafeArea(
                     // 固定态顶栏自带挖孔区垫高（GlassTopBar 内部 statusBar
                     // spacer），SafeArea 只在悬浮态吃 top；左缘挖孔两态都吃
@@ -156,11 +169,11 @@ extension _SettingsPageStatePart2 on _SettingsPageState {
                                         // 直接贴壁纸会读不出材质
                                         const SizedBox(height: 6),
                                         FloatingGlassSearchField(
-                                          controller: _searchCtrl,
+                                          controller: searchCtrl,
                                           hint: tr('搜索设置'),
                                           onChanged: (v) =>
-                                              _setState(() => _query = v),
-                                          showClear: _query.isNotEmpty,
+                                              setPageState(() => query = v),
+                                          showClear: query.isNotEmpty,
                                         ),
                                       ],
                                     ),
@@ -174,18 +187,18 @@ extension _SettingsPageStatePart2 on _SettingsPageState {
                   ),
                 ),
               ),
-              _SettingsDivider(
+              SettingsDivider(
                 onDragUpdate: (dx) {
                   final screenW = MediaQuery.sizeOf(context).width;
                   final maxW = screenW * 0.5;
-                  _setState(() {
+                  setPageState(() {
                     // 窄屏（分屏/极窄横屏）下 maxW 可能 < 210，clamp 下限取
                     // min 防止 ArgumentError(210.0)（同 _restoreNavWidth）。
-                    _navWidth = (_navWidth + dx)
+                    navWidth = (navWidth + dx)
                         .clamp(min(210.0, maxW), maxW)
                         .toDouble();
                   });
-                  _scheduleNavWidthPersist();
+                  scheduleNavWidthPersist();
                 },
               ),
               Expanded(
@@ -218,7 +231,7 @@ extension _SettingsPageStatePart2 on _SettingsPageState {
                           ),
                           child: Align(
                             alignment: Alignment.topLeft,
-                            child: _panelTitle(
+                            child: panelTitle(
                               context,
                               sel,
                               selTitle,
@@ -254,8 +267,8 @@ extension _SettingsPageStatePart2 on _SettingsPageState {
                 head: sel == '/plugin-manage'
                     ? null
                     : Padding(
-                        padding: EdgeInsets.only(left: _navWidth + 44),
-                        child: _panelTitle(context, sel, selTitle),
+                        padding: EdgeInsets.only(left: navWidth + 44),
+                        child: panelTitle(context, sel, selTitle),
                       ),
               ),
             ),
@@ -265,14 +278,14 @@ extension _SettingsPageStatePart2 on _SettingsPageState {
             Positioned(
               top: GlassTopBar.height(context, topInset: 8) + 6,
               left: MediaQuery.paddingOf(context).left,
-              width: _navWidth - MediaQuery.paddingOf(context).left,
+              width: navWidth - MediaQuery.paddingOf(context).left,
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(8, 0, 8, 0),
                 child: FloatingGlassSearchField(
-                  controller: _searchCtrl,
+                  controller: searchCtrl,
                   hint: tr('搜索设置'),
-                  onChanged: (v) => _setState(() => _query = v),
-                  showClear: _query.isNotEmpty,
+                  onChanged: (v) => setPageState(() => query = v),
+                  showClear: query.isNotEmpty,
                 ),
               ),
             ),
@@ -285,7 +298,7 @@ extension _SettingsPageStatePart2 on _SettingsPageState {
   /// （悬浮态胶囊行/固定态统一带），滚动内容从头部下穿过被实时模糊
   Widget _navListView(
     BuildContext context,
-    List<(String, List<_CategoryEntry>)> groups,
+    List<(String, List<CategoryEntry>)> groups,
     String sel, {
     required double topInset,
   }) {
@@ -297,21 +310,21 @@ extension _SettingsPageStatePart2 on _SettingsPageState {
         24 + MediaQuery.paddingOf(context).bottom,
       ),
       children: [
-        if (_query.trim().isEmpty)
+        if (query.trim().isEmpty)
           for (final (header, entries) in groups) ...[
-            _sectionHeader(context, header, compact: true),
-            _CardGroup(
+            sectionHeader(context, header, compact: true),
+            CardGroup(
               children: [
                 for (var i = 0; i < entries.length; i++)
                   KeyedSubtree(
-                    key: _tileKeys.putIfAbsent(entries[i].path, GlobalKey.new),
-                    child: _CategoryTile(
+                    key: tileKeys.putIfAbsent(entries[i].path, GlobalKey.new),
+                    child: CategoryTile(
                       entry: entries[i],
                       compact: true,
                       selected:
-                          _isEmbeddable(entries[i].path) &&
+                          isEmbeddable(entries[i].path) &&
                           sel == entries[i].path,
-                      onTapOverride: _isEmbeddable(entries[i].path)
+                      onTapOverride: isEmbeddable(entries[i].path)
                           ? () =>
                                 ref
                                         .read(
@@ -327,11 +340,11 @@ extension _SettingsPageStatePart2 on _SettingsPageState {
             ),
           ]
         else
-          ..._buildSearchResults(
+          ...buildSearchResults(
             context,
             compact: true,
             onTapOverride: (r) {
-              if (_isEmbeddable(r.path)) {
+              if (isEmbeddable(r.path)) {
                 ref.read(landscapeSettingsCategoryProvider.notifier).state =
                     r.path;
               } else {

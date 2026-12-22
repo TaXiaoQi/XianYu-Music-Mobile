@@ -1,13 +1,19 @@
-part of 'player_page.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../src/core/settings.dart';
+import '../../src/widgets/press_scale.dart';
+import '../../src/widgets/sheet_dialog.dart';
+import '../../src/i18n/i18n.dart';
+import 'player_page.lyrics.rail.dart';
 
 // ==================== RwaS 换行拽动 ====================
 
-double _pullEase(double p) {
+double pullEase(double p) {
   p = p.clamp(0.0, 1.0);
   return 1.0 - (1.0 - p) * (1.0 - p);
 }
 
-void _showFontSizeSheet(BuildContext context, WidgetRef ref) {
+void showFontSizeSheet(BuildContext context, WidgetRef ref) {
   showSheetDialog<void>(context, (sheetCtx) {
     final notifier = ref.read(settingsProvider.notifier);
     var current = ref.read(settingsProvider).valueOrNull?.lyricFontSize ?? 1;
@@ -19,7 +25,7 @@ void _showFontSizeSheet(BuildContext context, WidgetRef ref) {
         children: [
           Text(
             tr('歌词字号'),
-            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
           ),
           StatefulBuilder(
             builder: (ctx, setSheetState) {
@@ -82,10 +88,13 @@ void _showFontSizeSheet(BuildContext context, WidgetRef ref) {
               const SizedBox(width: 8),
               Text(
                 tr('自定义歌词字体'),
-                style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
+                style: const TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
               const Spacer(),
-              _FontImportAction(sheetCtx: sheetCtx),
+              FontImportAction(sheetCtx: sheetCtx),
             ],
           ),
           const SizedBox(height: 6),
@@ -102,7 +111,7 @@ void _showFontSizeSheet(BuildContext context, WidgetRef ref) {
   });
 }
 
-void _showOffsetSheet(BuildContext context, WidgetRef ref) {
+void showOffsetSheet(BuildContext context, WidgetRef ref) {
   showSheetDialog<void>(context, (sheetCtx) {
     final notifier = ref.read(settingsProvider.notifier);
     var value = ref.read(settingsProvider).valueOrNull?.lyricOffsetMs ?? 0;
@@ -122,7 +131,10 @@ void _showOffsetSheet(BuildContext context, WidgetRef ref) {
             children: [
               Text(
                 tr('歌词偏移'),
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
               PressableScale(
                 child: TextButton(
@@ -164,7 +176,7 @@ void _showOffsetSheet(BuildContext context, WidgetRef ref) {
                     spacing: 8,
                     runSpacing: 8,
                     children: [
-                      _offsetStepChip(
+                      offsetStepChip(
                         ctx,
                         '-100',
                         scheme,
@@ -173,35 +185,35 @@ void _showOffsetSheet(BuildContext context, WidgetRef ref) {
                           setSheetState,
                         ),
                       ),
-                      _offsetStepChip(
+                      offsetStepChip(
                         ctx,
                         '-10',
                         scheme,
                         () =>
                             apply((value - 10).clamp(-500, 500), setSheetState),
                       ),
-                      _offsetStepChip(
+                      offsetStepChip(
                         ctx,
                         '-1',
                         scheme,
                         () =>
                             apply((value - 1).clamp(-500, 500), setSheetState),
                       ),
-                      _offsetStepChip(
+                      offsetStepChip(
                         ctx,
                         '+1',
                         scheme,
                         () =>
                             apply((value + 1).clamp(-500, 500), setSheetState),
                       ),
-                      _offsetStepChip(
+                      offsetStepChip(
                         ctx,
                         '+10',
                         scheme,
                         () =>
                             apply((value + 10).clamp(-500, 500), setSheetState),
                       ),
-                      _offsetStepChip(
+                      offsetStepChip(
                         ctx,
                         '+100',
                         scheme,
@@ -222,7 +234,7 @@ void _showOffsetSheet(BuildContext context, WidgetRef ref) {
   });
 }
 
-Widget _offsetStepChip(
+Widget offsetStepChip(
   BuildContext ctx,
   String label,
   ColorScheme scheme,

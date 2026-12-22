@@ -241,7 +241,7 @@ class _LetterIndexSongListState extends ConsumerState<LetterIndexSongList> {
           ListView.builder(
             controller: _controller,
             padding: widget.padding,
-            scrollCacheExtent: ScrollCacheExtent.pixels(500),
+            scrollCacheExtent: const ScrollCacheExtent.pixels(500),
             addAutomaticKeepAlives: false,
             itemCount: total,
             itemBuilder: (context, i) {

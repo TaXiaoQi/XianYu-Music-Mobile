@@ -327,7 +327,7 @@ class _IncomingBackupDialogState extends State<_IncomingBackupDialog> {
                     child: OutlinedButton.icon(
                       onPressed: _busy ? null : _share,
                       icon: _sharing
-                          ? SizedBox(
+                          ? const SizedBox(
                               width: 16,
                               height: 16,
                               child: CircularProgressIndicator(strokeWidth: 2),

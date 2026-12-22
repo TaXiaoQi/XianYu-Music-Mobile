@@ -1,7 +1,23 @@
-part of 'settings_category_page.dart';
+import '../../src/widgets/predictive_dialog_route.dart';
+import 'dart:io';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
+import '../../src/responsive/landscape.dart';
+import '../../src/core/application_logger.dart';
+import '../../src/core/settings.dart';
+import '../../src/remote/remote_library_service.dart';
+import '../../src/widgets/glass_settings.dart';
+import '../../src/widgets/app_toast.dart';
+import '../../src/widgets/press_scale.dart';
+import '../../src/i18n/i18n.dart';
+import '../../src/settings/settings_native_service.dart';
 
-class _StepperSliderRow extends StatelessWidget {
-  const _StepperSliderRow({
+class StepperSliderRow extends StatelessWidget {
+  const StepperSliderRow({
+    super.key,
     required this.slider,
     required this.enabled,
     required this.readValue,
@@ -79,8 +95,8 @@ class _StepperSliderRow extends StatelessWidget {
   }
 }
 
-class _CardGroup extends ConsumerWidget {
-  const _CardGroup({required this.children});
+class CardGroup extends ConsumerWidget {
+  const CardGroup({super.key, required this.children});
   final List<Widget> children;
 
   @override
@@ -120,8 +136,8 @@ class _CardGroup extends ConsumerWidget {
   }
 }
 
-class _ColorDot extends StatelessWidget {
-  const _ColorDot({required this.color});
+class ColorDot extends StatelessWidget {
+  const ColorDot({super.key, required this.color});
   final Color color;
   @override
   Widget build(BuildContext context) {
@@ -133,21 +149,21 @@ class _ColorDot extends StatelessWidget {
   }
 }
 
-class _StorageSettingsGroup extends ConsumerStatefulWidget {
-  const _StorageSettingsGroup();
+class StorageSettingsGroup extends ConsumerStatefulWidget {
+  const StorageSettingsGroup({super.key});
 
   @override
-  ConsumerState<_StorageSettingsGroup> createState() =>
+  ConsumerState<StorageSettingsGroup> createState() =>
       _StorageSettingsGroupState();
 }
 
-class _StorageSettingsGroupState extends ConsumerState<_StorageSettingsGroup> {
+class _StorageSettingsGroupState extends ConsumerState<StorageSettingsGroup> {
   static const _kMinMB = 1;
   static const _kMaxMB = 10240;
 
   int? _currentBytes;
   int? _maxBytes;
-  bool _busy = false;
+  bool busy = false;
   RemoteCacheUsageInfo? _remoteUsage;
   bool _clearingRemote = false;
 
@@ -194,50 +210,12 @@ class _StorageSettingsGroupState extends ConsumerState<_StorageSettingsGroup> {
   Future<void> _pickLimit() async {
     final s = ref.read(settingsProvider).valueOrNull;
     final notifier = ref.read(settingsProvider.notifier);
-    final controller = TextEditingController(
-      text: (s?.streamCacheSizeMB ?? 500).toString(),
+    final chosen = await showPredictiveDialog<int>(
+      context: context,
+      builder: (_) =>
+          _StreamCacheLimitDialog(initialMb: s?.streamCacheSizeMB ?? 500),
     );
-    var chosen = 0;
-    try {
-      await showPredictiveDialog<void>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: Text(tr('播放缓存上限')),
-          content: TextField(
-            controller: controller,
-            keyboardType: TextInputType.number,
-            autofocus: true,
-            decoration: InputDecoration(
-              hintText: tr('输入 1 - 10240 MB'),
-              suffixText: ' MB',
-            ),
-          ),
-          actions: [
-            PressableScale(
-              pressScale: 0.92,
-              child: TextButton(
-                onPressed: () => Navigator.of(ctx).pop(),
-                child: Text(tr('取消')),
-              ),
-            ),
-            PressableScale(
-              pressScale: 0.92,
-              child: TextButton(
-                onPressed: () {
-                  final v = int.tryParse(controller.text.trim());
-                  chosen = (v ?? 500).clamp(_kMinMB, _kMaxMB);
-                  Navigator.of(ctx).pop();
-                },
-                child: Text(tr('确定')),
-              ),
-            ),
-          ],
-        ),
-      );
-    } finally {
-      controller.dispose();
-    }
-    if (chosen <= 0) return;
+    if (chosen == null || chosen <= 0) return;
     await notifier.setStreamCacheSizeMB(chosen);
     await ref
         .read(settingsNativeServiceProvider)
@@ -246,13 +224,13 @@ class _StorageSettingsGroupState extends ConsumerState<_StorageSettingsGroup> {
   }
 
   Future<void> _clear() async {
-    if (_busy) return;
-    setState(() => _busy = true);
+    if (busy) return;
+    setState(() => busy = true);
     try {
       await ref.read(settingsNativeServiceProvider).clearStreamCache();
       await _refresh();
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) setState(() => busy = false);
     }
   }
 
@@ -301,7 +279,7 @@ class _StorageSettingsGroupState extends ConsumerState<_StorageSettingsGroup> {
     final cur = _currentBytes;
     final max = _maxBytes ?? limitMB * 1024 * 1024;
     final scheme = Theme.of(context).colorScheme;
-    return _CardGroup(
+    return CardGroup(
       children: [
         PressableScale(
           child: ListTile(
@@ -337,7 +315,7 @@ class _StorageSettingsGroupState extends ConsumerState<_StorageSettingsGroup> {
             pressScale: 0.92,
             child: TextButton(
               onPressed: (cur ?? 0) == 0 ? null : _clear,
-              child: Text(_busy ? tr('清理中…') : tr('清理')),
+              child: Text(busy ? tr('清理中…') : tr('清理')),
             ),
           ),
         ),
@@ -365,28 +343,28 @@ class _StorageSettingsGroupState extends ConsumerState<_StorageSettingsGroup> {
   }
 }
 
-class _LogGroup extends ConsumerStatefulWidget {
-  const _LogGroup();
+class LogGroup extends ConsumerStatefulWidget {
+  const LogGroup({super.key});
 
   @override
-  ConsumerState<_LogGroup> createState() => _LogGroupState();
+  ConsumerState<LogGroup> createState() => _LogGroupState();
 }
 
-class _LogGroupState extends ConsumerState<_LogGroup> {
-  bool _busy = false;
+class _LogGroupState extends ConsumerState<LogGroup> {
+  bool busy = false;
 
-  void _toast(String msg) {
+  void toast(String msg) {
     showXianYuToast(context, msg, duration: const Duration(seconds: 2));
   }
 
   Future<void> _export() async {
-    if (_busy) return;
-    setState(() => _busy = true);
+    if (busy) return;
+    setState(() => busy = true);
     try {
       final manager = ref.read(applicationLogsProvider.notifier);
       final logs = ref.read(applicationLogsProvider);
       if (logs.isEmpty) {
-        if (mounted) _toast(tr('暂无日志'));
+        if (mounted) toast(tr('暂无日志'));
         return;
       }
       final content = manager.formatExport(onlyErrors: false);
@@ -396,7 +374,7 @@ class _LogGroupState extends ConsumerState<_LogGroup> {
       final file = File('${docs.path}/$fileName');
       await file.writeAsString(content, flush: true);
       if (!mounted) return;
-      _toast(tr('日志已导出'));
+      toast(tr('日志已导出'));
       try {
         await SharePlus.instance.share(
           ShareParams(files: [XFile(file.path)], text: tr('弦予音乐日志')),
@@ -405,19 +383,19 @@ class _LogGroupState extends ConsumerState<_LogGroup> {
         // 分享实现缺失（如鸿蒙未挂 ohos 插件的旧包）：日志是纯文本，
         // 整份复制剪贴板，用户可直接粘贴给开发者
         await Clipboard.setData(ClipboardData(text: content));
-        if (mounted) _toast(tr('分享面板不可用，日志已复制到剪贴板'));
+        if (mounted) toast(tr('分享面板不可用，日志已复制到剪贴板'));
       }
     } catch (e) {
-      if (mounted) _toast(tr('导出失败：{e}', {'e': e}));
+      if (mounted) toast(tr('导出失败：{e}', {'e': e}));
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) setState(() => busy = false);
     }
   }
 
   Future<void> _clearLogs() async {
-    if (_busy) return;
+    if (busy) return;
     if (ref.read(applicationLogsProvider).isEmpty) {
-      _toast(tr('暂无日志'));
+      toast(tr('暂无日志'));
       return;
     }
     final confirmed = await showPredictiveDialog<bool>(
@@ -446,7 +424,7 @@ class _LogGroupState extends ConsumerState<_LogGroup> {
     );
     if (confirmed != true) return;
     ref.read(applicationLogsProvider.notifier).clear();
-    if (mounted) _toast(tr('日志已清理'));
+    if (mounted) toast(tr('日志已清理'));
   }
 
   Widget _action(
@@ -469,19 +447,84 @@ class _LogGroupState extends ConsumerState<_LogGroup> {
   @override
   Widget build(BuildContext context) {
     final logs = ref.watch(applicationLogsProvider);
-    return _CardGroup(
+    return CardGroup(
       children: [
         _action(
           context,
           icon: Icons.description_outlined,
           title: tr('导出日志（{n} 条）', {'n': logs.length}),
-          onTap: _busy ? () {} : _export,
+          onTap: busy ? () {} : _export,
         ),
         _action(
           context,
           icon: Icons.delete_sweep_outlined,
           title: tr('清理日志'),
-          onTap: _busy ? () {} : _clearLogs,
+          onTap: busy ? () {} : _clearLogs,
+        ),
+      ],
+    );
+  }
+}
+
+/// 播放缓存上限弹窗：controller 由 State 持有并在 dispose 释放
+/// （路由 Future 早于退场动画完成，不能在 show*Dialog 的 finally 里释放）。
+/// 确认返回夹取到合法区间的 MB 数，取消返回 null。
+class _StreamCacheLimitDialog extends StatefulWidget {
+  const _StreamCacheLimitDialog({required this.initialMb});
+
+  final int initialMb;
+
+  @override
+  State<_StreamCacheLimitDialog> createState() =>
+      _StreamCacheLimitDialogState();
+}
+
+class _StreamCacheLimitDialogState extends State<_StreamCacheLimitDialog> {
+  late final TextEditingController controller = TextEditingController(
+    text: widget.initialMb.toString(),
+  );
+
+  @override
+  void dispose() {
+    controller.dispose();
+    super.dispose();
+  }
+
+  void _confirm() {
+    final v = int.tryParse(controller.text.trim());
+    Navigator.of(context).pop(
+      (v ?? 500).clamp(
+        _StorageSettingsGroupState._kMinMB,
+        _StorageSettingsGroupState._kMaxMB,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(tr('播放缓存上限')),
+      content: TextField(
+        controller: controller,
+        keyboardType: TextInputType.number,
+        autofocus: true,
+        decoration: InputDecoration(
+          hintText: tr('输入 1 - 10240 MB'),
+          suffixText: ' MB',
+        ),
+        onSubmitted: (_) => _confirm(),
+      ),
+      actions: [
+        PressableScale(
+          pressScale: 0.92,
+          child: TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: Text(tr('取消')),
+          ),
+        ),
+        PressableScale(
+          pressScale: 0.92,
+          child: TextButton(onPressed: _confirm, child: Text(tr('确定'))),
         ),
       ],
     );

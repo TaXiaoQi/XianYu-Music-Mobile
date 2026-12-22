@@ -1,15 +1,29 @@
-part of 'wallpaper_center_page.dart';
+import 'dart:convert';
+import 'dart:async';
+import 'dart:io';
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../src/core/application_logger.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import '../../src/core/json_safe.dart';
+import '../../src/core/settings.dart';
+import '../../src/navigation/routes.dart' show coverPageRoute;
+import '../../src/widgets/app_toast.dart';
+import '../../src/i18n/i18n.dart';
+import '../../src/widgets/press_scale.dart';
+import 'wallpaper_center_page.dart';
 
-class _MyDownloadsTab extends ConsumerStatefulWidget {
-  const _MyDownloadsTab({this.topInset = 0});
+class MyDownloadsTab extends ConsumerStatefulWidget {
+  const MyDownloadsTab({super.key, this.topInset = 0});
 
   final double topInset;
 
   @override
-  ConsumerState<_MyDownloadsTab> createState() => _MyDownloadsTabState();
+  ConsumerState<MyDownloadsTab> createState() => _MyDownloadsTabState();
 }
 
-class _MyDownloadsTabState extends ConsumerState<_MyDownloadsTab>
+class _MyDownloadsTabState extends ConsumerState<MyDownloadsTab>
     with AutomaticKeepAliveClientMixin {
   List<Map<String, dynamic>> _downloads = [];
   final Map<String, bool> _localExists = {};
@@ -20,17 +34,17 @@ class _MyDownloadsTabState extends ConsumerState<_MyDownloadsTab>
   @override
   void initState() {
     super.initState();
-    _load();
-    _downloadsRevision.addListener(_load);
+    load();
+    downloadsRevision.addListener(load);
   }
 
   @override
   void dispose() {
-    _downloadsRevision.removeListener(_load);
+    downloadsRevision.removeListener(load);
     super.dispose();
   }
 
-  Future<void> _load() async {
+  Future<void> load() async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final raw = prefs.getString('xianyu_downloaded_wallpapers_v1');
@@ -174,7 +188,7 @@ class _MyDownloadsTabState extends ConsumerState<_MyDownloadsTab>
                 Navigator.of(context).push(
                   coverPageRoute<void>(
                     context,
-                    (_) => _WallpaperPreviewPage(wallpaper: w),
+                    (_) => WallpaperPreviewPage(wallpaper: w),
                   ),
                 );
               }

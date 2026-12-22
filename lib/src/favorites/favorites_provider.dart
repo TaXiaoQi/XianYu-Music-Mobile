@@ -318,7 +318,7 @@ class FavoritesManager extends StateNotifier<FavoritesState> {
           signalType: 'favorite',
           songs: [(songName: item.title, singer: item.artist)],
         ),
-        tag: 'lib/src/favorites/favorites_provider.dart:313',
+        tag: 'lib/src/favorites/favorites_provider.dart:314',
       ),
     );
   }
@@ -363,7 +363,7 @@ class FavoritesManager extends StateNotifier<FavoritesState> {
             signalType: 'favorite',
             songs: signalSongs,
           ),
-          tag: 'lib/src/favorites/favorites_provider.dart:355',
+          tag: 'lib/src/favorites/favorites_provider.dart:359',
         ),
       );
     }

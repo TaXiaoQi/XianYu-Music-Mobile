@@ -43,7 +43,10 @@ dependencies:
   # 国际化：本地化代理 + intl 复数/日期格式化
   flutter_localizations:
     sdk: flutter
-  intl: any
+  # 上下界都收窄：避免 any 导致解析结果随 pub 缓存漂移；保留 0.20.x 区间
+  # 以兼容官方 Flutter 与 Flutter-OH（两者 flutter_localizations 钉的
+  # intl 小版本可能不同）。
+  intl: ">=0.20.0 <0.21.0"
 
   # flutter_rust_bridge 运行时依赖
   flutter_rust_bridge: 2.12.0

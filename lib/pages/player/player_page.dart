@@ -1,98 +1,57 @@
-import '../../src/core/json_safe.dart';
-import 'dart:convert';
-import 'dart:math' as math;
-import 'dart:ui';
 import 'dart:ui' as ui;
-import 'package:flutter/foundation.dart' show compute, kDebugMode;
 import 'package:flutter/material.dart';
 import '../../src/widgets/ui_image_safe_dispose.dart';
 import 'package:flutter/rendering.dart';
-import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-import '../effects/effects_page.dart';
-import '../../src/navigation/routes.dart'
-    show playerNavigatorKey, coverPageRoute;
-import 'comment_sheet.dart';
-import '../../src/cloud/cloud_head_meta.dart';
 import '../../src/core/application_logger.dart';
-import '../../src/core/db_path.dart';
 import '../../src/core/platform_caps.dart';
 import '../../src/core/settings.dart';
-import '../../src/core/system_ui.dart';
-import '../../src/theme/theme_icon.dart';
-import '../../src/player/mv_source.dart';
 import '../../src/player/mv_provider.dart';
 import 'package:video_player/video_player.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
-import '../../src/download/download_provider.dart';
 import '../../src/effects/sound_effect_provider.dart';
-import '../../src/auth/auth_provider.dart';
-import '../../src/favorites/favorites_provider.dart';
-import '../../src/lyrics/floating_lyrics.dart';
-import '../../src/library/library_provider.dart';
-import '../../src/lyrics/lyric_font.dart';
 import '../../src/lyrics/lyric_model.dart';
-import '../../src/lyrics/lyrics_repository.dart';
-import '../../src/lyrics/lyric_parser.dart';
-import '../../src/player/online_quality_probe.dart';
 import '../../src/player/player_provider.dart';
-import '../../src/player/spatial_audio.dart';
-import '../../src/player/audio_device_service.dart';
-import '../../src/player/sleep_timer.dart';
-import '../../src/player/sleep_timer_sheet.dart';
-import '../../src/rust/api.dart';
 import '../../src/responsive/landscape.dart';
 import '../../src/navigation/shell.dart' show isLandscapeProvider;
 import '../../src/share/share_service.dart';
-import '../../src/share/share_sheet.dart';
 import '../../src/widgets/app_toast.dart';
-import '../../src/widgets/add_to_playlist_sheet.dart';
-import '../../src/widgets/xianyu_glass.dart';
-import '../../src/widgets/blur_budget.dart';
-import '../../src/widgets/committed_slider.dart';
 import '../../src/widgets/cover_hero.dart';
 import '../../src/widgets/flying_cover.dart';
 import '../../src/widgets/auto_hide_chrome.dart';
-import '../../src/widgets/play_pause_icon.dart';
-import '../../src/widgets/cover_image.dart';
-import '../../src/theme/page_wallpaper.dart' show themedPageWallpaperProvider;
-import '../../src/widgets/glass_settings.dart';
-import '../../src/widgets/modern_dialog.dart';
 import '../../src/widgets/predictive_cover_return.dart';
-import '../../src/widgets/predictive_dialog_route.dart';
 import '../../src/widgets/press_scale.dart';
-import '../../src/widgets/sheet_dialog.dart';
-import '../../src/widgets/source_tag.dart';
 import '../../src/i18n/i18n.dart';
 import 'player_flowing_background.dart';
 import 'dart:async';
+import 'player_page.controls.cover.backgrounds.dart';
+import 'player_page.controls.cover.preview.dart';
+import 'player_page.controls.widgets.dart';
+import 'player_page.lyrics.rail.dart';
+import 'player_page.lyrics.view.dart';
+import 'player_page.lyrics.view.static1.dart';
+import 'player_page.sheets.quality.dart';
+import 'player_page.traditional.dart';
+export 'player_page.controls.audio.dart';
+export 'player_page.controls.cover.backgrounds.dart';
+export 'player_page.controls.cover.dart';
+export 'player_page.controls.cover.preview.dart';
+export 'player_page.controls.dart';
+export 'player_page.controls.landscape.dart';
+export 'player_page.controls.widgets.dart';
+export 'player_page.lyrics.adjust.dart';
+export 'player_page.lyrics.rail.dart';
+export 'player_page.lyrics.view.dart';
+export 'player_page.lyrics.view.static1.dart';
+export 'player_page.sheets.dart';
+export 'player_page.sheets.quality.dart';
+export 'player_page.traditional.dart';
 
-part 'player_page.lyrics.adjust.dart';
-part 'player_page.lyrics.view.dart';
-part 'player_page.lyrics.rail.dart';
-part 'player_page.sheets.dart';
-part 'player_page.controls.dart';
-part 'player_page.controls.cover.dart';
-part 'player_page.controls.landscape.dart';
-part 'player_page.traditional.dart';
-part 'player_page.lyrics.view.ext1.dart';
-part 'player_page.lyrics.view.ext2.dart';
-part 'player_page.traditional.ext1.dart';
-part 'player_page.traditional.ext2.dart';
-part 'player_page.traditional.ext3.dart';
-part 'player_page.controls.audio.dart';
-part 'player_page.controls.cover.preview.dart';
-part 'player_page.controls.cover.backgrounds.dart';
-part 'player_page.controls.widgets.dart';
-part 'player_page.sheets.quality.dart';
 part 'player_page.ext1.dart';
 part 'player_page.ext2.dart';
 
-part 'player_page.lyrics.view.static1.dart';
-
-typedef _LyricLineItem = LyricLine;
-typedef _LyricWordItem = LyricWord;
+typedef LyricLineItem = LyricLine;
+typedef LyricWordItem = LyricWord;
 
 class PlayerPage extends ConsumerStatefulWidget {
   const PlayerPage({super.key});
@@ -102,15 +61,15 @@ class PlayerPage extends ConsumerStatefulWidget {
 }
 
 class _PlayerPageState extends ConsumerState<PlayerPage> {
-  void _setState(VoidCallback fn) => setState(fn);
+  void setPageState(VoidCallback fn) => setState(fn);
 
-  bool _showLyrics = false;
+  bool showLyrics = false;
 
   bool _hideMvVideo = false;
 
-  final GlobalKey _lyricsKey = GlobalKey();
+  final GlobalKey lyricsKey = GlobalKey();
 
-  bool _lyricsViewHasRomaji = false;
+  bool lyricsViewHasRomaji = false;
 
   String? _sharePreloadPath;
 
@@ -204,7 +163,7 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
     final showTranslation = settings?.showLyricsTranslation ?? true;
     final showRomaji = settings?.showLyricsRomaji ?? false;
     final offsetMs = settings?.lyricOffsetMs ?? 0;
-    final hasRomaji = _lyricsViewHasRomaji;
+    final hasRomaji = lyricsViewHasRomaji;
     final playerStyle = settings?.playerStyle ?? PlayerStyle.traditional;
 
     final hideMvVideo = _hideMvVideo && playerStyle == PlayerStyle.traditional;
@@ -239,12 +198,12 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
       ),
       // 下滑退出：整页（背景+前景）作为一张卡片跟手平移、顶部随手势
       // 长出圆角，露出下层主页——与 pop 转场整页滑下的观感一致
-      child: _DragDismissSheet(
+      child: DragDismissSheet(
         child: Stack(
           fit: StackFit.expand,
           children: [
             Positioned.fill(child: ColoredBox(color: playerBaseColor)),
-            Positioned.fill(child: _BlurredCoverBackground(current: current)),
+            Positioned.fill(child: BlurredCoverBackground(current: current)),
             if (showFlowingBackground)
               Positioned.fill(
                 child: IgnorePointer(
@@ -268,12 +227,12 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
                 child: IgnorePointer(
                   child: AnimatedSlide(
                     offset: hideMvVideo ? const Offset(-0.08, 0) : Offset.zero,
-                    duration: _mvSwitchDuration,
-                    curve: _mvSwitchCurve,
+                    duration: mvSwitchDuration,
+                    curve: mvSwitchCurve,
                     child: AnimatedOpacity(
                       opacity: hideMvVideo ? 0 : 1,
-                      duration: _mvSwitchDuration,
-                      curve: _mvSwitchCurve,
+                      duration: mvSwitchDuration,
+                      curve: mvSwitchCurve,
                       child: Stack(
                         fit: StackFit.expand,
                         children: [
@@ -307,7 +266,7 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
                 _wakeChrome();
               },
               child: playerStyle == PlayerStyle.traditional
-                  ? _TraditionalPlayerLayout(
+                  ? TraditionalPlayerLayout(
                       notifier: notifier,
                       current: current,
                       chromeVisible: _chromeVisible,
@@ -356,25 +315,25 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
   }
 }
 
-final Map<String, List<_LyricLineItem>> _lyricsCache = {};
+final Map<String, List<LyricLineItem>> lyricsCache = {};
 
 const int _lyricsCacheMax = 24;
 
-const Duration _mvSwitchDuration = Duration(milliseconds: 260);
+const Duration mvSwitchDuration = Duration(milliseconds: 260);
 
-const Curve _mvSwitchCurve = Curves.easeOutCubic;
+const Curve mvSwitchCurve = Curves.easeOutCubic;
 
-void _cacheLyrics(String path, List<_LyricLineItem> lines) {
+void cacheLyrics(String path, List<LyricLineItem> lines) {
   if (path.isEmpty || lines.isEmpty) return;
-  _lyricsCache[path] = lines;
-  if (_lyricsCache.length > _lyricsCacheMax) {
-    _lyricsCache.remove(_lyricsCache.keys.first);
+  lyricsCache[path] = lines;
+  if (lyricsCache.length > _lyricsCacheMax) {
+    lyricsCache.remove(lyricsCache.keys.first);
   }
 }
 
-List<_LyricLineItem> _lyricLinesToViewItems(List<LyricLine> lines) => lines;
+List<LyricLineItem> lyricLinesToViewItems(List<LyricLine> lines) => lines;
 
-bool _hasPlayerEffects(SoundEffectSettings sfx) {
+bool hasPlayerEffects(SoundEffectSettings sfx) {
   return sfx.bassBoostEnabled ||
       sfx.trebleEnabled ||
       sfx.distortionEnabled ||
@@ -397,8 +356,8 @@ bool _hasPlayerEffects(SoundEffectSettings sfx) {
       sfx.eqGains.any((g) => g != 0);
 }
 
-class _PlayModePainter extends CustomPainter {
-  _PlayModePainter({required this.mode, required this.color});
+class PlayModePainter extends CustomPainter {
+  PlayModePainter({required this.mode, required this.color});
 
   final int mode;
   final Color color;
@@ -478,13 +437,13 @@ class _PlayModePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _PlayModePainter oldDelegate) =>
+  bool shouldRepaint(covariant PlayModePainter oldDelegate) =>
       oldDelegate.mode != mode || oldDelegate.color != color;
 }
 
-class _DislikeStrokePainter extends CustomPainter {
+class DislikeStrokePainter extends CustomPainter {
   final Color color;
-  const _DislikeStrokePainter({required this.color});
+  const DislikeStrokePainter({required this.color});
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -500,19 +459,19 @@ class _DislikeStrokePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _DislikeStrokePainter old) => old.color != color;
+  bool shouldRepaint(covariant DislikeStrokePainter old) => old.color != color;
 }
 
-class _KeepAliveWrap extends StatefulWidget {
-  const _KeepAliveWrap({required this.child});
+class KeepAliveWrap extends StatefulWidget {
+  const KeepAliveWrap({super.key, required this.child});
 
   final Widget child;
 
   @override
-  State<_KeepAliveWrap> createState() => _KeepAliveWrapState();
+  State<KeepAliveWrap> createState() => _KeepAliveWrapState();
 }
 
-class _KeepAliveWrapState extends State<_KeepAliveWrap>
+class _KeepAliveWrapState extends State<KeepAliveWrap>
     with AutomaticKeepAliveClientMixin {
   @override
   bool get wantKeepAlive => true;
@@ -524,8 +483,8 @@ class _KeepAliveWrapState extends State<_KeepAliveWrap>
   }
 }
 
-class _LyricsView extends ConsumerStatefulWidget {
-  const _LyricsView({
+class LyricsView extends ConsumerStatefulWidget {
+  const LyricsView({
     super.key,
     required this.current,
     required this.visible,
@@ -539,11 +498,11 @@ class _LyricsView extends ConsumerStatefulWidget {
   final ValueChanged<bool> onRomajiAvailable;
 
   @override
-  ConsumerState<_LyricsView> createState() => _LyricsViewState();
+  ConsumerState<LyricsView> createState() => LyricsViewState();
 }
 
-class _BlurredLineSnapshot {
-  _BlurredLineSnapshot({
+class BlurredLineSnapshot {
+  BlurredLineSnapshot({
     required this.image,
     required this.width,
     required this.height,
@@ -556,8 +515,8 @@ class _BlurredLineSnapshot {
   void dispose() => disposeImageSafe(image);
 }
 
-class _BlurCaptureTask {
-  _BlurCaptureTask({
+class BlurCaptureTask {
+  BlurCaptureTask({
     required this.index,
     required this.key,
     required this.sigma,
@@ -568,8 +527,9 @@ class _BlurCaptureTask {
   final double sigma;
 }
 
-class _MeasuredLine extends StatefulWidget {
-  const _MeasuredLine({
+class MeasuredLine extends StatefulWidget {
+  const MeasuredLine({
+    super.key,
     required this.index,
     required this.onMeasured,
     required this.child,
@@ -580,10 +540,10 @@ class _MeasuredLine extends StatefulWidget {
   final Widget child;
 
   @override
-  State<_MeasuredLine> createState() => _MeasuredLineState();
+  State<MeasuredLine> createState() => _MeasuredLineState();
 }
 
-class _MeasuredLineState extends State<_MeasuredLine> {
+class _MeasuredLineState extends State<MeasuredLine> {
   Size? _lastReportedSize;
   int? _lastReportedIndex;
 
@@ -609,8 +569,8 @@ class _MeasuredLineState extends State<_MeasuredLine> {
   }
 }
 
-class _DraggingPlayButton extends StatelessWidget {
-  const _DraggingPlayButton({required this.onPressed});
+class DraggingPlayButton extends StatelessWidget {
+  const DraggingPlayButton({super.key, required this.onPressed});
 
   final VoidCallback onPressed;
 

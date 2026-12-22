@@ -12,7 +12,7 @@ extension _PlayerPageStatePart2 on _PlayerPageState {
     required bool hasRomaji,
   }) {
     final mvReady = ref.watch(mvProvider.select((s) => s.ready));
-    return _PlayerShell(
+    return PlayerShell(
       current: current,
       isLandscape: true,
       top: [
@@ -85,12 +85,12 @@ extension _PlayerPageStatePart2 on _PlayerPageState {
                             return Center(
                               child: GestureDetector(
                                 onTap: () {
-                                  _setState(() => _showLyrics = !_showLyrics);
+                                  setPageState(() => showLyrics = !showLyrics);
                                   ref
                                           .read(predictiveCoverReturnProvider)
                                           .lyricsActive
                                           .value =
-                                      _showLyrics;
+                                      showLyrics;
                                 },
                                 child: PressableScale(
                                   child: Hero(
@@ -129,7 +129,7 @@ extension _PlayerPageStatePart2 on _PlayerPageState {
                                       child: CoverReturnSource(
                                         songPath: current?.path,
                                         networkUrl: current?.coverUrl,
-                                        child: _BigCover(
+                                        child: BigCover(
                                           current: current,
                                           size: coverSize,
                                         ),
@@ -148,21 +148,21 @@ extension _PlayerPageStatePart2 on _PlayerPageState {
                         padding: const EdgeInsets.only(right: 22),
                         child: ClipRect(
                           child: RepaintBoundary(
-                            child: _LyricsView(
-                              key: _lyricsKey,
+                            child: LyricsView(
+                              key: lyricsKey,
                               current: current,
-                              visible: _showLyrics,
+                              visible: showLyrics,
                               onTap: () {
-                                _setState(() => _showLyrics = !_showLyrics);
+                                setPageState(() => showLyrics = !showLyrics);
                                 ref
                                         .read(predictiveCoverReturnProvider)
                                         .lyricsActive
                                         .value =
-                                    _showLyrics;
+                                    showLyrics;
                               },
                               onRomajiAvailable: (has) {
-                                if (_lyricsViewHasRomaji != has) {
-                                  _setState(() => _lyricsViewHasRomaji = has);
+                                if (lyricsViewHasRomaji != has) {
+                                  setPageState(() => lyricsViewHasRomaji = has);
                                 }
                               },
                             ),
@@ -181,17 +181,16 @@ extension _PlayerPageStatePart2 on _PlayerPageState {
             alignment: Alignment.bottomCenter,
             child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
-              child: _GlassControlCard(
+              child: GlassControlCard(
                 notifier: notifier,
                 current: current,
                 landscape: true,
                 // advanced 模式横屏无更多弹层，沿用歌词调节（仅图标随行尾按钮换新）
-                onMore: () =>
-                    _TraditionalPlayerLayoutState._showLyricAdjustMenu(
-                      context,
-                      ref,
-                      hasRomaji: hasRomaji,
-                    ),
+                onMore: () => TraditionalPlayerLayoutState.showLyricAdjustMenu(
+                  context,
+                  ref,
+                  hasRomaji: hasRomaji,
+                ),
               ),
             ),
           ),

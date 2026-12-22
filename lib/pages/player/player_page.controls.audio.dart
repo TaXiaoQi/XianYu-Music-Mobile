@@ -1,12 +1,25 @@
-part of 'player_page.dart';
+import '../../src/core/json_safe.dart';
+import 'dart:convert';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../src/core/application_logger.dart';
+import '../../src/library/library_provider.dart';
+import '../../src/player/online_quality_probe.dart';
+import '../../src/player/player_provider.dart';
+import '../../src/player/spatial_audio.dart';
+import '../../src/player/audio_device_service.dart';
+import '../../src/widgets/sheet_dialog.dart';
+import '../../src/i18n/i18n.dart';
+import 'dart:async';
+import 'player_page.controls.dart';
 
 /// 当前播放链路的音频格式快照：源文件格式 + Rust 管线实际输出格式。
 ///
 /// 源格式取自曲库扫描结果（`sample_rate`/`bit_depth`/`codec`），输出格式取自
 /// AAudio 流的真实参数，所以能判断出「有没有被重采样」以及是否 bit-perfect。
 
-class _AudioChain {
-  const _AudioChain({
+class AudioChain {
+  const AudioChain({
     required this.codecLabel,
     required this.sourceRate,
     required this.sourceBits,
@@ -48,9 +61,9 @@ class _AudioChain {
     final parts = <String>[];
     if (codecLabel.isNotEmpty) parts.add(codecLabel);
     if (sourceRate > 0 && sourceBits != null) {
-      parts.add('${sourceBits}bit/${_fmtKhz(sourceRate)}');
+      parts.add('${sourceBits}bit/${fmtKhz(sourceRate)}');
     } else if (sourceRate > 0) {
-      parts.add(_fmtKhz(sourceRate));
+      parts.add(fmtKhz(sourceRate));
     } else if (sourceBits != null) {
       parts.add('${sourceBits}bit');
     }
@@ -75,7 +88,7 @@ class _AudioChain {
       6 => ' 5.1',
       _ => ' ${outChannels}ch',
     };
-    return '${_fmtKhz(outRate)}$ch';
+    return '${fmtKhz(outRate)}$ch';
   }
 
   /// 状态短标签：`直出` / `重采样` / `独占输出` / `音效引擎` / `系统混音`
@@ -97,7 +110,7 @@ class _AudioChain {
 
 /// 组装当前音频链路快照。只在曲目或输出参数变化时触发重建，
 /// 不被 250ms 的进度轮询带着刷。
-_AudioChain _resolveAudioChain(WidgetRef ref, QueueItem? item) {
+AudioChain resolveAudioChain(WidgetRef ref, QueueItem? item) {
   final sel = ref.watch(
     playerProvider.select(
       (s) => (
@@ -155,7 +168,7 @@ _AudioChain _resolveAudioChain(WidgetRef ref, QueueItem? item) {
       }
     }
   }
-  return _AudioChain(
+  return AudioChain(
     codecLabel: codec,
     sourceRate: rate,
     sourceBits: bits,
@@ -171,10 +184,10 @@ _AudioChain _resolveAudioChain(WidgetRef ref, QueueItem? item) {
 /// 紧凑的音频格式徽标：`FLAC 24bit/96kHz · 直出`。
 /// 点击弹出音频详情面板（源/输出/引擎全参数，发烧友向）。
 
-class _AudioFormatBadge extends ConsumerWidget {
-  const _AudioFormatBadge({required this.chain, this.dense = false});
+class AudioFormatBadge extends ConsumerWidget {
+  const AudioFormatBadge({super.key, required this.chain, this.dense = false});
 
-  final _AudioChain chain;
+  final AudioChain chain;
   final bool dense;
 
   @override
@@ -241,7 +254,7 @@ class _AudioFormatBadge extends ConsumerWidget {
 class _AudioDetailSheet extends ConsumerStatefulWidget {
   const _AudioDetailSheet({required this.chain});
 
-  final _AudioChain chain;
+  final AudioChain chain;
 
   @override
   ConsumerState<_AudioDetailSheet> createState() => _AudioDetailSheetState();
@@ -298,9 +311,9 @@ class _AudioDetailSheetState extends ConsumerState<_AudioDetailSheet> {
     final chain = widget.chain;
 
     final rowsTop = <List<String>>[
-      if (quality != null) [tr('音质档位'), _qualityLabel(quality)],
+      if (quality != null) [tr('音质档位'), qualityLabel(quality)],
       if (chain.codecLabel.isNotEmpty) [tr('编码格式'), chain.codecLabel],
-      if (chain.sourceRate > 0) [tr('源采样率'), _fmtKhz(chain.sourceRate)],
+      if (chain.sourceRate > 0) [tr('源采样率'), fmtKhz(chain.sourceRate)],
       if (chain.sourceBits != null) [tr('源位深'), '${chain.sourceBits}bit'],
       if (chain.sourceChannels > 0 || chain.rustEngine)
         [
@@ -315,7 +328,7 @@ class _AudioDetailSheetState extends ConsumerState<_AudioDetailSheet> {
             tr('未知'),
         ],
       if (chain.rustEngine) ...[
-        [tr('输出采样率'), chain.outRate > 0 ? _fmtKhz(chain.outRate) : tr('未知')],
+        [tr('输出采样率'), chain.outRate > 0 ? fmtKhz(chain.outRate) : tr('未知')],
         [
           tr('输出声道'),
           switch (chain.outChannels) {
@@ -340,7 +353,7 @@ class _AudioDetailSheetState extends ConsumerState<_AudioDetailSheet> {
         [
           tr('蓝牙 codec'),
           dev.$4 != null && dev.$4! > 0
-              ? '${dev.$3} · ${_fmtKhz(dev.$4!)}'
+              ? '${dev.$3} · ${fmtKhz(dev.$4!)}'
               : dev.$3!,
         ],
     ];
@@ -405,7 +418,7 @@ class _AudioDetailSheetState extends ConsumerState<_AudioDetailSheet> {
 
   /// 「直通支持」行：引擎接管（独占或 DSP）且输出参数已知时才展示；
   /// 系统播放器输出无 direct 语义（混音），不查询。
-  Widget? _directSupportRow(_AudioChain chain) {
+  Widget? _directSupportRow(AudioChain chain) {
     if (!chain.rustEngine || chain.outRate <= 0 || chain.outChannels <= 0) {
       return null;
     }
@@ -437,7 +450,7 @@ class _AudioDetailSheetState extends ConsumerState<_AudioDetailSheet> {
   /// 输出编码 → direct 检测的 encoding 字符串：共享 DSP 管线 AAudio 首选
   /// Float32 打开（Rust 管线格式尝试序 [Float32, Int16]）→ 'float'；
   /// 独占按源位深选整型（16→pcm16、24→pcm24、32→pcm32，未知按 16bit）。
-  String? _directEncoding(_AudioChain chain) {
+  String? _directEncoding(AudioChain chain) {
     if (chain.dspActive && !chain.exclusive) return 'float';
     if (chain.exclusive) {
       final b = chain.sourceBits;
@@ -493,8 +506,8 @@ class _AudioDetailRow extends StatelessWidget {
 /// 扬声器输出 available=false，或用户未在系统设置开启时不展示。
 /// （播放页仅保留此徽标；输出设备信息只在「音频详情」弹层展示。）
 
-class _SpatialAudioBadge extends ConsumerWidget {
-  const _SpatialAudioBadge();
+class SpatialAudioBadge extends ConsumerWidget {
+  const SpatialAudioBadge({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -530,10 +543,10 @@ class _SpatialAudioBadge extends ConsumerWidget {
 
 /// 音质弹层里的「当前音频」只读区块：源 / 输出 / 引擎。
 
-class _AudioChainPanel extends StatelessWidget {
-  const _AudioChainPanel({required this.chain});
+class AudioChainPanel extends StatelessWidget {
+  const AudioChainPanel({super.key, required this.chain});
 
-  final _AudioChain chain;
+  final AudioChain chain;
 
   @override
   Widget build(BuildContext context) {
@@ -617,7 +630,7 @@ class _AudioChainPanel extends StatelessWidget {
   }
 }
 
-String _compactSize(int bytes) {
+String compactSize(int bytes) {
   final mb = bytes / 1024 / 1024;
   if (mb >= 1024) return '${(mb / 1024).toStringAsFixed(1)}G';
   if (mb >= 1) return '${mb.toStringAsFixed(1)}M';
@@ -626,13 +639,13 @@ String _compactSize(int bytes) {
   return '${bytes}B';
 }
 
-String _qualitySizeSuffix(String q, Map<String, QualitySizeInfo> sizes) {
+String qualitySizeSuffix(String q, Map<String, QualitySizeInfo> sizes) {
   final info = sizes[q];
   if (info == null) return '';
-  return ' · ${_compactSize(info.bytes)}';
+  return ' · ${compactSize(info.bytes)}';
 }
 
-String _nearestAvailable(
+String nearestAvailable(
   String preferred,
   List<String> available,
   String behavior,

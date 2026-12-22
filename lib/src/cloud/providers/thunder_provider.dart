@@ -203,7 +203,7 @@ class ThunderProvider extends CloudProvider {
   /// credentials（含 refresh_token）出现即认为登录完成；deviceid 缺失时
   /// 由 completeLogin 回退 md5(refresh_token)。
   @override
-  CloudCaptureRule? get captureRule => CloudCaptureRule(
+  CloudCaptureRule? get captureRule => const CloudCaptureRule(
     // 自绘通道登录成功回主站后按此判定落地并轮询收尾（webviewToken
     // 网页兜底通道不读此字段，不受影响）。
     postLoginUrl: 'https://pan.xunlei.com/',

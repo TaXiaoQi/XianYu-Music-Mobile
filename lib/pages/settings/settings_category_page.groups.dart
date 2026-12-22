@@ -1,25 +1,39 @@
-part of 'settings_category_page.dart';
+import '../../src/widgets/predictive_dialog_route.dart';
+import 'dart:convert';
+import 'dart:io';
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
+import '../../src/backup/app_backup.dart';
+import '../../src/widgets/app_toast.dart';
+import '../../src/widgets/press_scale.dart';
+import '../../src/i18n/i18n.dart';
+import '../../src/library/saf_channel.dart';
+import 'settings_page.widgets.dart';
 
-class _AppBackupGroup extends ConsumerStatefulWidget {
-  const _AppBackupGroup();
+class AppBackupGroup extends ConsumerStatefulWidget {
+  const AppBackupGroup({super.key});
 
   @override
-  ConsumerState<_AppBackupGroup> createState() => _AppBackupGroupState();
+  ConsumerState<AppBackupGroup> createState() => _AppBackupGroupState();
 }
 
-class _AppBackupGroupState extends ConsumerState<_AppBackupGroup> {
-  bool _busy = false;
+class _AppBackupGroupState extends ConsumerState<AppBackupGroup> {
+  bool busy = false;
 
-  void _toast(String msg) {
+  void toast(String msg) {
     showXianYuToast(context, msg, duration: const Duration(seconds: 2));
   }
 
   Future<void> _exportBackup() async {
-    if (_busy) return;
+    if (busy) return;
     final selection = await _pickExportSelection();
     if (selection == null || !mounted) return;
 
-    setState(() => _busy = true);
+    setState(() => busy = true);
     try {
       final service = ref.read(appBackupProvider);
       final json = await service.exportJson(
@@ -39,18 +53,18 @@ class _AppBackupGroupState extends ConsumerState<_AppBackupGroup> {
         );
         if (!mounted) return;
         if (docId.isEmpty) {
-          _toast(tr('导出失败：无法写入所选文件夹'));
+          toast(tr('导出失败：无法写入所选文件夹'));
           return;
         }
         final folder = await SafChannel.friendlyTreeName(treeUri);
-        if (mounted) _toast(tr('备份已导出到 {folder}', {'folder': folder}));
+        if (mounted) toast(tr('备份已导出到 {folder}', {'folder': folder}));
         return;
       }
 
       final docs = await getApplicationDocumentsDirectory();
       final path = await writeBackupFile(docs.path, json);
       if (!mounted) return;
-      _toast(tr('备份已导出'));
+      toast(tr('备份已导出'));
       try {
         await SharePlus.instance.share(
           ShareParams(files: [XFile(path)], text: tr('弦予音乐应用备份')),
@@ -58,13 +72,13 @@ class _AppBackupGroupState extends ConsumerState<_AppBackupGroup> {
       } on MissingPluginException {
         // 分享实现缺失：备份 JSON 已落盘，复制路径供用户自取
         await Clipboard.setData(ClipboardData(text: path));
-        if (mounted) _toast(tr('分享面板不可用，文件已保存，路径已复制'));
+        if (mounted) toast(tr('分享面板不可用，文件已保存，路径已复制'));
       }
     } catch (e) {
       if (!mounted) return;
-      _toast(tr('导出失败：{e}', {'e': e}));
+      toast(tr('导出失败：{e}', {'e': e}));
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) setState(() => busy = false);
     }
   }
 
@@ -139,47 +153,15 @@ class _AppBackupGroupState extends ConsumerState<_AppBackupGroup> {
     );
   }
 
-  Future<String?> _askBackupPassword() async {
-    final controller = TextEditingController();
-    try {
-      return await showPredictiveDialog<String>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: Text(tr('加密备份')),
-          content: TextField(
-            controller: controller,
-            obscureText: true,
-            autofocus: true,
-            decoration: InputDecoration(hintText: tr('输入导出时设置的密码')),
-          ),
-          actions: [
-            PressableScale(
-              pressScale: 0.92,
-              child: TextButton(
-                onPressed: () => Navigator.pop(ctx),
-                child: Text(tr('取消')),
-              ),
-            ),
-            PressableScale(
-              pressScale: 0.92,
-              child: TextButton(
-                onPressed: () => Navigator.pop(
-                  ctx,
-                  controller.text.isEmpty ? null : controller.text,
-                ),
-                child: Text(tr('确认')),
-              ),
-            ),
-          ],
-        ),
-      );
-    } finally {
-      controller.dispose();
-    }
+  Future<String?> _askBackupPassword() {
+    return showPredictiveDialog<String>(
+      context: context,
+      builder: (_) => const _BackupPasswordDialog(),
+    );
   }
 
   Future<void> _importBackup() async {
-    if (_busy) return;
+    if (busy) return;
     try {
       final files = await FilePicker.pickFiles(
         type: FileType.custom,
@@ -195,7 +177,7 @@ class _AppBackupGroupState extends ConsumerState<_AppBackupGroup> {
       } else {
         final bytes = await file.readAsBytes();
         if (bytes.isEmpty) {
-          _toast(tr('无法读取所选文件'));
+          toast(tr('无法读取所选文件'));
           return;
         }
         content = utf8.decode(bytes);
@@ -213,14 +195,14 @@ class _AppBackupGroupState extends ConsumerState<_AppBackupGroup> {
           backup = service.parse(content, password: password);
         } on FormatException catch (e) {
           if (!mounted) return;
-          _toast(e.message);
+          toast(e.message);
           return;
         }
       }
       final options = await _confirmBackupImport(service.summarize(backup));
       if (options == null) return;
 
-      setState(() => _busy = true);
+      setState(() => busy = true);
       final result = await service.import(
         backup,
         includePlaylists: options.$1,
@@ -239,7 +221,7 @@ class _AppBackupGroupState extends ConsumerState<_AppBackupGroup> {
                   : ''),
         if (options.$4 && result.settingsApplied) tr('设置'),
       ];
-      _toast(
+      toast(
         parts.isEmpty
             ? tr('未导入任何内容')
             : tr('导入完成：{parts}', {'parts': parts.join('，')}),
@@ -276,12 +258,12 @@ class _AppBackupGroupState extends ConsumerState<_AppBackupGroup> {
       }
     } on FormatException catch (e) {
       if (!mounted) return;
-      _toast(e.message);
+      toast(e.message);
     } catch (e) {
       if (!mounted) return;
-      _toast(tr('导入失败：{e}', {'e': e}));
+      toast(tr('导入失败：{e}', {'e': e}));
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) setState(() => busy = false);
     }
   }
 
@@ -327,7 +309,7 @@ class _AppBackupGroupState extends ConsumerState<_AppBackupGroup> {
                 style: const TextStyle(fontSize: 12.5),
               ),
               const SizedBox(height: 10),
-              Text(tr('选择导入内容：'), style: TextStyle(fontSize: 12.5)),
+              Text(tr('选择导入内容：'), style: const TextStyle(fontSize: 12.5)),
               _backupCheck(
                 tr('歌单'),
                 playlists,
@@ -401,14 +383,14 @@ class _AppBackupGroupState extends ConsumerState<_AppBackupGroup> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final trailing = _busy
+    final trailing = busy
         ? const SizedBox(
             width: 18,
             height: 18,
             child: CircularProgressIndicator(strokeWidth: 2),
           )
         : Icon(Icons.chevron_right, size: 18, color: scheme.onSurfaceVariant);
-    return _CardGroup(
+    return CardGroup(
       children: [
         PressableScale(
           child: ListTile(
@@ -416,7 +398,7 @@ class _AppBackupGroupState extends ConsumerState<_AppBackupGroup> {
             title: Text(tr('导出应用备份')),
             subtitle: Text(tr('选择导出内容，每次指定文件夹保存')),
             trailing: trailing,
-            onTap: _busy ? null : _exportBackup,
+            onTap: busy ? null : _exportBackup,
           ),
         ),
         PressableScale(
@@ -425,7 +407,58 @@ class _AppBackupGroupState extends ConsumerState<_AppBackupGroup> {
             title: Text(tr('导入应用备份')),
             subtitle: Text(tr('从备份文件恢复（支持选择导入内容）')),
             trailing: trailing,
-            onTap: _busy ? null : _importBackup,
+            onTap: busy ? null : _importBackup,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// 加密备份密码弹窗：controller 由 State 持有并在 dispose 释放
+/// （路由 Future 早于退场动画完成，不能在 show*Dialog 的 finally 里释放）。
+class _BackupPasswordDialog extends StatefulWidget {
+  const _BackupPasswordDialog();
+
+  @override
+  State<_BackupPasswordDialog> createState() => _BackupPasswordDialogState();
+}
+
+class _BackupPasswordDialogState extends State<_BackupPasswordDialog> {
+  final TextEditingController controller = TextEditingController();
+
+  @override
+  void dispose() {
+    controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(tr('加密备份')),
+      content: TextField(
+        controller: controller,
+        obscureText: true,
+        autofocus: true,
+        decoration: InputDecoration(hintText: tr('输入导出时设置的密码')),
+      ),
+      actions: [
+        PressableScale(
+          pressScale: 0.92,
+          child: TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(tr('取消')),
+          ),
+        ),
+        PressableScale(
+          pressScale: 0.92,
+          child: TextButton(
+            onPressed: () => Navigator.pop(
+              context,
+              controller.text.isEmpty ? null : controller.text,
+            ),
+            child: Text(tr('确认')),
           ),
         ),
       ],

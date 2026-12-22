@@ -1,7 +1,20 @@
-part of 'settings_category_page.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import '../../src/core/platform_caps.dart';
+import '../../src/security/app_lock.dart';
+import '../../src/core/settings.dart';
+import '../../src/player/cast_provider.dart';
+import '../../src/widgets/list_metrics.dart';
+import '../../src/widgets/app_toast.dart';
+import '../../src/i18n/i18n.dart';
+import '../../src/widgets/dlna_device_dialog.dart';
+import '../../src/navigation/shell.dart' show landscapeSettingsCategoryProvider;
+import 'desktop_link_page.dart';
+import 'settings_category_page.dart';
 
-extension _SettingsCategoryPageSections on _SettingsCategoryPageState {
-  List<Widget> _buildItems(
+extension SettingsCategoryPageSections on SettingsCategoryPageState {
+  List<Widget> buildItems(
     BuildContext context,
     WidgetRef ref,
     SettingsCategory category,
@@ -15,21 +28,21 @@ extension _SettingsCategoryPageSections on _SettingsCategoryPageState {
       case SettingsCategory.appearance:
         return _appearance(context, ref, settings, notifier);
       case SettingsCategory.lyrics:
-        return _lyrics(context, ref, settings, notifier);
+        return lyrics(context, ref, settings, notifier);
       case SettingsCategory.playback:
-        return _playback(context, ref, settings, notifier, exclusivePlaying);
+        return playback(context, ref, settings, notifier, exclusivePlaying);
       case SettingsCategory.download:
-        return _download(context, ref, settings, notifier);
+        return download(context, ref, settings, notifier);
       case SettingsCategory.tools:
-        return _tools(context);
+        return tools(context);
       case SettingsCategory.watch:
-        return _watch(context, ref, settings, notifier);
+        return buildWatchSection(context, ref, settings, notifier);
       case SettingsCategory.dlna:
         return _dlna(context, ref, settings, notifier);
       case SettingsCategory.desktop:
         return [const DesktopLinkSection()];
       case SettingsCategory.advanced:
-        return _advanced(context, settings, notifier);
+        return advanced(context, settings, notifier);
     }
   }
 
@@ -41,10 +54,10 @@ extension _SettingsCategoryPageSections on _SettingsCategoryPageState {
     SettingsNotifier n,
   ) {
     return [
-      _sectionHeader(context, tr('DLNA 投放')),
-      _CardGroup(
+      sectionHeader(context, tr('DLNA 投放')),
+      CardGroup(
         children: [
-          _tile(
+          buildTile(
             context,
             icon: Icons.cast_outlined,
             title: tr('选择设备投放'),
@@ -54,13 +67,13 @@ extension _SettingsCategoryPageSections on _SettingsCategoryPageState {
           ),
         ],
       ),
-      _sectionHeader(context, tr('DLNA 渲染器')),
-      _CardGroup(
+      sectionHeader(context, tr('DLNA 渲染器')),
+      CardGroup(
         children: [
           Builder(
             builder: (ctx) {
               final dlnaCast = ref.watch(dlnaCastProvider);
-              return _switchTile(
+              return switchTile(
                 context,
                 icon: Icons.album_outlined,
                 title: tr('接收其它设备投屏'),
@@ -79,7 +92,7 @@ extension _SettingsCategoryPageSections on _SettingsCategoryPageState {
               );
             },
           ),
-          _tile(
+          buildTile(
             context,
             icon: Icons.badge_outlined,
             title: tr('设备名称'),
@@ -95,14 +108,14 @@ extension _SettingsCategoryPageSections on _SettingsCategoryPageState {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
-            onTap: () => _editDlnaRendererName(context, ref),
+            onTap: () => editDlnaRendererName(context, ref),
           ),
         ],
       ),
-      _sectionHeader(context, tr('说明')),
-      _CardGroup(
+      sectionHeader(context, tr('说明')),
+      CardGroup(
         children: [
-          _tile(
+          buildTile(
             context,
             icon: Icons.info_outline,
             title: tr('同一局域网'),
@@ -123,51 +136,51 @@ extension _SettingsCategoryPageSections on _SettingsCategoryPageState {
     SettingsNotifier n,
   ) {
     return [
-      _sectionHeader(context, tr('语言')),
-      _CardGroup(
+      sectionHeader(context, tr('语言')),
+      CardGroup(
         children: [
-          _tile(
+          buildTile(
             context,
             icon: Icons.language_outlined,
             title: tr('语言'),
-            trailing: Text(_languageLabel(s?.language ?? AppLanguage.system)),
-            onTap: () => _pickLanguage(context, ref, s),
+            trailing: Text(languageLabel(s?.language ?? AppLanguage.system)),
+            onTap: () => pickLanguage(context, ref, s),
           ),
         ],
       ),
-      _sectionHeader(context, tr('反馈')),
-      _CardGroup(
+      sectionHeader(context, tr('反馈')),
+      CardGroup(
         children: [
-          _tile(
+          buildTile(
             context,
             icon: Icons.vibration_outlined,
             title: tr('触觉反馈力度'),
             subtitle: tr('点击底部导航等操作的手感震动强度'),
-            trailing: Text(_hapticLabel(s?.hapticStrength ?? 1)),
-            onTap: () => _pickHaptic(context, ref, s),
+            trailing: Text(hapticLabel(s?.hapticStrength ?? 1)),
+            onTap: () => pickHaptic(context, ref, s),
           ),
         ],
       ),
       if (PlatformCaps.supportsInAppUpdate) ...[
-        _sectionHeader(context, tr('检测更新')),
-        _CardGroup(
+        sectionHeader(context, tr('检测更新')),
+        CardGroup(
           children: [
-            _tile(
+            buildTile(
               context,
               icon: Icons.system_update_alt_outlined,
               title: tr('检测更新模式'),
               subtitle: tr('启动时自动检查 App 更新'),
-              trailing: Text(_updateModeLabel(s?.updateCheckMode ?? 'startup')),
-              onTap: () => _pickUpdateCheckMode(context, ref, s),
+              trailing: Text(updateModeLabel(s?.updateCheckMode ?? 'startup')),
+              onTap: () => pickUpdateCheckMode(context, ref, s),
             ),
           ],
         ),
       ],
-      _sectionHeader(context, tr('系统')),
-      _CardGroup(
+      sectionHeader(context, tr('系统')),
+      CardGroup(
         children: [
           if (PlatformCaps.isIOS)
-            _switchTile(
+            switchTile(
               context,
               icon: Icons.lock_outline,
               title: tr('应用锁'),
@@ -187,7 +200,7 @@ extension _SettingsCategoryPageSections on _SettingsCategoryPageState {
                 await n.setAppLockEnabled(v);
               },
             ),
-          _switchTile(
+          switchTile(
             context,
             icon: Icons.screen_lock_rotation_outlined,
             title: tr('保持屏幕常亮'),
@@ -196,10 +209,10 @@ extension _SettingsCategoryPageSections on _SettingsCategoryPageState {
           ),
         ],
       ),
-      _sectionHeader(context, tr('列表显示')),
-      _CardGroup(
+      sectionHeader(context, tr('列表显示')),
+      CardGroup(
         children: [
-          _switchTile(
+          switchTile(
             context,
             icon: Icons.vertical_align_top_outlined,
             title: tr('显示回到顶部按钮'),
@@ -209,8 +222,8 @@ extension _SettingsCategoryPageSections on _SettingsCategoryPageState {
           ),
         ],
       ),
-      _sectionHeader(context, tr('存储空间')),
-      const _StorageSettingsGroup(),
+      sectionHeader(context, tr('存储空间')),
+      const StorageSettingsGroup(),
     ];
   }
 
@@ -222,24 +235,24 @@ extension _SettingsCategoryPageSections on _SettingsCategoryPageState {
     SettingsNotifier n,
   ) {
     return [
-      _sectionHeader(context, tr('主题')),
-      _CardGroup(
+      sectionHeader(context, tr('主题')),
+      CardGroup(
         children: [
-          _tile(
+          buildTile(
             context,
             icon: Icons.palette_outlined,
             title: tr('主题模式'),
-            trailing: _themeLabel(s),
-            onTap: () => _pickThemeMode(context, ref, s),
+            trailing: themeLabel(s),
+            onTap: () => pickThemeMode(context, ref, s),
           ),
-          _tile(
+          buildTile(
             context,
             icon: Icons.color_lens_outlined,
             title: tr('主题色'),
-            trailing: _ColorDot(color: Color(s?.accentColor ?? 0xFFEC4141)),
-            onTap: () => _pickAccentColor(context, ref, s),
+            trailing: ColorDot(color: Color(s?.accentColor ?? 0xFFEC4141)),
+            onTap: () => pickAccentColor(context, ref, s),
           ),
-          _tile(
+          buildTile(
             context,
             icon: Icons.palette_outlined,
             title: tr('主题中心'),
@@ -254,7 +267,7 @@ extension _SettingsCategoryPageSections on _SettingsCategoryPageState {
                           '/theme'
                 : () => context.push('/theme'),
           ),
-          _tile(
+          buildTile(
             context,
             icon: Icons.wallpaper_outlined,
             title: tr('壁纸中心'),
@@ -268,50 +281,50 @@ extension _SettingsCategoryPageSections on _SettingsCategoryPageState {
                           '/wallpaper'
                 : () => context.push('/wallpaper'),
           ),
-          _tile(
+          buildTile(
             context,
             icon: Icons.view_list_outlined,
             title: tr('列表大小'),
             subtitle: tr('歌曲 / 歌手 / 专辑 / 歌单列表项尺寸'),
             trailing: Text(listSizeLabel(s?.listSize ?? ListSize.medium)),
-            onTap: () => _pickListSize(context, ref, s),
+            onTap: () => pickListSize(context, ref, s),
           ),
-          _tile(
+          buildTile(
             context,
             icon: Icons.text_fields_outlined,
             title: tr('字体大小'),
             subtitle: tr('跟随系统缩放，或选择应用内固定字号'),
-            trailing: Text(_fontSizeLabel(s?.fontSize ?? AppFontSize.system)),
-            onTap: () => _pickFontSize(context, ref, s),
+            trailing: Text(fontSizeLabel(s?.fontSize ?? AppFontSize.system)),
+            onTap: () => pickFontSize(context, ref, s),
           ),
           if (s?.uiScaleUnified ?? true)
-            _tile(
+            buildTile(
               context,
               icon: Icons.photo_size_select_large_outlined,
               title: tr('样式大小'),
               subtitle: tr('整套界面统一缩放，适配不同屏幕'),
-              trailing: Text(_uiScaleLabel(s?.uiScaleIndex ?? 1)),
-              onTap: () => _pickUiScale(context, ref, s),
+              trailing: Text(uiScaleLabel(s?.uiScaleIndex ?? 1)),
+              onTap: () => pickUiScale(context, ref, s),
             )
           else ...[
-            _tile(
+            buildTile(
               context,
               icon: Icons.photo_size_select_large_outlined,
               title: tr('竖屏样式大小'),
               subtitle: tr('整套界面统一缩放，适配不同屏幕'),
-              trailing: Text(_uiScaleLabel(s?.uiScaleIndex ?? 1)),
-              onTap: () => _pickUiScale(context, ref, s),
+              trailing: Text(uiScaleLabel(s?.uiScaleIndex ?? 1)),
+              onTap: () => pickUiScale(context, ref, s),
             ),
-            _tile(
+            buildTile(
               context,
               icon: Icons.photo_size_select_large_outlined,
               title: tr('横屏样式大小'),
               subtitle: tr('横屏单独使用的界面缩放'),
-              trailing: Text(_uiScaleLabel(s?.uiScaleIndexLandscape ?? 1)),
-              onTap: () => _pickUiScale(context, ref, s, landscape: true),
+              trailing: Text(uiScaleLabel(s?.uiScaleIndexLandscape ?? 1)),
+              onTap: () => pickUiScale(context, ref, s, landscape: true),
             ),
           ],
-          _switchTile(
+          switchTile(
             context,
             icon: Icons.screen_rotation_alt_outlined,
             title: tr('横竖屏统一调整'),
@@ -322,10 +335,10 @@ extension _SettingsCategoryPageSections on _SettingsCategoryPageState {
           ),
         ],
       ),
-      _sectionHeader(context, tr('材质')),
-      _CardGroup(
+      sectionHeader(context, tr('材质')),
+      CardGroup(
         children: [
-          _switchTile(
+          switchTile(
             context,
             icon: Icons.blur_on_outlined,
             title: tr('毛玻璃材质'),
@@ -334,7 +347,7 @@ extension _SettingsCategoryPageSections on _SettingsCategoryPageState {
             onChanged: (v) => n.setFrostedGlass(v),
           ),
           if (s?.frostedGlass ?? false)
-            _tile(
+            buildTile(
               context,
               icon: Icons.tune_outlined,
               title: tr('毛玻璃效果'),
@@ -345,9 +358,9 @@ extension _SettingsCategoryPageSections on _SettingsCategoryPageState {
                 FrostedGlassLevel.medium => tr('中等'),
                 FrostedGlassLevel.light => tr('轻度'),
               }),
-              onTap: () => _pickFrostedGlassLevel(context, ref, s),
+              onTap: () => pickFrostedGlassLevel(context, ref, s),
             ),
-          _switchTile(
+          switchTile(
             context,
             icon: Icons.gradient_outlined,
             title: tr('液态玻璃'),
@@ -356,7 +369,7 @@ extension _SettingsCategoryPageSections on _SettingsCategoryPageState {
             onChanged: (v) => n.setLiquidGlass(v),
           ),
           if (s?.liquidGlass ?? false)
-            _tile(
+            buildTile(
               context,
               icon: Icons.tune_outlined,
               title: tr('液态玻璃效果'),
@@ -367,14 +380,14 @@ extension _SettingsCategoryPageSections on _SettingsCategoryPageState {
                 LiquidGlassQuality.high => tr('高 · 磨砂'),
                 LiquidGlassQuality.medium => tr('中 · 均衡'),
               }),
-              onTap: () => _pickLiquidGlassQuality(context, ref, s),
+              onTap: () => pickLiquidGlassQuality(context, ref, s),
             ),
         ],
       ),
-      _sectionHeader(context, tr('导航栏与底栏')),
-      _CardGroup(
+      sectionHeader(context, tr('导航栏与底栏')),
+      CardGroup(
         children: [
-          _tile(
+          buildTile(
             context,
             icon: Icons.navigation_outlined,
             title: tr('导航栏位置'),
@@ -383,20 +396,20 @@ extension _SettingsCategoryPageSections on _SettingsCategoryPageState {
               NavBarPosition.side => tr('侧边悬浮'),
               NavBarPosition.top => tr('顶部导航'),
             }),
-            onTap: () => _pickNavBarPosition(context, ref, s),
+            onTap: () => pickNavBarPosition(context, ref, s),
           ),
           // 悬浮式底栏仅竖屏底栏范式有意义，横屏嵌入面板不显示
           if ((s?.navBarPosition ?? NavBarPosition.bottom) ==
                   NavBarPosition.bottom &&
               !widget.embedded)
-            _switchTile(
+            switchTile(
               context,
               icon: Icons.subtitles_outlined,
               title: tr('悬浮式底栏'),
               value: s?.floatingNavBar ?? true,
               onChanged: (v) => n.setFloatingNavBar(v),
             ),
-          _switchTile(
+          switchTile(
             context,
             icon: Icons.manage_search_outlined,
             title: tr('悬浮顶部栏'),
@@ -404,7 +417,7 @@ extension _SettingsCategoryPageSections on _SettingsCategoryPageState {
             value: s?.floatingSearchBar ?? false,
             onChanged: (v) => n.setFloatingSearchBar(v),
           ),
-          _tile(
+          buildTile(
             context,
             icon: Icons.extension_outlined,
             title: tr('导航栏管理'),
@@ -421,7 +434,7 @@ extension _SettingsCategoryPageSections on _SettingsCategoryPageState {
                 : () => context.push('/nav-manage'),
           ),
           if ((s?.navBarPosition ?? NavBarPosition.side) == NavBarPosition.side)
-            _tile(
+            buildTile(
               context,
               icon: Icons.swap_vert_outlined,
               title: tr('侧边栏展开方向'),
@@ -430,14 +443,14 @@ extension _SettingsCategoryPageSections on _SettingsCategoryPageState {
                 SideBarExpandDirection.down => tr('向下展开'),
                 SideBarExpandDirection.up => tr('向上展开'),
               }),
-              onTap: () => _pickSideBarExpandDirection(context, ref, s),
+              onTap: () => pickSideBarExpandDirection(context, ref, s),
             ),
         ],
       ),
-      _sectionHeader(context, tr('横竖屏动画')),
-      _CardGroup(
+      sectionHeader(context, tr('横竖屏动画')),
+      CardGroup(
         children: [
-          _tile(
+          buildTile(
             context,
             icon: Icons.screen_rotation_alt_outlined,
             title: tr('竖屏切换动画'),
@@ -448,9 +461,9 @@ extension _SettingsCategoryPageSections on _SettingsCategoryPageState {
               PageTransitionStyle.smooth => tr('平滑'),
               PageTransitionStyle.zoom => tr('缩放'),
             }),
-            onTap: () => _pickPageTransitionStyle(context, ref, s),
+            onTap: () => pickPageTransitionStyle(context, ref, s),
           ),
-          _switchTile(
+          switchTile(
             context,
             icon: Icons.animation_outlined,
             title: tr('横屏切换动画'),
@@ -460,10 +473,10 @@ extension _SettingsCategoryPageSections on _SettingsCategoryPageState {
           ),
         ],
       ),
-      _sectionHeader(context, tr('mini播放条')),
-      _CardGroup(
+      sectionHeader(context, tr('mini播放条')),
+      CardGroup(
         children: [
-          _tile(
+          buildTile(
             context,
             icon: Icons.picture_in_picture_alt_outlined,
             title: tr('横屏播放条大小'),
@@ -474,9 +487,9 @@ extension _SettingsCategoryPageSections on _SettingsCategoryPageState {
               3 => tr('更大'),
               _ => tr('标准'),
             }),
-            onTap: () => _pickLandscapeBarSize(context, ref, s),
+            onTap: () => pickLandscapeBarSize(context, ref, s),
           ),
-          _switchTile(
+          switchTile(
             context,
             icon: Icons.lock_outline,
             title: tr('竖屏模式播放条位置固定'),
@@ -484,7 +497,7 @@ extension _SettingsCategoryPageSections on _SettingsCategoryPageState {
             value: s?.miniBarLockPortrait ?? false,
             onChanged: (v) => n.setMiniBarLockPortrait(v),
           ),
-          _switchTile(
+          switchTile(
             context,
             icon: Icons.lock_outline,
             title: tr('横屏模式播放条位置固定'),
@@ -494,10 +507,10 @@ extension _SettingsCategoryPageSections on _SettingsCategoryPageState {
           ),
         ],
       ),
-      _sectionHeader(context, tr('播放页')),
-      _CardGroup(
+      sectionHeader(context, tr('播放页')),
+      CardGroup(
         children: [
-          _tile(
+          buildTile(
             context,
             icon: Icons.grid_view_outlined,
             title: tr('播放页样式'),
@@ -506,9 +519,9 @@ extension _SettingsCategoryPageSections on _SettingsCategoryPageState {
               PlayerStyle.advanced => tr('高级模式'),
               PlayerStyle.traditional => tr('传统模式'),
             }),
-            onTap: () => _pickPlayerStyle(context, ref, s),
+            onTap: () => pickPlayerStyle(context, ref, s),
           ),
-          _switchTile(
+          switchTile(
             context,
             icon: Icons.panorama_wide_angle_select_outlined,
             title: tr('沉浸式封面'),
@@ -516,7 +529,7 @@ extension _SettingsCategoryPageSections on _SettingsCategoryPageState {
             value: s?.immersiveCover ?? false,
             onChanged: (v) => n.setImmersiveCover(v),
           ),
-          _switchTile(
+          switchTile(
             context,
             icon: Icons.flip_outlined,
             title: tr('横屏自动隐藏顶栏/底栏'),
@@ -524,7 +537,7 @@ extension _SettingsCategoryPageSections on _SettingsCategoryPageState {
             value: s?.landscapeAutoHideChrome ?? true,
             onChanged: (v) => n.setLandscapeAutoHideChrome(v),
           ),
-          _switchTile(
+          switchTile(
             context,
             icon: Icons.touch_app_outlined,
             title: tr('横屏点击收起顶栏/底栏'),
@@ -534,7 +547,7 @@ extension _SettingsCategoryPageSections on _SettingsCategoryPageState {
           ),
           if ((s?.playerStyle ?? PlayerStyle.traditional) ==
               PlayerStyle.advanced) ...[
-            _switchTile(
+            switchTile(
               context,
               icon: Icons.sync_alt_outlined,
               title: tr('播放页液态玻璃'),
@@ -542,7 +555,7 @@ extension _SettingsCategoryPageSections on _SettingsCategoryPageState {
               value: s?.playerLiquidGlass ?? true,
               onChanged: (v) => n.setPlayerLiquidGlass(v),
             ),
-            _switchTile(
+            switchTile(
               context,
               icon: Icons.auto_awesome_outlined,
               title: tr('沉浸流光背景'),

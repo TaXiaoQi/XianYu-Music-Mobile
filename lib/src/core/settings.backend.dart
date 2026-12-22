@@ -1,4 +1,11 @@
-part of 'settings.dart';
+import 'dart:convert';
+import 'dart:async';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import '../rust/api.dart' as frb;
+import 'application_logger.dart';
+import 'settings.dart';
 
 // ===========================================================================
 // 设置统一后端（xianyu_core settings_store）：三端同构的 kv 存储。
@@ -200,7 +207,7 @@ String _settingsKvEntriesJson(AppSettings next) => jsonEncode({
 });
 
 /// 写入统一后端（失败不阻断主流程：core 未就绪/迁移期异常仅告警）
-Future<void> _persistKvBackend(AppSettings next) async {
+Future<void> persistKvBackend(AppSettings next) async {
   try {
     final dbPath = await _settingsDbPath();
     await frb.settingsKvSet(
@@ -213,7 +220,7 @@ Future<void> _persistKvBackend(AppSettings next) async {
 }
 
 /// 读取统一后端全量 kv；未初始化/无数据返回 null（走本端 prefs 路径）
-Future<Map<String, dynamic>?> _loadKvBackend() async {
+Future<Map<String, dynamic>?> loadKvBackend() async {
   try {
     final dbPath = await _settingsDbPath();
     final raw = await frb.settingsKvGetAll(dbPath: dbPath);
@@ -229,7 +236,7 @@ Future<Map<String, dynamic>?> _loadKvBackend() async {
 
 /// 首次接入：把本端 SharedPreferences 全量迁移进统一后端（幂等，
 /// 之后由 persist 双写保持新鲜）
-Future<void> _migratePrefsIntoKvBackend(SharedPreferences prefs) async {
+Future<void> migratePrefsIntoKvBackend(SharedPreferences prefs) async {
   try {
     final entries = <String, dynamic>{};
     for (final key in prefs.getKeys()) {
@@ -306,17 +313,17 @@ abstract class SettingsPrefsReader {
 
 /// 本端 SharedPreferences 适配（迁移期/回退路径）
 class PrefsReader implements SettingsPrefsReader {
-  PrefsReader(this._prefs);
-  final SharedPreferences _prefs;
+  PrefsReader(this.sharedPrefs);
+  final SharedPreferences sharedPrefs;
 
   @override
-  bool? getBool(String key) => _prefs.getBool(key);
+  bool? getBool(String key) => sharedPrefs.getBool(key);
   @override
-  int? getInt(String key) => _prefs.getInt(key);
+  int? getInt(String key) => sharedPrefs.getInt(key);
   @override
-  double? getDouble(String key) => _prefs.getDouble(key);
+  double? getDouble(String key) => sharedPrefs.getDouble(key);
   @override
-  String? getString(String key) => _prefs.getString(key);
+  String? getString(String key) => sharedPrefs.getString(key);
   @override
-  List<String>? getStringList(String key) => _prefs.getStringList(key);
+  List<String>? getStringList(String key) => sharedPrefs.getStringList(key);
 }

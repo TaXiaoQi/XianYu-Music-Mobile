@@ -98,7 +98,7 @@ class _PeriodBoardState extends ConsumerState<_PeriodBoard> {
       unawaited(
         guardFuture(
           ref.read(listenStatsSyncProvider.notifier).flush(),
-          tag: 'lib/pages/leaderboard/leaderboard_page.period.dart:98',
+          tag: 'lib/pages/leaderboard/leaderboard_page.period.dart:99',
         ),
       );
       final data = await ref

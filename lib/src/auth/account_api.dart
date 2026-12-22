@@ -1,33 +1,29 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/application_logger.dart';
 import '../core/json_safe.dart';
-import '../core/library_platform.dart' show hostPlatformId;
 import '../core/settings.dart';
 import '../device/device_info.dart' show fetchDeviceInfo;
-import '../rust/api.dart' as frb;
 import 'auth_provider.dart';
 import 'server_models.dart';
 import '../i18n/i18n.dart';
 import '../sync/settings_section_map.generated.dart'
     show kCoreCommonSettingKeys;
-
-part 'account_api.content.dart';
-part 'account_api.sync.dart';
-part 'account_api.stats.dart';
-part 'account_api.settings_sync.mobileExtrasCodec1.dart';
-part 'account_api.settings_sync.mobileExtrasCodec2.dart';
-part 'account_api.settings_sync.extras.dart';
-part 'account_api.settings_sync.sections.dart';
+import 'account_api.settings_sync.extras.dart';
+export 'account_api.content.dart';
+export 'account_api.settings_sync.extras.dart';
+export 'account_api.settings_sync.mobileExtrasCodec1.dart';
+export 'account_api.settings_sync.mobileExtrasCodec2.dart';
+export 'account_api.settings_sync.sections.dart';
+export 'account_api.stats.dart';
+export 'account_api.sync.dart';
 
 const appVersion = '2.0.6';
 
 /// 已验签内测资格响应的本地缓存键（fail-closed：断网凭缓存放行，无缓存/过期则锁）。
-const _betaAccessCacheKey = 'beta_access_signed_payload_v1';
+const betaAccessCacheKey = 'beta_access_signed_payload_v1';
 
 class HotSearchItem {
   final String keyword;
@@ -44,23 +40,23 @@ class AccountApi {
   AccountApi(this._ref);
   final Ref _ref;
 
-  AuthNotifier get _auth => _ref.read(authProvider.notifier);
+  AuthNotifier get auth => _ref.read(authProvider.notifier);
 
-  Future<Map<String, dynamic>> _action(
+  Future<Map<String, dynamic>> actionRequest(
     String action,
     Map<String, dynamic> body, {
     int? fetchTimeoutMs,
-  }) => _auth.requestAction(action, body, fetchTimeoutMs: fetchTimeoutMs);
+  }) => auth.requestAction(action, body, fetchTimeoutMs: fetchTimeoutMs);
 
-  String? get _ciyuanxiId =>
-      _auth.currentState.user?.ciyuanxiId ?? _auth.currentState.user?.id;
+  String? get currentCiyuanxiId =>
+      auth.currentState.user?.ciyuanxiId ?? auth.currentState.user?.id;
 
-  String? get ciyuanxiId => _ciyuanxiId;
+  String? get ciyuanxiId => currentCiyuanxiId;
 
-  Future<Map<String, dynamic>> _deviceInfo() async {
+  Future<Map<String, dynamic>> deviceInfo() async {
     final dev = await fetchDeviceInfo();
     return {
-      'device_id': await _auth.deviceId(),
+      'device_id': await auth.deviceId(),
       'app_version': appVersion,
       'os_version': dev.osVersion,
       'device_model': dev.model,
@@ -70,9 +66,9 @@ class AccountApi {
     };
   }
 
-  Future<void> _fireAndForget(String action, Map<String, dynamic> body) async {
+  Future<void> fireAndForget(String action, Map<String, dynamic> body) async {
     try {
-      await _action(action, body);
+      await actionRequest(action, body);
     } catch (e) {
       AppLog.debug('auth', '后台请求 $action 失败: $e');
     }
@@ -90,7 +86,7 @@ extension AccountApiFeedback on AccountApi {
     String? allLogs,
     List<String>? images,
   }) async {
-    final user = _auth.currentState.user;
+    final user = auth.currentState.user;
     final ciyuanxiId = user?.ciyuanxiId?.trim();
     if (ciyuanxiId == null || ciyuanxiId.isEmpty) {
       throw AuthException(tr('请先登录后再提交反馈'));
@@ -103,22 +99,24 @@ extension AccountApiFeedback on AccountApi {
       'feedback_type': feedbackType,
       'platform': 'mobile',
       'app_version': appVersion,
-      ...await _deviceInfo(),
+      ...await deviceInfo(),
       if (errorLogs != null && errorLogs.isNotEmpty) 'error_logs': errorLogs,
       if (allLogs != null && allLogs.isNotEmpty) 'all_logs': allLogs,
       if (images != null && images.isNotEmpty) 'images': images,
     };
-    final data = await _action('submit_feedback', payload);
+    final data = await actionRequest('submit_feedback', payload);
     return (jsonInt(data['id']));
   }
 
   Future<List<FeedbackItem>> getMyFeedback() async {
-    final user = _auth.currentState.user;
+    final user = auth.currentState.user;
     final ciyuanxiId = user?.ciyuanxiId?.trim();
     if (ciyuanxiId == null || ciyuanxiId.isEmpty) {
       throw AuthException(tr('请先登录后再查看反馈'));
     }
-    final data = await _action('list_my_feedback', {'ciyuanxi_id': ciyuanxiId});
+    final data = await actionRequest('list_my_feedback', {
+      'ciyuanxi_id': ciyuanxiId,
+    });
     final list = jsonList(data['list']);
     return list
         .whereType<Map<String, dynamic>>()
@@ -131,23 +129,23 @@ extension AccountApiFeedback on AccountApi {
     required String nickname,
     required String content,
   }) async {
-    final data = await _action('submit_appeal', {
+    final data = await actionRequest('submit_appeal', {
       'ciyuanxi_id': ciyuanxiId,
       'nickname': nickname.trim(),
       'content': content.trim(),
-      'device_id': await _auth.deviceId(),
+      'device_id': await auth.deviceId(),
     });
     return (jsonInt(data['id']));
   }
 
   Future<List<FeedbackNotification>> getMyFeedbackNotifications() async {
-    final user = _auth.currentState.user;
+    final user = auth.currentState.user;
     final ciyuanxiId = user?.ciyuanxiId?.trim();
     if (ciyuanxiId == null || ciyuanxiId.isEmpty) return const [];
     try {
-      final data = await _action('get_my_feedback_notifications', {
+      final data = await actionRequest('get_my_feedback_notifications', {
         'ciyuanxi_id': ciyuanxiId,
-        'device_id': await _auth.deviceId(),
+        'device_id': await auth.deviceId(),
       }, fetchTimeoutMs: 15000);
       final list = jsonList(data['list']);
       return list
@@ -160,10 +158,10 @@ extension AccountApiFeedback on AccountApi {
   }
 
   Future<void> confirmFeedbackNotification(int id) async {
-    final user = _auth.currentState.user;
+    final user = auth.currentState.user;
     final ciyuanxiId = user?.ciyuanxiId?.trim() ?? '';
     try {
-      await _action('confirm_feedback_notification', {
+      await actionRequest('confirm_feedback_notification', {
         'id': id,
         'ciyuanxi_id': ciyuanxiId,
       }, fetchTimeoutMs: 15000);
@@ -173,10 +171,10 @@ extension AccountApiFeedback on AccountApi {
   }
 
   Future<List<NicknameChangeNotice>> getNicknameChangeNotices() async {
-    final ciyuanxiId = _ciyuanxiId;
+    final ciyuanxiId = currentCiyuanxiId;
     if (ciyuanxiId == null || ciyuanxiId.isEmpty) return const [];
     try {
-      final data = await _action('get_nickname_change_notices', {
+      final data = await actionRequest('get_nickname_change_notices', {
         'ciyuanxi_id': ciyuanxiId,
       }, fetchTimeoutMs: 15000);
       final list = jsonList(data['list']);
@@ -190,10 +188,10 @@ extension AccountApiFeedback on AccountApi {
   }
 
   Future<void> confirmNicknameChangeNotice(int id) async {
-    final ciyuanxiId = _ciyuanxiId ?? '';
+    final ciyuanxiId = currentCiyuanxiId ?? '';
     if (id <= 0) return;
     try {
-      await _action('confirm_nickname_change_notice', {
+      await actionRequest('confirm_nickname_change_notice', {
         'id': id,
         'ciyuanxi_id': ciyuanxiId,
       }, fetchTimeoutMs: 15000);

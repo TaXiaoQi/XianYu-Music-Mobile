@@ -101,7 +101,7 @@ class AudioProxyServer {
           unawaited(
             guardFuture(
               _onRequest(req),
-              tag: 'lib/src/player/audio_proxy_server.dart:101',
+              tag: 'lib/src/player/audio_proxy_server.dart:102',
             ),
           );
         },
@@ -540,7 +540,7 @@ class AudioProxyServer {
                 AppLog.debug('proxy', '中断上游请求失败: $e');
               }
             }),
-            tag: 'lib/src/player/audio_proxy_server.dart:529',
+            tag: 'lib/src/player/audio_proxy_server.dart:535',
           ),
         );
         final upstreamFullBody = uresp.statusCode != HttpStatus.partialContent;
@@ -676,7 +676,7 @@ class AudioProxyServer {
               AppLog.debug('proxy', '中断上游请求失败: $e');
             }
           }),
-          tag: 'lib/src/player/audio_proxy_server.dart:662',
+          tag: 'lib/src/player/audio_proxy_server.dart:671',
         ),
       );
       try {

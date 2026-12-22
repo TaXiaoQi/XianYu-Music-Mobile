@@ -213,7 +213,7 @@ class _FolderPickerPageState extends ConsumerState<FolderPickerPage>
                   const SizedBox(height: 12),
                   Text(
                     tr('未发现包含音频的文件夹'),
-                    style: TextStyle(fontWeight: FontWeight.w600),
+                    style: const TextStyle(fontWeight: FontWeight.w600),
                   ),
                   const SizedBox(height: 4),
                   Text(

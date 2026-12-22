@@ -1,11 +1,27 @@
-part of 'player_provider.dart';
+import 'dart:async';
+import 'dart:convert';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import '../auth/auth_provider.dart';
+import '../core/application_logger.dart';
+import '../core/json_safe.dart';
+import '../home/recommend_events.dart';
+import '../core/settings.dart';
+import '../favorites/favorites_provider.dart';
+import '../rust/api.dart' hide normalizeMediaRequestHeaders, sanitizeMediaUrl;
+import '../widgets/app_toast.dart';
+import '../navigation/routes.dart';
+import 'cast_provider.dart';
+import '../i18n/i18n.dart';
+import 'player_provider.dart';
 
 extension PlayerNotifierSystem on PlayerNotifier {
   Future<void> toggleFavoriteFromSystem() async {
     final item = state.current;
     if (item == null) return;
-    await _ref.read(favoritesProvider.notifier).toggle(item);
-    _syncToSystemMediaSession();
+    await stateRef.read(favoritesProvider.notifier).toggle(item);
+    syncToSystemMediaSession();
   }
 
   Future<void> resumeFromSystem() async {
@@ -13,14 +29,14 @@ extension PlayerNotifierSystem on PlayerNotifier {
     await toggle();
   }
 
-  Future<void> _sleepFadeOutAndPause() async {
-    if (_sleepFadeBusy) return;
-    _sleepFadeBusy = true;
+  Future<void> sleepFadeOutAndPause() async {
+    if (sleepFadeBusy) return;
+    sleepFadeBusy = true;
     try {
       // Keep the user's effective volume and all DSP/RG gains intact; only
       // multiply a temporary fade factor into _effectiveVolume().
       for (var step = 20; step >= 0; step--) {
-        _sleepFade = step / 20;
+        sleepFade = step / 20;
         await _applySleepFadeVolume();
         if (step != 0) {
           await Future<void>.delayed(const Duration(milliseconds: 60));
@@ -28,105 +44,105 @@ extension PlayerNotifierSystem on PlayerNotifier {
       }
       await pauseFromSystem(origin: 'sleepTimer');
     } finally {
-      _sleepFade = 1.0;
+      sleepFade = 1.0;
       try {
         await _applySleepFadeVolume();
       } catch (e) {
         AppLog.warn('player', '音量恢复失败: $e');
       }
-      _sleepFadeBusy = false;
+      sleepFadeBusy = false;
     }
   }
 
   /// 睡眠定时渐弱要作用到「当前真正在出声」的输出上：
   /// 管线/独占在播时 `_player.setVolume` 不会生效，需要显式下发到管线
   Future<void> _applySleepFadeVolume() async {
-    final vol = _effectiveVolume();
+    final vol = effectiveVolume();
     if (state.usbExclusive || state.dspActive) {
       try {
         await setUsbExclusiveVolume(
-          volume: _ref.read(volumeProvider) * _mvSongGain * _sleepFade,
+          volume: stateRef.read(volumeProvider) * mvSongGain * sleepFade,
         );
         return;
       } catch (e) {
         AppLog.warn('player', '睡眠定时音量下发失败: $e');
       }
     }
-    await _player.setVolume(vol);
+    await player.setVolume(vol);
   }
 
   /// 最近一次暂停的来源标签，供 MV 等外部逻辑判断是否为系统打断
-  String get lastPauseOrigin => _pauseOrigin;
+  String get lastPauseOrigin => pauseOrigin;
 
   Future<void> pauseFromSystem({String origin = 'unknown'}) async {
     if (!state.isPlaying) return;
-    _pauseOrigin = origin;
+    pauseOrigin = origin;
     final st = StackTrace.current.toString().split('\n').take(3).join(' <- ');
     AppLog.warn('playgate', 'pauseFromSystem[$origin] $st');
     await toggle();
   }
 
-  DateTime get lastUserPauseAt => _lastUserPauseAt;
+  DateTime get lastUserPauseAt => lastPauseAt;
 
   Future<void> resumeAfterMvPause() async {
     AppLog.warn('playgate', 'resume after mv focus-fight pause');
-    await _player.play();
+    await player.play();
   }
 
-  Future<void> _pauseForInterruption({bool toast = true}) async {
-    if (_ref.read(dlnaCastProvider).isCasting) return;
+  Future<void> pauseForInterruption({bool toast = true}) async {
+    if (stateRef.read(dlnaCastProvider).isCasting) return;
     // 走 _player.pause() 不经 toggle，必须在这里自己标注来源：日志里
     // 「player PAUSED origin=interruption」即可与其它暂停路径区分
-    _pauseOrigin = 'audioInterruption';
-    AppLog.warn('playgate', 'interruption pause origin=$_pauseOrigin');
+    pauseOrigin = 'audioInterruption';
+    AppLog.warn('playgate', 'interruption pause origin=$pauseOrigin');
     try {
       if (state.usbExclusive || state.dspActive) {
         await pauseUsbExclusive();
       } else {
-        await _player.pause();
+        await player.pause();
       }
     } catch (e) {
       AppLog.warn('playgate', 'interruption pause failed: $e');
     }
     state = state.copyWith(isPlaying: false);
-    _syncToSystemMediaSession();
-    _persistSession();
+    syncToSystemMediaSession();
+    persistSession();
     if (WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
-      if (toast) _showPlaybackToast(tr('音频输出被其他应用占用，已暂停'));
+      if (toast) showPlaybackToast(tr('音频输出被其他应用占用，已暂停'));
     } else if (toast) {
       // 关闭/后台期间被抢占输出：toast 无处展示，记标记回前台补弹窗
-      _pendingInterruptionNotice = true;
+      pendingInterruptionNotice = true;
     }
   }
 
-  Future<void> _resumeAfterInterruption() async {
-    if (_ref.read(dlnaCastProvider).isCasting) return;
+  Future<void> resumeAfterInterruption() async {
+    if (stateRef.read(dlnaCastProvider).isCasting) return;
     try {
       statsReporter.noteTrackStart();
       if (state.usbExclusive || state.dspActive) {
         // 永久性焦点丢失后原生侧已自动 abandon，恢复前必须重新申请
-        if (!await _ensurePipelineAudioFocus()) return;
+        if (!await ensurePipelineAudioFocus()) return;
         await resumeUsbExclusive();
       } else {
-        await _player.play();
+        await player.play();
       }
     } catch (e) {
       AppLog.warn('playgate', 'interruption resume failed: $e');
       return;
     }
     state = state.copyWith(isPlaying: true);
-    _syncToSystemMediaSession();
-    _persistSession();
+    syncToSystemMediaSession();
+    persistSession();
   }
 
   Future<void> toggle({String origin = 'unknown'}) async {
-    if (PlayerNotifier._autoResumeOrigins.contains(origin)) {
-      if (state.isPlaying || _autoResuming) return;
-      _autoResuming = true;
+    if (PlayerNotifier.autoResumeOrigins.contains(origin)) {
+      if (state.isPlaying || autoResuming) return;
+      autoResuming = true;
       try {
         await _toggle(origin: origin);
       } finally {
-        _autoResuming = false;
+        autoResuming = false;
       }
       return;
     }
@@ -135,15 +151,15 @@ extension PlayerNotifierSystem on PlayerNotifier {
 
   Future<void> _toggle({String origin = 'unknown'}) async {
     if (state.current == null) return;
-    if (origin != 'unknown') _pauseOrigin = origin;
+    if (origin != 'unknown') pauseOrigin = origin;
     AppLog.info(
       'playgate',
       'toggle cur=${state.isPlaying ? "play->pause" : "pause->play"} '
-          'origin=$_pauseOrigin',
+          'origin=$pauseOrigin',
     );
-    _pauseOrigin = 'unknown';
-    if (_ref.read(dlnaCastProvider).isCasting) {
-      final cast = _ref.read(dlnaCastProvider.notifier);
+    pauseOrigin = 'unknown';
+    if (stateRef.read(dlnaCastProvider).isCasting) {
+      final cast = stateRef.read(dlnaCastProvider.notifier);
       if (state.isPlaying) {
         statsReporter.flush(state);
         await cast.castPause();
@@ -153,91 +169,91 @@ extension PlayerNotifierSystem on PlayerNotifier {
         await cast.castResume();
         state = state.copyWith(isPlaying: true);
       }
-      _syncToSystemMediaSession();
+      syncToSystemMediaSession();
       return;
     }
     if (state.usbExclusive || state.dspActive) {
       if (state.isPlaying) {
         statsReporter.flush(state);
-        _lastUserPauseAt = DateTime.now();
+        lastPauseAt = DateTime.now();
         await pauseUsbExclusive();
         state = state.copyWith(isPlaying: false);
       } else {
-        if (!await _ensurePipelineAudioFocus()) return;
+        if (!await ensurePipelineAudioFocus()) return;
         statsReporter.noteTrackStart();
         await resumeUsbExclusive();
         state = state.copyWith(isPlaying: true);
       }
-      _syncToSystemMediaSession();
-      _persistSession();
+      syncToSystemMediaSession();
+      persistSession();
       return;
     }
     if (state.isPlaying) {
       statsReporter.flush(state);
-      _lastUserPauseAt = DateTime.now();
-      await _player.pause();
+      lastPauseAt = DateTime.now();
+      await player.pause();
     } else {
       statsReporter.noteTrackStart();
-      final pendingPos = _restoredOnlinePending;
+      final pendingPos = restoredOnlinePending;
       if (pendingPos != null) {
-        _restoredOnlinePending = null;
+        restoredOnlinePending = null;
         final idx = state.queueIndex;
         if (idx >= 0 && idx < state.queue.length) {
           try {
-            await _playAt(idx, startAtSecs: pendingPos, skipOnFailure: false);
+            await playAt(idx, startAtSecs: pendingPos, skipOnFailure: false);
           } catch (e) {
             AppLog.warn('player', '恢复上次播放失败: $e');
           }
-          _persistSession();
+          persistSession();
           return;
         }
       }
-      final pendingLocalPos = _restoredLocalPending;
+      final pendingLocalPos = restoredLocalPending;
       if (pendingLocalPos != null) {
-        _restoredLocalPending = null;
+        restoredLocalPending = null;
         final idx = state.queueIndex;
         if (idx >= 0 && idx < state.queue.length) {
-          await _playAt(idx, startAtSecs: pendingLocalPos);
-          _persistSession();
+          await playAt(idx, startAtSecs: pendingLocalPos);
+          persistSession();
           return;
         }
       }
-      await _player.play();
+      await player.play();
     }
-    _syncToSystemMediaSession();
-    _persistSession();
+    syncToSystemMediaSession();
+    persistSession();
   }
 
   Future<void> seek(double secs) async {
     final st = StackTrace.current.toString().split('\n').take(4).join(' <- ');
     AppLog.info('play', '[seek] t=$secs $st');
-    if (_ref.read(dlnaCastProvider).isCasting) {
-      await _ref.read(dlnaCastProvider.notifier).castSeek(secs);
+    if (stateRef.read(dlnaCastProvider).isCasting) {
+      await stateRef.read(dlnaCastProvider.notifier).castSeek(secs);
       state = state.copyWith(position: secs);
-      _syncToSystemMediaSession(force: true);
+      syncToSystemMediaSession(force: true);
       return;
     }
-    if (_restoredOnlinePending != null) {
-      _restoredOnlinePending = secs;
+    if (restoredOnlinePending != null) {
+      restoredOnlinePending = secs;
       state = state.copyWith(position: secs);
-      _syncToSystemMediaSession(force: true);
+      syncToSystemMediaSession(force: true);
       return;
     }
     if (state.usbExclusive || state.dspActive) {
       await seekUsbExclusive(timeSecs: secs, isPlaying: state.isPlaying);
-      _exclusiveLastPos = secs;
+      exclusiveLastPos = secs;
       state = state.copyWith(position: secs);
-      _syncToSystemMediaSession(force: true);
+      syncToSystemMediaSession(force: true);
       return;
     }
-    await _player.seek(Duration(milliseconds: (secs * 1000).round()));
-    _syncToSystemMediaSession(force: true);
+    await player.seek(Duration(milliseconds: (secs * 1000).round()));
+    syncToSystemMediaSession(force: true);
   }
 
   Future<void> next() async {
-    if (await _playFromTempQueue()) return;
-    final i = _pickNextIndex();
-    if (i >= 0) await _playAt(i, manualNav: true);
+    if (await playFromTempQueue()) return;
+    final i = pickNextIndex();
+    if (i >= 0) await playAt(i, manualNav: true);
   }
 
   Future<void> previous() async {
@@ -248,17 +264,17 @@ extension PlayerNotifierSystem on PlayerNotifier {
     final n = state.queue.length;
     if (n == 0) return;
     if (state.playMode == 2) {
-      final i = _randomPrevIndex();
+      final i = randomPrevIndex();
       // 后退不压 history 不清 future（future 已在 _randomPrevIndex 中记下
       // 返程），否则前进时无法原路返回
-      if (i >= 0) await _playAt(i, shuffleAdvance: false, manualNav: true);
+      if (i >= 0) await playAt(i, shuffleAdvance: false, manualNav: true);
       return;
     }
     final i = state.queueIndex <= 0 ? n - 1 : state.queueIndex - 1;
-    await _playAt(i, manualNav: true);
+    await playAt(i, manualNav: true);
   }
 
-  void _showPlaybackToast(String message) {
+  void showPlaybackToast(String message) {
     final overlay = appNavigatorKey.currentState?.overlay;
     if (overlay == null) return;
     showXianYuToastByOverlay(overlay, message);
@@ -266,9 +282,9 @@ extension PlayerNotifierSystem on PlayerNotifier {
 
   /// 后台/关闭期间被其他应用占用输出的补弹窗：当时 toast 无处展示，回到
   /// 前台后询问是否继续播放，或跳转修改「被打断后自动恢复播放」开关。
-  Future<void> _showPendingInterruptionDialog() async {
-    if (!_pendingInterruptionNotice) return;
-    _pendingInterruptionNotice = false;
+  Future<void> showPendingInterruptionDialog() async {
+    if (!pendingInterruptionNotice) return;
+    pendingInterruptionNotice = false;
     if (state.current == null || state.isPlaying) return;
     final ctx = appNavigatorKey.currentContext;
     if (ctx == null || !ctx.mounted) return;
@@ -293,8 +309,8 @@ extension PlayerNotifierSystem on PlayerNotifier {
               Navigator.pop(dctx);
               unawaited(
                 guardFuture(
-                  _resumeAfterInterruption(),
-                  tag: 'lib/src/player/player_provider.system.dart:294',
+                  resumeAfterInterruption(),
+                  tag: 'lib/src/player/player_provider.system.dart:311',
                 ),
               );
             },
@@ -305,28 +321,31 @@ extension PlayerNotifierSystem on PlayerNotifier {
     );
   }
 
-  Future<void> _onPlaybackError(Object e) async {
-    if (_playbackErrorHandling) return;
+  Future<void> onPlaybackError(Object e) async {
+    if (playbackErrorHandling) return;
     final item = state.current;
     if (item == null) return;
     AppLog.error('play', '播放器错误 path=${item.path} error=$e');
-    _playbackErrorHandling = true;
+    playbackErrorHandling = true;
     try {
       state = state.copyWith(isPlaying: false);
-      _syncToSystemMediaSession();
+      syncToSystemMediaSession();
       if (item.isOnline) {
         final behavior =
-            _ref.read(settingsProvider).valueOrNull?.onlineFailureBehavior ??
+            stateRef
+                .read(settingsProvider)
+                .valueOrNull
+                ?.onlineFailureBehavior ??
             'stop';
-        final switched = await _autoSwitchSource(item);
+        final switched = await autoSwitchSource(item);
         if (switched) return;
         if (state.current?.path != item.path) return;
         if (behavior == 'skip') {
-          _markOnlineSourceFailed(item, error: e);
-          _skipDepth++;
-          final next = _pickNextIndex();
+          markOnlineSourceFailed(item, error: e);
+          skipDepth++;
+          final next = pickNextIndex();
           if (next >= 0 && next != state.queueIndex) {
-            await _playAt(next);
+            await playAt(next);
             return;
           }
         }
@@ -334,42 +353,42 @@ extension PlayerNotifierSystem on PlayerNotifier {
           error: tr('播放失败：{e}', {'e': e.toString()}),
           isPlaying: false,
         );
-        _showPlaybackToast(
+        showPlaybackToast(
           behavior == 'autoswitch'
               ? tr('在线播放失败，已自动换源无果，请重试或更换音源')
               : tr('在线播放失败：{e}', {'e': e.toString()}),
         );
-        _syncToSystemMediaSession();
+        syncToSystemMediaSession();
       } else {
         if (state.current?.path != item.path) return;
         state = state.copyWith(
           error: tr('本地播放失败：{e}', {'e': e.toString()}),
           isPlaying: false,
         );
-        _syncToSystemMediaSession();
+        syncToSystemMediaSession();
       }
     } finally {
-      _playbackErrorHandling = false;
+      playbackErrorHandling = false;
     }
   }
 
   Future<void> _handleBrokenOnlineStream(QueueItem item) async {
-    if (_playbackErrorHandling) return;
-    _playbackErrorHandling = true;
+    if (playbackErrorHandling) return;
+    playbackErrorHandling = true;
     try {
       state = state.copyWith(isPlaying: false, resolving: true);
       final behavior =
-          _ref.read(settingsProvider).valueOrNull?.onlineFailureBehavior ??
+          stateRef.read(settingsProvider).valueOrNull?.onlineFailureBehavior ??
           'skip';
-      final switched = await _autoSwitchSource(item);
+      final switched = await autoSwitchSource(item);
       if (switched) return;
       if (state.current?.path != item.path) return;
       if (behavior == 'skip') {
-        _markOnlineSourceFailed(item);
-        _skipDepth++;
-        final next = _pickNextIndex();
+        markOnlineSourceFailed(item);
+        skipDepth++;
+        final next = pickNextIndex();
         if (next >= 0 && next != state.queueIndex) {
-          await _playAt(next);
+          await playAt(next);
           return;
         }
       }
@@ -377,31 +396,31 @@ extension PlayerNotifierSystem on PlayerNotifier {
           ? tr('在线音源已失效，未能自动换源')
           : tr('在线音源已失效');
       state = state.copyWith(error: msg, isPlaying: false, resolving: false);
-      _showPlaybackToast(msg);
-      _syncToSystemMediaSession();
+      showPlaybackToast(msg);
+      syncToSystemMediaSession();
     } finally {
-      _playbackErrorHandling = false;
+      playbackErrorHandling = false;
     }
   }
 
-  void _checkStalledProgress() {
+  void checkStalledProgress() {
     if (state.usbExclusive || state.dspActive) return;
     if (!state.isPlaying ||
-        _playbackErrorHandling ||
-        _onTrackEndBusy ||
+        playbackErrorHandling ||
+        onTrackEndBusy ||
         state.resolving ||
-        _ref.read(dlnaCastProvider).isCasting) {
+        stateRef.read(dlnaCastProvider).isCasting) {
       _resetStallTracking();
       return;
     }
     final item = state.current;
     if (item == null) return;
     final pos = state.position;
-    if (pos <= 0 || _stallLastPos < 0 || (pos - _stallLastPos).abs() >= 0.05) {
-      _stallLastPos = pos;
-      _stallTicks = 0;
+    if (pos <= 0 || stallLastPos < 0 || (pos - stallLastPos).abs() >= 0.05) {
+      stallLastPos = pos;
+      stallTicks = 0;
     } else {
-      _stallTicks++;
+      stallTicks++;
     }
     final dur = state.duration;
     if (dur > 0 && pos >= dur - 0.3) {
@@ -409,8 +428,8 @@ extension PlayerNotifierSystem on PlayerNotifier {
       AppLog.warn('play', '[stall] 进度到达末尾未收到 completed，兜底切歌 pos=$pos dur=$dur');
       unawaited(
         guardFuture(
-          _onTrackEnd(),
-          tag: 'lib/src/player/player_provider.system.dart:405',
+          onTrackEnd(),
+          tag: 'lib/src/player/player_provider.system.dart:430',
         ),
       );
       return;
@@ -418,7 +437,7 @@ extension PlayerNotifierSystem on PlayerNotifier {
     final unknownDur = dur <= 0;
     final nearEnd = dur > 0 && pos >= dur - 3;
     final required = item.isOnline ? 12 : 4;
-    if (_stallTicks >= required && (unknownDur || nearEnd)) {
+    if (stallTicks >= required && (unknownDur || nearEnd)) {
       _resetStallTracking();
       AppLog.warn(
         'play',
@@ -427,19 +446,19 @@ extension PlayerNotifierSystem on PlayerNotifier {
       );
       unawaited(
         guardFuture(
-          _onTrackEnd(),
-          tag: 'lib/src/player/player_provider.system.dart:418',
+          onTrackEnd(),
+          tag: 'lib/src/player/player_provider.system.dart:448',
         ),
       );
     }
   }
 
   void _resetStallTracking() {
-    _stallLastPos = -1;
-    _stallTicks = 0;
+    stallLastPos = -1;
+    stallTicks = 0;
   }
 
-  String? _onlineSourceKey(QueueItem item) {
+  String? onlineSourceKey(QueueItem item) {
     final json = item.onlineSongJson ?? item.onlineInfoJson;
     if (json != null && json.isNotEmpty) {
       try {
@@ -457,51 +476,49 @@ extension PlayerNotifierSystem on PlayerNotifier {
     return null;
   }
 
-  void _markOnlineSourceFailed(QueueItem item, {Object? error}) {
-    final key = _onlineSourceKey(item);
+  void markOnlineSourceFailed(QueueItem item, {Object? error}) {
+    final key = onlineSourceKey(item);
     if (key == null) return;
     final temporary =
         error != null &&
-        PlayerNotifier._temporarySourceFailurePattern.hasMatch(
-          error.toString(),
-        );
-    _failedOnlineSources[key] = DateTime.now();
+        PlayerNotifier.temporarySourceFailurePattern.hasMatch(error.toString());
+    failedOnlineSources[key] = DateTime.now();
     if (temporary) {
-      _failedOnlineSourcesTemporary.add(key);
+      failedOnlineSourcesTemporary.add(key);
     } else {
-      _failedOnlineSourcesTemporary.remove(key);
+      failedOnlineSourcesTemporary.remove(key);
     }
-    if (_failedOnlineSources.length > 32) {
-      final evict = _failedOnlineSources.keys.first;
-      _failedOnlineSources.remove(evict);
-      _failedOnlineSourcesTemporary.remove(evict);
+    if (failedOnlineSources.length > 32) {
+      final evict = failedOnlineSources.keys.first;
+      failedOnlineSources.remove(evict);
+      failedOnlineSourcesTemporary.remove(evict);
     }
   }
 
-  bool _isOnlineSourceFailed(QueueItem item) {
-    final key = _onlineSourceKey(item);
+  bool isOnlineSourceFailed(QueueItem item) {
+    final key = onlineSourceKey(item);
     if (key == null) return false;
-    final t = _failedOnlineSources[key];
+    final t = failedOnlineSources[key];
     if (t == null) return false;
     // 临时性故障 30 秒即过期（对齐插件熔断量级），持久性故障 600 秒
-    final ttl = _failedOnlineSourcesTemporary.contains(key)
+    final ttl = failedOnlineSourcesTemporary.contains(key)
         ? PlayerNotifier.onlineSourceTemporaryFailureTtl
         : PlayerNotifier.onlineSourcePersistentFailureTtl;
     if (DateTime.now().difference(t) > ttl) {
-      _failedOnlineSources.remove(key);
-      _failedOnlineSourcesTemporary.remove(key);
+      failedOnlineSources.remove(key);
+      failedOnlineSourcesTemporary.remove(key);
       return false;
     }
     return true;
   }
 
-  Future<void> _onTrackEnd() async {
-    if (_onTrackEndBusy) return;
-    _onTrackEndBusy = true;
+  Future<void> onTrackEnd() async {
+    if (onTrackEndBusy) return;
+    onTrackEndBusy = true;
     try {
       await _onTrackEndInner();
     } finally {
-      _onTrackEndBusy = false;
+      onTrackEndBusy = false;
     }
   }
 
@@ -509,8 +526,8 @@ extension PlayerNotifierSystem on PlayerNotifier {
     final ended = state.current;
     if (ended != null &&
         ended.isOnline &&
-        !_playbackErrorHandling &&
-        _skipDepth < state.queue.length) {
+        !playbackErrorHandling &&
+        skipDepth < state.queue.length) {
       final declaredMs = ended.durationMs;
       final actualMs = state.duration * 1000.0;
       if (declaredMs >= 30000 &&
@@ -526,23 +543,45 @@ extension PlayerNotifierSystem on PlayerNotifier {
         return;
       }
     }
-    if (ended != null) statsReporter.reportBehavior(ended, 'complete', 0);
+    if (ended != null) {
+      statsReporter.reportBehavior(ended, 'complete', 0);
+      final auth = stateRef.read(authProvider.notifier);
+      final uid = stateRef.read(authProvider).user?.ciyuanxiId?.trim() ?? '';
+      trackRecommendPlaybackFinish(
+        auth.requestAction,
+        uid,
+        path: ended.path,
+        positionSecs: state.position,
+        durationSecs: state.duration,
+      );
+    }
     statsReporter.flush(state);
     if (state.playMode == 1) {
       await seek(0);
-      await _player.play();
+      await player.play();
       statsReporter.noteTrackStart();
+      if (ended != null) {
+        final auth = stateRef.read(authProvider.notifier);
+        final uid = stateRef.read(authProvider).user?.ciyuanxiId?.trim() ?? '';
+        trackRecommendPlaybackStart(
+          auth.requestAction,
+          uid,
+          path: ended.path,
+          title: ended.title,
+          artist: ended.artist,
+        );
+      }
       return;
     }
-    if (await _playFromTempQueue()) return;
-    final next = _pickNextIndex();
+    if (await playFromTempQueue()) return;
+    final next = pickNextIndex();
     if (next < 0) {
       // 队列播完自动停：不经 toggle，自行标注来源
-      _pauseOrigin = 'queueEnded';
-      await _player.pause();
+      pauseOrigin = 'queueEnded';
+      await player.pause();
       if (state.current != null) await seek(0);
       return;
     }
-    await _playAt(next);
+    await playAt(next);
   }
 }

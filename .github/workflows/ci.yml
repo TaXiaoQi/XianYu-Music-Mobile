@@ -40,4 +40,33 @@ jobs:
         run: flutter test --coverage
 
       - name: Coverage gate
-        run: dart run tool/check_coverage.dart --min 5.9 --lcov coverage/lcov.info
+        run: dart run tool/check_coverage.dart --min 6.2 --lcov coverage/lcov.info
+
+  rust-check:
+    name: Rust fmt / clippy (mobile shell)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          persist-credentials: false
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Cache Rust dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust -> target
+
+      - name: Rust format check (mobile shell)
+        run: cargo fmt --manifest-path rust/Cargo.toml -p xianyu_mobile -- --check
+
+      - name: Rust clippy (mobile shell, deny warnings)
+        run: cargo clippy --manifest-path rust/Cargo.toml -p xianyu_mobile --all-targets -- -D warnings
+
+      - name: Rust unit tests (mobile shell)
+        run: cargo test --manifest-path rust/Cargo.toml -p xianyu_mobile --lib

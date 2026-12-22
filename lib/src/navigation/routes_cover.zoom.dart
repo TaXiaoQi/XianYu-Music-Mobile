@@ -1,13 +1,18 @@
-part of 'routes.dart';
+import 'dart:math' as math;
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show BoxHitTestResult;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../core/settings.dart';
 
-bool _enablePredictiveBack(BuildContext context) =>
+bool enablePredictiveBack(BuildContext context) =>
     ProviderScope.containerOf(
       context,
       listen: false,
     ).read(settingsProvider).valueOrNull?.enablePredictiveBack ??
     true;
 
-bool _livePredictiveBack(BuildContext? context, bool fallback) {
+bool livePredictiveBack(BuildContext? context, bool fallback) {
   if (context == null) return fallback;
   return ProviderScope.containerOf(
         context,
@@ -19,21 +24,21 @@ bool _livePredictiveBack(BuildContext? context, bool fallback) {
 /// iOS 无系统预测返回事件源，左边缘滑动由应用内触摸驱动合成事件
 /// （ios_edge_back_driver）。「预测返回」设置约束的是 Android 系统手势
 /// 入口，iOS 边缘返回不应被它连坐禁用（否则默认关闭时全线失效）。
-bool get _edgeBackAlwaysOn =>
+bool get edgeBackAlwaysOn =>
     !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
 
-PageTransitionStyle _pageTransitionStyle(BuildContext context) =>
+PageTransitionStyle pageTransitionStyle(BuildContext context) =>
     ProviderScope.containerOf(
       context,
       listen: false,
     ).read(settingsProvider).valueOrNull?.pageTransitionStyle ??
     PageTransitionStyle.cover;
 
-bool _isSmooth(BuildContext context) =>
-    _pageTransitionStyle(context) == PageTransitionStyle.smooth;
+bool isSmooth(BuildContext context) =>
+    pageTransitionStyle(context) == PageTransitionStyle.smooth;
 
-bool _isZoom(BuildContext context) =>
-    _pageTransitionStyle(context) == PageTransitionStyle.zoom;
+bool isZoom(BuildContext context) =>
+    pageTransitionStyle(context) == PageTransitionStyle.zoom;
 
 /// 缩放展开动画的点击原点：全局最近一次指针按下/抬起位置（屏幕全局坐标）。
 /// 由 [ZoomOriginRecorder] 在 MaterialApp builder 层采集——按下时机恒早于
@@ -109,8 +114,9 @@ class _ZoomOriginRecorderState extends State<ZoomOriginRecorder> {
 /// 通用 CurvedAnimation 缓存：buildTransitions 在手势期会高频重建，
 /// 每次 build 都新建 CurvedAnimation 会向路由动画挂累积监听器。
 /// 这类动画只与 parent/curve 相关，因此在 State 里按动画实例缓存。
-class _CurvedCache extends StatefulWidget {
-  const _CurvedCache({
+class CurvedCache extends StatefulWidget {
+  const CurvedCache({
+    super.key,
     required this.parent,
     required this.curve,
     required this.reverseCurve,
@@ -123,10 +129,10 @@ class _CurvedCache extends StatefulWidget {
   final Widget Function(BuildContext context, CurvedAnimation curved) builder;
 
   @override
-  State<_CurvedCache> createState() => _CurvedCacheState();
+  State<CurvedCache> createState() => _CurvedCacheState();
 }
 
-class _CurvedCacheState extends State<_CurvedCache> {
+class _CurvedCacheState extends State<CurvedCache> {
   late CurvedAnimation _curved;
 
   CurvedAnimation _buildCurved() => CurvedAnimation(
@@ -142,7 +148,7 @@ class _CurvedCacheState extends State<_CurvedCache> {
   }
 
   @override
-  void didUpdateWidget(covariant _CurvedCache old) {
+  void didUpdateWidget(covariant CurvedCache old) {
     super.didUpdateWidget(old);
     if (old.parent != widget.parent ||
         old.curve != widget.curve ||
@@ -162,8 +168,9 @@ class _CurvedCacheState extends State<_CurvedCache> {
   Widget build(BuildContext context) => widget.builder(context, _curved);
 }
 
-class _ZoomExpandForwards extends StatelessWidget {
-  const _ZoomExpandForwards({
+class ZoomExpandForwards extends StatelessWidget {
+  const ZoomExpandForwards({
+    super.key,
     required this.animation,
     required this.secondaryAnimation,
     required this.bounds,
@@ -214,7 +221,7 @@ class _ZoomExpandForwards extends StatelessWidget {
     final sourceRadius = math
         .min(source.shortestSide / 2, 20.0)
         .clamp(4.0, 24.0);
-    return _CurvedCache(
+    return CurvedCache(
       parent: animation,
       curve: Curves.easeInOutCubicEmphasized,
       reverseCurve: Curves.easeInOutCubicEmphasized.flipped,
@@ -303,7 +310,7 @@ class _ZoomRecede extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return _CurvedCache(
+    return CurvedCache(
       parent: secondaryAnimation,
       curve: Curves.easeInOutCubicEmphasized,
       reverseCurve: Curves.easeInOutCubicEmphasized.flipped,

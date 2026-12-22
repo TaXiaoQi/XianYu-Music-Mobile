@@ -82,7 +82,7 @@ class OnlinePrecache {
       unawaited(
         guardFuture(
           _run(gen, ref, notifier, upcoming, preferred, fallback),
-          tag: 'lib/src/player/online_precache.dart:82',
+          tag: 'lib/src/player/online_precache.dart:83',
         ),
       );
     } catch (e) {
@@ -169,7 +169,7 @@ class OnlinePrecache {
       unawaited(
         guardFuture(
           ref.read(coverProxyProvider).fetch(cover),
-          tag: 'lib/src/player/online_precache.dart:164',
+          tag: 'lib/src/player/online_precache.dart:170',
         ),
       );
     }

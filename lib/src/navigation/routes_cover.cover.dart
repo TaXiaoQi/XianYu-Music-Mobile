@@ -1,6 +1,16 @@
-part of 'routes.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../core/settings.dart';
+import '../core/application_logger.dart';
+import '../widgets/predictive_back_transitions.dart';
+import '../widgets/ios_edge_back_driver.dart';
+import '../widgets/predictive_cover_return.dart';
+import '../widgets/custom_background.dart';
+import '../widgets/route_static_snapshot.dart';
+import 'routes_cover.zoom.dart';
+import 'routes_shell.dart';
 
-Page<void> _coverBackPage(
+Page<void> coverBackPage(
   BuildContext context,
   WidgetBuilder builder, {
   LocalKey? key,
@@ -20,7 +30,7 @@ Page<void> _coverBackPage(
   );
 }
 
-Page<void> _coverPage(
+Page<void> coverPage(
   BuildContext context,
   WidgetBuilder builder, {
   LocalKey? key,
@@ -29,7 +39,7 @@ Page<void> _coverPage(
   return _CoverPage(
     key: key,
     builder: builder,
-    predictiveBack: _enablePredictiveBack(context),
+    predictiveBack: enablePredictiveBack(context),
     location: location,
   );
 }
@@ -50,7 +60,7 @@ class _CoverPage extends Page<void> {
 
   @override
   Route<void> createRoute(BuildContext context) {
-    return _CoverRoute(
+    return CoverRoute(
       settings: this,
       builder: builder,
       predictiveBack: predictiveBack,
@@ -59,7 +69,7 @@ class _CoverPage extends Page<void> {
   }
 }
 
-mixin _CoverGestureCommit<T> on PageRoute<T> {
+mixin CoverGestureCommit<T> on PageRoute<T> {
   @override
   void handleCommitBackGesture() {
     final AnimationController? ctrl = controller;
@@ -77,8 +87,8 @@ mixin _CoverGestureCommit<T> on PageRoute<T> {
   }
 }
 
-class _CoverRoute<T> extends PageRoute<T> with _CoverGestureCommit<T> {
-  _CoverRoute({
+class CoverRoute<T> extends PageRoute<T> with CoverGestureCommit<T> {
+  CoverRoute({
     required super.settings,
     required this.builder,
     required this.predictiveBack,
@@ -107,8 +117,8 @@ class _CoverRoute<T> extends PageRoute<T> with _CoverGestureCommit<T> {
   @override
   bool get popGestureEnabled =>
       isCurrent &&
-      (_edgeBackAlwaysOn ||
-          _livePredictiveBack(navigator?.context, predictiveBack));
+      (edgeBackAlwaysOn ||
+          livePredictiveBack(navigator?.context, predictiveBack));
 
   // 时间戳打点：didPush（动画 forward 起点）与 defer init（buildPage
   // 首帧）的时间差与各自状态。实测 gap≈9ms 且 init 已 completed
@@ -132,7 +142,7 @@ class _CoverRoute<T> extends PageRoute<T> with _CoverGestureCommit<T> {
     super.install();
     final ctx = navigator?.context;
     _zoomStyle =
-        ctx != null && _pageTransitionStyle(ctx) == PageTransitionStyle.zoom;
+        ctx != null && pageTransitionStyle(ctx) == PageTransitionStyle.zoom;
     // 缩放样式入场即非 opaque（下层可见）；其余样式维持原全 opaque。
     // 落定/退出后由 _onZoomTick 按动画值同步，保证静止态下层零绘制开销
     overlayEntries.first.opaque = !_zoomStyle;
@@ -224,8 +234,8 @@ class _CoverRoute<T> extends PageRoute<T> with _CoverGestureCommit<T> {
           // 缩放展开样式：新页从最近一次点击处放大铺满，pop 反向收回。
           // 纯值驱动（AnimatedBuilder 直读 animation），预测返回手势期
           // 控制器直接改 value 同样跟手，无需 DualTransitionBuilder。
-          if (_isZoom(context)) {
-            return _ZoomExpandForwards(
+          if (isZoom(context)) {
+            return ZoomExpandForwards(
               animation: animation,
               secondaryAnimation: secondaryAnimation,
               bounds: zoomBounds,
@@ -236,8 +246,8 @@ class _CoverRoute<T> extends PageRoute<T> with _CoverGestureCommit<T> {
               ),
             );
           }
-          if (_isSmooth(context)) {
-            final smooth = _SmoothFadeForwards(
+          if (isSmooth(context)) {
+            final smooth = SmoothFadeForwards(
               animation: animation,
               secondaryAnimation: secondaryAnimation,
               child: child,
@@ -255,9 +265,9 @@ class _CoverRoute<T> extends PageRoute<T> with _CoverGestureCommit<T> {
             // 样式下层页被转场隐藏需实底兜底，平移样式下层页真实渲染。
             final rev = ReverseAnimation(animation);
             return FadeTransition(
-              opacity: _SmoothFadeForwards._gestureFadeOut.animate(rev),
+              opacity: SmoothFadeForwards.gestureFadeOut.animate(rev),
               child: SlideTransition(
-                position: _SmoothFadeForwards._backwardTranslation.animate(rev),
+                position: SmoothFadeForwards.backwardTranslation.animate(rev),
                 // 页面底色/壁纸（RoutePageBackdrop）在统一包装段，提前
                 // return 会绕过它——手势期页面变透明直接透下层。包在
                 // 平移/淡出内侧，底色随页面一起位移淡出。
@@ -276,7 +286,7 @@ class _CoverRoute<T> extends PageRoute<T> with _CoverGestureCommit<T> {
               MediaQuery.orientationOf(context) == Orientation.portrait;
           final page = isPortrait
               ? RouteStaticSnapshot(animation: animation, child: child)
-              : _CurvedCache(
+              : CurvedCache(
                   parent: animation,
                   curve: const Interval(0, 0.45, curve: Curves.easeOutCubic),
                   reverseCurve: const Interval(
@@ -294,7 +304,7 @@ class _CoverRoute<T> extends PageRoute<T> with _CoverGestureCommit<T> {
           );
           if (isPortrait &&
               phase != PredictiveBackPhase.idle &&
-              !_edgeBackAlwaysOn) {
+              !edgeBackAlwaysOn) {
             // 预测返回手势期（含 commit/cancel 收尾）：Android 16 同款整页
             // 缩小卡片（缩放+贴边位移+圆角+纵向跟随），下层页面从缩小露出
             // 的区域透出。此前手势期沿用平移基线，观感是「整页盖走」而非
@@ -314,9 +324,9 @@ class _CoverRoute<T> extends PageRoute<T> with _CoverGestureCommit<T> {
           final begin = isPortrait ? const Offset(1, 0) : const Offset(0.25, 0);
           final iosGestureSlide =
               isPortrait &&
-              _edgeBackAlwaysOn &&
+              edgeBackAlwaysOn &&
               phase != PredictiveBackPhase.idle;
-          return _CurvedCache(
+          return CurvedCache(
             parent: animation,
             curve: isPortrait ? Curves.linear : Curves.easeOut,
             reverseCurve: isPortrait ? Curves.linear : Curves.easeOut.flipped,
@@ -374,7 +384,7 @@ class _CoverBackPage extends Page<void> {
   }
 }
 
-class _CoverBackRoute extends PageRoute<void> with _CoverGestureCommit<void> {
+class _CoverBackRoute extends PageRoute<void> with CoverGestureCommit<void> {
   _CoverBackRoute({
     required super.settings,
     required this.builder,
@@ -402,8 +412,8 @@ class _CoverBackRoute extends PageRoute<void> with _CoverGestureCommit<void> {
   @override
   bool get popGestureEnabled =>
       isCurrent &&
-      (_edgeBackAlwaysOn ||
-          _livePredictiveBack(navigator?.context, predictiveBack));
+      (edgeBackAlwaysOn ||
+          livePredictiveBack(navigator?.context, predictiveBack));
 
   // 时间戳打点（同 _CoverRoute）：实测确认 offstage 代理机制，非首帧阻塞
   @override
@@ -424,7 +434,7 @@ class _CoverBackRoute extends PageRoute<void> with _CoverGestureCommit<void> {
     super.install();
     final ctx = navigator?.context;
     _zoomStyle =
-        ctx != null && _pageTransitionStyle(ctx) == PageTransitionStyle.zoom;
+        ctx != null && pageTransitionStyle(ctx) == PageTransitionStyle.zoom;
     overlayEntries.first.opaque = !_zoomStyle;
     if (_zoomStyle) {
       controller?.addListener(_onZoomTick);
@@ -506,8 +516,8 @@ class _CoverBackRoute extends PageRoute<void> with _CoverGestureCommit<void> {
         builder: (context, phase, startBackEvent, currentBackEvent) {
           // 缩放展开样式：同 _CoverRoute（点击处展开/收回）；返回手势
           // 收尾仍叠 PredictiveCoverReturnView（飞回封面独立于样式）
-          if (_isZoom(context)) {
-            final zoom = _ZoomExpandForwards(
+          if (isZoom(context)) {
+            final zoom = ZoomExpandForwards(
               animation: animation,
               secondaryAnimation: secondaryAnimation,
               bounds: zoomBounds,
@@ -527,8 +537,8 @@ class _CoverBackRoute extends PageRoute<void> with _CoverGestureCommit<void> {
             }
             return zoom;
           }
-          if (_isSmooth(context)) {
-            final smooth = _SmoothFadeForwards(
+          if (isSmooth(context)) {
+            final smooth = SmoothFadeForwards(
               animation: animation,
               secondaryAnimation: secondaryAnimation,
               child: child,
@@ -541,9 +551,9 @@ class _CoverBackRoute extends PageRoute<void> with _CoverGestureCommit<void> {
             // 真实渲染的下层页）
             final rev = ReverseAnimation(animation);
             return FadeTransition(
-              opacity: _SmoothFadeForwards._gestureFadeOut.animate(rev),
+              opacity: SmoothFadeForwards.gestureFadeOut.animate(rev),
               child: SlideTransition(
-                position: _SmoothFadeForwards._backwardTranslation.animate(rev),
+                position: SmoothFadeForwards.backwardTranslation.animate(rev),
                 // 同 _CoverRoute：提前 return 绕过了统一包装段的底色
                 child: RoutePageBackdrop(
                   completion: animation,
@@ -560,7 +570,7 @@ class _CoverBackRoute extends PageRoute<void> with _CoverGestureCommit<void> {
               MediaQuery.orientationOf(context) == Orientation.portrait;
           final page = isPortrait
               ? RouteStaticSnapshot(animation: animation, child: child)
-              : _CurvedCache(
+              : CurvedCache(
                   parent: animation,
                   curve: const Interval(0, 0.45, curve: Curves.easeOutCubic),
                   reverseCurve: const Interval(
@@ -579,7 +589,7 @@ class _CoverBackRoute extends PageRoute<void> with _CoverGestureCommit<void> {
           final Widget transition;
           if (isPortrait &&
               phase != PredictiveBackPhase.idle &&
-              !_edgeBackAlwaysOn) {
+              !edgeBackAlwaysOn) {
             // 手势期（含 commit/cancel 收尾）：整页缩小卡片，同 _CoverRoute；
             // 飞回封面（PredictiveCoverReturnView）继续叠加在其上。
             // iOS 例外走基线滑动（缩卡是 Android 转场语言）
@@ -597,9 +607,9 @@ class _CoverBackRoute extends PageRoute<void> with _CoverGestureCommit<void> {
                 : const Offset(0.25, 0);
             final iosGestureSlide =
                 isPortrait &&
-                _edgeBackAlwaysOn &&
+                edgeBackAlwaysOn &&
                 phase != PredictiveBackPhase.idle;
-            transition = _CurvedCache(
+            transition = CurvedCache(
               parent: animation,
               curve: isPortrait ? Curves.linear : Curves.easeOut,
               reverseCurve: isPortrait ? Curves.linear : Curves.easeOut.flipped,

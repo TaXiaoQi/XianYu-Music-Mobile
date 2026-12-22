@@ -23,7 +23,6 @@ import '../../src/cloud/cloud_scoped_query.dart';
 import '../../src/library/library_provider.dart';
 import '../../src/library/ohos_folder_channel.dart';
 import '../../src/library/saf_channel.dart';
-import '../../src/player/player_provider.dart';
 import '../../src/plugin/plugin_backup_file.dart';
 import '../../src/plugin/plugin_backup_import.dart';
 import '../../src/plugin/plugin_catalog.dart';
@@ -38,6 +37,7 @@ import '../../src/widgets/online_cover.dart';
 import '../../src/widgets/press_scale.dart';
 import '../../src/widgets/glass_dialog_shell.dart';
 import '../../src/i18n/i18n.dart';
+import '../../src/player/player_provider.cloud.dart';
 
 part 'playlist_import_page.backup.dart';
 part 'playlist_import_page.local.dart';

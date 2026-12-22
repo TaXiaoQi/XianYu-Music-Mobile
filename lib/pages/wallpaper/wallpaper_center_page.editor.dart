@@ -1,4 +1,20 @@
-part of 'wallpaper_center_page.dart';
+import 'dart:async';
+import 'dart:io';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:path/path.dart' as p;
+import '../../src/core/application_logger.dart';
+import '../../src/core/media_assets.dart';
+import '../../src/core/motion_photo.dart';
+import '../../src/core/settings.dart';
+import '../../src/widgets/custom_background.dart';
+import '../../src/widgets/app_toast.dart';
+import '../../src/i18n/i18n.dart';
+import '../../src/widgets/press_scale.dart';
+
+part 'wallpaper_center_page.editor.ext1.dart';
+part 'wallpaper_center_page.editor.ext2.dart';
 
 class CustomWallpaperEditor extends ConsumerStatefulWidget {
   const CustomWallpaperEditor({
@@ -47,7 +63,7 @@ class WallpaperCustomApplyPage extends StatelessWidget {
 }
 
 class _CustomWallpaperEditorState extends ConsumerState<CustomWallpaperEditor> {
-  void _setState(VoidCallback fn) => setState(fn);
+  void setPageState(VoidCallback fn) => setState(fn);
 
   late CustomBackground _draft;
 
@@ -72,14 +88,14 @@ class _CustomWallpaperEditorState extends ConsumerState<CustomWallpaperEditor> {
       unawaited(
         guardFuture(
           _initInitialDraft(ip),
-          tag: 'lib/pages/wallpaper/wallpaper_center_page.editor.dart:72',
+          tag: 'lib/pages/wallpaper/wallpaper_center_page.editor.dart:89',
         ),
       );
     } else {
       unawaited(
         guardFuture(
           _checkDraftImageExists(),
-          tag: 'lib/pages/wallpaper/wallpaper_center_page.editor.dart:74',
+          tag: 'lib/pages/wallpaper/wallpaper_center_page.editor.dart:96',
         ),
       );
     }
@@ -94,7 +110,7 @@ class _CustomWallpaperEditorState extends ConsumerState<CustomWallpaperEditor> {
       unawaited(
         guardFuture(
           _checkDraftImageExists(),
-          tag: 'lib/pages/wallpaper/wallpaper_center_page.editor.dart:84',
+          tag: 'lib/pages/wallpaper/wallpaper_center_page.editor.dart:111',
         ),
       );
       return;
@@ -115,7 +131,7 @@ class _CustomWallpaperEditorState extends ConsumerState<CustomWallpaperEditor> {
     unawaited(
       guardFuture(
         _adoptInitialAssets(),
-        tag: 'lib/pages/wallpaper/wallpaper_center_page.editor.dart:100',
+        tag: 'lib/pages/wallpaper/wallpaper_center_page.editor.dart:132',
       ),
     );
   }
@@ -141,7 +157,7 @@ class _CustomWallpaperEditorState extends ConsumerState<CustomWallpaperEditor> {
                   child: PressableScale(
                     pressScale: 0.92,
                     child: OutlinedButton.icon(
-                      onPressed: _pickImage,
+                      onPressed: pickImage,
                       icon: const Icon(Icons.photo_library_outlined, size: 18),
                       label: Text(
                         hasImage && _draft.mediaType == WallpaperMediaType.image
@@ -156,7 +172,7 @@ class _CustomWallpaperEditorState extends ConsumerState<CustomWallpaperEditor> {
                   child: PressableScale(
                     pressScale: 0.92,
                     child: OutlinedButton.icon(
-                      onPressed: _pickVideo,
+                      onPressed: pickVideo,
                       icon: const Icon(Icons.video_library_outlined, size: 18),
                       label: Text(
                         hasImage && _draft.mediaType == WallpaperMediaType.video
@@ -312,7 +328,7 @@ class _CustomWallpaperEditorState extends ConsumerState<CustomWallpaperEditor> {
               PressableScale(
                 pressScale: 0.92,
                 child: FilledButton.icon(
-                  onPressed: _apply,
+                  onPressed: apply,
                   icon: const Icon(Icons.check, size: 18),
                   label: Text(tr('保存并使用')),
                   style: FilledButton.styleFrom(
@@ -355,7 +371,7 @@ class _DashedRectPainter extends CustomPainter {
     final rect = Offset.zero & size;
     final rrect = RRect.fromRectAndRadius(
       rect.deflate(0.75),
-      Radius.circular(radius),
+      const Radius.circular(radius),
     );
     final path = Path()..addRRect(rrect);
     final paint = Paint()

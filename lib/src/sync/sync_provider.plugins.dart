@@ -1,4 +1,20 @@
-part of 'sync_provider.dart';
+import 'dart:async';
+import 'dart:convert';
+import 'package:crypto/crypto.dart' show sha256;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../auth/account_api.dart';
+import '../auth/auth_provider.dart';
+import '../core/application_logger.dart';
+import '../core/db_path.dart';
+import '../core/json_safe.dart';
+import '../plugin/plugin_provider.dart';
+import '../plugin/plugin_subscriptions.dart';
+import '../plugin/plugin_sync_crypto.dart';
+import '../plugin/plugin_user_vars.dart';
+import 'plugin_sync_state.dart';
+import '../rust/api.dart' as rust;
+import '../i18n/i18n.dart';
+import 'sync_provider.dart';
 
 /// http(s) URL 前缀判定（大小写不敏感，对齐桌面端正则）
 final RegExp _httpPrefixRe = RegExp(r'^https?://', caseSensitive: false);
@@ -27,29 +43,29 @@ bool pluginHasHttpSourceForTest(String sourceUrl, String filePath) =>
 
 /// 插件同步服务：由 [SyncNotifier] 装配，状态经 [SyncDomainLens] 读写。
 class PluginsSyncService {
-  PluginsSyncService(this._ref, this._lens);
+  PluginsSyncService(this.stateRef, this.lens);
 
-  final Ref _ref;
-  final SyncDomainLens _lens;
+  final Ref stateRef;
+  final SyncDomainLens lens;
 
-  AccountApi get _api => _ref.read(accountApiProvider);
+  AccountApi get api => stateRef.read(accountApiProvider);
 
-  Future<String> _dataDir() => _ref.read(appDataDirProvider.future);
+  Future<String> _dataDir() => stateRef.read(appDataDirProvider.future);
 
   Future<void> upload({bool overwrite = false, SyncManualCtx? manual}) async {
-    _lens.item = _lens.item.copyWith(syncing: true, errors: []);
+    lens.item = lens.item.copyWith(syncing: true, errors: []);
     try {
-      var sources = _ref.read(pluginManagerProvider).sources;
+      var sources = stateRef.read(pluginManagerProvider).sources;
       if (sources.isEmpty) {
-        await _ref.read(pluginManagerProvider.notifier).refresh();
-        sources = _ref.read(pluginManagerProvider).sources;
+        await stateRef.read(pluginManagerProvider.notifier).refresh();
+        sources = stateRef.read(pluginManagerProvider).sources;
       }
       // 覆盖上传：忽略「仅保留本地」墓碑，全部用户插件参与上传
       final uploadSkip = await PluginSyncState.uploadSkipIds();
       final targets = overwrite
           ? sources.where((p) => !p.isBuiltin).toList()
           : sources.where((p) => !uploadSkip.contains(p.id)).toList();
-      final subs = _ref
+      final subs = stateRef
           .read(pluginSubscriptionsProvider)
           .map((s) => s.toJson())
           .toList();
@@ -58,7 +74,7 @@ class PluginsSyncService {
         // plugin_sync_upload_batch 把云端替换为本地全集（多余项删除广播
         // 由服务端处理）；任一脚本读不出来或批量请求失败 → 回退旧两步流程
         final dir = await _dataDir();
-        final ciyuanxiId = _api.ciyuanxiId;
+        final ciyuanxiId = api.ciyuanxiId;
         final items = <Map<String, dynamic>>[];
         final batchHashes = <String, String>{};
         var readFailed = false;
@@ -78,7 +94,7 @@ class PluginsSyncService {
                 continue;
               }
             }
-            final userVars = await _ref
+            final userVars = await stateRef
                 .read(pluginUserVarValuesProvider.notifier)
                 .valuesOf(p.id);
             if (!isLinkOnly) {
@@ -95,7 +111,7 @@ class PluginsSyncService {
               'sources': p.sources,
               'filePath': '$dir/plugins/${p.id}.js',
               'sourceUrl': p.sourceUrl,
-              'script': isLinkOnly ? '' : SyncNotifier._encodeRevBase64(script),
+              'script': isLinkOnly ? '' : SyncNotifier.encodeRevBase64(script),
               'scriptEncoded': !isLinkOnly,
             };
             if (ciyuanxiId != null && ciyuanxiId.isNotEmpty) {
@@ -113,7 +129,7 @@ class PluginsSyncService {
         }
         if (targets.isNotEmpty && items.isEmpty) {
           // 全部脚本读不出来：中止覆盖（避免把云端清成空集）
-          _lens.item = _lens.item.copyWith(
+          lens.item = lens.item.copyWith(
             syncing: false,
             lastSummary: tr('覆盖上传已中止'),
             lastTime: DateTime.now(),
@@ -123,12 +139,12 @@ class PluginsSyncService {
         }
         if (!readFailed && manual?.cancelled != true) {
           try {
-            await _api.uploadPluginsBatch(items, subscriptions: subs);
+            await api.uploadPluginsBatch(items, subscriptions: subs);
             await PluginSyncState.setSyncedIds(
               items.map((p) => jsonString(p['id'])).toList(),
             );
             await PluginSyncState.recordUploadedScriptHashes(batchHashes);
-            _lens.item = _lens.item.copyWith(
+            lens.item = lens.item.copyWith(
               syncing: false,
               lastSummary: items.isNotEmpty
                   ? tr('已上传 {n} 个插件{subs}', {
@@ -155,7 +171,7 @@ class PluginsSyncService {
           subs,
           batchErrors,
         )) {
-          _lens.item = _lens.item.copyWith(
+          lens.item = lens.item.copyWith(
             syncing: false,
             lastSummary: tr('覆盖上传已中止'),
             lastTime: DateTime.now(),
@@ -167,17 +183,17 @@ class PluginsSyncService {
       if (targets.isEmpty) {
         if (subs.isNotEmpty) {
           try {
-            await _api.uploadPlugin({}, isFirst: true, subscriptions: subs);
-            _lens.item = _lens.item.copyWith(
+            await api.uploadPlugin({}, isFirst: true, subscriptions: subs);
+            lens.item = lens.item.copyWith(
               syncing: false,
               lastSummary: tr('已上传 {n} 个订阅链接', {'n': subs.length}),
               lastTime: DateTime.now(),
             );
           } catch (e) {
-            _fail(e is AuthException ? e.message : tr('订阅上传失败: {e}', {'e': e}));
+            fail(e is AuthException ? e.message : tr('订阅上传失败: {e}', {'e': e}));
           }
         } else {
-          _lens.item = _lens.item.copyWith(
+          lens.item = lens.item.copyWith(
             syncing: false,
             lastSummary: tr('本地暂无可上传的插件'),
             lastTime: DateTime.now(),
@@ -190,7 +206,7 @@ class PluginsSyncService {
       final errors = <String>[];
       var uploaded = 0;
       final uploadedIds = <String>[];
-      final ciyuanxiId = _api.ciyuanxiId;
+      final ciyuanxiId = api.ciyuanxiId;
       final uploadedHashes = await PluginSyncState.uploadedScriptHashes();
       final newHashes = <String, String>{};
       for (var i = 0; i < targets.length; i++) {
@@ -210,7 +226,7 @@ class PluginsSyncService {
               continue;
             }
           }
-          final userVars = await _ref
+          final userVars = await stateRef
               .read(pluginUserVarValuesProvider.notifier)
               .valuesOf(p.id);
           String? hash;
@@ -233,7 +249,7 @@ class PluginsSyncService {
             'sources': p.sources,
             'filePath': scriptPath,
             'sourceUrl': p.sourceUrl,
-            'script': isLinkOnly ? '' : SyncNotifier._encodeRevBase64(script),
+            'script': isLinkOnly ? '' : SyncNotifier.encodeRevBase64(script),
             'scriptEncoded': !isLinkOnly,
           };
           if (ciyuanxiId != null && ciyuanxiId.isNotEmpty) {
@@ -242,7 +258,7 @@ class PluginsSyncService {
               if (block != null) plugin['userVariablesEncrypted'] = block;
             }
           }
-          await _api.uploadPlugin(plugin, isFirst: i == 0, subscriptions: subs);
+          await api.uploadPlugin(plugin, isFirst: i == 0, subscriptions: subs);
           uploaded++;
           uploadedIds.add(p.id);
           if (hash != null) newHashes[p.id] = hash;
@@ -253,7 +269,7 @@ class PluginsSyncService {
       }
       await PluginSyncState.setSyncedIds(uploadedIds);
       await PluginSyncState.recordUploadedScriptHashes(newHashes);
-      _lens.item = _lens.item.copyWith(
+      lens.item = lens.item.copyWith(
         syncing: false,
         lastSummary: uploaded > 0
             ? tr('已上传 {n} 个插件{subs}', {
@@ -268,21 +284,21 @@ class PluginsSyncService {
       );
     } catch (e) {
       AppLog.warn('sync', '插件上传失败: $e');
-      _fail(e is AuthException ? e.message : tr('上传失败: {e}', {'e': e}));
+      fail(e is AuthException ? e.message : tr('上传失败: {e}', {'e': e}));
     }
   }
 
   Future<void> download({bool overwrite = false, SyncManualCtx? manual}) async {
-    _lens.item = _lens.item.copyWith(syncing: true, errors: []);
+    lens.item = lens.item.copyWith(syncing: true, errors: []);
     // 覆盖下载的事务回滚：清空本地后任何异常整体写回覆盖前状态
     Future<void> Function()? overwriteRollback;
     try {
-      final snapshot = await _api.downloadPluginSnapshot();
+      final snapshot = await api.downloadPluginSnapshot();
 
       // 云端删除广播裁剪：其他端「删除全部/删除云端」的插件与订阅真删本地
       // （覆盖下载不裁剪：云端快照即本地目标状态，账本无意义）
       if (!overwrite) {
-        await _trimCloudDeleted(
+        await trimCloudDeleted(
           ((jsonList(
             snapshot['deleted_plugin_ids'],
           ))).whereType<String>().toSet(),
@@ -298,7 +314,7 @@ class PluginsSyncService {
       if (overwrite) {
         final rollback = await _snapshotForOverwrite();
         if (rollback == null) {
-          _lens.item = _lens.item.copyWith(
+          lens.item = lens.item.copyWith(
             syncing: false,
             lastSummary: tr('覆盖下载已中止：本地插件脚本读取失败'),
             lastTime: DateTime.now(),
@@ -307,8 +323,8 @@ class PluginsSyncService {
           return;
         }
         overwriteRollback = rollback;
-        final pluginManager = _ref.read(pluginManagerProvider.notifier);
-        for (final p in _ref.read(pluginManagerProvider).sources) {
+        final pluginManager = stateRef.read(pluginManagerProvider.notifier);
+        for (final p in stateRef.read(pluginManagerProvider).sources) {
           if (p.isBuiltin) continue;
           try {
             await pluginManager.remove(p.id);
@@ -316,12 +332,12 @@ class PluginsSyncService {
             AppLog.warn('sync', '覆盖下载移除本地插件 ${p.name} 失败: $e');
           }
         }
-        final localSubUrls = _ref
+        final localSubUrls = stateRef
             .read(pluginSubscriptionsProvider)
             .map((s) => s.url)
             .toList();
         if (localSubUrls.isNotEmpty) {
-          await _ref
+          await stateRef
               .read(pluginSubscriptionsProvider.notifier)
               .removeByUrls(localSubUrls);
         }
@@ -331,7 +347,7 @@ class PluginsSyncService {
       final cloudSubs = jsonMapList(snapshot['subscriptions']);
       var mergedSubs = 0;
       if (cloudSubs.isNotEmpty) {
-        mergedSubs = await _ref
+        mergedSubs = await stateRef
             .read(pluginSubscriptionsProvider.notifier)
             .mergeFromCloud(cloudSubs);
       }
@@ -344,7 +360,7 @@ class PluginsSyncService {
           // 云端无插件：本地已清空，同步账本随之重置为空
           await PluginSyncState.setSyncedIds(const <String>[]);
         }
-        _lens.item = _lens.item.copyWith(
+        lens.item = lens.item.copyWith(
           syncing: false,
           lastSummary: mergedSubs > 0
               ? tr('已同步 {n} 个订阅链接', {'n': mergedSubs})
@@ -361,7 +377,7 @@ class PluginsSyncService {
       final downloadSkip = overwrite
           ? const <String>{}
           : await PluginSyncState.downloadSkipIds();
-      final pluginManager = _ref.read(pluginManagerProvider.notifier);
+      final pluginManager = stateRef.read(pluginManagerProvider.notifier);
       for (var idx = 0; idx < items.length; idx++) {
         final item = items[idx];
         // 软取消：下一项边界停止（清空本地后的覆盖下载同样适用——
@@ -377,7 +393,7 @@ class PluginsSyncService {
         var script = (jsonString(item['script']));
         if (item['scriptEncoded'] == true && script.isNotEmpty) {
           try {
-            script = SyncNotifier._decodeRevBase64(script);
+            script = SyncNotifier.decodeRevBase64(script);
           } catch (_) {
             errors.add(tr('插件 "{name}" 脚本解码失败', {'name': name}));
             continue;
@@ -418,14 +434,14 @@ class PluginsSyncService {
           }
           final encBlock = item['userVariablesEncrypted'];
           if (encBlock is Map) {
-            final ciyuanxiId = _api.ciyuanxiId;
+            final ciyuanxiId = api.ciyuanxiId;
             if (ciyuanxiId != null && ciyuanxiId.isNotEmpty) {
               final values = PluginUserVarCrypto.decrypt(
                 ciyuanxiId,
                 (jsonMap(encBlock) ?? const <String, dynamic>{}),
               );
               if (values != null && values.isNotEmpty) {
-                await _ref
+                await stateRef
                     .read(pluginUserVarValuesProvider.notifier)
                     .save(source.id, values);
                 await pluginManager.syncBilibiliCookiesFromVars(
@@ -444,7 +460,7 @@ class PluginsSyncService {
           try {
             restoredHashes[source.id] = _pluginContentHash(
               script,
-              await _ref
+              await stateRef
                   .read(pluginUserVarValuesProvider.notifier)
                   .valuesOf(source.id),
             );
@@ -466,7 +482,7 @@ class PluginsSyncService {
       } else {
         await PluginSyncState.addSyncedIds(restoredIds);
       }
-      _lens.item = _lens.item.copyWith(
+      lens.item = lens.item.copyWith(
         syncing: false,
         lastSummary: installed > 0
             ? tr('已恢复 {n} 个插件{subs}', {
@@ -489,7 +505,7 @@ class PluginsSyncService {
           AppLog.warn('sync', '覆盖下载回滚失败: $re');
         }
       }
-      _fail(e is AuthException ? e.message : tr('下载失败: {e}', {'e': e}));
+      fail(e is AuthException ? e.message : tr('下载失败: {e}', {'e': e}));
     }
   }
 
@@ -499,7 +515,7 @@ class PluginsSyncService {
   Future<Future<void> Function()?> _snapshotForOverwrite() async {
     try {
       final dir = await _dataDir();
-      final sources = _ref
+      final sources = stateRef
           .read(pluginManagerProvider)
           .sources
           .where((p) => !p.isBuiltin)
@@ -511,7 +527,7 @@ class PluginsSyncService {
           path: '$dir/plugins/${p.id}.js',
         );
         try {
-          final values = await _ref
+          final values = await stateRef
               .read(pluginUserVarValuesProvider.notifier)
               .valuesOf(p.id);
           if (values.isNotEmpty) userVars[p.id] = values;
@@ -519,15 +535,15 @@ class PluginsSyncService {
           // 用户变量快照失败不阻断：回滚时插件本体与订阅仍完整
         }
       }
-      final subs = _ref
+      final subs = stateRef
           .read(pluginSubscriptionsProvider)
           .map((s) => s.toJson())
           .toList();
       final synced = await PluginSyncState.syncedIds();
       return () async {
         AppLog.warn('sync', '覆盖下载中断，开始回滚到覆盖前状态');
-        final manager = _ref.read(pluginManagerProvider.notifier);
-        for (final p in _ref.read(pluginManagerProvider).sources) {
+        final manager = stateRef.read(pluginManagerProvider.notifier);
+        for (final p in stateRef.read(pluginManagerProvider).sources) {
           if (p.isBuiltin) continue;
           try {
             await manager.remove(p.id);
@@ -535,12 +551,12 @@ class PluginsSyncService {
             // 已不存在则忽略
           }
         }
-        final curUrls = _ref
+        final curUrls = stateRef
             .read(pluginSubscriptionsProvider)
             .map((s) => s.url)
             .toList();
         if (curUrls.isNotEmpty) {
-          await _ref
+          await stateRef
               .read(pluginSubscriptionsProvider.notifier)
               .removeByUrls(curUrls);
         }
@@ -557,7 +573,7 @@ class PluginsSyncService {
             }
             final values = userVars[p.id];
             if (values != null && values.isNotEmpty) {
-              await _ref
+              await stateRef
                   .read(pluginUserVarValuesProvider.notifier)
                   .save(source.id, values);
             }
@@ -566,7 +582,7 @@ class PluginsSyncService {
           }
         }
         if (subs.isNotEmpty) {
-          await _ref
+          await stateRef
               .read(pluginSubscriptionsProvider.notifier)
               .mergeFromCloud(subs);
         }
@@ -590,7 +606,7 @@ class PluginsSyncService {
     List<String> errors,
   ) async {
     try {
-      final cloud = await _api.downloadPluginSnapshot();
+      final cloud = await api.downloadPluginSnapshot();
       final cloudIds = jsonMapList(cloud['plugins'])
           .map((e) => (jsonString(e['id'])))
           .where((id) => id.isNotEmpty && !localIds.contains(id))
@@ -606,7 +622,7 @@ class PluginsSyncService {
       var ok = true;
       if (cloudIds.isNotEmpty) {
         try {
-          await _api.deleteCloudPlugins(cloudIds);
+          await api.deleteCloudPlugins(cloudIds);
           AppLog.info('sync', '覆盖上传清理云端多余插件 ${cloudIds.length} 个');
         } catch (e) {
           AppLog.warn('sync', '覆盖上传清理云端多余插件失败: $e');
@@ -616,7 +632,7 @@ class PluginsSyncService {
       }
       if (cloudSubUrls.isNotEmpty) {
         try {
-          await _api.deleteCloudSubscriptions(cloudSubUrls);
+          await api.deleteCloudSubscriptions(cloudSubUrls);
           AppLog.info('sync', '覆盖上传清理云端多余订阅 ${cloudSubUrls.length} 个');
         } catch (e) {
           AppLog.warn('sync', '覆盖上传清理云端多余订阅失败: $e');
@@ -635,7 +651,7 @@ class PluginsSyncService {
   /// 云端删除广播裁剪：按 id 卸载插件、按 url 移除订阅。
   /// 本机「仅保留本地」(uploadSkip) 或已删 (downloadSkip) 墓碑中的插件跳过；
   /// 裁剪后从 syncedIds 清除，避免下次删除弹窗误判「已同步到云端」。
-  Future<void> _trimCloudDeleted(
+  Future<void> trimCloudDeleted(
     Set<String> pluginIds,
     Set<String> subUrls,
   ) async {
@@ -647,7 +663,7 @@ class PluginsSyncService {
           .where((id) => !downloadSkip.contains(id))
           .toList();
       if (victims.isNotEmpty) {
-        final manager = _ref.read(pluginManagerProvider.notifier);
+        final manager = stateRef.read(pluginManagerProvider.notifier);
         for (final id in victims) {
           try {
             await manager.remove(id);
@@ -659,13 +675,13 @@ class PluginsSyncService {
       }
     }
     if (subUrls.isNotEmpty) {
-      await _ref
+      await stateRef
           .read(pluginSubscriptionsProvider.notifier)
           .removeByUrls(subUrls);
     }
   }
 
-  void _fail(String err) {
-    _lens.item = _lens.item.copyWith(syncing: false, errors: [err]);
+  void fail(String err) {
+    lens.item = lens.item.copyWith(syncing: false, errors: [err]);
   }
 }

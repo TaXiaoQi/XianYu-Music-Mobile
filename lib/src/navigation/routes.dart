@@ -1,27 +1,12 @@
-import 'dart:async';
-
 import '../core/json_safe.dart';
-import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart' show BoxHitTestResult;
-import 'package:flutter/scheduler.dart';
-import 'package:flutter/services.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../core/settings.dart';
 import '../core/application_logger.dart';
 import '../auth/auth_provider.dart';
-import '../widgets/predictive_back_transitions.dart';
-import '../widgets/ios_edge_back_driver.dart';
-import '../widgets/flying_cover.dart';
-import '../widgets/predictive_cover_return.dart';
 import '../widgets/predictive_back_tab_switch.dart';
 import '../widgets/blur_budget.dart';
-import '../widgets/custom_background.dart';
-import '../widgets/route_static_snapshot.dart';
 
 import '../../pages/home/home_page.dart';
 import '../../pages/home/daily_recommend_page.dart';
@@ -49,7 +34,6 @@ import '../../pages/cloud/cloud_password_login_page.dart';
 import '../../pages/cloud/cloud_qrcode_login_page.dart';
 import '../../pages/cloud/cloud_webview_fields_login_page.dart';
 import '../../pages/cloud/cloud_webview_login_page.dart';
-import '../../pages/player/player_page.dart';
 import '../../pages/account/account_page.dart';
 import '../../pages/feedback/feedback_page.dart';
 import '../../pages/about/about_page.dart';
@@ -72,12 +56,14 @@ import '../../pages/deeplink/song_share_bridge.dart';
 import '../../pages/debug/debug_page.dart';
 import 'shell.dart';
 import '../i18n/i18n.dart';
-
-part 'routes_player_host.dart';
-part 'routes_shell.dart';
-part 'routes_player_cover.dart';
-part 'routes_cover.zoom.dart';
-part 'routes_cover.cover.dart';
+import 'routes_cover.zoom.dart';
+import 'routes_shell.dart';
+import 'routes_cover.cover.dart';
+export 'routes_cover.cover.dart';
+export 'routes_cover.zoom.dart';
+export 'routes_player_cover.dart';
+export 'routes_player_host.dart';
+export 'routes_shell.dart';
 
 final appNavigatorKey = GlobalKey<NavigatorState>();
 
@@ -89,7 +75,7 @@ final appRouter = GoRouter(
   routes: [
     StatefulShellRoute(
       pageBuilder: (context, state, navigationShell) =>
-          _ShellPage(key: state.pageKey, navigationShell: navigationShell),
+          ShellPage(key: state.pageKey, navigationShell: navigationShell),
       navigatorContainerBuilder: (context, navigationShell, children) {
         return PredictiveBackTabContainer(
           navigationShell: navigationShell,
@@ -106,7 +92,7 @@ final appRouter = GoRouter(
           routes: [
             GoRoute(
               path: '/home',
-              builder: (context, state) => const _ShellTabEntry(
+              builder: (context, state) => const ShellTabEntry(
                 portraitPageId: 'home',
                 landscapePageId: 'ls-home',
                 child: HomePage(),
@@ -118,7 +104,7 @@ final appRouter = GoRouter(
           routes: [
             GoRoute(
               path: '/mine',
-              builder: (context, state) => const _ShellTabEntry(
+              builder: (context, state) => const ShellTabEntry(
                 portraitPageId: 'mine',
                 landscapePageId: 'ls-mine',
                 child: MinePage(),
@@ -132,7 +118,7 @@ final appRouter = GoRouter(
           routes: [
             GoRoute(
               path: '/plugin',
-              builder: (context, state) => const _ShellTabEntry(
+              builder: (context, state) => const ShellTabEntry(
                 portraitPageId: 'plugin',
                 landscapePageId: 'ls-plugin',
                 child: PluginPage(embedded: true, asShellBranch: true),
@@ -144,7 +130,7 @@ final appRouter = GoRouter(
     ),
     GoRoute(
       path: '/settings',
-      pageBuilder: (context, state) => _coverPage(
+      pageBuilder: (context, state) => coverPage(
         context,
         (_) => const SettingsPage(),
         key: state.pageKey,
@@ -153,7 +139,7 @@ final appRouter = GoRouter(
     ),
     GoRoute(
       path: '/effects',
-      pageBuilder: (context, state) => _coverPage(
+      pageBuilder: (context, state) => coverPage(
         context,
         (_) => const EffectsPage(),
         key: state.pageKey,
@@ -162,7 +148,7 @@ final appRouter = GoRouter(
     ),
     GoRoute(
       path: '/search',
-      pageBuilder: (context, state) => _coverPage(
+      pageBuilder: (context, state) => coverPage(
         context,
         (_) => SearchPage(initialQuery: state.uri.queryParameters['q']),
         key: state.pageKey,
@@ -171,7 +157,7 @@ final appRouter = GoRouter(
     ),
     GoRoute(
       path: '/search/result',
-      pageBuilder: (context, state) => _coverBackPage(
+      pageBuilder: (context, state) => coverBackPage(
         context,
         (_) => const SearchResultPage(),
         key: state.pageKey,
@@ -180,7 +166,7 @@ final appRouter = GoRouter(
     ),
     GoRoute(
       path: '/library',
-      pageBuilder: (context, state) => _coverBackPage(
+      pageBuilder: (context, state) => coverBackPage(
         context,
         (_) => KeyedSubtree(
           key: musicLibraryPageKeys[0],
@@ -194,7 +180,7 @@ final appRouter = GoRouter(
     ),
     GoRoute(
       path: '/library/folders',
-      pageBuilder: (context, state) => _coverBackPage(
+      pageBuilder: (context, state) => coverBackPage(
         context,
         (_) => const LibraryFolderPage(),
         key: state.pageKey,
@@ -207,13 +193,13 @@ final appRouter = GoRouter(
         // extra 缺失/类型不匹配时不要抛 TypeError，直接回退空页，
         // 避免路由构建期崩溃
         if (args is! SongListArgs) {
-          return _coverBackPage(
+          return coverBackPage(
             context,
             (_) => const SizedBox.shrink(),
             key: state.pageKey,
           );
         }
-        return _coverBackPage(
+        return coverBackPage(
           context,
           (_) => HideShellChrome(
             child: SongListPage(title: args.title, loader: args.loader),
@@ -224,7 +210,7 @@ final appRouter = GoRouter(
     ),
     GoRoute(
       path: '/recognize',
-      pageBuilder: (context, state) => _coverBackPage(
+      pageBuilder: (context, state) => coverBackPage(
         context,
         (_) => const RecognizePage(),
         key: state.pageKey,
@@ -234,11 +220,11 @@ final appRouter = GoRouter(
     GoRoute(
       path: '/scan',
       pageBuilder: (context, state) =>
-          _coverBackPage(context, (_) => const ScanPage(), key: state.pageKey),
+          coverBackPage(context, (_) => const ScanPage(), key: state.pageKey),
     ),
     GoRoute(
       path: '/tv-login-confirm',
-      pageBuilder: (context, state) => _coverBackPage(context, (_) {
+      pageBuilder: (context, state) => coverBackPage(context, (_) {
         final extra = state.extra;
         final extraMap = extra is Map ? jsonMap(extra) : null;
         final rawCode = extraMap?['code'];
@@ -252,7 +238,7 @@ final appRouter = GoRouter(
     ),
     GoRoute(
       path: '/shareBridge',
-      pageBuilder: (context, state) => _coverBackPage(
+      pageBuilder: (context, state) => coverBackPage(
         context,
         (_) => const SongShareBridgePage(),
         key: state.pageKey,
@@ -261,11 +247,11 @@ final appRouter = GoRouter(
     GoRoute(
       path: '/account',
       pageBuilder: (context, state) =>
-          _coverPage(context, (_) => const AccountPage(), key: state.pageKey),
+          coverPage(context, (_) => const AccountPage(), key: state.pageKey),
     ),
     GoRoute(
       path: '/settings/account',
-      pageBuilder: (context, state) => _coverPage(
+      pageBuilder: (context, state) => coverPage(
         context,
         (_) => const AccountSettingsPage(),
         key: state.pageKey,
@@ -274,7 +260,7 @@ final appRouter = GoRouter(
     ),
     GoRoute(
       path: '/cloud',
-      pageBuilder: (context, state) => _coverPage(
+      pageBuilder: (context, state) => coverPage(
         context,
         (_) => const CloudBindPage(),
         key: state.pageKey,
@@ -283,7 +269,7 @@ final appRouter = GoRouter(
     ),
     GoRoute(
       path: '/cloud/webview-login/:id',
-      pageBuilder: (context, state) => _coverBackPage(
+      pageBuilder: (context, state) => coverBackPage(
         context,
         (_) =>
             CloudWebviewLoginPage(providerId: state.pathParameters['id'] ?? ''),
@@ -292,7 +278,7 @@ final appRouter = GoRouter(
     ),
     GoRoute(
       path: '/cloud/fields-webview-login/:id',
-      pageBuilder: (context, state) => _coverBackPage(
+      pageBuilder: (context, state) => coverBackPage(
         context,
         (_) => CloudWebviewFieldsLoginPage(
           providerId: state.pathParameters['id'] ?? '',
@@ -302,7 +288,7 @@ final appRouter = GoRouter(
     ),
     GoRoute(
       path: '/cloud/password-login/:id',
-      pageBuilder: (context, state) => _coverBackPage(
+      pageBuilder: (context, state) => coverBackPage(
         context,
         (_) => CloudPasswordLoginPage(
           providerId: state.pathParameters['id'] ?? '',
@@ -312,7 +298,7 @@ final appRouter = GoRouter(
     ),
     GoRoute(
       path: '/cloud/qrcode-login/:id',
-      pageBuilder: (context, state) => _coverBackPage(
+      pageBuilder: (context, state) => coverBackPage(
         context,
         (_) =>
             CloudQrcodeLoginPage(providerId: state.pathParameters['id'] ?? ''),
@@ -321,7 +307,7 @@ final appRouter = GoRouter(
     ),
     GoRoute(
       path: '/cloud/browser/:id',
-      pageBuilder: (context, state) => _coverBackPage(
+      pageBuilder: (context, state) => coverBackPage(
         context,
         (_) => CloudBrowserPage(
           providerId: state.pathParameters['id'] ?? '',
@@ -332,7 +318,7 @@ final appRouter = GoRouter(
     ),
     GoRoute(
       path: '/cloud/folder-picker/:id',
-      pageBuilder: (context, state) => _coverBackPage(
+      pageBuilder: (context, state) => coverBackPage(
         context,
         (_) => CloudFolderPickerPage(
           providerId: state.pathParameters['id'] ?? '',
@@ -345,7 +331,7 @@ final appRouter = GoRouter(
     ),
     GoRoute(
       path: '/cloud/link-import',
-      pageBuilder: (context, state) => _coverPage(
+      pageBuilder: (context, state) => coverPage(
         context,
         (_) => const CloudLinkImportPage(),
         key: state.pageKey,
@@ -354,7 +340,7 @@ final appRouter = GoRouter(
     ),
     GoRoute(
       path: '/settings/:category',
-      pageBuilder: (context, state) => _coverPage(
+      pageBuilder: (context, state) => coverPage(
         context,
         (_) => SettingsCategoryPage(
           category: SettingsCategory.fromPath(
@@ -369,7 +355,7 @@ final appRouter = GoRouter(
       path: '/feedback',
       pageBuilder: (context, state) {
         final tab = int.tryParse(state.uri.queryParameters['tab'] ?? '') ?? 0;
-        return _coverPage(
+        return coverPage(
           context,
           (_) => FeedbackPage(initialTab: tab),
           key: state.pageKey,
@@ -379,16 +365,16 @@ final appRouter = GoRouter(
     GoRoute(
       path: '/about',
       pageBuilder: (context, state) =>
-          _coverPage(context, (_) => const AboutPage(), key: state.pageKey),
+          coverPage(context, (_) => const AboutPage(), key: state.pageKey),
     ),
     GoRoute(
       path: '/debug',
       pageBuilder: (context, state) =>
-          _coverPage(context, (_) => const DebugPage(), key: state.pageKey),
+          coverPage(context, (_) => const DebugPage(), key: state.pageKey),
     ),
     GoRoute(
       path: '/leaderboard',
-      pageBuilder: (context, state) => _coverPage(
+      pageBuilder: (context, state) => coverPage(
         context,
         (_) => const LeaderboardPage(),
         key: state.pageKey,
@@ -399,16 +385,16 @@ final appRouter = GoRouter(
     GoRoute(
       path: '/plugin-manage',
       pageBuilder: (context, state) =>
-          _coverPage(context, (_) => const PluginPage(), key: state.pageKey),
+          coverPage(context, (_) => const PluginPage(), key: state.pageKey),
     ),
     GoRoute(
       path: '/nav-manage',
       pageBuilder: (context, state) =>
-          _coverPage(context, (_) => const NavManagePage(), key: state.pageKey),
+          coverPage(context, (_) => const NavManagePage(), key: state.pageKey),
     ),
     GoRoute(
       path: '/playlists',
-      pageBuilder: (context, state) => _coverBackPage(
+      pageBuilder: (context, state) => coverBackPage(
         context,
         (_) => HideShellChrome(
           child: KeyedSubtree(
@@ -421,7 +407,7 @@ final appRouter = GoRouter(
     ),
     GoRoute(
       path: '/playlist/:id',
-      pageBuilder: (context, state) => _coverBackPage(
+      pageBuilder: (context, state) => coverBackPage(
         context,
         (_) => PlaylistDetailPage(playlistId: state.pathParameters['id'] ?? ''),
         key: state.pageKey,
@@ -429,7 +415,7 @@ final appRouter = GoRouter(
     ),
     GoRoute(
       path: '/favorites',
-      pageBuilder: (context, state) => _coverBackPage(
+      pageBuilder: (context, state) => coverBackPage(
         context,
         (_) => KeyedSubtree(
           key: musicLibraryPageKeys[1],
@@ -443,7 +429,7 @@ final appRouter = GoRouter(
     ),
     GoRoute(
       path: '/recent',
-      pageBuilder: (context, state) => _coverBackPage(
+      pageBuilder: (context, state) => coverBackPage(
         context,
         (_) => KeyedSubtree(
           key: musicLibraryPageKeys[2],
@@ -454,7 +440,7 @@ final appRouter = GoRouter(
     ),
     GoRoute(
       path: '/download',
-      pageBuilder: (context, state) => _coverBackPage(
+      pageBuilder: (context, state) => coverBackPage(
         context,
         (_) => const HideShellChrome(child: DownloadPage()),
         key: state.pageKey,
@@ -462,7 +448,7 @@ final appRouter = GoRouter(
     ),
     GoRoute(
       path: '/cloud-disk',
-      pageBuilder: (context, state) => _coverBackPage(
+      pageBuilder: (context, state) => coverBackPage(
         context,
         (_) => const HideShellChrome(child: CloudDiskPage()),
         key: state.pageKey,
@@ -470,7 +456,7 @@ final appRouter = GoRouter(
     ),
     GoRoute(
       path: '/download-move',
-      pageBuilder: (context, state) => _coverBackPage(
+      pageBuilder: (context, state) => coverBackPage(
         context,
         (_) => const HideShellChrome(child: DownloadMovePage()),
         key: state.pageKey,
@@ -478,7 +464,7 @@ final appRouter = GoRouter(
     ),
     GoRoute(
       path: '/wallpaper',
-      pageBuilder: (context, state) => _coverPage(
+      pageBuilder: (context, state) => coverPage(
         context,
         (_) => const WallpaperCenterPage(),
         key: state.pageKey,
@@ -486,7 +472,7 @@ final appRouter = GoRouter(
     ),
     GoRoute(
       path: '/theme',
-      pageBuilder: (context, state) => _coverPage(
+      pageBuilder: (context, state) => coverPage(
         context,
         (_) => const ThemeCenterPage(),
         key: state.pageKey,
@@ -494,7 +480,7 @@ final appRouter = GoRouter(
     ),
     GoRoute(
       path: '/batch-rename',
-      pageBuilder: (context, state) => _coverPage(
+      pageBuilder: (context, state) => coverPage(
         context,
         (_) => const BatchRenamePage(),
         key: state.pageKey,
@@ -502,7 +488,7 @@ final appRouter = GoRouter(
     ),
     GoRoute(
       path: '/remote-library',
-      pageBuilder: (context, state) => _coverBackPage(
+      pageBuilder: (context, state) => coverBackPage(
         context,
         (_) => const RemoteLibraryPage(),
         key: state.pageKey,
@@ -510,15 +496,12 @@ final appRouter = GoRouter(
     ),
     GoRoute(
       path: '/qmc-decrypt',
-      pageBuilder: (context, state) => _coverPage(
-        context,
-        (_) => const QmcDecryptPage(),
-        key: state.pageKey,
-      ),
+      pageBuilder: (context, state) =>
+          coverPage(context, (_) => const QmcDecryptPage(), key: state.pageKey),
     ),
     GoRoute(
       path: '/audio-convert',
-      pageBuilder: (context, state) => _coverPage(
+      pageBuilder: (context, state) => coverPage(
         context,
         (_) => const AudioConvertPage(),
         key: state.pageKey,
@@ -527,11 +510,11 @@ final appRouter = GoRouter(
     GoRoute(
       path: '/audio-trim',
       pageBuilder: (context, state) =>
-          _coverPage(context, (_) => const AudioTrimPage(), key: state.pageKey),
+          coverPage(context, (_) => const AudioTrimPage(), key: state.pageKey),
     ),
     GoRoute(
       path: '/home/daily',
-      pageBuilder: (context, state) => _coverBackPage(
+      pageBuilder: (context, state) => coverBackPage(
         context,
         (_) => const DailyRecommendPage(),
         key: state.pageKey,
@@ -540,11 +523,11 @@ final appRouter = GoRouter(
     GoRoute(
       path: '/home/toplists',
       pageBuilder: (context, state) =>
-          _coverPage(context, (_) => const TopListsPage(), key: state.pageKey),
+          coverPage(context, (_) => const TopListsPage(), key: state.pageKey),
     ),
     GoRoute(
       path: '/home/recommend-sheets',
-      pageBuilder: (context, state) => _coverPage(
+      pageBuilder: (context, state) => coverPage(
         context,
         (_) => const RecommendSheetsPage(),
         key: state.pageKey,
@@ -557,13 +540,13 @@ final appRouter = GoRouter(
         // extra 缺失/类型不匹配时不要抛 TypeError，直接回退空页，
         // 避免路由构建期崩溃
         if (args is! OnlineDetailArgs) {
-          return _coverBackPage(
+          return coverBackPage(
             context,
             (_) => const SizedBox.shrink(),
             key: state.pageKey,
           );
         }
-        return _coverBackPage(
+        return coverBackPage(
           context,
           (_) => OnlineDetailPage(args: args),
           key: state.pageKey,
@@ -741,10 +724,10 @@ PageRoute<T> coverPageRoute<T>(
   WidgetBuilder builder, {
   RouteSettings? settings,
 }) {
-  return _CoverRoute<T>(
-    settings: settings ?? RouteSettings(),
+  return CoverRoute<T>(
+    settings: settings ?? const RouteSettings(),
     builder: builder,
-    predictiveBack: _enablePredictiveBack(context),
+    predictiveBack: enablePredictiveBack(context),
     // 播放 Navigator 上的命令式覆盖页（如音效页）经 settings.name 携带
     // matchedLocation，喂给 RoutePageBackdrop 解析主题包每页壁纸
     location: settings?.name,

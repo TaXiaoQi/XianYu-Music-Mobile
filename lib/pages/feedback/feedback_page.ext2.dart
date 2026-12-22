@@ -112,7 +112,7 @@ extension _FeedbackPageStatePart2 on _FeedbackPageState {
                       )
                     : Text(
                         tr('提交申请'),
-                        style: TextStyle(
+                        style: const TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.w600,
                         ),
@@ -265,7 +265,7 @@ extension _FeedbackPageStatePart2 on _FeedbackPageState {
                     child: Container(
                       width: 20,
                       height: 20,
-                      decoration: BoxDecoration(
+                      decoration: const BoxDecoration(
                         color: Colors.black54,
                         shape: BoxShape.circle,
                       ),
