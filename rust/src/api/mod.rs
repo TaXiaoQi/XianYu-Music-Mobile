@@ -1445,8 +1445,13 @@ pub async fn remove_cached_background_video(cache_dir: String, path: String) -> 
 
 /// 网易云 weapi 加密。返回 JSON `{"params":..., "encSecKey":...}`。
 pub fn host_weapi_encrypt(payload: String) -> String {
-    let (params, enc_sec_key) = xianyu_core::host_crypto::weapi_encrypt(&payload);
-    serde_json::json!({ "params": params, "encSecKey": enc_sec_key }).to_string()
+    // Core 的 weapi_encrypt 返回 Result（随机源失败不再 panic）；极端失败返回空串由调用方处理。
+    match xianyu_core::host_crypto::weapi_encrypt(&payload) {
+        Ok((params, enc_sec_key)) => {
+            serde_json::json!({ "params": params, "encSecKey": enc_sec_key }).to_string()
+        }
+        Err(_) => serde_json::json!({ "params": "", "encSecKey": "" }).to_string(),
+    }
 }
 
 /// 校验服务端下发的兜底配置签名（ed25519，双公钥槽位）。
