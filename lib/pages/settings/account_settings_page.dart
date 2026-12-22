@@ -24,6 +24,7 @@ import '../../src/widgets/user_avatar.dart';
 import '../../src/i18n/i18n.dart';
 import '../../src/navigation/shell.dart' show landscapeSettingsCategoryProvider;
 import '../../src/settings/settings_native_service.dart';
+import '../../src/trial/trial_card.dart';
 part 'account_settings_page.sync.dart';
 
 /// 子页入口：横屏改挂设置右面板容器（/cloud、/account 已注册为嵌入
@@ -82,14 +83,17 @@ class _AccountSettingsPageState extends ConsumerState<AccountSettingsPage> {
       const SizedBox(height: 24),
       if (user != null) ...[
         _sectionTitle(context, tr('手动同步')),
-        _ManualSyncCard(),
+        const _ManualSyncCard(),
         const SizedBox(height: 24),
       ],
       if (user != null) ...[
         _sectionTitle(context, tr('自动同步')),
-        _AutoSyncCard(),
+        const _AutoSyncCard(),
         const SizedBox(height: 24),
       ],
+      _sectionTitle(context, tr('完整版')),
+      const TrialCard(),
+      const SizedBox(height: 24),
       _sectionTitle(context, tr('服务端设置')),
       const _ServerConfigCard(),
     ];

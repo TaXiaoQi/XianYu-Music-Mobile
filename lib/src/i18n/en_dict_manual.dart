@@ -1860,9 +1860,9 @@ const Map<String, String> enDictManual = {
   '需要配对': 'Pairing required',
   '重连中…': 'Reconnecting…',
   '输入配对码': 'Enter pairing code',
-  '在电脑端「设置 → 联动 → 桌面联动」中查看 6 位配对码':
-      'Find the 6-digit code on the desktop app under Settings → Linkage → Desktop link',
-  '6 位数字': '6-digit code',
+  '在电脑端「设置 → 联动 → 桌面联动」中查看 12 位配对码':
+      'Find the 12-character pairing code on the desktop app under Settings → Linkage → Desktop link',
+  '12 位配对码': '12-character pairing code',
   '手动连接桌面端': 'Connect to desktop manually',
   '输入电脑端显示的地址，如 192.168.1.5:9979':
       'Enter the address shown on the desktop app, e.g. 192.168.1.5:9979',
@@ -2712,4 +2712,27 @@ const Map<String, String> enDictManual = {
   '全部 {n}': 'All ({n})',
   '歌手 {n}': 'Artists ({n})',
   '专辑 {n}': 'Albums ({n})',
+  '完整版': 'Full version',
+  '已解锁完整版': 'Full version unlocked',
+  '已解锁全平台客户端': 'All-platform client unlocked',
+  '所有功能已永久解锁，感谢支持':
+      'All features permanently unlocked. Thank you for your support.',
+  '完整功能试用中，剩余 {days} 天': 'Full-feature trial: {days} days left',
+  '所有功能完整开放，到期后一次性买断':
+      'All features available during the trial; one-time purchase after it ends',
+  '试用已结束': 'Trial ended',
+  '购买完整版 ¥15': 'Buy full version ¥15',
+  '购买完整版 ¥15 后继续使用全部功能':
+      'Buy the full version for ¥15 to keep using all features',
+  '试用已结束，购买完整版后继续使用全部功能':
+      'Trial ended. Buy the full version to keep using all features.',
+  '恢复购买': 'Restore purchases',
+  '刷新状态': 'Refresh status',
+  '完整版已解锁': 'Full version unlocked',
+  '购买处理中，请稍后刷新状态': 'Purchase pending. Please refresh status later.',
+  '商店内购尚未接入，请稍后再试':
+      'Store purchase is not available yet. Please try again later.',
+  '购买未完成，请稍后重试': 'Purchase not completed. Please try again later.',
+  '购买或恢复购买遇到问题？请联系支持': 'Need help with purchase or restore? Contact support.',
+  '正在检查试用状态…': 'Checking trial status...',
 };

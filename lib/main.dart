@@ -31,6 +31,7 @@ import 'src/deeplink/deep_link_handler.dart';
 import 'src/lyrics/floating_lyrics.dart';
 import 'src/lyrics/status_bar_lyrics.dart';
 import 'src/navigation/routes.dart';
+import 'src/trial/trial_gate.dart';
 import 'src/watch_link/watch_link_provider.dart';
 import 'src/widgets/xianyu_glass.dart' show ensureIconSamplerPlaceholder;
 import 'dart:ui' as ui show FragmentProgram;
@@ -45,18 +46,20 @@ Future<void> main() async {
   imageCache.maximumSize = 800;
   imageCache.maximumSizeBytes = 120 << 20;
   final container = ProviderContainer();
+  // 日志先绑定再做目录预热：预热失败也要进 AppLog（脱敏 + 落盘），
+  // 不能再用 debugPrint 旁路。bootstrap 的 _restore 对目录/文件缺失是安全的。
+  final logManager = container.read(applicationLogsProvider.notifier);
+  AppLog.bind(logManager);
+  logManager.bootstrap();
   // 提前创建应用数据目录（设置统一后端与曲库共用），避免设置初始化时同步/异步建目录阻塞首帧。
   try {
     final support = await getApplicationSupportDirectory();
     await Directory(p.join(support.path, 'xianyu')).create(recursive: true);
   } catch (e) {
-    debugPrint('应用数据目录预热失败: $e');
+    AppLog.warn('startup', '应用数据目录预热失败: $e');
   }
   // 提前挂载凭据 store，确保目录选择 store 的同步时钟回调在任何 UI 交互前已注入。
   container.read(cloudCredentialsStoreProvider);
-  final logManager = container.read(applicationLogsProvider.notifier);
-  AppLog.bind(logManager);
-  logManager.bootstrap();
   WidgetsBinding.instance.addObserver(AppLogLifecycleObserver());
   WidgetsBinding.instance.addObserver(AppLogBackGestureObserver());
   // 系统返回兜底必须在 Router 挂载前注册：经典返回链路
@@ -88,7 +91,7 @@ Future<void> main() async {
       LiquidGlassWidgets.initialize().catchError((Object e) {
         AppLog.debug('async', '忽略异步异常: $e');
       }),
-      tag: 'lib/main.dart:84',
+      tag: 'lib/main.dart:90',
     ),
   );
 
@@ -97,7 +100,7 @@ Future<void> main() async {
       adaptiveQuality: true,
       child: UncontrolledProviderScope(
         container: container,
-        child: const AppWarmupRunner(child: XianYuApp()),
+        child: const AppWarmupRunner(child: TrialGate(child: XianYuApp())),
       ),
     ),
   );
@@ -164,7 +167,7 @@ Future<void> main() async {
           AppLog.error('startup', 'AudioService 初始化失败: $e\n$st');
         },
       ),
-      tag: 'lib/main.dart:139',
+      tag: 'lib/main.dart:148',
     ),
   );
 }
@@ -206,7 +209,7 @@ void _installErrorReporting(ProviderContainer container) {
               .catchError((Object e) {
                 AppLog.warn('startup', 'flutter error report failed: $e');
               }),
-          tag: 'lib/main.dart:188',
+          tag: 'lib/main.dart:200',
         ),
       );
     } catch (e) {
@@ -233,7 +236,7 @@ void _installErrorReporting(ProviderContainer container) {
               .catchError((Object e) {
                 AppLog.warn('startup', 'platform error report failed: $e');
               }),
-          tag: 'lib/main.dart:212',
+          tag: 'lib/main.dart:227',
         ),
       );
     } catch (e) {
@@ -273,7 +276,7 @@ class _AppWarmupRunnerState extends ConsumerState<AppWarmupRunner>
         unawaited(
           guardFuture(
             container.read(dlnaCastProvider.notifier).applyRendererSetting(),
-            tag: 'lib/main.dart:259',
+            tag: 'lib/main.dart:277',
           ),
         );
       }
@@ -288,7 +291,7 @@ class _AppWarmupRunnerState extends ConsumerState<AppWarmupRunner>
         state == AppLifecycleState.paused ||
         state == AppLifecycleState.hidden) {
       unawaited(
-        guardFuture(flushPendingSectionMarks(), tag: 'lib/main.dart:273'),
+        guardFuture(flushPendingSectionMarks(), tag: 'lib/main.dart:294'),
       );
     }
   }
