@@ -1,58 +1,69 @@
-part of 'player_provider.dart';
+import 'dart:async';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:audio_session/audio_session.dart';
+import 'package:just_audio/just_audio.dart';
+import '../core/application_logger.dart';
+import '../core/ios_audio_session.dart';
+import '../core/settings.dart';
+import '../download/download_provider.dart';
+import '../effects/sound_effect_provider.dart';
+import '../favorites/favorites_provider.dart';
+import '../rust/api.dart' hide normalizeMediaRequestHeaders, sanitizeMediaUrl;
+import 'player_provider.dart';
 
 extension PlayerNotifierLifecycle on PlayerNotifier {
-  void _subscribePlayerStreams() {
-    _posSub?.cancel();
-    _durSub?.cancel();
-    _stateSub?.cancel();
-    _procSub?.cancel();
-    _errSub?.cancel();
-    _posSub = _player.positionStream.listen((p) {
+  void subscribePlayerStreams() {
+    posSub?.cancel();
+    durSub?.cancel();
+    stateSub?.cancel();
+    procSub?.cancel();
+    errSub?.cancel();
+    posSub = player.positionStream.listen((p) {
       final pos = p.inMilliseconds / 1000.0;
-      final anchor = _replayAnchorSecs;
+      final anchor = replayAnchorSecs;
       if (anchor != null) {
         if (pos < anchor) return;
-        _replayAnchorSecs = null;
+        replayAnchorSecs = null;
       }
       state = state.copyWith(position: pos);
-      _persistPositionDebounced();
-      _maybePrecacheNextRemote(pos);
+      persistPositionDebounced();
+      maybePrecacheNextRemote(pos);
     });
-    _durSub = _player.durationStream.listen((d) {
+    durSub = player.durationStream.listen((d) {
       final dur = (d ?? Duration.zero).inMilliseconds / 1000.0;
       if (dur <= 0 && state.duration > 0) return;
       state = state.copyWith(duration: dur);
-      _syncToSystemMediaSession();
+      syncToSystemMediaSession();
     });
-    _stateSub = _player.playerStateStream.listen((ps) {
+    stateSub = player.playerStateStream.listen((ps) {
       final playing = ps.playing;
       if (!playing &&
           ps.processingState == ProcessingState.idle &&
-          _replayAnchorSecs != null) {
+          replayAnchorSecs != null) {
         return;
       }
       if (playing != state.isPlaying) {
         if (!playing) {
           AppLog.warn(
             'playgate',
-            'player PAUSED proc=${ps.processingState} origin=$_pauseOrigin',
+            'player PAUSED proc=${ps.processingState} origin=$pauseOrigin',
           );
         } else {
           AppLog.info('playgate', 'player PLAY proc=${ps.processingState}');
         }
         state = state.copyWith(isPlaying: playing);
-        _syncToSystemMediaSession();
+        syncToSystemMediaSession();
       }
     });
-    _procSub = _player.processingStateStream.listen((ps) {
+    procSub = player.processingStateStream.listen((ps) {
       if (ps == ProcessingState.completed) {
-        _onTrackEnd();
+        onTrackEnd();
       }
     });
-    _errSub = _player.playbackEventStream.listen(
+    errSub = player.playbackEventStream.listen(
       (_) {},
       onError: (Object e, StackTrace st) {
-        _onPlaybackError(e);
+        onPlaybackError(e);
       },
     );
   }
@@ -61,7 +72,7 @@ extension PlayerNotifierLifecycle on PlayerNotifier {
   /// 应用混音；Android 的共存由播放器跳过会话激活实现（见 _GatedAudioPlayer），
   /// 配置里无需特殊焦点类型（0.1.25 无 none 可选）。鸿蒙 configure 必抛，
   /// 由 catch 吞掉（系统托管焦点）。
-  Future<void> _configureAudioSession(bool simultaneous) async {
+  Future<void> configureAudioSession(bool simultaneous) async {
     final session = await AudioSession.instance;
     try {
       if (simultaneous) {
@@ -84,28 +95,31 @@ extension PlayerNotifierLifecycle on PlayerNotifier {
     }
   }
 
-  Future<void> _init() async {
+  Future<void> init() async {
     AudioSession.instance.then((session) async {
-      if (_disposed) return;
-      await _configureAudioSession(
-        _ref.read(settingsProvider).valueOrNull?.simultaneousPlaybackEnabled ??
+      if (disposed) return;
+      await configureAudioSession(
+        stateRef
+                .read(settingsProvider)
+                .valueOrNull
+                ?.simultaneousPlaybackEnabled ??
             false,
       );
-      if (_disposed) return;
-      _interruptionSub = session.interruptionEventStream.listen((event) async {
+      if (disposed) return;
+      interruptionSub = session.interruptionEventStream.listen((event) async {
         if (!event.begin) {
-          if (_interruptedByInterruption) {
-            _interruptedByInterruption = false;
+          if (interruptedByInterruption) {
+            interruptedByInterruption = false;
             final auto =
-                _ref
+                stateRef
                     .read(settingsProvider)
                     .valueOrNull
                     ?.autoResumeAfterInterruption ??
                 true;
             if (auto && !state.isPlaying && state.current != null) {
               // 后台期间已被自动续播，回前台无需再补弹窗
-              _pendingInterruptionNotice = false;
-              await _resumeAfterInterruption();
+              pendingInterruptionNotice = false;
+              await resumeAfterInterruption();
             }
           }
           return;
@@ -117,69 +131,69 @@ extension PlayerNotifierLifecycle on PlayerNotifier {
           return;
         }
         if (state.isPlaying) {
-          _interruptedByInterruption = true;
-          await _pauseForInterruption();
+          interruptedByInterruption = true;
+          await pauseForInterruption();
         }
       });
       // 拔出耳机/断开蓝牙音箱（ACTION_AUDIO_BECOMING_NOISY）：按惯例立即
       // 暂停，不自动恢复。事件由 audio_session 原生在焦点申请成功后注册，
       // 此前 handleInterruptions:false 禁掉了 just_audio 的内置订阅且管线
       // 模式从未申请过焦点，该事件从未生效。
-      _noisySub = session.becomingNoisyEventStream.listen((_) async {
+      noisySub = session.becomingNoisyEventStream.listen((_) async {
         if (!state.isPlaying) return;
-        _pauseOrigin = 'becomingNoisy';
+        pauseOrigin = 'becomingNoisy';
         AppLog.warn('playgate', 'becomingNoisy pause');
-        await _pauseForInterruption(toast: false);
+        await pauseForInterruption(toast: false);
       });
     });
     // iOS DSP 管线（Rust coreaudio 后端）：Swift 侧常驻转发 AVAudioSession
     // 中断/路由事件。audio_session 的 interruption 流在 iOS 同样投递，
     // 这里做幂等去重（双路信号，任一路先到即处理，另一路空跑）。
-    _iosPipelineSub = subscribeIosPipelineEvents((method, args) async {
+    iosPipelineSub = subscribeIosPipelineEvents((method, args) async {
       switch (method) {
         case 'onPipelineInterruption':
           if (args['began'] == true) {
             if (state.isPlaying && (state.dspActive || state.usbExclusive)) {
-              _iosPipelineInterrupted = true;
-              await _pauseForInterruption();
+              iosPipelineInterrupted = true;
+              await pauseForInterruption();
             }
-          } else if (_iosPipelineInterrupted) {
-            _iosPipelineInterrupted = false;
+          } else if (iosPipelineInterrupted) {
+            iosPipelineInterrupted = false;
             final auto =
-                _ref
+                stateRef
                     .read(settingsProvider)
                     .valueOrNull
                     ?.autoResumeAfterInterruption ??
                 true;
             if (auto && !state.isPlaying && state.current != null) {
-              _pendingInterruptionNotice = false;
-              await _resumeAfterInterruption();
+              pendingInterruptionNotice = false;
+              await resumeAfterInterruption();
             }
           }
         case 'onPipelineRouteChanged':
           // oldDeviceUnavailable = 拔耳机/断蓝牙（becomingNoisy 等价）
           if (args['oldDeviceUnavailable'] == true && state.isPlaying) {
-            _pauseOrigin = 'becomingNoisy';
+            pauseOrigin = 'becomingNoisy';
             AppLog.warn('playgate', 'ios route oldDeviceUnavailable pause');
-            await _pauseForInterruption(toast: false);
+            await pauseForInterruption(toast: false);
           }
       }
     });
-    _listenTimer = Timer.periodic(const Duration(seconds: 15), (_) {
+    listenTimer = Timer.periodic(const Duration(seconds: 15), (_) {
       if (state.isPlaying) {
         statsReporter.flush(state);
       }
     });
-    _stallTimer = Timer.periodic(const Duration(milliseconds: 500), (_) {
-      _checkStalledProgress();
+    stallTimer = Timer.periodic(const Duration(milliseconds: 500), (_) {
+      checkStalledProgress();
     });
-    _ref.listen(soundEffectProvider.select((s) => s.settings), (_, s) {
-      _applyEffectSpeedPitch(s);
-      _syncExclusiveEffects(s);
+    stateRef.listen(soundEffectProvider.select((s) => s.settings), (_, s) {
+      applyEffectSpeedPitch(s);
+      syncExclusiveEffects(s);
     });
     // 跳过静音：设置一改就下发给正在跑的 Rust 管线；管线没起来时不发，
     // 起播时会随启动请求一起带上（见 _tryStartExclusive/_tryStartDspPipeline）。
-    _ref.listen(
+    stateRef.listen(
       settingsProvider.select(
         (s) => (
           s.valueOrNull?.skipSilenceEnabled ?? false,
@@ -189,12 +203,12 @@ extension PlayerNotifierLifecycle on PlayerNotifier {
       ),
       (prev, next) {
         if (prev == next) return;
-        _pushSkipSilence(next.$1, next.$2, next.$3);
+        pushSkipSilence(next.$1, next.$2, next.$3);
       },
     );
     // 曲间淡入淡出：设置一变就下发给正在跑的管线；管线没起来时不发，
     // 起播后 _startExclusivePolling 会补齐（见 _pushCrossfade）。
-    _ref.listen(
+    stateRef.listen(
       settingsProvider.select(
         (s) => (
           s.valueOrNull?.crossfadeEnabled ?? false,
@@ -203,17 +217,17 @@ extension PlayerNotifierLifecycle on PlayerNotifier {
       ),
       (prev, next) {
         if (prev == next) return;
-        _pushCrossfade(next.$1, next.$2);
+        pushCrossfade(next.$1, next.$2);
       },
     );
     // 关掉「无缝播放」时要把已预排的下一首撤掉：否则槽里那一首还会被拼接，
     // 表现为「开关关了但当场不生效」（开关只影响下一次预排）。
-    _ref.listen(
+    stateRef.listen(
       settingsProvider.select((s) => s.valueOrNull?.gaplessEnabled ?? true),
       (prev, next) {
         if (prev == next || next) return;
-        _gaplessNextIndex = -1;
-        _gaplessNextPath = null;
+        gaplessNextIndex = -1;
+        gaplessNextPath = null;
         if (state.usbExclusive || state.dspActive) {
           try {
             cancelUsbExclusiveNext();
@@ -223,12 +237,12 @@ extension PlayerNotifierLifecycle on PlayerNotifier {
         }
       },
     );
-    _ref.listen(favoritesProvider, (_, _) {
-      _syncToSystemMediaSession();
+    stateRef.listen(favoritesProvider, (_, _) {
+      syncToSystemMediaSession();
     });
     // 下载完成联运：正在播的在线歌被下载完成 → 无缝换本地源（保进度续播）。
     // 只在 history 新增 songPath 命中当前曲目时触发，重播/删除不触发。
-    _ref.listen(
+    stateRef.listen(
       downloadProvider.select((s) => s.history.map((h) => h.songPath).toSet()),
       (prev, next) {
         if (prev == null || next.length <= prev.length) return;
@@ -237,55 +251,55 @@ extension PlayerNotifierLifecycle on PlayerNotifier {
         if (!next.contains(cur.path) || prev.contains(cur.path)) return;
         unawaited(
           guardFuture(
-            _switchCurrentToLocalAfterDownload(),
-            tag: 'lib/src/player/player_provider.lifecycle.dart:238',
+            switchCurrentToLocalAfterDownload(),
+            tag: 'lib/src/player/player_provider.lifecycle.dart:253',
           ),
         );
       },
     );
-    _ref.listen(volumeProvider, (_, v) {
+    stateRef.listen(volumeProvider, (_, v) {
       try {
-        _player.setVolume(_effectiveVolume());
+        player.setVolume(effectiveVolume());
       } catch (e) {
         AppLog.warn('player', '音量设置失败: $e');
       }
       if (state.usbExclusive || state.dspActive) {
         try {
-          setUsbExclusiveVolume(volume: _mvAudioOverride ? 0.0 : v);
+          setUsbExclusiveVolume(volume: mvAudioOverride ? 0.0 : v);
         } catch (e) {
           AppLog.warn('player', '独占音量下发失败: $e');
         }
       }
     });
-    _ref.listen(
+    stateRef.listen(
       settingsProvider.select(
         (s) => s.valueOrNull?.usbExclusiveOutput ?? false,
       ),
       (prev, next) {
-        if (prev != next) _onExclusiveSettingChanged(next);
+        if (prev != next) onExclusiveSettingChanged(next);
       },
     );
-    _ref.listen(
+    stateRef.listen(
       settingsProvider.select((s) => s.valueOrNull?.dspEngineEnabled ?? true),
       (prev, next) {
-        if (prev != next) _onDspEngineSettingChanged(next);
+        if (prev != next) onDspEngineSettingChanged(next);
       },
     );
-    _ref.listen(
+    stateRef.listen(
       settingsProvider.select((s) => s.valueOrNull?.usbExclusiveDeviceId ?? -1),
       (prev, next) {
-        if (prev != next) _onOutputDeviceChanged();
+        if (prev != next) onOutputDeviceChanged();
       },
     );
-    _ref.listen(
+    stateRef.listen(
       settingsProvider.select(
         (s) => s.valueOrNull?.simultaneousPlaybackEnabled ?? false,
       ),
       (prev, next) {
-        if (prev != next) _onSimultaneousPlaybackChanged(next);
+        if (prev != next) onSimultaneousPlaybackChanged(next);
       },
     );
-    _ref.listen(
+    stateRef.listen(
       settingsProvider.select(
         (s) => (
           s.valueOrNull?.volumeBalanceEnabled ?? false,
@@ -294,9 +308,9 @@ extension PlayerNotifierLifecycle on PlayerNotifier {
         ),
       ),
       (prev, next) {
-        if (prev != next) _onVolumeBalanceSettingChanged();
+        if (prev != next) onVolumeBalanceSettingChanged();
       },
     );
-    await _restoreSession();
+    await restoreSession();
   }
 }

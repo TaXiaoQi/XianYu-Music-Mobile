@@ -22,7 +22,7 @@ extension MvNotifierPart1 on MvNotifier {
       unawaited(
         guardFuture(
           probeMvFor(c),
-          tag: 'lib/src/player/mv_provider.ext1.dart:21',
+          tag: 'lib/src/player/mv_provider.ext1.dart:23',
         ),
       );
     }
@@ -37,7 +37,7 @@ extension MvNotifierPart1 on MvNotifier {
       return;
     }
     unawaited(
-      guardFuture(_start(c), tag: 'lib/src/player/mv_provider.ext1.dart:32'),
+      guardFuture(_start(c), tag: 'lib/src/player/mv_provider.ext1.dart:40'),
     );
   }
 
@@ -110,7 +110,7 @@ extension MvNotifierPart1 on MvNotifier {
       // 换歌时旧 MV 控制器不再挂在新状态里，必须显式释放，
       // 否则旧实例会留在原生播放器里继续解码
       final prevCtrl = _extState.controller;
-      _extState = MvState(
+      _extState = const MvState(
         requested: true,
         loading: true,
         phase: 'resolve',
@@ -119,7 +119,7 @@ extension MvNotifierPart1 on MvNotifier {
       unawaited(
         guardFuture(
           prevCtrl?.dispose(),
-          tag: 'lib/src/player/mv_provider.ext1.dart:110',
+          tag: 'lib/src/player/mv_provider.ext1.dart:120',
         ),
       );
     }
@@ -191,7 +191,7 @@ extension MvNotifierPart1 on MvNotifier {
     unawaited(
       guardFuture(
         controller.play(),
-        tag: 'lib/src/player/mv_provider.ext1.dart:177',
+        tag: 'lib/src/player/mv_provider.ext1.dart:192',
       ),
     );
     // 切换时接管态延续：歌曲本就被暂停压制，新源直接出声，不再重走接管
@@ -215,7 +215,7 @@ extension MvNotifierPart1 on MvNotifier {
     unawaited(
       guardFuture(
         _runTakeover(c, identity, ver),
-        tag: 'lib/src/player/mv_provider.ext1.dart:196',
+        tag: 'lib/src/player/mv_provider.ext1.dart:216',
       ),
     );
     return null;
@@ -331,7 +331,7 @@ extension MvNotifierPart1 on MvNotifier {
     _lastVposMs = -1;
     final t = _ringTarget(secs * 1000, vd);
     unawaited(
-      guardFuture(c.seekTo(t), tag: 'lib/src/player/mv_provider.ext1.dart:309'),
+      guardFuture(c.seekTo(t), tag: 'lib/src/player/mv_provider.ext1.dart:334'),
     );
   }
 
@@ -361,14 +361,14 @@ extension MvNotifierPart1 on MvNotifier {
     unawaited(
       guardFuture(
         _ref.read(playerProvider.notifier).seek(songSecs),
-        tag: 'lib/src/player/mv_provider.ext1.dart:335',
+        tag: 'lib/src/player/mv_provider.ext1.dart:362',
       ),
     );
     _lastSeekAt = DateTime.now();
     unawaited(
       guardFuture(
         c.seekTo(Duration(milliseconds: tMs)),
-        tag: 'lib/src/player/mv_provider.ext1.dart:337',
+        tag: 'lib/src/player/mv_provider.ext1.dart:369',
       ),
     );
   }

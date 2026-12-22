@@ -1,4 +1,13 @@
-part of 'player_provider.dart';
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'package:crypto/crypto.dart';
+import 'package:path_provider/path_provider.dart';
+import '../core/application_logger.dart';
+import '../core/bounded_cache.dart';
+import '../core/temp_file_cache.dart';
+import '../online/cover_proxy.dart';
+import 'player_provider.types.dart';
 
 /// 通知栏与系统媒体会话封面的统一物化器：把 coverUrl（在线缩略图 URL，
 /// 高清升级后经 CoverProxy 落盘）或 coverPath（本地文件）解析成可交给

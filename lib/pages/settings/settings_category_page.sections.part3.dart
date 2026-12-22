@@ -1,19 +1,28 @@
-part of 'settings_category_page.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import '../../src/core/platform_caps.dart';
+import '../../src/core/system_ui.dart';
+import '../../src/core/settings.dart';
+import '../../src/widgets/app_toast.dart';
+import '../../src/i18n/i18n.dart';
+import '../../src/navigation/shell.dart' show landscapeSettingsCategoryProvider;
+import 'settings_category_page.dart';
 
-extension _SettingsCategoryPageSectionsPart3 on _SettingsCategoryPageState {
+extension SettingsCategoryPageSectionsPart3 on SettingsCategoryPageState {
   // ---- 下载 ----
-  List<Widget> _download(
+  List<Widget> download(
     BuildContext context,
     WidgetRef ref,
     AppSettings? s,
     SettingsNotifier n,
   ) {
     return [
-      _sectionHeader(context, tr('下载')),
-      _CardGroup(
+      sectionHeader(context, tr('下载')),
+      CardGroup(
         children: [
           if (PlatformCaps.supportsBatchMoveToPublicDir)
-            _tile(
+            buildTile(
               context,
               icon: Icons.drive_file_move_outline,
               title: tr('批量移动'),
@@ -22,7 +31,7 @@ extension _SettingsCategoryPageSectionsPart3 on _SettingsCategoryPageState {
               onTap: () => context.push('/download-move'),
             ),
           if (PlatformCaps.supportsCustomDownloadDir)
-            _tile(
+            buildTile(
               context,
               icon: Icons.folder_outlined,
               title: tr('下载路径'),
@@ -31,32 +40,32 @@ extension _SettingsCategoryPageSectionsPart3 on _SettingsCategoryPageState {
                     ? tr('默认')
                     : tr('自定义'),
               ),
-              onTap: () => _pickDownloadPath(context, ref, s),
+              onTap: () => pickDownloadPath(context, ref, s),
             ),
-          _tile(
+          buildTile(
             context,
             icon: Icons.download_outlined,
             title: tr('下载音质'),
             trailing: Text(s?.downloadQuality ?? '320k'),
-            onTap: () => _pickQuality(context, ref, s, isOnline: false),
+            onTap: () => pickQuality(context, ref, s, isOnline: false),
           ),
-          _tile(
+          buildTile(
             context,
             icon: Icons.movie_outlined,
             title: tr('MV 默认画质'),
             trailing: Text(
-              _mvQualityKeyLabel(s?.onlineDefaultMvQuality ?? '720p'),
+              mvQualityKeyLabel(s?.onlineDefaultMvQuality ?? '720p'),
             ),
-            onTap: () => _pickMvQuality(context, ref, s),
+            onTap: () => pickMvQuality(context, ref, s),
           ),
-          _tile(
+          buildTile(
             context,
             icon: Icons.movie_creation_outlined,
             title: tr('MV 下载画质'),
-            trailing: Text(_mvQualityKeyLabel(s?.downloadMvQuality ?? '720p')),
-            onTap: () => _pickDownloadMvQuality(context, ref, s),
+            trailing: Text(mvQualityKeyLabel(s?.downloadMvQuality ?? '720p')),
+            onTap: () => pickDownloadMvQuality(context, ref, s),
           ),
-          _switchTile(
+          switchTile(
             context,
             icon: Icons.lyrics_outlined,
             title: tr('下载独立歌词'),
@@ -65,16 +74,16 @@ extension _SettingsCategoryPageSectionsPart3 on _SettingsCategoryPageState {
             onChanged: (v) => n.setDownloadLyrics(v),
           ),
           if (s?.downloadLyrics ?? false)
-            _tile(
+            buildTile(
               context,
               icon: Icons.format_align_left,
               title: tr('歌词格式'),
               trailing: Text(
                 (s?.downloadLyricsFormat ?? 'lrc') == 'txt' ? 'TXT' : 'LRC',
               ),
-              onTap: () => _pickLyricsFormat(context, ref, s),
+              onTap: () => pickLyricsFormat(context, ref, s),
             ),
-          _tile(
+          buildTile(
             context,
             icon: Icons.graphic_eq,
             title: tr('歌词风格'),
@@ -84,25 +93,25 @@ extension _SettingsCategoryPageSectionsPart3 on _SettingsCategoryPageState {
                   ? tr('逐行')
                   : tr('内置逐字'),
             ),
-            onTap: () => _pickLyricsStyle(context, ref, s),
+            onTap: () => pickLyricsStyle(context, ref, s),
           ),
-          _tile(
+          buildTile(
             context,
             icon: Icons.speed_outlined,
             title: tr('批量并发数'),
             trailing: Text('${s?.downloadConcurrency ?? 3}'),
-            onTap: () => _pickConcurrency(context, ref, s),
+            onTap: () => pickConcurrency(context, ref, s),
           ),
-          _tile(
+          buildTile(
             context,
             icon: Icons.label_outline,
             title: tr('文件名样式'),
             trailing: Text(
-              _fileNameStyleLabel(s?.downloadFileNameStyle ?? 'artist-title'),
+              fileNameStyleLabel(s?.downloadFileNameStyle ?? 'artist-title'),
             ),
-            onTap: () => _pickFileNameStyle(context, ref, s),
+            onTap: () => pickFileNameStyle(context, ref, s),
           ),
-          _switchTile(
+          switchTile(
             context,
             icon: Icons.file_copy_outlined,
             title: tr('覆盖同名文件'),
@@ -110,7 +119,7 @@ extension _SettingsCategoryPageSectionsPart3 on _SettingsCategoryPageState {
             value: s?.overwriteExisting ?? false,
             onChanged: (v) => n.setOverwriteExisting(v),
           ),
-          _tile(
+          buildTile(
             context,
             icon: Icons.download_done_outlined,
             title: tr('下载管理'),
@@ -119,17 +128,17 @@ extension _SettingsCategoryPageSectionsPart3 on _SettingsCategoryPageState {
           ),
         ],
       ),
-      _sectionHeader(context, tr('下载后嵌入')),
-      _CardGroup(
+      sectionHeader(context, tr('下载后嵌入')),
+      CardGroup(
         children: [
-          _switchTile(
+          switchTile(
             context,
             icon: Icons.info_outline,
             title: tr('嵌入元数据'),
             value: s?.embedDownloadMetadata ?? true,
             onChanged: (v) => n.setEmbedDownloadMetadata(v),
           ),
-          _switchTile(
+          switchTile(
             context,
             icon: Icons.lyrics_outlined,
             title: tr('嵌入歌词'),
@@ -137,7 +146,7 @@ extension _SettingsCategoryPageSectionsPart3 on _SettingsCategoryPageState {
             value: s?.embedDownloadLyrics ?? true,
             onChanged: (v) => n.setEmbedDownloadLyrics(v),
           ),
-          _switchTile(
+          switchTile(
             context,
             icon: Icons.image_outlined,
             title: tr('嵌入封面'),
@@ -150,22 +159,22 @@ extension _SettingsCategoryPageSectionsPart3 on _SettingsCategoryPageState {
   }
 
   // ---- 高级设置 ----
-  List<Widget> _advanced(
+  List<Widget> advanced(
     BuildContext context,
     AppSettings? s,
     SettingsNotifier n,
   ) {
     return [
-      _sectionHeader(context, tr('应用备份')),
-      const _AppBackupGroup(),
-      _sectionHeader(context, tr('日志')),
-      const _LogGroup(),
+      sectionHeader(context, tr('应用备份')),
+      const AppBackupGroup(),
+      sectionHeader(context, tr('日志')),
+      const LogGroup(),
       // 预测返回为 Android 13+ 专属（iOS 侧滑返回由系统接管，无对应开关）
       if (PlatformCaps.isAndroid) ...[
-        _sectionHeader(context, tr('导航')),
-        _CardGroup(
+        sectionHeader(context, tr('导航')),
+        CardGroup(
           children: [
-            _switchTile(
+            switchTile(
               context,
               icon: Icons.arrow_back_outlined,
               title: tr('预测返回手势'),
@@ -207,12 +216,12 @@ extension _SettingsCategoryPageSectionsPart3 on _SettingsCategoryPageState {
     }
   }
 
-  List<Widget> _tools(BuildContext context) {
+  List<Widget> tools(BuildContext context) {
     return [
-      _sectionHeader(context, tr('工具')),
-      _CardGroup(
+      sectionHeader(context, tr('工具')),
+      CardGroup(
         children: [
-          _tile(
+          buildTile(
             context,
             icon: Icons.autorenew,
             title: tr('音频格式转换'),
@@ -220,7 +229,7 @@ extension _SettingsCategoryPageSectionsPart3 on _SettingsCategoryPageState {
             trailing: const SizedBox.shrink(),
             onTap: () => _openToolPanel(context, '/audio-convert'),
           ),
-          _tile(
+          buildTile(
             context,
             icon: Icons.content_cut,
             title: tr('音频剪辑'),
@@ -228,7 +237,7 @@ extension _SettingsCategoryPageSectionsPart3 on _SettingsCategoryPageState {
             trailing: const SizedBox.shrink(),
             onTap: () => _openToolPanel(context, '/audio-trim'),
           ),
-          _tile(
+          buildTile(
             context,
             icon: Icons.lock_open_outlined,
             title: tr('QMC 文件解密'),
@@ -236,7 +245,7 @@ extension _SettingsCategoryPageSectionsPart3 on _SettingsCategoryPageState {
             trailing: const SizedBox.shrink(),
             onTap: () => _openToolPanel(context, '/qmc-decrypt'),
           ),
-          _tile(
+          buildTile(
             context,
             icon: Icons.drive_file_rename_outline,
             title: tr('批量重命名'),

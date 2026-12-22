@@ -1,7 +1,14 @@
-part of 'shell.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show PipelineOwner, RenderProxyBox;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../theme/theme_icon.dart';
+import '../widgets/press_scale.dart';
+import 'routes.dart';
+import 'shell_sliding_nav.dart';
 
-class _NavTab extends ConsumerWidget {
-  const _NavTab({
+class NavTab extends ConsumerWidget {
+  const NavTab({
+    super.key,
     required this.item,
     required this.selection,
     required this.onTap,
@@ -101,8 +108,8 @@ class _NavTab extends ConsumerWidget {
 ///（圆内 shader 已用捕获纹理重画折射图标，实图标不裁会以原样叠在折射
 /// 图上方成双影）；圆外照常显示。仅裁栏顶以下——overlay 折射层只含
 /// 页面内容（不含栏子树），越过栏顶的 badge 若被裁会凭空消失
-class _DropletHoleClipper extends CustomClipper<Path> {
-  const _DropletHoleClipper({
+class DropletHoleClipper extends CustomClipper<Path> {
+  const DropletHoleClipper({
     required this.contentKey,
     required this.barKey,
     this.active = true,
@@ -164,33 +171,33 @@ class _DropletHoleClipper extends CustomClipper<Path> {
   }
 
   @override
-  bool shouldReclip(_DropletHoleClipper oldClipper) => true;
+  bool shouldReclip(DropletHoleClipper oldClipper) => true;
 }
 
 /// 仅裁剪绘制、不裁剪命中的胶囊孔裁剪容器：真实 tabRow 在水滴胶囊内
 /// 让位 overlay 重画图标（paint 裁剪），但命中测试保持完整——若用
 /// ClipPath，孔连命中一起裁掉，图标区域的点击/长按会穿透底栏落到
 /// 页面内容上（误触页面元素）
-class _PaintOnlyHoleClip extends SingleChildRenderObjectWidget {
-  const _PaintOnlyHoleClip({required this.clipper, super.child});
+class PaintOnlyHoleClip extends SingleChildRenderObjectWidget {
+  const PaintOnlyHoleClip({super.key, required this.clipper, super.child});
 
   final CustomClipper<Path> clipper;
 
   @override
   RenderObject createRenderObject(BuildContext context) =>
-      _RenderPaintOnlyHoleClip(clipper);
+      RenderPaintOnlyHoleClip(clipper);
 
   @override
   void updateRenderObject(
     BuildContext context,
-    covariant _RenderPaintOnlyHoleClip renderObject,
+    covariant RenderPaintOnlyHoleClip renderObject,
   ) {
     renderObject.clipper = clipper;
   }
 }
 
-class _RenderPaintOnlyHoleClip extends RenderProxyBox {
-  _RenderPaintOnlyHoleClip(this._clipper);
+class RenderPaintOnlyHoleClip extends RenderProxyBox {
+  RenderPaintOnlyHoleClip(this._clipper);
 
   CustomClipper<Path> _clipper;
 

@@ -2,18 +2,13 @@ import 'dart:convert';
 import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
-import 'dart:ui' as ui;
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:crypto/crypto.dart' show sha256;
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:image/image.dart' as img;
-import 'package:image_picker/image_picker.dart';
 import 'package:path/path.dart' as p;
 import '../../src/core/application_logger.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_player/video_player.dart';
 
@@ -23,28 +18,26 @@ import '../../src/core/app_colors.dart';
 import '../../src/core/app_http.dart';
 import '../../src/core/json_safe.dart';
 import '../../src/core/media_assets.dart';
-import '../../src/core/motion_photo.dart';
 import '../../src/core/settings.dart';
 import '../../src/navigation/routes.dart' show coverPageRoute;
 import '../../src/navigation/shell.dart';
 import '../../src/theme/page_wallpaper.dart'
     show PageWallpaper, themeLibraryProvider;
-import '../../src/widgets/custom_background.dart';
 import '../../src/widgets/glass_appbar.dart';
-import '../../src/widgets/sheet_dialog.dart';
 import '../../src/widgets/app_toast.dart';
 import '../../src/i18n/i18n.dart';
 import '../../src/widgets/press_scale.dart';
+import 'wallpaper_center_page.editor.dart';
+import 'wallpaper_center_page.upload.dart';
+import 'wallpaper_center_page.downloads.dart';
+export 'wallpaper_center_page.downloads.dart';
+export 'wallpaper_center_page.editor.dart';
+export 'wallpaper_center_page.upload.dart';
 part 'wallpaper_center_page.gallery.dart';
-part 'wallpaper_center_page.upload.dart';
-part 'wallpaper_center_page.downloads.dart';
-part 'wallpaper_center_page.editor.dart';
 
-part 'wallpaper_center_page.editor.ext1.dart';
-part 'wallpaper_center_page.editor.ext2.dart';
 part 'wallpaper_center_page.gallery.ext1.dart';
 
-final ValueNotifier<int> _downloadsRevision = ValueNotifier<int>(0);
+final ValueNotifier<int> downloadsRevision = ValueNotifier<int>(0);
 
 class WallpaperCenterPage extends ConsumerStatefulWidget {
   const WallpaperCenterPage({super.key, this.embedded = false});
@@ -139,8 +132,8 @@ class _WallpaperCenterPageState extends ConsumerState<WallpaperCenterPage>
                 children: [
                   if (_lastLoggedIn == true) ...[
                     _WallpaperBrowseTab(topInset: topInset),
-                    _MyUploadsTab(topInset: topInset),
-                    _MyDownloadsTab(topInset: topInset),
+                    MyUploadsTab(topInset: topInset),
+                    MyDownloadsTab(topInset: topInset),
                   ],
                   CustomWallpaperEditor(topInset: topInset),
                 ],
@@ -179,8 +172,8 @@ class _WallpaperCenterPageState extends ConsumerState<WallpaperCenterPage>
                 children: [
                   if (_lastLoggedIn == true) ...[
                     _WallpaperBrowseTab(topInset: topInset),
-                    _MyUploadsTab(topInset: topInset),
-                    _MyDownloadsTab(topInset: topInset),
+                    MyUploadsTab(topInset: topInset),
+                    MyDownloadsTab(topInset: topInset),
                   ],
                   CustomWallpaperEditor(topInset: topInset),
                 ],
@@ -221,7 +214,7 @@ extension _WallpaperPreviewPageStatePart2 on _WallpaperPreviewPageState {
     var imagePath = path;
     String? videoPath;
     if (_hasVideo) {
-      _setState(() => _busy = true);
+      setPageState(() => _busy = true);
       try {
         final poster = await _ensurePosterLocal();
         if (_isVideo) {
@@ -237,7 +230,7 @@ extension _WallpaperPreviewPageStatePart2 on _WallpaperPreviewPageState {
       } catch (_) {
         videoPath = null;
       } finally {
-        if (mounted) _setState(() => _busy = false);
+        if (mounted) setPageState(() => _busy = false);
       }
     }
     if (!mounted) return;
@@ -295,6 +288,6 @@ extension _WallpaperPreviewPageStatePart2 on _WallpaperPreviewPageState {
   Widget _spinner({double size = 16}) => SizedBox(
     width: size,
     height: size,
-    child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+    child: const CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
   );
 }

@@ -1,4 +1,12 @@
-part of 'account_api.dart';
+import 'dart:async';
+import 'dart:convert';
+import '../core/json_safe.dart';
+import '../core/library_platform.dart' show hostPlatformId;
+import '../rust/api.dart' as frb;
+import 'auth_provider.dart';
+import 'server_models.dart';
+import '../i18n/i18n.dart';
+import 'account_api.dart';
 
 extension AccountApiStats on AccountApi {
   static String _wallpaperString(dynamic v) => v == null ? '' : v.toString();
@@ -44,7 +52,7 @@ extension AccountApiStats on AccountApi {
   }
 
   Future<List<Map<String, dynamic>>> fetchWallpapers() async {
-    final data = await _auth.requestActionList('list_wallpapers', {
+    final data = await auth.requestActionList('list_wallpapers', {
       'platform': 'mobile',
     }, fetchTimeoutMs: 15000);
     final list = data is List ? data : const <dynamic>[];
@@ -52,11 +60,11 @@ extension AccountApiStats on AccountApi {
   }
 
   Future<List<Map<String, dynamic>>> fetchMyWallpapers() async {
-    final ciyuanxiId = _ciyuanxiId;
+    final ciyuanxiId = currentCiyuanxiId;
     if (ciyuanxiId == null || ciyuanxiId.isEmpty) {
       throw AuthException(tr('请先登录账号后再查看我的上传'));
     }
-    final data = await _auth.requestActionList('my_wallpapers', {
+    final data = await auth.requestActionList('my_wallpapers', {
       'ciyuanxi_id': ciyuanxiId,
       'platform': 'mobile',
     }, fetchTimeoutMs: 15000);
@@ -73,14 +81,14 @@ extension AccountApiStats on AccountApi {
     int videoDuration = 0,
     String mediaType = 'video',
   }) async {
-    final ciyuanxiId = _ciyuanxiId;
+    final ciyuanxiId = currentCiyuanxiId;
     if (ciyuanxiId == null || ciyuanxiId.isEmpty) {
       throw AuthException(tr('请先登录账号后再上传壁纸'));
     }
     final isVideo = videoData != null && videoData.isNotEmpty;
-    await _action('upload_wallpaper', {
+    await actionRequest('upload_wallpaper', {
       'ciyuanxi_id': ciyuanxiId,
-      'nickname': _auth.currentState.user?.nickname ?? '',
+      'nickname': auth.currentState.user?.nickname ?? '',
       'title': title,
       'description': description,
       'category': category.trim().isEmpty ? tr('用户上传') : category.trim(),
@@ -96,8 +104,8 @@ extension AccountApiStats on AccountApi {
     int limit = 50,
     String period = 'total',
   }) async {
-    final ciyuanxiId = _ciyuanxiId;
-    final data = await _action('get_leaderboard', {
+    final ciyuanxiId = currentCiyuanxiId;
+    final data = await actionRequest('get_leaderboard', {
       if (ciyuanxiId != null && ciyuanxiId.isNotEmpty)
         'ciyuanxi_id': ciyuanxiId,
       'limit': limit,
@@ -121,12 +129,12 @@ extension AccountApiStats on AccountApi {
     required int deltaDaily,
     int elapsedSecs = -1,
   }) async {
-    final ciyuanxiId = _ciyuanxiId;
+    final ciyuanxiId = currentCiyuanxiId;
     if (ciyuanxiId == null || ciyuanxiId.isEmpty) {
       return const {};
     }
     try {
-      final data = await _action('report_listen_stats', {
+      final data = await actionRequest('report_listen_stats', {
         'ciyuanxi_id': ciyuanxiId,
         'stats_mode': 'delta',
         'delta_duration': deltaTotal.clamp(0, 1 << 31),
@@ -159,11 +167,11 @@ extension AccountApiStats on AccountApi {
     required String batchId,
     required List<Map<String, dynamic>> events,
   }) async {
-    final ciyuanxiId = _ciyuanxiId;
+    final ciyuanxiId = currentCiyuanxiId;
     if (ciyuanxiId == null || ciyuanxiId.isEmpty) {
       throw StateError('未登录，听歌事件暂缓上报');
     }
-    final data = await _action('report_listen_events', {
+    final data = await actionRequest('report_listen_events', {
       'ciyuanxi_id': ciyuanxiId,
       'batch_id': batchId,
       'events': events,
@@ -182,12 +190,12 @@ extension AccountApiStats on AccountApi {
 
   /// 纯快照拉取：零上报，云端现算值（总/今日/近七日）。失败返回空表。
   Future<Map<String, dynamic>> fetchListenStatsSummary() async {
-    final ciyuanxiId = _ciyuanxiId;
+    final ciyuanxiId = currentCiyuanxiId;
     if (ciyuanxiId == null || ciyuanxiId.isEmpty) {
       return const {};
     }
     try {
-      final data = await _action('get_listen_stats_summary', {
+      final data = await actionRequest('get_listen_stats_summary', {
         'ciyuanxi_id': ciyuanxiId,
       }, fetchTimeoutMs: 15000);
       return {
@@ -202,11 +210,11 @@ extension AccountApiStats on AccountApi {
   }
 
   Future<void> reportAppOpen() async {
-    final info = await _deviceInfo();
-    await _fireAndForget('open', {
+    final info = await deviceInfo();
+    await fireAndForget('open', {
       ...info,
       'platform': 'mobile',
-      'ciyuanxi_id': _ciyuanxiId ?? '',
+      'ciyuanxi_id': currentCiyuanxiId ?? '',
     });
   }
 
@@ -217,8 +225,8 @@ extension AccountApiStats on AccountApi {
   ) async {
     final trimmed = keyword.trim();
     if (trimmed.isEmpty) return;
-    final info = await _deviceInfo();
-    await _fireAndForget('search', {
+    final info = await deviceInfo();
+    await fireAndForget('search', {
       'device_id': info['device_id'],
       'keyword': trimmed,
       'source': source,
@@ -228,8 +236,8 @@ extension AccountApiStats on AccountApi {
 
   Future<void> reportInputStats(int charCount) async {
     if (charCount <= 0) return;
-    final info = await _deviceInfo();
-    await _fireAndForget('input_stats', {
+    final info = await deviceInfo();
+    await fireAndForget('input_stats', {
       'device_id': info['device_id'],
       'char_count': charCount,
     });
@@ -241,8 +249,8 @@ extension AccountApiStats on AccountApi {
     String errorStack = '',
     String page = '',
   }) async {
-    final info = await _deviceInfo();
-    await _fireAndForget('error', {
+    final info = await deviceInfo();
+    await fireAndForget('error', {
       ...info,
       'platform': hostPlatformId(),
       'error_type': errorType,
@@ -262,8 +270,8 @@ extension AccountApiStats on AccountApi {
     required int listenDuration,
     required int playCount,
   }) async {
-    final info = await _deviceInfo();
-    await _fireAndForget('report_user_behavior', {
+    final info = await deviceInfo();
+    await fireAndForget('report_user_behavior', {
       ...info,
       'song_id': songId,
       'song_name': songName,
@@ -281,7 +289,7 @@ extension AccountApiStats on AccountApi {
   /// 必须走 [AuthNotifier.requestActionList]：该 action 的 `data` 是**数组**，
   /// 走 `requestAction` 会在把 `data` 转 `Map` 时抛类型错。
   Future<dynamic> listThemes({String platform = 'mobile'}) {
-    return _auth.requestActionList('list_themes', {'platform': platform});
+    return auth.requestActionList('list_themes', {'platform': platform});
   }
 
   /// 我的上传：返回该弦予号上传的全部主题（服务端不过滤 status，含待审）。
@@ -291,7 +299,7 @@ extension AccountApiStats on AccountApi {
     required String ciyuanxiId,
     String platform = 'mobile',
   }) {
-    return _auth.requestActionList('my_themes', {
+    return auth.requestActionList('my_themes', {
       'ciyuanxi_id': ciyuanxiId,
       'platform': platform,
     });

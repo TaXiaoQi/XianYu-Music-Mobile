@@ -1,32 +1,54 @@
-part of 'search_page.dart';
+import '../../src/core/json_safe.dart';
+import 'dart:async';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import '../../src/core/application_logger.dart';
+import '../../src/library/library_provider.dart';
+import '../../src/navigation/shell.dart';
+import '../../src/responsive/landscape.dart';
+import '../../src/plugin/plugin_catalog.dart';
+import '../../src/plugin/plugin_host_fallback.dart';
+import '../../src/plugin/plugin_models.dart';
+import '../../src/plugin/plugin_provider.dart';
+import '../../src/playlist/playlist_provider.dart';
+import '../../src/widgets/cover_image.dart';
+import '../../src/widgets/stagger_in.dart';
+import '../../src/widgets/online_cover.dart';
+import '../../src/widgets/press_scale.dart';
+import '../home/online_detail_page.dart';
+import '../library/song_list_page.dart';
+import '../../src/i18n/i18n.dart';
+import 'search_page.dart';
 
 // ==================== 歌手/专辑/歌单 tab ====================
 
-class _CatalogTab extends ConsumerStatefulWidget {
-  final _CatalogKind kind;
+class CatalogTab extends ConsumerStatefulWidget {
+  final CatalogKind kind;
   final String keyword;
-  final _SourceItem source;
+  final SourceItem source;
 
-  const _CatalogTab({
+  const CatalogTab({
+    super.key,
     required this.kind,
     required this.keyword,
     required this.source,
   });
 
   @override
-  ConsumerState<_CatalogTab> createState() => _CatalogTabState();
+  ConsumerState<CatalogTab> createState() => _CatalogTabState();
 }
 
-class _CatalogTabState extends ConsumerState<_CatalogTab>
+class _CatalogTabState extends ConsumerState<CatalogTab>
     with AutomaticKeepAliveClientMixin {
-  void _pageSetState(VoidCallback fn) => setState(fn);
-  List<_CatalogItem> _items = const [];
-  bool _loading = false;
-  String _searchedHash = '';
-  _CatalogKind? _searchedKind;
+  void pageSetState(VoidCallback fn) => setState(fn);
+  List<CatalogItem> _items = const [];
+  bool loading = false;
+  String searchedHash = '';
+  CatalogKind? _searchedKind;
   int _page = 1;
-  bool _hasMore = false;
-  bool _loadingMore = false;
+  bool hasMore = false;
+  bool loadingMore = false;
 
   /// 歌手/专辑/歌单网格：桌面端搜索目录网格同款按行入场（base 200ms / 行 140ms / 600ms）
   late final StaggerWindow _gridStagger = StaggerWindow(
@@ -36,7 +58,7 @@ class _CatalogTabState extends ConsumerState<_CatalogTab>
     durationMs: 600,
     maxRows: 7,
     onClosed: () {
-      if (mounted) _pageSetState(() {});
+      if (mounted) pageSetState(() {});
     },
   );
 
@@ -48,17 +70,17 @@ class _CatalogTabState extends ConsumerState<_CatalogTab>
     super.initState();
     if (widget.keyword.trim().isNotEmpty) {
       final q = widget.keyword.trim();
-      _search(q, '${widget.source.id}|${widget.kind.name}|$q');
+      search(q, '${widget.source.id}|${widget.kind.name}|$q');
     }
   }
 
   @override
-  void didUpdateWidget(covariant _CatalogTab oldWidget) {
+  void didUpdateWidget(covariant CatalogTab oldWidget) {
     super.didUpdateWidget(oldWidget);
     final q = widget.keyword.trim();
     if (q.isEmpty) return;
     final hash = '${widget.source.id}|${widget.kind.name}|$q';
-    if (hash != _searchedHash) _search(q, hash);
+    if (hash != searchedHash) search(q, hash);
   }
 
   @override
@@ -75,17 +97,17 @@ class _CatalogTabState extends ConsumerState<_CatalogTab>
     final name = _kindName(widget.kind);
 
     if (q.isEmpty) {
-      return _emptyHint(
+      return emptyHint(
         tr('输入关键词搜索{name}', {'name': name}),
         scheme,
         source: widget.source.name,
       );
     }
-    if (_loading && _items.isEmpty) {
+    if (loading && _items.isEmpty) {
       return const Center(child: CircularProgressIndicator());
     }
     if (_items.isEmpty) {
-      return _emptyHint(
+      return emptyHint(
         tr('没有找到相关{name}', {'name': name}),
         scheme,
         source: widget.source.name,
@@ -97,7 +119,7 @@ class _CatalogTabState extends ConsumerState<_CatalogTab>
     return _buildCatalogGrid(
       scheme,
       bottomInset: 92.0 + MediaQuery.paddingOf(context).bottom,
-      showMore: _isLxPlaylist && _loadingMore,
+      showMore: _isLxPlaylist && loadingMore,
     );
   }
 
@@ -107,7 +129,7 @@ class _CatalogTabState extends ConsumerState<_CatalogTab>
     required double bottomInset,
     required bool showMore,
   }) {
-    final isArtist = widget.kind == _CatalogKind.artist;
+    final isArtist = widget.kind == CatalogKind.artist;
     return NotificationListener<ScrollNotification>(
       onNotification: (n) {
         if (n.depth == 0) {
@@ -127,7 +149,7 @@ class _CatalogTabState extends ConsumerState<_CatalogTab>
             // 水平 14 的页边距与榜单页一致，保证 3 列下卡片宽度和间距相同
             padding: EdgeInsets.fromLTRB(
               14,
-              _ContentTopInsetScope.of(context),
+              ContentTopInsetScope.of(context),
               14,
               bottomInset,
             ),
@@ -186,7 +208,7 @@ class _CatalogTabState extends ConsumerState<_CatalogTab>
     );
   }
 
-  Widget _catalogGridCard(_CatalogItem item, {required bool compact}) {
+  Widget _catalogGridCard(CatalogItem item, {required bool compact}) {
     final scheme = Theme.of(context).colorScheme;
     final subtitle = [
       item.subtitle,
@@ -228,7 +250,7 @@ class _CatalogTabState extends ConsumerState<_CatalogTab>
     );
   }
 
-  Widget _catalogGridCover(_CatalogItem item, {required bool compact}) {
+  Widget _catalogGridCover(CatalogItem item, {required bool compact}) {
     final scheme = Theme.of(context).colorScheme;
     final size = compact ? 92.0 : 200.0;
     final radius = compact ? 10.0 : 12.0;
@@ -252,7 +274,7 @@ class _CatalogTabState extends ConsumerState<_CatalogTab>
   }
 
   /// 歌手网格卡片：圆形头像 + 居中标题/副标题（桌面端搜索目录网格同款）
-  Widget _artistGridCard(_CatalogItem item, {required bool compact}) {
+  Widget _artistGridCard(CatalogItem item, {required bool compact}) {
     final scheme = Theme.of(context).colorScheme;
     final subtitle = [
       item.subtitle,
@@ -291,7 +313,7 @@ class _CatalogTabState extends ConsumerState<_CatalogTab>
     );
   }
 
-  Widget _artistGridAvatar(_CatalogItem item) {
+  Widget _artistGridAvatar(CatalogItem item) {
     const size = 88.0;
     final a = item.localArtist;
     if (a != null) {
@@ -301,7 +323,7 @@ class _CatalogTabState extends ConsumerState<_CatalogTab>
         height: size,
         radius: size / 2,
         icon: Icons.person,
-        placeholder: _letterLeading(a.name, Theme.of(context).colorScheme),
+        placeholder: letterLeading(a.name, Theme.of(context).colorScheme),
       );
     }
     return OnlineCover(url: item.coverUrl, size: size, radius: size / 2);
@@ -310,41 +332,41 @@ class _CatalogTabState extends ConsumerState<_CatalogTab>
 
 extension _CatalogTabSearch on _CatalogTabState {
   bool get _isLxPlaylist =>
-      widget.source.type == _SourceType.lx &&
-      widget.kind == _CatalogKind.playlist;
+      widget.source.type == SourceType.lx &&
+      widget.kind == CatalogKind.playlist;
 
-  String _kindName(_CatalogKind k) => switch (k) {
-    _CatalogKind.artist => tr('歌手'),
-    _CatalogKind.album => tr('专辑'),
-    _CatalogKind.playlist => tr('歌单'),
+  String _kindName(CatalogKind k) => switch (k) {
+    CatalogKind.artist => tr('歌手'),
+    CatalogKind.album => tr('专辑'),
+    CatalogKind.playlist => tr('歌单'),
   };
 
-  List<PluginSource> _plugins() => ref.read(pluginManagerProvider).sources;
+  List<PluginSource> plugins() => ref.read(pluginManagerProvider).sources;
 
-  Future<void> _search(String q, String hash) async {
+  Future<void> search(String q, String hash) async {
     final src = widget.source;
-    _pageSetState(() {
-      _searchedHash = hash;
-      _loading = q.isNotEmpty;
+    pageSetState(() {
+      searchedHash = hash;
+      loading = q.isNotEmpty;
       // 新搜索发起时先清上一轮结果，避免旧关键词/旧源的内容在新搜索期间
       // 被误点播或误显示「已加载全部」
       if (q.isNotEmpty || _searchedKind != widget.kind) _items = const [];
       _page = 1;
-      _hasMore = false;
-      _loadingMore = false;
+      hasMore = false;
+      loadingMore = false;
     });
     if (q.isEmpty) return;
 
-    final List<_CatalogItem> out = [];
+    final List<CatalogItem> out = [];
     try {
       if (src.isLocal) {
         out.addAll(_searchLocal(q));
-      } else if (src.type == _SourceType.musicfree) {
+      } else if (src.type == SourceType.musicfree) {
         out.addAll(await _searchMusicFree(q));
       } else {
-        if (widget.kind == _CatalogKind.playlist) {
+        if (widget.kind == CatalogKind.playlist) {
           final sheets = await _fetchLxSheets(q, 1);
-          _hasMore = sheets.length >= 30;
+          hasMore = sheets.length >= 30;
           out.addAll(_lxSheetsItems(sheets));
         } else {
           out.addAll(await _searchLxDerive(q));
@@ -353,36 +375,36 @@ extension _CatalogTabSearch on _CatalogTabState {
     } catch (e) {
       AppLog.warn('plugin', '[search] ${widget.source.name} 搜索异常: $e');
       if (!mounted) return;
-      if (_searchedHash != hash) return;
-      _pageSetState(() {
-        _searchedHash = '';
+      if (searchedHash != hash) return;
+      pageSetState(() {
+        searchedHash = '';
         _items = const [];
-        _loading = false;
+        loading = false;
       });
       return;
     }
     if (!mounted) return;
-    if (_searchedHash != hash) return;
+    if (searchedHash != hash) return;
     _gridStagger.start();
-    _pageSetState(() {
+    pageSetState(() {
       _items = out;
       _searchedKind = widget.kind;
-      _loading = false;
+      loading = false;
     });
   }
 
-  List<_CatalogItem> _searchLocal(String q) {
+  List<CatalogItem> _searchLocal(String q) {
     final lower = q.toLowerCase();
     final tag = tr('本地');
-    final out = <_CatalogItem>[];
+    final out = <CatalogItem>[];
     try {
       switch (widget.kind) {
-        case _CatalogKind.artist:
+        case CatalogKind.artist:
           final artists = ref.read(libraryProvider).artists;
           for (final a in artists) {
             if (a.name.toLowerCase().contains(lower)) {
               out.add(
-                _CatalogItem(
+                CatalogItem(
                   kind: 'artist',
                   title: a.name,
                   subtitle: tr('{n} 首', {'n': a.count}),
@@ -392,13 +414,13 @@ extension _CatalogTabSearch on _CatalogTabState {
               );
             }
           }
-        case _CatalogKind.album:
+        case CatalogKind.album:
           final albums = ref.read(libraryProvider).albums;
           for (final a in albums) {
             if (a.name.toLowerCase().contains(lower) ||
                 a.artist.toLowerCase().contains(lower)) {
               out.add(
-                _CatalogItem(
+                CatalogItem(
                   kind: 'album',
                   title: a.name,
                   subtitle: tr('{artist} · {n} 首', {
@@ -411,12 +433,12 @@ extension _CatalogTabSearch on _CatalogTabState {
               );
             }
           }
-        case _CatalogKind.playlist:
+        case CatalogKind.playlist:
           final playlists = ref.read(playlistManagerProvider).playlists;
           for (final p in playlists) {
             if (p.name.toLowerCase().contains(lower)) {
               out.add(
-                _CatalogItem(
+                CatalogItem(
                   kind: 'playlist',
                   title: p.name,
                   subtitle: tr('{n} 首', {'n': p.songs.length}),
@@ -433,19 +455,19 @@ extension _CatalogTabSearch on _CatalogTabState {
     return out;
   }
 
-  Future<List<_CatalogItem>> _searchMusicFree(String q) async {
+  Future<List<CatalogItem>> _searchMusicFree(String q) async {
     final engine = await ref.read(pluginEngineProvider.future);
     final source = widget.source;
-    final catalog = PluginCatalogService(engine, _plugins());
-    final out = <_CatalogItem>[];
+    final catalog = PluginCatalogService(engine, plugins());
+    final out = <CatalogItem>[];
     final tag = source.name;
     try {
       switch (widget.kind) {
-        case _CatalogKind.artist:
+        case CatalogKind.artist:
           final list = await catalog.searchArtists(source.plugin!, q);
           for (final a in list) {
             out.add(
-              _CatalogItem(
+              CatalogItem(
                 kind: 'artist',
                 title: a.name,
                 coverUrl: a.avatarUrl,
@@ -455,11 +477,11 @@ extension _CatalogTabSearch on _CatalogTabState {
               ),
             );
           }
-        case _CatalogKind.album:
+        case CatalogKind.album:
           final list = await catalog.searchAlbums(source.plugin!, q);
           for (final a in list) {
             out.add(
-              _CatalogItem(
+              CatalogItem(
                 kind: 'album',
                 title: a.name,
                 subtitle: a.artist,
@@ -470,11 +492,11 @@ extension _CatalogTabSearch on _CatalogTabState {
               ),
             );
           }
-        case _CatalogKind.playlist:
+        case CatalogKind.playlist:
           final list = await catalog.searchSheets(source.plugin!, q);
           for (final s in list) {
             out.add(
-              _CatalogItem(
+              CatalogItem(
                 kind: 'playlist',
                 title: s.title,
                 subtitle: s.subtitle,
@@ -492,7 +514,7 @@ extension _CatalogTabSearch on _CatalogTabState {
     return out;
   }
 
-  Future<List<_CatalogItem>> _searchLxDerive(String q) async {
+  Future<List<CatalogItem>> _searchLxDerive(String q) async {
     final engine = await ref.read(pluginEngineProvider.future);
     final source = widget.source;
     final songs = await engine.searchInPlugin(
@@ -501,8 +523,8 @@ extension _CatalogTabSearch on _CatalogTabState {
       q,
       limit: 60,
     );
-    final isArtist = widget.kind == _CatalogKind.artist;
-    final map = <String, _CatalogItem>{};
+    final isArtist = widget.kind == CatalogKind.artist;
+    final map = <String, CatalogItem>{};
     for (final s in songs) {
       final key = isArtist ? s.singer.trim() : s.albumName.trim();
       if (key.isEmpty) continue;
@@ -511,7 +533,7 @@ extension _CatalogTabSearch on _CatalogTabState {
         existing.directSongs.add(s);
         continue;
       }
-      map[key] = _CatalogItem(
+      map[key] = CatalogItem(
         kind: isArtist ? 'artist' : 'album',
         title: key,
         subtitle: isArtist ? '' : s.singer,
@@ -535,9 +557,9 @@ extension _CatalogTabSearch on _CatalogTabState {
     );
   }
 
-  List<_CatalogItem> _lxSheetsItems(List<Map<String, dynamic>> sheets) {
+  List<CatalogItem> _lxSheetsItems(List<Map<String, dynamic>> sheets) {
     final source = widget.source;
-    final out = <_CatalogItem>[];
+    final out = <CatalogItem>[];
     for (final s in sheets) {
       final trackCount = s['trackCount'];
       final playCount = s['playCount'];
@@ -546,10 +568,10 @@ extension _CatalogTabSearch on _CatalogTabState {
           jsonString(s['artist']),
         if (trackCount is num && trackCount > 0)
           tr('{n} 首', {'n': trackCount.toInt()}),
-        if (playCount is num && playCount > 0) _formatPlayCount(playCount),
+        if (playCount is num && playCount > 0) formatPlayCount(playCount),
       ];
       out.add(
-        _CatalogItem(
+        CatalogItem(
           kind: 'playlist',
           title: jsonString(s['title']),
           subtitle: parts.join(' · '),
@@ -564,28 +586,28 @@ extension _CatalogTabSearch on _CatalogTabState {
   }
 
   Future<void> _loadNextLxPage() async {
-    if (_loading || _loadingMore || !_hasMore) return;
+    if (loading || loadingMore || !hasMore) return;
     final q = widget.keyword.trim();
     if (q.isEmpty) return;
-    _pageSetState(() => _loadingMore = true);
+    pageSetState(() => loadingMore = true);
     final next = _page + 1;
     try {
       final sheets = await _fetchLxSheets(q, next);
       if (!mounted) return;
       final add = _lxSheetsItems(sheets);
-      _pageSetState(() {
+      pageSetState(() {
         if (add.isNotEmpty) {
           _items = [..._items, ...add];
           _page = next;
         }
-        _hasMore = sheets.length >= 30;
-        _loadingMore = false;
+        hasMore = sheets.length >= 30;
+        loadingMore = false;
       });
     } catch (_) {
       if (!mounted) return;
-      _pageSetState(() {
-        _hasMore = false;
-        _loadingMore = false;
+      pageSetState(() {
+        hasMore = false;
+        loadingMore = false;
       });
     }
   }
@@ -596,7 +618,7 @@ extension _CatalogTabSearch on _CatalogTabState {
     _loadNextLxPage();
   }
 
-  void _open(_CatalogItem item) {
+  void _open(CatalogItem item) {
     FocusScope.of(context).unfocus();
     final landscape = useLandscape(ref);
     if (item.localArtist != null) {

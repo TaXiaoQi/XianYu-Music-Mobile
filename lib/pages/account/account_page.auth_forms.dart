@@ -18,7 +18,10 @@ extension _AccountPageAuthForms on _AccountPageState {
                   const SizedBox(height: 12),
                   Text(
                     tr('弦予音乐'),
-                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                    style: const TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                   const SizedBox(height: 2),
                   Text(

@@ -158,7 +158,7 @@ class _CoverImageState extends ConsumerState<CoverImage> {
       unawaited(
         guardFuture(
           _ensureThumbPath(),
-          tag: 'lib/src/widgets/cover_image.dart:157',
+          tag: 'lib/src/widgets/cover_image.dart:159',
         ),
       );
     }
@@ -399,7 +399,7 @@ class _CoverImageState extends ConsumerState<CoverImage> {
     unawaited(
       guardFuture(
         _prewarmThumbPath(songPath, dbPath, cacheRoot),
-        tag: 'lib/src/widgets/cover_image.dart:392',
+        tag: 'lib/src/widgets/cover_image.dart:400',
       ),
     );
     if (hadFull) return;
@@ -416,7 +416,7 @@ class _CoverImageState extends ConsumerState<CoverImage> {
         unawaited(
           guardFuture(
             _warmLocalImage(p),
-            tag: 'lib/src/widgets/cover_image.dart:404',
+            tag: 'lib/src/widgets/cover_image.dart:417',
           ),
         );
       }

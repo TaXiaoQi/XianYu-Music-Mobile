@@ -1,4 +1,20 @@
-part of 'player_provider.dart';
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
+import '../core/application_logger.dart';
+import '../core/db_path.dart';
+import '../core/json_safe.dart';
+import '../core/settings.dart';
+import '../library/saf_channel.dart';
+import '../remote/remote_library_service.dart';
+import 'media_url.dart';
+import 'cast_provider.dart';
+import 'online_quality_probe.dart';
+import '../i18n/i18n.dart';
+import 'player_provider.dart';
 
 extension PlayerNotifierCast on PlayerNotifier {
   // ---------------- DLNA 投屏支持 ----------------
@@ -6,19 +22,19 @@ extension PlayerNotifierCast on PlayerNotifier {
   Future<void> pauseLocalEngine() async {
     statsReporter.flush(state);
     // 不经 toggle，需自行标注来源，否则日志只显示 origin=unknown
-    _pauseOrigin = 'castLocalEngine';
+    pauseOrigin = 'castLocalEngine';
     try {
-      await _stopExclusive();
+      await stopExclusive();
     } catch (e) {
       AppLog.warn('player', '停止独占失败: $e');
     }
     try {
-      await _player.pause();
+      await player.pause();
     } catch (e) {
       AppLog.warn('player', '暂停播放器失败: $e');
     }
     state = state.copyWith(isPlaying: false);
-    _syncToSystemMediaSession();
+    syncToSystemMediaSession();
   }
 
   void syncCastPosition(double pos, double dur, bool playing) {
@@ -39,15 +55,15 @@ extension PlayerNotifierCast on PlayerNotifier {
     String coverUrl = '',
     String lyricUrl = '',
   }) async {
-    await _stopExclusive();
-    _playEpoch++;
+    await stopExclusive();
+    playEpoch++;
     statsReporter.flush(state);
     statsReporter.resetCounters();
-    _restoredOnlinePending = null;
-    _restoredLocalPending = null;
-    if (_activeProbeKey != null) {
-      onlineQualityProbeRegistry.invalidate(_activeProbeKey!);
-      _activeProbeKey = null;
+    restoredOnlinePending = null;
+    restoredLocalPending = null;
+    if (activeProbeKey != null) {
+      onlineQualityProbeRegistry.invalidate(activeProbeKey!);
+      activeProbeKey = null;
     }
     final item = QueueItem(
       path: uri,
@@ -68,21 +84,21 @@ extension PlayerNotifierCast on PlayerNotifier {
       resolving: false,
       error: null,
     );
-    _syncToSystemMediaSession();
+    syncToSystemMediaSession();
     try {
       // 被投播放按 DLNA 语义强制原速：DSP 管线与 ExoPlayer 均不吃
       // 本机音效里的变速/变调设置，否则桌面端原速音频会被加速播放
-      await _startOnlineUrl(uri, item: item, castPlayback: true);
+      await startOnlineUrl(uri, item: item, castPlayback: true);
       state = state.copyWith(isPlaying: true);
       statsReporter.noteTrackStart();
-      _syncToSystemMediaSession();
+      syncToSystemMediaSession();
     } catch (e) {
       state = state.copyWith(
         isPlaying: false,
         error: tr('播放失败：{e}', {'e': e.toString()}),
       );
-      _showPlaybackToast(tr('DLNA 投放播放失败'));
-      _syncToSystemMediaSession();
+      showPlaybackToast(tr('DLNA 投放播放失败'));
+      syncToSystemMediaSession();
     }
   }
 
@@ -92,20 +108,20 @@ extension PlayerNotifierCast on PlayerNotifier {
       if (json != null && json.isNotEmpty) {
         final songJson =
             (jsonMap(jsonDecode(json)) ?? const <String, dynamic>{});
-        final s0 = _ref.read(settingsProvider).valueOrNull;
+        final s0 = stateRef.read(settingsProvider).valueOrNull;
         final fb0 = s0?.onlineQualityFallbackBehavior ?? 'lower';
         final preferred =
-            _sessionQualityOverride ??
+            sessionQualityOverride ??
             s0?.onlineDefaultQuality ??
             item.onlineQuality ??
             '320k';
-        final candidates = PlayerNotifier._qualityCandidates(preferred, fb0);
-        final key = _songProbeKey(songJson, item);
+        final candidates = PlayerNotifier.qualityCandidates(preferred, fb0);
+        final key = songProbeKey(songJson, item);
         final probe = onlineQualityProbeRegistry.ensure(
           key,
-          _buildResolveCallback(songJson, item),
+          buildResolveCallback(songJson, item),
         );
-        _activeProbeKey = key;
+        activeProbeKey = key;
         final start = await probe
             .startBest(preferred, candidates)
             .timeout(const Duration(seconds: 45), onTimeout: () => null);
@@ -118,13 +134,13 @@ extension PlayerNotifierCast on PlayerNotifier {
               await withBilibiliStreamCookie(
                 clean,
                 normalizeMediaRequestHeaders(clean, start.headers),
-                dataDir: _ref.read(appDataDirProvider.future),
+                dataDir: stateRef.read(appDataDirProvider.future),
               ) ??
               const {},
           isRemote: true,
         );
       }
-      final url = await _resolveOnlineUrl(item);
+      final url = await resolveOnlineUrl(item);
       if (url == null) return null;
       final clean = sanitizeMediaUrl(url.url);
       if (clean.isEmpty) return null;
@@ -134,14 +150,16 @@ extension PlayerNotifierCast on PlayerNotifier {
             await withBilibiliStreamCookie(
               clean,
               normalizeMediaRequestHeaders(clean, url.headers),
-              dataDir: _ref.read(appDataDirProvider.future),
+              dataDir: stateRef.read(appDataDirProvider.future),
             ) ??
             const {},
         isRemote: true,
       );
     }
-    if (PlayerNotifier._isRemotePath(item.path)) {
-      final plan = await RemoteLibraryService(_ref).playbackSource(item.path);
+    if (PlayerNotifier.isRemotePath(item.path)) {
+      final plan = await RemoteLibraryService(
+        stateRef,
+      ).playbackSource(item.path);
       if (plan.isCached) {
         return CastMediaResolution(
           url: plan.cachedPath!,
@@ -168,21 +186,21 @@ extension PlayerNotifierCast on PlayerNotifier {
     return CastMediaResolution(url: target, headers: const {}, isRemote: false);
   }
 
-  Future<void> _castFollowPlay(
+  Future<void> castFollowPlay(
     QueueItem item,
     int epoch, {
     double startAtSecs = 0,
   }) async {
     state = state.copyWith(resolving: item.isOnline);
     final media = await resolveForCast(item);
-    if (epoch != _playEpoch) return;
+    if (epoch != playEpoch) return;
     if (media == null) throw StateError(tr('无法获取播放链接'));
     try {
-      await _player.stop();
+      await player.stop();
     } catch (e) {
       AppLog.warn('player', '播放器停止失败: $e');
     }
-    await _ref
+    await stateRef
         .read(dlnaCastProvider.notifier)
         .castMedia(
           title: item.title,
@@ -195,7 +213,7 @@ extension PlayerNotifierCast on PlayerNotifier {
           coverUrl: item.coverUrl,
           startAtSecs: startAtSecs,
         );
-    if (epoch != _playEpoch) return;
+    if (epoch != playEpoch) return;
     state = state.copyWith(isPlaying: true, resolving: false);
   }
 }

@@ -82,7 +82,7 @@ Future<String> _readResponseTextLimited(
         sub.cancel().catchError((Object e) {
           AppLog.debug('async', '忽略异步异常: $e');
         }),
-        tag: 'lib/src/plugin/plugin_provider.dart:80',
+        tag: 'lib/src/plugin/plugin_provider.dart:81',
       ),
     );
     if (!completer.isCompleted) completer.completeError(error);
@@ -225,7 +225,7 @@ final pluginEngineProvider = FutureProvider<PluginEngine>((ref) async {
   unawaited(
     guardFuture(
       engine.ensureFormatRules(),
-      tag: 'lib/src/plugin/plugin_provider.dart:222',
+      tag: 'lib/src/plugin/plugin_provider.dart:226',
     ),
   );
   try {

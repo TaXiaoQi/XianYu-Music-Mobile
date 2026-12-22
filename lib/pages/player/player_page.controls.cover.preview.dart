@@ -1,7 +1,20 @@
-part of 'player_page.dart';
+import 'package:flutter/foundation.dart' show compute;
+import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../src/cloud/cloud_head_meta.dart';
+import '../../src/core/application_logger.dart';
+import '../../src/core/db_path.dart';
+import '../../src/lyrics/lyrics_repository.dart';
+import '../../src/lyrics/lyric_parser.dart';
+import '../../src/player/player_provider.dart';
+import '../../src/rust/api.dart';
+import '../../src/widgets/press_scale.dart';
+import 'dart:async';
+import 'player_page.dart';
 
-class _MessageCircleIcon extends StatelessWidget {
-  const _MessageCircleIcon({this.size = 24, this.color});
+class MessageCircleIcon extends StatelessWidget {
+  const MessageCircleIcon({super.key, this.size = 24, this.color});
 
   final double size;
   final Color? color;
@@ -50,8 +63,9 @@ class _MessageCirclePainter extends CustomPainter {
       oldDelegate.color != color;
 }
 
-class _SegmentSwitcher extends StatelessWidget {
-  const _SegmentSwitcher({
+class SegmentSwitcher extends StatelessWidget {
+  const SegmentSwitcher({
+    super.key,
     required this.items,
     required this.index,
     required this.onChanged,
@@ -109,73 +123,73 @@ class _SegmentSwitcher extends StatelessWidget {
   }
 }
 
-class _LyricPreview extends ConsumerStatefulWidget {
-  const _LyricPreview({required this.current, this.align = 'left'});
+class LyricPreview extends ConsumerStatefulWidget {
+  const LyricPreview({super.key, required this.current, this.align = 'left'});
   final QueueItem? current;
 
   final String align;
 
   @override
-  ConsumerState<_LyricPreview> createState() => _LyricPreviewState();
+  ConsumerState<LyricPreview> createState() => _LyricPreviewState();
 }
 
-class _LyricPreviewState extends ConsumerState<_LyricPreview>
+class _LyricPreviewState extends ConsumerState<LyricPreview>
     with TickerProviderStateMixin {
   static const double _kLineH = 23.0;
 
-  List<_LyricLineItem> _lines = const [];
+  List<LyricLineItem> lyricLines = const [];
   // 请求代际：切换歌曲时旧 _load 可能仍在飞行，晚到者不能覆盖新歌的歌词
   int _loadGen = 0;
 
-  final ValueNotifier<double> _progress = ValueNotifier<double>(0);
-  double _anchorPos = 0;
-  final Stopwatch _anchorWatch = Stopwatch();
-  Ticker? _ticker;
+  final ValueNotifier<double> playbackProgress = ValueNotifier<double>(0);
+  double anchorPos = 0;
+  final Stopwatch anchorWatch = Stopwatch();
+  Ticker? ticker;
 
   @override
   void initState() {
     super.initState();
-    _anchorPos = ref.read(playerProvider).position;
-    _progress.value = _anchorPos;
-    _ticker = createTicker(_onPreviewTick);
+    anchorPos = ref.read(playerProvider).position;
+    playbackProgress.value = anchorPos;
+    ticker = createTicker(_onPreviewTick);
     _syncPreviewTicker();
     _load();
   }
 
   void _onPreviewTick(Duration _) {
-    final next = _anchorPos + _anchorWatch.elapsedMilliseconds / 1000.0;
-    if ((next - _progress.value).abs() < 0.002) return;
-    _progress.value = next;
+    final next = anchorPos + anchorWatch.elapsedMilliseconds / 1000.0;
+    if ((next - playbackProgress.value).abs() < 0.002) return;
+    playbackProgress.value = next;
   }
 
   void _onPreviewPositionChanged(double next) {
-    _anchorPos = next;
-    _anchorWatch.reset();
-    _progress.value = next;
+    anchorPos = next;
+    anchorWatch.reset();
+    playbackProgress.value = next;
     _syncPreviewTicker();
   }
 
   void _syncPreviewTicker() {
     final isPlaying = ref.read(playerProvider).isPlaying;
-    if (isPlaying && !(_ticker?.isActive ?? false)) {
-      _anchorWatch
+    if (isPlaying && !(ticker?.isActive ?? false)) {
+      anchorWatch
         ..reset()
         ..start();
-      _ticker!.start();
-    } else if (!isPlaying && (_ticker?.isActive ?? false)) {
-      _ticker!.stop();
-      _anchorWatch.stop();
-      _progress.value = _anchorPos;
+      ticker!.start();
+    } else if (!isPlaying && (ticker?.isActive ?? false)) {
+      ticker!.stop();
+      anchorWatch.stop();
+      playbackProgress.value = anchorPos;
     }
   }
 
   @override
-  void didUpdateWidget(_LyricPreview old) {
+  void didUpdateWidget(LyricPreview old) {
     super.didUpdateWidget(old);
     if (old.current?.path != widget.current?.path) {
-      _lines = const [];
-      _anchorPos = ref.read(playerProvider).position;
-      _progress.value = _anchorPos;
+      lyricLines = const [];
+      anchorPos = ref.read(playerProvider).position;
+      playbackProgress.value = anchorPos;
       _syncPreviewTicker();
       _load();
     }
@@ -183,8 +197,8 @@ class _LyricPreviewState extends ConsumerState<_LyricPreview>
 
   @override
   void dispose() {
-    _ticker?.dispose();
-    _progress.dispose();
+    ticker?.dispose();
+    playbackProgress.dispose();
     super.dispose();
   }
 
@@ -193,10 +207,10 @@ class _LyricPreviewState extends ConsumerState<_LyricPreview>
     final path = item?.path ?? '';
     if (path.isEmpty) return;
     final token = ++_loadGen;
-    final cached = _lyricsCache[path];
+    final cached = lyricsCache[path];
     if (cached != null && cached.isNotEmpty) {
       if (mounted && token == _loadGen) {
-        setState(() => _lines = cached);
+        setState(() => lyricLines = cached);
       }
       return;
     }
@@ -204,12 +218,12 @@ class _LyricPreviewState extends ConsumerState<_LyricPreview>
       // cloud:// 曲目 isOnline 恒为 false（仅插件/直链源为 true），
       // 必须显式加入，否则网盘曲目永远走本地 DB 分支拿不到内嵌歌词
       if (item!.isOnline || item.path.startsWith('cloud://')) {
-        final lines = _lyricLinesToViewItems(
+        final lines = lyricLinesToViewItems(
           await ref.read(lyricsRepositoryProvider).fetchLyrics(item),
         );
-        if (lines.isNotEmpty) _cacheLyrics(path, lines);
+        if (lines.isNotEmpty) cacheLyrics(path, lines);
         if (!mounted || token != _loadGen) return;
-        setState(() => _lines = lines);
+        setState(() => lyricLines = lines);
         // 云盘曲目：内嵌歌词可能晚到（慢 CDN 首探 2 分钟级），插件搜索
         // 结果先显示；预探完成命中内嵌时再覆盖刷新（桌面同款行为）。
         if (item.path.startsWith('cloud://')) {
@@ -228,8 +242,8 @@ class _LyricPreviewState extends ConsumerState<_LyricPreview>
                 if (!mounted || emb.isEmpty || path != widget.current?.path) {
                   return;
                 }
-                _cacheLyrics(path, emb);
-                setState(() => _lines = emb);
+                cacheLyrics(path, emb);
+                setState(() => lyricLines = emb);
               }(),
               tag:
                   'lib/pages/player/player_page.controls.cover.preview.dart:216',
@@ -250,14 +264,14 @@ class _LyricPreviewState extends ConsumerState<_LyricPreview>
         }
         final parsed = (jsonStr.isNotEmpty && jsonStr != 'null')
             ? await compute(parseLyricLinesJson, jsonStr)
-            : const <_LyricLineItem>[];
+            : const <LyricLineItem>[];
         final lines = await compute(normalizeLyricLineBoundaries, parsed);
-        if (lines.isNotEmpty) _cacheLyrics(path, lines);
+        if (lines.isNotEmpty) cacheLyrics(path, lines);
         if (!mounted || token != _loadGen) return;
-        setState(() => _lines = lines);
+        setState(() => lyricLines = lines);
       }
     } catch (_) {
-      if (mounted && token == _loadGen) setState(() => _lines = const []);
+      if (mounted && token == _loadGen) setState(() => lyricLines = const []);
     }
   }
 
@@ -271,11 +285,11 @@ class _LyricPreviewState extends ConsumerState<_LyricPreview>
       playerProvider.select((s) => s.isPlaying),
       (_, _) => _syncPreviewTicker(),
     );
-    if (_lines.isEmpty) return const SizedBox.shrink();
+    if (lyricLines.isEmpty) return const SizedBox.shrink();
     final posMs = (ref.watch(playerProvider.select((s) => s.position)) * 1000);
     var active = 0;
-    for (var i = 0; i < _lines.length; i++) {
-      if (_lines[i].timeMs <= posMs) {
+    for (var i = 0; i < lyricLines.length; i++) {
+      if (lyricLines[i].timeMs <= posMs) {
         active = i;
       } else {
         break;
@@ -290,14 +304,14 @@ class _LyricPreviewState extends ConsumerState<_LyricPreview>
           duration: const Duration(milliseconds: 220),
           curve: Curves.easeOutCubic,
           builder: (context, cur, _) {
-            final activeLine = cur.round().clamp(0, _lines.length - 1);
+            final activeLine = cur.round().clamp(0, lyricLines.length - 1);
             final rows = <Widget>[];
             for (var i = (cur - 2).floor(); i <= (cur + 2).ceil(); i++) {
-              if (i < 0 || i >= _lines.length) continue;
+              if (i < 0 || i >= lyricLines.length) continue;
               final y = (i - cur) * _kLineH + _kLineH;
               if (y > 3 * _kLineH || y + _kLineH < 0) continue;
               final isActive = i == activeLine;
-              final line = _lines[i];
+              final line = lyricLines[i];
               final align = switch (widget.align) {
                 'center' => Alignment.center,
                 'right' => Alignment.centerRight,
@@ -307,7 +321,7 @@ class _LyricPreviewState extends ConsumerState<_LyricPreview>
               if (isActive && line.words.isNotEmpty) {
                 lineChild = RepaintBoundary(
                   child: ValueListenableBuilder<double>(
-                    valueListenable: _progress,
+                    valueListenable: playbackProgress,
                     builder: (context, posSec, _) {
                       return Align(
                         alignment: align,
@@ -317,7 +331,7 @@ class _LyricPreviewState extends ConsumerState<_LyricPreview>
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               for (final w in line.words)
-                                _buildKaraokeWord(
+                                buildKaraokeWord(
                                   w,
                                   posSec,
                                   14,
@@ -364,17 +378,16 @@ class _LyricPreviewState extends ConsumerState<_LyricPreview>
   }
 }
 
-class _Marquee extends StatefulWidget {
-  const _Marquee({required this.text, required this.style});
+class Marquee extends StatefulWidget {
+  const Marquee({super.key, required this.text, required this.style});
   final String text;
   final TextStyle style;
 
   @override
-  State<_Marquee> createState() => _MarqueeState();
+  State<Marquee> createState() => _MarqueeState();
 }
 
-class _MarqueeState extends State<_Marquee>
-    with SingleTickerProviderStateMixin {
+class _MarqueeState extends State<Marquee> with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
   double _textWidth = 0;
   static const _gap = 60.0;
@@ -404,7 +417,7 @@ class _MarqueeState extends State<_Marquee>
   }
 
   @override
-  void didUpdateWidget(covariant _Marquee old) {
+  void didUpdateWidget(covariant Marquee old) {
     super.didUpdateWidget(old);
     if (old.text != widget.text || old.style != widget.style) {
       _pauseTimer?.cancel();

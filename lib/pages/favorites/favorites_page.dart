@@ -698,7 +698,7 @@ extension _FavoritesPageToolbar on _FavoritesPageState {
       ),
       child: Theme(
         data: Theme.of(context).copyWith(
-          tabBarTheme: TabBarThemeData(dividerColor: Colors.transparent),
+          tabBarTheme: const TabBarThemeData(dividerColor: Colors.transparent),
         ),
         child: SizedBox(height: 48, child: tabBar),
       ),

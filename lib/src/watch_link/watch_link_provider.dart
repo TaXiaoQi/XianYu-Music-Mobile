@@ -15,11 +15,13 @@ import 'package:share_plus/share_plus.dart';
 import '../auth/auth_provider.dart';
 import '../backup/app_backup.dart';
 import '../core/application_logger.dart';
+import '../core/link_crypto.dart';
 import '../core/platform_caps.dart';
 import '../core/settings.dart';
 import '../desktop_link/desktop_link_provider.dart';
 import '../effects/sound_effect_provider.dart';
 import '../favorites/favorites_provider.dart';
+import '../home/recommend_events.dart';
 import '../i18n/i18n.dart';
 import '../library/saf_channel.dart';
 import '../lyrics/lyrics_repository.dart';
@@ -247,11 +249,26 @@ Future<String?> showTransferConfirmDialog(
 }
 
 extension WatchLinkControllerTransport on WatchLinkController {
+  /// 出站封装：握手帧明文；鉴权通过后其余消息载荷封进加密信封
+  /// （该通道尚未鉴权时保持明文握手/心跳，业务推送本就在鉴权前被对端丢弃）。
+  LinkMessage _sealOutbound(LinkMessage msg, {required bool useCloud}) {
+    final auth = useCloud ? _cloudAuth : _btAuth;
+    final cipher = auth.sendCipher;
+    if (!auth.authed || cipher == null || kIsLinkHandshakeType(msg.type)) {
+      return msg;
+    }
+    return LinkMessage(
+      msg.type,
+      cipher.sealPayload(msg.type, jsonEncode(msg.payload)),
+    );
+  }
+
   void _send(LinkMessage msg, {bool cloud = false, bool low = false}) {
     final useCloud = cloud || (!_connected && _cloudWatchOnline);
     try {
+      final outbound = _sealOutbound(msg, useCloud: useCloud);
       final q = low ? _txLowQueue : _txQueue;
-      for (final frame in encodeFrames(msg, nextSeq: _nextSeq)) {
+      for (final frame in encodeFrames(outbound, nextSeq: _nextSeq)) {
         q.add((frame, useCloud));
       }
       _drainTx();

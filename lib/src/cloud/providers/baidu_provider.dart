@@ -1,14 +1,14 @@
-// 百度网盘 provider（webviewToken：WebView 打开开放平台 OAuth 授权页，
-// 登录授权后重定向到 redirect_uri（URL 带 code），pollScript 读
-// location.href 抽取 code，completeLogin 用 code 换 access_token/
-// refresh_token。OAuth 通道绕开网页 Cookie 风控（WebView 会话签发的
-// BDUSS 被百度服务端降权，任何 API 通道 errno=-6，实测全灭）。
+// 百度网盘 provider（webviewToken：WebView 固定渲染引导壳页，指引用户粘贴
+// 电脑浏览器登录后的 Cookie；客户端不内置 OAuth 密钥，code→token 交换与
+// refresh_token 续期必须由服务端完成，不在客户端发起）。
 //
-// 手填通道语义随 pollScript 变为「填 Token」：可粘贴 refresh_token
-// （或完整 token JSON），供从电脑端搬运凭据。
+// 手填通道：含 BDUSS 的 Cookie 文本/JSON 直接落库为 Cookie 轨凭据；兼容
+// 粘贴含 access_token 的 token JSON 或 `at:` 前缀 token（不再支持用 code /
+// refresh_token 在客户端换票）。
 // 分享解析/转存走网页 API（需 Cookie 登录态），rust 侧按凭据形态双轨。
 
 import '../../core/json_safe.dart';
+
 import 'dart:convert';
 
 import '../../core/application_logger.dart';
@@ -21,15 +21,10 @@ import 'http_login_support.dart';
 class BaiduProvider extends CloudProvider {
   BaiduProvider({super.credentialsStore});
 
-  // 开放平台 OAuth（pan.baidu.com/union 注册的应用）。
-  // redirect_uri 无需真实可达——授权完成后 WebView 重定向到
-  // `<redirect_uri>?code=xxx`，页面 404 无妨，URL 已带 code，
-  // pollScript 从 location.href 抽取。
-  // 2026-11-04 换发为公开发布类型应用（AppID 124618998）：旧个人使用
-  // 应用仅沙箱权限，公开发布应用才有资格申请全盘/下载能力。
-  static const _clientId = 'JjhLTPweQ6XbEwzwXCWc1jrMcbJRXG5v';
-  static const _clientSecret = 'PG5YoxcztBCtzf6ZgFuBazTcjcQc3K6a';
-  static const _redirectUri = 'https://xianyu-music.github.io/oauth/baidu';
+  // 客户端不内置百度 OAuth 密钥：`client_secret` 打进二进制（无论源码常量、
+  // --dart-define 还是 Rust option_env!）都可被提取，因此客户端不再持有；
+  // code→token / refresh_token 续期统一由服务端负责。WebView 通道固定渲染
+  // Cookie 引导壳页，指引用户使用电脑浏览器登录后导出的 Cookie。
 
   // 统一移动 UA：网页 Cookie 轨（分享/转存）的会话与创建环境 UA 绑定
   // ——WebView（安卓 UA）种的 Cookie 用桌面 UA 请求会判定会话无效；
@@ -55,13 +50,10 @@ class BaiduProvider extends CloudProvider {
   @override
   CloudLoginKind get loginKind => CloudLoginKind.webviewToken;
 
+  /// 客户端不再直连开放平台授权页（无内置 client_secret），返回空串；
+  /// 绑定入口仍按 loginKind 进入 WebView 页展示 Cookie 引导壳页。
   @override
-  String get webviewLoginUrl =>
-      'https://openapi.baidu.com/oauth/2.0/authorize'
-      '?response_type=code'
-      '&client_id=$_clientId'
-      '&redirect_uri=${Uri.encodeQueryComponent(_redirectUri)}'
-      '&scope=basic,netdisk&display=mobile';
+  String get webviewLoginUrl => '';
 
   @override
   CloudCaptureRule? get captureRule => const CloudCaptureRule(
@@ -81,12 +73,10 @@ class BaiduProvider extends CloudProvider {
     pollIntervalMs: 500,
   );
 
-  /// AppKey 未注入（占位符）时 OAuth 授权页必然报 invalid_client，
-  /// WebView 改渲染引导壳页：明示该通道不可用，指引用户走右上角
-  /// 「填 Cookie」；壳页是纯静态展示，无需 baseUrl。
+  /// 始终渲染 Cookie 引导壳页（纯静态展示，无需 baseUrl）：明示客户端
+  /// 不再提供 OAuth 授权，指引用户走右上角「填 Cookie」。
   @override
-  String? get webviewShellHtml =>
-      _clientId == '__BAIDU_APPKEY__' ? _guideShellHtml : null;
+  String? get webviewShellHtml => _guideShellHtml;
 
   static const _guideShellHtml = '''
 <!DOCTYPE html>
@@ -107,7 +97,7 @@ code{background:#f2f2f2;border-radius:4px;padding:1px 5px;font-size:13px}
 </head>
 <body>
 <h3>网页授权通道未开放</h3>
-<p>开放平台 AppKey 尚未配置，OAuth 授权页不可用。</p>
+<p>客户端不再内置 OAuth 授权密钥，网页授权通道已停用。</p>
 <p>绑定请按以下步骤：</p>
 <ol>
   <li>在<b>电脑浏览器</b>登录 <code>pan.baidu.com</code></li>
@@ -266,7 +256,9 @@ code{background:#f2f2f2;border-radius:4px;padding:1px 5px;font-size:13px}
       );
     }
 
-    // 手填兼容：完整 token JSON 直接解析；裸串当 refresh_token。
+    // 手填兼容：含 access_token 的完整 token JSON 或 `at:` 前缀 token 仍可
+    // 直接落库；客户端不再支持用 code / refresh_token 换票（需要 client_secret，
+    // 必须由服务端完成）。
     Map<String, dynamic>? parsed;
     try {
       final dec = jsonDecode(raw);
@@ -275,70 +267,12 @@ code{background:#f2f2f2;border-radius:4px;padding:1px 5px;font-size:13px}
       AppLog.debug('app', 'baidu_provider 忽略异常: $e');
     }
     String? accessToken = parsed?['access_token']?.toString();
-    String? refreshToken = parsed?['refresh_token']?.toString();
-    String code = '';
+    final String? refreshToken = parsed?['refresh_token']?.toString();
     if (raw.startsWith('at:')) {
       accessToken ??= raw.substring(3);
-    } else if (accessToken == null && refreshToken == null) {
-      code = raw.trim();
     }
-
-    // code 换 token（或裸 refresh_token 换新 token）。
     if (accessToken == null || accessToken.isEmpty) {
-      final body = code.isNotEmpty
-          ? {
-              'grant_type': 'authorization_code',
-              'code': code,
-              'client_id': _clientId,
-              'client_secret': _clientSecret,
-              'redirect_uri': _redirectUri,
-            }
-          : {
-              'grant_type': 'refresh_token',
-              'refresh_token': refreshToken ?? raw.trim(),
-              'client_id': _clientId,
-              'client_secret': _clientSecret,
-            };
-      final CloudHttpResponse resp;
-      try {
-        // 百度 OAuth token 接口只从 URL query 取参：POST form body 里的
-        // grant_type 会被无视，报 unsupported_grant_type（2026-10-29
-        // 用户日志实测：授权成功 code 已下发，交换环节 400）。参数全部
-        // 拼 query 走 GET（百度官方文档形态）。
-        final q = body.entries
-            .map(
-              (e) =>
-                  '${Uri.encodeQueryComponent(e.key)}='
-                  '${Uri.encodeQueryComponent(e.value)}',
-            )
-            .join('&');
-        resp = await cloudGet('https://openapi.baidu.com/oauth/2.0/token?$q');
-      } catch (e) {
-        AppLog.warn('cloud', '百度OAuth换token请求异常: $e');
-        throw const CloudException('授权凭据交换失败，请重试');
-      }
-      Map<String, dynamic>? j;
-      try {
-        final dec = jsonDecode(resp.body);
-        if (dec is Map<String, dynamic>) j = dec;
-      } catch (e) {
-        AppLog.debug('app', 'baidu_provider 忽略异常: $e');
-      }
-      if (j == null || j['access_token'] == null) {
-        AppLog.warn(
-          'cloud',
-          '百度OAuth换token失败 status=${resp.status} body=${resp.body.length > 200 ? resp.body.substring(0, 200) : resp.body}',
-        );
-        // 带上百度返回的 error_description（如 invalid_grant），用户反馈
-        // 截图即含真实原因，免再导日志定位
-        final reason = (j?['error_description'] ?? j?['error'] ?? '')
-            .toString();
-        throw CloudException(
-          '授权凭据无效或已过期${reason.isEmpty ? '' : '（$reason）'}，请重新登录',
-        );
-      }
-      accessToken = j['access_token'].toString();
-      refreshToken = (j['refresh_token'] ?? refreshToken)?.toString();
+      throw const CloudException('百度 OAuth 授权已停用，请改用 Cookie 登录');
     }
 
     // uinfo：昵称 + 百度数字 uid（账号标识；refresh_token 每次授权

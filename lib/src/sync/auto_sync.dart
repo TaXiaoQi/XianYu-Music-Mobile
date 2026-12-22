@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../auth/account_api.dart';
 import '../auth/auth_provider.dart';
+import '../core/application_logger.dart';
 import '../home/home_providers.dart' show pullListenServerSnapshot;
 import 'sync_provider.dart';
 import 'sync_trigger.dart';
@@ -120,8 +121,9 @@ class AutoSyncService {
         _delayedCount = 0;
         _nextSyncAt =
             DateTime.now().millisecondsSinceEpoch + _intervalMs(config);
-      } catch (_) {
-        // 失败还回待同步域，定时轮询兜底重试
+      } catch (e) {
+        // 失败还回待同步域，定时轮询兜底重试；记录原因便于线上定位持续失败
+        AppLog.warn('sync', '自动同步执行失败，已还回待同步域: $e');
         _dirty.addAll(domains);
       }
     } finally {
@@ -169,7 +171,8 @@ class AutoSyncService {
       await _syncAll();
       _delayedCount = 0;
       _nextSyncAt = now + _intervalMs(config);
-    } catch (_) {
+    } catch (e) {
+      AppLog.warn('sync', '自动同步周期执行失败: $e');
       _nextSyncAt = now + _intervalMs(config);
     }
   }

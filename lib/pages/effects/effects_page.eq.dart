@@ -163,7 +163,7 @@ class _EqSection extends ConsumerWidget {
           children: [
             Text(
               tr('保存均衡器预设'),
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
             ),
             const SizedBox(height: 4),
             Text(
@@ -177,7 +177,7 @@ class _EqSection extends ConsumerWidget {
               decoration: InputDecoration(
                 labelText: tr('预设名称'),
                 hintText: tr('例如：我的流行'),
-                border: OutlineInputBorder(),
+                border: const OutlineInputBorder(),
                 isDense: true,
               ),
             ),
@@ -273,7 +273,10 @@ class _EqSection extends ConsumerWidget {
             children: [
               Text(
                 tr('重命名预设'),
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
               const SizedBox(height: 16),
               TextField(
@@ -281,7 +284,7 @@ class _EqSection extends ConsumerWidget {
                 autofocus: true,
                 decoration: InputDecoration(
                   labelText: tr('预设名称'),
-                  border: OutlineInputBorder(),
+                  border: const OutlineInputBorder(),
                   isDense: true,
                 ),
                 onSubmitted: (v) => Navigator.pop(dialogContext, v.trim()),

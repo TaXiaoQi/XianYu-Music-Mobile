@@ -19,7 +19,7 @@ import 'dart:convert';
 import '../cloud_provider.dart';
 import '../cloud_remote.dart';
 import '../cloud_types.dart';
-import 'dart:developer' as developer;
+import '../../core/application_logger.dart';
 
 class AliyunProvider extends CloudProvider {
   AliyunProvider({super.credentialsStore});
@@ -166,11 +166,7 @@ window.addEventListener('message', function (e) {
             retry = (jsonMap(jsonDecode(dec)) ?? const <String, dynamic>{});
           }
         } catch (e) {
-          developer.log(
-            'aliyun_provider 忽略异常',
-            name: 'aliyun_provider',
-            error: e,
-          );
+          AppLog.debug('aliyun_provider', 'aliyun_provider 忽略异常: $e');
         }
       }
       if (retry != null) {

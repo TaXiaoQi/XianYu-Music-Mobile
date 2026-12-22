@@ -463,7 +463,7 @@ class _CloudImportTabState extends ConsumerState<_CloudImportTab> {
           decoration: InputDecoration(
             labelText: tr('歌单分享链接或歌单 ID'),
             hintText: tr('粘贴歌单分享链接或输入歌单 ID'),
-            border: OutlineInputBorder(),
+            border: const OutlineInputBorder(),
             isDense: true,
           ),
         ),
@@ -474,7 +474,7 @@ class _CloudImportTabState extends ConsumerState<_CloudImportTab> {
           decoration: InputDecoration(
             labelText: tr('歌单重命名（可选）'),
             hintText: tr('导入后给歌单起个新名字'),
-            border: OutlineInputBorder(),
+            border: const OutlineInputBorder(),
             isDense: true,
           ),
         ),

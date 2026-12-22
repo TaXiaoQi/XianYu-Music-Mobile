@@ -112,7 +112,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage>
     unawaited(
       guardFuture(
         _loadSortPrefs(),
-        tag: 'lib/pages/library/library_page.dart:111',
+        tag: 'lib/pages/library/library_page.dart:113',
       ),
     );
   }

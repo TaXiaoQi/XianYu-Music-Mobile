@@ -137,7 +137,7 @@ class _RecentListState extends ConsumerState<_RecentList> {
                 bottom: bottomPad,
               ),
               itemExtent: rowExtent,
-              scrollCacheExtent: ScrollCacheExtent.pixels(500),
+              scrollCacheExtent: const ScrollCacheExtent.pixels(500),
               addAutomaticKeepAlives: false,
               itemCount: visible.length,
               itemBuilder: (context, i) {
@@ -181,7 +181,7 @@ class _RecentListState extends ConsumerState<_RecentList> {
               bottom: bottomPad,
             ),
             itemExtent: rowExtent,
-            scrollCacheExtent: ScrollCacheExtent.pixels(500),
+            scrollCacheExtent: const ScrollCacheExtent.pixels(500),
             addAutomaticKeepAlives: false,
             itemCount: visible.length,
             itemBuilder: (context, i) {

@@ -1,13 +1,30 @@
-part of 'player_provider.dart';
+import 'dart:async';
+import 'dart:convert';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
+import '../auth/auth_provider.dart';
+import '../core/application_logger.dart';
+import '../home/recommend_events.dart';
+import '../core/json_safe.dart';
+import '../core/settings.dart';
+import '../download/download_provider.dart';
+import '../library/saf_channel.dart';
+import '../plugin/plugin_engine.dart';
+import '../remote/remote_library_service.dart';
+import 'cast_provider.dart';
+import 'online_quality_probe.dart';
+import '../i18n/i18n.dart';
+import 'player_provider.dart';
 
 extension PlayerNotifierPlayback on PlayerNotifier {
   /// 正在播的在线歌/网盘歌刚下载完成：保进度换本地源。
   /// 走 _playAt 重分派（会命中本地优先总闸）；暂停中切源后维持暂停。
-  Future<void> _switchCurrentToLocalAfterDownload() async {
+  Future<void> switchCurrentToLocalAfterDownload() async {
     final cur = state.current;
     if (cur == null) return;
     if (!cur.isOnline && !cur.path.startsWith('cloud://')) return;
-    final local = await _ref
+    final local = await stateRef
         .read(downloadProvider.notifier)
         .localFileFor(cur.path);
     if (local == null) return;
@@ -19,7 +36,7 @@ extension PlayerNotifierPlayback on PlayerNotifier {
       '[download-switch] ${cur.title} 下载完成，切本地源 $local @${pos.toStringAsFixed(1)}s',
     );
     if (idx < 0 || idx >= state.queue.length) return;
-    await _playAt(idx, startAtSecs: pos, continueStatsSession: true);
+    await playAt(idx, startAtSecs: pos, continueStatsSession: true);
     if (!playing && state.isPlaying) {
       try {
         // 这只是「下载完成后保进度切本地源」，不是音频被打断；
@@ -31,7 +48,7 @@ extension PlayerNotifierPlayback on PlayerNotifier {
     }
   }
 
-  Future<void> _playAt(
+  Future<void> playAt(
     int index, {
     double startAtSecs = 0,
     bool continueStatsSession = false,
@@ -52,20 +69,21 @@ extension PlayerNotifierPlayback on PlayerNotifier {
     // 「同时播放」切换后的首次起播：播放器的会话激活行为构造期固定，
     // 模式不匹配先重建（源随后全量重载，用户无感）
     if (playerBuiltSimultaneous != simultaneousPlaybackActive) {
-      await _rebuildPlayer('simultaneous-playback-apply');
+      await rebuildPlayer('simultaneous-playback-apply');
     }
-    _playEpoch++;
-    final epoch = _playEpoch;
+    playEpoch++;
+    final epoch = playEpoch;
+    final previousItem = state.current;
     final wasPlaying = state.isPlaying;
-    _replayAnchorSecs = (continueStatsSession && startAtSecs > 0)
+    replayAnchorSecs = (continueStatsSession && startAtSecs > 0)
         ? startAtSecs
         : null;
 
     AppLog.info('play', '_playAt index=$index path=${state.queue[index].path}');
     unawaited(
       guardFuture(
-        _ensureNotificationPermission(),
-        tag: 'lib/src/player/player_provider.playback.dart:65',
+        ensureNotificationPermission(),
+        tag: 'lib/src/player/player_provider.playback.dart:84',
       ),
     );
     statsReporter.flush(state);
@@ -73,8 +91,8 @@ extension PlayerNotifierPlayback on PlayerNotifier {
       statsReporter.resetCounters();
     }
 
-    _restoredOnlinePending = null;
-    _restoredLocalPending = null;
+    restoredOnlinePending = null;
+    restoredLocalPending = null;
     var item = state.queue[index];
     // 本地优先总闸（对齐桌面端下载联运）：在线歌/网盘歌已下载且本地文件
     // 仍在 → 直接换本地源，不再走在线/直链解析；未下载的歌零磁盘 IO。
@@ -82,7 +100,7 @@ extension PlayerNotifierPlayback on PlayerNotifier {
     // 在线歌精确播链键未命中时再走跨源模糊匹配（同一首歌其他源的本地文件）；
     // 网盘歌无可靠时长只做精确匹配，避免网盘版本被同名在线版本顶替。
     if (item.isOnline || item.path.startsWith('cloud://')) {
-      final dl = _ref.read(downloadProvider.notifier);
+      final dl = stateRef.read(downloadProvider.notifier);
       var local = await dl.localFileFor(item.path);
       if (item.isOnline) {
         local ??= await dl.localFileFuzzyFor(
@@ -99,23 +117,23 @@ extension PlayerNotifierPlayback on PlayerNotifier {
     }
     if (item.isOnline &&
         !userPicked &&
-        _skipDepth < state.queue.length &&
-        _isOnlineSourceFailed(item)) {
+        skipDepth < state.queue.length &&
+        isOnlineSourceFailed(item)) {
       // 「自动换源」模式下失败标记不拦截：标记只代表「当时的源」失败过，
       // 插件更新/换装后必须重新尝试解析与换源，否则整源歌曲被盲目跳过，
       // 自动换源永远没有出场机会
       final failBehavior =
-          _ref.read(settingsProvider).valueOrNull?.onlineFailureBehavior ??
+          stateRef.read(settingsProvider).valueOrNull?.onlineFailureBehavior ??
           'stop';
       if (failBehavior != 'autoswitch') {
         AppLog.info('play', '[playAt] 快速跳过已失败音源歌曲 path=${item.path}');
-        _skipDepth++;
-        final next = _pickNextIndex();
+        skipDepth++;
+        final next = pickNextIndex();
         if (next >= 0 && next != index) {
-          await _playAt(next, manualNav: manualNav);
+          await playAt(next, manualNav: manualNav);
           return;
         }
-        _skipDepth = 0;
+        skipDepth = 0;
         state = state.copyWith(
           queueIndex: index,
           current: item,
@@ -123,9 +141,9 @@ extension PlayerNotifierPlayback on PlayerNotifier {
           resolving: false,
           error: tr('该音源的歌曲在当前设备上无法播放，请更换音源或重新搜索添加'),
         );
-        _syncToSystemMediaSession();
-        _showPlaybackToast(tr('该音源的歌曲均无法播放，已停止'));
-        _replayAnchorSecs = null;
+        syncToSystemMediaSession();
+        showPlaybackToast(tr('该音源的歌曲均无法播放，已停止'));
+        replayAnchorSecs = null;
         return;
       }
       AppLog.info('play', '[playAt] 自动换源模式重试已失败音源歌曲 path=${item.path}');
@@ -135,25 +153,37 @@ extension PlayerNotifierPlayback on PlayerNotifier {
     // 集合与 history，进入的歌记已播并从待播序列剔除。后退（随机上一首）
     // 不压 history 不清 future，前进时才可原路返回。
     if (state.playMode == 2 && prev != null && prev.path != item.path) {
-      _shuffleCyclePlayed.add(prev.path);
-      _shuffleCyclePlayed.add(item.path);
-      _removeFromShuffleRemaining(item.path);
+      shuffleCyclePlayed.add(prev.path);
+      shuffleCyclePlayed.add(item.path);
+      removeFromShuffleRemaining(item.path);
       if (shuffleAdvance) {
-        _pushBounded(_shuffleHistory, prev.path);
-        _shuffleFuture.clear();
+        pushBounded(shuffleHistory, prev.path);
+        shuffleFuture.clear();
       }
     }
-    if (_activeProbeKey != null && (prev == null || prev.path != item.path)) {
-      onlineQualityProbeRegistry.invalidate(_activeProbeKey!);
-      _activeProbeKey = null;
+    if (activeProbeKey != null && (prev == null || prev.path != item.path)) {
+      onlineQualityProbeRegistry.invalidate(activeProbeKey!);
+      activeProbeKey = null;
     }
     if (!item.isOnline && item.coverUrl?.isNotEmpty != true) {
       try {
-        await _resolveNotificationCover(item);
+        await resolveNotificationCover(item);
       } catch (e) {
         AppLog.debug('player', '通知封面解析失败: $e');
       }
-      if (epoch != _playEpoch) return;
+      if (epoch != playEpoch) return;
+    }
+    if (!continueStatsSession &&
+        previousItem != null &&
+        previousItem.path != item.path) {
+      final auth = stateRef.read(authProvider.notifier);
+      final uid = stateRef.read(authProvider).user?.ciyuanxiId?.trim() ?? '';
+      trackRecommendPlaybackSkip(
+        auth.requestAction,
+        uid,
+        path: previousItem.path,
+        positionSecs: state.position,
+      );
     }
     final sameSongReplay = continueStatsSession;
     state = state.copyWith(
@@ -167,72 +197,72 @@ extension PlayerNotifierPlayback on PlayerNotifier {
       resolving: item.isOnline,
       error: null,
     );
-    _syncToSystemMediaSession();
-    _precacheNextCover();
+    syncToSystemMediaSession();
+    precacheNextCover();
     try {
-      if (_ref.read(dlnaCastProvider).isCasting) {
-        await _stopExclusive();
-        if (epoch != _playEpoch) return;
-        await _castFollowPlay(item, epoch, startAtSecs: startAtSecs);
-        if (epoch != _playEpoch) return;
+      if (stateRef.read(dlnaCastProvider).isCasting) {
+        await stopExclusive();
+        if (epoch != playEpoch) return;
+        await castFollowPlay(item, epoch, startAtSecs: startAtSecs);
+        if (epoch != playEpoch) return;
       } else if (item.isOnline) {
-        await _stopExclusive();
-        if (epoch != _playEpoch) return;
+        await stopExclusive();
+        if (epoch != playEpoch) return;
         if (sameSongReplay && startAtSecs > 0) {
-          _replayAnchorSecs = startAtSecs;
+          replayAnchorSecs = startAtSecs;
         }
         try {
-          await _player.stop();
+          await player.stop();
         } catch (e) {
           AppLog.warn('player', '播放器停止失败: $e');
         }
-        if (epoch != _playEpoch) return;
+        if (epoch != playEpoch) return;
         await _playOnline(
           item,
           startAtSecs: startAtSecs,
           startPlayback: !continueStatsSession || wasPlaying,
         );
-        if (epoch != _playEpoch) return;
+        if (epoch != playEpoch) return;
       } else if (item.path.startsWith('cloud://')) {
         // 网盘曲目：解析直链后复用在线 URL 管线（代理/DSP/ExoPlayer 全复用）
-        await _stopExclusive();
-        if (epoch != _playEpoch) return;
+        await stopExclusive();
+        if (epoch != playEpoch) return;
         try {
-          await _player.stop();
+          await player.stop();
         } catch (e) {
           AppLog.warn('player', '播放器停止失败: $e');
         }
-        if (epoch != _playEpoch) return;
+        if (epoch != playEpoch) return;
         state = state.copyWith(resolving: true);
-        await _playCloud(
+        await playCloud(
           item,
           startAtSecs: startAtSecs,
           startPlayback: !continueStatsSession || wasPlaying,
         );
-        if (epoch != _playEpoch) return;
-      } else if (PlayerNotifier._isRemotePath(item.path)) {
-        await _stopExclusive();
-        if (epoch != _playEpoch) return;
+        if (epoch != playEpoch) return;
+      } else if (PlayerNotifier.isRemotePath(item.path)) {
+        await stopExclusive();
+        if (epoch != playEpoch) return;
         try {
-          await _player.stop();
+          await player.stop();
         } catch (e) {
           AppLog.warn('player', '播放器停止失败: $e');
         }
-        if (epoch != _playEpoch) return;
-        _rgGain = 1.0;
-        await _playRemote(item);
-        if (epoch != _playEpoch) return;
+        if (epoch != playEpoch) return;
+        rgGain = 1.0;
+        await playRemote(item);
+        if (epoch != playEpoch) return;
       } else {
         var target = item.path;
         if (target.startsWith('http://') || target.startsWith('https://')) {
-          await _stopExclusive();
-          if (epoch != _playEpoch) return;
+          await stopExclusive();
+          if (epoch != playEpoch) return;
           try {
-            await _player.stop();
+            await player.stop();
           } catch (e) {
             AppLog.warn('player', '播放器停止失败: $e');
           }
-          await _startOnlineUrl(target, item: item, startAtSecs: startAtSecs);
+          await startOnlineUrl(target, item: item, startAtSecs: startAtSecs);
         } else if (SafChannel.isSafPath(target)) {
           final tmp = await getTemporaryDirectory();
           target = await SafChannel.ensureLocalPlaybackCopy(
@@ -240,57 +270,57 @@ extension PlayerNotifierPlayback on PlayerNotifier {
             p.join(tmp.path, 'saf_playback'),
           );
         }
-        await _updateRgGain(target);
-        final s = _ref.read(settingsProvider).valueOrNull;
-        final isDsd = PlayerNotifier._isDsdPath(target);
+        await updateRgGain(target);
+        final s = stateRef.read(settingsProvider).valueOrNull;
+        final isDsd = PlayerNotifier.isDsdPath(target);
         final exclusiveCapable =
-            !PlayerNotifier._isTranscodePath(target) ||
-            PlayerNotifier._isNativeExclusiveFormat(target);
+            !PlayerNotifier.isTranscodePath(target) ||
+            PlayerNotifier.isNativeExclusiveFormat(target);
         final useExclusive =
             exclusiveCapable &&
             ((s?.usbExclusiveOutput ?? false) ||
                 (isDsd && (s?.dsdNativePassthrough ?? false)));
         var started = false;
         if (useExclusive) {
-          await _stopExclusive();
-          if (epoch != _playEpoch) return;
-          started = await _tryStartExclusive(
+          await stopExclusive();
+          if (epoch != playEpoch) return;
+          started = await tryStartExclusive(
             target,
             startAtSecs: startAtSecs,
             isPlaying: true,
           );
-          if (epoch != _playEpoch) {
-            await _stopExclusive();
+          if (epoch != playEpoch) {
+            await stopExclusive();
             return;
           }
         }
         if (!started) {
-          await _stopExclusive();
-          if (epoch != _playEpoch) return;
+          await stopExclusive();
+          if (epoch != playEpoch) return;
           try {
-            await _player.stop();
+            await player.stop();
           } catch (e) {
             AppLog.warn('player', '播放器停止失败: $e');
           }
-          if (PlayerNotifier._isTranscodePath(target)) {
+          if (PlayerNotifier.isTranscodePath(target)) {
             final result = await RemoteLibraryService(
-              _ref,
+              stateRef,
             ).transcodeToWav(target);
             target = result.path;
-            await _updateRgGain(target);
+            await updateRgGain(target);
           }
-          started = await _tryStartDspPipeline(
+          started = await tryStartDspPipeline(
             target,
             startAtSecs: startAtSecs,
             isPlaying: true,
           );
-          if (epoch != _playEpoch) {
-            await _stopExclusive();
+          if (epoch != playEpoch) {
+            await stopExclusive();
             return;
           }
         }
         if (!started) {
-          await _setLocalSource(target);
+          await setLocalSource(target);
           if (startAtSecs > 0) {
             try {
               await seek(startAtSecs);
@@ -298,42 +328,51 @@ extension PlayerNotifierPlayback on PlayerNotifier {
               AppLog.warn('player', '恢复播放进度失败: $e');
             }
           }
-          await _player.setVolume(_effectiveVolume());
-          if (epoch != _playEpoch) return;
-          await _player.play();
+          await player.setVolume(effectiveVolume());
+          if (epoch != playEpoch) return;
+          await player.play();
         }
       }
-      _skipDepth = 0;
-      if (epoch != _playEpoch) return;
+      skipDepth = 0;
+      if (epoch != playEpoch) return;
       state = state.copyWith(resolving: false, error: null);
       if (!continueStatsSession) {
         statsReporter.reportBehavior(item, 'play', 0);
         statsReporter.recordRecentPlay(item);
         statsReporter.recordHistory(item);
+        final auth = stateRef.read(authProvider.notifier);
+        final uid = stateRef.read(authProvider).user?.ciyuanxiId?.trim() ?? '';
+        trackRecommendPlaybackStart(
+          auth.requestAction,
+          uid,
+          path: item.path,
+          title: item.title,
+          artist: item.artist,
+        );
       }
       statsReporter.noteTrackStart();
-      _replayAnchorSecs = null;
-      _syncToSystemMediaSession();
+      replayAnchorSecs = null;
+      syncToSystemMediaSession();
       unawaited(
         guardFuture(
-          Future(() => _preloadQueueCovers()),
-          tag: 'lib/src/player/player_provider.playback.dart:312',
+          Future(() => preloadQueueCovers()),
+          tag: 'lib/src/player/player_provider.playback.dart:357',
         ),
       );
     } catch (e) {
-      if (epoch != _playEpoch) {
-        _shareLinkPlayback = false;
+      if (epoch != playEpoch) {
+        isShareLinkPlayback = false;
         return;
       }
-      _replayAnchorSecs = null;
+      replayAnchorSecs = null;
       state = state.copyWith(isPlaying: false, resolving: false);
       try {
-        await _stopExclusive();
+        await stopExclusive();
       } catch (err) {
         AppLog.warn('player', '退出独占输出失败: $err');
       }
       try {
-        await _player.stop();
+        await player.stop();
       } catch (err) {
         AppLog.warn('player', '播放器停止失败: $err');
       }
@@ -342,51 +381,54 @@ extension PlayerNotifierPlayback on PlayerNotifier {
             ? e.message
             : tr('播放失败：{e}', {'e': e.toString()});
         state = state.copyWith(error: msg);
-        _syncToSystemMediaSession();
+        syncToSystemMediaSession();
         rethrow;
       }
       if (item.isOnline &&
-          !_shareLinkPlayback &&
-          _skipDepth < state.queue.length) {
-        final recovered = await _reSearchOnlineSource(item);
+          !isShareLinkPlayback &&
+          skipDepth < state.queue.length) {
+        final recovered = await reSearchOnlineSource(item);
         if (recovered) {
-          _shareLinkPlayback = false;
+          isShareLinkPlayback = false;
           return;
         }
       }
-      if (item.isOnline && _skipDepth < state.queue.length) {
-        final allowSwitch = !_shareLinkPlayback
+      if (item.isOnline && skipDepth < state.queue.length) {
+        final allowSwitch = !isShareLinkPlayback
             ? true
-            : (_ref
+            : (stateRef
                           .read(settingsProvider)
                           .valueOrNull
                           ?.sharePlaybackFailureBehavior ??
                       'pause') ==
                   'replace';
         if (allowSwitch) {
-          final switched = await _autoSwitchSource(
+          final switched = await autoSwitchSource(
             item,
-            force: _shareLinkPlayback,
+            force: isShareLinkPlayback,
           );
           if (switched) {
-            _shareLinkPlayback = false;
+            isShareLinkPlayback = false;
             return;
           }
         }
       }
-      if (item.isOnline && _skipDepth < state.queue.length) {
+      if (item.isOnline && skipDepth < state.queue.length) {
         final behavior =
-            _ref.read(settingsProvider).valueOrNull?.onlineFailureBehavior ??
+            stateRef
+                .read(settingsProvider)
+                .valueOrNull
+                ?.onlineFailureBehavior ??
             'stop';
         if (behavior == 'skip' || manualNav) {
-          _markOnlineSourceFailed(item, error: e);
-          _skipDepth++;
-          final next = _pickNextIndex();
+          markOnlineSourceFailed(item, error: e);
+          skipDepth++;
+          final next = pickNextIndex();
           if (next >= 0 && next != index) {
             if (manualNav && behavior != 'skip') {
-              _showPlaybackToast(tr('已跳过无法播放的歌曲'));
+              showPlaybackToast(tr('已跳过无法播放的歌曲'));
             }
-            await _playAt(next, manualNav: manualNav);
+            await playAt(next, manualNav: manualNav);
             return;
           }
         }
@@ -396,7 +438,7 @@ extension PlayerNotifierPlayback on PlayerNotifier {
             ? e.message
             : tr('播放失败：{e}', {'e': e.toString()});
         state = state.copyWith(error: msg);
-        _showPlaybackToast(tr('在线播放失败：{e}', {'e': e.toString()}));
+        showPlaybackToast(tr('在线播放失败：{e}', {'e': e.toString()}));
       } else {
         AppLog.error('play', '本地播放失败 path=${item.path} error=$e');
         state = state.copyWith(
@@ -405,10 +447,10 @@ extension PlayerNotifierPlayback on PlayerNotifier {
               : tr('本地播放失败：{e}', {'e': e.toString()}),
         );
       }
-      _syncToSystemMediaSession();
+      syncToSystemMediaSession();
     }
-    _shareLinkPlayback = false;
-    if (!item.isOnline) _persistSession();
+    isShareLinkPlayback = false;
+    if (!item.isOnline) persistSession();
   }
 
   Future<void> _playOnline(
@@ -428,18 +470,18 @@ extension PlayerNotifierPlayback on PlayerNotifier {
       // 快照/320k，导致「默认音质=母带」首播却落在 HQ——先等设置就绪
       AppSettings? s0;
       try {
-        s0 = await _ref.read(settingsProvider.future);
+        s0 = await stateRef.read(settingsProvider.future);
       } catch (e) {
         AppLog.warn('play', '设置读取失败，回退缓存值: $e');
-        s0 = _ref.read(settingsProvider).valueOrNull;
+        s0 = stateRef.read(settingsProvider).valueOrNull;
       }
       final fb0 = s0?.onlineQualityFallbackBehavior ?? 'lower';
       final preferred =
-          _sessionQualityOverride ??
+          sessionQualityOverride ??
           s0?.onlineDefaultQuality ??
           item.onlineQuality ??
           '320k';
-      final candidates = PlayerNotifier._qualityCandidates(preferred, fb0);
+      final candidates = PlayerNotifier.qualityCandidates(preferred, fb0);
       AppLog.info(
         'play',
         '[playOnline] pluginId=${songJson['pluginId']} '
@@ -447,12 +489,12 @@ extension PlayerNotifierPlayback on PlayerNotifier {
             'preferred=$preferred candidates=$candidates',
       );
 
-      final key = _songProbeKey(songJson, item);
+      final key = songProbeKey(songJson, item);
       final probe = onlineQualityProbeRegistry.ensure(
         key,
-        _buildResolveCallback(songJson, item),
+        buildResolveCallback(songJson, item),
       );
-      _activeProbeKey = key;
+      activeProbeKey = key;
       // 切歌中止（桌面端 qualitySharedProbe abort 同款）：废弃其它在途
       // 探针——快速连续切歌时不堆积无用的插件解析请求；当前探针与
       // done 缓存保留，预缓存目标随下次 schedule 重建
@@ -469,7 +511,7 @@ extension PlayerNotifierPlayback on PlayerNotifier {
       if (start != null) {
         state = state.copyWith(resolving: false);
         try {
-          await _startOnlineUrl(
+          await startOnlineUrl(
             start.url,
             headers: start.headers,
             item: item,
@@ -483,12 +525,12 @@ extension PlayerNotifierPlayback on PlayerNotifier {
           // 徽标/音质菜单拿不到上次实际音质（session 恢复依赖此字段）。
           unawaited(
             guardFuture(
-              _persistSession(),
-              tag: 'lib/src/player/player_provider.playback.dart:474',
+              persistSession(),
+              tag: 'lib/src/player/player_provider.playback.dart:527',
             ),
           );
-        } on _StartOnlineTimeoutException {
-          final lowerChain = PlayerNotifier._lowerQualityChain(
+        } on StartOnlineTimeoutException {
+          final lowerChain = PlayerNotifier.lowerQualityChain(
             start.quality,
             candidates,
           );
@@ -506,7 +548,7 @@ extension PlayerNotifierPlayback on PlayerNotifier {
             'play',
             '[playOnline] 降级重试 q=${retry.quality} url=${retry.url}',
           );
-          await _startOnlineUrl(
+          await startOnlineUrl(
             retry.url,
             headers: retry.headers,
             item: item,
@@ -518,42 +560,42 @@ extension PlayerNotifierPlayback on PlayerNotifier {
           state = state.copyWith(currentQuality: retry.quality);
           unawaited(
             guardFuture(
-              _persistSession(),
-              tag: 'lib/src/player/player_provider.playback.dart:504',
+              persistSession(),
+              tag: 'lib/src/player/player_provider.playback.dart:562',
             ),
           );
         }
-        _refreshQualityMenuState(probe);
+        refreshQualityMenuState(probe);
         unawaited(
           guardFuture(
-            _prewarmOnlineSizes(item),
-            tag: 'lib/src/player/player_provider.playback.dart:507',
+            prewarmOnlineSizes(item),
+            tag: 'lib/src/player/player_provider.playback.dart:570',
           ),
         );
         unawaited(
           guardFuture(
-            _maybeAutoUpgradeQuality(item, preferred, fb0),
-            tag: 'lib/src/player/player_provider.playback.dart:508',
+            maybeAutoUpgradeQuality(item, preferred, fb0),
+            tag: 'lib/src/player/player_provider.playback.dart:576',
           ),
         );
-        _probeMvsAround(item);
+        probeMvsAround(item);
         return;
       }
       final reason = probe.lastFailureReason;
       // PluginEngineException 的 toString 即 message 本体：toast 直接展示
       // 文案，不像 StateError 会带「Bad state: 」内部前缀
       throw PluginEngineException(
-        reason == null ? tr('无法获取播放链接') : _shortResolveReason(reason),
+        reason == null ? tr('无法获取播放链接') : shortResolveReason(reason),
       );
     }
-    final url = await _resolveOnlineUrl(item);
+    final url = await resolveOnlineUrl(item);
     if (url == null) throw PluginEngineException(tr('无法获取播放链接'));
     final infoJson = item.onlineInfoJson;
     if (infoJson != null && infoJson.isNotEmpty) {
       try {
         final infoMap =
             (jsonMap(jsonDecode(infoJson)) ?? const <String, dynamic>{});
-        final seedKey = _songProbeKey(infoMap, item);
+        final seedKey = songProbeKey(infoMap, item);
         onlineQualityProbeRegistry.seed(
           seedKey,
           url.quality ?? '320k',
@@ -567,7 +609,7 @@ extension PlayerNotifierPlayback on PlayerNotifier {
       }
     }
     state = state.copyWith(resolving: false, currentQuality: url.quality);
-    await _startOnlineUrl(
+    await startOnlineUrl(
       url.url,
       headers: url.headers,
       item: item,
@@ -578,10 +620,10 @@ extension PlayerNotifierPlayback on PlayerNotifier {
     );
     unawaited(
       guardFuture(
-        _prewarmOnlineSizes(item),
-        tag: 'lib/src/player/player_provider.playback.dart:549',
+        prewarmOnlineSizes(item),
+        tag: 'lib/src/player/player_provider.playback.dart:622',
       ),
     );
-    _probeMvsAround(item);
+    probeMvsAround(item);
   }
 }

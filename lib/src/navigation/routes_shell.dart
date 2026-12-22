@@ -1,7 +1,14 @@
-part of 'routes.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import '../widgets/predictive_back_transitions.dart';
+import '../widgets/custom_background.dart';
+import '../widgets/route_static_snapshot.dart';
+import 'shell.dart';
+import 'routes_cover.zoom.dart';
 
-class _ShellPage extends Page<void> {
-  const _ShellPage({required super.key, required this.navigationShell});
+class ShellPage extends Page<void> {
+  const ShellPage({required super.key, required this.navigationShell});
 
   final StatefulNavigationShell navigationShell;
 
@@ -11,8 +18,9 @@ class _ShellPage extends Page<void> {
   }
 }
 
-class _ShellTabEntry extends ConsumerWidget {
-  const _ShellTabEntry({
+class ShellTabEntry extends ConsumerWidget {
+  const ShellTabEntry({
+    super.key,
     required this.child,
     required this.portraitPageId,
     required this.landscapePageId,
@@ -35,10 +43,10 @@ class _ShellTabEntry extends ConsumerWidget {
 }
 
 class _ShellRoute extends PageRoute<void> {
-  _ShellRoute({required _ShellPage page}) : super(settings: page);
+  _ShellRoute({required ShellPage page}) : super(settings: page);
 
   StatefulNavigationShell get _navigationShell =>
-      (settings as _ShellPage).navigationShell;
+      (settings as ShellPage).navigationShell;
 
   @override
   bool get opaque => true;
@@ -82,8 +90,8 @@ class _ShellRoute extends PageRoute<void> {
     Animation<double> secondaryAnimation,
     Widget child,
   ) {
-    if (_isSmooth(context)) {
-      return _SmoothFadeForwards(
+    if (isSmooth(context)) {
+      return SmoothFadeForwards(
         animation: animation,
         secondaryAnimation: secondaryAnimation,
         child: child,
@@ -93,8 +101,9 @@ class _ShellRoute extends PageRoute<void> {
   }
 }
 
-class _SmoothFadeForwards extends StatelessWidget {
-  const _SmoothFadeForwards({
+class SmoothFadeForwards extends StatelessWidget {
+  const SmoothFadeForwards({
+    super.key,
     required this.animation,
     required this.secondaryAnimation,
     required this.child,
@@ -109,7 +118,7 @@ class _SmoothFadeForwards extends StatelessWidget {
     end: Offset.zero,
   ).chain(CurveTween(curve: Curves.easeInOutCubicEmphasized));
 
-  static final Animatable<Offset> _backwardTranslation = Tween<Offset>(
+  static final Animatable<Offset> backwardTranslation = Tween<Offset>(
     begin: Offset.zero,
     end: const Offset(0.25, 0),
   ).chain(CurveTween(curve: Curves.easeInOutCubicEmphasized));
@@ -132,7 +141,7 @@ class _SmoothFadeForwards extends StatelessWidget {
   /// 预测返回手势期专用：_fadeOut 的 (0, 0.25) 区间在 300ms 正常 pop 里
   /// 是快速让位交叉淡出，但跟手拖拽时表现为「行程刚起步就没底色」。
   /// 手势期前半程保持完全不透明，末段随平移淡出。
-  static final Animatable<double> _gestureFadeOut = Tween<double>(
+  static final Animatable<double> gestureFadeOut = Tween<double>(
     begin: 1,
     end: 0,
   ).chain(CurveTween(curve: const Interval(0.55, 1, curve: Curves.easeIn)));
@@ -158,7 +167,7 @@ class _SmoothFadeForwards extends StatelessWidget {
         child: FadeTransition(
           opacity: _fadeOut.animate(anim),
           child: SlideTransition(
-            position: _backwardTranslation.animate(anim),
+            position: backwardTranslation.animate(anim),
             child: RouteStaticSnapshot(animation: anim, child: child!),
           ),
         ),

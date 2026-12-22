@@ -1,4 +1,9 @@
-part of 'account_api.dart';
+import 'dart:async';
+import 'dart:convert';
+import 'package:shared_preferences/shared_preferences.dart';
+import '../core/application_logger.dart';
+import '../core/settings.dart';
+import 'account_api.dart';
 
 // ==================== 设置分节时间戳账本（对齐桌面端 sectionChangeTracker） ====================
 //
@@ -76,7 +81,7 @@ void markSettingsSectionsChanged(Iterable<String> keys, {int? at}) {
     unawaited(
       guardFuture(
         flushPendingSectionMarks(),
-        tag: 'lib/src/auth/account_api.settings_sync.sections.dart:76',
+        tag: 'lib/src/auth/account_api.settings_sync.sections.dart:82',
       ),
     );
   });

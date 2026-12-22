@@ -1,7 +1,27 @@
-part of 'shell.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import '../core/app_colors.dart';
+import '../core/settings.dart';
+import '../core/system_ui.dart';
+import '../theme/theme_icon.dart';
+import '../widgets/glass_settings.dart';
+import 'landscape_tab_switcher.dart';
+import '../widgets/blur_budget.dart';
+import '../widgets/orientation_transition.dart';
+import '../widgets/page_search_bar.dart';
+import '../widgets/chrome_glass_frame.dart';
+import '../widgets/custom_background.dart' show CustomBackgroundLayer;
+import '../widgets/floating_search_bar.dart';
+import '../widgets/skin_icon.dart';
+import '../widgets/glass_appbar.dart' show GlassTopBar;
+import '../widgets/landscape_top_bar.dart';
+import '../../pages/search/search_page.dart';
+import '../i18n/i18n.dart';
+import 'shell.dart';
 
-extension _ShellScaffoldStatePart3 on _ShellScaffoldState {
-  Widget _buildShell(BuildContext context) {
+extension ShellScaffoldStatePart3 on ShellScaffoldState {
+  Widget buildShell(BuildContext context) {
     final screenSize = MediaQuery.sizeOf(context);
     final padding = MediaQuery.paddingOf(context);
     final safeBottom = padding.bottom;
@@ -62,12 +82,12 @@ extension _ShellScaffoldStatePart3 on _ShellScaffoldState {
     if (landscapeDetail != null) {
       landPaneTrigger = 'detail:${identityHashCode(landscapeDetail)}';
       landPane = EmbeddedShellScope(
-        child: _LandscapeDetailPane(detail: landscapeDetail),
+        child: LandscapeDetailPane(detail: landscapeDetail),
       );
     } else if (accountOpen) {
       landPaneTrigger = 'account';
       landPane = EmbeddedShellScope(
-        child: _AccountPane(
+        child: AccountPane(
           onBack: () =>
               ref.read(landscapeAccountOpenProvider.notifier).state = false,
         ),
@@ -75,19 +95,19 @@ extension _ShellScaffoldStatePart3 on _ShellScaffoldState {
     } else if (searchOpen) {
       landPaneTrigger = 'search';
       landPane = EmbeddedShellScope(
-        child: _SearchPane(showResults: searchResults),
+        child: SearchPane(showResults: searchResults),
       );
     } else if (contentPath != null) {
       landPaneTrigger = 'content:$contentPath';
-      landPane = EmbeddedShellScope(child: _ContentPane(path: contentPath));
+      landPane = EmbeddedShellScope(child: ContentPane(path: contentPath));
     } else if (playlistOpenId != null) {
       landPaneTrigger = 'pl:$playlistOpenId';
       landPane = EmbeddedShellScope(
-        child: _PlaylistDetailPane(playlistId: playlistOpenId),
+        child: PlaylistDetailPane(playlistId: playlistOpenId),
       );
     } else if (downloadOpen) {
       landPaneTrigger = 'download';
-      landPane = const EmbeddedShellScope(child: _DownloadPane());
+      landPane = const EmbeddedShellScope(child: DownloadPane());
     } else {
       landPaneTrigger = null;
       landPane = null;
@@ -104,7 +124,7 @@ extension _ShellScaffoldStatePart3 on _ShellScaffoldState {
     final landscapeFadeEnabled =
         landscape && shellSettings.landscapeTransitionEnabled;
 
-    final libPaneMountable = landscape && _libPaneMountable;
+    final libPaneMountable = landscape && canMountLibPane;
     final Widget landscapeHome = Offstage(
       offstage: anyPaneOpen,
       child: EmbeddedShellScope(
@@ -121,12 +141,12 @@ extension _ShellScaffoldStatePart3 on _ShellScaffoldState {
               child: widget.navigationShell,
             ),
             if (libPaneMountable) ...[
-              const _MusicLibraryPane(index: 0),
-              const _MusicLibraryPane(index: 1),
-              const _MusicLibraryPane(index: 2),
-              const _MusicLibraryPane(index: 3),
-              const _MusicLibraryPane(index: 4),
-              const _MusicLibraryPane(index: 5),
+              const MusicLibraryPane(index: 0),
+              const MusicLibraryPane(index: 1),
+              const MusicLibraryPane(index: 2),
+              const MusicLibraryPane(index: 3),
+              const MusicLibraryPane(index: 4),
+              const MusicLibraryPane(index: 5),
             ],
           ],
         ),
@@ -134,7 +154,7 @@ extension _ShellScaffoldStatePart3 on _ShellScaffoldState {
     );
 
     final hiddenCount = ref.watch(navBarHiddenProvider);
-    final hidden = hiddenCount > 0 || !_isRootPath;
+    final hidden = hiddenCount > 0 || !isRootPath;
 
     // 三键区底色：三大键恒定存在，底色恒定涂底栏色块的等效不透明色
     // （固定底栏=fill 合成到页面背景；悬浮=页面背景色；横屏沉浸=透明），
@@ -175,8 +195,8 @@ extension _ShellScaffoldStatePart3 on _ShellScaffoldState {
       // 才恢复——hidden 变化重发即愈）；纳入序号让每次切页签都重申
       widget.navigationShell.currentIndex,
     );
-    if (navBarSent != _lastNavBarSent) {
-      _lastNavBarSent = navBarSent;
+    if (navBarSent != lastNavBarSent) {
+      lastNavBarSent = navBarSent;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         SystemUiChannel.setNavigationBarColor(navBarColor);
@@ -210,10 +230,10 @@ extension _ShellScaffoldStatePart3 on _ShellScaffoldState {
         : null;
     final useOverride = widget.index == 2 && topOverride != null;
     final Widget topBar;
-    if (globalIsTransitioning.value && _topBarCache != null) {
-      topBar = _topBarCache!;
+    if (globalIsTransitioning.value && topBarCache != null) {
+      topBar = topBarCache!;
     } else {
-      topBar = _topBarCache = GlassTopBar(
+      topBar = topBarCache = GlassTopBar(
         titleSpacing: widget.index == 0 ? 18 : null,
         title: useOverride
             ? Text(tr(topOverride.title))
@@ -292,21 +312,21 @@ extension _ShellScaffoldStatePart3 on _ShellScaffoldState {
     }
 
     Widget buildRailDivider() => Positioned(
-      left: _railWidth - 14,
+      left: railWidth - 14,
       top: 0,
       bottom: 0,
       width: 28,
-      child: _ShellRailDivider(
+      child: ShellRailDivider(
         onDragUpdate: (dx) {
           final screenW = MediaQuery.sizeOf(context).width;
           final leftSafe = padding.left;
-          _setState(() {
-            _railWidth = (_railWidth + dx).clamp(
+          setPageState(() {
+            railWidth = (railWidth + dx).clamp(
               leftSafe + kLandscapeRailIconWidth,
               screenW * 0.5,
             );
           });
-          _scheduleRailWidthPersist();
+          scheduleRailWidthPersist();
         },
       ),
     );
@@ -333,7 +353,7 @@ extension _ShellScaffoldStatePart3 on _ShellScaffoldState {
               // 顶栏实时模糊永远采不到穿过带下的内容（设置页能透正是因为
               // 其面板页面自垫）。tab 页固定态自垫 GlassTopBar.height(topInset:8)
               padding: EdgeInsets.only(
-                left: landscape ? _railWidth : 0,
+                left: landscape ? railWidth : 0,
                 right: (landscape && !useCameraArea) ? padding.right : 0,
               ),
               child: Stack(
@@ -360,7 +380,7 @@ extension _ShellScaffoldStatePart3 on _ShellScaffoldState {
                         children: [
                           ColoredBox(color: appSurfaceBg(context)),
                           const CustomBackgroundLayer(),
-                          _landscapeFadePanel(
+                          landscapeFadePanel(
                             useCameraArea: useCameraArea,
                             padding: padding,
                             context: context,
@@ -377,14 +397,14 @@ extension _ShellScaffoldStatePart3 on _ShellScaffoldState {
                               data: MediaQuery.of(context).copyWith(
                                 padding: padding.copyWith(left: 0, right: 0),
                               ),
-                              child: _landscapeSlide(
+                              child: landscapeSlide(
                                 enabled: landscapeFadeEnabled,
                                 open: anyPaneOpen,
                                 trigger: landPaneTrigger,
                                 child: landPane,
                               ),
                             )
-                          : _landscapeSlide(
+                          : landscapeSlide(
                               enabled: landscapeFadeEnabled,
                               open: anyPaneOpen,
                               trigger: landPaneTrigger,
@@ -413,11 +433,11 @@ extension _ShellScaffoldStatePart3 on _ShellScaffoldState {
               left: 0,
               top: 0,
               bottom: 0,
-              width: _railWidth,
-              child: _LandscapeRail(
+              width: railWidth,
+              child: LandscapeRail(
                 index: widget.index,
                 onSelect: select,
-                railWidth: _railWidth,
+                railWidth: railWidth,
                 floating: floatingSearchBar,
               ),
             ),
@@ -443,7 +463,7 @@ extension _ShellScaffoldStatePart3 on _ShellScaffoldState {
                   currentIndex: widget.index,
                   floating: false,
                   // 玻璃贯通到屏幕左缘，工具行内容从 rail 右缘起排
-                  leadingIndent: _railWidth,
+                  leadingIndent: railWidth,
                 ),
               ),
             ),
@@ -465,12 +485,12 @@ extension _ShellScaffoldStatePart3 on _ShellScaffoldState {
                 floating: true,
                 // 工具行从 rail 右缘起排，拖分隔线联动（固定顶栏同口径）；
                 // 品牌胶囊按 rail 宽三级联动（顶栏内判定）
-                leadingIndent: _railWidth,
+                leadingIndent: railWidth,
               ),
             ),
 
           if (isSide && !landscape)
-            _SideNavRail(
+            SideNavRail(
               index: widget.index,
               hidden: hidden,
               expanded: expanded,
@@ -503,26 +523,26 @@ extension _ShellScaffoldStatePart3 on _ShellScaffoldState {
                 // 液态 shader 最低 0.01 保温（整树停绘后重显首帧采样
                 // 黑闪）；毛玻璃普通 blur 归零停绘，淡入首绘发生在极低
                 // alpha（不可见），防 saveLayer 内首帧重采样闪白
-                opacity: (hidden || _chromeRecovering)
+                opacity: (hidden || chromeRecovering)
                     ? glassHiddenOpacityFloor(ref)
                     : 1.0,
                 child: AnimatedScale(
                   duration: const Duration(milliseconds: 240),
                   curve: Curves.easeOutCubic,
-                  scale: (hidden || _chromeRecovering) ? 0.92 : 1.0,
+                  scale: (hidden || chromeRecovering) ? 0.92 : 1.0,
                   child: IgnorePointer(
-                    ignoring: hidden || _chromeRecovering,
+                    ignoring: hidden || chromeRecovering,
                     // 淡出结束后整树卸载：Impeller 下 0.01 常绘子树的
                     // alpha 泄漏会让底栏与选中圆形残留在二级页上
-                    child: _chromeGone
+                    child: chromeGone
                         ? const SizedBox.shrink()
-                        : _JellySwitch(
-                            key: _ShellScaffoldState._jellyKey,
+                        : JellySwitch(
+                            key: ShellScaffoldState.jellyKey,
                             mode: true,
-                            child: _LiquidNavBar(
+                            child: LiquidNavBar(
                               index: widget.index,
                               onSelect: select,
-                              degraded: _chromeFading || _chromeRecovering,
+                              degraded: chromeFading || chromeRecovering,
                             ),
                           ),
                   ),
@@ -540,20 +560,20 @@ extension _ShellScaffoldStatePart3 on _ShellScaffoldState {
                 curve: Curves.easeOutCubic,
                 // 液态 shader 0.01 保温防重显黑闪；毛玻璃归零停绘，
                 // 淡入首绘在极低 alpha 下防 saveLayer 内重采样闪白
-                opacity: (floatingSearchBar && !hidden && !_chromeRecovering)
+                opacity: (floatingSearchBar && !hidden && !chromeRecovering)
                     ? 1.0
                     : glassHiddenOpacityFloor(ref),
                 child: AnimatedScale(
                   duration: const Duration(milliseconds: 240),
                   curve: Curves.easeOutCubic,
                   // 与悬浮底栏同款缩小退让（0.92），退场不再只是淡出
-                  scale: (floatingSearchBar && !hidden && !_chromeRecovering)
+                  scale: (floatingSearchBar && !hidden && !chromeRecovering)
                       ? 1.0
                       : 0.92,
                   child: IgnorePointer(
                     ignoring:
-                        !(floatingSearchBar && !hidden && !_chromeRecovering),
-                    child: _chromeGone
+                        !(floatingSearchBar && !hidden && !chromeRecovering),
+                    child: chromeGone
                         ? const SizedBox.shrink()
                         : FloatingTopBar(
                             chromeFrame: true,
@@ -669,10 +689,10 @@ extension _ShellScaffoldStatePart3 on _ShellScaffoldState {
         ],
       ),
       bottomNavigationBar: (!isSide && !floating && !navTop)
-          ? _JellySwitch(
-              key: _ShellScaffoldState._jellyKey,
+          ? JellySwitch(
+              key: ShellScaffoldState.jellyKey,
               mode: false,
-              child: _FixedChrome(
+              child: FixedChrome(
                 index: widget.index,
                 hidden: hidden,
                 onSelect: select,

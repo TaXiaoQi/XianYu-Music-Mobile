@@ -68,7 +68,7 @@ class HonorHiResController extends StateNotifier<HonorHiResState> {
     unawaited(
       guardFuture(
         setEnabled(want),
-        tag: 'lib/src/player/honor_hires_audio.dart:67',
+        tag: 'lib/src/player/honor_hires_audio.dart:69',
       ),
     );
   }

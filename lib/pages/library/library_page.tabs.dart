@@ -468,7 +468,7 @@ class _ArtistsTab extends ConsumerWidget {
             verticalPadding: m.vPad,
             trailing: Icon(Icons.chevron_right, color: scheme.outline),
             onTap: () {
-              loader() =>
+              Future<List<Song>> loader() =>
                   ref.read(libraryProvider.notifier).songsByArtist(a.name);
               // 横屏：下钻内嵌右容器二级面板；竖屏走原路由
               if (useLandscape(ref)) {
@@ -559,7 +559,7 @@ class _AlbumsTab extends ConsumerWidget {
             verticalPadding: m.vPad,
             trailing: Icon(Icons.chevron_right, color: scheme.outline),
             onTap: () {
-              loader() =>
+              Future<List<Song>> loader() =>
                   ref.read(libraryProvider.notifier).songsByAlbum(a.key);
               // 横屏：下钻内嵌右容器二级面板；竖屏走原路由
               if (useLandscape(ref)) {

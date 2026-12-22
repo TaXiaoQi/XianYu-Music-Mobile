@@ -1,7 +1,14 @@
-part of 'player_page.dart';
+import 'dart:math' as math;
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../src/cloud/cloud_head_meta.dart';
+import '../../src/player/player_provider.dart';
+import '../../src/widgets/cover_image.dart';
+import '../../src/widgets/press_scale.dart';
 
-class _AnimatedPlayerCover extends ConsumerStatefulWidget {
-  const _AnimatedPlayerCover({
+class AnimatedPlayerCover extends ConsumerStatefulWidget {
+  const AnimatedPlayerCover({
+    super.key,
     required this.current,
     required this.builder,
     this.role = 'cover',
@@ -14,7 +21,7 @@ class _AnimatedPlayerCover extends ConsumerStatefulWidget {
   final String role;
 
   @override
-  ConsumerState<_AnimatedPlayerCover> createState() =>
+  ConsumerState<AnimatedPlayerCover> createState() =>
       _AnimatedPlayerCoverState();
 }
 
@@ -29,7 +36,7 @@ final Map<String, _SwitchCoverRecord> _switchCoverRecords = {};
 _SwitchCoverRecord _switchCoverRecordOf(String role) =>
     _switchCoverRecords.putIfAbsent(role, () => _SwitchCoverRecord());
 
-class _AnimatedPlayerCoverState extends ConsumerState<_AnimatedPlayerCover>
+class _AnimatedPlayerCoverState extends ConsumerState<AnimatedPlayerCover>
     with SingleTickerProviderStateMixin {
   AnimationController? _ctrlC;
 
@@ -58,7 +65,7 @@ class _AnimatedPlayerCoverState extends ConsumerState<_AnimatedPlayerCover>
   }
 
   @override
-  void didUpdateWidget(_AnimatedPlayerCover old) {
+  void didUpdateWidget(AnimatedPlayerCover old) {
     super.didUpdateWidget(old);
     _onTrackChange(widget.current, old.current);
   }
@@ -157,8 +164,9 @@ class _AnimatedPlayerCoverState extends ConsumerState<_AnimatedPlayerCover>
   }
 }
 
-class _TraditionalCover extends ConsumerWidget {
-  const _TraditionalCover({
+class TraditionalCover extends ConsumerWidget {
+  const TraditionalCover({
+    super.key,
     required this.size,
     required this.current,
     required this.eq,
@@ -175,7 +183,7 @@ class _TraditionalCover extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return _AnimatedPlayerCover(
+    return AnimatedPlayerCover(
       current: current,
       // ref 经闭包传入（封面动画 builder 逐帧调 _buildCover）
       builder: (context, cur) => _buildCover(context, cur, ref),

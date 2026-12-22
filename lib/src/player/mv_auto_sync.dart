@@ -165,7 +165,7 @@ Future<MvAutoSyncResult?> analyzeMvLocalForSong({
           ) {
             AppLog.debug('async', '忽略异步异常: $e');
           }),
-          tag: 'lib/src/player/mv_auto_sync.dart:161',
+          tag: 'lib/src/player/mv_auto_sync.dart:162',
         ),
       );
     }

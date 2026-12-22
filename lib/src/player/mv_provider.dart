@@ -293,7 +293,7 @@ class MvNotifier extends StateNotifier<MvState> {
         unawaited(
           guardFuture(
             c.setVolume(v.clamp(0.0, 1.0)),
-            tag: 'lib/src/player/mv_provider.dart:293',
+            tag: 'lib/src/player/mv_provider.dart:294',
           ),
         );
       }

@@ -10,7 +10,8 @@ import 'dart:convert';
 import 'package:encrypt/encrypt.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'dart:developer' as developer;
+
+import 'application_logger.dart';
 
 class SecureStore {
   SecureStore._();
@@ -86,7 +87,7 @@ class SecureStore {
     try {
       await _storage.delete(key: key);
     } catch (e) {
-      developer.log('secure_store 忽略异常', name: 'secure_store', error: e);
+      AppLog.warn('secure_store', '删除安全存储键失败: $e');
     }
     if (legacyPrefsKey != null) {
       try {
@@ -99,35 +100,52 @@ class SecureStore {
   }
 }
 
-// ── 登录 token 加密落盘 ─────────────────────────────────
+// ── 本地文本密封（登录 token / 网盘凭据本地落盘）──────────
 //
-// Rust 侧凭据文件（auth-token.txt）里不再存明文 token：写入前先以
-// 安全存储保管的 AES-256 密钥加密（`xy1:<iv>:<密文>` 前缀格式），
-// 密钥在 Keystore/Keychain 中，文件泄露无法直接还原 token。
+// 本地敏感文本不再明文落盘：写入前以安全存储保管的 AES-256 密钥加密。
+// 现行格式 `xy2:<iv>:<密文+tag>`（AES-256-GCM 认证加密，篡改可检测）；
+// 读取兼容历史 `xy1:<iv>:<密文>`（AES-256-CBC 无认证）与更早的明文。
 
-const String kTokenSealPrefix = 'xy1:';
+/// 历史本地密封前缀：AES-256-CBC（无认证），仅用于读取旧数据。
+const String kLegacySealPrefix = 'xy1:';
+
+/// 现行本地密封前缀：AES-256-GCM（认证加密）。
+const String kSealPrefix = 'xy2:';
+
+/// 登录 token 密封前缀（新写入统一 [kSealPrefix]）。
+const String kTokenSealPrefix = kSealPrefix;
+
 const String _kTokenAesKey = 'xianyu.auth.token_aes_key.v1';
 
-/// 加密 token，返回 `xy1:<iv>:<密文>`。
-Future<String> sealToken(String plain) async {
-  final key = await _loadTokenAesKey();
-  final iv = IV.fromSecureRandom(16);
-  final encrypter = Encrypter(AES(key, mode: AESMode.cbc));
+/// 是否已是密封串（现行 GCM 或历史 CBC 格式）。
+bool isSealedText(String stored) =>
+    stored.startsWith(kSealPrefix) || stored.startsWith(kLegacySealPrefix);
+
+/// 以 [key] 做 AES-256-GCM 认证加密，返回 `xy2:<iv>:<密文+tag>`。
+String sealTextWithKey(String plain, Key key) {
+  final iv = IV.fromSecureRandom(12);
+  final encrypter = Encrypter(AES(key, mode: AESMode.gcm));
   final cipher = encrypter.encryptBytes(utf8.encode(plain), iv: iv);
-  return '$kTokenSealPrefix${iv.base64}:${cipher.base64}';
+  return '$kSealPrefix${iv.base64}:${cipher.base64}';
 }
 
-/// 解开 [sealToken] 的密文。
+/// 解开 `xy2:`（GCM）或 `xy1:`（历史 CBC）密文。
 ///
-/// - 无 `xy1:` 前缀：旧版明文 token，原样返回（调用方负责重新加密迁移）。
-/// - 前缀格式但解密失败（密钥丢失/密文损坏）：返回 null，按未登录处理。
-Future<String?> unsealToken(String stored) async {
-  if (!stored.startsWith(kTokenSealPrefix)) return stored;
-  final parts = stored.substring(kTokenSealPrefix.length).split(':');
-  if (parts.length != 2) return null;
+/// 前缀不识别、格式错误、认证失败（密文被篡改）或密钥不匹配均返回 null。
+String? unsealTextWithKey(String stored, Key key) {
   try {
-    final key = await _loadTokenAesKey();
-    final encrypter = Encrypter(AES(key, mode: AESMode.cbc));
+    final String prefix;
+    if (stored.startsWith(kSealPrefix)) {
+      prefix = kSealPrefix;
+    } else if (stored.startsWith(kLegacySealPrefix)) {
+      prefix = kLegacySealPrefix;
+    } else {
+      return null;
+    }
+    final parts = stored.substring(prefix.length).split(':');
+    if (parts.length != 2) return null;
+    final mode = prefix == kSealPrefix ? AESMode.gcm : AESMode.cbc;
+    final encrypter = Encrypter(AES(key, mode: mode));
     return encrypter.decrypt(
       Encrypted.fromBase64(parts[1]),
       iv: IV.fromBase64(parts[0]),
@@ -135,6 +153,19 @@ Future<String?> unsealToken(String stored) async {
   } catch (_) {
     return null;
   }
+}
+
+/// 加密 token，返回 `xy2:<iv>:<密文+tag>`。
+Future<String> sealToken(String plain) async =>
+    sealTextWithKey(plain, await _loadTokenAesKey());
+
+/// 解开 [sealToken] 的密文。
+///
+/// - 无 `xy1:` / `xy2:` 前缀：旧版明文 token，原样返回（调用方负责重新加密迁移）。
+/// - 前缀格式但解密/认证失败（密钥丢失、密文被篡改）：返回 null，按未登录处理。
+Future<String?> unsealToken(String stored) async {
+  if (!isSealedText(stored)) return stored;
+  return unsealTextWithKey(stored, await _loadTokenAesKey());
 }
 
 Future<Key> _loadTokenAesKey() async {

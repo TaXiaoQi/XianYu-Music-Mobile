@@ -23,8 +23,8 @@ Map<String, dynamic> loadFixture(String name) {
 final credsFixture = loadFixture('creds_ledger_vectors.json');
 final localFirstFixture = loadFixture('local_first_vectors.json');
 
-/// 读取 player_provider 主库及所有 part 文件的合并源码：
-/// 源码锁检查的是逻辑实现，允许实现拆分为同库 part 文件。
+/// 读取 player_provider 主库及同目录所有 player_provider.* 库的合并源码：
+/// 源码锁检查的是逻辑实现，允许实现拆分为同目录的独立 library 文件。
 String readPlayerLibrarySource() {
   final dir = Directory('lib/src/player');
   final files = <File>[
@@ -160,7 +160,7 @@ void main() {
 
     test('下载完成联运源码锁：正在播的在线/网盘歌刚下载完成 → 保进度换本地源', () {
       final source = readPlayerLibrarySource();
-      expect(source, contains('_switchCurrentToLocalAfterDownload'));
+      expect(source, contains('switchCurrentToLocalAfterDownload'));
       expect(
         source,
         contains(

@@ -82,7 +82,7 @@ extension _XianYuAppStatePart1 on _XianYuAppState {
     if (!agreed || !mounted) return;
     ref.read(accountApiProvider).reportAppOpen();
     unawaited(
-      guardFuture(runStartupVersionChecks(ref), tag: 'lib/app.ext1.dart:84'),
+      guardFuture(runStartupVersionChecks(ref), tag: 'lib/app.ext1.dart:85'),
     );
   }
 

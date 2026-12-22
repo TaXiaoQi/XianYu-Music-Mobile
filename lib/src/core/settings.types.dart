@@ -1,4 +1,5 @@
-part of 'settings.dart';
+import 'dart:io' show Platform;
+import 'settings.dart';
 
 enum ThemeModePreference { system, light, dark }
 
@@ -91,7 +92,7 @@ const kSupportedScanFormats = [
   'qmc',
 ];
 
-List<String> _mergeScanFormats(List<String>? saved) {
+List<String> mergeScanFormats(List<String>? saved) {
   if (saved == null) return kSupportedScanFormats;
   return {...saved, ...kSupportedScanFormats}.toList(growable: false);
 }

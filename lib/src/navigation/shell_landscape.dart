@@ -1,16 +1,51 @@
-part of 'shell.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../core/application_logger.dart';
+import '../core/app_colors.dart';
+import '../core/settings.dart';
+import '../theme/theme_icon.dart';
+import '../widgets/glass_settings.dart';
+import '../widgets/landscape_page_fade.dart';
+import '../widgets/press_scale.dart';
+import '../widgets/custom_background.dart' show PageWallpaperScope;
+import '../../pages/library/library_page.dart';
+import '../../pages/library/library_folder_page.dart';
+import '../../pages/library/song_list_page.dart';
+import '../../pages/home/online_detail_page.dart';
+import '../../pages/cloud/cloud_disk_page.dart';
+import '../cloud/cloud_registry.dart';
+import '../../pages/favorites/favorites_page.dart';
+import '../../pages/recent/recent_page.dart';
+import '../../pages/playlist/playlists_page.dart';
+import '../widgets/glass_appbar.dart' show GlassTopBar;
+import '../widgets/landscape_top_bar.dart';
+import '../../pages/account/account_page.dart';
+import '../../pages/download/download_page.dart';
+import '../../pages/settings/folder_picker_page.dart';
+import '../../pages/remote/remote_library_page.dart';
+import '../../pages/cloud/cloud_bind_page.dart';
+import '../../pages/cloud/cloud_folder_picker_page.dart';
+import '../../pages/home/daily_recommend_page.dart';
+import '../../pages/home/top_lists_page.dart';
+import '../../pages/home/recommend_sheets_page.dart';
+import '../../pages/leaderboard/leaderboard_page.dart';
+import '../../pages/search/search_page.dart';
+import 'routes.dart';
+import 'dart:async';
+import 'shell.dart';
 
-extension _ShellScaffoldLandscape on _ShellScaffoldState {
-  void _deferLibPaneMount() {
-    _libPaneMountable = false;
-    _libPaneMountTimer?.cancel();
-    _libPaneMountTimer = Timer(const Duration(milliseconds: 400), () {
-      _libPaneMountTimer = null;
-      if (mounted) _pageSetState(() => _libPaneMountable = true);
+extension ShellScaffoldLandscape on ShellScaffoldState {
+  void deferLibPaneMount() {
+    canMountLibPane = false;
+    libPaneMountTimer?.cancel();
+    libPaneMountTimer = Timer(const Duration(milliseconds: 400), () {
+      libPaneMountTimer = null;
+      if (mounted) pageSetState(() => canMountLibPane = true);
     });
   }
 
-  Future<void> _applyLandscapeImmersive(bool landscape) async {
+  Future<void> applyLandscapeImmersive(bool landscape) async {
     try {
       if (landscape) {
         await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
@@ -28,7 +63,7 @@ extension _ShellScaffoldLandscape on _ShellScaffoldState {
     }
   }
 
-  Widget _landscapeFadePanel({
+  Widget landscapeFadePanel({
     required bool useCameraArea,
     required EdgeInsets padding,
     required BuildContext context,
@@ -44,7 +79,7 @@ extension _ShellScaffoldLandscape on _ShellScaffoldState {
         : child;
   }
 
-  Widget _landscapeSlide({
+  Widget landscapeSlide({
     required bool enabled,
     required bool open,
     required Object? trigger,
@@ -57,8 +92,8 @@ extension _ShellScaffoldLandscape on _ShellScaffoldState {
   }
 }
 
-class _ShellRailDivider extends StatelessWidget {
-  const _ShellRailDivider({required this.onDragUpdate});
+class ShellRailDivider extends StatelessWidget {
+  const ShellRailDivider({super.key, required this.onDragUpdate});
 
   final ValueChanged<double> onDragUpdate;
 
@@ -82,8 +117,9 @@ class _ShellRailDivider extends StatelessWidget {
   }
 }
 
-class _LandscapeRail extends ConsumerWidget {
-  const _LandscapeRail({
+class LandscapeRail extends ConsumerWidget {
+  const LandscapeRail({
+    super.key,
     required this.index,
     required this.onSelect,
     required this.railWidth,
@@ -383,8 +419,8 @@ class _LandscapeRail extends ConsumerWidget {
   }
 }
 
-class _MusicLibraryPane extends ConsumerWidget {
-  const _MusicLibraryPane({required this.index});
+class MusicLibraryPane extends ConsumerWidget {
+  const MusicLibraryPane({super.key, required this.index});
 
   final int index;
 
@@ -433,8 +469,8 @@ class _MusicLibraryPane extends ConsumerWidget {
   }
 }
 
-class _AccountPane extends StatelessWidget {
-  const _AccountPane({required this.onBack});
+class AccountPane extends StatelessWidget {
+  const AccountPane({super.key, required this.onBack});
 
   final VoidCallback onBack;
 
@@ -444,8 +480,8 @@ class _AccountPane extends StatelessWidget {
   }
 }
 
-class _DownloadPane extends StatelessWidget {
-  const _DownloadPane();
+class DownloadPane extends StatelessWidget {
+  const DownloadPane({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -453,8 +489,8 @@ class _DownloadPane extends StatelessWidget {
   }
 }
 
-class _PlaylistDetailPane extends StatelessWidget {
-  const _PlaylistDetailPane({required this.playlistId});
+class PlaylistDetailPane extends StatelessWidget {
+  const PlaylistDetailPane({super.key, required this.playlistId});
 
   final String playlistId;
 
@@ -464,8 +500,8 @@ class _PlaylistDetailPane extends StatelessWidget {
   }
 }
 
-class _SearchPane extends ConsumerWidget {
-  const _SearchPane({required this.showResults});
+class SearchPane extends ConsumerWidget {
+  const SearchPane({super.key, required this.showResults});
 
   final bool showResults;
 
@@ -499,8 +535,8 @@ class _SearchPane extends ConsumerWidget {
 /// 横屏右容器二级详情面板：歌手/专辑/歌单/网盘分组。与一级面板同口径垫
 /// 空白表头（固定态垫到 shell 固定带下、悬浮态垫出 chrome 行），返回与
 /// 标题由 shell 全局顶栏承载，页面以 paneEmbedded 形态内嵌。
-class _LandscapeDetailPane extends ConsumerWidget {
-  const _LandscapeDetailPane({required this.detail});
+class LandscapeDetailPane extends ConsumerWidget {
+  const LandscapeDetailPane({super.key, required this.detail});
 
   final LandscapeDetail detail;
 
@@ -550,8 +586,8 @@ class _LandscapeDetailPane extends ConsumerWidget {
   }
 }
 
-class _ContentPane extends ConsumerWidget {
-  const _ContentPane({required this.path});
+class ContentPane extends ConsumerWidget {
+  const ContentPane({super.key, required this.path});
 
   final String path;
 

@@ -1,21 +1,34 @@
-part of 'search_page.dart';
+import 'dart:async';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../src/cloud/cloud_credentials_store.dart';
+import '../../src/cloud/cloud_registry.dart';
+import '../../src/core/application_logger.dart';
+import '../../src/core/settings.dart';
+import '../../src/plugin/plugin_models.dart';
+import '../../src/plugin/plugin_preferences.dart';
+import '../../src/plugin/plugin_provider.dart';
+import '../../src/widgets/floating_search_bar.dart';
+import '../../src/widgets/source_tag.dart';
+import '../../src/i18n/i18n.dart';
+import 'search_page.dart';
 
-extension _SearchResultPageSources on _SearchResultPageState {
-  void _onTabChanged() {
-    final idx = _tab.index;
-    if (idx == _activeIndex || !mounted) return;
-    _activeIndex = idx;
-    _pageSetState(() {});
+extension SearchResultPageSources on SearchResultPageState {
+  void onTabChanged() {
+    final idx = tab.index;
+    if (idx == activeIndex || !mounted) return;
+    activeIndex = idx;
+    pageSetState(() {});
   }
 
-  void _onSourcePageChanged(int index) {
-    if (!mounted || index < 0 || index >= _sources.length) return;
-    final s = _sources[index];
-    final changed = s.id != _selectedSourceId;
-    _selectedSourceId = s.id;
+  void onSourcePageChanged(int index) {
+    if (!mounted || index < 0 || index >= sources.length) return;
+    final s = sources[index];
+    final changed = s.id != selectedSourceId;
+    selectedSourceId = s.id;
     ref.read(searchSessionProvider.notifier).setSource(s.id);
-    if (changed) _pageSetState(() {});
-    final ctx = _sourceKeys[s.id]?.currentContext;
+    if (changed) pageSetState(() {});
+    final ctx = sourceKeys[s.id]?.currentContext;
     if (ctx != null) {
       Scrollable.ensureVisible(
         ctx,
@@ -26,53 +39,53 @@ extension _SearchResultPageSources on _SearchResultPageState {
     }
   }
 
-  _SourceItem get _selected {
-    for (final s in _sources) {
-      if (s.id == _selectedSourceId) return s;
+  SourceItem get selectedSource {
+    for (final s in sources) {
+      if (s.id == selectedSourceId) return s;
     }
-    return _sources.isNotEmpty
-        ? _sources.first
-        : _SourceItem(id: 'local', name: tr('本地'), type: _SourceType.local);
+    return sources.isNotEmpty
+        ? sources.first
+        : SourceItem(id: 'local', name: tr('本地'), type: SourceType.local);
   }
 
-  Future<void> _refreshSources() async {
+  Future<void> refreshSources() async {
     final plugins = ref.read(pluginManagerProvider).sources;
     final showReal =
         ref.read(settingsProvider).valueOrNull?.showRealSourceName ?? false;
     final enabled = sortPluginSources(plugins.where((p) => p.enabled).toList());
-    final items = <_SourceItem>[];
+    final items = <SourceItem>[];
     for (final p in enabled) {
       final pName = showReal ? resolveRealSourceName(p.name) : p.name;
       if (p.format.usesMfSandbox) {
         items.add(
-          _SourceItem(
+          SourceItem(
             id: p.id,
             name: pName,
-            type: _SourceType.musicfree,
+            type: SourceType.musicfree,
             plugin: p,
           ),
         );
       } else if (p.format == PluginFormat.lx) {
-        final lx = p.sources.where(_validLxSources.contains).toList();
+        final lx = p.sources.where(validLxSources.contains).toList();
         if (lx.isEmpty) continue;
         if (lx.length == 1) {
           items.add(
-            _SourceItem(
+            SourceItem(
               id: p.id,
               name: pName,
-              type: _SourceType.lx,
+              type: SourceType.lx,
               plugin: p,
               lxKey: lx.first,
             ),
           );
         } else {
           for (final key in lx) {
-            final rawName = _lxSourceNames[key] ?? key;
+            final rawName = lxSourceNames[key] ?? key;
             items.add(
-              _SourceItem(
+              SourceItem(
                 id: '${p.id}__$key',
                 name: showReal ? resolveRealSourceName(rawName) : rawName,
-                type: _SourceType.lx,
+                type: SourceType.lx,
                 plugin: p,
                 lxKey: key,
               ),
@@ -86,7 +99,7 @@ extension _SearchResultPageSources on _SearchResultPageState {
     // 排序位 = 前方插件数（音源管理页拖拽落点），插入第一个序号 >= idx 的插件之前。
     try {
       final cloudPrefs = await PluginPreferences.getCloudSources();
-      final cloudEntries = <_CloudSourceEntry>[];
+      final cloudEntries = <CloudSourceEntry>[];
       for (final p in ref.read(cloudProvidersProvider)) {
         if (cloudPrefs[p.id]?.enabled == false) continue;
         final accounts = await ref
@@ -94,12 +107,12 @@ extension _SearchResultPageSources on _SearchResultPageState {
             .accountsFor(p.id);
         if (accounts.isEmpty) continue;
         cloudEntries.add(
-          _CloudSourceEntry(
+          CloudSourceEntry(
             sortIndex: cloudPrefs[p.id]?.sortIndex,
-            item: _SourceItem(
+            item: SourceItem(
               id: 'cloud:${p.id}',
               name: p.displayName,
-              type: _SourceType.cloud,
+              type: SourceType.cloud,
               cloudProviderId: p.id,
             ),
           ),
@@ -120,7 +133,7 @@ extension _SearchResultPageSources on _SearchResultPageState {
           }
           perPluginCounts.add(c);
         }
-        final merged = <_SourceItem>[];
+        final merged = <SourceItem>[];
         var itemPtr = 0;
         var cloudPtr = 0;
         for (var pi = 0; pi < perPluginCounts.length; pi++) {
@@ -148,8 +161,8 @@ extension _SearchResultPageSources on _SearchResultPageState {
     // 可播，本地入口只剩「本地音乐」页，对齐桌面端隐藏「本地」tab）
     final result = items.isNotEmpty
         ? items
-        : <_SourceItem>[
-            _SourceItem(id: 'local', name: tr('本地'), type: _SourceType.local),
+        : <SourceItem>[
+            SourceItem(id: 'local', name: tr('本地'), type: SourceType.local),
           ];
     if (!mounted) return;
     final sessionSource = ref.read(searchSessionProvider).sourceId;
@@ -158,51 +171,51 @@ extension _SearchResultPageSources on _SearchResultPageState {
     // 来源集合可能被插件安装/启停/排序或账号绑定变化，导致旧 PageController
     // 停在已失效的页上。集合变化时直接重建 controller，用新的选中源对齐，
     // 避免 PageView 页码与气泡选中态错位
-    final oldIds = _sources.map((s) => s.id).join('|');
+    final oldIds = sources.map((s) => s.id).join('|');
     final newIds = result.map((s) => s.id).join('|');
     if (oldIds != newIds) {
-      _pageCtrl?.dispose();
-      _pageCtrl = null;
-      _sourceKeys.clear();
+      pageCtrl?.dispose();
+      pageCtrl = null;
+      sourceKeys.clear();
     }
     if (result.length > 1) {
       // PageView 需要知道初始页，否则会话恢复时选中态在第 N 页而视图停在
       // 第 0 页——点第 0 页气泡 animateToPage 同页不触发 onPageChanged，
       // 选中态永远卡在 N（表现为「点气泡无法切换列表」）。
-      _pageCtrl ??= PageController(
+      pageCtrl ??= PageController(
         initialPage: result.indexWhere((s) => s.id == initial) < 0
             ? 0
             : result.indexWhere((s) => s.id == initial),
       );
       for (final s in result) {
-        _sourceKeys[s.id] ??= GlobalKey();
+        sourceKeys[s.id] ??= GlobalKey();
       }
-      _sourceKeys.removeWhere((id, _) => !result.any((s) => s.id == id));
+      sourceKeys.removeWhere((id, _) => !result.any((s) => s.id == id));
     } else {
-      _pageCtrl = null;
-      _sourceKeys.clear();
+      pageCtrl = null;
+      sourceKeys.clear();
     }
 
-    _pageSetState(() {
-      _sources = result;
-      _selectedSourceId = result.any((s) => s.id == initial)
+    pageSetState(() {
+      sources = result;
+      selectedSourceId = result.any((s) => s.id == initial)
           ? initial
           : result.first.id;
     });
   }
 
   void _onSourceSelected(String id) {
-    if (id == _selectedSourceId) return;
-    final newIdx = _sources.indexWhere((s) => s.id == id);
+    if (id == selectedSourceId) return;
+    final newIdx = sources.indexWhere((s) => s.id == id);
     if (newIdx == -1) return;
-    final ctrl = _pageCtrl;
+    final ctrl = pageCtrl;
     if (ctrl != null && ctrl.hasClients) {
       // 乐观同步选中态：animateToPage 落在当前页时 onPageChanged 不会回调
       // （如 _refreshSources 重跑后 controller 停在旧页），不能依赖回调。
-      final changed = id != _selectedSourceId;
-      _selectedSourceId = id;
+      final changed = id != selectedSourceId;
+      selectedSourceId = id;
       ref.read(searchSessionProvider.notifier).setSource(id);
-      if (changed) _pageSetState(() {});
+      if (changed) pageSetState(() {});
       ctrl.animateToPage(
         newIdx,
         duration: const Duration(milliseconds: 300),
@@ -212,14 +225,14 @@ extension _SearchResultPageSources on _SearchResultPageState {
     }
     // PageView 未挂载（controller 无 client）时不能静默 return，否则点击
     // 气泡毫无反应；直接同步选中态，视图挂载后按 initialPage 对齐。
-    _selectedSourceId = id;
+    selectedSourceId = id;
     ref.read(searchSessionProvider.notifier).setSource(id);
-    _pageSetState(() {});
+    pageSetState(() {});
     _ensureVisibleSource(id);
   }
 
   void _ensureVisibleSource(String id) {
-    final ctx = _sourceKeys[id]?.currentContext;
+    final ctx = sourceKeys[id]?.currentContext;
     if (ctx != null) {
       Scrollable.ensureVisible(
         ctx,
@@ -230,7 +243,7 @@ extension _SearchResultPageSources on _SearchResultPageState {
     }
   }
 
-  Widget _buildSourceBar({bool floating = false}) {
+  Widget buildSourceBar({bool floating = false}) {
     return SizedBox(
       height: 40,
       child: ListView(
@@ -238,13 +251,13 @@ extension _SearchResultPageSources on _SearchResultPageState {
         physics: const BouncingScrollPhysics(),
         padding: EdgeInsets.symmetric(horizontal: floating ? 2 : 14),
         children: [
-          for (final s in _sources)
+          for (final s in sources)
             Padding(
-              key: _sourceKeys[s.id],
+              key: sourceKeys[s.id],
               padding: const EdgeInsets.only(right: 8),
               child: FloatingSourcePill(
                 name: s.name,
-                selected: s.id == _selected.id,
+                selected: s.id == selectedSource.id,
                 onTap: () => _onSourceSelected(s.id),
               ),
             ),

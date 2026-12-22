@@ -91,7 +91,10 @@ class _AlbumHeader extends StatelessWidget {
                     FilledButton.icon(
                       onPressed: onPlayAll,
                       icon: const Icon(Icons.play_arrow, size: 18),
-                      label: Text(tr('播放全部'), style: TextStyle(fontSize: 13)),
+                      label: Text(
+                        tr('播放全部'),
+                        style: const TextStyle(fontSize: 13),
+                      ),
                       style: FilledButton.styleFrom(
                         padding: const EdgeInsets.symmetric(horizontal: 16),
                         minimumSize: const Size(0, 34),

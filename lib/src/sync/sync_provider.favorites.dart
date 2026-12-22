@@ -1,20 +1,33 @@
-part of 'sync_provider.dart';
+import 'dart:async';
+import 'dart:convert';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import '../auth/account_api.dart';
+import '../auth/auth_provider.dart';
+import '../core/application_logger.dart';
+import '../core/json_safe.dart';
+import '../favorites/favorites_provider.dart';
+import '../library/library_provider.dart';
+import 'favorites_sync_state.dart';
+import '../i18n/i18n.dart';
+import 'sync_provider.dart';
+import '../player/player_provider.types.dart';
 
 /// 收藏同步服务：由 [SyncNotifier] 装配，状态经 [SyncDomainLens] 读写。
 class FavoritesSyncService {
-  FavoritesSyncService(this._ref, this._lens);
+  FavoritesSyncService(this.stateRef, this.lens);
 
-  final Ref _ref;
-  final SyncDomainLens _lens;
+  final Ref stateRef;
+  final SyncDomainLens lens;
 
-  AccountApi get _api => _ref.read(accountApiProvider);
+  AccountApi get api => stateRef.read(accountApiProvider);
 
   // ==================== 收藏同步 ====================
 
   Future<void> upload({bool overwrite = false}) async {
-    _lens.item = _lens.item.copyWith(syncing: true, errors: []);
+    lens.item = lens.item.copyWith(syncing: true, errors: []);
     try {
-      final favEntries = _ref.read(favoritesProvider).entries;
+      final favEntries = stateRef.read(favoritesProvider).entries;
       if (overwrite) {
         // 覆盖上传（手动「同步至服务器」）：本地收藏全集即云端目标状态，
         // 忽略「仅保留本地」墓碑并清空墓碑缓存；本地为空即清空云端收藏。
@@ -25,13 +38,13 @@ class FavoritesSyncService {
         await FavoritesSyncState.removeCloudKeepPaths(
           await FavoritesSyncState.cloudKeepPaths(),
         );
-        final count = await _api.uploadFavorites(payload, merge: false);
+        final count = await api.uploadFavorites(payload, merge: false);
         final prefs = await SharedPreferences.getInstance();
         await prefs.setStringList(
           'synced_favorites_paths',
           favEntries.map((e) => e.path).toList(),
         );
-        _lens.item = _lens.item.copyWith(
+        lens.item = lens.item.copyWith(
           syncing: false,
           lastSummary: tr('已覆盖上传 {n} 首收藏歌曲', {'n': count}),
           lastTime: DateTime.now(),
@@ -40,7 +53,7 @@ class FavoritesSyncService {
         return;
       }
       if (favEntries.isEmpty) {
-        _lens.item = _lens.item.copyWith(
+        lens.item = lens.item.copyWith(
           syncing: false,
           lastSummary: tr('本地收藏为空，跳过上传'),
           lastTime: DateTime.now(),
@@ -63,7 +76,7 @@ class FavoritesSyncService {
       final deletePaths = (prefs.getStringList('synced_favorites_paths') ?? [])
           .where((p) => !currentPaths.contains(p) && !cloudKeep.contains(p))
           .toList();
-      final count = await _api.uploadFavorites(
+      final count = await api.uploadFavorites(
         payload,
         deletePaths: deletePaths,
       );
@@ -71,7 +84,7 @@ class FavoritesSyncService {
         'synced_favorites_paths',
         currentPaths.toList(),
       );
-      _lens.item = _lens.item.copyWith(
+      lens.item = lens.item.copyWith(
         syncing: false,
         lastSummary: tr('已上传 {n} 首收藏歌曲', {'n': count}),
         lastTime: DateTime.now(),
@@ -79,31 +92,31 @@ class FavoritesSyncService {
       );
     } catch (e) {
       AppLog.warn('sync', '收藏上传失败: $e');
-      _fail(e is AuthException ? e.message : tr('上传失败: {e}', {'e': e}));
+      fail(e is AuthException ? e.message : tr('上传失败: {e}', {'e': e}));
     }
   }
 
   Future<void> download({bool overwrite = false}) async {
-    _lens.item = _lens.item.copyWith(syncing: true, errors: []);
+    lens.item = lens.item.copyWith(syncing: true, errors: []);
     try {
-      final res = await _api.downloadFavorites();
+      final res = await api.downloadFavorites();
       final favs = res.favorites;
       // 覆盖下载不应用删除账本与墓碑：云端收藏全集即本地目标状态
-      if (!overwrite) await _trimCloudDeleted(res.deletedPaths);
+      if (!overwrite) await trimCloudDeleted(res.deletedPaths);
       if (favs.isEmpty && !overwrite) {
-        _lens.item = _lens.item.copyWith(
+        lens.item = lens.item.copyWith(
           syncing: false,
           lastSummary: tr('云端暂无收藏数据'),
           lastTime: DateTime.now(),
         );
         return;
       }
-      final notifier = _ref.read(favoritesProvider.notifier);
-      final library = _ref.read(libraryProvider);
+      final notifier = stateRef.read(favoritesProvider.notifier);
+      final library = stateRef.read(libraryProvider);
       if (library.loading) {
-        await _ref.read(libraryProvider.notifier).load();
+        await stateRef.read(libraryProvider.notifier).load();
       }
-      final index = SyncNotifier._buildLibraryIndex(_ref);
+      final index = SyncNotifier.buildLibraryIndex(stateRef);
       if (overwrite) {
         // 覆盖下载（手动「更新至本地」）：云端收藏全集替换本地，墓碑缓存一并清空；
         // 云端为空时结果即本地清空。
@@ -141,7 +154,7 @@ class FavoritesSyncService {
           'synced_favorites_paths',
           entries.map((e) => e.path).toList(),
         );
-        _lens.item = _lens.item.copyWith(
+        lens.item = lens.item.copyWith(
           syncing: false,
           lastSummary: entries.isNotEmpty
               ? tr('已覆盖下载 {n} 首收藏歌曲', {'n': entries.length})
@@ -162,7 +175,7 @@ class FavoritesSyncService {
             cloudKeep.contains(parsed.target)) {
           continue;
         }
-        final isNew = !_ref.read(favoritesProvider).contains(parsed.target);
+        final isNew = !stateRef.read(favoritesProvider).contains(parsed.target);
         await notifier.add(
           QueueItem(
             path: parsed.target,
@@ -180,7 +193,7 @@ class FavoritesSyncService {
         );
         if (isNew) added++;
       }
-      _lens.item = _lens.item.copyWith(
+      lens.item = lens.item.copyWith(
         syncing: false,
         lastSummary: added > 0 ? tr('已拉取 {n} 首收藏', {'n': added}) : tr('收藏已是最新'),
         lastTime: DateTime.now(),
@@ -188,21 +201,21 @@ class FavoritesSyncService {
       );
     } catch (e) {
       AppLog.warn('sync', '收藏下载失败: $e');
-      _fail(e is AuthException ? e.message : tr('下载失败: {e}', {'e': e}));
+      fail(e is AuthException ? e.message : tr('下载失败: {e}', {'e': e}));
     }
   }
 
   /// 云端删除广播裁剪：其他端「删除全部/删除云端」的收藏真删本地。
   /// 「仅保留本地」墓碑中的路径是本机故意留下的，跳过；同时从
   /// synced_favorites_paths 移除，避免下次上传把删除重推导一遍。
-  Future<void> _trimCloudDeleted(List<String> deletedPaths) async {
+  Future<void> trimCloudDeleted(List<String> deletedPaths) async {
     if (deletedPaths.isEmpty) return;
     final localOnly = await FavoritesSyncState.localOnlyPaths();
     final victims = deletedPaths
         .where((p) => p.isNotEmpty && !localOnly.contains(p))
         .toSet();
     if (victims.isEmpty) return;
-    final notifier = _ref.read(favoritesProvider.notifier);
+    final notifier = stateRef.read(favoritesProvider.notifier);
     for (final p in victims) {
       try {
         await notifier.remove(p);
@@ -248,7 +261,7 @@ class FavoritesSyncService {
     final artist = (jsonString(item['artist']));
     final durationMs = (jsonInt(item['duration']));
 
-    final musicInfo = SyncNotifier._asMap(item['musicInfo']);
+    final musicInfo = SyncNotifier.asMap(item['musicInfo']);
     var source = jsonNullableString(item['source']);
     var onlineInfoJson = jsonNullableString(item['onlineInfoJson']);
     final hasMobileJson =
@@ -257,19 +270,19 @@ class FavoritesSyncService {
     if (!hasMobileJson && musicInfo.isNotEmpty) {
       source ??=
           jsonNullableString(musicInfo['source']) ??
-          SyncNotifier._lxSourceOf(path);
+          SyncNotifier.lxSourceOf(path);
       final mi = <String, dynamic>{'source': source, ...musicInfo};
       if (mi['songmid'] == null) {
-        mi['songmid'] = SyncNotifier._lxSongmidOf(path);
+        mi['songmid'] = SyncNotifier.lxSongmidOf(path);
       }
       onlineInfoJson = jsonEncode(mi);
     }
     final coverUrl = (jsonNullableString(item['coverUrl']))?.isNotEmpty == true
         ? jsonNullableString(item['coverUrl'])
-        : SyncNotifier._httpCover(musicInfo['img']) ??
-              SyncNotifier._httpCover(item['cover_thumb_path']);
+        : SyncNotifier.httpCover(musicInfo['img']) ??
+              SyncNotifier.httpCover(item['cover_thumb_path']);
 
-    final matched = SyncNotifier._matchLocalLibrarySong(
+    final matched = SyncNotifier.matchLocalLibrarySong(
       index.byPath,
       index.byMeta,
       path,
@@ -308,7 +321,7 @@ class FavoritesSyncService {
     'onlineInfoJson': e.onlineInfoJson,
   };
 
-  void _fail(String err) {
-    _lens.item = _lens.item.copyWith(syncing: false, errors: [err]);
+  void fail(String err) {
+    lens.item = lens.item.copyWith(syncing: false, errors: [err]);
   }
 }

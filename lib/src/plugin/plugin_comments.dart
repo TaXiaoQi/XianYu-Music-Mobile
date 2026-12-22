@@ -100,7 +100,7 @@ class PluginCommentService {
     Map<String, dynamic> musicItem,
     int page,
   ) async {
-    final normalized = _normalizeMusicItem(source, musicItem);
+    final normalized = normalizePluginMusicItem(source.name, musicItem);
     if (source.format.usesMfSandbox) {
       try {
         final result = await engine.call(source.id, 'getMusicComments', [
@@ -123,34 +123,6 @@ class PluginCommentService {
       }
     }
     return _fallback(source, normalized, page);
-  }
-
-  Map<String, dynamic> _normalizeMusicItem(
-    PluginSource source,
-    Map<String, dynamic> songInfo,
-  ) {
-    final raw = songInfo['rawData'];
-    final musicItem = raw is Map<String, dynamic>
-        ? Map<String, dynamic>.from(raw)
-        : Map<String, dynamic>.from(songInfo);
-    if (musicItem['platform'] == null) {
-      musicItem['platform'] = source.name;
-    }
-    if (!musicItem.containsKey('title') && songInfo.containsKey('name')) {
-      musicItem['title'] = songInfo['name'];
-    }
-    if (!musicItem.containsKey('artist') && songInfo.containsKey('singer')) {
-      musicItem['artist'] = songInfo['singer'];
-    }
-    if (!musicItem.containsKey('id') &&
-        ((musicItem['id'] as dynamic)?.toString() ?? '').isEmpty &&
-        songInfo.containsKey('songmid')) {
-      musicItem['id'] = songInfo['songmid'];
-    }
-    if (!musicItem.containsKey('songmid') && songInfo.containsKey('songmid')) {
-      musicItem['songmid'] = songInfo['songmid'];
-    }
-    return musicItem;
   }
 
   Future<CommentPage?> _fallback(

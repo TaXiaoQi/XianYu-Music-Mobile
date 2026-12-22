@@ -63,7 +63,7 @@ class StatsSummaryCard extends ConsumerWidget {
         unawaited(
           guardFuture(
             prefetchLeaderboard(ref),
-            tag: 'lib/pages/home/discover_section.dart:62',
+            tag: 'lib/pages/home/discover_section.dart:64',
           ),
         );
         openDiscoverEntry(context, ref, '/leaderboard');

@@ -415,7 +415,7 @@ class _SongsListViewState extends ConsumerState<SongsListView> {
         list = ListView.builder(
           controller: inBatch ? _batchController : _controller,
           padding: padding,
-          scrollCacheExtent: ScrollCacheExtent.pixels(500),
+          scrollCacheExtent: const ScrollCacheExtent.pixels(500),
           addAutomaticKeepAlives: false,
           itemExtent: rowExtent,
           itemCount: songs.length,

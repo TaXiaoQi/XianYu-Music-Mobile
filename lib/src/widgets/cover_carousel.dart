@@ -7,11 +7,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../home/home_providers.dart';
 import 'squircle.dart';
 import '../theme/theme_tint.dart';
-import '../navigation/routes.dart' show openPlayer;
 import '../player/player_provider.dart';
 import 'cover_image.dart';
 import 'press_scale.dart';
 import '../i18n/i18n.dart';
+import '../navigation/routes_player_host.dart';
 
 class CoverCarousel extends ConsumerStatefulWidget {
   const CoverCarousel({super.key});
@@ -240,7 +240,7 @@ class _StatsCard extends ConsumerWidget {
               const SizedBox(width: 8),
               Text(
                 tr('听歌数据统计'),
-                style: TextStyle(
+                style: const TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w600,
                   color: Colors.white70,
@@ -257,14 +257,16 @@ class _StatsCard extends ConsumerWidget {
                 child: CircularProgressIndicator(strokeWidth: 2),
               ),
             ),
-            error: (_, _) =>
-                Text(tr('暂无统计数据'), style: TextStyle(color: Colors.white54)),
+            error: (_, _) => Text(
+              tr('暂无统计数据'),
+              style: const TextStyle(color: Colors.white54),
+            ),
             data: (stats) => Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   tr('累计听歌总时长'),
-                  style: TextStyle(fontSize: 12, color: Colors.white54),
+                  style: const TextStyle(fontSize: 12, color: Colors.white54),
                 ),
                 const SizedBox(height: 4),
                 Text(
@@ -412,7 +414,7 @@ class _PlayingBadge extends StatelessWidget {
           const SizedBox(width: 6),
           Text(
             tr('播放中'),
-            style: TextStyle(
+            style: const TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w700,
               color: Colors.white,

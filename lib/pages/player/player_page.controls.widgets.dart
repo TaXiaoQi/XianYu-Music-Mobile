@@ -1,7 +1,25 @@
-part of 'player_page.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'comment_sheet.dart';
+import '../../src/core/settings.dart';
+import '../../src/theme/theme_icon.dart';
+import '../../src/player/mv_provider.dart';
+import '../../src/favorites/favorites_provider.dart';
+import '../../src/player/online_quality_probe.dart';
+import '../../src/player/player_provider.dart';
+import '../../src/widgets/xianyu_glass.dart';
+import '../../src/widgets/blur_budget.dart';
+import '../../src/widgets/glass_settings.dart';
+import '../../src/widgets/press_scale.dart';
+import '../../src/widgets/sheet_dialog.dart';
+import '../../src/i18n/i18n.dart';
+import 'player_page.controls.audio.dart';
+import 'player_page.controls.dart';
+import 'player_page.controls.landscape.dart';
 
-class _GlassControlCard extends ConsumerWidget {
-  const _GlassControlCard({
+class GlassControlCard extends ConsumerWidget {
+  const GlassControlCard({
+    super.key,
     required this.notifier,
     required this.current,
     this.landscape = false,
@@ -40,7 +58,7 @@ class _GlassControlCard extends ConsumerWidget {
           : const EdgeInsets.fromLTRB(20, 10, 20, 14),
       child: current == null
           ? Padding(
-              padding: EdgeInsets.all(24),
+              padding: const EdgeInsets.all(24),
               child: Center(child: Text(tr('暂无播放'))),
             )
           : landscape
@@ -48,10 +66,10 @@ class _GlassControlCard extends ConsumerWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 RepaintBoundary(
-                  child: _ProgressBar(notifier: notifier, showTime: false),
+                  child: ProgressBar(notifier: notifier, showTime: false),
                 ),
                 const SizedBox(height: 4),
-                _LandscapeControlsRow(
+                LandscapeControlsRow(
                   notifier: notifier,
                   current: current,
                   onMore: onMore,
@@ -78,9 +96,9 @@ class _GlassControlCard extends ConsumerWidget {
                   ),
                 ],
                 const SizedBox(height: 4),
-                RepaintBoundary(child: _ProgressBar(notifier: notifier)),
+                RepaintBoundary(child: ProgressBar(notifier: notifier)),
                 const SizedBox(height: 2),
-                _Controls(notifier: notifier),
+                Controls(notifier: notifier),
               ],
             ),
     );
@@ -159,7 +177,7 @@ class _TitleRow extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = Theme.of(context).colorScheme;
-    final chain = _resolveAudioChain(ref, current);
+    final chain = resolveAudioChain(ref, current);
     final isFav = ref.watch(favoritesProvider).contains(current.path);
     final currentQuality = ref.watch(
       playerProvider.select((s) => s.currentQuality),
@@ -219,7 +237,7 @@ class _TitleRow extends ConsumerWidget {
                   pressScale: 0.88,
                   child: InkWell(
                     borderRadius: BorderRadius.circular(10),
-                    onTap: () => _showQualitySheet(context, ref),
+                    onTap: () => showQualitySheet(context, ref),
                     child: Padding(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 6,
@@ -228,7 +246,7 @@ class _TitleRow extends ConsumerWidget {
                       child: Text(
                         mvQualityShown
                             ? mvQuality
-                            : _qualityLabel(currentQuality),
+                            : qualityLabel(currentQuality),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         softWrap: false,
@@ -249,9 +267,9 @@ class _TitleRow extends ConsumerWidget {
                 ),
               if (chain.known) ...[
                 const SizedBox(width: 6),
-                _AudioFormatBadge(chain: chain, dense: true),
+                AudioFormatBadge(chain: chain, dense: true),
               ],
-              const _SpatialAudioBadge(),
+              const SpatialAudioBadge(),
               const SizedBox(width: 4),
               PressableScale(
                 pressScale: 0.88,
@@ -259,14 +277,13 @@ class _TitleRow extends ConsumerWidget {
                   borderRadius: BorderRadius.circular(10),
                   onTap: mvRequested
                       ? null
-                      : () =>
-                            _toggleFloatingLyrics(context, ref, lyricsEnabled),
+                      : () => toggleFloatingLyrics(context, ref, lyricsEnabled),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 6,
                       vertical: 4,
                     ),
-                    child: _StateSwapIcon(
+                    child: StateSwapIcon(
                       stateKey: lyricsEnabled,
                       child: Container(
                         width: 24,
@@ -311,7 +328,7 @@ class _TitleRow extends ConsumerWidget {
                     minHeight: 36,
                   ),
                   padding: EdgeInsets.zero,
-                  icon: _StateSwapIcon(
+                  icon: StateSwapIcon(
                     stateKey: isFav,
                     child: themeSlotIcon(
                       ref,
@@ -344,7 +361,7 @@ class _TitleRow extends ConsumerWidget {
                     color: Colors.white.withValues(alpha: 0.85),
                   ),
                   tooltip: tr('分享歌曲'),
-                  onPressed: () => _shareCurrent(context, ref, current),
+                  onPressed: () => shareCurrent(context, ref, current),
                 ),
               ),
               if (current.isOnline)
@@ -365,7 +382,7 @@ class _TitleRow extends ConsumerWidget {
                     ),
                     tooltip: tr('下载歌曲'),
                     onPressed: () =>
-                        _showDownloadQualitySheet(context, ref, current),
+                        showDownloadQualitySheet(context, ref, current),
                   ),
                 ),
               if (current.isOnline)

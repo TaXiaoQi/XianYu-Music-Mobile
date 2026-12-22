@@ -1,19 +1,23 @@
-part of 'plugin_page.dart';
+import 'dart:async';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../src/core/app_colors.dart';
+import '../../src/i18n/i18n.dart';
 
-class _UrlInstallSheet extends StatefulWidget {
-  const _UrlInstallSheet({required this.onInstallUrl, this.onCancel});
+class UrlInstallSheet extends StatefulWidget {
+  const UrlInstallSheet({super.key, required this.onInstallUrl, this.onCancel});
   final Future<String?> Function(String url) onInstallUrl;
 
   /// 安装进行中用户返回/点取消时触发：终止后台导入并收起进度小黑条
   final VoidCallback? onCancel;
 
   @override
-  State<_UrlInstallSheet> createState() => _UrlInstallSheetState();
+  State<UrlInstallSheet> createState() => _UrlInstallSheetState();
 }
 
-class _UrlInstallSheetState extends State<_UrlInstallSheet> {
+class _UrlInstallSheetState extends State<UrlInstallSheet> {
   final _urlCtrl = TextEditingController();
-  bool _loading = false;
+  bool loading = false;
   String? _error;
 
   @override
@@ -24,12 +28,12 @@ class _UrlInstallSheetState extends State<_UrlInstallSheet> {
 
   Future<void> _installFromUrl() async {
     final url = _urlCtrl.text.trim();
-    if (url.isEmpty || _loading) return;
+    if (url.isEmpty || loading) return;
     // 点击安装先主动失焦：输入框 autofocus 拿走的焦点若残留到弹窗
     // 关闭转场之后，键盘会被再次拉起；统一在发起安装时收起键盘
     FocusManager.instance.primaryFocus?.unfocus();
     setState(() {
-      _loading = true;
+      loading = true;
       _error = null;
     });
     final error = await widget.onInstallUrl(url);
@@ -39,7 +43,7 @@ class _UrlInstallSheetState extends State<_UrlInstallSheet> {
     } else {
       // 失败：保留已输入链接便于重试（键盘已随失焦收起，错误原因显示在弹窗内）
       setState(() {
-        _loading = false;
+        loading = false;
         _error = error;
       });
     }
@@ -52,7 +56,7 @@ class _UrlInstallSheetState extends State<_UrlInstallSheet> {
       // 安装中允许返回，但返回语义 = 取消导入（终止后台安装并收起小黑条），
       // 避免出现“弹窗已关、导入仍在跑、小黑条永不消失且无法取消”的死状态
       onPopInvokedWithResult: (didPop, _) {
-        if (didPop && _loading) widget.onCancel?.call();
+        if (didPop && loading) widget.onCancel?.call();
       },
       child: SafeArea(
         child: Padding(
@@ -63,7 +67,10 @@ class _UrlInstallSheetState extends State<_UrlInstallSheet> {
             children: [
               Text(
                 tr('在线链接安装'),
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
               const SizedBox(height: 4),
               Text(
@@ -76,7 +83,7 @@ class _UrlInstallSheetState extends State<_UrlInstallSheet> {
                 autofocus: true,
                 decoration: InputDecoration(
                   labelText: tr('插件 URL'),
-                  border: OutlineInputBorder(),
+                  border: const OutlineInputBorder(),
                   isDense: true,
                 ),
                 keyboardType: TextInputType.url,
@@ -95,15 +102,15 @@ class _UrlInstallSheetState extends State<_UrlInstallSheet> {
                 children: [
                   TextButton(
                     onPressed: () {
-                      if (_loading) widget.onCancel?.call();
+                      if (loading) widget.onCancel?.call();
                       Navigator.pop(context);
                     },
                     child: Text(tr('取消')),
                   ),
                   const SizedBox(width: 8),
                   FilledButton.icon(
-                    onPressed: _loading ? null : _installFromUrl,
-                    icon: _loading
+                    onPressed: loading ? null : _installFromUrl,
+                    icon: loading
                         ? const SizedBox(
                             width: 16,
                             height: 16,
@@ -122,8 +129,9 @@ class _UrlInstallSheetState extends State<_UrlInstallSheet> {
   }
 }
 
-class _InstallOption extends ConsumerWidget {
-  const _InstallOption({
+class InstallOption extends ConsumerWidget {
+  const InstallOption({
+    super.key,
     required this.icon,
     required this.title,
     required this.subtitle,

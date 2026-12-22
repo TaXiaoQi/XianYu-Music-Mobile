@@ -371,7 +371,7 @@ class _ServerConfigCardState extends ConsumerState<_ServerConfigCard> {
                     visualDensity: VisualDensity.compact,
                     padding: const EdgeInsets.symmetric(horizontal: 20),
                   ),
-                  child: Text(tr('保存'), style: TextStyle(fontSize: 13)),
+                  child: Text(tr('保存'), style: const TextStyle(fontSize: 13)),
                 ),
                 const SizedBox(width: 10),
                 OutlinedButton(
@@ -380,7 +380,7 @@ class _ServerConfigCardState extends ConsumerState<_ServerConfigCard> {
                     visualDensity: VisualDensity.compact,
                     padding: const EdgeInsets.symmetric(horizontal: 20),
                   ),
-                  child: Text(tr('恢复默认'), style: TextStyle(fontSize: 13)),
+                  child: Text(tr('恢复默认'), style: const TextStyle(fontSize: 13)),
                 ),
               ],
             ),

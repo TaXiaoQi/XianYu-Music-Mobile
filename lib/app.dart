@@ -227,7 +227,7 @@ class _XianYuAppState extends ConsumerState<XianYuApp>
       _loggedHomeFirstFrame = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         unawaited(
-          guardFuture(_runStartupAfterConsent(ref), tag: 'lib/app.dart:229'),
+          guardFuture(_runStartupAfterConsent(ref), tag: 'lib/app.dart:230'),
         );
       });
     }

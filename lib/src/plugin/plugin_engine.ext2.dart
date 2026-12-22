@@ -72,33 +72,11 @@ extension PluginEnginePart2 on PluginEngine {
 
   /// mf 协议歌曲条目归一化：rawData 展开、platform/title/artist/id 补齐。
   /// mf 与 baka 两条 arm 共用的宿主设施（本方法不含任何 baka 分支）。
+  /// 实现统一收敛在 [normalizePluginMusicItem]，此处保留方法名兼容既有调用。
   Map<String, dynamic> prepareMusicItem(
     PluginSource source,
     Map<String, dynamic> songInfo,
-  ) {
-    final raw = songInfo['rawData'];
-    final musicItem = raw is Map<String, dynamic>
-        ? Map<String, dynamic>.from(raw)
-        : Map<String, dynamic>.from(songInfo);
-    if (musicItem['platform'] == null) {
-      musicItem['platform'] = source.name;
-    }
-    if (!musicItem.containsKey('title') && songInfo.containsKey('name')) {
-      musicItem['title'] = songInfo['name'];
-    }
-    if (!musicItem.containsKey('artist') && songInfo.containsKey('singer')) {
-      musicItem['artist'] = songInfo['singer'];
-    }
-    if (!musicItem.containsKey('id') &&
-        (((musicItem['id'] as dynamic)?.toString() ?? '').isEmpty) &&
-        songInfo.containsKey('songmid')) {
-      musicItem['id'] = songInfo['songmid'];
-    }
-    if (!musicItem.containsKey('songmid') && songInfo.containsKey('songmid')) {
-      musicItem['songmid'] = songInfo['songmid'];
-    }
-    return musicItem;
-  }
+  ) => normalizePluginMusicItem(source.name, songInfo);
 
   Future<ResolvedMediaUrl?> getMusicFreeUrl(
     PluginSource source,

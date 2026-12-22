@@ -1,4 +1,4 @@
-part of 'settings.dart';
+import 'settings.dart';
 
 extension AppSettingsPart1 on AppSettings {
   AppSettings copyWith({

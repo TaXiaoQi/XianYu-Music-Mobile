@@ -1,7 +1,16 @@
-part of 'player_page.dart';
+import 'dart:ui';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../src/core/settings.dart';
+import '../../src/lyrics/lyric_font.dart';
+import '../../src/widgets/app_toast.dart';
+import '../../src/widgets/blur_budget.dart';
+import '../../src/widgets/press_scale.dart';
+import '../../src/i18n/i18n.dart';
 
-class _LyricSettingsRail extends ConsumerStatefulWidget {
-  const _LyricSettingsRail({
+class LyricSettingsRail extends ConsumerStatefulWidget {
+  const LyricSettingsRail({
+    super.key,
     required this.fontSizeIdx,
     required this.showTranslation,
     required this.showRomaji,
@@ -26,10 +35,10 @@ class _LyricSettingsRail extends ConsumerStatefulWidget {
   final VoidCallback onOffset;
 
   @override
-  ConsumerState<_LyricSettingsRail> createState() => _LyricSettingsRailState();
+  ConsumerState<LyricSettingsRail> createState() => _LyricSettingsRailState();
 }
 
-class _LyricSettingsRailState extends ConsumerState<_LyricSettingsRail> {
+class _LyricSettingsRailState extends ConsumerState<LyricSettingsRail> {
   bool _expanded = false;
 
   @override
@@ -158,8 +167,8 @@ class _LyricSettingsRailState extends ConsumerState<_LyricSettingsRail> {
   }
 }
 
-class _FontImportAction extends ConsumerWidget {
-  const _FontImportAction({required this.sheetCtx});
+class FontImportAction extends ConsumerWidget {
+  const FontImportAction({super.key, required this.sheetCtx});
   final BuildContext sheetCtx;
 
   @override

@@ -1,41 +1,52 @@
-part of 'plugin_page.dart';
+import 'dart:async';
+import 'package:flutter/material.dart';
+import '../../src/core/application_logger.dart';
+import '../../src/auth/account_api.dart';
+import '../../src/plugin/plugin_models.dart';
+import '../../src/plugin/plugin_provider.dart';
+import '../../src/widgets/app_toast.dart';
+import '../../src/widgets/predictive_dialog_route.dart';
+import '../../src/widgets/sheet_dialog.dart';
+import '../../src/i18n/i18n.dart';
+import '../../src/sync/plugin_sync_state.dart';
+import 'plugin_page.dart';
 
 // 插件批量操作：对齐桌面端「批量操作」（多选 + 批量启用/禁用/更新/卸载），
 // 交互复用移动端多选样式（ SongBatchCheckbox 勾选 + 底部弹起动作面板）。
 
-extension _PluginPageBatch on _PluginPageState {
-  void _enterBatchMode() {
-    _pageSetState(() {
-      _batchModeFlag = true;
-      _selectedIds.clear();
+extension PluginPageBatch on PluginPageState {
+  void enterBatchMode() {
+    pageSetState(() {
+      batchModeFlag = true;
+      selectedIds.clear();
     });
   }
 
-  void _exitBatchMode() {
-    _pageSetState(() {
-      _batchModeFlag = false;
-      _selectedIds.clear();
+  void exitBatchMode() {
+    pageSetState(() {
+      batchModeFlag = false;
+      selectedIds.clear();
     });
   }
 
-  void _toggleSelect(String id) {
-    _pageSetState(() {
-      if (!_selectedIds.remove(id)) _selectedIds.add(id);
+  void toggleSelect(String id) {
+    pageSetState(() {
+      if (!selectedIds.remove(id)) selectedIds.add(id);
     });
   }
 
   /// 全选只作用于当前搜索结果（与桌面端一致），避免搜索态误选不可见插件
-  void _toggleSelectAllFiltered(List<PluginSource> filtered) {
-    _pageSetState(() {
+  void toggleSelectAllFiltered(List<PluginSource> filtered) {
+    pageSetState(() {
       final allSelected =
           filtered.isNotEmpty &&
-          filtered.every((p) => _selectedIds.contains(p.id));
+          filtered.every((p) => selectedIds.contains(p.id));
       if (allSelected) {
         for (final p in filtered) {
-          _selectedIds.remove(p.id);
+          selectedIds.remove(p.id);
         }
       } else {
-        _selectedIds.addAll(filtered.map((p) => p.id));
+        selectedIds.addAll(filtered.map((p) => p.id));
       }
     });
   }
@@ -44,18 +55,18 @@ extension _PluginPageBatch on _PluginPageState {
     final sources = ref.read(pluginManagerProvider).sources;
     return [
       for (final s in sources)
-        if (_selectedIds.contains(s.id)) s,
+        if (selectedIds.contains(s.id)) s,
     ];
   }
 
   /// 底部弹起批量动作面板（移动端多选菜单同款 showSheetDialog 样式）
-  Future<void> _showBatchActionsSheet() async {
+  Future<void> showBatchActionsSheet() async {
     final scheme = Theme.of(context).colorScheme;
-    final hasSelection = _selectedIds.isNotEmpty;
+    final hasSelection = selectedIds.isNotEmpty;
     final filtered = _currentFilteredPlugins();
     final allSelected =
         filtered.isNotEmpty &&
-        filtered.every((p) => _selectedIds.contains(p.id));
+        filtered.every((p) => selectedIds.contains(p.id));
 
     await showSheetDialog<void>(
       context,
@@ -68,7 +79,7 @@ extension _PluginPageBatch on _PluginPageState {
               child: Row(
                 children: [
                   Text(
-                    tr('已选 {n} 个插件', {'n': _selectedIds.length}),
+                    tr('已选 {n} 个插件', {'n': selectedIds.length}),
                     style: const TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w700,
@@ -78,7 +89,7 @@ extension _PluginPageBatch on _PluginPageState {
                   TextButton(
                     onPressed: () {
                       Navigator.pop(ctx);
-                      _toggleSelectAllFiltered(filtered);
+                      toggleSelectAllFiltered(filtered);
                     },
                     child: Text(
                       allSelected ? tr('取消全选') : tr('全选'),
@@ -154,7 +165,7 @@ extension _PluginPageBatch on _PluginPageState {
 
   List<PluginSource> _currentFilteredPlugins() {
     final sources = ref.read(pluginManagerProvider).sources;
-    final q = _query.trim().toLowerCase();
+    final q = query.trim().toLowerCase();
     if (q.isEmpty) return sources;
     return sources
         .where(
@@ -167,13 +178,13 @@ extension _PluginPageBatch on _PluginPageState {
   }
 
   Future<void> _batchSetEnabled(bool enabled) async {
-    if (_batchBusy) return;
+    if (batchBusy) return;
     final targets = _selectedPlugins().where((p) => p.enabled != enabled);
     if (targets.isEmpty) {
       showXianYuToast(context, enabled ? tr('选中插件均已启用') : tr('选中插件均已禁用'));
       return;
     }
-    _pageSetState(() => _batchBusy = true);
+    pageSetState(() => batchBusy = true);
     final manager = ref.read(pluginManagerProvider.notifier);
     var ok = 0;
     var failed = 0;
@@ -187,7 +198,7 @@ extension _PluginPageBatch on _PluginPageState {
         }
       }
     } finally {
-      if (mounted) _pageSetState(() => _batchBusy = false);
+      if (mounted) pageSetState(() => batchBusy = false);
     }
     if (!mounted) return;
     final action = enabled ? tr('启用') : tr('禁用');
@@ -205,23 +216,23 @@ extension _PluginPageBatch on _PluginPageState {
 
   /// 批量更新：逐个检查（命中缓存则直接用），有新版即更新；汇总 toast
   Future<void> _batchUpdate() async {
-    if (_batchBusy) return;
+    if (batchBusy) return;
     final targets = _selectedPlugins();
     if (targets.isEmpty) return;
-    _pageSetState(() => _batchBusy = true);
+    pageSetState(() => batchBusy = true);
     var updated = 0;
     var latest = 0;
     var failed = 0;
     final manager = ref.read(pluginManagerProvider.notifier);
     try {
-      final service = await _updateService();
+      final service = await updateService();
       for (final plugin in targets) {
         try {
-          var result = _updateCheckResults[plugin.id];
+          var result = updateCheckResults[plugin.id];
           if (result == null || !result.hasUpdate) {
             result = await service.checkPluginUpdate(plugin);
             if (result != null) {
-              _updateCheckResults[plugin.id] = result;
+              updateCheckResults[plugin.id] = result;
               if (mounted) {
                 await manager.setUpdateAvailable(plugin.id, result.hasUpdate);
               }
@@ -238,7 +249,7 @@ extension _PluginPageBatch on _PluginPageState {
           final outcome = await service.performPluginUpdate(plugin, result);
           if (outcome.success) {
             updated += 1;
-            _updateCheckResults.remove(plugin.id);
+            updateCheckResults.remove(plugin.id);
             if (mounted) await manager.setUpdateAvailable(plugin.id, false);
           } else {
             failed += 1;
@@ -254,7 +265,7 @@ extension _PluginPageBatch on _PluginPageState {
       }
       return;
     } finally {
-      if (mounted) _pageSetState(() => _batchBusy = false);
+      if (mounted) pageSetState(() => batchBusy = false);
     }
     if (!mounted) return;
     final parts = <String>[
@@ -268,7 +279,7 @@ extension _PluginPageBatch on _PluginPageState {
   /// 批量卸载：含云端同步的插件走范围选择（本地/全部/仅保留本地），
   /// 全本地选中走普通确认；与桌面端批量删除语义对齐
   Future<void> _batchRemove() async {
-    if (_batchBusy) return;
+    if (batchBusy) return;
     final targets = _selectedPlugins();
     if (targets.isEmpty) return;
 
@@ -306,7 +317,7 @@ extension _PluginPageBatch on _PluginPageState {
       );
       if (ok != true || !mounted) return;
       await _removeSelectedLocally(targets.map((p) => p.id).toList());
-      if (mounted) _exitBatchMode();
+      if (mounted) exitBatchMode();
       return;
     }
 
@@ -430,7 +441,7 @@ extension _PluginPageBatch on _PluginPageState {
           if (mounted) showXianYuToast(context, tr('云端删除失败，请稍后重试'));
         }
     }
-    if (mounted) _exitBatchMode();
+    if (mounted) exitBatchMode();
   }
 
   Future<void> _removeSelectedLocally(List<String> ids) async {

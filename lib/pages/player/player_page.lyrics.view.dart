@@ -1,10 +1,30 @@
-part of 'player_page.dart';
+import 'dart:math' as math;
+import 'dart:ui';
+import 'dart:ui' as ui;
+import 'package:flutter/foundation.dart' show compute, kDebugMode;
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/scheduler.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../src/core/db_path.dart';
+import '../../src/core/settings.dart';
+import '../../src/lyrics/lyrics_repository.dart';
+import '../../src/lyrics/lyric_parser.dart';
+import '../../src/player/player_provider.dart';
+import '../../src/rust/api.dart';
+import '../../src/widgets/press_scale.dart';
+import '../../src/i18n/i18n.dart';
+import 'dart:async';
+import 'player_page.dart';
 
-class _LyricsViewState extends ConsumerState<_LyricsView>
+part 'player_page.lyrics.view.ext1.dart';
+part 'player_page.lyrics.view.ext2.dart';
+
+class LyricsViewState extends ConsumerState<LyricsView>
     with TickerProviderStateMixin, WidgetsBindingObserver {
-  void _setState(VoidCallback fn) => setState(fn);
+  void setPageState(VoidCallback fn) => setState(fn);
 
-  List<_LyricLineItem> _lines = [];
+  List<LyricLineItem> lyricLines = [];
 
   bool _loading = false;
 
@@ -65,15 +85,15 @@ class _LyricsViewState extends ConsumerState<_LyricsView>
 
   bool _hasRomaji = false;
 
-  late final Ticker _ticker;
+  late final Ticker ticker;
 
-  final Stopwatch _anchorWatch = Stopwatch();
+  final Stopwatch anchorWatch = Stopwatch();
 
-  double _anchorPos = 0;
+  double anchorPos = 0;
 
   double _displayPos = 0;
 
-  final ValueNotifier<double> _progress = ValueNotifier<double>(0);
+  final ValueNotifier<double> playbackProgress = ValueNotifier<double>(0);
 
   int _renderActiveIndex = -1;
 
@@ -93,7 +113,7 @@ class _LyricsViewState extends ConsumerState<_LyricsView>
 
   Timer? _blurSteadyTimer;
 
-  final Map<String, _BlurredLineSnapshot> _blurSnapshots = {};
+  final Map<String, BlurredLineSnapshot> _blurSnapshots = {};
 
   int _prevActiveIndex = -1;
 
@@ -103,7 +123,7 @@ class _LyricsViewState extends ConsumerState<_LyricsView>
 
   final Map<int, GlobalKey> _blurBoundaryKeys = {};
 
-  final List<_BlurCaptureTask> _blurCaptureQueue = [];
+  final List<BlurCaptureTask> _blurCaptureQueue = [];
 
   bool _blurCapturePumping = false;
 
@@ -111,25 +131,25 @@ class _LyricsViewState extends ConsumerState<_LyricsView>
   void initState() {
     super.initState();
     final p = ref.read(playerProvider).position;
-    _anchorPos = p;
+    anchorPos = p;
     _displayPos = p;
-    _progress.value = p;
-    _ticker = createTicker(_onTick);
+    playbackProgress.value = p;
+    ticker = createTicker(_onTick);
     _syncTicker();
     _fetchLyrics();
   }
 
   @override
-  void didUpdateWidget(_LyricsView oldWidget) {
+  void didUpdateWidget(LyricsView oldWidget) {
     super.didUpdateWidget(oldWidget);
     final pathChanged = oldWidget.current?.path != widget.current?.path;
     final onlineJsonChanged =
         oldWidget.current?.onlineSongJson != widget.current?.onlineSongJson;
     if (pathChanged || onlineJsonChanged) {
       final p = ref.read(playerProvider).position;
-      _anchorPos = p;
+      anchorPos = p;
       _displayPos = p;
-      _progress.value = p;
+      playbackProgress.value = p;
       _lastActiveIndex = -1;
       _renderActiveIndex = -1;
       _pendingCenterJump = true;
@@ -150,8 +170,8 @@ class _LyricsViewState extends ConsumerState<_LyricsView>
 
   @override
   void dispose() {
-    _ticker.dispose();
-    _progress.dispose();
+    ticker.dispose();
+    playbackProgress.dispose();
     _pullRevision.dispose();
     _recenterTimer?.cancel();
     _draggingIndexTimer?.cancel();
@@ -226,7 +246,7 @@ class _LyricsViewState extends ConsumerState<_LyricsView>
       content = const Center(
         child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white70),
       );
-    } else if (_lines.isEmpty) {
+    } else if (lyricLines.isEmpty) {
       content = Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -290,12 +310,12 @@ class _LyricsViewState extends ConsumerState<_LyricsView>
             child: ListView.builder(
               controller: _scrollCtrl,
               padding: EdgeInsets.fromLTRB(28, topPad, 28, bottomPad),
-              scrollCacheExtent: ScrollCacheExtent.pixels(200),
+              scrollCacheExtent: const ScrollCacheExtent.pixels(200),
               addAutomaticKeepAlives: false,
               addRepaintBoundaries: true,
-              itemCount: _lines.length,
+              itemCount: lyricLines.length,
               itemBuilder: (context, idx) {
-                final line = _lines[idx];
+                final line = lyricLines[idx];
                 final isActive = idx == activeIndex;
                 final isDragging = idx == _draggingIndex;
                 final dist = (idx - activeIndex).abs();
@@ -332,7 +352,7 @@ class _LyricsViewState extends ConsumerState<_LyricsView>
                     if (isActive && line.words.isNotEmpty)
                       RepaintBoundary(
                         child: ValueListenableBuilder<double>(
-                          valueListenable: _progress,
+                          valueListenable: playbackProgress,
                           builder: (context, pos, _) {
                             return Wrap(
                               alignment: switch (_align) {
@@ -342,7 +362,7 @@ class _LyricsViewState extends ConsumerState<_LyricsView>
                               },
                               children: [
                                 for (final w in line.words)
-                                  _buildKaraokeWord(
+                                  buildKaraokeWord(
                                     w,
                                     pos - _offsetMs / 1000.0,
                                     mainFont,
@@ -502,7 +522,7 @@ class _LyricsViewState extends ConsumerState<_LyricsView>
                   },
                 );
 
-                return _MeasuredLine(
+                return MeasuredLine(
                   index: idx,
                   onMeasured: _onLineMeasured,
                   child: Padding(
@@ -561,7 +581,7 @@ class _LyricsViewState extends ConsumerState<_LyricsView>
                     ),
                   ),
                   const SizedBox(width: 10),
-                  _DraggingPlayButton(onPressed: _seekToDraggingLine),
+                  DraggingPlayButton(onPressed: _seekToDraggingLine),
                 ],
               ),
             ),
@@ -607,8 +627,8 @@ List<TextStyle> _karaokeStyleSetFor(
   return set;
 }
 
-Widget _buildKaraokeWord(
-  _LyricWordItem word,
+Widget buildKaraokeWord(
+  LyricWordItem word,
   double position,
   double fontSize,
   String? fontFamily,

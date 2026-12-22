@@ -11,22 +11,19 @@ Future<Widget> _host() async {
     'liquidGlass': false,
     'frostedGlass': true,
   });
-  return ProviderScope(
+  return const ProviderScope(
     child: MaterialApp(
       home: Scaffold(
         body: Stack(
           children: [
-            const Positioned.fill(
+            Positioned.fill(
               child: ColoredBox(color: Colors.white, child: Text('CONTENT')),
             ),
             Positioned(
               top: 0,
               left: 0,
               right: 0,
-              child: GlassTopBar(
-                leading: const BackButton(),
-                title: const Text('标题'),
-              ),
+              child: GlassTopBar(leading: BackButton(), title: Text('标题')),
             ),
           ],
         ),

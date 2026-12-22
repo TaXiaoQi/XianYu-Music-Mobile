@@ -11,7 +11,7 @@ import '../cloud_provider.dart';
 import '../cloud_remote.dart';
 import '../cloud_types.dart';
 import 'http_login_support.dart';
-import 'dart:developer' as developer;
+import '../../core/application_logger.dart';
 
 class LanzouProvider extends CloudProvider {
   LanzouProvider({HttpLoginGate? loginGate, super.credentialsStore})
@@ -122,11 +122,7 @@ class LanzouProvider extends CloudProvider {
           final j = jsonDecode(resp.body);
           if (j is Map<String, dynamic>) return j['id']?.toString() ?? '';
         } catch (e) {
-          developer.log(
-            'lanzou_provider 忽略异常',
-            name: 'lanzou_provider',
-            error: e,
-          );
+          AppLog.debug('lanzou_provider', 'lanzou_provider 忽略异常: $e');
         }
         return '';
       }();
@@ -138,11 +134,7 @@ class LanzouProvider extends CloudProvider {
             return info.isEmpty ? '登录失败' : info;
           }
         } catch (e) {
-          developer.log(
-            'lanzou_provider 忽略异常',
-            name: 'lanzou_provider',
-            error: e,
-          );
+          AppLog.debug('lanzou_provider', 'lanzou_provider 忽略异常: $e');
         }
         return null;
       }();

@@ -1,4 +1,12 @@
-part of 'plugin_catalog.dart';
+import 'dart:convert';
+import 'package:shared_preferences/shared_preferences.dart';
+import '../core/json_safe.dart';
+import '../core/application_logger.dart';
+import 'host_sheet_import.dart';
+import 'plugin_engine.dart';
+import 'plugin_host_fallback.dart';
+import 'plugin_models.dart';
+import 'plugin_catalog.dart';
 
 // 榜单封面回填缓存：部分 MF 插件的榜单 API 不返回封面（如 bilibili 每周必看/
 // 排行榜只有标题），插件只能给所有条目塞同一张静态图标；App 侧按「榜单第一页
@@ -78,7 +86,7 @@ extension PluginCatalogServiceMethods on PluginCatalogService {
       )
       .toList();
 
-  Future<Set<String>> _availableMethods(PluginSource source) async {
+  Future<Set<String>> availableMethods(PluginSource source) async {
     await engine.ensureLoaded(source);
     final meta = engine.metadataOf(source.id);
     final list = meta?['_availableMethods'];
@@ -90,12 +98,12 @@ extension PluginCatalogServiceMethods on PluginCatalogService {
     if (source.format == PluginFormat.lx) {
       return lxToplistSources.contains(source);
     }
-    return (await _availableMethods(source)).contains('getTopLists');
+    return (await availableMethods(source)).contains('getTopLists');
   }
 
   // ==================== 基础调用 ====================
 
-  Future<dynamic> _call(
+  Future<dynamic> callPlugin(
     PluginSource source,
     String method,
     List<dynamic> args, {
@@ -115,7 +123,7 @@ extension PluginCatalogServiceMethods on PluginCatalogService {
       return _getLxTopLists(source, lxKey: lxKey);
     }
     try {
-      final result = await _call(source, 'getTopLists', []);
+      final result = await callPlugin(source, 'getTopLists', []);
       if (result is! List) return const [];
       final items = <MfSheetItem>[];
       for (final category in result) {
@@ -127,11 +135,11 @@ extension PluginCatalogServiceMethods on PluginCatalogService {
             if (e is! Map) continue;
             final m = Map<String, dynamic>.from(e);
             m['_isTopList'] = true;
-            items.add(_toSheet(m, source, categoryTitle: cat['title']));
+            items.add(toSheet(m, source, categoryTitle: cat['title']));
           }
         } else {
           cat['_isTopList'] = true;
-          items.add(_toSheet(cat, source));
+          items.add(toSheet(cat, source));
         }
       }
       return items;
@@ -170,7 +178,7 @@ extension PluginCatalogServiceMethods on PluginCatalogService {
             : (lxKey ?? (keys.length == 1 ? keys.first : ''));
         final desc = (m['description'] ?? '').toString();
         if (desc.isNotEmpty) m['artist'] = desc;
-        items.add(_toSheet(m, source));
+        items.add(toSheet(m, source));
       }
     }
     return items;
@@ -181,8 +189,8 @@ extension PluginCatalogServiceMethods on PluginCatalogService {
     Map<String, dynamic> item, {
     int page = 1,
   }) async {
-    final list = await _tryCallList(source, 'getTopListDetail', [item, page]);
-    return _maybeFillQqDurations(source, list);
+    final list = await tryCallList(source, 'getTopListDetail', [item, page]);
+    return maybeFillQqDurations(source, list);
   }
 
   /// 回填榜单真实封面：同 coverUrl 复用 ≥3 次视为插件静态图标（榜单 API 无封面），
@@ -288,7 +296,7 @@ extension PluginCatalogServiceMethods on PluginCatalogService {
     if (source.format == PluginFormat.lx) {
       return lxToplistSources.contains(source);
     }
-    return (await _availableMethods(source)).contains('getRecommendSheetTags');
+    return (await availableMethods(source)).contains('getRecommendSheetTags');
   }
 
   /// MF 插件 getRecommendSheetTags 的标签形态：
@@ -329,14 +337,17 @@ extension PluginCatalogServiceMethods on PluginCatalogService {
       dynamic tag;
       try {
         tag = _defaultRecommendTag(
-          await _call(source, 'getRecommendSheetTags', []),
+          await callPlugin(source, 'getRecommendSheetTags', []),
         );
       } catch (_) {
         // 标签接口异常不阻塞默认推荐，交由插件以 null 标签走自身默认逻辑
       }
-      final result = await _call(source, 'getRecommendSheetsByTag', [tag, 1]);
+      final result = await callPlugin(source, 'getRecommendSheetsByTag', [
+        tag,
+        1,
+      ]);
       return extractMfResultList(result)
-          .map((m) => _toSheet(m, source))
+          .map((m) => toSheet(m, source))
           .where((s) => s.title.isNotEmpty)
           .toList();
     } catch (e) {
@@ -404,7 +415,7 @@ extension PluginCatalogServiceMethods on PluginCatalogService {
           m['_lxPlaylistId'] = (m['id'] ?? '').toString();
           return m;
         })
-        .map((m) => _toSheet(m, source))
+        .map((m) => toSheet(m, source))
         .where((s) => s.title.isNotEmpty)
         .toList();
   }
@@ -425,11 +436,11 @@ extension PluginCatalogServiceMethods on PluginCatalogService {
                 .where((r) => r.name.isNotEmpty)
                 .toList()
           : const <PluginSearchResult>[];
-      return (songs: await _maybeFillQqDurations(source, songs), isEnd: true);
+      return (songs: await maybeFillQqDurations(source, songs), isEnd: true);
     }
-    final methods = await _availableMethods(source);
+    final methods = await availableMethods(source);
     if (methods.contains('getMusicSheetInfo')) {
-      final raw = await _tryCallRaw(source, 'getMusicSheetInfo', [item, page]);
+      final raw = await tryCallRaw(source, 'getMusicSheetInfo', [item, page]);
       if (raw != null) {
         final list = extractMfResultList(raw);
         if (list.isNotEmpty) {
@@ -455,7 +466,7 @@ extension PluginCatalogServiceMethods on PluginCatalogService {
             );
             if (fullSheet != null && fullSheet.isNotEmpty) {
               return (
-                songs: await _maybeFillQqDurations(source, fullSheet),
+                songs: await maybeFillQqDurations(source, fullSheet),
                 isEnd: true,
               );
             }
@@ -465,16 +476,16 @@ extension PluginCatalogServiceMethods on PluginCatalogService {
               .where((r) => r.name.isNotEmpty)
               .toList();
           return (
-            songs: await _maybeFillQqDurations(source, songs),
+            songs: await maybeFillQqDurations(source, songs),
             isEnd: extractMfIsEnd(raw),
           );
         }
       }
     }
     if (page == 1 && methods.contains('search')) {
-      final title = _stripHtml(item['title'] ?? item['name'] ?? '');
+      final title = stripHtml(item['title'] ?? item['name'] ?? '');
       if (title.isNotEmpty) {
-        final songs = await _tryCallList(source, 'search', [title, 1, 'music']);
+        final songs = await tryCallList(source, 'search', [title, 1, 'music']);
         return (songs: songs, isEnd: true);
       }
     }
@@ -561,7 +572,7 @@ extension PluginCatalogServiceMethods on PluginCatalogService {
     var probeCount = 0;
     var probeFirstKeys = const <String>[];
     try {
-      final probeRaw = await _tryCallRaw(source, 'getMusicSheetInfo', [
+      final probeRaw = await tryCallRaw(source, 'getMusicSheetInfo', [
         sheetItem,
         2,
       ]);
@@ -634,16 +645,16 @@ extension PluginCatalogServiceMethods on PluginCatalogService {
     return null;
   }
 
-  Future<bool> supportsSheetImport(PluginSource source) => _availableMethods(
+  Future<bool> supportsSheetImport(PluginSource source) => availableMethods(
     source,
   ).then((m) => m.contains('importMusicSheet') || m.contains('importPlaylist'));
 
-  Future<List<Map<String, dynamic>>> _importSheetRaw(
+  Future<List<Map<String, dynamic>>> importSheetRaw(
     PluginSource source,
     String urlLike,
   ) async {
-    final methods = await _availableMethods(source);
+    final methods = await availableMethods(source);
     if (!methods.contains('importMusicSheet')) return const [];
-    return _tryCallRawList(source, 'importMusicSheet', [urlLike]);
+    return tryCallRawList(source, 'importMusicSheet', [urlLike]);
   }
 }

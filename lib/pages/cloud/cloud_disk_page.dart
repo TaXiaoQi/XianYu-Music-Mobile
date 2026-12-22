@@ -266,7 +266,7 @@ class _CloudDiskPageState extends ConsumerState<CloudDiskPage>
     unawaited(
       guardFuture(
         _loadSortPrefs(),
-        tag: 'lib/pages/cloud/cloud_disk_page.dart:266',
+        tag: 'lib/pages/cloud/cloud_disk_page.dart:267',
       ),
     );
   }

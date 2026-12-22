@@ -1,7 +1,19 @@
-part of 'shell.dart';
+import 'dart:ui';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../core/haptics.dart';
+import '../core/settings.dart';
+import '../core/system_ui.dart';
+import '../theme/theme_tint.dart';
+import '../widgets/glass_settings.dart';
+import '../widgets/blur_budget.dart';
+import '../widgets/xianyu_glass.dart';
+import 'routes.dart';
+import 'shell.dart';
 
-class _FixedChrome extends StatelessWidget {
-  const _FixedChrome({
+class FixedChrome extends StatelessWidget {
+  const FixedChrome({
+    super.key,
     required this.index,
     required this.onSelect,
     required this.hidden,
@@ -79,7 +91,7 @@ class _FixedNavBar extends ConsumerWidget {
       padding: EdgeInsets.only(bottom: 8 + chromeBottomSink(safeBottom)),
       child: SizedBox(
         height: navBarContentHeight,
-        child: _SlidingNavBottom(
+        child: SlidingNavBottom(
           index: index,
           items: navItemsFor(
             ref.watch(
@@ -123,17 +135,17 @@ class _FixedNavBar extends ConsumerWidget {
   }
 }
 
-class _JellySwitch extends StatefulWidget {
-  const _JellySwitch({super.key, required this.mode, required this.child});
+class JellySwitch extends StatefulWidget {
+  const JellySwitch({super.key, required this.mode, required this.child});
 
   final Object mode;
   final Widget child;
 
   @override
-  State<_JellySwitch> createState() => _JellySwitchState();
+  State<JellySwitch> createState() => _JellySwitchState();
 }
 
-class _JellySwitchState extends State<_JellySwitch>
+class _JellySwitchState extends State<JellySwitch>
     with SingleTickerProviderStateMixin {
   late final AnimationController _ctrl;
 
@@ -178,7 +190,7 @@ class _JellySwitchState extends State<_JellySwitch>
   }
 
   @override
-  void didUpdateWidget(_JellySwitch old) {
+  void didUpdateWidget(JellySwitch old) {
     super.didUpdateWidget(old);
     if (old.mode != widget.mode) {
       _ctrl.forward(from: 0);
@@ -210,8 +222,9 @@ class _JellySwitchState extends State<_JellySwitch>
   }
 }
 
-class _LiquidNavBar extends ConsumerStatefulWidget {
-  const _LiquidNavBar({
+class LiquidNavBar extends ConsumerStatefulWidget {
+  const LiquidNavBar({
+    super.key,
     required this.index,
     required this.onSelect,
     this.degraded = false,
@@ -224,10 +237,10 @@ class _LiquidNavBar extends ConsumerStatefulWidget {
   final bool degraded;
 
   @override
-  ConsumerState<_LiquidNavBar> createState() => _LiquidNavBarState();
+  ConsumerState<LiquidNavBar> createState() => _LiquidNavBarState();
 }
 
-class _LiquidNavBarState extends ConsumerState<_LiquidNavBar> {
+class _LiquidNavBarState extends ConsumerState<LiquidNavBar> {
   @override
   Widget build(BuildContext context) {
     final index = widget.index;
@@ -283,7 +296,7 @@ class _LiquidNavBarState extends ConsumerState<_LiquidNavBar> {
       'nav.bar',
       xianyuSurfaceTint(context, ref, dropletQuality),
     );
-    final tabs = _SlidingNavBottom(
+    final tabs = SlidingNavBottom(
       index: index,
       items: navItemsFor(
         ref.watch(

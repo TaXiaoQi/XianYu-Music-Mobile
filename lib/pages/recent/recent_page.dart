@@ -65,7 +65,7 @@ class _RecentPageState extends ConsumerState<RecentPage> with HidesShellChrome {
     unawaited(
       guardFuture(
         _loadSortPrefs(),
-        tag: 'lib/pages/recent/recent_page.dart:65',
+        tag: 'lib/pages/recent/recent_page.dart:66',
       ),
     );
   }
@@ -196,7 +196,7 @@ class _RecentPageState extends ConsumerState<RecentPage> with HidesShellChrome {
     unawaited(
       guardFuture(
         PageSortPrefs.save('recent', type.index, asc),
-        tag: 'lib/pages/recent/recent_page.dart:191',
+        tag: 'lib/pages/recent/recent_page.dart:197',
       ),
     );
     _onCriteriaChanged();

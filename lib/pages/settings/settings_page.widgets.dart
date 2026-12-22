@@ -1,7 +1,16 @@
-part of 'settings_page.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import '../../src/widgets/glass_appbar.dart';
+import '../../src/widgets/glass_settings.dart';
+import '../../src/widgets/press_scale.dart';
+import '../../src/i18n/i18n.dart';
+import 'settings_page.widgets.settingsSearchItems1.dart';
+import 'settings_page.widgets.settingsSearchItems2.dart';
+import 'settings_page.widgets.settingsSearchItems3.dart';
 
-class _SettingsDivider extends StatelessWidget {
-  const _SettingsDivider({required this.onDragUpdate});
+class SettingsDivider extends StatelessWidget {
+  const SettingsDivider({super.key, required this.onDragUpdate});
 
   final ValueChanged<double> onDragUpdate;
 
@@ -25,23 +34,24 @@ class _SettingsDivider extends StatelessWidget {
   }
 }
 
-class _CategoryEntry {
-  const _CategoryEntry(this.title, this.icon, this.subtitle, this.path);
+class CategoryEntry {
+  const CategoryEntry(this.title, this.icon, this.subtitle, this.path);
   final String title;
   final IconData icon;
   final String subtitle;
   final String path;
 }
 
-class _CategoryTile extends StatelessWidget {
-  const _CategoryTile({
+class CategoryTile extends StatelessWidget {
+  const CategoryTile({
+    super.key,
     required this.entry,
     this.onTapOverride,
     this.selected = false,
     this.compact = false,
   });
 
-  final _CategoryEntry entry;
+  final CategoryEntry entry;
   final VoidCallback? onTapOverride;
   final bool selected;
 
@@ -73,8 +83,8 @@ class _CategoryTile extends StatelessWidget {
   }
 }
 
-class _CardGroup extends ConsumerWidget {
-  const _CardGroup({required this.children});
+class CardGroup extends ConsumerWidget {
+  const CardGroup({super.key, required this.children});
   final List<Widget> children;
 
   @override
@@ -114,8 +124,8 @@ class _CardGroup extends ConsumerWidget {
   }
 }
 
-class _SearchItem {
-  const _SearchItem({
+class SearchItem {
+  const SearchItem({
     required this.label,
     required this.section,
     required this.path,
@@ -132,14 +142,15 @@ class _SearchItem {
   final bool isCategory;
 }
 
-class _SearchResultTile extends StatelessWidget {
-  const _SearchResultTile({
+class SearchResultTile extends StatelessWidget {
+  const SearchResultTile({
+    super.key,
     required this.item,
     this.compact = false,
     this.onTapOverride,
   });
 
-  final _SearchItem item;
+  final SearchItem item;
   final bool compact;
   final VoidCallback? onTapOverride;
 
@@ -170,8 +181,8 @@ class _SearchResultTile extends StatelessWidget {
   }
 }
 
-const _settingsSearchItems = <_SearchItem>[
-  ..._settingsSearchItemsPart1,
-  ..._settingsSearchItemsPart2,
-  ..._settingsSearchItemsPart3,
+const settingsSearchItems = <SearchItem>[
+  ...settingsSearchItemsPart1,
+  ...settingsSearchItemsPart2,
+  ...settingsSearchItemsPart3,
 ];

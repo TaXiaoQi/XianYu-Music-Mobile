@@ -406,7 +406,7 @@ class _DownloadMovePageState extends ConsumerState<DownloadMovePage> {
         unawaited(
           guardFuture(
             ref.read(libraryProvider.notifier).scanAllFolders(),
-            tag: 'lib/pages/download/download_move_page.dart:406',
+            tag: 'lib/pages/download/download_move_page.dart:407',
           ),
         );
         msg = tr('已移动 {n} 首', {'n': moved});

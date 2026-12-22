@@ -27,6 +27,7 @@ import '../plugin/plugin_models.dart';
 import '../plugin/plugin_provider.dart';
 import '../rust/api.dart';
 import '../i18n/i18n.dart';
+import 'recommend_events.dart';
 part 'daily_recommend.model.dart';
 part 'daily_recommend.engine.dart';
 part 'daily_recommend.search.dart';
@@ -60,10 +61,11 @@ class DailyRecommendNotifier extends AsyncNotifier<DailyRecommendState> {
         cached.algorithm,
         cached.batch,
       );
+      buildDailyRecommendMetas(items);
       unawaited(
         guardFuture(
           _backfillWyCovers(items),
-          tag: 'lib/src/home/daily_recommend.dart:63',
+          tag: 'lib/src/home/daily_recommend.dart:66',
         ),
       );
       return DailyRecommendState(
@@ -113,10 +115,11 @@ class DailyRecommendNotifier extends AsyncNotifier<DailyRecommendState> {
       );
     }
     final items = _pickBatch(candidates, algorithm, 0);
+    buildDailyRecommendMetas(items);
     unawaited(
       guardFuture(
         _backfillWyCovers(items),
-        tag: 'lib/src/home/daily_recommend.dart:111',
+        tag: 'lib/src/home/daily_recommend.dart:120',
       ),
     );
     return DailyRecommendState(items: items, algorithm: algorithm, batch: 0);
@@ -209,9 +212,15 @@ class DailyRecommendNotifier extends AsyncNotifier<DailyRecommendState> {
         candidates: cached.candidates,
       ),
     );
+    final nextItems = _pickBatch(
+      cached.candidates,
+      cached.algorithm,
+      nextBatch,
+    );
+    buildDailyRecommendMetas(nextItems);
     state = AsyncData(
       DailyRecommendState(
-        items: _pickBatch(cached.candidates, cached.algorithm, nextBatch),
+        items: nextItems,
         algorithm: cached.algorithm,
         batch: nextBatch,
       ),
@@ -224,8 +233,99 @@ class DailyRecommendNotifier extends AsyncNotifier<DailyRecommendState> {
     final quality =
         ref.read(settingsProvider).valueOrNull?.onlineDefaultQuality ?? '320k';
     final queue = st.items.map((it) => it.toQueueItem(quality)).toList();
+    trackDailyRecommendClickItem(
+      ref,
+      st.items[index],
+      path: queue[index].path,
+      position: index + 1,
+    );
     await ref.read(playerProvider.notifier).playQueue(queue, startIndex: index);
   }
+}
+
+RecommendEventMeta _metaForDailyItem(
+  DailyRecommendItem item, {
+  required String path,
+  required int position,
+}) {
+  var source = '';
+  var sourceId = '';
+  final cloud = item.cloud;
+  if (cloud != null) {
+    source = jsonString(cloud['providerId']);
+    final file = jsonMap(cloud['file']);
+    sourceId = jsonString(file?['id']);
+    if (sourceId.isEmpty) sourceId = path;
+  } else if (item.local != null) {
+    source = 'local';
+    sourceId = jsonString(item.local!['path']);
+    if (sourceId.isEmpty) sourceId = path;
+  } else if (usesMfSandboxValue(item.pluginFormat)) {
+    source = item.pluginId;
+    sourceId = jsonString(item.song['songmid']);
+    if (sourceId.isEmpty) sourceId = jsonString(item.song['id']);
+  } else {
+    source = jsonString(item.song['source']);
+    if (source.isEmpty) source = item.pluginId;
+    sourceId = jsonString(item.song['songmid']);
+    if (sourceId.isEmpty) sourceId = jsonString(item.song['songId']);
+    if (sourceId.isEmpty) sourceId = jsonString(item.song['id']);
+  }
+  return RecommendEventMeta(
+    songName: item.title,
+    singer: item.artist,
+    strategyId: item.strategyId,
+    source: source,
+    sourceId: sourceId,
+    position: position,
+  );
+}
+
+/// 注册当前批次日推条目的元数据（播放/收藏等埋点按路径或歌名回查）。
+List<RecommendEventMeta> buildDailyRecommendMetas(
+  List<DailyRecommendItem> items,
+) {
+  final metas = <RecommendEventMeta>[];
+  for (var i = 0; i < items.length; i++) {
+    final item = items[i];
+    try {
+      final path = item.toQueueItem('320k').path;
+      final meta = _metaForDailyItem(item, path: path, position: i + 1);
+      registerRecommendMeta(meta, path: path);
+      metas.add(meta);
+    } catch (e) {
+      AppLog.warn('home', '日推元数据构建失败: $e');
+    }
+  }
+  return metas;
+}
+
+/// 日推页面实际展示某批列表时调用：上报曝光。
+void trackDailyRecommendExposures(
+  WidgetRef ref,
+  List<DailyRecommendItem> items,
+) {
+  if (items.isEmpty) return;
+  final auth = ref.read(authProvider.notifier);
+  final ciyuanxiId = ref.read(authProvider).user?.ciyuanxiId?.trim() ?? '';
+  if (ciyuanxiId.isEmpty) return;
+  final metas = buildDailyRecommendMetas(items);
+  trackRecommendExposure(auth.requestAction, ciyuanxiId, metas);
+}
+
+/// 用户点播某条日推歌曲时调用：上报点击。
+void trackDailyRecommendClickItem(
+  Ref ref,
+  DailyRecommendItem item, {
+  required String path,
+  required int position,
+}) {
+  final auth = ref.read(authProvider.notifier);
+  final ciyuanxiId = ref.read(authProvider).user?.ciyuanxiId?.trim() ?? '';
+  if (ciyuanxiId.isEmpty) return;
+  final meta = _metaForDailyItem(item, path: path, position: position);
+  registerRecommendMeta(meta, path: path);
+  trackRecommendClick(auth.requestAction, ciyuanxiId, meta);
 }
 
 Future<void> reportDailyLikeSignals(
@@ -249,5 +349,14 @@ Future<void> reportDailyLikeSignals(
     });
   } catch (e) {
     AppLog.debug('home', '上报每日推荐喜欢信号失败: $e');
+  }
+  for (final song in songs) {
+    trackRecommendFeedback(
+      auth.requestAction,
+      ciyuanxiId,
+      songName: song.songName,
+      singer: song.singer,
+      eventType: signalType == 'playlist' ? 'playlist' : 'favorite',
+    );
   }
 }

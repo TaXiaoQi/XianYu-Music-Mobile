@@ -1,4 +1,7 @@
-part of 'account_api.dart';
+import 'dart:convert';
+import '../core/json_safe.dart';
+import '../core/settings.dart';
+import 'account_api.dart';
 
 // ==================== mobileExtras 编解码 ====================
 //
@@ -13,31 +16,31 @@ part of 'account_api.dart';
 //      watchLinkAskGranted（本机授权）。
 // 枚举按 .name 编解码，解码失败回落本地值（copyWith 传 null 即保持原值）。
 
-class _ExtraField {
+class ExtraField {
   final String key;
   final Object? Function(AppSettings) get;
   final AppSettings Function(AppSettings base, Object? cloud) set;
-  const _ExtraField(this.key, this.get, this.set);
+  const ExtraField(this.key, this.get, this.set);
 }
 
-bool? _bOf(Object? v) => v is bool ? v : null;
+bool? bOf(Object? v) => v is bool ? v : null;
 
-int? _iOf(Object? v) => v is num ? v.toInt() : null;
+int? iOf(Object? v) => v is num ? v.toInt() : null;
 
-double? _dOf(Object? v) => v is num ? v.toDouble() : null;
+double? dOf(Object? v) => v is num ? v.toDouble() : null;
 
-String? _sOf(Object? v) => v is String ? v : null;
+String? sOf(Object? v) => v is String ? v : null;
 
-List<String>? _lOf(Object? v) =>
+List<String>? lOf(Object? v) =>
     v is List ? v.map((e) => e.toString()).toList() : null;
 
-T _eOf<T extends Enum>(List<T> values, Object? v, T fallback) =>
+T eOf<T extends Enum>(List<T> values, Object? v, T fallback) =>
     v is String ? (values.asNameMap()[v] ?? fallback) : fallback;
 
-final List<_ExtraField> _mobileExtrasCodec = [
-  ..._mobileExtrasCodecPart1,
-  ..._mobileExtrasCodecPart2,
-  ..._mobileExtrasCodecPart3,
+final List<ExtraField> _mobileExtrasCodec = [
+  ...mobileExtrasCodecPart1,
+  ...mobileExtrasCodecPart2,
+  ...mobileExtrasCodecPart3,
 ];
 
 /// mobileExtras 分节载荷（枚举按 .name 序列化）

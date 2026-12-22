@@ -1,6 +1,13 @@
-part of 'settings.dart';
+import 'dart:async';
+import 'package:shared_preferences/shared_preferences.dart';
+import '../auth/account_api.dart'
+    show
+        changedCommonSettingKeys,
+        changedSyncableSettingKeys,
+        markSettingsSectionsChanged;
+import 'settings.dart';
 
-Future<SharedPreferences> _prefs() => SharedPreferences.getInstance();
+Future<SharedPreferences> sharedPrefs() => SharedPreferences.getInstance();
 
 /// 设置持久化服务：把「状态提交 + SharedPreferences 落盘」从 120+ 个
 /// setter 中抽出。当前值读取与状态提交经 [SettingsNotifier] 类体注入的
@@ -38,7 +45,7 @@ class SettingsStore {
 
   /// 仅落盘，不写状态（由 Notifier 的提交闭包在状态写入后调用）
   Future<void> persist(AppSettings next) async {
-    final prefs = await _prefs();
+    final prefs = await sharedPrefs();
     await Future.wait([
       prefs.setDouble('volume', next.volume),
       prefs.setInt('playMode', next.playMode),
@@ -294,19 +301,19 @@ class SettingsStore {
     ]);
     // 统一后端镜像：同一条目集单事务写入 core settings_kv（键=Dart 字段名，
     // 与同步 payload 同键空间）。失败不阻断本端持久化（见 _persistKvBackend）
-    await _persistKvBackend(next);
+    await persistKvBackend(next);
   }
 }
 
 extension SettingsNotifierMethods on SettingsNotifier {
-  ListSize _listSizeFromString(String v) => switch (v) {
+  ListSize listSizeFromString(String v) => switch (v) {
     'compact' => ListSize.compact,
     'large' => ListSize.large,
     'followSystem' => ListSize.followSystem,
     _ => ListSize.medium,
   };
 
-  AppFontSize _fontSizeFromString(String v) => switch (v) {
+  AppFontSize fontSizeFromString(String v) => switch (v) {
     'system' => AppFontSize.system,
     'small' => AppFontSize.small,
     'large' => AppFontSize.large,
@@ -314,12 +321,12 @@ extension SettingsNotifierMethods on SettingsNotifier {
     _ => AppFontSize.system,
   };
 
-  PlayerStyle _playerStyleFromString(String v) => switch (v) {
+  PlayerStyle playerStyleFromString(String v) => switch (v) {
     'advanced' => PlayerStyle.advanced,
     _ => PlayerStyle.traditional,
   };
 
-  AppLanguage _langFromString(String v) => switch (v) {
+  AppLanguage langFromString(String v) => switch (v) {
     'zhTW' => AppLanguage.zhTW,
     'en' => AppLanguage.en,
     'zhCN' => AppLanguage.zhCN,
@@ -327,30 +334,30 @@ extension SettingsNotifierMethods on SettingsNotifier {
   };
 
   /// 首选换源音源合法性校验：仅接受落雪平台键，其余值回退空（自动）
-  String _preferredSourceValid(String v) => switch (v) {
+  String preferredSourceValid(String v) => switch (v) {
     'kw' || 'wy' || 'kg' || 'tx' || 'mg' || 'qs' => v,
     _ => '',
   };
 
-  PerformanceMode _perfFromString(String v) => switch (v) {
+  PerformanceMode perfFromString(String v) => switch (v) {
     'full' => PerformanceMode.full,
     'performance' => PerformanceMode.performance,
     _ => PerformanceMode.auto,
   };
 
-  LiquidGlassQuality _lgqFromString(String v) => switch (v) {
+  LiquidGlassQuality lgqFromString(String v) => switch (v) {
     'low' => LiquidGlassQuality.low,
     'high' => LiquidGlassQuality.high,
     _ => LiquidGlassQuality.medium,
   };
 
-  FrostedGlassLevel _fglFromString(String v) => switch (v) {
+  FrostedGlassLevel fglFromString(String v) => switch (v) {
     'light' => FrostedGlassLevel.light,
     'medium' => FrostedGlassLevel.medium,
     _ => FrostedGlassLevel.medium,
   };
 
-  ThemeModePreference _themeFromInt(int v) {
+  ThemeModePreference themeFromInt(int v) {
     switch (v) {
       case 1:
         return ThemeModePreference.light;
@@ -361,24 +368,24 @@ extension SettingsNotifierMethods on SettingsNotifier {
     }
   }
 
-  Future<void> _save(AppSettings next) => _settingsStore.save(next);
+  Future<void> _save(AppSettings next) => settingsStore.save(next);
 
   Future<void> setVolume(double v) =>
-      _settingsStore.update((s) => s.copyWith(volume: v));
+      settingsStore.update((s) => s.copyWith(volume: v));
   Future<void> setPlayMode(int m) =>
-      _settingsStore.update((s) => s.copyWith(playMode: m));
+      settingsStore.update((s) => s.copyWith(playMode: m));
   Future<void> setLastTab(int t) =>
-      _settingsStore.update((s) => s.copyWith(lastTab: t));
+      settingsStore.update((s) => s.copyWith(lastTab: t));
   Future<void> setWatchLinkageEnabled(bool v) =>
-      _settingsStore.update((s) => s.copyWith(watchLinkageEnabled: v));
+      settingsStore.update((s) => s.copyWith(watchLinkageEnabled: v));
   Future<void> setWatchLinkTransferMode(String m) =>
-      _settingsStore.update((s) => s.copyWith(watchLinkTransferMode: m));
+      settingsStore.update((s) => s.copyWith(watchLinkTransferMode: m));
   Future<void> setWatchLinkCloudEnabled(bool v) =>
-      _settingsStore.update((s) => s.copyWith(watchLinkCloudEnabled: v));
+      settingsStore.update((s) => s.copyWith(watchLinkCloudEnabled: v));
   Future<void> setWatchLinkCloudKey(String k) =>
-      _settingsStore.update((s) => s.copyWith(watchLinkCloudKey: k));
+      settingsStore.update((s) => s.copyWith(watchLinkCloudKey: k));
   Future<void> setWatchLinkTransferRemembered({required bool autoTransfer}) =>
-      _settingsStore.update(
+      settingsStore.update(
         (s) => s.copyWith(
           watchLinkTransferMode: 'remember',
           watchLinkAutoTransfer: autoTransfer,
@@ -387,10 +394,10 @@ extension SettingsNotifierMethods on SettingsNotifier {
   Future<void> setWatchLinkAskChoice({
     required String date,
     required bool granted,
-  }) => _settingsStore.update(
+  }) => settingsStore.update(
     (s) => s.copyWith(watchLinkAskDate: date, watchLinkAskGranted: granted),
   );
-  Future<void> resetWatchLinkAuthorization() => _settingsStore.update(
+  Future<void> resetWatchLinkAuthorization() => settingsStore.update(
     (s) => s.copyWith(
       watchLinkTransferMode: 'ask',
       watchLinkAskDate: '',
@@ -398,91 +405,91 @@ extension SettingsNotifierMethods on SettingsNotifier {
     ),
   );
   Future<void> setDlnaRendererEnabled(bool v) =>
-      _settingsStore.update((s) => s.copyWith(dlnaRendererEnabled: v));
+      settingsStore.update((s) => s.copyWith(dlnaRendererEnabled: v));
   Future<void> setDlnaRendererName(String v) =>
-      _settingsStore.update((s) => s.copyWith(dlnaRendererName: v));
+      settingsStore.update((s) => s.copyWith(dlnaRendererName: v));
   Future<void> setShowRealSourceName(bool v) =>
-      _settingsStore.update((s) => s.copyWith(showRealSourceName: v));
+      settingsStore.update((s) => s.copyWith(showRealSourceName: v));
 
   Future<void> setRemoveFileOnDelete(bool v) =>
-      _settingsStore.update((s) => s.copyWith(removeFileOnDelete: v));
+      settingsStore.update((s) => s.copyWith(removeFileOnDelete: v));
   Future<void> setKeepScreenOn(bool v) =>
-      _settingsStore.update((s) => s.copyWith(keepScreenOn: v));
+      settingsStore.update((s) => s.copyWith(keepScreenOn: v));
   Future<void> setLyricsKeepScreenOn(bool v) =>
-      _settingsStore.update((s) => s.copyWith(lyricsKeepScreenOn: v));
+      settingsStore.update((s) => s.copyWith(lyricsKeepScreenOn: v));
   Future<void> setEnablePredictiveBack(bool v) =>
-      _settingsStore.update((s) => s.copyWith(enablePredictiveBack: v));
+      settingsStore.update((s) => s.copyWith(enablePredictiveBack: v));
   Future<void> setThemeMode(ThemeModePreference m) =>
-      _settingsStore.update((s) => s.copyWith(themeMode: m));
+      settingsStore.update((s) => s.copyWith(themeMode: m));
   Future<void> setAccentColor(int c) =>
-      _settingsStore.update((s) => s.copyWith(accentColor: c));
+      settingsStore.update((s) => s.copyWith(accentColor: c));
   Future<void> setShowQualityBadges(bool v) =>
-      _settingsStore.update((s) => s.copyWith(showQualityBadges: v));
+      settingsStore.update((s) => s.copyWith(showQualityBadges: v));
   Future<void> setEnableScrollToTopButton(bool v) =>
-      _settingsStore.update((s) => s.copyWith(enableScrollToTopButton: v));
+      settingsStore.update((s) => s.copyWith(enableScrollToTopButton: v));
   Future<void> setOnlineDefaultQuality(String q) =>
-      _settingsStore.update((s) => s.copyWith(onlineDefaultQuality: q));
+      settingsStore.update((s) => s.copyWith(onlineDefaultQuality: q));
   Future<void> setLibraryMinDurationSeconds(int s) =>
-      _settingsStore.update((st) => st.copyWith(libraryMinDurationSeconds: s));
+      settingsStore.update((st) => st.copyWith(libraryMinDurationSeconds: s));
   Future<void> setLibraryMinFileSizeMb(double mb) =>
-      _settingsStore.update((st) => st.copyWith(libraryMinFileSizeMb: mb));
+      settingsStore.update((st) => st.copyWith(libraryMinFileSizeMb: mb));
   Future<void> setShowLyricsTranslation(bool v) =>
-      _settingsStore.update((s) => s.copyWith(showLyricsTranslation: v));
+      settingsStore.update((s) => s.copyWith(showLyricsTranslation: v));
   Future<void> setShowLyricsRomaji(bool v) =>
-      _settingsStore.update((s) => s.copyWith(showLyricsRomaji: v));
+      settingsStore.update((s) => s.copyWith(showLyricsRomaji: v));
   Future<void> setLyricBlur(bool v) =>
-      _settingsStore.update((s) => s.copyWith(lyricBlur: v));
+      settingsStore.update((s) => s.copyWith(lyricBlur: v));
   Future<void> setLyricFontName(String v) =>
-      _settingsStore.update((s) => s.copyWith(lyricFontName: v));
+      settingsStore.update((s) => s.copyWith(lyricFontName: v));
   Future<void> setLyricFontPath(String v) =>
-      _settingsStore.update((s) => s.copyWith(lyricFontPath: v));
+      settingsStore.update((s) => s.copyWith(lyricFontPath: v));
   Future<void> setEnableWordEffect(bool v) =>
-      _settingsStore.update((s) => s.copyWith(enableWordEffect: v));
+      settingsStore.update((s) => s.copyWith(enableWordEffect: v));
   Future<void> setDownloadPath(String p) =>
-      _settingsStore.update((s) => s.copyWith(downloadPath: p));
+      settingsStore.update((s) => s.copyWith(downloadPath: p));
   Future<void> setDownloadQuality(String q) =>
-      _settingsStore.update((s) => s.copyWith(downloadQuality: q));
+      settingsStore.update((s) => s.copyWith(downloadQuality: q));
   Future<void> setDownloadLyrics(bool v) =>
-      _settingsStore.update((s) => s.copyWith(downloadLyrics: v));
+      settingsStore.update((s) => s.copyWith(downloadLyrics: v));
   Future<void> setDownloadConcurrency(int v) =>
-      _settingsStore.update((s) => s.copyWith(downloadConcurrency: v));
+      settingsStore.update((s) => s.copyWith(downloadConcurrency: v));
   Future<void> setOverwriteExisting(bool v) =>
-      _settingsStore.update((s) => s.copyWith(overwriteExisting: v));
+      settingsStore.update((s) => s.copyWith(overwriteExisting: v));
   Future<void> setDownloadFileNameStyle(String v) =>
-      _settingsStore.update((s) => s.copyWith(downloadFileNameStyle: v));
+      settingsStore.update((s) => s.copyWith(downloadFileNameStyle: v));
   Future<void> setEmbedDownloadMetadata(bool v) =>
-      _settingsStore.update((s) => s.copyWith(embedDownloadMetadata: v));
+      settingsStore.update((s) => s.copyWith(embedDownloadMetadata: v));
   Future<void> setEmbedDownloadLyrics(bool v) =>
-      _settingsStore.update((s) => s.copyWith(embedDownloadLyrics: v));
+      settingsStore.update((s) => s.copyWith(embedDownloadLyrics: v));
   Future<void> setEmbedDownloadCover(bool v) =>
-      _settingsStore.update((s) => s.copyWith(embedDownloadCover: v));
+      settingsStore.update((s) => s.copyWith(embedDownloadCover: v));
   Future<void> setDownloadBehavior(String v) =>
-      _settingsStore.update((s) => s.copyWith(downloadBehavior: v));
-  Future<void> setDownloadQualityFallbackBehavior(String v) => _settingsStore
+      settingsStore.update((s) => s.copyWith(downloadBehavior: v));
+  Future<void> setDownloadQualityFallbackBehavior(String v) => settingsStore
       .update((s) => s.copyWith(downloadQualityFallbackBehavior: v));
   Future<void> setOnlineDefaultMvQuality(String q) =>
-      _settingsStore.update((s) => s.copyWith(onlineDefaultMvQuality: q));
-  Future<void> setOnlineMvQualityFallbackBehavior(String v) => _settingsStore
+      settingsStore.update((s) => s.copyWith(onlineDefaultMvQuality: q));
+  Future<void> setOnlineMvQualityFallbackBehavior(String v) => settingsStore
       .update((s) => s.copyWith(onlineMvQualityFallbackBehavior: v));
   Future<void> setDownloadMvQuality(String q) =>
-      _settingsStore.update((s) => s.copyWith(downloadMvQuality: q));
-  Future<void> setDownloadMvQualityFallbackBehavior(String v) => _settingsStore
+      settingsStore.update((s) => s.copyWith(downloadMvQuality: q));
+  Future<void> setDownloadMvQualityFallbackBehavior(String v) => settingsStore
       .update((s) => s.copyWith(downloadMvQualityFallbackBehavior: v));
   Future<void> setKeepSourceFilename(bool v) =>
-      _settingsStore.update((s) => s.copyWith(keepSourceFilename: v));
+      settingsStore.update((s) => s.copyWith(keepSourceFilename: v));
   Future<void> setDownloadLyricsFormat(String v) =>
-      _settingsStore.update((s) => s.copyWith(downloadLyricsFormat: v));
+      settingsStore.update((s) => s.copyWith(downloadLyricsFormat: v));
   Future<void> setDownloadLyricsStyle(String v) =>
-      _settingsStore.update((s) => s.copyWith(downloadLyricsStyle: v));
+      settingsStore.update((s) => s.copyWith(downloadLyricsStyle: v));
   Future<void> setOrganizeRule(String r) =>
-      _settingsStore.update((s) => s.copyWith(organizeRule: r));
+      settingsStore.update((s) => s.copyWith(organizeRule: r));
   Future<void> setLyricFontSize(int v) =>
-      _settingsStore.update((s) => s.copyWith(lyricFontSize: v));
+      settingsStore.update((s) => s.copyWith(lyricFontSize: v));
   Future<void> setLyricOffsetMs(int v) =>
-      _settingsStore.update((s) => s.copyWith(lyricOffsetMs: v));
+      settingsStore.update((s) => s.copyWith(lyricOffsetMs: v));
   Future<void> setLyricAlignment(String v) =>
-      _settingsStore.update((s) => s.copyWith(lyricAlignment: v));
-  Future<void> setLiquidGlass(bool v) => _settingsStore.update(
+      settingsStore.update((s) => s.copyWith(lyricAlignment: v));
+  Future<void> setLiquidGlass(bool v) => settingsStore.update(
     (s) => s.copyWith(
       liquidGlass: v,
       floatingNavBar: v ? true : null,
@@ -490,101 +497,101 @@ extension SettingsNotifierMethods on SettingsNotifier {
     ),
   );
   Future<void> setPlayerLiquidGlass(bool v) =>
-      _settingsStore.update((s) => s.copyWith(playerLiquidGlass: v));
+      settingsStore.update((s) => s.copyWith(playerLiquidGlass: v));
   Future<void> setPlayerFlowingBackground(bool v) =>
-      _settingsStore.update((s) => s.copyWith(playerFlowingBackground: v));
+      settingsStore.update((s) => s.copyWith(playerFlowingBackground: v));
   Future<void> setFrostedGlass(bool v) =>
-      _settingsStore.update((s) => s.copyWith(frostedGlass: v));
+      settingsStore.update((s) => s.copyWith(frostedGlass: v));
   Future<void> setFrostedGlassLevel(FrostedGlassLevel l) =>
-      _settingsStore.update((s) => s.copyWith(frostedGlassLevel: l));
+      settingsStore.update((s) => s.copyWith(frostedGlassLevel: l));
   Future<void> setLiquidGlassQuality(LiquidGlassQuality q) =>
-      _settingsStore.update((s) => s.copyWith(liquidGlassQuality: q));
+      settingsStore.update((s) => s.copyWith(liquidGlassQuality: q));
   Future<void> setPerformanceMode(PerformanceMode m) =>
-      _settingsStore.update((s) => s.copyWith(performanceMode: m));
+      settingsStore.update((s) => s.copyWith(performanceMode: m));
   Future<void> setHapticStrength(int v) =>
-      _settingsStore.update((s) => s.copyWith(hapticStrength: v));
+      settingsStore.update((s) => s.copyWith(hapticStrength: v));
   Future<void> setUpdateCheckMode(String v) =>
-      _settingsStore.update((s) => s.copyWith(updateCheckMode: v));
+      settingsStore.update((s) => s.copyWith(updateCheckMode: v));
   Future<void> setStreamCacheSizeMB(int v) =>
-      _settingsStore.update((s) => s.copyWith(streamCacheSizeMB: v));
+      settingsStore.update((s) => s.copyWith(streamCacheSizeMB: v));
   Future<void> setScanFormats(List<String> v) =>
-      _settingsStore.update((s) => s.copyWith(scanFormats: v));
+      settingsStore.update((s) => s.copyWith(scanFormats: v));
   Future<void> setFloatingNavBar(bool v) =>
-      _settingsStore.update((s) => s.copyWith(floatingNavBar: v));
+      settingsStore.update((s) => s.copyWith(floatingNavBar: v));
   Future<void> setFloatingSearchBar(bool v) =>
-      _settingsStore.update((s) => s.copyWith(floatingSearchBar: v));
+      settingsStore.update((s) => s.copyWith(floatingSearchBar: v));
   Future<void> setNavShowPlugins(bool v) =>
-      _settingsStore.update((s) => s.copyWith(navShowPlugins: v));
+      settingsStore.update((s) => s.copyWith(navShowPlugins: v));
   Future<void> setNavOrderPortrait(List<String> v) =>
-      _settingsStore.update((s) => s.copyWith(navOrderPortrait: v));
+      settingsStore.update((s) => s.copyWith(navOrderPortrait: v));
   Future<void> setNavOrderLandscape(List<String> v) =>
-      _settingsStore.update((s) => s.copyWith(navOrderLandscape: v));
+      settingsStore.update((s) => s.copyWith(navOrderLandscape: v));
   Future<void> setNavBarPosition(NavBarPosition pos) =>
-      _settingsStore.update((s) => s.copyWith(navBarPosition: pos));
+      settingsStore.update((s) => s.copyWith(navBarPosition: pos));
   Future<void> setPageTransitionStyle(PageTransitionStyle style) =>
-      _settingsStore.update((s) => s.copyWith(pageTransitionStyle: style));
+      settingsStore.update((s) => s.copyWith(pageTransitionStyle: style));
   Future<void> setLandscapeTransitionEnabled(bool v) =>
-      _settingsStore.update((s) => s.copyWith(landscapeTransitionEnabled: v));
+      settingsStore.update((s) => s.copyWith(landscapeTransitionEnabled: v));
   Future<void> setSideBarExpandDirection(SideBarExpandDirection dir) =>
-      _settingsStore.update((s) => s.copyWith(sideBarExpandDirection: dir));
+      settingsStore.update((s) => s.copyWith(sideBarExpandDirection: dir));
   Future<void> setUsbExclusiveOutput(bool v) =>
-      _settingsStore.update((s) => s.copyWith(usbExclusiveOutput: v));
+      settingsStore.update((s) => s.copyWith(usbExclusiveOutput: v));
 
   /// 音效引擎总开关：关闭后当前曲目保进度回退系统播放器，开启则重新接管。
   Future<void> setDspEngineEnabled(bool v) =>
-      _settingsStore.update((s) => s.copyWith(dspEngineEnabled: v));
+      settingsStore.update((s) => s.copyWith(dspEngineEnabled: v));
 
   Future<void> setAutoResumeAfterInterruption(bool v) =>
-      _settingsStore.update((s) => s.copyWith(autoResumeAfterInterruption: v));
+      settingsStore.update((s) => s.copyWith(autoResumeAfterInterruption: v));
   Future<void> setShowRealQualitySizes(bool v) =>
-      _settingsStore.update((s) => s.copyWith(showRealQualitySizes: v));
+      settingsStore.update((s) => s.copyWith(showRealQualitySizes: v));
   Future<void> setBitPerfectOutput(bool v) =>
-      _settingsStore.update((s) => s.copyWith(bitPerfectOutput: v));
+      settingsStore.update((s) => s.copyWith(bitPerfectOutput: v));
   Future<void> setSkipSilenceEnabled(bool v) =>
-      _settingsStore.update((s) => s.copyWith(skipSilenceEnabled: v));
+      settingsStore.update((s) => s.copyWith(skipSilenceEnabled: v));
   Future<void> setSkipSilenceThresholdDb(double v) =>
-      _settingsStore.update((s) => s.copyWith(skipSilenceThresholdDb: v));
+      settingsStore.update((s) => s.copyWith(skipSilenceThresholdDb: v));
   Future<void> setSkipSilenceKeepMs(int v) =>
-      _settingsStore.update((s) => s.copyWith(skipSilenceKeepMs: v));
+      settingsStore.update((s) => s.copyWith(skipSilenceKeepMs: v));
   Future<void> setGaplessEnabled(bool v) =>
-      _settingsStore.update((s) => s.copyWith(gaplessEnabled: v));
+      settingsStore.update((s) => s.copyWith(gaplessEnabled: v));
   Future<void> setCrossfadeEnabled(bool v) =>
-      _settingsStore.update((s) => s.copyWith(crossfadeEnabled: v));
+      settingsStore.update((s) => s.copyWith(crossfadeEnabled: v));
   Future<void> setCrossfadeSeconds(int v) =>
-      _settingsStore.update((s) => s.copyWith(crossfadeSeconds: v));
+      settingsStore.update((s) => s.copyWith(crossfadeSeconds: v));
   Future<void> setDsdNativePassthrough(bool v) =>
-      _settingsStore.update((s) => s.copyWith(dsdNativePassthrough: v));
+      settingsStore.update((s) => s.copyWith(dsdNativePassthrough: v));
   Future<void> setHonorHiResEnabled(bool v) =>
-      _settingsStore.update((s) => s.copyWith(honorHiResEnabled: v));
+      settingsStore.update((s) => s.copyWith(honorHiResEnabled: v));
   Future<void> setVolumeBalanceEnabled(bool v) =>
-      _settingsStore.update((s) => s.copyWith(volumeBalanceEnabled: v));
+      settingsStore.update((s) => s.copyWith(volumeBalanceEnabled: v));
   Future<void> setVolumeBalanceGainOffsetDb(double v) =>
-      _settingsStore.update((s) => s.copyWith(volumeBalanceGainOffsetDb: v));
+      settingsStore.update((s) => s.copyWith(volumeBalanceGainOffsetDb: v));
   Future<void> setVolumeBalancePreventClipping(bool v) =>
-      _settingsStore.update((s) => s.copyWith(volumeBalancePreventClipping: v));
+      settingsStore.update((s) => s.copyWith(volumeBalancePreventClipping: v));
   Future<void> setOnlineFailureBehavior(String v) =>
-      _settingsStore.update((s) => s.copyWith(onlineFailureBehavior: v));
-  Future<void> setOnlineQualityFallbackBehavior(String v) => _settingsStore
-      .update((s) => s.copyWith(onlineQualityFallbackBehavior: v));
+      settingsStore.update((s) => s.copyWith(onlineFailureBehavior: v));
+  Future<void> setOnlineQualityFallbackBehavior(String v) =>
+      settingsStore.update((s) => s.copyWith(onlineQualityFallbackBehavior: v));
   Future<void> setPreferredOnlineSource(String v) =>
-      _settingsStore.update((s) => s.copyWith(preferredOnlineSource: v));
+      settingsStore.update((s) => s.copyWith(preferredOnlineSource: v));
   Future<void> setUsbExclusiveDeviceId(int v) =>
-      _settingsStore.update((s) => s.copyWith(usbExclusiveDeviceId: v));
+      settingsStore.update((s) => s.copyWith(usbExclusiveDeviceId: v));
   Future<void> setSongClickAction(String v) =>
-      _settingsStore.update((s) => s.copyWith(songClickAction: v));
+      settingsStore.update((s) => s.copyWith(songClickAction: v));
   Future<void> setLanguage(AppLanguage v) =>
-      _settingsStore.update((s) => s.copyWith(language: v));
+      settingsStore.update((s) => s.copyWith(language: v));
   Future<void> setListSize(ListSize v) =>
-      _settingsStore.update((s) => s.copyWith(listSize: v));
+      settingsStore.update((s) => s.copyWith(listSize: v));
   Future<void> setFontSize(AppFontSize v) =>
-      _settingsStore.update((s) => s.copyWith(fontSize: v));
+      settingsStore.update((s) => s.copyWith(fontSize: v));
   Future<void> setUiScaleIndex(int v) =>
-      _settingsStore.update((s) => s.copyWith(uiScaleIndex: v));
+      settingsStore.update((s) => s.copyWith(uiScaleIndex: v));
 
   /// 横竖屏统一开关：关闭拆分时横屏档从当前统一档起步（inheritFrom），
   /// 避免横屏突然跳到陌生的默认值；重新开启统一后横屏份保留备用
   Future<void> setUiScaleUnified(bool v, {int? inheritFrom}) =>
-      _settingsStore.update(
+      settingsStore.update(
         (s) => s.copyWith(
           uiScaleUnified: v,
           uiScaleIndexLandscape: !v && inheritFrom != null ? inheritFrom : null,
@@ -592,25 +599,25 @@ extension SettingsNotifierMethods on SettingsNotifier {
       );
 
   Future<void> setUiScaleIndexLandscape(int v) =>
-      _settingsStore.update((s) => s.copyWith(uiScaleIndexLandscape: v));
+      settingsStore.update((s) => s.copyWith(uiScaleIndexLandscape: v));
   Future<void> setShareLinkValidityMinutes(int v) =>
-      _settingsStore.update((s) => s.copyWith(shareLinkValidityMinutes: v));
+      settingsStore.update((s) => s.copyWith(shareLinkValidityMinutes: v));
   Future<void> setSharePlaybackFailureBehavior(String v) =>
-      _settingsStore.update((s) => s.copyWith(sharePlaybackFailureBehavior: v));
+      settingsStore.update((s) => s.copyWith(sharePlaybackFailureBehavior: v));
   Future<void> setPlayerStyle(PlayerStyle v) =>
-      _settingsStore.update((s) => s.copyWith(playerStyle: v));
+      settingsStore.update((s) => s.copyWith(playerStyle: v));
   Future<void> setImmersiveCover(bool v) =>
-      _settingsStore.update((s) => s.copyWith(immersiveCover: v));
+      settingsStore.update((s) => s.copyWith(immersiveCover: v));
 
   Future<void> setLandscapeAutoHideChrome(bool v) =>
-      _settingsStore.update((s) => s.copyWith(landscapeAutoHideChrome: v));
+      settingsStore.update((s) => s.copyWith(landscapeAutoHideChrome: v));
 
   Future<void> setLandscapeTapToHideChrome(bool v) =>
-      _settingsStore.update((s) => s.copyWith(landscapeTapToHideChrome: v));
+      settingsStore.update((s) => s.copyWith(landscapeTapToHideChrome: v));
 
   /// 开启桌面歌词时重置固定效果：上次会话的锁定不再沿用，恢复可拖动；
   /// 关闭时保留锁定与位置不动
-  Future<void> setFloatingLyricsEnabled(bool v) => _settingsStore.update(
+  Future<void> setFloatingLyricsEnabled(bool v) => settingsStore.update(
     (s) => s.copyWith(
       floatingLyricsEnabled: v,
       floatingLyricsLocked: v ? false : null,
@@ -618,65 +625,65 @@ extension SettingsNotifierMethods on SettingsNotifier {
   );
 
   Future<void> setStatusBarLyricsEnabled(bool v) =>
-      _settingsStore.update((s) => s.copyWith(statusBarLyricsEnabled: v));
+      settingsStore.update((s) => s.copyWith(statusBarLyricsEnabled: v));
   Future<void> setBluetoothLyricsEnabled(bool v) =>
-      _settingsStore.update((s) => s.copyWith(bluetoothLyricsEnabled: v));
+      settingsStore.update((s) => s.copyWith(bluetoothLyricsEnabled: v));
   Future<void> setBluetoothLyricsAutoEnabled(bool v) =>
-      _settingsStore.update((s) => s.copyWith(bluetoothLyricsAutoEnabled: v));
+      settingsStore.update((s) => s.copyWith(bluetoothLyricsAutoEnabled: v));
   Future<void> setBluetoothAutoResumeEnabled(bool v) =>
-      _settingsStore.update((s) => s.copyWith(bluetoothAutoResumeEnabled: v));
+      settingsStore.update((s) => s.copyWith(bluetoothAutoResumeEnabled: v));
   Future<void> setAutoPlayOnLaunch(bool v) =>
-      _settingsStore.update((s) => s.copyWith(autoPlayOnLaunch: v));
+      settingsStore.update((s) => s.copyWith(autoPlayOnLaunch: v));
 
   Future<void> setAppLockEnabled(bool v) =>
-      _settingsStore.update((s) => s.copyWith(appLockEnabled: v));
+      settingsStore.update((s) => s.copyWith(appLockEnabled: v));
   Future<void> setSimultaneousPlaybackEnabled(bool v) =>
-      _settingsStore.update((s) => s.copyWith(simultaneousPlaybackEnabled: v));
+      settingsStore.update((s) => s.copyWith(simultaneousPlaybackEnabled: v));
   Future<void> setFloatingLyricsLocked(bool v) =>
-      _settingsStore.update((s) => s.copyWith(floatingLyricsLocked: v));
+      settingsStore.update((s) => s.copyWith(floatingLyricsLocked: v));
   Future<void> setFloatingLyricsTextColor(int v) =>
-      _settingsStore.update((s) => s.copyWith(floatingLyricsTextColor: v));
+      settingsStore.update((s) => s.copyWith(floatingLyricsTextColor: v));
   Future<void> setFloatingLyricsUnplayedColor(int v) =>
-      _settingsStore.update((s) => s.copyWith(floatingLyricsUnplayedColor: v));
+      settingsStore.update((s) => s.copyWith(floatingLyricsUnplayedColor: v));
   Future<void> setLyricsPlayedColor(int v) =>
-      _settingsStore.update((s) => s.copyWith(lyricsPlayedColor: v));
+      settingsStore.update((s) => s.copyWith(lyricsPlayedColor: v));
   Future<void> setLyricsUnplayedColor(int v) =>
-      _settingsStore.update((s) => s.copyWith(lyricsUnplayedColor: v));
+      settingsStore.update((s) => s.copyWith(lyricsUnplayedColor: v));
   Future<void> setFloatingLyricsOpacity(int v) =>
-      _settingsStore.update((s) => s.copyWith(floatingLyricsOpacity: v));
+      settingsStore.update((s) => s.copyWith(floatingLyricsOpacity: v));
   Future<void> setFloatingLyricsFontScale(int v) =>
-      _settingsStore.update((s) => s.copyWith(floatingLyricsFontScale: v));
+      settingsStore.update((s) => s.copyWith(floatingLyricsFontScale: v));
   Future<void> setFloatingLyricsSecondaryScale(int v) =>
-      _settingsStore.update((s) => s.copyWith(floatingLyricsSecondaryScale: v));
-  Future<void> setFloatingLyricsShowTranslation(bool v) => _settingsStore
-      .update((s) => s.copyWith(floatingLyricsShowTranslation: v));
+      settingsStore.update((s) => s.copyWith(floatingLyricsSecondaryScale: v));
+  Future<void> setFloatingLyricsShowTranslation(bool v) =>
+      settingsStore.update((s) => s.copyWith(floatingLyricsShowTranslation: v));
   Future<void> setFloatingLyricsShowNextLine(bool v) =>
-      _settingsStore.update((s) => s.copyWith(floatingLyricsShowNextLine: v));
-  Future<void> setFloatingLyricsShowRomanization(bool v) => _settingsStore
+      settingsStore.update((s) => s.copyWith(floatingLyricsShowNextLine: v));
+  Future<void> setFloatingLyricsShowRomanization(bool v) => settingsStore
       .update((s) => s.copyWith(floatingLyricsShowRomanization: v));
   Future<void> setFloatingLyricsShowBackground(bool v) =>
-      _settingsStore.update((s) => s.copyWith(floatingLyricsShowBackground: v));
+      settingsStore.update((s) => s.copyWith(floatingLyricsShowBackground: v));
   Future<void> setFloatingLyricsHideWhenPaused(bool v) =>
-      _settingsStore.update((s) => s.copyWith(floatingLyricsHideWhenPaused: v));
-  Future<void> setFloatingLyricsHideInLandscape(bool v) => _settingsStore
-      .update((s) => s.copyWith(floatingLyricsHideInLandscape: v));
+      settingsStore.update((s) => s.copyWith(floatingLyricsHideWhenPaused: v));
+  Future<void> setFloatingLyricsHideInLandscape(bool v) =>
+      settingsStore.update((s) => s.copyWith(floatingLyricsHideInLandscape: v));
 
   Future<void> setLandscapeBarSize(int v) =>
-      _settingsStore.update((s) => s.copyWith(landscapeBarSize: v));
+      settingsStore.update((s) => s.copyWith(landscapeBarSize: v));
   Future<void> setMiniBarLockPortrait(bool v) =>
-      _settingsStore.update((s) => s.copyWith(miniBarLockPortrait: v));
+      settingsStore.update((s) => s.copyWith(miniBarLockPortrait: v));
   Future<void> setMiniBarLockLandscape(bool v) =>
-      _settingsStore.update((s) => s.copyWith(miniBarLockLandscape: v));
+      settingsStore.update((s) => s.copyWith(miniBarLockLandscape: v));
   Future<void> setFloatingLyricsWidthPercent(int v) =>
-      _settingsStore.update((s) => s.copyWith(floatingLyricsWidthPercent: v));
+      settingsStore.update((s) => s.copyWith(floatingLyricsWidthPercent: v));
   Future<void> setFloatingLyricsUseLyricFont(bool v) =>
-      _settingsStore.update((s) => s.copyWith(floatingLyricsUseLyricFont: v));
-  Future<void> setFloatingLyricsPosition(int x, int y) => _settingsStore.update(
+      settingsStore.update((s) => s.copyWith(floatingLyricsUseLyricFont: v));
+  Future<void> setFloatingLyricsPosition(int x, int y) => settingsStore.update(
     (s) => s.copyWith(floatingLyricsX: x, floatingLyricsY: y),
   );
 
   Future<void> setCustomBackground(CustomBackground v) =>
-      _settingsStore.update((s) => s.copyWith(customBackground: v));
+      settingsStore.update((s) => s.copyWith(customBackground: v));
 
   /// 壁纸文件已不存在（缓存淘汰/手动删除/外部存储卸载）时清掉失效引用。
   /// 不清的话背景层每帧都会用同一个不存在的路径构造 ImageProvider，
@@ -684,9 +691,9 @@ extension SettingsNotifierMethods on SettingsNotifier {
   /// 停在「有壁纸但画不出来」的半透明观感上。清空后回落默认背景。
   Future<void> dropMissingWallpaper(String path) {
     if (path.isEmpty) return Future<void>.value();
-    final cb = _settingsStore.current.customBackground;
+    final cb = settingsStore.current.customBackground;
     if (cb.imagePath != path) return Future<void>.value();
-    return _settingsStore.update(
+    return settingsStore.update(
       (s) => s.copyWith(
         customBackground: s.customBackground.copyWith(
           enabled: false,

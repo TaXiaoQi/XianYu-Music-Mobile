@@ -292,7 +292,7 @@ class _SyncActionTile extends ConsumerWidget {
                       visualDensity: VisualDensity.compact,
                       padding: const EdgeInsets.symmetric(horizontal: 10),
                     ),
-                    child: Text(tr('上传'), style: TextStyle(fontSize: 12)),
+                    child: Text(tr('上传'), style: const TextStyle(fontSize: 12)),
                   ),
                   const SizedBox(width: 8),
                   OutlinedButton(
@@ -301,7 +301,7 @@ class _SyncActionTile extends ConsumerWidget {
                       visualDensity: VisualDensity.compact,
                       padding: const EdgeInsets.symmetric(horizontal: 10),
                     ),
-                    child: Text(tr('下载'), style: TextStyle(fontSize: 12)),
+                    child: Text(tr('下载'), style: const TextStyle(fontSize: 12)),
                   ),
                 ],
               ),
@@ -309,13 +309,13 @@ class _SyncActionTile extends ConsumerWidget {
           ),
           if (state.syncing)
             Padding(
-              padding: EdgeInsets.only(top: 4),
+              padding: const EdgeInsets.only(top: 4),
               // 后台同步（登录同步/自动同步）与手动同步共用 syncing 标志，
               // 有来源标注时区分显示，避免误以为手动同步被自动调用
               child: Text(() {
                 final bg = ref.watch(bgSyncSourceProvider);
                 return bg != null ? '$bg中...' : tr('正在同步...');
-              }(), style: TextStyle(fontSize: 12, color: Colors.blue)),
+              }(), style: const TextStyle(fontSize: 12, color: Colors.blue)),
             )
           else if (state.lastSummary != null)
             Padding(

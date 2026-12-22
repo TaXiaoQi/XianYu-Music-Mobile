@@ -1,7 +1,13 @@
-part of 'plugin_page.dart';
+import 'dart:async';
+import 'package:flutter/material.dart';
+import '../../src/core/application_logger.dart';
+import '../../src/plugin/plugin_preferences.dart';
+import '../../src/plugin/plugin_provider.dart';
+import '../../src/widgets/glass_appbar.dart';
+import 'plugin_page.dart';
 
-extension _PluginPageList on _PluginPageState {
-  Widget _listHost(bool floating, Widget child) {
+extension PluginPageList on PluginPageState {
+  Widget listHost(bool floating, Widget child) {
     if (floating) return Positioned.fill(child: RepaintBoundary(child: child));
     return Padding(
       padding: EdgeInsets.only(top: GlassTopBar.height(context)),
@@ -11,9 +17,9 @@ extension _PluginPageList on _PluginPageState {
 
   /// 混合行重排：插件行写回 sortOrder，网盘行写回排序位（前方插件数）。
   /// onReorderItem 已校正移除项对 newIndex 的偏移，无需再手动 -=1。
-  void _onReorder(int oldIndex, int newIndex) {
-    if (_query.trim().isNotEmpty) return;
-    final rows = List<_PageRow>.from(_rows);
+  void onReorder(int oldIndex, int newIndex) {
+    if (query.trim().isNotEmpty) return;
+    final rows = List<PageRow>.from(pageRows);
     if (oldIndex < 0 ||
         oldIndex >= rows.length ||
         newIndex < 0 ||
@@ -41,21 +47,21 @@ extension _PluginPageList on _PluginPageState {
     unawaited(
       guardFuture(
         ref.read(pluginManagerProvider.notifier).reorder(pluginIds),
-        tag: 'lib/pages/plugin/plugin_page.list.dart:41',
+        tag: 'lib/pages/plugin/plugin_page.list.dart:48',
       ),
     );
     for (final e in cloudIndexes.entries) {
       unawaited(
         guardFuture(
           PluginPreferences.setCloudSourcePref(e.key, sortIndex: e.value),
-          tag: 'lib/pages/plugin/plugin_page.list.dart:43',
+          tag: 'lib/pages/plugin/plugin_page.list.dart:55',
         ),
       );
     }
-    _pageSetState(() {
+    pageSetState(() {
       for (final e in cloudIndexes.entries) {
-        _cloudPrefs[e.key] = CloudSourcePref(
-          enabled: _cloudPrefs[e.key]?.enabled ?? true,
+        cloudPrefs[e.key] = CloudSourcePref(
+          enabled: cloudPrefs[e.key]?.enabled ?? true,
           sortIndex: e.value,
         );
       }

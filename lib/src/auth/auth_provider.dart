@@ -9,7 +9,7 @@ import '../core/application_logger.dart';
 import '../core/db_path.dart';
 import '../core/json_safe.dart';
 import '../core/secure_store.dart'
-    show kTokenSealPrefix, sealToken, unsealToken;
+    show kLegacySealPrefix, isSealedText, sealToken, unsealToken;
 import '../device/device_info.dart' show fetchStableDeviceId;
 import '../rust/api.dart';
 import 'server_models.dart';

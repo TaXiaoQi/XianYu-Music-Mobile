@@ -1,4 +1,13 @@
-part of 'shell.dart';
+import 'dart:ui';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../core/settings.dart';
+import '../theme/theme_icon.dart';
+import '../widgets/glass_settings.dart';
+import '../widgets/blur_budget.dart';
+import '../widgets/press_scale.dart';
+import '../widgets/xianyu_glass.dart';
+import 'routes.dart';
 
 class _ThreeBarsIcon extends StatelessWidget {
   const _ThreeBarsIcon({required this.color});
@@ -46,8 +55,9 @@ class _ThreeBarsIcon extends StatelessWidget {
   }
 }
 
-class _SideNavRail extends ConsumerStatefulWidget {
-  const _SideNavRail({
+class SideNavRail extends ConsumerStatefulWidget {
+  const SideNavRail({
+    super.key,
     required this.index,
     required this.hidden,
     required this.expanded,
@@ -62,10 +72,10 @@ class _SideNavRail extends ConsumerStatefulWidget {
   final ValueChanged<int> onSelect;
 
   @override
-  ConsumerState<_SideNavRail> createState() => _SideNavRailState();
+  ConsumerState<SideNavRail> createState() => _SideNavRailState();
 }
 
-class _SideNavRailState extends ConsumerState<_SideNavRail>
+class _SideNavRailState extends ConsumerState<SideNavRail>
     with SingleTickerProviderStateMixin {
   late final AnimationController _animCtrl;
   late final Animation<double> _curvedAnim;
@@ -92,7 +102,7 @@ class _SideNavRailState extends ConsumerState<_SideNavRail>
   }
 
   @override
-  void didUpdateWidget(_SideNavRail oldWidget) {
+  void didUpdateWidget(SideNavRail oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.expanded != widget.expanded) {
       if (widget.expanded) {

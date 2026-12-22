@@ -1,6 +1,22 @@
-part of 'player_page.dart';
+import 'dart:math' as math;
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../src/core/settings.dart';
+import '../../src/theme/theme_icon.dart';
+import '../../src/player/mv_provider.dart';
+import '../../src/lyrics/floating_lyrics.dart';
+import '../../src/player/player_provider.dart';
+import '../../src/share/share_sheet.dart';
+import '../../src/widgets/committed_slider.dart';
+import '../../src/widgets/play_pause_icon.dart';
+import '../../src/widgets/predictive_dialog_route.dart';
+import '../../src/widgets/press_scale.dart';
+import '../../src/widgets/sheet_dialog.dart';
+import '../../src/i18n/i18n.dart';
+import 'dart:async';
+import 'player_page.dart';
 
-Future<void> _shareCurrent(
+Future<void> shareCurrent(
   BuildContext context,
   WidgetRef ref,
   QueueItem current,
@@ -8,17 +24,17 @@ Future<void> _shareCurrent(
   await showSongShareSheet(context, ref: ref, song: current);
 }
 
-void _showQualitySheet(BuildContext context, WidgetRef ref) {
+void showQualitySheet(BuildContext context, WidgetRef ref) {
   final mv = ref.read(mvProvider);
   if (mv.requested) {
-    showSheetDialog<void>(context, (_) => const _MvQualitySheet());
+    showSheetDialog<void>(context, (_) => const MvQualitySheet());
     return;
   }
   final notifier = ref.read(playerProvider.notifier);
-  showSheetDialog<void>(context, (_) => _QualitySheet(notifier: notifier));
+  showSheetDialog<void>(context, (_) => QualitySheet(notifier: notifier));
 }
 
-void _showDownloadQualitySheet(
+void showDownloadQualitySheet(
   BuildContext context,
   WidgetRef ref,
   QueueItem song,
@@ -26,16 +42,16 @@ void _showDownloadQualitySheet(
   final notifier = ref.read(playerProvider.notifier);
   final mv = ref.read(mvProvider);
   if (mv.requested && mv.ready && mv.source != null) {
-    showSheetDialog<void>(context, (_) => _MvDownloadSheet(song: song));
+    showSheetDialog<void>(context, (_) => MvDownloadSheet(song: song));
     return;
   }
   showSheetDialog<void>(
     context,
-    (_) => _DownloadQualitySheet(notifier: notifier, song: song),
+    (_) => DownloadQualitySheet(notifier: notifier, song: song),
   );
 }
 
-String _qualityLabel(String? q) {
+String qualityLabel(String? q) {
   if (q == null || q.isEmpty) return 'HQ';
   switch (q) {
     case 'mgg':
@@ -73,15 +89,15 @@ String _qualityLabel(String? q) {
   }
 }
 
-String _fmtKhz(int rate) {
+String fmtKhz(int rate) {
   final k = rate % 1000 == 0
       ? '${rate ~/ 1000}'
       : (rate / 1000).toStringAsFixed(1);
   return '${k}kHz';
 }
 
-class _ProgressBar extends ConsumerWidget {
-  const _ProgressBar({required this.notifier, this.showTime = true});
+class ProgressBar extends ConsumerWidget {
+  const ProgressBar({super.key, required this.notifier, this.showTime = true});
   final PlayerNotifier notifier;
 
   final bool showTime;
@@ -117,7 +133,7 @@ class _ProgressBar extends ConsumerWidget {
       scheme,
       position: position,
       dur: dur,
-      onCommit: (v) => _seekAudioWithMv(ref, notifier, v),
+      onCommit: (v) => seekAudioWithMv(ref, notifier, v),
     );
   }
 
@@ -270,8 +286,8 @@ class _SeekAreaState extends State<_SeekArea> {
   }
 }
 
-class _Controls extends ConsumerWidget {
-  const _Controls({required this.notifier});
+class Controls extends ConsumerWidget {
+  const Controls({super.key, required this.notifier});
   final PlayerNotifier notifier;
 
   @override
@@ -294,7 +310,7 @@ class _Controls extends ConsumerWidget {
                     ref,
                     'player.mode',
                     size: 28,
-                    fallback: _PlayModeIcon(
+                    fallback: PlayModeIcon(
                       mode: playMode,
                       color: scheme.onSurfaceVariant,
                       size: 28,
@@ -394,12 +410,12 @@ class _Controls extends ConsumerWidget {
   void _showQueueSheet(BuildContext context, WidgetRef ref) {
     showSheetDialog<void>(
       context,
-      (_) => _QueueSheet(player: ref.read(playerProvider)),
+      (_) => QueueSheet(player: ref.read(playerProvider)),
     );
   }
 }
 
-String _qualityAbbr(String? q) {
+String qualityAbbr(String? q) {
   switch (q) {
     case null:
     case '':
@@ -440,8 +456,8 @@ String _qualityAbbr(String? q) {
 /// 状态切换图标的统一形变动效，与播放顺序图标同款：
 /// 旧态反向旋转收缩淡出，新态四分之一圈回弹摆入。
 /// [stateKey] 变化即触发切换动画，[child] 为当前态图标。
-class _StateSwapIcon extends StatelessWidget {
-  const _StateSwapIcon({required this.stateKey, required this.child});
+class StateSwapIcon extends StatelessWidget {
+  const StateSwapIcon({super.key, required this.stateKey, required this.child});
 
   final Object stateKey;
   final Widget child;
@@ -464,8 +480,9 @@ class _StateSwapIcon extends StatelessWidget {
   }
 }
 
-class _PlayModeIcon extends StatelessWidget {
-  const _PlayModeIcon({
+class PlayModeIcon extends StatelessWidget {
+  const PlayModeIcon({
+    super.key,
     required this.mode,
     required this.color,
     this.size = 24,
@@ -493,14 +510,14 @@ class _PlayModeIcon extends StatelessWidget {
         key: ValueKey(mode),
         child: CustomPaint(
           size: Size.square(size),
-          painter: _PlayModePainter(mode: mode, color: color),
+          painter: PlayModePainter(mode: mode, color: color),
         ),
       ),
     );
   }
 }
 
-Future<void> _toggleFloatingLyrics(
+Future<void> toggleFloatingLyrics(
   BuildContext context,
   WidgetRef ref,
   bool enabled,

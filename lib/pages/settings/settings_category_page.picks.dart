@@ -1,9 +1,15 @@
-part of 'settings_category_page.dart';
+import '../../src/widgets/modern_dialog.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../src/core/settings.dart';
+import '../../src/widgets/sheet_dialog.dart';
+import '../../src/i18n/i18n.dart';
+import 'settings_category_page.dart';
 
-extension _SettingsCategoryPagePicks on _SettingsCategoryPageState {
+extension SettingsCategoryPagePicks on SettingsCategoryPageState {
   // ============ 各类选择器 ============
 
-  Future<void> _pickNavBarPosition(
+  Future<void> pickNavBarPosition(
     BuildContext context,
     WidgetRef ref,
     AppSettings? s,
@@ -45,7 +51,7 @@ extension _SettingsCategoryPagePicks on _SettingsCategoryPageState {
     }
   }
 
-  Future<void> _pickPageTransitionStyle(
+  Future<void> pickPageTransitionStyle(
     BuildContext context,
     WidgetRef ref,
     AppSettings? s,
@@ -78,7 +84,7 @@ extension _SettingsCategoryPagePicks on _SettingsCategoryPageState {
     }
   }
 
-  Future<void> _pickSideBarExpandDirection(
+  Future<void> pickSideBarExpandDirection(
     BuildContext context,
     WidgetRef ref,
     AppSettings? s,
@@ -108,7 +114,7 @@ extension _SettingsCategoryPagePicks on _SettingsCategoryPageState {
     }
   }
 
-  Future<void> _pickLanguage(
+  Future<void> pickLanguage(
     BuildContext context,
     WidgetRef ref,
     AppSettings? s,
@@ -121,7 +127,7 @@ extension _SettingsCategoryPagePicks on _SettingsCategoryPageState {
         ModernChoiceOption(label: tr('跟随系统'), value: AppLanguage.system),
         ModernChoiceOption(label: tr('简体中文'), value: AppLanguage.zhCN),
         ModernChoiceOption(label: tr('繁體中文'), value: AppLanguage.zhTW),
-        ModernChoiceOption(label: 'English', value: AppLanguage.en),
+        const ModernChoiceOption(label: 'English', value: AppLanguage.en),
       ],
       currentValue: cur,
     );
@@ -133,7 +139,7 @@ extension _SettingsCategoryPagePicks on _SettingsCategoryPageState {
     }
   }
 
-  Future<void> _pickHaptic(
+  Future<void> pickHaptic(
     BuildContext context,
     WidgetRef ref,
     AppSettings? s,
@@ -154,7 +160,7 @@ extension _SettingsCategoryPagePicks on _SettingsCategoryPageState {
     }
   }
 
-  Future<void> _pickUpdateCheckMode(
+  Future<void> pickUpdateCheckMode(
     BuildContext context,
     WidgetRef ref,
     AppSettings? s,
@@ -174,7 +180,7 @@ extension _SettingsCategoryPagePicks on _SettingsCategoryPageState {
     }
   }
 
-  Future<void> _pickListSize(
+  Future<void> pickListSize(
     BuildContext context,
     WidgetRef ref,
     AppSettings? s,
@@ -212,7 +218,7 @@ extension _SettingsCategoryPagePicks on _SettingsCategoryPageState {
     }
   }
 
-  Future<void> _pickLandscapeBarSize(
+  Future<void> pickLandscapeBarSize(
     BuildContext context,
     WidgetRef ref,
     AppSettings? s,
@@ -238,7 +244,7 @@ extension _SettingsCategoryPagePicks on _SettingsCategoryPageState {
     }
   }
 
-  Future<void> _pickFontSize(
+  Future<void> pickFontSize(
     BuildContext context,
     WidgetRef ref,
     AppSettings? s,
@@ -281,7 +287,7 @@ extension _SettingsCategoryPagePicks on _SettingsCategoryPageState {
     }
   }
 
-  Future<void> _pickUiScale(
+  Future<void> pickUiScale(
     BuildContext context,
     WidgetRef ref,
     AppSettings? s, {
@@ -333,7 +339,7 @@ extension _SettingsCategoryPagePicks on _SettingsCategoryPageState {
     }
   }
 
-  Future<void> _pickPlayerStyle(
+  Future<void> pickPlayerStyle(
     BuildContext context,
     WidgetRef ref,
     AppSettings? s,
@@ -361,7 +367,7 @@ extension _SettingsCategoryPagePicks on _SettingsCategoryPageState {
     }
   }
 
-  Future<void> _pickFrostedGlassLevel(
+  Future<void> pickFrostedGlassLevel(
     BuildContext context,
     WidgetRef ref,
     AppSettings? s,
@@ -397,7 +403,7 @@ extension _SettingsCategoryPagePicks on _SettingsCategoryPageState {
     }
   }
 
-  Future<void> _pickLiquidGlassQuality(
+  Future<void> pickLiquidGlassQuality(
     BuildContext context,
     WidgetRef ref,
     AppSettings? s,
@@ -433,7 +439,7 @@ extension _SettingsCategoryPagePicks on _SettingsCategoryPageState {
     }
   }
 
-  Future<void> _pickThemeMode(
+  Future<void> pickThemeMode(
     BuildContext context,
     WidgetRef ref,
     AppSettings? s,
@@ -466,7 +472,7 @@ extension _SettingsCategoryPagePicks on _SettingsCategoryPageState {
     }
   }
 
-  Future<void> _pickAccentColor(
+  Future<void> pickAccentColor(
     BuildContext context,
     WidgetRef ref,
     AppSettings? s,
@@ -474,14 +480,14 @@ extension _SettingsCategoryPagePicks on _SettingsCategoryPageState {
     final cur = s?.accentColor ?? 0xFFEC4141;
     final choice = await showSheetDialog<int>(
       context,
-      (ctx) => _AccentColorSheet(current: cur),
+      (ctx) => AccentColorSheet(current: cur),
     );
     if (choice != null) {
       await ref.read(settingsProvider.notifier).setAccentColor(choice);
     }
   }
 
-  Future<void> _pickMvQuality(
+  Future<void> pickMvQuality(
     BuildContext context,
     WidgetRef ref,
     AppSettings? s,
@@ -494,8 +500,8 @@ extension _SettingsCategoryPagePicks on _SettingsCategoryPageState {
       options: [
         for (final q in options)
           ModernChoiceOption(
-            label: _mvQualityKeyLabel(q),
-            subtitle: _mvQualityDescLabel(q),
+            label: mvQualityKeyLabel(q),
+            subtitle: mvQualityDescLabel(q),
             value: q,
           ),
       ],
@@ -506,7 +512,7 @@ extension _SettingsCategoryPagePicks on _SettingsCategoryPageState {
     }
   }
 
-  Future<void> _pickDownloadMvQuality(
+  Future<void> pickDownloadMvQuality(
     BuildContext context,
     WidgetRef ref,
     AppSettings? s,
@@ -519,8 +525,8 @@ extension _SettingsCategoryPagePicks on _SettingsCategoryPageState {
       options: [
         for (final q in options)
           ModernChoiceOption(
-            label: _mvQualityKeyLabel(q),
-            subtitle: _mvQualityDescLabel(q),
+            label: mvQualityKeyLabel(q),
+            subtitle: mvQualityDescLabel(q),
             value: q,
           ),
       ],

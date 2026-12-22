@@ -76,16 +76,16 @@ class MinePage extends ConsumerWidget {
             ListView(
               padding: EdgeInsets.fromLTRB(16, topInset, 16, bottomReserve),
               children: [
-                SizedBox(height: 18),
-                _AccountArea(),
-                SizedBox(height: 22),
+                const SizedBox(height: 18),
+                const _AccountArea(),
+                const SizedBox(height: 22),
                 if (ref.watch(authProvider.select((a) => a.isLoggedIn))) ...[
-                  StatsSummaryCard(),
-                  SizedBox(height: 22),
+                  const StatsSummaryCard(),
+                  const SizedBox(height: 22),
                 ],
-                _QuickEntries(),
-                SizedBox(height: 24),
-                _MyPlaylistsSection(),
+                const _QuickEntries(),
+                const SizedBox(height: 24),
+                const _MyPlaylistsSection(),
                 // 收藏歌单已收纳进「我的收藏」页，本页只保留自建歌单；
                 // 收藏专辑仍在此展示
                 _FavoriteCollectionsSection(kind: 'album', title: tr('收藏专辑')),
@@ -121,7 +121,10 @@ class MinePage extends ConsumerWidget {
             children: [
               const SizedBox(height: 18),
               const _AccountArea(),
-              if (loggedIn) ...[const SizedBox(height: 16), StatsSummaryCard()],
+              if (loggedIn) ...[
+                const SizedBox(height: 16),
+                const StatsSummaryCard(),
+              ],
               const SizedBox(height: 16),
               const _StatsRow(),
               const SizedBox(height: 24),

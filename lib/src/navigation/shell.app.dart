@@ -1,4 +1,19 @@
-part of 'shell.dart';
+import '../widgets/ui_image_safe_dispose.dart';
+import 'package:flutter/gestures.dart' show kBackMouseButton;
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import '../core/application_logger.dart';
+import '../auth/auth_provider.dart';
+import '../widgets/predictive_dialog_route.dart';
+import '../notifications/notification_service.dart';
+import '../sync/auto_sync.dart';
+import '../sync/sync_provider.dart' show syncProvider;
+import '../widgets/chrome_glass_frame.dart';
+import '../../pages/leaderboard/leaderboard_prefetch.dart';
+import '../i18n/i18n.dart';
+import 'dart:async';
+import 'shell.dart';
 
 class AppShell extends ConsumerStatefulWidget {
   const AppShell({super.key, required this.navigationShell});
@@ -6,11 +21,11 @@ class AppShell extends ConsumerStatefulWidget {
   final StatefulNavigationShell navigationShell;
 
   @override
-  ConsumerState<AppShell> createState() => _AppShellState();
+  ConsumerState<AppShell> createState() => AppShellState();
 }
 
-class _AppShellState extends ConsumerState<AppShell> {
-  DateTime? _lastBackTime;
+class AppShellState extends ConsumerState<AppShell> {
+  DateTime? lastBackTime;
 
   bool _notificationsChecked = false;
 
@@ -23,7 +38,7 @@ class _AppShellState extends ConsumerState<AppShell> {
     unawaited(
       guardFuture(
         prefetchLeaderboard(ref),
-        tag: 'lib/src/navigation/shell.app.dart:23',
+        tag: 'lib/src/navigation/shell.app.dart:39',
       ),
     );
     WidgetsBinding.instance.addPostFrameCallback((_) async {
@@ -100,15 +115,15 @@ class _AppShellState extends ConsumerState<AppShell> {
     return Listener(
       behavior: HitTestBehavior.translucent,
       onPointerDown: (PointerDownEvent e) {
-        if (e.buttons == kBackMouseButton) _handleBack();
+        if (e.buttons == kBackMouseButton) handleBack();
       },
       child: PopScope(
         canPop: isSubPage,
         onPopInvokedWithResult: (didPop, result) {
           if (didPop) return;
-          _handleBack();
+          handleBack();
         },
-        child: _ShellScaffold(
+        child: ShellScaffold(
           navigationShell: widget.navigationShell,
           index: index,
         ),
@@ -133,7 +148,7 @@ class _AppShellState extends ConsumerState<AppShell> {
           FilledButton(
             onPressed: () {
               Navigator.pop(ctx);
-              if (_ShellScaffoldState._routerTopPath(
+              if (ShellScaffoldState.routerTopPath(
                     router.routerDelegate.currentConfiguration,
                   ) !=
                   '/account') {
@@ -149,12 +164,16 @@ class _AppShellState extends ConsumerState<AppShell> {
   }
 }
 
-class _ShellScaffold extends ConsumerStatefulWidget {
-  const _ShellScaffold({required this.navigationShell, required this.index});
+class ShellScaffold extends ConsumerStatefulWidget {
+  const ShellScaffold({
+    super.key,
+    required this.navigationShell,
+    required this.index,
+  });
 
   final StatefulNavigationShell navigationShell;
   final int index;
 
   @override
-  ConsumerState<_ShellScaffold> createState() => _ShellScaffoldState();
+  ConsumerState<ShellScaffold> createState() => ShellScaffoldState();
 }

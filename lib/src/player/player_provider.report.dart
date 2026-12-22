@@ -1,13 +1,24 @@
-part of 'player_provider.dart';
+import 'dart:async';
+import 'dart:convert';
+import 'package:crypto/crypto.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../auth/account_api.dart';
+import '../core/application_logger.dart';
+import '../core/db_path.dart';
+import '../home/home_providers.dart';
+import '../online/online_meta_store.dart';
+import '../recent/recent_provider.dart';
+import '../rust/api.dart' hide normalizeMediaRequestHeaders, sanitizeMediaUrl;
+import 'player_provider.types.dart';
 
 /// 播放统计上报服务：fire-and-forget 的历史落库、听歌时长记录与
 /// 行为上报。由 PlayerNotifier 装配（见 [PlayerNotifier.statsReporter]）；
 /// 听歌时长的累计口径由本类维护（见 [flush]）；服务本身不触碰
 /// StateNotifier.state（@protected）。
 class PlayStatsReporter {
-  PlayStatsReporter(this._ref);
+  PlayStatsReporter(this.stateRef);
 
-  final Ref _ref;
+  final Ref stateRef;
 
   // ---- 听歌时长累计口径（服务端快照 + 本地会话增量）----
   double _lastStatPos = -1;
@@ -75,7 +86,7 @@ class PlayStatsReporter {
     if (_eventAccum >= _eventThresholdSecs) {
       final secs = _eventAccum.floor();
       _eventAccum -= secs;
-      _ref.read(listenStatsSyncProvider.notifier).enqueue(secs);
+      stateRef.read(listenStatsSyncProvider.notifier).enqueue(secs);
     }
     _trackStartTime = state.isPlaying ? DateTime.now() : null;
   }
@@ -83,7 +94,7 @@ class PlayStatsReporter {
   void recordHistory(QueueItem item) {
     Future(() async {
       try {
-        final dbPath = await _ref.read(dbPathProvider.future);
+        final dbPath = await stateRef.read(dbPathProvider.future);
         await statsAddToHistory(dbPath: dbPath, songPath: item.path);
       } catch (e) {
         AppLog.warn('stats', 'add_to_history 失败: $e');
@@ -100,7 +111,7 @@ class PlayStatsReporter {
     if (listenedSecs <= 0) return;
     Future(() async {
       try {
-        final dbPath = await _ref.read(dbPathProvider.future);
+        final dbPath = await stateRef.read(dbPathProvider.future);
         final payloadJson = jsonEncode({
           'songPath': item.path,
           'listenedMs': (listenedSecs * 1000).toInt(),
@@ -113,8 +124,8 @@ class PlayStatsReporter {
           'countAsPlay': countAsPlay,
         });
         await statsRecordPlay(dbPath: dbPath, payloadJson: payloadJson);
-        _ref.invalidate(listenStatsProvider);
-        _ref.invalidate(mostPlayedProvider);
+        stateRef.invalidate(listenStatsProvider);
+        stateRef.invalidate(mostPlayedProvider);
       } catch (e) {
         AppLog.warn('stats', 'record_play_stats 失败: $e');
       }
@@ -125,7 +136,7 @@ class PlayStatsReporter {
     final hash = md5
         .convert(utf8.encode('${item.title}|${item.artist}|local'))
         .toString();
-    _ref
+    stateRef
         .read(accountApiProvider)
         .reportUserBehavior(
           songId: item.path,
@@ -142,14 +153,14 @@ class PlayStatsReporter {
   void recordRecentPlay(QueueItem item) {
     Future(() async {
       try {
-        final dbPath = await _ref.read(dbPathProvider.future);
+        final dbPath = await stateRef.read(dbPathProvider.future);
         await statsAddToHistory(dbPath: dbPath, songPath: item.path);
         // 网盘（cloud://）不在 isOnline 语义内，但最近播放同样靠
         // onlineMeta 恢复标题/歌手/封面，这里一并写入
         if (item.isOnline || item.isCloud) {
-          await _ref.read(onlineMetaStoreProvider).put(item);
+          await stateRef.read(onlineMetaStoreProvider).put(item);
         }
-        _ref.invalidate(recentProvider);
+        stateRef.invalidate(recentProvider);
       } catch (e) {
         AppLog.warn('stats', 'record_recent_play 失败: $e');
       }

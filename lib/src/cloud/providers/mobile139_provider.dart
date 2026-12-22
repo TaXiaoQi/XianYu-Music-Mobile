@@ -39,7 +39,7 @@ import '../cloud_provider.dart';
 import '../cloud_remote.dart';
 import '../cloud_types.dart';
 import 'http_login_support.dart';
-import 'dart:developer' as developer;
+import '../../core/application_logger.dart';
 
 class Mobile139Provider extends CloudProvider {
   Mobile139Provider({HttpLoginGate? loginGate, super.credentialsStore})
@@ -88,7 +88,7 @@ class Mobile139Provider extends CloudProvider {
   String get webviewUserAgent => CloudProvider.desktopWebviewUa;
 
   @override
-  CloudCaptureRule? get captureRule => CloudCaptureRule(
+  CloudCaptureRule? get captureRule => const CloudCaptureRule(
     // 全收（cookieNames 空 = 非空即采）留档旧转存接口；完成判定全权
     // 交给 pollScript（authorization Cookie 或 MCloudVM auth 状态）。
     cookieDomains: ['yun.139.com'],
@@ -349,11 +349,7 @@ class Mobile139Provider extends CloudProvider {
         nick = '${p.substring(0, 3)}****${p.substring(p.length - 4)}';
       }
     } catch (e) {
-      developer.log(
-        'mobile139_provider 忽略异常',
-        name: 'mobile139_provider',
-        error: e,
-      );
+      AppLog.debug('mobile139_provider', 'mobile139_provider 忽略异常: $e');
     }
     return CloudAccount(
       provider: id,
@@ -401,11 +397,7 @@ class Mobile139Provider extends CloudProvider {
       final j = jsonDecode(raw);
       if (j is Map<String, dynamic>) return j;
     } catch (e) {
-      developer.log(
-        'mobile139_provider 忽略异常',
-        name: 'mobile139_provider',
-        error: e,
-      );
+      AppLog.debug('mobile139_provider', 'mobile139_provider 忽略异常: $e');
     }
     if (raw.contains(r'\"')) {
       try {
@@ -415,11 +407,7 @@ class Mobile139Provider extends CloudProvider {
           if (j is Map<String, dynamic>) return j;
         }
       } catch (e) {
-        developer.log(
-          'mobile139_provider 忽略异常',
-          name: 'mobile139_provider',
-          error: e,
-        );
+        AppLog.debug('mobile139_provider', 'mobile139_provider 忽略异常: $e');
       }
     }
     return null;

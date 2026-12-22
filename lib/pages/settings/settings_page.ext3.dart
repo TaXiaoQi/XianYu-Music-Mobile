@@ -1,9 +1,33 @@
-part of 'settings_page.dart';
+import 'package:flutter/material.dart';
+import '../../src/navigation/shell.dart' show landscapeSettingsCategoryProvider;
+import '../../src/widgets/floating_search_bar.dart';
+import '../../src/widgets/press_scale.dart';
+import '../../src/i18n/i18n.dart';
+import '../../src/cloud/cloud_registry.dart';
+import '../../src/cloud/cloud_types.dart';
+import '../about/about_page.dart';
+import '../account/account_page.dart';
+import '../cloud/cloud_bind_page.dart';
+import '../cloud/cloud_folder_picker_page.dart';
+import '../cloud/cloud_password_login_page.dart';
+import '../cloud/cloud_webview_fields_login_page.dart';
+import '../feedback/feedback_page.dart';
+import '../tools/audio_convert_page.dart';
+import 'batch_rename_page.dart';
+import '../tools/audio_trim_page.dart';
+import '../tools/qmc_decrypt_page.dart';
+import '../plugin/plugin_page.dart';
+import '../theme/theme_center_page.dart';
+import '../wallpaper/wallpaper_center_page.dart';
+import 'account_settings_page.dart';
+import 'nav_manage_page.dart';
+import 'settings_category_page.dart';
+import 'settings_page.dart';
 
-extension _SettingsPageStatePart3 on _SettingsPageState {
+extension SettingsPageStatePart3 on SettingsPageState {
   /// 右面板标题：pill=true 悬浮态玻璃胶囊（与竖屏子页同形态），
   /// 子页面板（_panelParent）标题保留「‹」点击返回上级
-  Widget _panelTitle(
+  Widget panelTitle(
     BuildContext context,
     String sel,
     String title, {
@@ -94,7 +118,7 @@ extension _SettingsPageStatePart3 on _SettingsPageState {
 
   /// 参数化子面板的前缀标题：sel 带参数（/cloud-login/xxx），switch 精确
   /// 匹配不到，按前缀兜底
-  String? _prefixTitle(String sel) {
+  String? prefixTitle(String sel) {
     if (sel.startsWith('/cloud-login/')) return tr('添加账号');
     if (sel.startsWith('/cloud-folders/')) return tr('选择文件夹');
     return null;
@@ -102,7 +126,7 @@ extension _SettingsPageStatePart3 on _SettingsPageState {
 
   /// 上级面板：先精确表，再参数化前缀（登录/选文件夹都归属网盘面板）
   String? _parentOf(String sel) {
-    final exact = _SettingsPageState._panelParent[sel];
+    final exact = SettingsPageState.panelParent[sel];
     if (exact != null) return exact;
     if (sel.startsWith('/cloud-login/') || sel.startsWith('/cloud-folders/')) {
       return '/cloud';
@@ -110,7 +134,7 @@ extension _SettingsPageStatePart3 on _SettingsPageState {
     return null;
   }
 
-  Widget? _detailFor(String path) {
+  Widget? detailFor(String path) {
     // 参数化子面板：网盘登录 / 选择文件夹（provider、账号编码在 sel 里，
     // 由网盘面板内入口写入）
     if (path.startsWith('/cloud-login/')) {
@@ -194,9 +218,9 @@ extension _SettingsPageStatePart3 on _SettingsPageState {
     };
   }
 
-  bool _isEmbeddable(String path) => _detailFor(path) != null;
+  bool isEmbeddable(String path) => detailFor(path) != null;
 
-  String? _titleOf(List<(String, List<_CategoryEntry>)> groups, String path) {
+  String? titleOf(List<(String, List<CategoryEntry>)> groups, String path) {
     for (final (_, entries) in groups) {
       for (final e in entries) {
         if (e.path == path) return e.title;
@@ -205,12 +229,12 @@ extension _SettingsPageStatePart3 on _SettingsPageState {
     return null;
   }
 
-  List<(String, List<_CategoryEntry>)> _buildGroups(
+  List<(String, List<CategoryEntry>)> buildGroups(
     bool isDeveloperMode,
     bool hasPlugin,
   ) {
-    var groups = <(String, List<_CategoryEntry>)>[
-      ..._SettingsPageState._groups,
+    var groups = <(String, List<CategoryEntry>)>[
+      ...SettingsPageState.settingsGroups,
     ];
     if (!hasPlugin) {
       groups = [
@@ -232,7 +256,7 @@ extension _SettingsPageStatePart3 on _SettingsPageState {
           header,
           [
             ...entries,
-            _CategoryEntry(
+            CategoryEntry(
               tr('调试'),
               Icons.bug_report_outlined,
               tr('调试模式：弹窗测试、退出调试'),
@@ -245,7 +269,7 @@ extension _SettingsPageStatePart3 on _SettingsPageState {
     return groups;
   }
 
-  Widget _sectionHeader(
+  Widget sectionHeader(
     BuildContext context,
     String title, {
     bool compact = false,

@@ -93,7 +93,7 @@ extension _FavoritesPageSearchSort on _FavoritesPageState {
     unawaited(
       guardFuture(
         PageSortPrefs.save('favorites', type.index, asc),
-        tag: 'lib/pages/favorites/favorites_page.search_sort.dart:93',
+        tag: 'lib/pages/favorites/favorites_page.search_sort.dart:94',
       ),
     );
     _onCriteriaChanged();

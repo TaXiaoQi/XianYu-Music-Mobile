@@ -1,49 +1,40 @@
 import 'dart:async';
-import 'dart:convert';
 
-import 'package:file_picker/file_picker.dart';
-import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
 import '../../src/widgets/flat_top_bar.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../src/core/app_colors.dart';
 import '../../src/core/application_logger.dart';
-import '../../src/core/haptics.dart';
-import '../../src/auth/account_api.dart';
 import '../../src/cloud/cloud_credentials_store.dart';
 import '../../src/cloud/cloud_registry.dart';
 import '../../src/core/settings.dart';
 import '../../src/navigation/shell.dart';
-import '../../src/plugin/plugin_engine.dart';
 import '../../src/plugin/plugin_models.dart';
 import '../../src/plugin/plugin_preferences.dart';
 import '../../src/plugin/plugin_provider.dart';
 import '../../src/plugin/plugin_subscriptions.dart';
 import '../../src/plugin/plugin_updates.dart';
-import '../../src/plugin/plugin_user_vars.dart';
 import '../../src/widgets/app_toast.dart';
-import '../../src/widgets/batch_action_bar.dart';
 import '../../src/widgets/glass_appbar.dart';
-import '../../src/widgets/glass_settings.dart';
 import '../../src/widgets/page_search_bar.dart';
-import '../../src/widgets/press_scale.dart';
 import '../../src/widgets/predictive_dialog_route.dart';
-import '../../src/widgets/sheet_dialog.dart';
-import '../../src/widgets/source_tag.dart';
 import '../../src/i18n/i18n.dart';
-import '../../src/sync/plugin_sync_state.dart';
-import 'plugin_delete.dart';
-part 'plugin_page.list.dart';
-part 'plugin_page.install.dart';
-part 'plugin_page.updates.dart';
-part 'plugin_page.batch.dart';
-part 'plugin_page.settings.dart';
-part 'plugin_page.cards.dart';
-part 'plugin_page.detail_sheet.dart';
-part 'plugin_page.install_sheets.dart';
+import 'plugin_page.batch.dart';
+import 'plugin_page.cards.dart';
+import 'plugin_page.install.dart';
+import 'plugin_page.list.dart';
+import 'plugin_page.settings.dart';
+import 'plugin_page.updates.dart';
+export 'plugin_page.batch.dart';
+export 'plugin_page.cards.dart';
+export 'plugin_page.detail_sheet.dart';
+export 'plugin_page.install.dart';
+export 'plugin_page.install_sheets.dart';
+export 'plugin_page.list.dart';
+export 'plugin_page.settings.dart';
+export 'plugin_page.updates.dart';
 
 class PluginPage extends ConsumerStatefulWidget {
   const PluginPage({
@@ -64,12 +55,12 @@ class PluginPage extends ConsumerStatefulWidget {
   final bool showBack;
 
   @override
-  ConsumerState<PluginPage> createState() => _PluginPageState();
+  ConsumerState<PluginPage> createState() => PluginPageState();
 }
 
-class _PageRow {
-  const _PageRow.plugin(this.plugin) : cloudProviderId = null;
-  const _PageRow.cloud(this.cloudProviderId) : plugin = null;
+class PageRow {
+  const PageRow.plugin(this.plugin) : cloudProviderId = null;
+  const PageRow.cloud(this.cloudProviderId) : plugin = null;
 
   final PluginSource? plugin;
   final String? cloudProviderId;
@@ -77,8 +68,8 @@ class _PageRow {
   String get key => plugin?.id ?? 'cloud:$cloudProviderId';
 }
 
-class _PluginPageState extends ConsumerState<PluginPage> with HidesShellChrome {
-  void _pageSetState(VoidCallback fn) => setState(fn);
+class PluginPageState extends ConsumerState<PluginPage> with HidesShellChrome {
+  void pageSetState(VoidCallback fn) => setState(fn);
   // 分支模式复用壳顶栏/底栏（公共容器），不隐藏壳 chrome
   @override
   bool get hidesChrome => !(widget.embedded && widget.asShellBranch);
@@ -87,33 +78,33 @@ class _PluginPageState extends ConsumerState<PluginPage> with HidesShellChrome {
   // 嵌套壁纸 ProviderScope 销毁后 container.read 不安全）
   StateController<ShellTopBarOverride?>? _topBarOverrideController;
 
-  bool _installing = false;
-  bool _checkingUpdates = false;
-  bool _savingAutoUpdate = false;
+  bool installing = false;
+  bool checkingUpdates = false;
+  bool savingAutoUpdate = false;
 
   // 批量操作状态（对齐桌面端多选）：勾选插件后经底部动作面板批量处理
-  bool _batchModeFlag = false;
-  final Set<String> _selectedIds = {};
-  bool _batchBusy = false;
+  bool batchModeFlag = false;
+  final Set<String> selectedIds = {};
+  bool batchBusy = false;
 
   // 网盘伪音源行：每个已绑定网盘一条（开关/排序/删除=解绑），配置存 PluginPreferences
   Map<String, int> _cloudAccountCounts = {};
-  Map<String, CloudSourcePref> _cloudPrefs = {};
-  List<_PageRow> _rows = const [];
+  Map<String, CloudSourcePref> cloudPrefs = {};
+  List<PageRow> pageRows = const [];
   late final void Function() _cloudListenerReg = _onCloudStoreChanged;
 
   // 在线链接安装的取消状态与进度小黑条句柄（弹窗返回/取消键触发终止）
-  bool _urlInstallCancelled = false;
-  XianYuProgressToastHandle? _urlInstallProgress;
+  bool urlInstallCancelled = false;
+  XianYuProgressToastHandle? urlInstallProgress;
 
   final _searchCtrl = TextEditingController();
-  String _query = '';
+  String query = '';
 
-  final Map<String, bool> _hasVars = {};
-  bool _collectingVars = false;
+  final Map<String, bool> pluginHasVars = {};
+  bool collectingVars = false;
 
-  final Map<String, PluginUpdateCheckResult> _updateCheckResults = {};
-  final Set<String> _updatingIds = {};
+  final Map<String, PluginUpdateCheckResult> updateCheckResults = {};
+  final Set<String> updatingIds = {};
 
   @override
   void initState() {
@@ -128,11 +119,11 @@ class _PluginPageState extends ConsumerState<PluginPage> with HidesShellChrome {
         _syncTopBarOverride();
       });
     }
-    _loadAutoUpdatePref();
+    loadAutoUpdatePref();
     ref.read(cloudCredentialsStoreProvider).addListener(_cloudListenerReg);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
-        _ensureVarsLoaded();
+        ensureVarsLoaded();
         _loadCloudState();
       }
     });
@@ -159,12 +150,12 @@ class _PluginPageState extends ConsumerState<PluginPage> with HidesShellChrome {
               ShellTopBarAction(
                 icon: Icons.settings_outlined,
                 tooltip: '插件设置',
-                onPressed: _showPluginSettingsSheet,
+                onPressed: showPluginSettingsSheet,
               ),
               ShellTopBarAction(
                 icon: Icons.add,
                 tooltip: '安装插件',
-                onPressed: _showInstallSheet,
+                onPressed: showInstallSheet,
               ),
             ],
           );
@@ -201,43 +192,43 @@ class _PluginPageState extends ConsumerState<PluginPage> with HidesShellChrome {
     if (!mounted) return;
     setState(() {
       _cloudAccountCounts = counts;
-      _cloudPrefs = prefs;
+      cloudPrefs = prefs;
     });
   }
 
   /// 每个已绑定网盘独立开关：关闭后搜索来源不含该盘、不再拉取
   Future<void> _toggleCloudSource(String providerId) async {
-    final cur = _cloudPrefs[providerId]?.enabled ?? true;
+    final cur = cloudPrefs[providerId]?.enabled ?? true;
     await PluginPreferences.setCloudSourcePref(providerId, enabled: !cur);
     if (!mounted) return;
     setState(() {
-      _cloudPrefs[providerId] = CloudSourcePref(
+      cloudPrefs[providerId] = CloudSourcePref(
         enabled: !cur,
-        sortIndex: _cloudPrefs[providerId]?.sortIndex,
+        sortIndex: cloudPrefs[providerId]?.sortIndex,
       );
     });
   }
 
   /// 展示行 = 插件行 + 已绑定网盘行（未绑定不显示；搜索过滤时只留插件行）。
   /// 网盘行按 sortIndex（前方插件数）插入第一个 sortOrder >= idx 的插件之前。
-  List<_PageRow> _buildRows(List<PluginSource> filteredPlugins) {
-    final rows = [for (final s in filteredPlugins) _PageRow.plugin(s)];
-    if (_query.trim().isNotEmpty) return rows;
-    final cloudRows = <_PageRow>[
+  List<PageRow> _buildRows(List<PluginSource> filteredPlugins) {
+    final rows = [for (final s in filteredPlugins) PageRow.plugin(s)];
+    if (query.trim().isNotEmpty) return rows;
+    final cloudRows = <PageRow>[
       for (final p in ref.read(cloudProvidersProvider))
-        if ((_cloudAccountCounts[p.id] ?? 0) > 0) _PageRow.cloud(p.id),
+        if ((_cloudAccountCounts[p.id] ?? 0) > 0) PageRow.cloud(p.id),
     ];
     cloudRows.sort((a, b) {
-      final ia = _cloudPrefs[a.cloudProviderId]?.sortIndex ?? 1 << 30;
-      final ib = _cloudPrefs[b.cloudProviderId]?.sortIndex ?? 1 << 30;
+      final ia = cloudPrefs[a.cloudProviderId]?.sortIndex ?? 1 << 30;
+      final ib = cloudPrefs[b.cloudProviderId]?.sortIndex ?? 1 << 30;
       return ia - ib;
     });
-    final merged = <_PageRow>[];
+    final merged = <PageRow>[];
     var ci = 0;
     for (final row in rows) {
       final pIdx = row.plugin?.sortOrder ?? 0;
       while (ci < cloudRows.length) {
-        final cIdx = _cloudPrefs[cloudRows[ci].cloudProviderId]?.sortIndex;
+        final cIdx = cloudPrefs[cloudRows[ci].cloudProviderId]?.sortIndex;
         if (cIdx == null || cIdx > pIdx) break;
         merged.add(cloudRows[ci++]);
       }
@@ -303,7 +294,7 @@ class _PluginPageState extends ConsumerState<PluginPage> with HidesShellChrome {
     }
   }
 
-  bool _autoUpdateOnStartup = false;
+  bool autoUpdateOnStartup = false;
 
   @override
   Widget build(BuildContext context) {
@@ -359,7 +350,7 @@ class _PluginPageState extends ConsumerState<PluginPage> with HidesShellChrome {
         if (mounted) _syncTopBarOverride();
       });
     }
-    final q = _query.trim().toLowerCase();
+    final q = query.trim().toLowerCase();
     final filtered = q.isEmpty
         ? sources
         : sources
@@ -371,7 +362,7 @@ class _PluginPageState extends ConsumerState<PluginPage> with HidesShellChrome {
               )
               .toList();
     final rows = _buildRows(filtered);
-    _rows = rows;
+    pageRows = rows;
     final searchingNoMatch = q.isNotEmpty && filtered.isEmpty;
 
     return Scaffold(
@@ -379,7 +370,7 @@ class _PluginPageState extends ConsumerState<PluginPage> with HidesShellChrome {
       body: Stack(
         clipBehavior: Clip.none,
         children: [
-          _listHost(
+          listHost(
             // 分支模式/横屏面板页面自管避让（topInset 已含顶栏），
             // floating 路径 = Positioned.fill 不再垫 padding，否则与
             // _listHost 内层的 GlassTopBar.height 双倍叠加出空白
@@ -387,26 +378,26 @@ class _PluginPageState extends ConsumerState<PluginPage> with HidesShellChrome {
             NotificationListener<ScrollNotification>(
               onNotification: (notification) {
                 if (notification is ScrollEndNotification) {
-                  _ensureVarsLoaded();
+                  ensureVarsLoaded();
                 }
                 return false;
               },
               child: state.loading
                   ? const Center(child: CircularProgressIndicator())
                   : sources.isEmpty && subscriptions.isEmpty && rows.isEmpty
-                  ? _EmptyState(onInstall: _showInstallSheet)
+                  ? EmptyState(onInstall: showInstallSheet)
                   : ReorderableListView.builder(
                       padding: EdgeInsets.fromLTRB(16, topInset, 16, 150),
                       buildDefaultDragHandles: false,
                       itemCount: searchingNoMatch ? 0 : rows.length,
-                      onReorderItem: _onReorder,
+                      onReorderItem: onReorder,
                       header: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           if (subscriptions.isNotEmpty) ...[
-                            _SubscriptionSection(
+                            SubscriptionSection(
                               subscriptions: subscriptions,
-                              onReinstall: _installUrl,
+                              onReinstall: installUrl,
                             ),
                             const SizedBox(height: 16),
                           ],
@@ -423,7 +414,7 @@ class _PluginPageState extends ConsumerState<PluginPage> with HidesShellChrome {
                               const SizedBox(width: 7),
                               Text(
                                 tr('已安装插件'),
-                                style: TextStyle(
+                                style: const TextStyle(
                                   fontSize: 14,
                                   fontWeight: FontWeight.w700,
                                 ),
@@ -433,9 +424,9 @@ class _PluginPageState extends ConsumerState<PluginPage> with HidesShellChrome {
                               // 不会因 Flexible+Spacer 平分余量而悬在中间）
                               Expanded(
                                 child: Text(
-                                  _batchModeFlag
+                                  batchModeFlag
                                       ? tr('已选 {n} / 共 {m}', {
-                                          'n': _selectedIds.length,
+                                          'n': selectedIds.length,
                                           'm': sources.length,
                                         })
                                       : tr('已启用 {enabled} / 共 {total}', {
@@ -462,9 +453,9 @@ class _PluginPageState extends ConsumerState<PluginPage> with HidesShellChrome {
                                   visualDensity: VisualDensity.compact,
                                   color: appSecondaryFg(scheme),
                                   tooltip: tr('插件设置'),
-                                  onPressed: _batchModeFlag
+                                  onPressed: batchModeFlag
                                       ? null
-                                      : _showPluginSettingsSheet,
+                                      : showPluginSettingsSheet,
                                   icon: const Icon(
                                     Icons.settings_outlined,
                                     size: 20,
@@ -474,14 +465,14 @@ class _PluginPageState extends ConsumerState<PluginPage> with HidesShellChrome {
                                   visualDensity: VisualDensity.compact,
                                   color: appSecondaryFg(scheme),
                                   tooltip: tr('安装插件'),
-                                  onPressed: (_installing || _batchModeFlag)
+                                  onPressed: (installing || batchModeFlag)
                                       ? null
-                                      : _showInstallSheet,
+                                      : showInstallSheet,
                                   icon: const Icon(Icons.add, size: 22),
                                 ),
                                 const SizedBox(width: 4),
                               ],
-                              if (_batchModeFlag) ...[
+                              if (batchModeFlag) ...[
                                 // 批量模式：全选（作用于当前搜索结果）+
                                 // 底部弹起动作面板 + 退出；替换「检查全部更新」
                                 FilledButton.tonalIcon(
@@ -494,8 +485,7 @@ class _PluginPageState extends ConsumerState<PluginPage> with HidesShellChrome {
                                   ),
                                   onPressed: filtered.isEmpty
                                       ? null
-                                      : () =>
-                                            _toggleSelectAllFiltered(filtered),
+                                      : () => toggleSelectAllFiltered(filtered),
                                   icon: const Icon(
                                     Icons.select_all_outlined,
                                     size: 16,
@@ -503,8 +493,7 @@ class _PluginPageState extends ConsumerState<PluginPage> with HidesShellChrome {
                                   label: Text(
                                     filtered.isNotEmpty &&
                                             filtered.every(
-                                              (p) =>
-                                                  _selectedIds.contains(p.id),
+                                              (p) => selectedIds.contains(p.id),
                                             )
                                         ? tr('取消全选')
                                         : tr('全选'),
@@ -519,10 +508,10 @@ class _PluginPageState extends ConsumerState<PluginPage> with HidesShellChrome {
                                     ),
                                     textStyle: const TextStyle(fontSize: 12.5),
                                   ),
-                                  onPressed: _selectedIds.isEmpty
+                                  onPressed: selectedIds.isEmpty
                                       ? null
-                                      : _showBatchActionsSheet,
-                                  icon: _batchBusy
+                                      : showBatchActionsSheet,
+                                  icon: batchBusy
                                       ? const SizedBox(
                                           width: 14,
                                           height: 14,
@@ -535,7 +524,7 @@ class _PluginPageState extends ConsumerState<PluginPage> with HidesShellChrome {
                                           size: 16,
                                         ),
                                   label: Text(
-                                    _batchBusy ? tr('处理中...') : tr('批量操作'),
+                                    batchBusy ? tr('处理中...') : tr('批量操作'),
                                   ),
                                 ),
                                 const SizedBox(width: 6),
@@ -547,7 +536,7 @@ class _PluginPageState extends ConsumerState<PluginPage> with HidesShellChrome {
                                     ),
                                     textStyle: const TextStyle(fontSize: 12.5),
                                   ),
-                                  onPressed: _batchBusy ? null : _exitBatchMode,
+                                  onPressed: batchBusy ? null : exitBatchMode,
                                   child: Text(tr('完成')),
                                 ),
                               ] else ...[
@@ -560,10 +549,10 @@ class _PluginPageState extends ConsumerState<PluginPage> with HidesShellChrome {
                                     textStyle: const TextStyle(fontSize: 12.5),
                                   ),
                                   onPressed:
-                                      (_checkingUpdates || sources.isEmpty)
+                                      (checkingUpdates || sources.isEmpty)
                                       ? null
-                                      : _checkAllUpdates,
-                                  icon: _checkingUpdates
+                                      : checkAllUpdates,
+                                  icon: checkingUpdates
                                       ? const SizedBox(
                                           width: 14,
                                           height: 14,
@@ -576,7 +565,7 @@ class _PluginPageState extends ConsumerState<PluginPage> with HidesShellChrome {
                                           size: 16,
                                         ),
                                   label: Text(
-                                    _checkingUpdates
+                                    checkingUpdates
                                         ? tr('检查中...')
                                         : tr('检查全部更新'),
                                   ),
@@ -592,7 +581,7 @@ class _PluginPageState extends ConsumerState<PluginPage> with HidesShellChrome {
                                   ),
                                   onPressed: sources.isEmpty
                                       ? null
-                                      : _enterBatchMode,
+                                      : enterBatchMode,
                                   icon: const Icon(
                                     Icons.checklist_rounded,
                                     size: 16,
@@ -605,17 +594,17 @@ class _PluginPageState extends ConsumerState<PluginPage> with HidesShellChrome {
                           const SizedBox(height: 10),
                           TextField(
                             controller: _searchCtrl,
-                            onChanged: (v) => setState(() => _query = v),
+                            onChanged: (v) => setState(() => query = v),
                             decoration: InputDecoration(
                               hintText: tr('搜索插件名称、平台或作者'),
                               prefixIcon: const Icon(Icons.search, size: 20),
-                              suffixIcon: _query.isEmpty
+                              suffixIcon: query.isEmpty
                                   ? null
                                   : IconButton(
                                       icon: const Icon(Icons.close, size: 18),
                                       onPressed: () {
                                         _searchCtrl.clear();
-                                        setState(() => _query = '');
+                                        setState(() => query = '');
                                       },
                                     ),
                               isDense: true,
@@ -664,40 +653,40 @@ class _PluginPageState extends ConsumerState<PluginPage> with HidesShellChrome {
                             child: child,
                           ),
                       itemBuilder: (context, i) {
-                        final row = _rows[i];
+                        final row = pageRows[i];
                         final plugin = row.plugin;
                         return RepaintBoundary(
                           key: ValueKey(row.key),
                           child: Padding(
                             padding: const EdgeInsets.only(bottom: 8),
                             child: plugin != null
-                                ? _PluginCard(
+                                ? PluginCard(
                                     source: plugin,
                                     index: i,
                                     dragEnabled:
-                                        _query.isEmpty && !_batchModeFlag,
-                                    batchMode: _batchModeFlag,
-                                    batchSelected: _selectedIds.contains(
+                                        query.isEmpty && !batchModeFlag,
+                                    batchMode: batchModeFlag,
+                                    batchSelected: selectedIds.contains(
                                       plugin.id,
                                     ),
-                                    onToggleSelect: _batchModeFlag
-                                        ? () => _toggleSelect(plugin.id)
+                                    onToggleSelect: batchModeFlag
+                                        ? () => toggleSelect(plugin.id)
                                         : null,
-                                    hasVars: _hasVars[plugin.id] == true,
+                                    hasVars: pluginHasVars[plugin.id] == true,
                                     onUpdate: (ctx) =>
-                                        _updatePlugin(ctx, plugin),
+                                        updatePlugin(ctx, plugin),
                                   )
-                                : _CloudCard(
+                                : CloudCard(
                                     providerId: row.cloudProviderId!,
                                     index: i,
                                     dragEnabled:
-                                        _query.isEmpty && !_batchModeFlag,
+                                        query.isEmpty && !batchModeFlag,
                                     accountCount:
                                         _cloudAccountCounts[row
                                             .cloudProviderId!] ??
                                         0,
                                     enabled:
-                                        _cloudPrefs[row.cloudProviderId!]
+                                        cloudPrefs[row.cloudProviderId!]
                                             ?.enabled ??
                                         true,
                                     onToggle: () => _toggleCloudSource(
@@ -739,12 +728,12 @@ class _PluginPageState extends ConsumerState<PluginPage> with HidesShellChrome {
                       IconButton(
                         icon: const Icon(Icons.settings_outlined),
                         tooltip: tr('插件设置'),
-                        onPressed: _showPluginSettingsSheet,
+                        onPressed: showPluginSettingsSheet,
                       ),
                       IconButton(
                         icon: const Icon(Icons.add),
                         tooltip: tr('安装插件'),
-                        onPressed: _installing ? null : _showInstallSheet,
+                        onPressed: installing ? null : showInstallSheet,
                       ),
                     ],
                   )
@@ -756,12 +745,12 @@ class _PluginPageState extends ConsumerState<PluginPage> with HidesShellChrome {
                       IconButton(
                         icon: const Icon(Icons.settings_outlined),
                         tooltip: tr('插件设置'),
-                        onPressed: _showPluginSettingsSheet,
+                        onPressed: showPluginSettingsSheet,
                       ),
                       IconButton(
                         icon: const Icon(Icons.add),
                         tooltip: tr('安装插件'),
-                        onPressed: _installing ? null : _showInstallSheet,
+                        onPressed: installing ? null : showInstallSheet,
                       ),
                     ],
                   ),

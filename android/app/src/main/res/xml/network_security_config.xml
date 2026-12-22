@@ -1,14 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
   网络安全配置。
-
   默认禁止明文流量；仅对以下必须兼容的链路显式放行：
   - localhost / 127.0.0.1：App 内 AudioProxyServer 本地播放代理；
-  - 已知历史音乐 CDN 根域：在线音源可能返回 http 直链，域名前缀随机
-    但根域稳定（kuwo/kugou/QQ 音乐/网易云/咪咕/B 站等）。
-
-  登录、账号、同步、插件管理等敏感请求仍强制 HTTPS；新增 HTTP 源必须
-  先评估风险并只把根域加入 domain-config，禁止恢复 base-config 全局明文。
+  - 纯媒体/CDN 根域：在线音源可能返回 http 直链，CDN 主机名前缀随机但
+    根域稳定，因此仅对这些“只承载媒体/封面”的根域允许子域；
+  - 精确主机：代码中仍以 http:// 访问的接口 / 歌词 / 图片主机，逐个列出，
+    不再对整个根域（如 163.com / kuwo.cn / kugou.com / migu.cn）开放。
+  登录、账号、同步、插件管理、网盘等敏感请求仍强制 HTTPS；新增 HTTP 源
+  必须先评估风险，只允许把具体主机或纯 CDN 根域加入对应 domain-config，
+  禁止恢复 base-config 全局明文。
 -->
 <network-security-config>
     <base-config cleartextTrafficPermitted="false">
@@ -16,22 +17,45 @@
             <certificates src="system"/>
         </trust-anchors>
     </base-config>
+    <!-- 本地播放代理 -->
     <domain-config cleartextTrafficPermitted="true">
         <domain includeSubdomains="false">localhost</domain>
         <domain includeSubdomains="false">127.0.0.1</domain>
-        <domain includeSubdomains="true">kuwo.cn</domain>
-        <domain includeSubdomains="true">kugou.com</domain>
+    </domain-config>
+    <!-- 纯媒体/CDN 根域：只承载音频流、封面、视频分片 -->
+    <domain-config cleartextTrafficPermitted="true">
         <domain includeSubdomains="true">kgimg.com</domain>
-        <domain includeSubdomains="true">qqmusic.qq.com</domain>
-        <domain includeSubdomains="true">stream.qqmusic.qq.com</domain>
-        <domain includeSubdomains="true">music.qq.com</domain>
         <domain includeSubdomains="true">qpic.cn</domain>
         <domain includeSubdomains="true">gtimg.cn</domain>
         <domain includeSubdomains="true">126.net</domain>
-        <domain includeSubdomains="true">163.com</domain>
-        <domain includeSubdomains="true">migu.cn</domain>
         <domain includeSubdomains="true">hdslb.com</domain>
         <domain includeSubdomains="true">bilivideo.com</domain>
-        <domain includeSubdomains="true">bilibili.com</domain>
+        <domain includeSubdomains="true">stream.qqmusic.qq.com</domain>
+        <domain includeSubdomains="true">sycdn.kuwo.cn</domain>
+        <domain includeSubdomains="true">kwcdn.kuwo.cn</domain>
+        <domain includeSubdomains="true">nf.migu.cn</domain>
+    </domain-config>
+    <!-- 精确主机：代码中仍以 http:// 访问的接口 / 歌词 / 图片主机 -->
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">www.kuwo.cn</domain>
+        <domain includeSubdomains="false">wapi.kuwo.cn</domain>
+        <domain includeSubdomains="false">search.kuwo.cn</domain>
+        <domain includeSubdomains="false">mobileinterfaces.kuwo.cn</domain>
+        <domain includeSubdomains="false">kbangserver.kuwo.cn</domain>
+        <domain includeSubdomains="false">artistpicserver.kuwo.cn</domain>
+        <domain includeSubdomains="false">nplserver.kuwo.cn</domain>
+        <domain includeSubdomains="false">newlyric.kuwo.cn</domain>
+        <domain includeSubdomains="false">img4.kuwo.cn</domain>
+        <domain includeSubdomains="false">mobilecdn.kugou.com</domain>
+        <domain includeSubdomains="false">www2.kugou.kugou.com</domain>
+        <domain includeSubdomains="false">lyrics.kugou.com</domain>
+        <domain includeSubdomains="false">gateway.kugou.com</domain>
+        <domain includeSubdomains="false">www.kugou.com</domain>
+        <domain includeSubdomains="false">everydayrec.service.kugou.com</domain>
+        <domain includeSubdomains="false">fsn.kugou.com</domain>
+        <domain includeSubdomains="false">t.kugou.com</domain>
+        <domain includeSubdomains="false">media.store.kugou.com</domain>
+        <domain includeSubdomains="false">imge.kugou.com</domain>
+        <domain includeSubdomains="false">d.musicapp.migu.cn</domain>
     </domain-config>
 </network-security-config>

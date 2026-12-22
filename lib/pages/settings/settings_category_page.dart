@@ -1,61 +1,22 @@
-import '../../src/widgets/modern_dialog.dart';
-import '../../src/widgets/predictive_dialog_route.dart';
-import 'dart:convert';
-import 'dart:io';
-
-import 'package:file_picker/file_picker.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
-import 'package:path_provider/path_provider.dart';
-import 'package:share_plus/share_plus.dart';
-import '../../src/backup/app_backup.dart';
 import '../../src/core/app_colors.dart';
-import '../../src/responsive/landscape.dart';
-import '../../src/core/application_logger.dart';
-import '../../src/core/platform_caps.dart';
-import '../../src/security/app_lock.dart';
-import '../../src/core/system_ui.dart';
 import '../../src/core/settings.dart';
 import '../../src/player/player_provider.dart';
-import '../../src/player/honor_hires_audio.dart';
-import '../../src/player/sleep_timer.dart';
-import '../../src/player/sleep_timer_sheet.dart';
-import '../../src/player/mv_provider.dart';
-import '../../src/player/cast_provider.dart';
-import '../../src/remote/remote_library_service.dart';
-import '../../src/widgets/sheet_dialog.dart';
 import '../../src/widgets/glass_appbar.dart';
-import '../../src/widgets/glass_settings.dart';
-import '../../src/widgets/list_metrics.dart';
-import '../../src/widgets/app_toast.dart';
-import '../../src/widgets/committed_slider.dart';
-import '../../src/widgets/press_scale.dart';
-import '../../src/audio/audio_devices.dart';
-import '../../src/lyrics/floating_lyrics.dart';
 import '../../src/i18n/i18n.dart';
-import '../../src/library/saf_channel.dart';
-import '../../src/watch_link/watch_link_channel.dart';
-import '../../src/watch_link/watch_link_provider.dart';
-import '../../src/widgets/dlna_device_dialog.dart';
-import '../../src/online/online_search_provider.dart';
-import '../../src/navigation/shell.dart' show landscapeSettingsCategoryProvider;
-import 'desktop_link_page.dart';
-import '../../src/settings/settings_native_service.dart';
-
-part 'settings_category_page.watch.dart';
-part 'settings_category_page.controls.dart';
-part 'settings_category_page.sections.dart';
-part 'settings_category_page.picks.dart';
-part 'settings_category_page.color_picker.dart';
-part 'settings_category_page.groups.dart';
-part 'settings_category_page.sections.part2.dart';
-part 'settings_category_page.sections.part3.dart';
-part 'settings_category_page.picks.part2.dart';
-
-part 'settings_category_page.groups.storage.dart';
+import 'settings_category_page.color_picker.dart';
+import 'settings_category_page.sections.dart';
+export 'settings_category_page.color_picker.dart';
+export 'settings_category_page.controls.dart';
+export 'settings_category_page.groups.dart';
+export 'settings_category_page.groups.storage.dart';
+export 'settings_category_page.picks.dart';
+export 'settings_category_page.picks.part2.dart';
+export 'settings_category_page.sections.dart';
+export 'settings_category_page.sections.part2.dart';
+export 'settings_category_page.sections.part3.dart';
+export 'settings_category_page.watch.dart';
 
 enum SettingsCategory {
   general,
@@ -109,10 +70,10 @@ class SettingsCategoryPage extends ConsumerStatefulWidget {
 
   @override
   ConsumerState<SettingsCategoryPage> createState() =>
-      _SettingsCategoryPageState();
+      SettingsCategoryPageState();
 }
 
-class _SettingsCategoryPageState extends ConsumerState<SettingsCategoryPage> {
+class SettingsCategoryPageState extends ConsumerState<SettingsCategoryPage> {
   SettingsCategory get category => widget.category;
 
   @override
@@ -133,7 +94,7 @@ class _SettingsCategoryPageState extends ConsumerState<SettingsCategoryPage> {
       return ListView(
         key: PageStorageKey('settings-category-${category.name}'),
         padding: EdgeInsets.fromLTRB(16, panelBand + 8, 16, 24),
-        children: _buildItems(
+        children: buildItems(
           context,
           ref,
           category,
@@ -158,7 +119,7 @@ class _SettingsCategoryPageState extends ConsumerState<SettingsCategoryPage> {
               16,
               24 + MediaQuery.paddingOf(context).bottom,
             ),
-            children: _buildItems(
+            children: buildItems(
               context,
               ref,
               category,
@@ -181,9 +142,9 @@ class _SettingsCategoryPageState extends ConsumerState<SettingsCategoryPage> {
     );
   }
 
-  Widget _choiceSheet<T>(
+  Widget choiceSheet<T>(
     BuildContext context,
-    List<_Choice<T>> choices,
+    List<Choice<T>> choices,
     T? cur, {
     required String Function(T) labelOf,
   }) {

@@ -24,7 +24,7 @@ extension _WallpaperPreviewPageStatePart1 on _WallpaperPreviewPageState {
     } catch (_) {
       if (identical(_previewVideo, controller)) _previewVideo = null;
       _previewVideoReady = false;
-      if (mounted) _setState(() {});
+      if (mounted) setPageState(() {});
       await controller.dispose().catchError((Object e) {
         AppLog.debug('async', '忽略异步异常: $e');
       });
@@ -36,14 +36,14 @@ extension _WallpaperPreviewPageStatePart1 on _WallpaperPreviewPageState {
       });
       return;
     }
-    _setState(() {
+    setPageState(() {
       _previewVideoReady = true;
     });
     await controller.setVolume(0);
     unawaited(
       guardFuture(
         controller.play(),
-        tag: 'lib/pages/wallpaper/wallpaper_center_page.gallery.ext1.dart:43',
+        tag: 'lib/pages/wallpaper/wallpaper_center_page.gallery.ext1.dart:44',
       ),
     );
   }
@@ -67,7 +67,7 @@ extension _WallpaperPreviewPageStatePart1 on _WallpaperPreviewPageState {
       return;
     }
     if (!mounted) return;
-    _setState(() => _localPath = lp);
+    setPageState(() => _localPath = lp);
     if (_isVideo) await _initPreviewVideo();
   }
 
@@ -104,9 +104,9 @@ extension _WallpaperPreviewPageStatePart1 on _WallpaperPreviewPageState {
     if (cachedFileReady && (isVideo ? cacheKey.isNotEmpty : true)) {
       if (!silent) {
         await _recordDownload(widget.wallpaper, file.path);
-        _downloadsRevision.value++;
+        downloadsRevision.value++;
         if (mounted) {
-          _setState(() => _localPath = file.path);
+          setPageState(() => _localPath = file.path);
           if (_isVideo) await _initPreviewVideo();
         }
       }
@@ -127,9 +127,9 @@ extension _WallpaperPreviewPageStatePart1 on _WallpaperPreviewPageState {
     if (!silent) {
       await _recordDownload(widget.wallpaper, file.path);
       await _evictWallpaperCache(dir, keepPath: file.path);
-      _downloadsRevision.value++;
+      downloadsRevision.value++;
       if (mounted) {
-        _setState(() => _localPath = file.path);
+        setPageState(() => _localPath = file.path);
         if (_isVideo) await _initPreviewVideo();
       }
     }
@@ -259,20 +259,20 @@ extension _WallpaperPreviewPageStatePart1 on _WallpaperPreviewPageState {
 
   Future<void> _saveOnly() async {
     if (_busy) return;
-    _setState(() {
+    setPageState(() {
       _busy = true;
       _result = null;
     });
     try {
       final path = await _ensureLocal();
       if (!mounted) return;
-      _setState(() {
+      setPageState(() {
         _busy = false;
         _result = tr('已保存：{path}', {'path': path});
       });
     } catch (e) {
       if (!mounted) return;
-      _setState(() {
+      setPageState(() {
         _busy = false;
         _result = tr('保存失败：{e}', {'e': e});
       });
@@ -281,25 +281,25 @@ extension _WallpaperPreviewPageStatePart1 on _WallpaperPreviewPageState {
 
   Future<void> _saveAndApply() async {
     if (_busy) return;
-    _setState(() {
+    setPageState(() {
       _busy = true;
       _result = null;
     });
     try {
       final path = await _ensureLocal();
       if (!mounted) return;
-      _setState(() => _busy = false);
+      setPageState(() => _busy = false);
       await _openCustomEditor(path);
     } catch (e) {
       if (!mounted) return;
-      _setState(() {
+      setPageState(() {
         _busy = false;
         _result = tr('保存失败：{e}', {'e': e});
       });
     }
   }
 
-  Future<void> _apply() async {
+  Future<void> apply() async {
     if (_busy) return;
     final target = _localPath;
     if (target == null || !await File(target).exists()) {

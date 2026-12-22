@@ -135,7 +135,7 @@ class _UserAgreementCheckboxState extends ConsumerState<UserAgreementCheckbox> {
               TextSpan(
                 children: [
                   TextSpan(text: tr('我已阅读并同意')),
-                  TextSpan(text: ' '),
+                  const TextSpan(text: ' '),
                   WidgetSpan(
                     alignment: PlaceholderAlignment.baseline,
                     baseline: TextBaseline.alphabetic,

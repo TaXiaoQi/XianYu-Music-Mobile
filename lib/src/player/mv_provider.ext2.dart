@@ -210,7 +210,7 @@ extension MvNotifierPart2 on MvNotifier {
         unawaited(
           guardFuture(
             c.pause(),
-            tag: 'lib/src/player/mv_provider.ext2.dart:209',
+            tag: 'lib/src/player/mv_provider.ext2.dart:211',
           ),
         );
       }
@@ -221,7 +221,7 @@ extension MvNotifierPart2 on MvNotifier {
         unawaited(
           guardFuture(
             c.pause(),
-            tag: 'lib/src/player/mv_provider.ext2.dart:213',
+            tag: 'lib/src/player/mv_provider.ext2.dart:222',
           ),
         );
       }
@@ -239,7 +239,7 @@ extension MvNotifierPart2 on MvNotifier {
             unawaited(
               guardFuture(
                 c.seekTo(t),
-                tag: 'lib/src/player/mv_provider.ext2.dart:224',
+                tag: 'lib/src/player/mv_provider.ext2.dart:240',
               ),
             );
           }
@@ -249,7 +249,7 @@ extension MvNotifierPart2 on MvNotifier {
     }
     if (!c.value.isPlaying) {
       unawaited(
-        guardFuture(c.play(), tag: 'lib/src/player/mv_provider.ext2.dart:229'),
+        guardFuture(c.play(), tag: 'lib/src/player/mv_provider.ext2.dart:252'),
       );
     }
     // 桌面端同款：播放中不做持续对齐——合流 MP4 音画同源自洽，
@@ -285,7 +285,7 @@ extension MvNotifierPart2 on MvNotifier {
       unawaited(
         guardFuture(
           _restartForStall(vposMs),
-          tag: 'lib/src/player/mv_provider.ext2.dart:260',
+          tag: 'lib/src/player/mv_provider.ext2.dart:286',
         ),
       );
       return;
@@ -305,7 +305,7 @@ extension MvNotifierPart2 on MvNotifier {
       unawaited(
         guardFuture(
           c.seekTo(t),
-          tag: 'lib/src/player/mv_provider.ext2.dart:275',
+          tag: 'lib/src/player/mv_provider.ext2.dart:306',
         ),
       );
       return;

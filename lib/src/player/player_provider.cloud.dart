@@ -1,4 +1,19 @@
-part of 'player_provider.dart';
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import '../cloud/cloud_credentials_store.dart';
+import '../cloud/cloud_filename.dart';
+import '../cloud/cloud_head_meta.dart';
+import '../cloud/cloud_registry.dart';
+import '../cloud/cloud_types.dart';
+import '../cloud/direct_link_cache.dart';
+import '../core/application_logger.dart';
+import '../core/app_http.dart';
+import '../core/json_safe.dart';
+import '../plugin/plugin_search.dart';
+import '../plugin/plugin_provider.dart';
+import '../i18n/i18n.dart';
+import 'player_provider.dart';
 
 // 网盘曲目播放接入（一期纯客户端）。
 //
@@ -118,23 +133,23 @@ QueueItem cloudPlayQueueItem(
 
 extension PlayerNotifierCloud on PlayerNotifier {
   /// 网盘曲目播放：直链缓存 → getDirectLink/getShareDirectLink → 在线管线。
-  Future<void> _playCloud(
+  Future<void> playCloud(
     QueueItem item, {
     double startAtSecs = 0,
     bool startPlayback = true,
   }) async {
     final ctx = CloudPlayContext.tryParse(item.cloudInfoJson);
     if (ctx == null) throw StateError(tr('网盘歌曲信息缺失，请重新添加'));
-    final provider = cloudProviderByIdRef(_ref, ctx.provider);
+    final provider = cloudProviderByIdRef(stateRef, ctx.provider);
     if (provider == null) throw StateError(tr('该网盘暂未支持'));
 
     // 凭据：先按绑定的 accountId 精确取，再退该盘单账号便捷读取
     var cred = ctx.accountId == '_' || ctx.accountId.isEmpty
         ? null
-        : await _ref
+        : await stateRef
               .read(cloudCredentialsStoreProvider)
               .credFor(provider.id, ctx.accountId);
-    cred ??= await _ref
+    cred ??= await stateRef
         .read(cloudCredentialsStoreProvider)
         .soleCredFor(provider.id);
 
@@ -148,16 +163,16 @@ extension PlayerNotifierCloud on PlayerNotifier {
         : provider.getDirectLink(cred ?? const <String, String>{}, ctx.file);
 
     final key = item.path;
-    var link = await _ref
+    var link = await stateRef
         .read(directLinkCacheProvider)
         .get(key, provider.directLinkTtl);
     if (link == null) {
       link = await resolve();
-      _ref.read(directLinkCacheProvider).put(key, link);
+      stateRef.read(directLinkCacheProvider).put(key, link);
     }
 
     try {
-      await _startOnlineUrl(
+      await startOnlineUrl(
         link.url,
         headers: link.headers,
         item: item,
@@ -170,32 +185,32 @@ extension PlayerNotifierCloud on PlayerNotifier {
       unawaited(
         guardFuture(
           _enrichCloudCover(item),
-          tag: 'lib/src/player/player_provider.cloud.dart:170',
+          tag: 'lib/src/player/player_provider.cloud.dart:186',
         ),
       );
       unawaited(
         guardFuture(
           _probeCloudSourceFormat(link, item),
-          tag: 'lib/src/player/player_provider.cloud.dart:171',
+          tag: 'lib/src/player/player_provider.cloud.dart:192',
         ),
       );
       unawaited(
         guardFuture(
           _probeCloudHeadMeta(link, item),
-          tag: 'lib/src/player/player_provider.cloud.dart:172',
+          tag: 'lib/src/player/player_provider.cloud.dart:198',
         ),
       );
     } catch (e) {
       // 直链可能已过期：清缓存重取一次；仍失败交上层按播放失败处理
       AppLog.warn('cloud', '网盘直链起播失败，重取一次: $e');
-      _ref.read(directLinkCacheProvider).invalidate(key);
+      stateRef.read(directLinkCacheProvider).invalidate(key);
       final fresh = await resolve();
-      _ref.read(directLinkCacheProvider).put(key, fresh);
+      stateRef.read(directLinkCacheProvider).put(key, fresh);
       // 重试前快速探活：下载节点网络级不可达（起播超时的常见根因）时
       // 秒级判负并给准确文案，不让播放器对死节点再干等一轮 10s 超时；
       // 链路可达则无感直通，与原行为一致。
       await _assertCloudLinkReachable(fresh);
-      await _startOnlineUrl(
+      await startOnlineUrl(
         fresh.url,
         headers: fresh.headers,
         item: item,
@@ -206,19 +221,19 @@ extension PlayerNotifierCloud on PlayerNotifier {
       unawaited(
         guardFuture(
           _enrichCloudCover(item),
-          tag: 'lib/src/player/player_provider.cloud.dart:191',
+          tag: 'lib/src/player/player_provider.cloud.dart:222',
         ),
       );
       unawaited(
         guardFuture(
           _probeCloudSourceFormat(fresh, item),
-          tag: 'lib/src/player/player_provider.cloud.dart:192',
+          tag: 'lib/src/player/player_provider.cloud.dart:228',
         ),
       );
       unawaited(
         guardFuture(
           _probeCloudHeadMeta(fresh, item),
-          tag: 'lib/src/player/player_provider.cloud.dart:193',
+          tag: 'lib/src/player/player_provider.cloud.dart:234',
         ),
       );
     }
@@ -250,7 +265,7 @@ extension PlayerNotifierCloud on PlayerNotifier {
           resp?.listen(null).cancel().catchError((Object e) {
             AppLog.debug('async', '忽略异步异常: $e');
           }),
-          tag: 'lib/src/player/player_provider.cloud.dart:218',
+          tag: 'lib/src/player/player_provider.cloud.dart:264',
         ),
       );
     }
@@ -317,7 +332,10 @@ extension PlayerNotifierCloud on PlayerNotifier {
   Future<void> _enrichCloudCover(QueueItem item) async {
     if (item.coverUrl?.isNotEmpty == true) return;
     // 列表期预探/本地索引已命中内嵌封面：正确封面已在显示，无需联网兜底
-    if (_ref.read(cloudHeadMetaProvider)[item.path]?.coverPath?.isNotEmpty ==
+    if (stateRef
+            .read(cloudHeadMetaProvider)[item.path]
+            ?.coverPath
+            ?.isNotEmpty ==
         true) {
       return;
     }
@@ -330,8 +348,8 @@ extension PlayerNotifierCloud on PlayerNotifier {
       final keyword = (parts.artist ?? '').trim().isEmpty
           ? parts.title
           : '${parts.title} ${parts.artist}';
-      final manager = _ref.read(pluginManagerProvider);
-      final engine = await _ref.read(pluginEngineProvider.future);
+      final manager = stateRef.read(pluginManagerProvider);
+      final engine = await stateRef.read(pluginEngineProvider.future);
       final service = PluginSearchService(engine, manager.sources);
       final all = await service.searchAll(keyword, limit: 10);
       QueueItem? fallback;
@@ -367,7 +385,8 @@ extension PlayerNotifierCloud on PlayerNotifier {
     // （关键词匹配，可能张冠李戴）不再覆盖。
     if (cur.coverUrl?.isNotEmpty == true ||
         cur.coverPath?.isNotEmpty == true ||
-        _ref.read(cloudHeadMetaProvider)[path]?.coverPath?.isNotEmpty == true) {
+        stateRef.read(cloudHeadMetaProvider)[path]?.coverPath?.isNotEmpty ==
+            true) {
       return;
     }
     final patched = cur.copyWithCloudCover(coverUrl);
@@ -376,7 +395,7 @@ extension PlayerNotifierCloud on PlayerNotifier {
       queue: queue,
       current: state.current?.path == path ? patched : state.current,
     );
-    _syncToSystemMediaSession();
+    syncToSystemMediaSession();
   }
 
   /// 播放期头部元数据兜底（复用起播直链，省一次直链解析）：探测结果
@@ -384,7 +403,7 @@ extension PlayerNotifierCloud on PlayerNotifier {
   /// 优先于 coverUrl，媒体会话/手表/状态栏同步随之带上。
   Future<void> _probeCloudHeadMeta(CloudDirectLink link, QueueItem item) async {
     try {
-      final entry = await _ref
+      final entry = await stateRef
           .read(cloudHeadMetaProvider.notifier)
           .probeWithDirectLink(link.url, link.headers, item.path);
       final cover = entry?.coverPath;
@@ -410,7 +429,7 @@ extension PlayerNotifierCloud on PlayerNotifier {
       queue: queue,
       current: state.current?.path == path ? patched : state.current,
     );
-    _syncToSystemMediaSession();
+    syncToSystemMediaSession();
   }
 }
 

@@ -153,8 +153,7 @@ Future<String> lxRecommendSheetsByTag({
 
 /// 从指定音源抓取歌词（kg/kw/tx/wy）。
 ///
-/// - `song_info_json`：[
-/// `LyricSongInfo`] 的 JSON（camelCase）
+/// - `song_info_json`：[`LyricSongInfo`] 的 JSON（camelCase）
 ///
 /// 返回 [`LyricResult`]（含 lyric/tlyric/rlyric/lxlyric）的 JSON；
 /// 该音源无歌词返回 `"null"`。

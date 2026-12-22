@@ -1,9 +1,26 @@
-part of 'player_provider.dart';
+import 'dart:async';
+import 'dart:convert';
+import 'package:crypto/crypto.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../core/application_logger.dart';
+import '../core/db_path.dart';
+import '../core/json_safe.dart';
+import '../core/settings.dart';
+import '../plugin/baka_plugin_manager.dart';
+import '../plugin/plugin_engine.dart';
+import '../plugin/plugin_provider.dart';
+import '../rust/api.dart' hide normalizeMediaRequestHeaders, sanitizeMediaUrl;
+import 'audio_head_cache.dart';
+import 'audio_proxy_server.dart';
+import 'media_url.dart';
+import 'online_quality_probe.dart';
+import '../i18n/i18n.dart';
+import 'player_provider.dart';
 
 extension PlayerNotifierQuality on PlayerNotifier {
-  Future<void> _prewarmOnlineSizes(QueueItem item) async {
+  Future<void> prewarmOnlineSizes(QueueItem item) async {
     // 真实体积探测关闭时零预热：起播仅解析当前档，弹层打开再按需补
-    if (!(_ref.read(settingsProvider).valueOrNull?.showRealQualitySizes ??
+    if (!(stateRef.read(settingsProvider).valueOrNull?.showRealQualitySizes ??
         false)) {
       return;
     }
@@ -12,16 +29,16 @@ extension PlayerNotifierQuality on PlayerNotifier {
     String key;
     try {
       final songJson = jsonMap(jsonDecode(json)) ?? const <String, dynamic>{};
-      key = _songProbeKey(songJson, item);
+      key = songProbeKey(songJson, item);
     } catch (_) {
       return;
     }
-    if (!_prewarmKeys.add(key)) return;
+    if (!prewarmKeys.add(key)) return;
     try {
       final songJson = jsonMap(jsonDecode(json)) ?? const <String, dynamic>{};
       final probe = onlineQualityProbeRegistry.ensure(
         key,
-        _buildResolveCallback(songJson, item),
+        buildResolveCallback(songJson, item),
       );
       final declared = await _declaredQualities(songJson);
       final targets = declared.isNotEmpty
@@ -36,11 +53,11 @@ extension PlayerNotifierQuality on PlayerNotifier {
       ).timeout(const Duration(seconds: 30));
       await qualitySizes();
     } catch (_) {
-      _prewarmKeys.remove(key);
+      prewarmKeys.remove(key);
     }
   }
 
-  String _shortResolveReason(String raw) {
+  String shortResolveReason(String raw) {
     if (raw.contains('熔断')) return '音源熔断中，稍后自动重试';
     if (raw.contains('鉴权') || raw.contains('卡密') || raw.contains('不支持')) {
       return '音源鉴权失败';
@@ -85,7 +102,7 @@ extension PlayerNotifierQuality on PlayerNotifier {
     return names[q] ?? q;
   }
 
-  String _songProbeKey(Map<String, dynamic> songJson, QueueItem item) {
+  String songProbeKey(Map<String, dynamic> songJson, QueueItem item) {
     final pid = songJson['pluginId'];
     final src = songJson['source'];
     // 歌曲唯一键：优先平台歌曲 ID（songmid/id/hash）——songJson 顶层没有
@@ -127,7 +144,7 @@ extension PlayerNotifierQuality on PlayerNotifier {
       }
       if (out.isEmpty) {
         try {
-          final engine = _ref.read(pluginEngineProvider).valueOrNull;
+          final engine = stateRef.read(pluginEngineProvider).valueOrNull;
           final meta = engine?.metadataOf(pid);
           final raw = meta?['supportedQualities'];
           AppLog.debug(
@@ -165,15 +182,15 @@ extension PlayerNotifierQuality on PlayerNotifier {
     return result;
   }
 
-  Future<ResolvedMediaUrl?> Function(String) _buildResolveCallback(
+  Future<ResolvedMediaUrl?> Function(String) buildResolveCallback(
     Map<String, dynamic> songJson,
     QueueItem item,
   ) {
     final hasPlugin = songJson.containsKey('pluginId');
     return (String q) async {
       if (hasPlugin) {
-        final u = await _resolvePluginUrl(songJson, q, itemPath: item.path);
-        if (u != null && PlayerNotifier._isPlayableUrl(u.url)) return u;
+        final u = await resolvePluginUrl(songJson, q, itemPath: item.path);
+        if (u != null && PlayerNotifier.isPlayableUrl(u.url)) return u;
         final musicInfo =
             jsonMap(songJson['musicInfo']) ?? const <String, dynamic>{};
         final fallbackInfo = <String, dynamic>{
@@ -194,7 +211,7 @@ extension PlayerNotifierQuality on PlayerNotifier {
     String quality,
   ) async {
     try {
-      final engine = await _ref.read(pluginEngineProvider.future);
+      final engine = await stateRef.read(pluginEngineProvider.future);
       final songInfo =
           jsonMap(jsonDecode(songInfoJson)) ?? const <String, dynamic>{};
       // qs 源走原生取流（带 CENC cek），不依赖 lx 源脚本
@@ -205,7 +222,7 @@ extension PlayerNotifierQuality on PlayerNotifier {
           .resolveLxUrl(songInfo, quality)
           .timeout(const Duration(seconds: 8));
       final url = jsonNullableString(resolved?['url']);
-      if (!PlayerNotifier._isPlayableUrl(url)) {
+      if (!PlayerNotifier.isPlayableUrl(url)) {
         AppLog.warn('lx', '[lxResolve] 插件 $quality 无结果/非法直链: $url');
         return null;
       }
@@ -220,7 +237,7 @@ extension PlayerNotifierQuality on PlayerNotifier {
     }
   }
 
-  void _refreshQualityMenuState(SongQualityProbe probe) {
+  void refreshQualityMenuState(SongQualityProbe probe) {
     state = state.copyWith(
       availableQualities: probe.availableQualities,
       qualityMenuProbing: probe.probing,
@@ -231,7 +248,7 @@ extension PlayerNotifierQuality on PlayerNotifier {
   /// 后台重试目标档并保进度无缝升档。每首歌每次会话仅尝试一次：
   /// 升档自身触发的再降档不会重试（防循环）；等待期间用户切歌、手动
   /// 动档或暂停则放弃（避免覆盖用户选择、避免把暂停态拉起）。
-  Future<void> _maybeAutoUpgradeQuality(
+  Future<void> maybeAutoUpgradeQuality(
     QueueItem item,
     String preferred,
     String fallback,
@@ -241,15 +258,15 @@ extension PlayerNotifierQuality on PlayerNotifier {
     if (wantRank < 0) return;
     final started = state.currentQuality;
     if (started == null || kQualityLadder.indexOf(started) >= wantRank) return;
-    if (_autoUpgradeTried.contains(item.path)) return;
-    _autoUpgradeTried.add(item.path);
-    if (_autoUpgradeTried.length > 32) {
-      _autoUpgradeTried.remove(_autoUpgradeTried.first);
+    if (autoUpgradeTried.contains(item.path)) return;
+    autoUpgradeTried.add(item.path);
+    if (autoUpgradeTried.length > 32) {
+      autoUpgradeTried.remove(autoUpgradeTried.first);
     }
-    final overrideAtSchedule = _sessionQualityOverride;
+    final overrideAtSchedule = sessionQualityOverride;
     await Future<void>.delayed(const Duration(seconds: 4));
     if (state.current?.path != item.path) return;
-    if (_sessionQualityOverride != overrideAtSchedule) return;
+    if (sessionQualityOverride != overrideAtSchedule) return;
     if (state.currentQuality != started || !state.isPlaying) return;
     AppLog.info('quality', '[quality] 起播 $started 低于目标 $preferred，自动升档');
     final ok = await switchQuality(preferred);
@@ -264,20 +281,20 @@ extension PlayerNotifierQuality on PlayerNotifier {
     final json = item.onlineSongJson ?? item.onlineInfoJson;
     if (json == null || json.isEmpty) return false;
     if (quality == state.currentQuality) return true;
-    final prevOverride = _sessionQualityOverride;
-    _sessionQualityOverride = quality;
+    final prevOverride = sessionQualityOverride;
+    sessionQualityOverride = quality;
     // 目标档预热解析不出可用直链（预检不可播/全链路超时）时，_playAt
     // 只会回落到当前档并整曲重启——升档必败还重播一遍。直接中止，
     // 保持现状播放（反馈：一放这首歌就卡）。
     final prewarm = await _prewarmQuality(item, quality);
     if (prewarm == null || prewarm.url.isEmpty) {
-      _sessionQualityOverride = prevOverride;
+      sessionQualityOverride = prevOverride;
       AppLog.info('quality', '[quality] 目标档 $quality 不可达，跳过重播');
       return false;
     }
     try {
       final resumePos = state.position;
-      await _playAt(
+      await playAt(
         state.queueIndex,
         startAtSecs: resumePos,
         continueStatsSession: true,
@@ -296,14 +313,14 @@ extension PlayerNotifierQuality on PlayerNotifier {
         // 队列元数据的 onlineQuality 已变，同步落盘供重启恢复。
         unawaited(
           guardFuture(
-            _persistSession(),
-            tag: 'lib/src/player/player_provider.quality.dart:297',
+            persistSession(),
+            tag: 'lib/src/player/player_provider.quality.dart:315',
           ),
         );
       }
       return true;
     } catch (_) {
-      _sessionQualityOverride = prevOverride;
+      sessionQualityOverride = prevOverride;
       return false;
     }
   }
@@ -317,10 +334,10 @@ extension PlayerNotifierQuality on PlayerNotifier {
     QualityProbeResult? resolved;
     try {
       final songJson = jsonMap(jsonDecode(json)) ?? const <String, dynamic>{};
-      final key = _songProbeKey(songJson, item);
+      final key = songProbeKey(songJson, item);
       final probe = onlineQualityProbeRegistry.ensure(
         key,
-        _buildResolveCallback(songJson, item),
+        buildResolveCallback(songJson, item),
       );
       resolved = await probe
           .probe(quality)
@@ -339,15 +356,15 @@ extension PlayerNotifierQuality on PlayerNotifier {
           await withBilibiliStreamCookie(
             clean,
             normalizeMediaRequestHeaders(clean, res.headers),
-            dataDir: _ref.read(appDataDirProvider.future),
+            dataDir: stateRef.read(appDataDirProvider.future),
           ) ??
           const <String, String>{};
-      _ref.read(audioHeadCacheProvider).registerHeaders(clean, h);
-      await _ref.read(audioProxyServerProvider).ensureStarted();
+      stateRef.read(audioHeadCacheProvider).registerHeaders(clean, h);
+      await stateRef.read(audioProxyServerProvider).ensureStarted();
       unawaited(
         guardFuture(
           streamCacheBeginUrlDownload(url: clean, headers: jsonEncode(h)),
-          tag: 'lib/src/player/player_provider.quality.dart:342',
+          tag: 'lib/src/player/player_provider.quality.dart:365',
         ),
       );
     } catch (e) {
@@ -368,7 +385,7 @@ extension PlayerNotifierQuality on PlayerNotifier {
     if (item == null || json == null || json.isEmpty) return const {};
     try {
       final songJson = jsonMap(jsonDecode(json)) ?? const <String, dynamic>{};
-      final key = _songProbeKey(songJson, item);
+      final key = songProbeKey(songJson, item);
       final probe = onlineQualityProbeRegistry.peek(key);
       if (probe == null) return const {};
 
@@ -396,12 +413,12 @@ extension PlayerNotifierQuality on PlayerNotifier {
       ];
       // 真实体积探测关闭时跳过 Range 请求，仅元数据自报值兜底
       final realSizes =
-          _ref.read(settingsProvider).valueOrNull?.showRealQualitySizes ??
+          stateRef.read(settingsProvider).valueOrNull?.showRealQualitySizes ??
           false;
       for (final q in keys) {
         final entry = _entryForShown(entries, q);
         if (entry != null) {
-          final cached = _qualitySizeByUrl[entry.url];
+          final cached = qualitySizeByUrl[entry.url];
           if (cached != null) {
             out[q] = QualitySizeInfo(url: entry.url, bytes: cached);
             continue;
@@ -418,7 +435,7 @@ extension PlayerNotifierQuality on PlayerNotifier {
             final info = jsonDecode(raw);
             final size = info is Map<String, dynamic> ? info['size'] : null;
             if (size is num && size > 0) {
-              _qualitySizeByUrl[entry.url] = size.toInt();
+              qualitySizeByUrl[entry.url] = size.toInt();
               out[q] = QualitySizeInfo(url: entry.url, bytes: size.toInt());
               continue;
             }
@@ -461,7 +478,7 @@ extension PlayerNotifierQuality on PlayerNotifier {
         if (norm == null || out.containsKey(norm)) continue;
         final v = entry.value;
         final size = v is Map ? v['size'] : null;
-        final bytes = PlayerNotifier._parseQualitySize(size);
+        final bytes = PlayerNotifier.parseQualitySize(size);
         if (bytes != null) out[norm] = bytes;
       }
     }
@@ -496,12 +513,12 @@ extension PlayerNotifierQuality on PlayerNotifier {
     if (json == null || json.isEmpty) return const [];
     try {
       final songJson = jsonMap(jsonDecode(json)) ?? const <String, dynamic>{};
-      final key = _songProbeKey(songJson, item!);
+      final key = songProbeKey(songJson, item!);
       final probe = onlineQualityProbeRegistry.ensure(
         key,
-        _buildResolveCallback(songJson, item),
+        buildResolveCallback(songJson, item),
       );
-      _activeProbeKey = key;
+      activeProbeKey = key;
       state = state.copyWith(qualityMenuProbing: true);
 
       final declared = await _declaredQualities(songJson);
@@ -515,7 +532,7 @@ extension PlayerNotifierQuality on PlayerNotifier {
         unawaited(
           guardFuture(
             _probeInBackground(probe, declared, base),
-            tag: 'lib/src/player/player_provider.quality.dart:507',
+            tag: 'lib/src/player/player_provider.quality.dart:533',
           ),
         );
         return base;
@@ -636,7 +653,7 @@ extension PlayerNotifierQuality on PlayerNotifier {
       return false;
     }
     if (pluginId == null || pluginId.isEmpty) return false;
-    final engine = _ref.read(pluginEngineProvider).valueOrNull;
+    final engine = stateRef.read(pluginEngineProvider).valueOrNull;
     if (engine == null || !bakaManager.isBakaPlugin(engine, pluginId)) {
       return false;
     }

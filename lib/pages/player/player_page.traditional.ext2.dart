@@ -1,6 +1,6 @@
-part of 'player_page.dart';
+part of 'player_page.traditional.dart';
 
-extension _TraditionalPlayerLayoutStatePart2 on _TraditionalPlayerLayoutState {
+extension _TraditionalPlayerLayoutStatePart2 on TraditionalPlayerLayoutState {
   Widget _buildCoverSection(
     BuildContext context, {
     bool showLyricPreview = true,
@@ -25,7 +25,7 @@ extension _TraditionalPlayerLayoutStatePart2 on _TraditionalPlayerLayoutState {
                   'right' => Alignment.centerRight,
                   _ => Alignment.centerLeft,
                 },
-                child: _LyricPreview(
+                child: LyricPreview(
                   current: widget.current,
                   align: _coverLyricAlign,
                 ),
@@ -83,7 +83,7 @@ extension _TraditionalPlayerLayoutStatePart2 on _TraditionalPlayerLayoutState {
                   child: CoverReturnSource(
                     songPath: widget.current?.path,
                     networkUrl: widget.current?.coverUrl,
-                    child: _TraditionalCover(
+                    child: TraditionalCover(
                       size: coverSize,
                       current: widget.current,
                       eq: _eq,
@@ -109,7 +109,7 @@ extension _TraditionalPlayerLayoutStatePart2 on _TraditionalPlayerLayoutState {
                     _ => Alignment.centerLeft,
                   },
                   child: showLyricPreview
-                      ? _LyricPreview(
+                      ? LyricPreview(
                           current: widget.current,
                           align: _coverLyricAlign,
                         )
@@ -125,7 +125,7 @@ extension _TraditionalPlayerLayoutStatePart2 on _TraditionalPlayerLayoutState {
 
   Widget _buildCaption(BuildContext context, {required double inset}) {
     final c = widget.current;
-    final chain = _resolveAudioChain(ref, c);
+    final chain = resolveAudioChain(ref, c);
     final isFav =
         c != null &&
         ref.watch(favoritesProvider.select((s) => s.contains(c.path)));
@@ -142,7 +142,7 @@ extension _TraditionalPlayerLayoutStatePart2 on _TraditionalPlayerLayoutState {
               children: [
                 SizedBox(
                   height: (20 * 1.2).ceilToDouble(),
-                  child: _Marquee(
+                  child: Marquee(
                     text: c?.title ?? '',
                     style: const TextStyle(
                       color: Colors.white,
@@ -177,8 +177,8 @@ extension _TraditionalPlayerLayoutStatePart2 on _TraditionalPlayerLayoutState {
                       runSpacing: 4,
                       children: [
                         if (chain.known)
-                          _AudioFormatBadge(chain: chain, dense: true),
-                        const _SpatialAudioBadge(),
+                          AudioFormatBadge(chain: chain, dense: true),
+                        const SpatialAudioBadge(),
                       ],
                     ),
                   ),
@@ -198,7 +198,7 @@ extension _TraditionalPlayerLayoutStatePart2 on _TraditionalPlayerLayoutState {
                     width: 28,
                     height: 28,
                     child: CustomPaint(
-                      painter: _DislikeStrokePainter(
+                      painter: DislikeStrokePainter(
                         color: Colors.white.withValues(alpha: 0.9),
                       ),
                       child: Icon(
@@ -223,7 +223,7 @@ extension _TraditionalPlayerLayoutStatePart2 on _TraditionalPlayerLayoutState {
               },
               child: Padding(
                 padding: const EdgeInsets.all(6),
-                child: _StateSwapIcon(
+                child: StateSwapIcon(
                   stateKey: isFav,
                   child: themeSlotIcon(
                     ref,
@@ -250,14 +250,12 @@ extension _TraditionalPlayerLayoutStatePart2 on _TraditionalPlayerLayoutState {
       showXianYuToast(context, tr('请先登录后使用每日推荐'));
       return;
     }
-    try {
-      await ref.read(authProvider.notifier).requestAction(
-        'report_daily_dislike',
-        {'ciyuanxi_id': ciyuanxiId, 'song_name': c.title, 'singer': c.artist},
-      );
-    } catch (e) {
-      AppLog.warn('ui', '上报不喜欢的歌曲失败: $e');
-    }
+    await reportDailyDislike(
+      ref.read(authProvider.notifier).requestAction,
+      ciyuanxiId,
+      c.title,
+      c.artist,
+    );
     if (!context.mounted) return;
     showXianYuToast(context, tr('已减少此类推荐'));
     await ref.read(playerProvider.notifier).next();
@@ -304,15 +302,15 @@ extension _TraditionalPlayerLayoutStatePart2 on _TraditionalPlayerLayoutState {
                 context,
                 icon: Icons.graphic_eq,
                 tooltip: tr('音效'),
-                active: !bypass && _hasPlayerEffects(sfx),
+                active: !bypass && hasPlayerEffects(sfx),
                 enabled: !mvRequested,
-                iconWidget: _StateSwapIcon(
-                  stateKey: !bypass && _hasPlayerEffects(sfx),
+                iconWidget: StateSwapIcon(
+                  stateKey: !bypass && hasPlayerEffects(sfx),
                   child: Icon(
                     Icons.graphic_eq,
                     color: mvRequested
                         ? Colors.white.withValues(alpha: 0.32)
-                        : (!bypass && _hasPlayerEffects(sfx)
+                        : (!bypass && hasPlayerEffects(sfx)
                               ? Theme.of(context).colorScheme.primary
                               : Colors.white.withValues(alpha: 0.85)),
                   ),
@@ -336,7 +334,7 @@ extension _TraditionalPlayerLayoutStatePart2 on _TraditionalPlayerLayoutState {
                   final c = current;
                   if (c == null) return;
                   if (c.isOnline) {
-                    _showQualitySheet(context, ref);
+                    showQualitySheet(context, ref);
                   } else {
                     showXianYuToast(context, tr('本地音乐以原音质播放'));
                   }
@@ -364,7 +362,7 @@ extension _TraditionalPlayerLayoutStatePart2 on _TraditionalPlayerLayoutState {
                     );
                     return;
                   }
-                  _showDownloadQualitySheet(context, ref, current);
+                  showDownloadQualitySheet(context, ref, current);
                 },
               ),
             ),
@@ -378,7 +376,7 @@ extension _TraditionalPlayerLayoutStatePart2 on _TraditionalPlayerLayoutState {
                   ref,
                   'player.comment',
                   size: 24,
-                  fallback: _MessageCircleIcon(
+                  fallback: MessageCircleIcon(
                     size: 24,
                     color: current != null && current.isOnline
                         ? Colors.white.withValues(alpha: 0.85)

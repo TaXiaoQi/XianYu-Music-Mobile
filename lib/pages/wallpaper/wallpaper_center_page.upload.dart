@@ -1,19 +1,42 @@
-part of 'wallpaper_center_page.dart';
+import 'dart:convert';
+import 'dart:async';
+import 'dart:io';
+import 'dart:ui' as ui;
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image/image.dart' as img;
+import 'package:image_picker/image_picker.dart';
+import 'package:path/path.dart' as p;
+import '../../src/core/application_logger.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:video_player/video_player.dart';
+import '../../src/auth/account_api.dart';
+import '../../src/auth/auth_provider.dart';
+import '../../src/core/app_colors.dart';
+import '../../src/core/json_safe.dart';
+import '../../src/core/motion_photo.dart';
+import '../../src/core/settings.dart';
+import '../../src/widgets/sheet_dialog.dart';
+import '../../src/widgets/app_toast.dart';
+import '../../src/i18n/i18n.dart';
+import '../../src/widgets/press_scale.dart';
+import 'wallpaper_center_page.dart';
 
-class _MyUploadsTab extends ConsumerStatefulWidget {
-  const _MyUploadsTab({this.topInset = 0});
+class MyUploadsTab extends ConsumerStatefulWidget {
+  const MyUploadsTab({super.key, this.topInset = 0});
 
   final double topInset;
 
   @override
-  ConsumerState<_MyUploadsTab> createState() => _MyUploadsTabState();
+  ConsumerState<MyUploadsTab> createState() => _MyUploadsTabState();
 }
 
-class _MyUploadsTabState extends ConsumerState<_MyUploadsTab>
+class _MyUploadsTabState extends ConsumerState<MyUploadsTab>
     with AutomaticKeepAliveClientMixin {
   List<Map<String, dynamic>> _mine = [];
-  bool _loading = false;
-  String? _error;
+  bool loading = false;
+  String? lastError;
   // 请求代际：避免旧 _load 在 _tabRefresh 触发的新 _load 之后返回，
   // 把「上传前」的旧列表写回 UI（新上传看起来消失，直到下次手动刷新）
   int _loadGen = 0;
@@ -33,30 +56,30 @@ class _MyUploadsTabState extends ConsumerState<_MyUploadsTab>
   }
 
   Future<void> _maybeLoad() async {
-    if (_ciyuanxiId != null && _mine.isEmpty && !_loading) {
-      await _load();
+    if (_ciyuanxiId != null && _mine.isEmpty && !loading) {
+      await load();
     }
   }
 
-  Future<void> _load() async {
+  Future<void> load() async {
     if (_ciyuanxiId == null) return;
     final token = ++_loadGen;
     setState(() {
-      _loading = true;
-      _error = null;
+      loading = true;
+      lastError = null;
     });
     try {
       final list = await ref.read(accountApiProvider).fetchMyWallpapers();
       if (!mounted || token != _loadGen) return;
       setState(() {
         _mine = list;
-        _loading = false;
+        loading = false;
       });
     } catch (e) {
       if (!mounted || token != _loadGen) return;
       setState(() {
-        _error = e.toString().replaceFirst(RegExp(r'^AuthException: '), '');
-        _loading = false;
+        lastError = e.toString().replaceFirst(RegExp(r'^AuthException: '), '');
+        loading = false;
       });
     }
   }
@@ -77,7 +100,7 @@ class _MyUploadsTabState extends ConsumerState<_MyUploadsTab>
 
   void _tabRefresh() {
     setState(() => _mine = []);
-    _load();
+    load();
   }
 
   String _statusBadge(String status) {
@@ -111,14 +134,14 @@ class _MyUploadsTabState extends ConsumerState<_MyUploadsTab>
         ),
       );
     }
-    if (_loading) {
+    if (loading) {
       return const Center(child: CircularProgressIndicator());
     }
     return Stack(
       children: [
-        if (_error != null)
+        if (lastError != null)
           Center(
-            child: Text(_error!, style: TextStyle(color: scheme.error)),
+            child: Text(lastError!, style: TextStyle(color: scheme.error)),
           )
         else if (_mine.isEmpty)
           Center(
@@ -129,7 +152,7 @@ class _MyUploadsTabState extends ConsumerState<_MyUploadsTab>
           )
         else
           RefreshIndicator(
-            onRefresh: _load,
+            onRefresh: load,
             child: GridView.builder(
               padding: EdgeInsets.fromLTRB(12, 12 + widget.topInset, 12, 12),
               gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
@@ -139,7 +162,7 @@ class _MyUploadsTabState extends ConsumerState<_MyUploadsTab>
                 childAspectRatio: 0.62,
               ),
               itemCount: _mine.length,
-              itemBuilder: (context, i) => _WallpaperCard(
+              itemBuilder: (context, i) => WallpaperCard(
                 wallpaper: _mine[i],
                 statusBadge: _statusBadge((jsonString(_mine[i]['status']))),
               ),
@@ -185,7 +208,7 @@ class _WallpaperUploadSheetState extends ConsumerState<_WallpaperUploadSheet> {
   bool _posterFromStill = false;
   WallpaperMediaType _displayMode = WallpaperMediaType.video;
   bool _uploading = false;
-  String? _error;
+  String? lastError;
 
   @override
   void dispose() {
@@ -214,7 +237,7 @@ class _WallpaperUploadSheetState extends ConsumerState<_WallpaperUploadSheet> {
       _videoPath = path;
       _picked = still;
       _posterFromStill = still != null;
-      _error = null;
+      lastError = null;
     });
     await _disposeUploadVideo();
     final token = ++_videoToken;
@@ -225,7 +248,7 @@ class _WallpaperUploadSheetState extends ConsumerState<_WallpaperUploadSheet> {
       if (mounted && token == _videoToken) {
         setState(() {
           _videoPath = null;
-          _error = tr('视频无法解析，请换一个文件');
+          lastError = tr('视频无法解析，请换一个文件');
         });
       }
       try {
@@ -254,12 +277,12 @@ class _WallpaperUploadSheetState extends ConsumerState<_WallpaperUploadSheet> {
     unawaited(
       guardFuture(
         c.play(),
-        tag: 'lib/pages/wallpaper/wallpaper_center_page.upload.dart:254',
+        tag: 'lib/pages/wallpaper/wallpaper_center_page.upload.dart:278',
       ),
     );
   }
 
-  Future<void> _pickImage() async {
+  Future<void> pickImage() async {
     try {
       final picked = await ImagePicker().pickImage(
         source: ImageSource.gallery,
@@ -287,14 +310,14 @@ class _WallpaperUploadSheetState extends ConsumerState<_WallpaperUploadSheet> {
       setState(() {
         _picked = picked;
         _videoPath = null;
-        _error = null;
+        lastError = null;
       });
     } catch (e) {
       AppLog.warn('wallpaper', '选择图片失败: $e');
     }
   }
 
-  Future<void> _pickVideo() async {
+  Future<void> pickVideo() async {
     try {
       final picked = await ImagePicker().pickVideo(source: ImageSource.gallery);
       if (picked == null || !mounted) return;
@@ -356,16 +379,16 @@ class _WallpaperUploadSheetState extends ConsumerState<_WallpaperUploadSheet> {
   Future<void> _submit() async {
     final title = _titleCtrl.text.trim();
     if (title.isEmpty) {
-      setState(() => _error = tr('请填写壁纸标题'));
+      setState(() => lastError = tr('请填写壁纸标题'));
       return;
     }
     if (_videoPath == null && _picked == null) {
-      setState(() => _error = tr('请选择壁纸图片或视频'));
+      setState(() => lastError = tr('请选择壁纸图片或视频'));
       return;
     }
     setState(() {
       _uploading = true;
-      _error = null;
+      lastError = null;
     });
     try {
       if (_videoPath != null) {
@@ -406,7 +429,7 @@ class _WallpaperUploadSheetState extends ConsumerState<_WallpaperUploadSheet> {
       if (!mounted) return;
       setState(() {
         _uploading = false;
-        _error = e.toString().replaceFirst(RegExp(r'^AuthException: '), '');
+        lastError = e.toString().replaceFirst(RegExp(r'^AuthException: '), '');
       });
     }
   }
@@ -496,7 +519,7 @@ class _WallpaperUploadSheetState extends ConsumerState<_WallpaperUploadSheet> {
     return PressableScale(
       pressScale: 0.92,
       child: GestureDetector(
-        onTap: _uploading ? null : _pickImage,
+        onTap: _uploading ? null : pickImage,
         child: Container(
           height: videoReady ? 200 : 160,
           decoration: BoxDecoration(
@@ -564,7 +587,7 @@ class _WallpaperUploadSheetState extends ConsumerState<_WallpaperUploadSheet> {
                 child: PressableScale(
                   pressScale: 0.92,
                   child: OutlinedButton.icon(
-                    onPressed: _uploading ? null : _pickImage,
+                    onPressed: _uploading ? null : pickImage,
                     icon: const Icon(Icons.photo_outlined, size: 18),
                     label: Text(tr('选图片')),
                   ),
@@ -575,7 +598,7 @@ class _WallpaperUploadSheetState extends ConsumerState<_WallpaperUploadSheet> {
                 child: PressableScale(
                   pressScale: 0.92,
                   child: OutlinedButton.icon(
-                    onPressed: _uploading ? null : _pickVideo,
+                    onPressed: _uploading ? null : pickVideo,
                     icon: const Icon(Icons.movie_outlined, size: 18),
                     label: Text(tr('选视频')),
                   ),
@@ -611,7 +634,7 @@ class _WallpaperUploadSheetState extends ConsumerState<_WallpaperUploadSheet> {
             decoration: InputDecoration(
               labelText: tr('标题'),
               isDense: true,
-              border: OutlineInputBorder(),
+              border: const OutlineInputBorder(),
             ),
           ),
           const SizedBox(height: 10),
@@ -622,7 +645,7 @@ class _WallpaperUploadSheetState extends ConsumerState<_WallpaperUploadSheet> {
             decoration: InputDecoration(
               labelText: tr('描述（可选）'),
               isDense: true,
-              border: OutlineInputBorder(),
+              border: const OutlineInputBorder(),
             ),
           ),
           const SizedBox(height: 10),
@@ -632,14 +655,14 @@ class _WallpaperUploadSheetState extends ConsumerState<_WallpaperUploadSheet> {
             decoration: InputDecoration(
               labelText: tr('分类（可选，默认「用户上传」）'),
               isDense: true,
-              border: OutlineInputBorder(),
+              border: const OutlineInputBorder(),
             ),
           ),
-          if (_error != null)
+          if (lastError != null)
             Padding(
               padding: const EdgeInsets.only(top: 10),
               child: Text(
-                _error!,
+                lastError!,
                 style: TextStyle(color: scheme.error, fontSize: 12),
               ),
             ),

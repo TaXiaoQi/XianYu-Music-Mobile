@@ -104,7 +104,7 @@ class _ConflictOverallDialog extends StatelessWidget {
                 Expanded(
                   child: Text(
                     tr('设置同步冲突'),
-                    style: TextStyle(
+                    style: const TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.bold,
                       letterSpacing: 0.2,
@@ -348,7 +348,7 @@ class _ConflictCategoryDialogState extends State<_ConflictCategoryDialog> {
                 Expanded(
                   child: Text(
                     tr('按类别选择'),
-                    style: TextStyle(
+                    style: const TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.bold,
                       letterSpacing: 0.2,

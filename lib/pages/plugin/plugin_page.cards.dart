@@ -1,7 +1,27 @@
-part of 'plugin_page.dart';
+import 'dart:async';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../src/core/app_colors.dart';
+import '../../src/core/application_logger.dart';
+import '../../src/auth/account_api.dart';
+import '../../src/cloud/cloud_registry.dart';
+import '../../src/plugin/plugin_models.dart';
+import '../../src/plugin/plugin_provider.dart';
+import '../../src/plugin/plugin_subscriptions.dart';
+import '../../src/widgets/batch_action_bar.dart';
+import '../../src/widgets/glass_settings.dart';
+import '../../src/widgets/press_scale.dart';
+import '../../src/widgets/sheet_dialog.dart';
+import '../../src/widgets/source_tag.dart';
+import '../../src/i18n/i18n.dart';
+import 'plugin_delete.dart';
+import 'plugin_page.detail_sheet.dart';
+export 'plugin_page.cards.widgets.dart';
+import 'plugin_page.cards.widgets.dart';
 
-class _SubscriptionSection extends ConsumerWidget {
-  const _SubscriptionSection({
+class SubscriptionSection extends ConsumerWidget {
+  const SubscriptionSection({
+    super.key,
     required this.subscriptions,
     required this.onReinstall,
   });
@@ -129,102 +149,9 @@ class _SubscriptionSection extends ConsumerWidget {
   }
 }
 
-class _EmptyState extends StatelessWidget {
-  const _EmptyState({required this.onInstall});
-  final VoidCallback onInstall;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            Icons.extension_outlined,
-            size: 56,
-            color: appSecondaryFg(scheme),
-          ),
-          const SizedBox(height: 12),
-          Text(tr('还没有安装插件'), style: TextStyle(color: appSecondaryFg(scheme))),
-          const SizedBox(height: 4),
-          Text(
-            tr('支持 LX / MusicFree 格式插件'),
-            style: TextStyle(fontSize: 12, color: appSecondaryFg(scheme)),
-          ),
-          const SizedBox(height: 16),
-          FilledButton.icon(
-            onPressed: onInstall,
-            icon: const Icon(Icons.add),
-            label: Text(tr('安装插件')),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _HoldDragStartListener extends StatefulWidget {
-  const _HoldDragStartListener({required this.index, required this.child});
-
-  final int index;
-  final Widget child;
-
-  @override
-  State<_HoldDragStartListener> createState() => _HoldDragStartListenerState();
-}
-
-class _DelayedDragRecognizerListener
-    extends ReorderableDelayedDragStartListener {
-  const _DelayedDragRecognizerListener({
-    required super.child,
-    required super.index,
-  });
-
-  @override
-  MultiDragGestureRecognizer createRecognizer() {
-    return DelayedMultiDragGestureRecognizer(
-      delay: const Duration(milliseconds: 300),
-      debugOwner: this,
-    );
-  }
-}
-
-class _HoldDragStartListenerState extends State<_HoldDragStartListener> {
-  Timer? _haptic;
-
-  void _onDown(PointerDownEvent _) {
-    _haptic?.cancel();
-    _haptic = Timer(const Duration(milliseconds: 300), () {
-      if (mounted) triggerHaptic(HapticStrength.normal);
-    });
-  }
-
-  void _clear() {
-    _haptic?.cancel();
-    _haptic = null;
-  }
-
-  @override
-  void dispose() {
-    _clear();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Listener(
-      onPointerDown: _onDown,
-      child: _DelayedDragRecognizerListener(
-        index: widget.index,
-        child: widget.child,
-      ),
-    );
-  }
-}
-
-class _CloudCard extends ConsumerWidget {
-  const _CloudCard({
+class CloudCard extends ConsumerWidget {
+  const CloudCard({
+    super.key,
     required this.providerId,
     required this.index,
     required this.dragEnabled,
@@ -379,7 +306,7 @@ class _CloudCard extends ConsumerWidget {
               width: 36,
               child: Center(
                 child: dragEnabled
-                    ? _HoldDragStartListener(
+                    ? HoldDragStartListener(
                         index: index,
                         child: Icon(
                           Icons.drag_indicator,
@@ -430,8 +357,9 @@ class _CloudCard extends ConsumerWidget {
   }
 }
 
-class _PluginCard extends ConsumerWidget {
-  const _PluginCard({
+class PluginCard extends ConsumerWidget {
+  const PluginCard({
+    super.key,
     required this.source,
     required this.index,
     required this.dragEnabled,
@@ -533,7 +461,7 @@ class _PluginCard extends ConsumerWidget {
                           onTap: onToggleSelect ?? () {},
                         )
                       : dragEnabled
-                      ? _HoldDragStartListener(
+                      ? HoldDragStartListener(
                           index: index,
                           child: Icon(
                             Icons.drag_indicator,
@@ -781,7 +709,7 @@ class _PluginCard extends ConsumerWidget {
   Future<void> _openDetail(BuildContext context, WidgetRef ref) async {
     await showSheetDialog<void>(
       context,
-      (ctx) => _PluginDetailSheet(source: source),
+      (ctx) => PluginDetailSheet(source: source),
     );
   }
 
@@ -793,7 +721,7 @@ class _PluginCard extends ConsumerWidget {
     unawaited(
       guardFuture(
         confirmRemovePlugin(context, ref, source),
-        tag: 'lib/pages/plugin/plugin_page.cards.dart:795',
+        tag: 'lib/pages/plugin/plugin_page.cards.dart:722',
       ),
     );
   }

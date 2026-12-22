@@ -3,45 +3,35 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
-import 'package:crypto/crypto.dart' show sha256;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../auth/account_api.dart';
 import '../auth/auth_provider.dart';
 import '../cloud/cloud_credentials_store.dart';
 import '../cloud/cloud_folder_selection_store.dart';
 import '../core/application_logger.dart';
 import '../core/text_norm.dart';
-import '../core/db_path.dart';
 import '../core/json_safe.dart';
-import '../core/settings.dart';
 import '../favorites/favorites_provider.dart';
 import '../home/home_providers.dart' show pullListenServerSnapshot;
 import '../library/library_provider.dart';
 import '../notifications/notification_service.dart';
 import '../playlist/playlist_provider.dart';
-import '../playlist/playlist_store.dart';
-import '../player/player_provider.dart' show QueueItem;
 import '../plugin/plugin_backup_import.dart';
 import '../plugin/plugin_provider.dart';
-import '../plugin/plugin_subscriptions.dart';
-import '../plugin/plugin_sync_crypto.dart';
-import '../plugin/plugin_user_vars.dart';
-import 'plugin_sync_state.dart';
-import 'favorites_sync_state.dart';
-import 'playlist_song_sync_state.dart';
-import 'playlist_sync_ops.dart';
-import '../recent/recent_provider.dart';
-import '../rust/api.dart' as rust;
-import 'settings_conflict_dialog.dart';
 import '../i18n/i18n.dart';
-part 'sync_provider.playlist.dart';
-part 'sync_provider.favorites.dart';
-part 'sync_provider.plugins.dart';
-part 'sync_provider.settings.dart';
-part 'sync_provider.cloud.dart';
+import 'sync_provider.cloud.dart';
+import 'sync_provider.favorites.dart';
+import 'sync_provider.playlist.dart';
+import 'sync_provider.plugins.dart';
+import 'sync_provider.settings.dart';
+import '../player/player_provider.types.dart';
+export 'sync_provider.cloud.dart';
+export 'sync_provider.favorites.dart';
+export 'sync_provider.playlist.dart';
+export 'sync_provider.plugins.dart';
+export 'sync_provider.settings.dart';
 
 class UploadConfig {
   final bool playlists;
@@ -225,20 +215,23 @@ class SyncManualCtx {
 }
 
 class SyncNotifier extends StateNotifier<SyncState> {
-  SyncNotifier(this._ref) : super(const SyncState()) {
+  SyncNotifier(this.stateRef) : super(const SyncState()) {
     _init();
-    _ref.listen<bool>(authProvider.select((s) => s.user != null), (prev, next) {
+    stateRef.listen<bool>(authProvider.select((s) => s.user != null), (
+      prev,
+      next,
+    ) {
       if (prev == true && next == false) _resetLoginSyncFlag();
     });
     // 网盘凭据变更（绑定/解绑/轮换）→ 防抖后自动上传
-    _ref.read(cloudCredentialsStoreProvider).onPersisted =
+    stateRef.read(cloudCredentialsStoreProvider).onPersisted =
         _scheduleCloudCredsUpload;
     // 网盘目录选择变更（勾选/取消勾选/同步合并）→ 随凭据密封串一并上传
-    _ref.read(cloudFolderSelectionStoreProvider).onPersisted =
+    stateRef.read(cloudFolderSelectionStoreProvider).onPersisted =
         _scheduleCloudCredsUpload;
   }
 
-  final Ref _ref;
+  final Ref stateRef;
   static const _uploadKey = 'sync_upload_config';
   static const _autoSyncKey = 'sync_auto_config';
   static const _loginSyncKey = 'sync_login_synced';
@@ -252,7 +245,9 @@ class SyncNotifier extends StateNotifier<SyncState> {
     if (_loginSyncInProgress) return; // 登录同步流程内会统一上传，避免重复
     _cloudCredsUploadTimer?.cancel();
     _cloudCredsUploadTimer = Timer(const Duration(seconds: 3), () {
-      final loggedIn = _ref.read(authProvider.select((s) => s.user != null));
+      final loggedIn = stateRef.read(
+        authProvider.select((s) => s.user != null),
+      );
       if (!loggedIn) return;
       _cloudCredsSyncSvc.upload();
     });
@@ -260,7 +255,7 @@ class SyncNotifier extends StateNotifier<SyncState> {
 
   // ---- 域同步服务装配 ----
   /// 状态写权限收口：透镜在类体内创建，域同步服务类经注入读写各域状态。
-  SyncDomainLens _lens(
+  SyncDomainLens lens(
     SyncItemState Function(SyncState) pick,
     SyncState Function(SyncState, SyncItemState) place,
   ) => SyncDomainLens(
@@ -269,36 +264,36 @@ class SyncNotifier extends StateNotifier<SyncState> {
   );
 
   PlaylistSyncService get _playlistSyncSvc => PlaylistSyncService(
-    _ref,
-    _lens((s) => s.playlistSync, (s, v) => s.copyWith(playlistSync: v)),
+    stateRef,
+    lens((s) => s.playlistSync, (s, v) => s.copyWith(playlistSync: v)),
   );
 
   FavoritesSyncService get _favoritesSyncSvc => FavoritesSyncService(
-    _ref,
-    _lens((s) => s.favoritesSync, (s, v) => s.copyWith(favoritesSync: v)),
+    stateRef,
+    lens((s) => s.favoritesSync, (s, v) => s.copyWith(favoritesSync: v)),
   );
 
   PluginsSyncService get _pluginsSyncSvc => PluginsSyncService(
-    _ref,
-    _lens((s) => s.pluginSync, (s, v) => s.copyWith(pluginSync: v)),
+    stateRef,
+    lens((s) => s.pluginSync, (s, v) => s.copyWith(pluginSync: v)),
   );
 
   SettingsSyncService get _settingsSyncSvc => SettingsSyncService(
-    _ref,
-    _lens((s) => s.settingsSync, (s, v) => s.copyWith(settingsSync: v)),
+    stateRef,
+    lens((s) => s.settingsSync, (s, v) => s.copyWith(settingsSync: v)),
     uploadConfig: () => state.uploadConfig,
     playlists: _playlistSyncSvc,
     plugins: _pluginsSyncSvc,
   );
 
   HistorySyncService get _historySyncSvc => HistorySyncService(
-    _ref,
-    _lens((s) => s.historySync, (s, v) => s.copyWith(historySync: v)),
+    stateRef,
+    lens((s) => s.historySync, (s, v) => s.copyWith(historySync: v)),
   );
 
   CloudCredsSyncService get _cloudCredsSyncSvc => CloudCredsSyncService(
-    _ref,
-    _lens((s) => s.cloudCredsSync, (s, v) => s.copyWith(cloudCredsSync: v)),
+    stateRef,
+    lens((s) => s.cloudCredsSync, (s, v) => s.copyWith(cloudCredsSync: v)),
   );
 
   // ---- 对外同步入口（薄委托，公共 API 不变）----
@@ -345,7 +340,7 @@ class SyncNotifier extends StateNotifier<SyncState> {
   Future<void> syncListenStats() async {
     // 快照双向同步已废弃，听歌时长由 delta 增量上报统一维护；此处只做纯
     // 快照拉取（零 delta 不入账），登录同步与自动同步心跳复用同一路径
-    await pullListenServerSnapshot(_ref);
+    await pullListenServerSnapshot(stateRef);
   }
 
   Future<void> _init() async {
@@ -394,7 +389,7 @@ class SyncNotifier extends StateNotifier<SyncState> {
   Future<void> syncOnLoginSuccess(BuildContext context) async {
     if (_loginSyncCompleted || _loginSyncInProgress) return;
     _loginSyncInProgress = true;
-    _ref.read(bgSyncSourceProvider.notifier).state = '登录同步';
+    stateRef.read(bgSyncSourceProvider.notifier).state = '登录同步';
     final upload = state.uploadConfig;
     try {
       // 各数据域并发执行（域内先后顺序保持原语义：上传/下载依赖不变）。
@@ -436,7 +431,7 @@ class SyncNotifier extends StateNotifier<SyncState> {
       // UI 段并发结束后串行：通知弹窗与设置冲突对话框需要独占交互，
       // 且设置同步内部可能联动歌单/插件域，须等对应域空闲后执行。
       if (context.mounted) {
-        await _ref
+        await stateRef
             .read(notificationServiceProvider)
             .showPendingListenResetNotice(context);
       }
@@ -454,7 +449,7 @@ class SyncNotifier extends StateNotifier<SyncState> {
         AppLog.warn('sync', '记录登录同步标记失败: $e');
       }
       _loginSyncInProgress = false;
-      _ref.read(bgSyncSourceProvider.notifier).state = null;
+      stateRef.read(bgSyncSourceProvider.notifier).state = null;
     }
   }
 
@@ -501,7 +496,7 @@ class SyncNotifier extends StateNotifier<SyncState> {
           final p = item is Map ? jsonNullableString(item['path']) : null;
           final title = item is Map ? jsonNullableString(item['title']) : null;
           if (p != null && p.isNotEmpty) {
-            await _ref
+            await stateRef
                 .read(favoritesProvider.notifier)
                 .add(
                   QueueItem(
@@ -517,9 +512,9 @@ class SyncNotifier extends StateNotifier<SyncState> {
         return tr('成功导入备份：包含 {n} 首收藏曲目', {'n': importedFavs});
       }
 
-      final pluginSources = _ref.read(pluginManagerProvider).sources;
+      final pluginSources = stateRef.read(pluginManagerProvider).sources;
       final prepared = preparePluginBackupImport(jsonContent, pluginSources);
-      final importedPlaylists = await _ref
+      final importedPlaylists = await stateRef
           .read(playlistManagerProvider.notifier)
           .addFromBackup(prepared);
 
@@ -537,7 +532,7 @@ class SyncNotifier extends StateNotifier<SyncState> {
     }
   }
 
-  static String _classifySyncSong(ImportedSong s) {
+  static String classifySyncSong(ImportedSong s) {
     final path = s.path;
     if (path.startsWith('lx://') ||
         path.startsWith('plugin://') ||
@@ -548,7 +543,7 @@ class SyncNotifier extends StateNotifier<SyncState> {
     return 'local';
   }
 
-  static bool _isOnlineSyncPath(String path) =>
+  static bool isOnlineSyncPath(String path) =>
       path.startsWith('lx://') ||
       path.startsWith('plugin://') ||
       path.startsWith('http://') ||
@@ -556,15 +551,15 @@ class SyncNotifier extends StateNotifier<SyncState> {
 
   static String _normMeta(String s) => simpleMatchNorm(s);
 
-  static Map<String, dynamic> _asMap(Object? v) =>
+  static Map<String, dynamic> asMap(Object? v) =>
       jsonMap(v) ?? const <String, dynamic>{};
 
-  static String? _httpCover(Object? v) {
+  static String? httpCover(Object? v) {
     final s = v?.toString() ?? '';
     return s.startsWith('http://') || s.startsWith('https://') ? s : null;
   }
 
-  static String? _lxSourceOf(String path) {
+  static String? lxSourceOf(String path) {
     if (!path.startsWith('lx://')) return null;
     final rest = path.substring('lx://'.length);
     final slash = rest.indexOf('/');
@@ -572,7 +567,7 @@ class SyncNotifier extends StateNotifier<SyncState> {
     return rest.substring(0, slash);
   }
 
-  static String? _lxSongmidOf(String path) {
+  static String? lxSongmidOf(String path) {
     if (!path.startsWith('lx://')) return null;
     final rest = path.substring('lx://'.length);
     final slash = rest.indexOf('/');
@@ -581,7 +576,7 @@ class SyncNotifier extends StateNotifier<SyncState> {
     return id.isEmpty ? null : id;
   }
 
-  static bool _isLocalFilePath(String path) =>
+  static bool isLocalFilePath(String path) =>
       path.isNotEmpty &&
       !path.startsWith('lx://') &&
       !path.startsWith('plugin://') &&
@@ -589,7 +584,7 @@ class SyncNotifier extends StateNotifier<SyncState> {
       !path.startsWith('https://');
 
   static ({Map<String, Song> byPath, Map<String, List<Song>> byMeta})
-  _buildLibraryIndex(Ref ref) {
+  buildLibraryIndex(Ref ref) {
     final library = ref.read(libraryProvider);
     final byPath = <String, Song>{};
     final byMeta = <String, List<Song>>{};
@@ -601,7 +596,7 @@ class SyncNotifier extends StateNotifier<SyncState> {
     return (byPath: byPath, byMeta: byMeta);
   }
 
-  static Song? _matchLocalLibrarySong(
+  static Song? matchLocalLibrarySong(
     Map<String, Song> byPath,
     Map<String, List<Song>> byMeta,
     String cloudPath,
@@ -609,7 +604,7 @@ class SyncNotifier extends StateNotifier<SyncState> {
     String artist,
     int durationSec,
   ) {
-    if (!_isLocalFilePath(cloudPath)) return null;
+    if (!isLocalFilePath(cloudPath)) return null;
     final direct = byPath[cloudPath];
     if (direct != null) return direct;
     final candidates =
@@ -630,10 +625,10 @@ class SyncNotifier extends StateNotifier<SyncState> {
   }
   // ==================== 插件同步 ====================
 
-  static String _encodeRevBase64(String s) =>
+  static String encodeRevBase64(String s) =>
       String.fromCharCodes(base64Encode(utf8.encode(s)).codeUnits.reversed);
 
-  static String _decodeRevBase64(String s) =>
+  static String decodeRevBase64(String s) =>
       utf8.decode(base64Decode(String.fromCharCodes(s.codeUnits.reversed)));
 }
 

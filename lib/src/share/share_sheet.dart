@@ -48,7 +48,7 @@ Future<void> showSongShareSheet(
             padding: const EdgeInsets.fromLTRB(20, 18, 20, 14),
             child: Text(
               tr('分享'),
-              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
             ),
           ),
           const Divider(height: 1, thickness: 0.5),

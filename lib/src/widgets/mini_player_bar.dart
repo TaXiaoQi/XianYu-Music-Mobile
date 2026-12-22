@@ -181,7 +181,7 @@ class MiniBarPositionStore {
     unawaited(
       guardFuture(
         _write(landscape ? _kLandscape : _kPortrait, pos),
-        tag: 'lib/src/widgets/mini_player_bar.dart:181',
+        tag: 'lib/src/widgets/mini_player_bar.dart:182',
       ),
     );
   }
@@ -313,7 +313,7 @@ class _MiniPlayerBarState extends ConsumerState<MiniPlayerBar>
               }
             });
           }),
-          tag: 'lib/src/widgets/mini_player_bar.dart:300',
+          tag: 'lib/src/widgets/mini_player_bar.dart:306',
         ),
       );
     } else if (_lastLandscape != landscape) {
@@ -618,7 +618,7 @@ class _MiniPlayerBarState extends ConsumerState<MiniPlayerBar>
                               ?.call() ??
                           from,
                     ),
-                tag: 'lib/src/widgets/mini_player_bar.dart:592',
+                tag: 'lib/src/widgets/mini_player_bar.dart:601',
               ),
             );
           }

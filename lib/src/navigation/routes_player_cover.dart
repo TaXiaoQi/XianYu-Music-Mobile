@@ -1,7 +1,17 @@
-part of 'routes.dart';
+import 'dart:async';
+import 'package:flutter/material.dart';
+import '../core/application_logger.dart';
+import '../widgets/predictive_back_transitions.dart';
+import '../widgets/ios_edge_back_driver.dart';
+import '../widgets/flying_cover.dart';
+import '../widgets/predictive_cover_return.dart';
+import '../widgets/custom_background.dart';
+import '../widgets/route_static_snapshot.dart';
+import 'routes_cover.cover.dart';
+import 'routes_cover.zoom.dart';
 
-class _PlayerCoverPage extends Page<void> {
-  const _PlayerCoverPage({
+class PlayerCoverPage extends Page<void> {
+  const PlayerCoverPage({
     super.key,
     required this.builder,
     required this.predictiveBack,
@@ -86,7 +96,7 @@ class _PlayerCoverPage extends Page<void> {
               flight.whenComplete(() {
                 predictiveCoverReturn.returning.value = false;
               }),
-              tag: 'lib/src/navigation/routes_player_cover.dart:84',
+              tag: 'lib/src/navigation/routes_player_cover.dart:95',
             ),
           );
         },
@@ -98,7 +108,7 @@ class _PlayerCoverPage extends Page<void> {
   }
 }
 
-class _PlayerCoverRoute extends PageRoute<void> with _CoverGestureCommit<void> {
+class _PlayerCoverRoute extends PageRoute<void> with CoverGestureCommit<void> {
   _PlayerCoverRoute({
     required super.settings,
     required this.builder,
@@ -184,11 +194,11 @@ class _PlayerCoverRoute extends PageRoute<void> with _CoverGestureCommit<void> {
       child: PredictiveBackGestureDetector(
         route: this,
         builder: (context, phase, startBackEvent, currentBackEvent) {
-          return _CurvedCache(
+          return CurvedCache(
             parent: animation,
             curve: Curves.easeOutCubic,
             reverseCurve: Curves.easeInCubic,
-            builder: (context, curved) => _CurvedCache(
+            builder: (context, curved) => CurvedCache(
               parent: animation,
               curve: const Interval(0, 0.45, curve: Curves.easeOut),
               reverseCurve: const Interval(0, 0.45, curve: Curves.easeIn),

@@ -1,261 +1,262 @@
-part of 'account_api.dart';
+import '../core/settings.dart';
+import 'account_api.settings_sync.extras.dart';
 
-final List<_ExtraField> _mobileExtrasCodecPart1 = <_ExtraField>[
+final List<ExtraField> mobileExtrasCodecPart1 = <ExtraField>[
   // --- 通用 / 列表 ---
-  _ExtraField(
+  ExtraField(
     'enableScrollToTopButton',
     (s) => s.enableScrollToTopButton,
-    (s, v) => s.copyWith(enableScrollToTopButton: _bOf(v)),
+    (s, v) => s.copyWith(enableScrollToTopButton: bOf(v)),
   ),
-  _ExtraField(
+  ExtraField(
     'showLyricsRomaji',
     (s) => s.showLyricsRomaji,
-    (s, v) => s.copyWith(showLyricsRomaji: _bOf(v)),
+    (s, v) => s.copyWith(showLyricsRomaji: bOf(v)),
   ),
-  _ExtraField(
+  ExtraField(
     'lyricBlur',
     (s) => s.lyricBlur,
-    (s, v) => s.copyWith(lyricBlur: _bOf(v)),
+    (s, v) => s.copyWith(lyricBlur: bOf(v)),
   ),
-  _ExtraField(
+  ExtraField(
     'songClickAction',
     (s) => s.songClickAction,
-    (s, v) => s.copyWith(songClickAction: _sOf(v)),
+    (s, v) => s.copyWith(songClickAction: sOf(v)),
   ),
-  _ExtraField(
+  ExtraField(
     'enablePredictiveBack',
     (s) => s.enablePredictiveBack,
-    (s, v) => s.copyWith(enablePredictiveBack: _bOf(v)),
+    (s, v) => s.copyWith(enablePredictiveBack: bOf(v)),
   ),
-  _ExtraField(
+  ExtraField(
     'language',
     (s) => s.language.name,
     (s, v) =>
-        s.copyWith(language: _eOf(AppLanguage.values, v, AppLanguage.system)),
+        s.copyWith(language: eOf(AppLanguage.values, v, AppLanguage.system)),
   ),
-  _ExtraField(
+  ExtraField(
     'listSize',
     (s) => s.listSize.name,
-    (s, v) => s.copyWith(listSize: _eOf(ListSize.values, v, ListSize.medium)),
+    (s, v) => s.copyWith(listSize: eOf(ListSize.values, v, ListSize.medium)),
   ),
-  _ExtraField(
+  ExtraField(
     'fontSize',
     (s) => s.fontSize.name,
     (s, v) =>
-        s.copyWith(fontSize: _eOf(AppFontSize.values, v, AppFontSize.system)),
+        s.copyWith(fontSize: eOf(AppFontSize.values, v, AppFontSize.system)),
   ),
-  _ExtraField(
+  ExtraField(
     'uiScaleIndex',
     (s) => s.uiScaleIndex,
-    (s, v) => s.copyWith(uiScaleIndex: _iOf(v)),
+    (s, v) => s.copyWith(uiScaleIndex: iOf(v)),
   ),
-  _ExtraField(
+  ExtraField(
     'uiScaleUnified',
     (s) => s.uiScaleUnified,
-    (s, v) => s.copyWith(uiScaleUnified: _bOf(v)),
+    (s, v) => s.copyWith(uiScaleUnified: bOf(v)),
   ),
-  _ExtraField(
+  ExtraField(
     'uiScaleIndexLandscape',
     (s) => s.uiScaleIndexLandscape,
-    (s, v) => s.copyWith(uiScaleIndexLandscape: _iOf(v)),
+    (s, v) => s.copyWith(uiScaleIndexLandscape: iOf(v)),
   ),
-  _ExtraField(
+  ExtraField(
     'hapticStrength',
     (s) => s.hapticStrength,
-    (s, v) => s.copyWith(hapticStrength: _iOf(v)),
+    (s, v) => s.copyWith(hapticStrength: iOf(v)),
   ),
-  _ExtraField(
+  ExtraField(
     'performanceMode',
     (s) => s.performanceMode.name,
     (s, v) => s.copyWith(
-      performanceMode: _eOf(PerformanceMode.values, v, PerformanceMode.auto),
+      performanceMode: eOf(PerformanceMode.values, v, PerformanceMode.auto),
     ),
   ),
-  _ExtraField(
+  ExtraField(
     'updateCheckMode',
     (s) => s.updateCheckMode,
-    (s, v) => s.copyWith(updateCheckMode: _sOf(v)),
+    (s, v) => s.copyWith(updateCheckMode: sOf(v)),
   ),
   // --- 外观 / 玻璃质感 ---
-  _ExtraField(
+  ExtraField(
     'liquidGlass',
     (s) => s.liquidGlass,
-    (s, v) => s.copyWith(liquidGlass: _bOf(v)),
+    (s, v) => s.copyWith(liquidGlass: bOf(v)),
   ),
-  _ExtraField(
+  ExtraField(
     'playerLiquidGlass',
     (s) => s.playerLiquidGlass,
-    (s, v) => s.copyWith(playerLiquidGlass: _bOf(v)),
+    (s, v) => s.copyWith(playerLiquidGlass: bOf(v)),
   ),
-  _ExtraField(
+  ExtraField(
     'playerFlowingBackground',
     (s) => s.playerFlowingBackground,
-    (s, v) => s.copyWith(playerFlowingBackground: _bOf(v)),
+    (s, v) => s.copyWith(playerFlowingBackground: bOf(v)),
   ),
-  _ExtraField(
+  ExtraField(
     'frostedGlass',
     (s) => s.frostedGlass,
-    (s, v) => s.copyWith(frostedGlass: _bOf(v)),
+    (s, v) => s.copyWith(frostedGlass: bOf(v)),
   ),
-  _ExtraField(
+  ExtraField(
     'frostedGlassLevel',
     (s) => s.frostedGlassLevel.name,
     (s, v) => s.copyWith(
-      frostedGlassLevel: _eOf(
+      frostedGlassLevel: eOf(
         FrostedGlassLevel.values,
         v,
         FrostedGlassLevel.medium,
       ),
     ),
   ),
-  _ExtraField(
+  ExtraField(
     'liquidGlassQuality',
     (s) => s.liquidGlassQuality.name,
     (s, v) => s.copyWith(
-      liquidGlassQuality: _eOf(
+      liquidGlassQuality: eOf(
         LiquidGlassQuality.values,
         v,
         LiquidGlassQuality.medium,
       ),
     ),
   ),
-  _ExtraField(
+  ExtraField(
     'playerStyle',
     (s) => s.playerStyle.name,
     (s, v) => s.copyWith(
-      playerStyle: _eOf(PlayerStyle.values, v, PlayerStyle.traditional),
+      playerStyle: eOf(PlayerStyle.values, v, PlayerStyle.traditional),
     ),
   ),
-  _ExtraField(
+  ExtraField(
     'immersiveCover',
     (s) => s.immersiveCover,
-    (s, v) => s.copyWith(immersiveCover: _bOf(v)),
+    (s, v) => s.copyWith(immersiveCover: bOf(v)),
   ),
   // --- 导航 / 布局 ---
-  _ExtraField(
+  ExtraField(
     'floatingNavBar',
     (s) => s.floatingNavBar,
-    (s, v) => s.copyWith(floatingNavBar: _bOf(v)),
+    (s, v) => s.copyWith(floatingNavBar: bOf(v)),
   ),
-  _ExtraField(
+  ExtraField(
     'floatingSearchBar',
     (s) => s.floatingSearchBar,
-    (s, v) => s.copyWith(floatingSearchBar: _bOf(v)),
+    (s, v) => s.copyWith(floatingSearchBar: bOf(v)),
   ),
-  _ExtraField(
+  ExtraField(
     'navShowPlugins',
     (s) => s.navShowPlugins,
-    (s, v) => s.copyWith(navShowPlugins: _bOf(v)),
+    (s, v) => s.copyWith(navShowPlugins: bOf(v)),
   ),
-  _ExtraField(
+  ExtraField(
     'navOrderPortrait',
     (s) => s.navOrderPortrait,
-    (s, v) => s.copyWith(navOrderPortrait: _lOf(v)),
+    (s, v) => s.copyWith(navOrderPortrait: lOf(v)),
   ),
-  _ExtraField(
+  ExtraField(
     'navOrderLandscape',
     (s) => s.navOrderLandscape,
-    (s, v) => s.copyWith(navOrderLandscape: _lOf(v)),
+    (s, v) => s.copyWith(navOrderLandscape: lOf(v)),
   ),
-  _ExtraField(
+  ExtraField(
     'navBarPosition',
     (s) => s.navBarPosition.name,
     (s, v) => s.copyWith(
-      navBarPosition: _eOf(NavBarPosition.values, v, NavBarPosition.bottom),
+      navBarPosition: eOf(NavBarPosition.values, v, NavBarPosition.bottom),
     ),
   ),
-  _ExtraField(
+  ExtraField(
     'pageTransitionStyle',
     (s) => s.pageTransitionStyle.name,
     (s, v) => s.copyWith(
-      pageTransitionStyle: _eOf(
+      pageTransitionStyle: eOf(
         PageTransitionStyle.values,
         v,
         PageTransitionStyle.cover,
       ),
     ),
   ),
-  _ExtraField(
+  ExtraField(
     'landscapeTransitionEnabled',
     (s) => s.landscapeTransitionEnabled,
-    (s, v) => s.copyWith(landscapeTransitionEnabled: _bOf(v)),
+    (s, v) => s.copyWith(landscapeTransitionEnabled: bOf(v)),
   ),
-  _ExtraField(
+  ExtraField(
     'sideBarExpandDirection',
     (s) => s.sideBarExpandDirection.name,
     (s, v) => s.copyWith(
-      sideBarExpandDirection: _eOf(
+      sideBarExpandDirection: eOf(
         SideBarExpandDirection.values,
         v,
         SideBarExpandDirection.down,
       ),
     ),
   ),
-  _ExtraField(
+  ExtraField(
     'landscapeAutoHideChrome',
     (s) => s.landscapeAutoHideChrome,
-    (s, v) => s.copyWith(landscapeAutoHideChrome: _bOf(v)),
+    (s, v) => s.copyWith(landscapeAutoHideChrome: bOf(v)),
   ),
-  _ExtraField(
+  ExtraField(
     'landscapeTapToHideChrome',
     (s) => s.landscapeTapToHideChrome,
-    (s, v) => s.copyWith(landscapeTapToHideChrome: _bOf(v)),
+    (s, v) => s.copyWith(landscapeTapToHideChrome: bOf(v)),
   ),
-  _ExtraField(
+  ExtraField(
     'landscapeBarSize',
     (s) => s.landscapeBarSize,
-    (s, v) => s.copyWith(landscapeBarSize: _iOf(v)),
+    (s, v) => s.copyWith(landscapeBarSize: iOf(v)),
   ),
-  _ExtraField(
+  ExtraField(
     'miniBarLockPortrait',
     (s) => s.miniBarLockPortrait,
-    (s, v) => s.copyWith(miniBarLockPortrait: _bOf(v)),
+    (s, v) => s.copyWith(miniBarLockPortrait: bOf(v)),
   ),
-  _ExtraField(
+  ExtraField(
     'miniBarLockLandscape',
     (s) => s.miniBarLockLandscape,
-    (s, v) => s.copyWith(miniBarLockLandscape: _bOf(v)),
+    (s, v) => s.copyWith(miniBarLockLandscape: bOf(v)),
   ),
   // --- 歌词 ---
-  _ExtraField(
+  ExtraField(
     'lyricAlignment',
     (s) => s.lyricAlignment,
-    (s, v) => s.copyWith(lyricAlignment: _sOf(v)),
+    (s, v) => s.copyWith(lyricAlignment: sOf(v)),
   ),
   // --- 桌面歌词 ---
-  _ExtraField(
+  ExtraField(
     'floatingLyricsEnabled',
     (s) => s.floatingLyricsEnabled,
-    (s, v) => s.copyWith(floatingLyricsEnabled: _bOf(v)),
+    (s, v) => s.copyWith(floatingLyricsEnabled: bOf(v)),
   ),
-  _ExtraField(
+  ExtraField(
     'floatingLyricsLocked',
     (s) => s.floatingLyricsLocked,
-    (s, v) => s.copyWith(floatingLyricsLocked: _bOf(v)),
+    (s, v) => s.copyWith(floatingLyricsLocked: bOf(v)),
   ),
-  _ExtraField(
+  ExtraField(
     'floatingLyricsTextColor',
     (s) => s.floatingLyricsTextColor,
-    (s, v) => s.copyWith(floatingLyricsTextColor: _iOf(v)),
+    (s, v) => s.copyWith(floatingLyricsTextColor: iOf(v)),
   ),
-  _ExtraField(
+  ExtraField(
     'floatingLyricsUnplayedColor',
     (s) => s.floatingLyricsUnplayedColor,
-    (s, v) => s.copyWith(floatingLyricsUnplayedColor: _iOf(v)),
+    (s, v) => s.copyWith(floatingLyricsUnplayedColor: iOf(v)),
   ),
-  _ExtraField(
+  ExtraField(
     'lyricsPlayedColor',
     (s) => s.lyricsPlayedColor,
-    (s, v) => s.copyWith(lyricsPlayedColor: _iOf(v)),
+    (s, v) => s.copyWith(lyricsPlayedColor: iOf(v)),
   ),
-  _ExtraField(
+  ExtraField(
     'lyricsUnplayedColor',
     (s) => s.lyricsUnplayedColor,
-    (s, v) => s.copyWith(lyricsUnplayedColor: _iOf(v)),
+    (s, v) => s.copyWith(lyricsUnplayedColor: iOf(v)),
   ),
-  _ExtraField(
+  ExtraField(
     'floatingLyricsOpacity',
     (s) => s.floatingLyricsOpacity,
-    (s, v) => s.copyWith(floatingLyricsOpacity: _iOf(v)),
+    (s, v) => s.copyWith(floatingLyricsOpacity: iOf(v)),
   ),
 ];

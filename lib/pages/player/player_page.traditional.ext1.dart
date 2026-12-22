@@ -1,11 +1,11 @@
-part of 'player_page.dart';
+part of 'player_page.traditional.dart';
 
-extension _TraditionalPlayerLayoutStatePart1 on _TraditionalPlayerLayoutState {
+extension _TraditionalPlayerLayoutStatePart1 on TraditionalPlayerLayoutState {
   Future<void> _loadCoverAppearancePrefs() async {
     try {
       final prefs = await SharedPreferences.getInstance();
       if (!mounted) return;
-      _setState(() {
+      setPageState(() {
         _coverLyricAlign =
             prefs.getString('player_cover_lyric_align') ?? 'left';
         _coverSizeTier = prefs.getString('player_cover_size') ?? 'large';
@@ -17,7 +17,7 @@ extension _TraditionalPlayerLayoutStatePart1 on _TraditionalPlayerLayoutState {
 
   Future<void> _setCoverLyricAlign(String v) async {
     if (_coverLyricAlign == v) return;
-    _setState(() => _coverLyricAlign = v);
+    setPageState(() => _coverLyricAlign = v);
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString('player_cover_lyric_align', v);
@@ -28,7 +28,7 @@ extension _TraditionalPlayerLayoutStatePart1 on _TraditionalPlayerLayoutState {
 
   Future<void> _setCoverSizeTier(String v) async {
     if (_coverSizeTier == v) return;
-    _setState(() => _coverSizeTier = v);
+    setPageState(() => _coverSizeTier = v);
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString('player_cover_size', v);
@@ -41,15 +41,15 @@ extension _TraditionalPlayerLayoutStatePart1 on _TraditionalPlayerLayoutState {
     if (_pageController.hasClients) {
       _pageController.animateToPage(
         i,
-        duration: _mvSwitchDuration,
-        curve: _mvSwitchCurve,
+        duration: mvSwitchDuration,
+        curve: mvSwitchCurve,
       );
     }
-    if (_showLyrics != (i == 1)) _setState(() => _showLyrics = i == 1);
+    if (showLyrics != (i == 1)) setPageState(() => showLyrics = i == 1);
     ref.read(predictiveCoverReturnProvider).lyricsActive.value = i == 1;
     _notifyHideMv(
       ref.read(mvProvider).ready &&
-          _showLyrics &&
+          showLyrics &&
           !ref.read(isLandscapeProvider),
     );
   }
@@ -73,14 +73,14 @@ extension _TraditionalPlayerLayoutStatePart1 on _TraditionalPlayerLayoutState {
   Widget _buildLyricsPage(QueueItem? current) {
     return ClipRect(
       child: RepaintBoundary(
-        child: _LyricsView(
-          key: _lyricsKey,
+        child: LyricsView(
+          key: lyricsKey,
           current: current,
-          visible: _showLyrics,
+          visible: showLyrics,
           onTap: () {},
           onRomajiAvailable: (has) {
-            if (_lyricsViewHasRomaji != has) {
-              _setState(() => _lyricsViewHasRomaji = has);
+            if (lyricsViewHasRomaji != has) {
+              setPageState(() => lyricsViewHasRomaji = has);
             }
           },
         ),
@@ -104,20 +104,20 @@ extension _TraditionalPlayerLayoutStatePart1 on _TraditionalPlayerLayoutState {
       16.0,
       mediaSize.height * 0.55 - mediaPaddingTop - 60,
     );
-    final shell = _PlayerShell(
+    final shell = PlayerShell(
       current: current,
       top: [_buildTopBar(context)],
       flexible: mvReady
           ? AnimatedSlide(
-              offset: _showLyrics ? Offset.zero : const Offset(0.08, 0),
-              duration: _mvSwitchDuration,
-              curve: _mvSwitchCurve,
+              offset: showLyrics ? Offset.zero : const Offset(0.08, 0),
+              duration: mvSwitchDuration,
+              curve: mvSwitchCurve,
               child: AnimatedOpacity(
-                opacity: _showLyrics ? 1 : 0,
-                duration: _mvSwitchDuration,
-                curve: _mvSwitchCurve,
+                opacity: showLyrics ? 1 : 0,
+                duration: mvSwitchDuration,
+                curve: mvSwitchCurve,
                 child: IgnorePointer(
-                  ignoring: !_showLyrics,
+                  ignoring: !showLyrics,
                   child: _buildLyricsPage(current),
                 ),
               ),
@@ -144,8 +144,8 @@ extension _TraditionalPlayerLayoutStatePart1 on _TraditionalPlayerLayoutState {
                     itemCount: 2,
                     allowImplicitScrolling: true,
                     onPageChanged: (i) {
-                      if (_showLyrics != (i == 1)) {
-                        _setState(() => _showLyrics = i == 1);
+                      if (showLyrics != (i == 1)) {
+                        setPageState(() => showLyrics = i == 1);
                       }
                       ref
                               .read(predictiveCoverReturnProvider)
@@ -155,7 +155,7 @@ extension _TraditionalPlayerLayoutStatePart1 on _TraditionalPlayerLayoutState {
                     },
                     itemBuilder: (context, i) {
                       if (i == 0) {
-                        return _KeepAliveWrap(
+                        return KeepAliveWrap(
                           child: _buildCoverSection(
                             context,
                             immersive: immersive,
@@ -163,7 +163,7 @@ extension _TraditionalPlayerLayoutStatePart1 on _TraditionalPlayerLayoutState {
                           ),
                         );
                       }
-                      return _KeepAliveWrap(child: _buildLyricsPage(current));
+                      return KeepAliveWrap(child: _buildLyricsPage(current));
                     },
                   ),
                 ),
@@ -175,10 +175,10 @@ extension _TraditionalPlayerLayoutStatePart1 on _TraditionalPlayerLayoutState {
         RepaintBoundary(
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 22),
-            child: _ProgressBar(notifier: widget.notifier),
+            child: ProgressBar(notifier: widget.notifier),
           ),
         ),
-        _Controls(notifier: widget.notifier),
+        Controls(notifier: widget.notifier),
         const SizedBox(height: 32),
       ],
       overlay: null,
@@ -195,20 +195,20 @@ extension _TraditionalPlayerLayoutStatePart1 on _TraditionalPlayerLayoutState {
           left: 0,
           right: 0,
           child: IgnorePointer(
-            ignoring: _showLyrics,
+            ignoring: showLyrics,
             child: AnimatedSlide(
-              offset: _showLyrics ? const Offset(0, -0.35) : Offset.zero,
+              offset: showLyrics ? const Offset(0, -0.35) : Offset.zero,
               duration: const Duration(milliseconds: 380),
               curve: Curves.easeOutCubic,
               child: AnimatedOpacity(
-                opacity: _showLyrics ? 0 : 1,
+                opacity: showLyrics ? 0 : 1,
                 duration: const Duration(milliseconds: 320),
                 curve: Curves.easeOut,
                 // 图层边界：切页淡出/淡入期间整块内容（ShaderMask+大图）
                 // 缓存为独立合成层，位移与透明度由合成器插值，
                 // 不再逐帧重栅格化 saveLayer——沉浸模式滑歌词页的主要掉帧源
                 child: RepaintBoundary(
-                  child: _ImmersiveCoverBackdrop(
+                  child: ImmersiveCoverBackdrop(
                     current: current,
                     height: coverHeight,
                   ),
@@ -224,7 +224,7 @@ extension _TraditionalPlayerLayoutStatePart1 on _TraditionalPlayerLayoutState {
 
   Widget _buildTraditionalLandscape(BuildContext context, QueueItem? current) {
     final mvReady = ref.watch(mvProvider.select((s) => s.ready));
-    return _PlayerShell(
+    return PlayerShell(
       current: current,
       isLandscape: true,
       top: [
@@ -256,15 +256,15 @@ extension _TraditionalPlayerLayoutStatePart1 on _TraditionalPlayerLayoutState {
                       padding: const EdgeInsets.only(left: 12, right: 56),
                       child: ClipRect(
                         child: RepaintBoundary(
-                          child: _LyricsView(
-                            key: _lyricsKey,
+                          child: LyricsView(
+                            key: lyricsKey,
                             current: current,
                             visible: true,
                             onTap: widget.onContentAreaTap ?? () {},
                             onRomajiAvailable: (hasRomaji) {
-                              if (_lyricsViewHasRomaji != hasRomaji) {
-                                _setState(
-                                  () => _lyricsViewHasRomaji = hasRomaji,
+                              if (lyricsViewHasRomaji != hasRomaji) {
+                                setPageState(
+                                  () => lyricsViewHasRomaji = hasRomaji,
                                 );
                               }
                             },
@@ -286,14 +286,14 @@ extension _TraditionalPlayerLayoutStatePart1 on _TraditionalPlayerLayoutState {
               RepaintBoundary(
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 22),
-                  child: _ProgressBar(
+                  child: ProgressBar(
                     notifier: widget.notifier,
                     showTime: false,
                   ),
                 ),
               ),
               const SizedBox(height: 4),
-              _LandscapeControlsRow(
+              LandscapeControlsRow(
                 notifier: widget.notifier,
                 current: current,
                 onMore: () => _showCoverMoreSheet(
@@ -350,9 +350,9 @@ extension _TraditionalPlayerLayoutStatePart1 on _TraditionalPlayerLayoutState {
                         color: Colors.white.withValues(alpha: 0.9),
                       ),
                     )
-                  : _SegmentSwitcher(
+                  : SegmentSwitcher(
                       items: [tr('封面'), tr('歌词')],
-                      index: _showLyrics ? 1 : 0,
+                      index: showLyrics ? 1 : 0,
                       onChanged: _switchPage,
                     ),
             ),
@@ -370,7 +370,7 @@ extension _TraditionalPlayerLayoutStatePart1 on _TraditionalPlayerLayoutState {
               tooltip: tr('分享歌曲'),
               onPressed: () {
                 final c = widget.current;
-                if (c != null) _shareCurrent(context, ref, c);
+                if (c != null) shareCurrent(context, ref, c);
               },
             ),
           ),

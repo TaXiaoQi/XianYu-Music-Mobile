@@ -1,21 +1,34 @@
-part of 'shell.dart';
+import 'dart:math' as math;
+import '../widgets/ui_image_safe_dispose.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
+import 'package:liquid_droplet_glass/liquid_droplet_glass.dart'
+    show topTabDropletChannel;
+import 'package:shared_preferences/shared_preferences.dart';
+import 'page_switch_tab_view.dart' show tabSwipePageFraction;
+import '../widgets/xianyu_glass.dart';
+import '../widgets/chrome_glass_frame.dart';
+import 'mini_player_overlay.dart'
+    show miniBarMeasureKey, miniBarVisibleForCapture;
+import 'dart:async';
+import 'shell.dart';
 
-extension _ShellScaffoldStatePart1 on _ShellScaffoldState {
-  void _pageSetState(VoidCallback fn) => _setState(fn);
+extension ShellScaffoldStatePart1 on ShellScaffoldState {
+  void pageSetState(VoidCallback fn) => setPageState(fn);
 
-  void _scheduleRailWidthPersist() {
-    _railWidthPersistTimer?.cancel();
-    _railWidthPersistTimer = Timer(const Duration(milliseconds: 300), () {
+  void scheduleRailWidthPersist() {
+    railWidthPersistTimer?.cancel();
+    railWidthPersistTimer = Timer(const Duration(milliseconds: 300), () {
       SharedPreferences.getInstance().then(
-        (prefs) =>
-            prefs.setDouble(_ShellScaffoldState._railWidthKey, _railWidth),
+        (prefs) => prefs.setDouble(ShellScaffoldState.railWidthKey, railWidth),
       );
     });
   }
 
-  Future<void> _restoreRailWidth() async {
+  Future<void> restoreRailWidth() async {
     final prefs = await SharedPreferences.getInstance();
-    final saved = prefs.getDouble(_ShellScaffoldState._railWidthKey);
+    final saved = prefs.getDouble(ShellScaffoldState.railWidthKey);
     if (saved == null || !mounted) return;
     final restored = saved
         .clamp(
@@ -23,8 +36,8 @@ extension _ShellScaffoldStatePart1 on _ShellScaffoldState {
           math.max(MediaQuery.sizeOf(context).width * 0.5, kLandscapeRailWidth),
         )
         .toDouble();
-    if (restored != _railWidth) {
-      _setState(() => _railWidth = restored);
+    if (restored != railWidth) {
+      setPageState(() => railWidth = restored);
     }
   }
 
@@ -32,8 +45,8 @@ extension _ShellScaffoldStatePart1 on _ShellScaffoldState {
   /// 纹理（无 await，逐帧无延迟）。由 navDropletSnapshot 驱动——按压/
   /// 拖拽中快照逐帧更新触发监听，帧末捕获下一帧纹理；液态结束停止，
   /// 最后一张保留供松手收缩动画采样
-  void _schedulePageCapture() {
-    if (_pageCaptureScheduled) return;
+  void schedulePageCapture() {
+    if (pageCaptureScheduled) return;
     // 双通道驱动（底栏 + 顶栏 pill）：任一液态水滴存在期间捕获，
     // 顶栏 pill 按压/拖拽液态同样需要页面原始纹理喂透镜采样器 2
     final b = navDropletSnapshot.value;
@@ -57,13 +70,13 @@ extension _ShellScaffoldStatePart1 on _ShellScaffoldState {
     // 静态按压态快照停止变化后捕获自然停止，不受影响
     final now = DateTime.now();
     if (tabSwipePageFraction.value >= 0 &&
-        now.difference(_pageCaptureAt) < const Duration(milliseconds: 33)) {
+        now.difference(pageCaptureAt) < const Duration(milliseconds: 33)) {
       return;
     }
-    _pageCaptureAt = now;
-    _pageCaptureScheduled = true;
+    pageCaptureAt = now;
+    pageCaptureScheduled = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _pageCaptureScheduled = false;
+      pageCaptureScheduled = false;
       if (!mounted) return;
       final b2 = navDropletSnapshot.value;
       final t2 = topTabDropletChannel.snapshot.value;
@@ -130,13 +143,13 @@ extension _ShellScaffoldStatePart1 on _ShellScaffoldState {
             : captureRegionSync(ro, dpr, region: region);
         final img = regionImg ?? ro.toImageSync(pixelRatio: dpr);
         final texRect = regionImg != null ? region : rootRect;
-        final old = _pageTex;
-        _pageTex = NavDropletTabTexture(image: img, rect: texRect);
-        navDropletPageTexture.value = _pageTex;
+        final old = pageTexture;
+        pageTexture = NavDropletTabTexture(image: img, rect: texRect);
+        navDropletPageTexture.value = pageTexture;
         // 顶栏 pill 通道同纹理：顶栏水滴透镜采样器 2 与底栏同源，否则
         // uPageOn=0 走玻璃面分支——按压放大只折射 pill 白玻璃，
         // 「内容内折射」在顶栏无对应效果（根因修复）
-        topTabDropletChannel.pageTexture.value = _pageTex;
+        topTabDropletChannel.pageTexture.value = pageTexture;
         // 采样排查：页面纹理 rect / 水滴 rect / 抓帧方式
         if (old != null) {
           // 两帧延迟释放（库内 DropletContentCapture 同口径）：顶层宿主
@@ -158,20 +171,20 @@ extension _ShellScaffoldStatePart1 on _ShellScaffoldState {
   /// hidden 变化时调度悬浮 chrome 的整树卸载/挂回：淡出动画（240ms）结束后
   /// 停绘，恢复时先挂回并按隐藏目标渲染一帧再翻回真实目标，保住淡入/缩放
   /// 隐式动画。与 mini 播放条 _syncBarGone 同构。
-  void _syncChromeHidden() {
+  void syncChromeHidden() {
     if (!mounted) return;
-    _syncChromeGone(
+    syncChromeGone(
       ref.read(navBarHiddenProvider) > 0 || !ref.read(navOnRootPathProvider),
     );
   }
 
-  void _syncChromeGone(bool hidden) {
-    if (_lastChromeHidden == hidden) return;
-    _lastChromeHidden = hidden;
+  void syncChromeGone(bool hidden) {
+    if (lastChromeHidden == hidden) return;
+    lastChromeHidden = hidden;
     if (hidden) {
-      _chromeGoneTimer?.cancel();
-      _chromeGoneTimer = Timer(const Duration(milliseconds: 320), () {
-        if (mounted) _setState(() => _chromeGone = true);
+      chromeGoneTimer?.cancel();
+      chromeGoneTimer = Timer(const Duration(milliseconds: 320), () {
+        if (mounted) setPageState(() => chromeGone = true);
         // 缓存帧失效推迟到整树卸载此刻：root→sub push 的退出动画（240ms
         // 淡出+缩放）与路由转场重叠，此间 useChromeFrame 玻璃面靠缓存帧
         // 裁剪（无 backdrop 采样）呈现——立即失效会让整个退出窗口回落到
@@ -186,23 +199,23 @@ extension _ShellScaffoldStatePart1 on _ShellScaffoldState {
         }
       });
     } else {
-      _chromeGoneTimer?.cancel();
-      if (_chromeGone) {
-        _chromeGone = false;
-        _chromeRecovering = true;
+      chromeGoneTimer?.cancel();
+      if (chromeGone) {
+        chromeGone = false;
+        chromeRecovering = true;
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) _setState(() => _chromeRecovering = false);
+          if (mounted) setPageState(() => chromeRecovering = false);
         });
-        _chromeFadeTimer?.cancel();
-        _chromeFading = true;
-        _chromeFadeTimer = Timer(const Duration(milliseconds: 280), () {
-          if (mounted) _setState(() => _chromeFading = false);
+        chromeFadeTimer?.cancel();
+        chromeFading = true;
+        chromeFadeTimer = Timer(const Duration(milliseconds: 280), () {
+          if (mounted) setPageState(() => chromeFading = false);
         });
       }
     }
   }
 
-  void _onRotationEvent(Object? e) {
+  void onRotationEvent(Object? e) {
     if (!mounted) return;
     final v = e is num ? e.toInt() : null;
     if (v == null) return;
@@ -213,18 +226,18 @@ extension _ShellScaffoldStatePart1 on _ShellScaffoldState {
     }
   }
 
-  void _onRouteChanged() {
+  void onRouteChanged() {
     if (!mounted) return;
     // 不能用 currentConfiguration.uri.path：push 二级页（ImperativeRouteMatch）
     // 后 uri.path 仍停留在 shell 分支的路径（/home 或 /mine），不会变成
     // /settings——根因是它只反映 shell 分支 location。取 matches.last 的
     // 实际位置（_routerTopPath），与底栏/横屏逻辑的判定保持同源
-    final top = _ShellScaffoldState._routerTopPath(
-      _router.routerDelegate.currentConfiguration,
+    final top = ShellScaffoldState.routerTopPath(
+      shellRouter.routerDelegate.currentConfiguration,
     );
-    final rootNow = _ShellScaffoldState._isRootPathOf(top);
-    if (rootNow != _isRootPath) {
-      _setState(() => _isRootPath = rootNow);
+    final rootNow = ShellScaffoldState.isRootPathOf(top);
+    if (rootNow != isRootPath) {
+      setPageState(() => isRootPath = rootNow);
       ref.read(navOnRootPathProvider.notifier).state = rootNow;
     }
     if (rootNow) {

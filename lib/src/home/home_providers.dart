@@ -274,7 +274,7 @@ class ListenStatsSyncNotifier extends StateNotifier<ListenServerSnapshot?> {
     _flushTimer?.cancel();
     _flushTimer = Timer(const Duration(seconds: 5), () {
       unawaited(
-        guardFuture(flush(), tag: 'lib/src/home/home_providers.dart:276'),
+        guardFuture(flush(), tag: 'lib/src/home/home_providers.dart:277'),
       );
     });
   }
@@ -448,7 +448,7 @@ final FutureProvider<ListenStatsData> listenStatsProvider =
       unawaited(
         guardFuture(
           ref.read(listenStatsSyncProvider.notifier).flush(),
-          tag: 'lib/src/home/home_providers.dart:446',
+          tag: 'lib/src/home/home_providers.dart:449',
         ),
       );
 

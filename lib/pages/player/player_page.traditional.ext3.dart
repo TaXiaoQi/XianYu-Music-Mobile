@@ -1,25 +1,25 @@
-part of 'player_page.dart';
+part of 'player_page.traditional.dart';
 
-extension _TraditionalPlayerLayoutStatePart3 on _TraditionalPlayerLayoutState {
+extension _TraditionalPlayerLayoutStatePart3 on TraditionalPlayerLayoutState {
   Widget _lyricsActionItem(BuildContext context, bool lyricsEnabled) {
-    if (_showLyrics) {
+    if (showLyrics) {
       return PressableScale(
         pressScale: 0.88,
         child: IconButton(
           iconSize: 28,
           tooltip: tr('歌词调节'),
-          icon: _StateSwapIcon(
-            stateKey: _showLyrics,
+          icon: StateSwapIcon(
+            stateKey: showLyrics,
             child: Icon(
               Icons.tune_rounded,
               size: 22,
               color: Colors.white.withValues(alpha: 0.9),
             ),
           ),
-          onPressed: () => _TraditionalPlayerLayoutState._showLyricAdjustMenu(
+          onPressed: () => TraditionalPlayerLayoutState.showLyricAdjustMenu(
             context,
             ref,
-            hasRomaji: _lyricsViewHasRomaji,
+            hasRomaji: lyricsViewHasRomaji,
             showAlign: true,
           ),
         ),
@@ -30,8 +30,8 @@ extension _TraditionalPlayerLayoutStatePart3 on _TraditionalPlayerLayoutState {
       child: IconButton(
         iconSize: 28,
         tooltip: tr('更多'),
-        icon: _StateSwapIcon(
-          stateKey: _showLyrics,
+        icon: StateSwapIcon(
+          stateKey: showLyrics,
           child: themeSlotIcon(
             ref,
             'action.more',
@@ -211,10 +211,10 @@ extension _TraditionalPlayerLayoutStatePart3 on _TraditionalPlayerLayoutState {
                     title: Text(tr('歌词调节')),
                     onTap: () {
                       Navigator.pop(ctx);
-                      _TraditionalPlayerLayoutState._showLyricAdjustMenu(
+                      TraditionalPlayerLayoutState.showLyricAdjustMenu(
                         context,
                         ref,
-                        hasRomaji: _lyricsViewHasRomaji,
+                        hasRomaji: lyricsViewHasRomaji,
                       );
                     },
                   ),
@@ -244,7 +244,7 @@ extension _TraditionalPlayerLayoutStatePart3 on _TraditionalPlayerLayoutState {
                     ),
                     onTap: () {
                       Navigator.pop(ctx);
-                      _toggleFloatingLyrics(ctx, ref, lyricsEnabled);
+                      toggleFloatingLyrics(ctx, ref, lyricsEnabled);
                     },
                   ),
                 ),
@@ -278,7 +278,7 @@ extension _TraditionalPlayerLayoutStatePart3 on _TraditionalPlayerLayoutState {
               for (var i = 0; i < options.length; i++) ...[
                 if (i > 0) const SizedBox(width: 8),
                 Expanded(
-                  child: _SheetSegmentButton(
+                  child: SheetSegmentButton(
                     label: options[i].label,
                     selected: current == options[i].value,
                     onTap: () => onSelected(options[i].value),
@@ -304,7 +304,7 @@ extension _TraditionalPlayerLayoutStatePart3 on _TraditionalPlayerLayoutState {
       child: IconButton(
         iconSize: 28,
         tooltip: dlDone ? tr('已下载') : (dlActive ? tr('下载中') : tr('下载')),
-        icon: _StateSwapIcon(
+        icon: StateSwapIcon(
           stateKey: (dlActive, dlDone),
           child: dlActive
               ? SizedBox(
@@ -352,7 +352,7 @@ extension _TraditionalPlayerLayoutStatePart3 on _TraditionalPlayerLayoutState {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  _qualityAbbr(quality),
+                  qualityAbbr(quality),
                   maxLines: 1,
                   softWrap: false,
                   textAlign: TextAlign.center,

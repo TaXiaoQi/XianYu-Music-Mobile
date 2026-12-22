@@ -74,8 +74,8 @@ extension AuthNotifierPart1 on AuthNotifier {
             AppLog.warn('auth', 'token 解密失败，保留凭据待下次恢复');
           } else {
             _token = token;
-            if (!stored.startsWith(kTokenSealPrefix)) {
-              // 旧版明文 token：升级为加密落盘
+            if (!isSealedText(stored) || stored.startsWith(kLegacySealPrefix)) {
+              // 旧版明文 token 或历史 CBC 密文：升级为 GCM 认证加密落盘
               await authSaveCredentials(
                 dataDir: dir,
                 token: await sealToken(token),
@@ -102,7 +102,7 @@ extension AuthNotifierPart1 on AuthNotifier {
         unawaited(
           guardFuture(
             getProfile(),
-            tag: 'lib/src/auth/auth_provider.ext1.dart:102',
+            tag: 'lib/src/auth/auth_provider.ext1.dart:103',
           ),
         );
       }

@@ -1,7 +1,25 @@
-part of 'player_page.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../effects/effects_page.dart';
+import '../../src/navigation/routes.dart'
+    show playerNavigatorKey, coverPageRoute;
+import '../../src/core/settings.dart';
+import '../../src/theme/theme_icon.dart';
+import '../../src/player/mv_provider.dart';
+import '../../src/download/download_provider.dart';
+import '../../src/effects/sound_effect_provider.dart';
+import '../../src/favorites/favorites_provider.dart';
+import '../../src/player/player_provider.dart';
+import '../../src/widgets/app_toast.dart';
+import '../../src/widgets/play_pause_icon.dart';
+import '../../src/widgets/press_scale.dart';
+import '../../src/widgets/sheet_dialog.dart';
+import '../../src/i18n/i18n.dart';
+import 'player_page.dart';
 
-class _LandscapeControlsRow extends ConsumerWidget {
-  const _LandscapeControlsRow({
+class LandscapeControlsRow extends ConsumerWidget {
+  const LandscapeControlsRow({
+    super.key,
     required this.notifier,
     required this.current,
     this.onMore,
@@ -83,7 +101,7 @@ class _LandscapeControlsRow extends ConsumerWidget {
           child: IconButton(
             iconSize: 28,
             tooltip: dlDone ? tr('已下载') : (dlActive ? tr('下载中') : tr('下载')),
-            icon: _StateSwapIcon(
+            icon: StateSwapIcon(
               stateKey: (dlActive, dlDone),
               child: dlActive
                   ? SizedBox(
@@ -116,7 +134,7 @@ class _LandscapeControlsRow extends ConsumerWidget {
                 );
                 return;
               }
-              _showDownloadQualitySheet(context, ref, item);
+              showDownloadQualitySheet(context, ref, item);
             },
           ),
         ),
@@ -125,7 +143,7 @@ class _LandscapeControlsRow extends ConsumerWidget {
           child: IconButton(
             iconSize: 28,
             tooltip: tr('收藏'),
-            icon: _StateSwapIcon(
+            icon: StateSwapIcon(
               stateKey: isFav,
               child: themeSlotIcon(
                 ref,
@@ -155,7 +173,7 @@ class _LandscapeControlsRow extends ConsumerWidget {
               ref,
               'player.mode',
               size: 28,
-              fallback: _PlayModeIcon(mode: playMode, color: idle, size: 28),
+              fallback: PlayModeIcon(mode: playMode, color: idle, size: 28),
             ),
             onPressed: notifier.cyclePlayMode,
           ),
@@ -220,7 +238,7 @@ class _LandscapeControlsRow extends ConsumerWidget {
               width: 28,
               height: 28,
               alignment: Alignment.center,
-              child: _StateSwapIcon(
+              child: StateSwapIcon(
                 stateKey: lyricsEnabled,
                 child: Container(
                   width: 28,
@@ -249,7 +267,7 @@ class _LandscapeControlsRow extends ConsumerWidget {
             ),
             onPressed: mvRequested
                 ? null
-                : () => _toggleFloatingLyrics(context, ref, lyricsEnabled),
+                : () => toggleFloatingLyrics(context, ref, lyricsEnabled),
           ),
         ),
       ],
@@ -267,7 +285,7 @@ class _LandscapeControlsRow extends ConsumerWidget {
               onTap: () {
                 if (item == null) return;
                 if (item.isOnline) {
-                  _showQualitySheet(context, ref);
+                  showQualitySheet(context, ref);
                 } else {
                   showXianYuToast(context, tr('本地音乐以原音质播放'));
                 }
@@ -278,7 +296,7 @@ class _LandscapeControlsRow extends ConsumerWidget {
                 alignment: Alignment.center,
                 decoration: const BoxDecoration(shape: BoxShape.circle),
                 child: Text(
-                  mvQualityShown ? mvQuality : _qualityAbbr(currentQuality),
+                  mvQualityShown ? mvQuality : qualityAbbr(currentQuality),
                   maxLines: 1,
                   softWrap: false,
                   textAlign: TextAlign.center,
@@ -297,13 +315,13 @@ class _LandscapeControlsRow extends ConsumerWidget {
           child: IconButton(
             iconSize: 28,
             tooltip: tr('音效'),
-            icon: _StateSwapIcon(
-              stateKey: !bypass && _hasPlayerEffects(sfx),
+            icon: StateSwapIcon(
+              stateKey: !bypass && hasPlayerEffects(sfx),
               child: Icon(
                 Icons.graphic_eq,
                 color: mvRequested
                     ? Colors.white.withValues(alpha: 0.32)
-                    : (!bypass && _hasPlayerEffects(sfx) ? accent : idle),
+                    : (!bypass && hasPlayerEffects(sfx) ? accent : idle),
               ),
             ),
             onPressed: mvRequested
@@ -330,7 +348,7 @@ class _LandscapeControlsRow extends ConsumerWidget {
             ),
             onPressed: () => showSheetDialog<void>(
               context,
-              (_) => _QueueSheet(player: ref.read(playerProvider)),
+              (_) => QueueSheet(player: ref.read(playerProvider)),
             ),
           ),
         ),

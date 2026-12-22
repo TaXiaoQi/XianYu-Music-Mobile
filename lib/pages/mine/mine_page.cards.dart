@@ -16,7 +16,7 @@ class _StatsRow extends ConsumerWidget {
     final card = Material(
       color: Colors.transparent,
       clipBehavior: Clip.antiAlias,
-      shape: SquircleBorder(radius: 16),
+      shape: const SquircleBorder(radius: 16),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 16),
         child: Row(
@@ -114,10 +114,10 @@ class _QuickCards extends ConsumerWidget {
       final tile = Material(
         color: Colors.transparent,
         clipBehavior: Clip.antiAlias,
-        shape: SquircleBorder(radius: 14),
+        shape: const SquircleBorder(radius: 14),
         child: InkWell(
           onTap: () => open(c),
-          customBorder: SquircleBorder(radius: 14),
+          customBorder: const SquircleBorder(radius: 14),
           child: Container(
             padding: const EdgeInsets.all(14),
             decoration: ShapeDecoration(
@@ -133,8 +133,8 @@ class _QuickCards extends ConsumerWidget {
                 Container(
                   width: 38,
                   height: 38,
-                  decoration: ShapeDecoration(
-                    color: const Color(0xFFEC4141),
+                  decoration: const ShapeDecoration(
+                    color: Color(0xFFEC4141),
                     shape: SquircleBorder(radius: 12),
                   ),
                   child: Icon(c.$3, color: Colors.white, size: 21),
@@ -260,7 +260,7 @@ class _AccountArea extends ConsumerWidget {
     final accountCard = Material(
       color: Colors.transparent,
       clipBehavior: Clip.antiAlias,
-      shape: SquircleBorder(radius: 16),
+      shape: const SquircleBorder(radius: 16),
       child: InkWell(
         onTap: () {
           if (isLandscape) {
@@ -269,7 +269,7 @@ class _AccountArea extends ConsumerWidget {
             context.push('/account');
           }
         },
-        customBorder: SquircleBorder(radius: 16),
+        customBorder: const SquircleBorder(radius: 16),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
           child: Row(
@@ -379,7 +379,7 @@ class _QuickEntries extends ConsumerWidget {
     }) {
       final tile = InkWell(
         onTap: onTap,
-        customBorder: SquircleBorder(radius: 14),
+        customBorder: const SquircleBorder(radius: 14),
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 8),
           child: Column(
@@ -425,7 +425,7 @@ class _QuickEntries extends ConsumerWidget {
     final entriesCard = Material(
       color: Colors.transparent,
       clipBehavior: Clip.antiAlias,
-      shape: SquircleBorder(radius: 16),
+      shape: const SquircleBorder(radius: 16),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 10),
         child: Row(

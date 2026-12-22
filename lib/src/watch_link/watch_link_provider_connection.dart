@@ -75,7 +75,9 @@ extension WatchLinkControllerConnection on WatchLinkController {
 
   void _onCloudRaw(Uint8List bytes) {
     for (final msg in _cloudDecoder.feed(bytes)) {
-      _onMessage(msg, fromCloud: true);
+      for (final opened in _openInbound(msg, fromCloud: true)) {
+        _onMessage(opened, fromCloud: true);
+      }
     }
   }
 

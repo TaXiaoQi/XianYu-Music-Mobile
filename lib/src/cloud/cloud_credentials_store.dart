@@ -1,8 +1,10 @@
 // 网盘凭据本地加密存储。
 //
-// 复刻 secure_store.dart 的 sealToken 模式：凭据 JSON → AES-256-CBC
-// 加密（`xy1:<iv>:<密文>` 前缀格式）→ SecureStore。AES 密钥独立于登录
-// token 密钥（`xianyu.cloud.aes_key.v1`），密钥丢失时按未绑定处理。
+// 本地落盘：凭据 JSON → AES-256-GCM 认证加密（`xy2:<iv>:<密文+tag>`）→
+// SecureStore；读取兼容历史 `xy1:`（AES-256-CBC）密文。AES 密钥独立于
+// 登录 token 密钥（`xianyu.cloud.aes_key.v1`），密钥丢失时按未绑定处理。
+// 跨设备同步载荷：仍沿用 `xy1:` 线上格式（旧客户端只认该格式），由
+// 账号派生密钥加密；同步串格式变更需三端同步发版，不在本地存储改动范围。
 //
 // 结构 `{providerId: [CloudAccount]}`（每盘多账号，为二期服务端同步留位）。
 // exportForSync/importFromSync 供二期增量接入。
@@ -99,6 +101,8 @@ class CloudCredentialsStore extends ChangeNotifier {
     ),
   );
 
+  /// 跨设备同步载荷线上格式：保持 `xy1:`（AES-256-CBC）兼容旧客户端，
+  /// 不随本地存储升级为 GCM；格式迁移需三端同步发版。
   Future<String> _sealWithKey(String plain, Key key) async {
     final iv = IV.fromSecureRandom(16);
     final encrypter = Encrypter(AES(key, mode: AESMode.cbc));
@@ -106,10 +110,11 @@ class CloudCredentialsStore extends ChangeNotifier {
     return '$_kCloudSealPrefix${iv.base64}:${cipher.base64}';
   }
 
+  /// 本地落盘：现行 GCM 认证加密（`xy2:`）。
   Future<String> _seal(String plain) async =>
-      _sealWithKey(plain, await _aesKey());
+      sealTextWithKey(plain, await _aesKey());
 
-  /// 密钥就绪后同步解密；密文损坏/密钥不匹配返回 null。
+  /// 解开同步载荷（仅 `xy1:` 线上格式）。
   String? _unsealWithKey(String stored, Key key) {
     if (!stored.startsWith(_kCloudSealPrefix)) return null;
     final parts = stored.substring(_kCloudSealPrefix.length).split(':');
@@ -125,8 +130,9 @@ class CloudCredentialsStore extends ChangeNotifier {
     }
   }
 
+  /// 本地读取：兼容现行 `xy2:`（GCM）与历史 `xy1:`（CBC）。
   Future<String?> _unseal(String stored) async =>
-      _unsealWithKey(stored, await _aesKey());
+      unsealTextWithKey(stored, await _aesKey());
 
   Future<Map<String, List<CloudAccount>>> _ensureLoaded() async {
     if (_cache != null) return _cache!;

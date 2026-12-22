@@ -182,4 +182,199 @@ void main() {
       isNot(contains('base-config cleartextTrafficPermitted="true"')),
     );
   });
+
+  test('明文 HTTP 仅放行纯 CDN 根域与精确接口主机，Android/iOS 白名单一致', () {
+    // 只承载媒体/封面/视频分片的根域：CDN 主机名前缀随机，允许子域。
+    const cdnRoots = <String>{
+      'kgimg.com',
+      'qpic.cn',
+      'gtimg.cn',
+      '126.net',
+      'hdslb.com',
+      'bilivideo.com',
+      'stream.qqmusic.qq.com',
+      'sycdn.kuwo.cn',
+      'kwcdn.kuwo.cn',
+      'nf.migu.cn',
+    };
+    // 代码中仍以 http:// 访问的接口/歌词/图片主机：逐个精确放行。
+    const exactHosts = <String>{
+      'localhost',
+      '127.0.0.1',
+      'www.kuwo.cn',
+      'wapi.kuwo.cn',
+      'search.kuwo.cn',
+      'mobileinterfaces.kuwo.cn',
+      'kbangserver.kuwo.cn',
+      'artistpicserver.kuwo.cn',
+      'nplserver.kuwo.cn',
+      'newlyric.kuwo.cn',
+      'img4.kuwo.cn',
+      'mobilecdn.kugou.com',
+      'www2.kugou.kugou.com',
+      'lyrics.kugou.com',
+      'gateway.kugou.com',
+      'www.kugou.com',
+      'everydayrec.service.kugou.com',
+      'fsn.kugou.com',
+      't.kugou.com',
+      'media.store.kugou.com',
+      'imge.kugou.com',
+      'd.musicapp.migu.cn',
+    };
+    // 含账号/登录/API 的混合根域：禁止整域放行明文。
+    const mixedRoots = <String>[
+      '163.com',
+      'bilibili.com',
+      'kuwo.cn',
+      'kugou.com',
+      'migu.cn',
+      'qqmusic.qq.com',
+      'music.qq.com',
+      'weiyun.com',
+      'uc.cn',
+      'quark.cn',
+      '139.com',
+    ];
+
+    final android = File(
+      p.join(
+        repoRoot,
+        'android/app/src/main/res/xml/network_security_config.xml',
+      ),
+    ).readAsStringSync();
+    final androidEntries = RegExp(
+      r'<domain includeSubdomains="(true|false)">([^<]+)</domain>',
+    ).allMatches(android);
+    final androidSub = <String>{};
+    final androidExact = <String>{};
+    for (final m in androidEntries) {
+      final host = m.group(2)!.trim();
+      (m.group(1) == 'true' ? androidSub : androidExact).add(host);
+    }
+    expect(androidSub, cdnRoots);
+    expect(androidExact, exactHosts);
+
+    final plist = File(
+      p.join(repoRoot, 'ios/Runner/Info.plist'),
+    ).readAsStringSync();
+    final iosEntries = <String, bool>{};
+    final iosRe = RegExp(
+      r'<key>([a-z0-9.\-]+)</key>\s*<dict>\s*'
+      r'<key>NSIncludesSubdomains</key>\s*<(true|false)/>',
+    );
+    for (final m in iosRe.allMatches(plist)) {
+      iosEntries[m.group(1)!] = m.group(2) == 'true';
+    }
+    expect(iosEntries.keys.toSet(), {...cdnRoots, ...exactHosts});
+    expect(
+      iosEntries.entries.where((e) => e.value).map((e) => e.key).toSet(),
+      cdnRoots,
+    );
+
+    for (final mixed in mixedRoots) {
+      expect(
+        androidSub.contains(mixed),
+        isFalse,
+        reason: 'Android 整域放行 $mixed',
+      );
+      expect(iosEntries[mixed], isNot(isTrue), reason: 'iOS 整域放行 $mixed');
+    }
+  });
+
+  test('guardFuture 的 tag 行号指向实际 guardFuture( 调用行', () {
+    final bad = <String>[];
+    final tagRe = RegExp(r"tag:\s*'((?:lib|test)/[^':]+\.dart):(\d+)'");
+    for (final f in sourceFiles) {
+      final rel = p.relative(f.path, from: repoRoot).replaceAll('\\', '/');
+      final lines = f.readAsLinesSync();
+      for (var i = 0; i < lines.length; i++) {
+        for (final m in tagRe.allMatches(lines[i])) {
+          if (m.group(1) != rel) continue;
+          final ln = int.parse(m.group(2)!);
+          if (ln < 1 ||
+              ln > lines.length ||
+              !lines[ln - 1].contains('guardFuture(')) {
+            bad.add('$rel:${i + 1} -> ${m.group(1)}:${m.group(2)}');
+          }
+        }
+      }
+    }
+    expect(
+      bad,
+      isEmpty,
+      reason: 'guardFuture 的 tag 行号已漂移，请改为 guardFuture( 实际所在行',
+    );
+  });
+
+  test('弹窗 TextEditingController 不得在 show*Dialog 的 finally 中提前释放', () {
+    final bad = <String>[];
+    final finallyRe = RegExp(r'finally\s*\{([^}]*)\}', dotAll: true);
+    for (final f in sourceFiles) {
+      final rel = p.relative(f.path, from: repoRoot).replaceAll('\\', '/');
+      final s = f.readAsStringSync();
+      if (!s.contains('showDialog') && !s.contains('showPredictiveDialog')) {
+        continue;
+      }
+      for (final m in finallyRe.allMatches(s)) {
+        final body = m.group(1)!;
+        if (!body.contains('.dispose()')) continue;
+        if (!body.contains('controller') && !body.contains('ctrl')) continue;
+        final line = s.substring(0, m.start).split('\n').length;
+        bad.add('$rel:$line');
+      }
+    }
+    expect(
+      bad,
+      isEmpty,
+      reason:
+          '路由 Future 早于退场动画完成，finally 里 dispose controller 会让退场帧访问已释放对象；'
+          '请改为 StatefulWidget 弹窗，在 State.dispose 中释放',
+    );
+  });
+
+  test('library 总行数（主文件 + 全部 part）只减不增，存量预算冻结', () {
+    // 存量较大 library 的当前规模预算（行数 = 主文件 + 全部 part）。
+    // 只允许继续拆分使其变小；确需增长时必须在评审中说明并同步下调其他部分。
+    const budgets = <String, int>{
+      'lib/src/widgets/xianyu_glass.dart': 1938,
+      'lib/src/watch_link/watch_link_provider.dart': 1894,
+      'lib/pages/playlist/playlists_page.dart': 1877,
+      'lib/pages/library/library_folder_page.dart': 1876,
+      'lib/src/plugin/plugin_engine.dart': 1853,
+      'lib/src/download/download_provider.dart': 1742,
+      'lib/pages/account/account_page.dart': 1740,
+      'lib/pages/cloud/cloud_disk_page.dart': 1693,
+      'lib/pages/favorites/favorites_page.dart': 1667,
+      'lib/pages/playlist/playlist_import_page.dart': 1622,
+      'lib/pages/player/player_page.traditional.dart': 1594,
+    };
+    // 不在预算表内的 library 硬上限：新增代码不得再造巨型 library。
+    const hardCap = 2000;
+    final partOfRe = RegExp(
+      r'''^\s*part\s+of\s+['"]([^'"]+)['"]''',
+      multiLine: true,
+    );
+    final totals = <String, int>{};
+    for (final f in sourceFiles) {
+      final rel = p.relative(f.path, from: repoRoot).replaceAll('\\', '/');
+      if (rel.contains('/src/i18n/')) continue;
+      final lines = f.readAsLinesSync().length;
+      final m = partOfRe.firstMatch(f.readAsStringSync());
+      final main = m == null
+          ? rel
+          : p.posix.normalize(p.posix.join(p.posix.dirname(rel), m.group(1)!));
+      totals[main] = (totals[main] ?? 0) + lines;
+    }
+    final over = <String>[];
+    for (final e in totals.entries) {
+      final limit = budgets[e.key] ?? hardCap;
+      if (e.value > limit) over.add('${e.key} (${e.value} > $limit)');
+    }
+    expect(
+      over,
+      isEmpty,
+      reason: 'library 规模超预算：请拆成独立 library / 私有 Widget，不要继续加 part',
+    );
+  });
 }

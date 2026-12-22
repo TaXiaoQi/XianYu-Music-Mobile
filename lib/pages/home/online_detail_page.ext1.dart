@@ -327,7 +327,7 @@ extension _OnlineDetailPageStatePart1 on _OnlineDetailPageState {
       unawaited(
         guardFuture(
           worker(),
-          tag: 'lib/pages/home/online_detail_page.ext1.dart:327',
+          tag: 'lib/pages/home/online_detail_page.ext1.dart:328',
         ),
       );
     }

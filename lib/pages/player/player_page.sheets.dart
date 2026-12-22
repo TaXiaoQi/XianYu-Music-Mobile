@@ -1,15 +1,31 @@
-part of 'player_page.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../src/core/application_logger.dart';
+import '../../src/core/settings.dart';
+import '../../src/player/mv_source.dart';
+import '../../src/player/mv_provider.dart';
+import '../../src/download/download_provider.dart';
+import '../../src/player/player_provider.dart';
+import '../../src/widgets/app_toast.dart';
+import '../../src/widgets/modern_dialog.dart';
+import '../../src/widgets/press_scale.dart';
+import '../../src/widgets/source_tag.dart';
+import '../../src/i18n/i18n.dart';
+import 'dart:async';
+import 'player_page.controls.audio.dart';
+import 'player_page.controls.dart';
+import 'player_page.sheets.quality.dart';
 
-class _MvDownloadSheet extends ConsumerStatefulWidget {
-  const _MvDownloadSheet({required this.song});
+class MvDownloadSheet extends ConsumerStatefulWidget {
+  const MvDownloadSheet({super.key, required this.song});
 
   final QueueItem song;
 
   @override
-  ConsumerState<_MvDownloadSheet> createState() => _MvDownloadSheetState();
+  ConsumerState<MvDownloadSheet> createState() => _MvDownloadSheetState();
 }
 
-class _MvDownloadSheetState extends ConsumerState<_MvDownloadSheet> {
+class _MvDownloadSheetState extends ConsumerState<MvDownloadSheet> {
   bool _downloading = false;
 
   Future<void> _download(BuildContext ctx, MvQuality q) async {
@@ -93,7 +109,7 @@ class _MvDownloadSheetState extends ConsumerState<_MvDownloadSheet> {
                     for (final q in qualities) ...[
                       ModernOptionTile<String>(
                         option: ModernChoiceOption(
-                          label: _mvQualityTileLabel(q),
+                          label: mvQualityTileLabel(q),
                           value: q.key,
                         ),
                         isSelected: false,
@@ -113,19 +129,23 @@ class _MvDownloadSheetState extends ConsumerState<_MvDownloadSheet> {
   }
 }
 
-class _DownloadQualitySheet extends ConsumerStatefulWidget {
-  const _DownloadQualitySheet({required this.notifier, required this.song});
+class DownloadQualitySheet extends ConsumerStatefulWidget {
+  const DownloadQualitySheet({
+    super.key,
+    required this.notifier,
+    required this.song,
+  });
 
   final PlayerNotifier notifier;
   final QueueItem song;
 
   @override
-  ConsumerState<_DownloadQualitySheet> createState() =>
+  ConsumerState<DownloadQualitySheet> createState() =>
       _DownloadQualitySheetState();
 }
 
-class _DownloadQualitySheetState extends ConsumerState<_DownloadQualitySheet>
-    with _QualitySheetProbeState<_DownloadQualitySheet> {
+class _DownloadQualitySheetState extends ConsumerState<DownloadQualitySheet>
+    with QualitySheetProbeState<DownloadQualitySheet> {
   @override
   PlayerNotifier get sheetNotifier => widget.notifier;
 
@@ -180,7 +200,7 @@ class _DownloadQualitySheetState extends ConsumerState<_DownloadQualitySheet>
             ),
             const SizedBox(height: 12),
             FutureBuilder<List<String>>(
-              future: _future,
+              future: future,
               builder: (ctx, snap) {
                 if (snap.connectionState != ConnectionState.done) {
                   return const Padding(
@@ -198,11 +218,11 @@ class _DownloadQualitySheetState extends ConsumerState<_DownloadQualitySheet>
                 final probing = ref.watch(
                   playerProvider.select((s) => s.qualityMenuProbing),
                 );
-                final shown = probing || _sizes.isEmpty || !isPlayingSong
+                final shown = probing || coverSizes.isEmpty || !isPlayingSong
                     ? probed
                     : dropFakeQualities(probed, {cur});
-                final sizes = _sizes;
-                final defaultQ = _nearestAvailable(
+                final sizes = coverSizes;
+                final defaultQ = nearestAvailable(
                   initial,
                   shown,
                   fallbackBehavior,
@@ -228,8 +248,8 @@ class _DownloadQualitySheetState extends ConsumerState<_DownloadQualitySheet>
                         ModernOptionTile<String>(
                           option: ModernChoiceOption(
                             label: shown.isEmpty
-                                ? '${_qualityLabel(initial)} · ${tr('默认')}'
-                                : '${_qualityLabel(q)}${_qualitySizeSuffix(q, sizes)}',
+                                ? '${qualityLabel(initial)} · ${tr('默认')}'
+                                : '${qualityLabel(q)}${qualitySizeSuffix(q, sizes)}',
                             value: shown.isEmpty ? '' : q,
                           ),
                           isSelected: shown.isEmpty ? true : q == defaultQ,
@@ -252,7 +272,7 @@ class _DownloadQualitySheetState extends ConsumerState<_DownloadQualitySheet>
                               overlay,
                               tr('开始下载：{title}（{quality}），请留意通知查看下载进度', {
                                 'title': widget.song.title,
-                                'quality': _qualityLabel(q.isEmpty ? null : q),
+                                'quality': qualityLabel(q.isEmpty ? null : q),
                               }),
                             );
                           },
@@ -271,21 +291,21 @@ class _DownloadQualitySheetState extends ConsumerState<_DownloadQualitySheet>
   }
 }
 
-void _seekAudioWithMv(WidgetRef ref, PlayerNotifier notifier, double secs) {
+void seekAudioWithMv(WidgetRef ref, PlayerNotifier notifier, double secs) {
   notifier.seek(secs);
   ref.read(mvProvider.notifier).alignToAudioSeconds(secs);
 }
 
-class _QueueSheet extends ConsumerStatefulWidget {
-  const _QueueSheet({required this.player});
+class QueueSheet extends ConsumerStatefulWidget {
+  const QueueSheet({super.key, required this.player});
 
   final PlaybackState player;
 
   @override
-  ConsumerState<_QueueSheet> createState() => _QueueSheetState();
+  ConsumerState<QueueSheet> createState() => _QueueSheetState();
 }
 
-class _QueueSheetState extends ConsumerState<_QueueSheet> {
+class _QueueSheetState extends ConsumerState<QueueSheet> {
   @override
   Widget build(BuildContext context) {
     final player = ref.watch(playerProvider);
@@ -384,10 +404,10 @@ class _QueueSheetState extends ConsumerState<_QueueSheet> {
                         bottom: 0,
                       ),
                       leading: isCurrent
-                          ? Icon(
+                          ? const Icon(
                               Icons.graphic_eq,
                               size: 18,
-                              color: const Color(0xFFEC4141),
+                              color: Color(0xFFEC4141),
                             )
                           : Icon(
                               Icons.music_note,
@@ -467,8 +487,9 @@ class _QueueSheetState extends ConsumerState<_QueueSheet> {
   }
 }
 
-class _SheetSegmentButton extends StatelessWidget {
-  const _SheetSegmentButton({
+class SheetSegmentButton extends StatelessWidget {
+  const SheetSegmentButton({
+    super.key,
     required this.label,
     required this.selected,
     required this.onTap,

@@ -177,15 +177,15 @@ class FloatingTabPill extends ConsumerWidget {
             child: singleTab
                 ? Theme(
                     data: Theme.of(context).copyWith(
-                      tabBarTheme: TabBarThemeData(
+                      tabBarTheme: const TabBarThemeData(
                         dividerColor: Colors.transparent,
                         // 单 tab 不画任何指示块,透明即可
-                        indicator: const BoxDecoration(),
+                        indicator: BoxDecoration(),
                         // hover/按压高亮一并关掉,避免第二指示块观感
-                        overlayColor: const WidgetStatePropertyAll(
+                        overlayColor: WidgetStatePropertyAll(
                           Colors.transparent,
                         ),
-                        labelPadding: const EdgeInsets.symmetric(horizontal: 8),
+                        labelPadding: EdgeInsets.symmetric(horizontal: 8),
                       ),
                     ),
                     child: child,
@@ -270,16 +270,14 @@ class _TabDropletStackState extends State<_TabDropletStack> {
             key: _contentKey,
             child: Theme(
               data: Theme.of(context).copyWith(
-                tabBarTheme: TabBarThemeData(
+                tabBarTheme: const TabBarThemeData(
                   dividerColor: Colors.transparent,
                   // 指示块由 LiquidGlassTabIndicator 水滴绘制,TabBar 自身透明
-                  indicator: const BoxDecoration(),
+                  indicator: BoxDecoration(),
                   indicatorSize: TabBarIndicatorSize.tab,
                   // 同上:关掉 hover/按压高亮,避免第二指示块观感
-                  overlayColor: const WidgetStatePropertyAll(
-                    Colors.transparent,
-                  ),
-                  labelPadding: const EdgeInsets.symmetric(horizontal: 8),
+                  overlayColor: WidgetStatePropertyAll(Colors.transparent),
+                  labelPadding: EdgeInsets.symmetric(horizontal: 8),
                 ),
               ),
               child: widget.child,

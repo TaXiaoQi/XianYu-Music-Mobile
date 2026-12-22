@@ -1,14 +1,26 @@
-part of 'player_page.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../src/player/mv_source.dart';
+import '../../src/player/mv_provider.dart';
+import '../../src/player/online_quality_probe.dart';
+import '../../src/player/player_provider.dart';
+import '../../src/widgets/app_toast.dart';
+import '../../src/widgets/modern_dialog.dart';
+import '../../src/widgets/press_scale.dart';
+import '../../src/i18n/i18n.dart';
+import 'dart:async';
+import 'player_page.controls.audio.dart';
+import 'player_page.controls.dart';
 
-class _DragDismissSheet extends StatefulWidget {
-  const _DragDismissSheet({required this.child});
+class DragDismissSheet extends StatefulWidget {
+  const DragDismissSheet({super.key, required this.child});
   final Widget child;
 
   @override
-  State<_DragDismissSheet> createState() => _DragDismissSheetState();
+  State<DragDismissSheet> createState() => _DragDismissSheetState();
 }
 
-class _DragDismissSheetState extends State<_DragDismissSheet>
+class _DragDismissSheetState extends State<DragDismissSheet>
     with SingleTickerProviderStateMixin {
   static const _dismissDistance = 110.0;
   static const _dismissVelocity = 700.0;
@@ -77,10 +89,10 @@ class _DragDismissSheetState extends State<_DragDismissSheet>
   }
 }
 
-mixin _QualitySheetProbeState<W extends ConsumerStatefulWidget>
+mixin QualitySheetProbeState<W extends ConsumerStatefulWidget>
     on ConsumerState<W> {
-  Future<List<String>>? _future;
-  Map<String, QualitySizeInfo> _sizes = const {};
+  Future<List<String>>? future;
+  Map<String, QualitySizeInfo> coverSizes = const {};
 
   Future<List<String>> loadQualityOptions();
 
@@ -89,17 +101,17 @@ mixin _QualitySheetProbeState<W extends ConsumerStatefulWidget>
   @override
   void initState() {
     super.initState();
-    _future = loadQualityOptions();
+    future = loadQualityOptions();
     _loadSizes();
   }
 
   Future<void> _loadSizes() async {
-    await _future;
+    await future;
     for (var i = 0; i < 20; i++) {
       if (!mounted) return;
       final sizes = await sheetNotifier.qualitySizes();
       if (!mounted) return;
-      if (sizes.isNotEmpty) setState(() => _sizes = sizes);
+      if (sizes.isNotEmpty) setState(() => coverSizes = sizes);
       final probing = ref.read(
         playerProvider.select((s) => s.qualityMenuProbing),
       );
@@ -109,7 +121,7 @@ mixin _QualitySheetProbeState<W extends ConsumerStatefulWidget>
   }
 
   List<String> dropFakeQualities(List<String> shown, Set<String> keep) {
-    final sizes = _sizes;
+    final sizes = coverSizes;
     if (sizes.isEmpty) return shown;
     return shown
         .where((q) => sizes.containsKey(q) || keep.contains(q))
@@ -117,17 +129,17 @@ mixin _QualitySheetProbeState<W extends ConsumerStatefulWidget>
   }
 }
 
-class _QualitySheet extends ConsumerStatefulWidget {
-  const _QualitySheet({required this.notifier});
+class QualitySheet extends ConsumerStatefulWidget {
+  const QualitySheet({super.key, required this.notifier});
 
   final PlayerNotifier notifier;
 
   @override
-  ConsumerState<_QualitySheet> createState() => _QualitySheetState();
+  ConsumerState<QualitySheet> createState() => _QualitySheetState();
 }
 
-class _QualitySheetState extends ConsumerState<_QualitySheet>
-    with _QualitySheetProbeState<_QualitySheet> {
+class _QualitySheetState extends ConsumerState<QualitySheet>
+    with QualitySheetProbeState<QualitySheet> {
   @override
   PlayerNotifier get sheetNotifier => widget.notifier;
 
@@ -158,14 +170,14 @@ class _QualitySheetState extends ConsumerState<_QualitySheet>
               ),
             ),
             const SizedBox(height: 12),
-            _AudioChainPanel(
-              chain: _resolveAudioChain(
+            AudioChainPanel(
+              chain: resolveAudioChain(
                 ref,
                 ref.watch(playerProvider.select((s) => s.current)),
               ),
             ),
             FutureBuilder<List<String>>(
-              future: _future,
+              future: future,
               builder: (ctx, snap) {
                 if (snap.connectionState != ConnectionState.done) {
                   return const Padding(
@@ -192,7 +204,7 @@ class _QualitySheetState extends ConsumerState<_QualitySheet>
                 final probing = ref.watch(
                   playerProvider.select((s) => s.qualityMenuProbing),
                 );
-                final sizes = _sizes;
+                final sizes = coverSizes;
                 final visible = probing || sizes.isEmpty
                     ? shown
                     : dropFakeQualities(shown, {
@@ -213,7 +225,7 @@ class _QualitySheetState extends ConsumerState<_QualitySheet>
                         ModernOptionTile<String>(
                           option: ModernChoiceOption(
                             label:
-                                '${_qualityLabel(q)}${_qualitySizeSuffix(q, sizes)}',
+                                '${qualityLabel(q)}${qualitySizeSuffix(q, sizes)}',
                             value: q,
                           ),
                           isSelected: q == cur,
@@ -231,7 +243,7 @@ class _QualitySheetState extends ConsumerState<_QualitySheet>
                                   showXianYuToastByOverlay(
                                     overlay,
                                     ok
-                                        ? '已切换为${_qualityLabel(q)}'
+                                        ? '已切换为${qualityLabel(q)}'
                                         : tr('音质切换失败'),
                                   );
                                 },
@@ -250,14 +262,14 @@ class _QualitySheetState extends ConsumerState<_QualitySheet>
   }
 }
 
-class _MvQualitySheet extends ConsumerStatefulWidget {
-  const _MvQualitySheet();
+class MvQualitySheet extends ConsumerStatefulWidget {
+  const MvQualitySheet({super.key});
 
   @override
-  ConsumerState<_MvQualitySheet> createState() => _MvQualitySheetState();
+  ConsumerState<MvQualitySheet> createState() => _MvQualitySheetState();
 }
 
-class _MvQualitySheetState extends ConsumerState<_MvQualitySheet> {
+class _MvQualitySheetState extends ConsumerState<MvQualitySheet> {
   @override
   Widget build(BuildContext context) {
     final mv = ref.watch(mvProvider);
@@ -306,7 +318,7 @@ class _MvQualitySheetState extends ConsumerState<_MvQualitySheet> {
                     for (final q in qualities)
                       _qualityPill(
                         context,
-                        label: _mvQualityTileLabel(q),
+                        label: mvQualityTileLabel(q),
                         selected: q.key.toUpperCase() == cur,
                         onTap: q.key.toUpperCase() == cur
                             ? null
@@ -324,7 +336,7 @@ class _MvQualitySheetState extends ConsumerState<_MvQualitySheet> {
                     for (final q in qualities) ...[
                       ModernOptionTile<String>(
                         option: ModernChoiceOption(
-                          label: _mvQualityTileLabel(q),
+                          label: mvQualityTileLabel(q),
                           value: q.key,
                         ),
                         isSelected: q.key.toUpperCase() == cur,
@@ -392,9 +404,9 @@ class _MvQualitySheetState extends ConsumerState<_MvQualitySheet> {
   }
 }
 
-String _mvQualityTileLabel(MvQuality q) {
+String mvQualityTileLabel(MvQuality q) {
   final label = q.label.isNotEmpty ? q.label : q.key;
-  if (q.size != null && q.size! > 0) return '$label · ${_compactSize(q.size!)}';
+  if (q.size != null && q.size! > 0) return '$label · ${compactSize(q.size!)}';
   if (q.bitrate != null && q.bitrate! > 0) {
     return '$label · ${(q.bitrate! / 1000).round()}K';
   }

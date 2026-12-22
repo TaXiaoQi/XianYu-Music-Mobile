@@ -212,7 +212,7 @@ class _DlnaDeviceDialogState extends ConsumerState<_DlnaDeviceDialog> {
                   unawaited(
                     guardFuture(
                       ref.read(dlnaCastProvider.notifier).disconnect(),
-                      tag: 'lib/src/widgets/dlna_device_dialog.dart:211',
+                      tag: 'lib/src/widgets/dlna_device_dialog.dart:213',
                     ),
                   );
                 },

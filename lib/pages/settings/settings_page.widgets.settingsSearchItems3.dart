@@ -1,161 +1,161 @@
-part of 'settings_page.dart';
+import 'settings_page.widgets.dart';
 
-const List<_SearchItem> _settingsSearchItemsPart3 = <_SearchItem>[
-  _SearchItem(
+const List<SearchItem> settingsSearchItemsPart3 = <SearchItem>[
+  SearchItem(
     label: '文件名样式',
     section: '下载',
     path: '/settings/download',
     categoryName: '下载',
     keywords: '命名 歌手 歌名',
   ),
-  _SearchItem(
+  SearchItem(
     label: '覆盖同名文件',
     section: '下载',
     path: '/settings/download',
     categoryName: '下载',
     keywords: '覆盖 重复 序号',
   ),
-  _SearchItem(
+  SearchItem(
     label: '下载管理',
     section: '下载',
     path: '/download',
     categoryName: '下载',
     keywords: '下载任务 列表',
   ),
-  _SearchItem(
+  SearchItem(
     label: '嵌入元数据',
     section: '下载后嵌入',
     path: '/settings/download',
     categoryName: '下载',
     keywords: '标签 tag 写入',
   ),
-  _SearchItem(
+  SearchItem(
     label: '嵌入歌词',
     section: '下载后嵌入',
     path: '/settings/download',
     categoryName: '下载',
     keywords: '内嵌 歌词',
   ),
-  _SearchItem(
+  SearchItem(
     label: '嵌入封面',
     section: '下载后嵌入',
     path: '/settings/download',
     categoryName: '下载',
     keywords: '封面 图片',
   ),
-  _SearchItem(
+  SearchItem(
     label: '导出应用备份',
     section: '应用备份',
     path: '/settings/advanced',
     categoryName: '高级设置',
     keywords: '备份 导出 恢复',
   ),
-  _SearchItem(
+  SearchItem(
     label: '导入应用备份',
     section: '应用备份',
     path: '/settings/advanced',
     categoryName: '高级设置',
     keywords: '备份 导入 恢复',
   ),
-  _SearchItem(
+  SearchItem(
     label: '导出日志',
     section: '日志',
     path: '/settings/advanced',
     categoryName: '高级设置',
     keywords: '日志 导出 全部',
   ),
-  _SearchItem(
+  SearchItem(
     label: '清理日志',
     section: '日志',
     path: '/settings/advanced',
     categoryName: '高级设置',
     keywords: '删除 清空 日志',
   ),
-  _SearchItem(
+  SearchItem(
     label: '保持屏幕常亮',
     section: '系统',
     path: '/settings/general',
     categoryName: '常规',
     keywords: '屏幕 常亮 唤醒',
   ),
-  _SearchItem(
+  SearchItem(
     label: '预测返回手势',
     section: '导航',
     path: '/settings/advanced',
     categoryName: '高级设置',
     keywords: '返回 手势 预测',
   ),
-  _SearchItem(
+  SearchItem(
     label: '账号状态',
     section: '账号状态',
     path: '/settings/account',
     categoryName: '账号',
     keywords: '登录 用户 资料 退出',
   ),
-  _SearchItem(
+  SearchItem(
     label: '服务器 API',
     section: '服务端设置',
     path: '/settings/account',
     categoryName: '账号',
     keywords: '后端 地址 服务器 根地址',
   ),
-  _SearchItem(
+  SearchItem(
     label: '服务器密钥',
     section: '服务端设置',
     path: '/settings/account',
     categoryName: '账号',
     keywords: '密钥 签名 签名密钥',
   ),
-  _SearchItem(
+  SearchItem(
     label: '上传歌单',
     section: '上传',
     path: '/settings/account',
     categoryName: '账号',
     keywords: '同步 云端 歌单',
   ),
-  _SearchItem(
+  SearchItem(
     label: '上传收藏',
     section: '上传',
     path: '/settings/account',
     categoryName: '账号',
     keywords: '同步 云端 收藏',
   ),
-  _SearchItem(
+  SearchItem(
     label: '上传插件',
     section: '上传',
     path: '/settings/account',
     categoryName: '账号',
     keywords: '同步 插件',
   ),
-  _SearchItem(
+  SearchItem(
     label: '上传本地设置',
     section: '上传',
     path: '/settings/account',
     categoryName: '账号',
     keywords: '同步 设置 偏好',
   ),
-  _SearchItem(
+  SearchItem(
     label: '手动同步',
     section: '手动同步',
     path: '/settings/account',
     categoryName: '账号',
     keywords: '上传 下载 云端 同步',
   ),
-  _SearchItem(
+  SearchItem(
     label: '启用自动同步',
     section: '自动同步',
     path: '/settings/account',
     categoryName: '账号',
     keywords: '定时 后台 同步',
   ),
-  _SearchItem(
+  SearchItem(
     label: '同步间隔',
     section: '自动同步',
     path: '/settings/account',
     categoryName: '账号',
     keywords: '小时 分钟 自动 间隔',
   ),
-  _SearchItem(
+  SearchItem(
     label: '繁忙延后上限',
     section: '自动同步',
     path: '/settings/account',

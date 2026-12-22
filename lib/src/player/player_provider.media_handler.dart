@@ -1,4 +1,14 @@
-part of 'player_provider.dart';
+import 'dart:async';
+import 'dart:io';
+import 'package:audio_service/audio_service.dart' as as_pkg;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../core/application_logger.dart';
+import '../favorites/favorites_provider.dart';
+import '../playlist/playlist_provider.dart';
+import '../online/cover_proxy.dart';
+import '../recent/recent_provider.dart';
+import '../i18n/i18n.dart';
+import 'player_provider.dart';
 
 class XianYuAudioHandler extends as_pkg.BaseAudioHandler
     with as_pkg.SeekHandler {
@@ -8,7 +18,7 @@ class XianYuAudioHandler extends as_pkg.BaseAudioHandler
     _notifier = notifier;
     _materializerCache = notifier == null
         ? null
-        : CoverMaterializer(notifier._ref.read(coverProxyProvider));
+        : CoverMaterializer(notifier.stateRef.read(coverProxyProvider));
   }
 
   Future<void> syncMediaItem(QueueItem item, double durationSecs) async {
@@ -26,7 +36,7 @@ class XianYuAudioHandler extends as_pkg.BaseAudioHandler
             );
           }
         }),
-        tag: 'lib/src/player/player_provider.media_handler.dart:20',
+        tag: 'lib/src/player/player_provider.media_handler.dart:31',
       ),
     );
   }
@@ -65,7 +75,7 @@ class XianYuAudioHandler extends as_pkg.BaseAudioHandler
 
   final Map<String, List<QueueItem>> _browseContexts = {};
 
-  Ref? get _browseRef => _notifier?._ref;
+  Ref? get _browseRef => _notifier?.stateRef;
 
   as_pkg.MediaItem _browseFolder(String mediaId, String title) {
     return as_pkg.MediaItem(

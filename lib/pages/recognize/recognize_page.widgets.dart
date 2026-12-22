@@ -31,7 +31,7 @@ class _MicView extends ConsumerWidget {
     final failed = phase == _Phase.done && error != null && error!.isNotEmpty;
 
     return ListView(
-      padding: EdgeInsets.fromLTRB(24, 28, 24, 32),
+      padding: const EdgeInsets.fromLTRB(24, 28, 24, 32),
       children: [
         // 分层发光：外圈柔光 + 中圈光环 + 实心圆盘带辉光。
         // 原来空闲态只是一个 alpha 0.10 的暗圆盘，看不出是"按钮"。
@@ -520,11 +520,11 @@ class _ReRecognizeButton extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.refresh, size: 18, color: Color(0xFFEC4141)),
-              SizedBox(width: 6),
+              const Icon(Icons.refresh, size: 18, color: Color(0xFFEC4141)),
+              const SizedBox(width: 6),
               Text(
                 tr('重新识别'),
-                style: TextStyle(
+                style: const TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w500,
                   color: Color(0xFFEC4141),

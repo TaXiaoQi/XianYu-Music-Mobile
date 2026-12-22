@@ -1,4 +1,4 @@
-part of 'wallpaper_center_page.dart';
+part of 'wallpaper_center_page.editor.dart';
 
 extension _CustomWallpaperEditorStatePart1 on _CustomWallpaperEditorState {
   Future<void> _checkDraftImageExists() async {
@@ -15,7 +15,7 @@ extension _CustomWallpaperEditorStatePart1 on _CustomWallpaperEditorState {
     }
     if (!mounted || _draft.imagePath != path) return;
     if (exists != _draftImageExists) {
-      _setState(() => _draftImageExists = exists);
+      setPageState(() => _draftImageExists = exists);
     }
   }
 
@@ -35,13 +35,13 @@ extension _CustomWallpaperEditorStatePart1 on _CustomWallpaperEditorState {
       if (!mounted) return;
       if (adoptedVideo != null) video = adoptedVideo;
     }
-    _setState(() {
+    setPageState(() {
       _draft = _draft.copyWith(imagePath: adopted, motionVideoPath: video);
       _draftImageExists = true;
     });
   }
 
-  Future<void> _pickImage() async {
+  Future<void> pickImage() async {
     final picked = await ImagePicker().pickImage(source: ImageSource.gallery);
     if (picked == null) {
       AppLog.warn('wallpaper', 'pickImage cancelled');
@@ -70,7 +70,7 @@ extension _CustomWallpaperEditorStatePart1 on _CustomWallpaperEditorState {
             keep: extracted,
             alsoKeep: still,
           );
-          _setState(() {
+          setPageState(() {
             _draft = _draft.copyWith(
               imagePath: still,
               motionVideoPath: extracted,
@@ -80,7 +80,7 @@ extension _CustomWallpaperEditorStatePart1 on _CustomWallpaperEditorState {
           });
         } else {
           await _cleanupOldBackgroundFiles(dir, keep: extracted);
-          _setState(() {
+          setPageState(() {
             _draft = _draft.copyWith(
               imagePath: extracted,
               motionVideoPath: '',
@@ -100,7 +100,7 @@ extension _CustomWallpaperEditorStatePart1 on _CustomWallpaperEditorState {
       if (ready != null) {
         await _cleanupOldBackgroundFiles(dir, keep: ready);
         if (!mounted) return;
-        _setState(() {
+        setPageState(() {
           _draft = _draft.copyWith(
             imagePath: ready,
             motionVideoPath: '',
@@ -118,7 +118,7 @@ extension _CustomWallpaperEditorStatePart1 on _CustomWallpaperEditorState {
     }
   }
 
-  Future<void> _pickVideo() async {
+  Future<void> pickVideo() async {
     final picked = await ImagePicker().pickVideo(source: ImageSource.gallery);
     if (picked == null) return;
     try {
@@ -138,7 +138,7 @@ extension _CustomWallpaperEditorStatePart1 on _CustomWallpaperEditorState {
       }
       await _cleanupOldBackgroundFiles(dir, keep: target);
       if (!mounted) return;
-      _setState(() {
+      setPageState(() {
         _draft = _draft.copyWith(
           imagePath: target!,
           motionVideoPath: '',
@@ -181,7 +181,7 @@ extension _CustomWallpaperEditorStatePart1 on _CustomWallpaperEditorState {
     }
   }
 
-  Future<void> _apply() async {
+  Future<void> apply() async {
     if (_draft.imagePath.isEmpty) {
       showXianYuToast(context, tr('请先选择图片或视频'));
       return;
@@ -200,7 +200,7 @@ extension _CustomWallpaperEditorStatePart1 on _CustomWallpaperEditorState {
         .read(settingsProvider.notifier)
         .setCustomBackground(CustomBackground.none);
     if (mounted) {
-      _setState(() {
+      setPageState(() {
         _draft = CustomBackground.none;
         _draftImageExists = false;
       });
@@ -243,7 +243,7 @@ extension _CustomWallpaperEditorStatePart1 on _CustomWallpaperEditorState {
         .clamp(-maxTy, maxTy)
         .toDouble();
 
-    _setState(() {
+    setPageState(() {
       if (_landscape) {
         _draft = _draft.copyWith(
           landscapeScale: scale.round(),

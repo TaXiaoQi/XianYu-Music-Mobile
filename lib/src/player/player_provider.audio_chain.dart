@@ -1,8 +1,23 @@
-part of 'player_provider.dart';
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:audio_session/audio_session.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
+import '../core/application_logger.dart';
+import '../core/settings.dart';
+import '../effects/sound_effect_provider.dart';
+import '../library/saf_channel.dart';
+import '../rust/api.dart' hide normalizeMediaRequestHeaders, sanitizeMediaUrl;
+import 'mv_auto_sync.dart';
+import 'usb_exclusive_service.dart';
+import 'player_provider.dart';
 
 extension PlayerNotifierAudioChain on PlayerNotifier {
-  Future<void> _probeAndRebuild(String reason) async {
-    if (_rebuildingPlayer) return;
+  Future<void> probeAndRebuild(String reason) async {
+    if (rebuildingPlayer) return;
     try {
       await const MethodChannel(
         'xianyu/diag',
@@ -13,14 +28,14 @@ extension PlayerNotifierAudioChain on PlayerNotifier {
     } catch (_) {
       return;
     }
-    await _rebuildPlayer(reason);
+    await rebuildPlayer(reason);
   }
 
-  Future<void> _rebuildPlayer(String reason) async {
-    if (_rebuildingPlayer) return;
-    _rebuildingPlayer = true;
+  Future<void> rebuildPlayer(String reason) async {
+    if (rebuildingPlayer) return;
+    rebuildingPlayer = true;
     try {
-      final old = _player;
+      final old = player;
       AppLog.warn('play', '[player-rebuild] 重建播放器通道 reason=$reason');
       unawaited(
         guardFuture(
@@ -35,27 +50,27 @@ extension PlayerNotifierAudioChain on PlayerNotifier {
                   AppLog.warn('play', '[player-rebuild] 旧实例 dispose 挂起，放弃等待');
                 },
               ),
-          tag: 'lib/src/player/player_provider.audio_chain.dart:25',
+          tag: 'lib/src/player/player_provider.audio_chain.dart:41',
         ),
       );
-      _player = _GatedAudioPlayer(
-        () => _ref.read(playerRuntimeProvider).beforePlayGate,
+      player = GatedAudioPlayer(
+        () => stateRef.read(playerRuntimeProvider).beforePlayGate,
       );
-      _subscribePlayerStreams();
+      subscribePlayerStreams();
       try {
-        await _player
-            .setVolume(_effectiveVolume())
+        await player
+            .setVolume(effectiveVolume())
             .timeout(const Duration(seconds: 2));
       } catch (e) {
         AppLog.warn('player', '重建后音量设置失败: $e');
       }
     } finally {
-      _rebuildingPlayer = false;
+      rebuildingPlayer = false;
     }
   }
 
   /// 音效引擎总开关切换：关 → 停管线保进度回退系统播放器；开 → 重新接管。
-  Future<void> _onDspEngineSettingChanged(bool enabled) async {
+  Future<void> onDspEngineSettingChanged(bool enabled) async {
     final item = state.current;
     if (item == null) return;
     final pos = state.position;
@@ -72,23 +87,23 @@ extension PlayerNotifierAudioChain on PlayerNotifier {
       // 开：管线/独占在播无需动作；在线/远端曲目不即时接管（下一首生效），
       // 本地曲目则立即从 ExoPlayer 换到管线（保进度）
       if (state.usbExclusive || state.dspActive) return;
-      if (item.isOnline || PlayerNotifier._isRemotePath(item.path)) {
+      if (item.isOnline || PlayerNotifier.isRemotePath(item.path)) {
         AppLog.info('play', '[dsp] 音效引擎已开启，当前在线曲目下一首生效');
         return;
       }
-      final ok = await _tryStartDspPipeline(
+      final ok = await tryStartDspPipeline(
         target,
         startAtSecs: pos,
         isPlaying: playing,
       );
       if (ok) {
         try {
-          await _player.stop();
+          await player.stop();
         } catch (e) {
           AppLog.warn('player', '播放器停止失败: $e');
         }
         state = state.copyWith(isPlaying: playing);
-        _syncToSystemMediaSession();
+        syncToSystemMediaSession();
       }
       return;
     }
@@ -96,36 +111,36 @@ extension PlayerNotifierAudioChain on PlayerNotifier {
     // 在线/远端曲目不走本地文件回退（lx://、cloud:// 等交给下一首生效），
     // 否则 _setLocalSource 会拿非本地路径报错，把当前播放静默打断
     if (!state.usbExclusive && !state.dspActive) return;
-    if (item.isOnline || PlayerNotifier._isRemotePath(item.path)) {
+    if (item.isOnline || PlayerNotifier.isRemotePath(item.path)) {
       AppLog.info('play', '[dsp] 音效引擎已关闭，当前在线曲目下一首生效');
       return;
     }
-    await _stopExclusive();
+    await stopExclusive();
     try {
-      await _updateRgGain(target);
-      await _setLocalSource(target);
-      await _player.setVolume(_effectiveVolume());
-      await _player.seek(Duration(milliseconds: (pos * 1000).round()));
+      await updateRgGain(target);
+      await setLocalSource(target);
+      await player.setVolume(effectiveVolume());
+      await player.seek(Duration(milliseconds: (pos * 1000).round()));
       if (playing) {
-        await _player.play();
+        await player.play();
       } else {
-        _pauseOrigin = 'dspEngineDisabled';
-        await _player.pause();
+        pauseOrigin = 'dspEngineDisabled';
+        await player.pause();
       }
       state = state.copyWith(isPlaying: playing);
-      _syncToSystemMediaSession();
+      syncToSystemMediaSession();
     } catch (e) {
       AppLog.warn('player', '关闭音效引擎后恢复普通播放失败: $e');
       state = state.copyWith(isPlaying: false);
-      _syncToSystemMediaSession();
+      syncToSystemMediaSession();
     }
   }
 
-  Future<void> _onExclusiveSettingChanged(bool enabled) async {
+  Future<void> onExclusiveSettingChanged(bool enabled) async {
     final item = state.current;
     if (item == null ||
         item.isOnline ||
-        PlayerNotifier._isRemotePath(item.path)) {
+        PlayerNotifier.isRemotePath(item.path)) {
       return;
     }
     final pos = state.position;
@@ -140,66 +155,66 @@ extension PlayerNotifierAudioChain on PlayerNotifier {
     }
     if (enabled) {
       if (state.usbExclusive) return;
-      final ok = await _tryStartExclusive(
+      final ok = await tryStartExclusive(
         target,
         startAtSecs: pos,
         isPlaying: playing,
       );
       if (ok) {
         try {
-          await _player.stop();
+          await player.stop();
         } catch (e) {
           AppLog.warn('player', '播放器停止失败: $e');
         }
         state = state.copyWith(isPlaying: playing);
-        _syncToSystemMediaSession();
+        syncToSystemMediaSession();
       }
     } else {
       if (!state.usbExclusive) return;
-      await _stopExclusive();
-      final ok = await _tryStartDspPipeline(
+      await stopExclusive();
+      final ok = await tryStartDspPipeline(
         target,
         startAtSecs: pos,
         isPlaying: playing,
       );
       if (ok) {
         try {
-          await _player.stop();
+          await player.stop();
         } catch (e) {
           AppLog.warn('player', '播放器停止失败: $e');
         }
         state = state.copyWith(isPlaying: playing);
-        _syncToSystemMediaSession();
+        syncToSystemMediaSession();
         return;
       }
       try {
-        await _updateRgGain(target);
-        await _setLocalSource(target);
-        await _player.setVolume(_effectiveVolume());
-        await _player.seek(Duration(milliseconds: (pos * 1000).round()));
+        await updateRgGain(target);
+        await setLocalSource(target);
+        await player.setVolume(effectiveVolume());
+        await player.seek(Duration(milliseconds: (pos * 1000).round()));
         if (playing) {
-          await _player.play();
+          await player.play();
         } else {
           // 不经 toggle，自行标注来源，否则日志只显示 origin=unknown
-          _pauseOrigin = 'outputDeviceChanged';
-          await _player.pause();
+          pauseOrigin = 'outputDeviceChanged';
+          await player.pause();
         }
         state = state.copyWith(isPlaying: playing);
-        _syncToSystemMediaSession();
+        syncToSystemMediaSession();
       } catch (e) {
         AppLog.warn('exclusive', '关闭 USB 独占后恢复普通播放失败: $e');
         state = state.copyWith(isPlaying: false);
-        _syncToSystemMediaSession();
+        syncToSystemMediaSession();
       }
     }
   }
 
-  Future<void> _onOutputDeviceChanged() async {
+  Future<void> onOutputDeviceChanged() async {
     if (!state.usbExclusive && !state.dspActive) return;
     final item = state.current;
     if (item == null ||
         item.isOnline ||
-        PlayerNotifier._isRemotePath(item.path)) {
+        PlayerNotifier.isRemotePath(item.path)) {
       return;
     }
     final pos = state.position;
@@ -213,17 +228,18 @@ extension PlayerNotifierAudioChain on PlayerNotifier {
       );
     }
     final wantExclusive =
-        _ref.read(settingsProvider).valueOrNull?.usbExclusiveOutput ?? false;
-    await _stopExclusive();
+        stateRef.read(settingsProvider).valueOrNull?.usbExclusiveOutput ??
+        false;
+    await stopExclusive();
     var ok = false;
     if (wantExclusive) {
-      ok = await _tryStartExclusive(
+      ok = await tryStartExclusive(
         target,
         startAtSecs: pos,
         isPlaying: playing,
       );
     } else {
-      ok = await _tryStartDspPipeline(
+      ok = await tryStartDspPipeline(
         target,
         startAtSecs: pos,
         isPlaying: playing,
@@ -231,28 +247,28 @@ extension PlayerNotifierAudioChain on PlayerNotifier {
     }
     if (ok) {
       try {
-        await _player.stop();
+        await player.stop();
       } catch (e) {
         AppLog.warn('player', '播放器停止失败: $e');
       }
       state = state.copyWith(isPlaying: playing);
-      _syncToSystemMediaSession();
+      syncToSystemMediaSession();
       return;
     }
     try {
-      await _updateRgGain(target);
-      await _setLocalSource(target);
-      await _player.setVolume(_effectiveVolume());
-      await _player.seek(Duration(milliseconds: (pos * 1000).round()));
+      await updateRgGain(target);
+      await setLocalSource(target);
+      await player.setVolume(effectiveVolume());
+      await player.seek(Duration(milliseconds: (pos * 1000).round()));
       if (playing) {
-        await _player.play();
+        await player.play();
       } else {
         // 不经 toggle，自行标注来源，否则日志只显示 origin=unknown
-        _pauseOrigin = 'outputDeviceChangedShared';
-        await _player.pause();
+        pauseOrigin = 'outputDeviceChangedShared';
+        await player.pause();
       }
       state = state.copyWith(isPlaying: playing);
-      _syncToSystemMediaSession();
+      syncToSystemMediaSession();
     } catch (e) {
       AppLog.warn('player', '关闭独占后恢复播放失败: $e');
     }
@@ -267,10 +283,10 @@ extension PlayerNotifierAudioChain on PlayerNotifier {
   /// · 开启时主动 abandon 焦点：旧播放器虽 dispose，但 audio_session 原生
   ///   缓存的焦点申请仍在，不释放的话其他应用请求焦点时仍会把我们当
   ///   焦点持有者通知（触发打断暂停），与共存目标相悖。
-  Future<void> _onSimultaneousPlaybackChanged(bool enabled) async {
+  Future<void> onSimultaneousPlaybackChanged(bool enabled) async {
     if (simultaneousPlaybackActive == enabled) return;
     simultaneousPlaybackActive = enabled;
-    await _configureAudioSession(enabled);
+    await configureAudioSession(enabled);
     if (enabled && Platform.operatingSystem == 'android') {
       // 开启即释放残留焦点（播放中也释放）：旧播放器实例（构建期固定
       // handleAudioSessionActivation=true）play() 申请的焦点若不释放，
@@ -287,12 +303,12 @@ extension PlayerNotifierAudioChain on PlayerNotifier {
     final cur = state.current;
     if (cur != null && state.queueIndex >= 0) {
       if (cur.isOnline) {
-        _restoredOnlinePending = state.position;
+        restoredOnlinePending = state.position;
       } else {
-        _restoredLocalPending = state.position;
+        restoredLocalPending = state.position;
       }
     }
-    await _rebuildPlayer('simultaneous-playback-toggle');
+    await rebuildPlayer('simultaneous-playback-toggle');
   }
 
   /// Rust 管线（独占/DSP）接管后系统播放器完全退出，Android 上音频焦点必须
@@ -305,8 +321,8 @@ extension PlayerNotifierAudioChain on PlayerNotifier {
   /// 申请的焦点可能仍被本应用持有（播放中切开关不重建播放器、管线接管也
   /// 不会释放），不释放的话其他应用一抢焦点系统就投递打断事件，把本应用
   /// 暂停——「同时播放失效」的根因。iOS 会话由管线专用会话托管不动。
-  Future<bool> _ensurePipelineAudioFocus() async {
-    if (_isOhos) {
+  Future<bool> ensurePipelineAudioFocus() async {
+    if (isOhos) {
       AppLog.info('audio_session', '鸿蒙版 OHAudio 由系统焦点托管，跳过 audio_session 申请');
       return true;
     }
@@ -331,9 +347,9 @@ extension PlayerNotifierAudioChain on PlayerNotifier {
   }
 
   /// 鸿蒙平台标记（ohos triple 上 Platform.operatingSystem 返回 'ohos'）。
-  bool get _isOhos => Platform.operatingSystem == 'ohos';
+  bool get isOhos => Platform.operatingSystem == 'ohos';
 
-  Future<bool> _tryStartExclusive(
+  Future<bool> tryStartExclusive(
     String path, {
     required double startAtSecs,
     required bool isPlaying,
@@ -342,12 +358,12 @@ extension PlayerNotifierAudioChain on PlayerNotifier {
       LastAudioSource.recordFilePath(path);
     }
     try {
-      if (isPlaying && !await _ensurePipelineAudioFocus()) return false;
-      final sfx = _ref.read(soundEffectProvider).settings;
-      final settings = _ref.read(settingsProvider).valueOrNull;
+      if (isPlaying && !await ensurePipelineAudioFocus()) return false;
+      final sfx = stateRef.read(soundEffectProvider).settings;
+      final settings = stateRef.read(settingsProvider).valueOrNull;
       final bitPerfect = settings?.bitPerfectOutput ?? false;
       final dsd = settings?.dsdNativePassthrough ?? false;
-      if (_isOhos) {
+      if (isOhos) {
         // 鸿蒙 USB 独占（椒盐式）：Rust 管线（解码→DSP→环形缓冲）先起，
         // 等格式就绪后由 ArkTS usbManager claim UAC 接口拉取直写 DAC。
         // 任一步失败都停掉管线并回落普通播放。
@@ -355,10 +371,10 @@ extension PlayerNotifierAudioChain on PlayerNotifier {
           await startUsbExclusivePlayback(
             path: path,
             deviceId: -1,
-            volume: _mvAudioOverride ? 0.0 : _ref.read(volumeProvider),
+            volume: mvAudioOverride ? 0.0 : stateRef.read(volumeProvider),
             startTimeSecs: startAtSecs,
             isPlaying: isPlaying,
-            volumeBalanceGain: bitPerfect ? 1.0 : _effectiveBalanceGain(),
+            volumeBalanceGain: bitPerfect ? 1.0 : effectiveBalanceGain(),
             equalizerSettingsJson: bitPerfect
                 ? ''
                 : jsonEncode(sfx.toEqualizerRustJson()),
@@ -373,25 +389,25 @@ extension PlayerNotifierAudioChain on PlayerNotifier {
             skipSilenceThresholdDb: settings?.skipSilenceThresholdDb ?? -45.0,
             skipSilenceKeepMs: settings?.skipSilenceKeepMs ?? 500,
           );
-          final fmt = await _ref
+          final fmt = await stateRef
               .read(usbExclusiveServiceProvider)
               .waitFormat(const Duration(seconds: 3));
           if (fmt == null) {
             throw Exception('USB 输出格式未就绪（无 DAC / 解码失败）');
           }
-          final deviceName = await _ref
+          final deviceName = await stateRef
               .read(usbExclusiveServiceProvider)
               .startDevice(
                 sampleRate: fmt.sampleRate,
                 channels: fmt.channels,
                 bytesPerSample: fmt.bytesPerSample,
               );
-          _ref.read(usbExclusiveServiceProvider).onDeviceLost = (reason) {
+          stateRef.read(usbExclusiveServiceProvider).onDeviceLost = (reason) {
             AppLog.warn('usb-dac', 'USB 设备丢失，走回退链: $reason');
             unawaited(
               guardFuture(
-                _onExclusiveDisconnect(),
-                tag: 'lib/src/player/player_provider.audio_chain.dart:388',
+                onExclusiveDisconnect(),
+                tag: 'lib/src/player/player_provider.audio_chain.dart:408',
               ),
             );
           };
@@ -403,7 +419,7 @@ extension PlayerNotifierAudioChain on PlayerNotifier {
           );
         } catch (e) {
           try {
-            await _ref.read(usbExclusiveServiceProvider).stopDevice();
+            await stateRef.read(usbExclusiveServiceProvider).stopDevice();
           } catch (e) {
             AppLog.debug('app', 'player_provider.audio_chain 忽略异常: $e');
           }
@@ -415,17 +431,17 @@ extension PlayerNotifierAudioChain on PlayerNotifier {
           rethrow;
         }
         state = state.copyWith(usbExclusive: true, isPlaying: isPlaying);
-        _startExclusivePolling();
-        _syncToSystemMediaSession();
+        startExclusivePolling();
+        syncToSystemMediaSession();
         return true;
       }
       await startUsbExclusivePlayback(
         path: path,
         deviceId: settings?.usbExclusiveDeviceId ?? -1,
-        volume: _mvAudioOverride ? 0.0 : _ref.read(volumeProvider),
+        volume: mvAudioOverride ? 0.0 : stateRef.read(volumeProvider),
         startTimeSecs: startAtSecs,
         isPlaying: isPlaying,
-        volumeBalanceGain: bitPerfect ? 1.0 : _effectiveBalanceGain(),
+        volumeBalanceGain: bitPerfect ? 1.0 : effectiveBalanceGain(),
         equalizerSettingsJson: bitPerfect
             ? ''
             : jsonEncode(sfx.toEqualizerRustJson()),
@@ -439,8 +455,8 @@ extension PlayerNotifierAudioChain on PlayerNotifier {
         skipSilenceKeepMs: settings?.skipSilenceKeepMs ?? 500,
       );
       state = state.copyWith(usbExclusive: true, isPlaying: isPlaying);
-      _startExclusivePolling();
-      _syncToSystemMediaSession();
+      startExclusivePolling();
+      syncToSystemMediaSession();
       return true;
     } catch (e) {
       state = state.copyWith(usbExclusive: false);

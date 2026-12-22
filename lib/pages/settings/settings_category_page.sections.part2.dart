@@ -1,8 +1,19 @@
-part of 'settings_category_page.dart';
+import '../../src/widgets/modern_dialog.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../src/core/platform_caps.dart';
+import '../../src/core/settings.dart';
+import '../../src/player/honor_hires_audio.dart';
+import '../../src/player/sleep_timer.dart';
+import '../../src/player/sleep_timer_sheet.dart';
+import '../../src/player/mv_provider.dart';
+import '../../src/player/cast_provider.dart';
+import '../../src/i18n/i18n.dart';
+import 'settings_category_page.dart';
 
-extension _SettingsCategoryPageSectionsPart2 on _SettingsCategoryPageState {
+extension SettingsCategoryPageSectionsPart2 on SettingsCategoryPageState {
   // ---- 歌词 ----
-  List<Widget> _lyrics(
+  List<Widget> lyrics(
     BuildContext context,
     WidgetRef ref,
     AppSettings? s,
@@ -10,98 +21,98 @@ extension _SettingsCategoryPageSectionsPart2 on _SettingsCategoryPageState {
   ) {
     final mvOn = ref.watch(mvProvider.select((state) => state.requested));
     return [
-      _sectionHeader(context, tr('歌词显示')),
-      _CardGroup(
+      sectionHeader(context, tr('歌词显示')),
+      CardGroup(
         children: [
-          _switchTile(
+          switchTile(
             context,
             icon: Icons.translate_outlined,
             title: tr('显示翻译'),
             value: s?.showLyricsTranslation ?? true,
             onChanged: (v) => n.setShowLyricsTranslation(v),
           ),
-          _switchTile(
+          switchTile(
             context,
             icon: Icons.abc_outlined,
             title: tr('显示罗马音'),
             value: s?.showLyricsRomaji ?? false,
             onChanged: (v) => n.setShowLyricsRomaji(v),
           ),
-          _switchTile(
+          switchTile(
             context,
             icon: Icons.spellcheck_outlined,
             title: tr('逐字动效'),
             value: s?.enableWordEffect ?? true,
             onChanged: (v) => n.setEnableWordEffect(v),
           ),
-          _tile(
+          buildTile(
             context,
             icon: Icons.format_color_fill_outlined,
             title: tr('已播放颜色'),
             subtitle: tr('播放页主歌词已播放部分的颜色，默认纯白'),
-            trailing: _ColorDot(
+            trailing: ColorDot(
               color: (s?.lyricsPlayedColor ?? 0) == 0
                   ? Colors.white
                   : Color(s!.lyricsPlayedColor),
             ),
-            onTap: () => _pickLyricsPlayedColor(context, ref, s),
+            onTap: () => pickLyricsPlayedColor(context, ref, s),
           ),
-          _tile(
+          buildTile(
             context,
             icon: Icons.format_color_reset_outlined,
             title: tr('未播放颜色'),
             subtitle: tr('播放页主歌词未播放部分的颜色，默认白系淡显'),
-            trailing: _ColorDot(
+            trailing: ColorDot(
               // 0 = 默认：以白色按淡度预览
               color: (s?.lyricsUnplayedColor ?? 0) == 0
                   ? Colors.white.withValues(alpha: 0.38)
                   : Color(s!.lyricsUnplayedColor),
             ),
-            onTap: () => _pickLyricsUnplayedColor(context, ref, s),
+            onTap: () => pickLyricsUnplayedColor(context, ref, s),
           ),
         ],
       ),
-      _sectionHeader(context, tr('歌词同步')),
-      _CardGroup(
+      sectionHeader(context, tr('歌词同步')),
+      CardGroup(
         children: [
-          _tile(
+          buildTile(
             context,
             icon: Icons.sync_outlined,
             title: tr('同步偏移'),
             subtitle: tr('正值让歌词更晚显示，负值让歌词更早显示，用于修正歌词与音频的对齐差异'),
-            trailing: _lyricsSyncOffsetSlider(s, n),
+            trailing: lyricsSyncOffsetSlider(s, n),
           ),
         ],
       ),
       if (PlatformCaps.supportsFloatingLyrics) ...[
-        _sectionHeader(context, tr('桌面歌词')),
-        _CardGroup(
+        sectionHeader(context, tr('桌面歌词')),
+        CardGroup(
           children: [
-            _switchTile(
+            switchTile(
               context,
               icon: Icons.lyrics_outlined,
               title: tr('桌面歌词窗'),
               subtitle: mvOn ? tr('此功能不支持在MV期间使用') : tr('在其他应用上层显示卡拉OK逐字歌词'),
               enabled: !mvOn,
               value: s?.floatingLyricsEnabled ?? false,
-              onChanged: (v) => _toggleFloatingLyrics(context, ref, n, v),
+              onChanged: (v) => toggleFloatingLyrics(context, ref, n, v),
             ),
-            _tile(
+            buildTile(
               context,
               icon: Icons.palette_outlined,
               title: tr('文字颜色'),
-              trailing: _ColorDot(
+              trailing: ColorDot(
                 color: Color(s?.floatingLyricsTextColor ?? 0xFFFFFFFF),
               ),
               onTap: (s?.floatingLyricsEnabled ?? false)
-                  ? () => _pickFloatingLyricsColor(context, ref, s)
+                  ? () => pickFloatingLyricsColor(context, ref, s)
                   : null,
             ),
-            _tile(
+            buildTile(
               context,
               icon: Icons.contrast,
               title: tr('未播放颜色'),
-              trailing: _ColorDot(
+              trailing: ColorDot(
                 // 0 = 跟随主色：以主色按淡度预览
                 color: (s?.floatingLyricsUnplayedColor ?? 0) == 0
                     ? Color(
@@ -110,28 +121,28 @@ extension _SettingsCategoryPageSectionsPart2 on _SettingsCategoryPageState {
                     : Color(s!.floatingLyricsUnplayedColor),
               ),
               onTap: (s?.floatingLyricsEnabled ?? false)
-                  ? () => _pickFloatingLyricsUnplayedColor(context, ref, s)
+                  ? () => pickFloatingLyricsUnplayedColor(context, ref, s)
                   : null,
             ),
-            _tile(
+            buildTile(
               context,
               icon: Icons.opacity_outlined,
               title: tr('不透明度'),
-              trailing: _floatingLyricsOpacitySlider(s, n),
+              trailing: floatingLyricsOpacitySlider(s, n),
             ),
-            _tile(
+            buildTile(
               context,
               icon: Icons.text_fields_outlined,
               title: tr('字号'),
-              trailing: _floatingLyricsFontSlider(s, n),
+              trailing: floatingLyricsFontSlider(s, n),
             ),
-            _tile(
+            buildTile(
               context,
               icon: Icons.subtitles_outlined,
               title: tr('副行字号'),
-              trailing: _floatingLyricsSecondarySlider(s, n),
+              trailing: floatingLyricsSecondarySlider(s, n),
             ),
-            _switchTile(
+            switchTile(
               context,
               icon: Icons.font_download_outlined,
               title: tr('使用歌词字体'),
@@ -141,7 +152,7 @@ extension _SettingsCategoryPageSectionsPart2 on _SettingsCategoryPageState {
                   ? (v) => n.setFloatingLyricsUseLyricFont(v)
                   : null,
             ),
-            _switchTile(
+            switchTile(
               context,
               icon: Icons.translate_outlined,
               title: tr('显示翻译'),
@@ -150,7 +161,7 @@ extension _SettingsCategoryPageSectionsPart2 on _SettingsCategoryPageState {
                   ? (v) => n.setFloatingLyricsShowTranslation(v)
                   : null,
             ),
-            _switchTile(
+            switchTile(
               context,
               icon: Icons.skip_next_outlined,
               title: tr('显示下一句'),
@@ -160,7 +171,7 @@ extension _SettingsCategoryPageSectionsPart2 on _SettingsCategoryPageState {
                   ? (v) => n.setFloatingLyricsShowNextLine(v)
                   : null,
             ),
-            _switchTile(
+            switchTile(
               context,
               icon: Icons.spellcheck_outlined,
               title: tr('显示罗马音'),
@@ -169,7 +180,7 @@ extension _SettingsCategoryPageSectionsPart2 on _SettingsCategoryPageState {
                   ? (v) => n.setFloatingLyricsShowRomanization(v)
                   : null,
             ),
-            _switchTile(
+            switchTile(
               context,
               icon: Icons.queue_music_outlined,
               title: tr('显示背景歌词'),
@@ -178,7 +189,7 @@ extension _SettingsCategoryPageSectionsPart2 on _SettingsCategoryPageState {
                   ? (v) => n.setFloatingLyricsShowBackground(v)
                   : null,
             ),
-            _switchTile(
+            switchTile(
               context,
               icon: Icons.pause_outlined,
               title: tr('暂停时隐藏'),
@@ -190,7 +201,7 @@ extension _SettingsCategoryPageSectionsPart2 on _SettingsCategoryPageState {
             // 以下位置类设置仅 Android 系统悬浮窗适用；iOS 走画中画
             // 小窗，位置/尺寸由系统与用户手势管理
             if (PlatformCaps.isAndroid) ...[
-              _switchTile(
+              switchTile(
                 context,
                 icon: Icons.screen_lock_landscape_outlined,
                 title: tr('横屏时隐藏'),
@@ -199,25 +210,25 @@ extension _SettingsCategoryPageSectionsPart2 on _SettingsCategoryPageState {
                     ? (v) => n.setFloatingLyricsHideInLandscape(v)
                     : null,
               ),
-              _tile(
+              buildTile(
                 context,
                 icon: Icons.width_full_outlined,
                 title: tr('宽度'),
-                trailing: _floatingLyricsWidthSlider(s, n),
+                trailing: floatingLyricsWidthSlider(s, n),
               ),
-              _tile(
+              buildTile(
                 context,
                 icon: Icons.swap_horiz_outlined,
                 title: tr('水平位置'),
-                trailing: _floatingLyricsXSlider(context, s, n),
+                trailing: floatingLyricsXSlider(context, s, n),
               ),
-              _tile(
+              buildTile(
                 context,
                 icon: Icons.swap_vert_outlined,
                 title: tr('垂直位置'),
-                trailing: _floatingLyricsYSlider(context, s, n),
+                trailing: floatingLyricsYSlider(context, s, n),
               ),
-              _switchTile(
+              switchTile(
                 context,
                 icon: Icons.lock_outline,
                 title: tr('锁定位置'),
@@ -227,13 +238,13 @@ extension _SettingsCategoryPageSectionsPart2 on _SettingsCategoryPageState {
                     ? (v) => n.setFloatingLyricsLocked(v)
                     : null,
               ),
-              _tile(
+              buildTile(
                 context,
                 icon: Icons.center_focus_strong_outlined,
                 title: tr('重置位置'),
                 trailing: const SizedBox.shrink(),
                 onTap: (s?.floatingLyricsEnabled ?? false)
-                    ? () => _resetFloatingLyricsPosition()
+                    ? () => resetFloatingLyricsPosition()
                     : null,
               ),
             ],
@@ -244,11 +255,11 @@ extension _SettingsCategoryPageSectionsPart2 on _SettingsCategoryPageState {
       // 通知栏歌词 tile 仅 Android（iOS 锁屏由播控卡片承担）
       if (PlatformCaps.supportsStatusBarLyrics ||
           PlatformCaps.supportsBluetoothLyrics) ...[
-        _sectionHeader(context, tr('车机歌词')),
-        _CardGroup(
+        sectionHeader(context, tr('车机歌词')),
+        CardGroup(
           children: [
             if (PlatformCaps.supportsStatusBarLyrics)
-              _switchTile(
+              switchTile(
                 context,
                 icon: Icons.notifications_active_outlined,
                 title: tr('通知栏歌词'),
@@ -256,7 +267,7 @@ extension _SettingsCategoryPageSectionsPart2 on _SettingsCategoryPageState {
                 value: s?.statusBarLyricsEnabled ?? false,
                 onChanged: (v) => n.setStatusBarLyricsEnabled(v),
               ),
-            _switchTile(
+            switchTile(
               context,
               icon: Icons.bluetooth_audio_outlined,
               title: tr('蓝牙歌词'),
@@ -264,7 +275,7 @@ extension _SettingsCategoryPageSectionsPart2 on _SettingsCategoryPageState {
               value: s?.bluetoothLyricsEnabled ?? false,
               onChanged: (v) => n.setBluetoothLyricsEnabled(v),
             ),
-            _switchTile(
+            switchTile(
               context,
               icon: Icons.bluetooth_searching_outlined,
               title: tr('自动跟随蓝牙接入'),
@@ -272,7 +283,7 @@ extension _SettingsCategoryPageSectionsPart2 on _SettingsCategoryPageState {
               value: s?.bluetoothLyricsAutoEnabled ?? false,
               onChanged: (v) => n.setBluetoothLyricsAutoEnabled(v),
             ),
-            _switchTile(
+            switchTile(
               context,
               icon: Icons.play_circle_outline_rounded,
               title: tr('蓝牙接入自动续播'),
@@ -287,7 +298,7 @@ extension _SettingsCategoryPageSectionsPart2 on _SettingsCategoryPageState {
   }
 
   // ---- 播放 ----
-  List<Widget> _playback(
+  List<Widget> playback(
     BuildContext context,
     WidgetRef ref,
     AppSettings? s,
@@ -295,19 +306,19 @@ extension _SettingsCategoryPageSectionsPart2 on _SettingsCategoryPageState {
     bool exclusivePlaying,
   ) {
     return [
-      _sectionHeader(context, tr('播放设置')),
-      _CardGroup(
+      sectionHeader(context, tr('播放设置')),
+      CardGroup(
         children: [
-          _tile(
+          buildTile(
             context,
             icon: Icons.volume_up_outlined,
             title: exclusivePlaying ? tr('音量（直出已锁定）') : tr('音量'),
-            trailing: _volumeSlider(s, n, locked: exclusivePlaying),
+            trailing: volumeSlider(s, n, locked: exclusivePlaying),
             subtitle: exclusivePlaying
                 ? tr('Bit-perfect / DSD 直出中，音量由 DAC 控制')
                 : null,
           ),
-          _tile(
+          buildTile(
             context,
             icon: Icons.bedtime_outlined,
             title: tr('睡眠定时'),
@@ -318,7 +329,7 @@ extension _SettingsCategoryPageSectionsPart2 on _SettingsCategoryPageState {
                 : tr('到点淡出并暂停播放'),
             onTap: () => showSleepTimerSheet(context),
           ),
-          _switchTile(
+          switchTile(
             context,
             icon: Icons.mouse_outlined,
             title: tr('双击播放歌曲'),
@@ -326,7 +337,7 @@ extension _SettingsCategoryPageSectionsPart2 on _SettingsCategoryPageState {
             value: (s?.songClickAction ?? 'single') == 'double',
             onChanged: (v) => n.setSongClickAction(v ? 'double' : 'single'),
           ),
-          _switchTile(
+          switchTile(
             context,
             icon: Icons.branding_watermark_outlined,
             title: tr('被打断后自动恢复播放'),
@@ -335,7 +346,7 @@ extension _SettingsCategoryPageSectionsPart2 on _SettingsCategoryPageState {
             onChanged: (v) => n.setAutoResumeAfterInterruption(v),
           ),
           if (PlatformCaps.supportsLyricsKeepAwake)
-            _switchTile(
+            switchTile(
               context,
               icon: Icons.brightness_high_outlined,
               title: tr('歌词页常亮'),
@@ -343,7 +354,7 @@ extension _SettingsCategoryPageSectionsPart2 on _SettingsCategoryPageState {
               value: s?.lyricsKeepScreenOn ?? true,
               onChanged: (v) => n.setLyricsKeepScreenOn(v),
             ),
-          _switchTile(
+          switchTile(
             context,
             icon: Icons.play_circle_outline,
             title: tr('自动播放'),
@@ -351,7 +362,7 @@ extension _SettingsCategoryPageSectionsPart2 on _SettingsCategoryPageState {
             value: s?.autoPlayOnLaunch ?? false,
             onChanged: (v) => n.setAutoPlayOnLaunch(v),
           ),
-          _switchTile(
+          switchTile(
             context,
             icon: Icons.surround_sound_outlined,
             title: tr('同时播放'),
@@ -359,7 +370,7 @@ extension _SettingsCategoryPageSectionsPart2 on _SettingsCategoryPageState {
             value: s?.simultaneousPlaybackEnabled ?? false,
             onChanged: (v) => n.setSimultaneousPlaybackEnabled(v),
           ),
-          _switchTile(
+          switchTile(
             context,
             icon: Icons.balance_outlined,
             title: tr('音量平衡'),
@@ -368,13 +379,13 @@ extension _SettingsCategoryPageSectionsPart2 on _SettingsCategoryPageState {
             onChanged: (v) => n.setVolumeBalanceEnabled(v),
           ),
           if (s?.volumeBalanceEnabled ?? false) ...[
-            _tile(
+            buildTile(
               context,
               icon: Icons.tune_outlined,
               title: tr('整体增益偏移'),
-              trailing: _gainOffsetSlider(s, n),
+              trailing: gainOffsetSlider(s, n),
             ),
-            _switchTile(
+            switchTile(
               context,
               icon: Icons.shield_outlined,
               title: tr('防削波破音保护'),
@@ -385,17 +396,17 @@ extension _SettingsCategoryPageSectionsPart2 on _SettingsCategoryPageState {
           ],
         ],
       ),
-      _sectionHeader(context, tr('在线播放')),
-      _CardGroup(
+      sectionHeader(context, tr('在线播放')),
+      CardGroup(
         children: [
-          _tile(
+          buildTile(
             context,
             icon: Icons.high_quality_outlined,
             title: tr('播放默认音质'),
             trailing: Text(s?.onlineDefaultQuality ?? '320k'),
-            onTap: () => _pickQuality(context, ref, s, isOnline: true),
+            onTap: () => pickQuality(context, ref, s, isOnline: true),
           ),
-          _switchTile(
+          switchTile(
             context,
             icon: Icons.straighten_outlined,
             title: tr('显示真实音质体积'),
@@ -405,55 +416,53 @@ extension _SettingsCategoryPageSectionsPart2 on _SettingsCategoryPageState {
             value: s?.showRealQualitySizes ?? false,
             onChanged: (v) => n.setShowRealQualitySizes(v),
           ),
-          _tile(
+          buildTile(
             context,
             icon: Icons.vertical_align_bottom_outlined,
             title: tr('音质回退行为'),
             subtitle: tr('默认音质播放失败时如何切换音质档位'),
             trailing: Text(
-              _qualityFallbackLabel(
-                s?.onlineQualityFallbackBehavior ?? 'lower',
-              ),
+              qualityFallbackLabel(s?.onlineQualityFallbackBehavior ?? 'lower'),
             ),
-            onTap: () => _pickQualityFallback(context, ref, s),
+            onTap: () => pickQualityFallback(context, ref, s),
           ),
-          _tile(
+          buildTile(
             context,
             icon: Icons.play_disabled_outlined,
             title: tr('起播失败行为'),
             subtitle: tr('在线音源完全无法播放时的处理方式'),
             trailing: Text(
-              _failureBehaviorLabel(s?.onlineFailureBehavior ?? 'stop'),
+              failureBehaviorLabel(s?.onlineFailureBehavior ?? 'stop'),
             ),
-            onTap: () => _pickFailureBehavior(context, ref, s),
+            onTap: () => pickFailureBehavior(context, ref, s),
           ),
-          _tile(
+          buildTile(
             context,
             icon: Icons.swap_horiz_outlined,
             title: tr('首选换源音源'),
             subtitle: tr('起播失败自动换源或重搜时，优先使用所选音源'),
             trailing: Text(
-              _preferredSourceLabel(s?.preferredOnlineSource ?? ''),
+              preferredSourceLabel(s?.preferredOnlineSource ?? ''),
             ),
-            onTap: () => _pickPreferredSource(context, ref, s),
+            onTap: () => pickPreferredSource(context, ref, s),
           ),
         ],
       ),
-      _sectionHeader(context, tr('输出')),
-      _CardGroup(
+      sectionHeader(context, tr('输出')),
+      CardGroup(
         children: [
           // USB 独占簇仅安卓/鸿蒙：iOS 无 USB 主机音频与设备独占 API，
           // 输出路由由系统接管（AVAudioSession），相关开关一律不展示
           if (!PlatformCaps.isIOS) ...[
-            _tile(
+            buildTile(
               context,
               icon: Icons.speaker_outlined,
               title: tr('输出设备'),
               subtitle: tr('独占 / 共享 DSP 管线输出到所选设备，可查看设备支持格式'),
-              trailing: Text(_outputDeviceLabel(s?.usbExclusiveDeviceId ?? -1)),
-              onTap: () => _pickOutputDevice(context, ref),
+              trailing: Text(outputDeviceLabel(s?.usbExclusiveDeviceId ?? -1)),
+              onTap: () => pickOutputDevice(context, ref),
             ),
-            _switchTile(
+            switchTile(
               context,
               icon: Icons.usb_outlined,
               title: tr('USB 独占输出 (Bit-perfect)'),
@@ -467,7 +476,7 @@ extension _SettingsCategoryPageSectionsPart2 on _SettingsCategoryPageState {
               value: s?.usbExclusiveOutput ?? false,
               onChanged: (v) => n.setUsbExclusiveOutput(v),
             ),
-            _switchTile(
+            switchTile(
               context,
               icon: Icons.high_quality,
               title: tr('Bit-perfect 直出'),
@@ -477,7 +486,7 @@ extension _SettingsCategoryPageSectionsPart2 on _SettingsCategoryPageState {
               value: s?.bitPerfectOutput ?? false,
               onChanged: (v) => n.setBitPerfectOutput(v),
             ),
-            _switchTile(
+            switchTile(
               context,
               icon: Icons.graphic_eq_outlined,
               title: tr('DSD 原生直出'),
@@ -494,7 +503,7 @@ extension _SettingsCategoryPageSectionsPart2 on _SettingsCategoryPageState {
             // 能力服务在列）时展示；非荣耀/未注册设备原生探测为不支持，隐藏
             if (PlatformCaps.isAndroid &&
                 ref.watch(honorHiResProvider.select((st) => st.available)))
-              _switchTile(
+              switchTile(
                 context,
                 icon: Icons.high_quality,
                 title: tr('高清音频播放（荣耀）'),
@@ -508,7 +517,7 @@ extension _SettingsCategoryPageSectionsPart2 on _SettingsCategoryPageState {
           ],
           // iOS 说明条：替代安卓/鸿蒙的独占簇，管理用户预期（Apple Music 路线）
           if (PlatformCaps.isIOS)
-            _tile(
+            buildTile(
               context,
               icon: Icons.speaker_outlined,
               title: tr('系统输出（iOS）'),
@@ -518,7 +527,7 @@ extension _SettingsCategoryPageSectionsPart2 on _SettingsCategoryPageState {
                 '起播时按源采样率向系统提交偏好，尽力贴近源规格（系统重采样，无 bit-perfect 保证）',
               ),
             ),
-          _switchTile(
+          switchTile(
             context,
             icon: Icons.link,
             title: tr('无缝播放'),
@@ -529,7 +538,7 @@ extension _SettingsCategoryPageSectionsPart2 on _SettingsCategoryPageState {
             value: s?.gaplessEnabled ?? true,
             onChanged: (v) => n.setGaplessEnabled(v),
           ),
-          _switchTile(
+          switchTile(
             context,
             icon: Icons.swap_horiz,
             title: tr('曲间淡入淡出'),
@@ -541,14 +550,14 @@ extension _SettingsCategoryPageSectionsPart2 on _SettingsCategoryPageState {
             onChanged: (v) => n.setCrossfadeEnabled(v),
           ),
           if (s?.crossfadeEnabled ?? false)
-            _tile(
+            buildTile(
               context,
               icon: Icons.timer_outlined,
               title: tr('交叉时长'),
               trailing: Text('${s?.crossfadeSeconds ?? 5} s'),
-              onTap: () => _pickCrossfadeSeconds(context, s, n),
+              onTap: () => pickCrossfadeSeconds(context, s, n),
             ),
-          _switchTile(
+          switchTile(
             context,
             icon: Icons.content_cut,
             title: tr('跳过静音'),
@@ -560,50 +569,47 @@ extension _SettingsCategoryPageSectionsPart2 on _SettingsCategoryPageState {
             onChanged: (v) => n.setSkipSilenceEnabled(v),
           ),
           if (s?.skipSilenceEnabled ?? false) ...[
-            _tile(
+            buildTile(
               context,
               icon: Icons.vertical_align_center,
               title: tr('静音判定阈值'),
               trailing: Text(
                 '${(s?.skipSilenceThresholdDb ?? -45).toStringAsFixed(0)} dB',
               ),
-              onTap: () => _pickSkipSilenceThreshold(context, s, n),
+              onTap: () => pickSkipSilenceThreshold(context, s, n),
             ),
-            _tile(
+            buildTile(
               context,
               icon: Icons.timer_outlined,
               title: tr('静音保留时长'),
               trailing: Text('${s?.skipSilenceKeepMs ?? 500} ms'),
-              onTap: () => _pickSkipSilenceKeep(context, s, n),
+              onTap: () => pickSkipSilenceKeep(context, s, n),
             ),
           ],
         ],
       ),
-      _sectionHeader(context, tr('分享')),
-      _CardGroup(
+      sectionHeader(context, tr('分享')),
+      CardGroup(
         children: [
-          _shareValidityTile(context, s, n),
-          _tile(
+          shareValidityTile(context, s, n),
+          buildTile(
             context,
             icon: Icons.link_outlined,
             title: tr('分享链接播放失败行为'),
             subtitle: tr('通过分享链接播放的歌曲起播失败时：暂停播放，或按来源信息走插件换源重播同一首歌'),
             trailing: Text(
-              _sharePlaybackFailureBehaviorLabel(
+              sharePlaybackFailureBehaviorLabel(
                 s?.sharePlaybackFailureBehavior ?? 'pause',
               ),
             ),
-            onTap: () => _pickShareFailureBehavior(context, ref, s),
+            onTap: () => pickShareFailureBehavior(context, ref, s),
           ),
         ],
       ),
     ];
   }
 
-  Future<void> _editDlnaRendererName(
-    BuildContext context,
-    WidgetRef ref,
-  ) async {
+  Future<void> editDlnaRendererName(BuildContext context, WidgetRef ref) async {
     final s = ref.read(settingsProvider).valueOrNull;
     final name = await showModernInputDialog(
       context: context,

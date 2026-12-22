@@ -1,7 +1,20 @@
-part of 'settings_category_page.dart';
+import '../../src/widgets/modern_dialog.dart';
+import 'dart:io';
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../src/core/settings.dart';
+import '../../src/widgets/sheet_dialog.dart';
+import '../../src/widgets/app_toast.dart';
+import '../../src/audio/audio_devices.dart';
+import '../../src/i18n/i18n.dart';
+import '../../src/library/saf_channel.dart';
+import '../../src/online/online_search_provider.dart';
+import 'settings_category_page.dart';
 
-extension _SettingsCategoryPagePicksPart2 on _SettingsCategoryPageState {
-  Future<void> _pickQuality(
+extension SettingsCategoryPagePicksPart2 on SettingsCategoryPageState {
+  Future<void> pickQuality(
     BuildContext context,
     WidgetRef ref,
     AppSettings? s, {
@@ -10,7 +23,7 @@ extension _SettingsCategoryPagePicksPart2 on _SettingsCategoryPageState {
     final cur = isOnline
         ? s?.onlineDefaultQuality ?? '320k'
         : s?.downloadQuality ?? '320k';
-    final choice = await showSheetDialog<_Choice<String>>(
+    final choice = await showSheetDialog<Choice<String>>(
       context,
       (dialogContext) => ConstrainedBox(
         constraints: BoxConstraints(
@@ -21,29 +34,25 @@ extension _SettingsCategoryPagePicksPart2 on _SettingsCategoryPageState {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              for (final c in <_Choice<String>>[
-                _Choice(tr('低清'), 'mgg', subtitle: tr('96k · 极速云端试听')),
-                _Choice(tr('普通'), '128k', subtitle: '128k'),
-                _Choice(tr('中等'), '192k', subtitle: '192k'),
-                _Choice('HQ', '320k', subtitle: tr('高品质 · 320k')),
-                _Choice('SQ', 'flac', subtitle: tr('无损 · FLAC')),
-                _Choice(
-                  'Hi-Res',
-                  'flac24bit',
-                  subtitle: tr('高解析 · FLAC 24bit'),
-                ),
-                _Choice(tr('高解析度'), 'hires', subtitle: tr('Hi-Res 高解析无损')),
-                _Choice(tr('黑胶'), 'vinyl', subtitle: tr('黑胶音色 · 无损')),
-                _Choice(tr('杜比全景声'), 'dolby', subtitle: tr('Dolby Atmos 沉浸环绕')),
-                _Choice(tr('DTS音质'), 'dts', subtitle: tr('DTS 沉浸声场')),
-                _Choice(tr('臻品音质'), 'atmos', subtitle: tr('臻品立体空间声场')),
-                _Choice(tr('臻品全景声'), 'atmos_plus', subtitle: tr('臻品全空间沉浸声')),
-                _Choice(
+              for (final c in <Choice<String>>[
+                Choice(tr('低清'), 'mgg', subtitle: tr('96k · 极速云端试听')),
+                Choice(tr('普通'), '128k', subtitle: '128k'),
+                Choice(tr('中等'), '192k', subtitle: '192k'),
+                Choice('HQ', '320k', subtitle: tr('高品质 · 320k')),
+                Choice('SQ', 'flac', subtitle: tr('无损 · FLAC')),
+                Choice('Hi-Res', 'flac24bit', subtitle: tr('高解析 · FLAC 24bit')),
+                Choice(tr('高解析度'), 'hires', subtitle: tr('Hi-Res 高解析无损')),
+                Choice(tr('黑胶'), 'vinyl', subtitle: tr('黑胶音色 · 无损')),
+                Choice(tr('杜比全景声'), 'dolby', subtitle: tr('Dolby Atmos 沉浸环绕')),
+                Choice(tr('DTS音质'), 'dts', subtitle: tr('DTS 沉浸声场')),
+                Choice(tr('臻品音质'), 'atmos', subtitle: tr('臻品立体空间声场')),
+                Choice(tr('臻品全景声'), 'atmos_plus', subtitle: tr('臻品全空间沉浸声')),
+                Choice(
                   tr('臻品全景声 916'),
                   'atmos_pro',
                   subtitle: tr('臻品全景声 916 声道'),
                 ),
-                _Choice(tr('臻品母带'), 'master', subtitle: tr('母带级无损臻品')),
+                Choice(tr('臻品母带'), 'master', subtitle: tr('母带级无损臻品')),
               ])
                 ListTile(
                   title: Text(c.label),
@@ -72,23 +81,23 @@ extension _SettingsCategoryPagePicksPart2 on _SettingsCategoryPageState {
     }
   }
 
-  Future<void> _pickFailureBehavior(
+  Future<void> pickFailureBehavior(
     BuildContext context,
     WidgetRef ref,
     AppSettings? s,
   ) async {
     final cur = s?.onlineFailureBehavior ?? 'stop';
-    final choice = await showSheetDialog<_Choice<String>>(
+    final choice = await showSheetDialog<Choice<String>>(
       context,
-      (_) => _choiceSheet<String>(
+      (_) => choiceSheet<String>(
         context,
         [
-          _Choice(tr('自动换源'), 'autoswitch'),
-          _Choice(tr('停止播放'), 'stop'),
-          _Choice(tr('跳到下一首'), 'skip'),
+          Choice(tr('自动换源'), 'autoswitch'),
+          Choice(tr('停止播放'), 'stop'),
+          Choice(tr('跳到下一首'), 'skip'),
         ],
         cur,
-        labelOf: _failureBehaviorLabel,
+        labelOf: failureBehaviorLabel,
       ),
     );
     if (choice != null) {
@@ -99,26 +108,26 @@ extension _SettingsCategoryPagePicksPart2 on _SettingsCategoryPageState {
   }
 
   /// 首选换源音源：换源/重搜时优先命中的平台，空 = 按默认顺序
-  Future<void> _pickPreferredSource(
+  Future<void> pickPreferredSource(
     BuildContext context,
     WidgetRef ref,
     AppSettings? s,
   ) async {
     final cur = s?.preferredOnlineSource ?? '';
-    final choice = await showSheetDialog<_Choice<String>>(
+    final choice = await showSheetDialog<Choice<String>>(
       context,
-      (_) => _choiceSheet<String>(
+      (_) => choiceSheet<String>(
         context,
         [
-          _Choice(
+          Choice(
             tr('自动'),
             '',
             subtitle: tr('按默认优先级换源（酷我 > QQ音乐 > 网易云 > 酷狗 > 咪咕）'),
           ),
-          for (final src in kOnlineSources) _Choice(src.label, src.id),
+          for (final src in kOnlineSources) Choice(src.label, src.id),
         ],
         cur,
-        labelOf: _preferredSourceLabel,
+        labelOf: preferredSourceLabel,
       ),
     );
     if (choice != null) {
@@ -128,22 +137,22 @@ extension _SettingsCategoryPagePicksPart2 on _SettingsCategoryPageState {
     }
   }
 
-  Future<void> _pickShareFailureBehavior(
+  Future<void> pickShareFailureBehavior(
     BuildContext context,
     WidgetRef ref,
     AppSettings? s,
   ) async {
     final cur = s?.sharePlaybackFailureBehavior ?? 'pause';
-    final choice = await showSheetDialog<_Choice<String>>(
+    final choice = await showSheetDialog<Choice<String>>(
       context,
-      (_) => _choiceSheet<String>(
+      (_) => choiceSheet<String>(
         context,
         [
-          _Choice(tr('暂停播放'), 'pause', subtitle: tr('分享歌曲起播失败时停止并显示错误')),
-          _Choice(tr('替换播放'), 'replace', subtitle: tr('按来源信息走插件换源重播同一首歌')),
+          Choice(tr('暂停播放'), 'pause', subtitle: tr('分享歌曲起播失败时停止并显示错误')),
+          Choice(tr('替换播放'), 'replace', subtitle: tr('按来源信息走插件换源重播同一首歌')),
         ],
         cur,
-        labelOf: _sharePlaybackFailureBehaviorLabel,
+        labelOf: sharePlaybackFailureBehaviorLabel,
       ),
     );
     if (choice != null) {
@@ -154,19 +163,19 @@ extension _SettingsCategoryPagePicksPart2 on _SettingsCategoryPageState {
   }
 
   /// 曲间交叉淡入淡出的时长（秒）。
-  Future<void> _pickCrossfadeSeconds(
+  Future<void> pickCrossfadeSeconds(
     BuildContext context,
     AppSettings? s,
     SettingsNotifier n,
   ) async {
     final cur = s?.crossfadeSeconds ?? 5;
-    final choice = await showSheetDialog<_Choice<int>>(
+    final choice = await showSheetDialog<Choice<int>>(
       context,
-      (_) => _choiceSheet<int>(
+      (_) => choiceSheet<int>(
         context,
         [
           for (final sec in const [2, 3, 5, 8, 12])
-            _Choice('$sec s', sec, subtitle: sec == 5 ? tr('默认') : null),
+            Choice('$sec s', sec, subtitle: sec == 5 ? tr('默认') : null),
         ],
         cur,
         labelOf: (v) => '$v s',
@@ -178,22 +187,22 @@ extension _SettingsCategoryPagePicksPart2 on _SettingsCategoryPageState {
   }
 
   /// 跳过静音：静音判定阈值档位。
-  Future<void> _pickSkipSilenceThreshold(
+  Future<void> pickSkipSilenceThreshold(
     BuildContext context,
     AppSettings? s,
     SettingsNotifier n,
   ) async {
     final cur = (s?.skipSilenceThresholdDb ?? -45.0).round();
-    final choice = await showSheetDialog<_Choice<int>>(
+    final choice = await showSheetDialog<Choice<int>>(
       context,
-      (_) => _choiceSheet<int>(
+      (_) => choiceSheet<int>(
         context,
         [
-          _Choice('-35 dB', -35, subtitle: tr('更灵敏：较安静的段落也会被剪')),
-          _Choice('-40 dB', -40),
-          _Choice('-45 dB', -45, subtitle: tr('默认：适合大多数歌曲')),
-          _Choice('-50 dB', -50),
-          _Choice('-55 dB', -55, subtitle: tr('更保守：只剪接近数字静音的段落')),
+          Choice('-35 dB', -35, subtitle: tr('更灵敏：较安静的段落也会被剪')),
+          const Choice('-40 dB', -40),
+          Choice('-45 dB', -45, subtitle: tr('默认：适合大多数歌曲')),
+          const Choice('-50 dB', -50),
+          Choice('-55 dB', -55, subtitle: tr('更保守：只剪接近数字静音的段落')),
         ],
         cur,
         labelOf: (v) => '$v dB',
@@ -205,21 +214,21 @@ extension _SettingsCategoryPagePicksPart2 on _SettingsCategoryPageState {
   }
 
   /// 跳过静音：静音段保留时长。
-  Future<void> _pickSkipSilenceKeep(
+  Future<void> pickSkipSilenceKeep(
     BuildContext context,
     AppSettings? s,
     SettingsNotifier n,
   ) async {
     final cur = s?.skipSilenceKeepMs ?? 500;
-    final choice = await showSheetDialog<_Choice<int>>(
+    final choice = await showSheetDialog<Choice<int>>(
       context,
-      (_) => _choiceSheet<int>(
+      (_) => choiceSheet<int>(
         context,
         [
-          _Choice('200 ms', 200, subtitle: tr('激进：长静音几乎只剩一小截')),
-          _Choice('500 ms', 500, subtitle: tr('默认')),
-          _Choice('1000 ms', 1000),
-          _Choice('2000 ms', 2000, subtitle: tr('保守：只剪很长的静音段')),
+          Choice('200 ms', 200, subtitle: tr('激进：长静音几乎只剩一小截')),
+          Choice('500 ms', 500, subtitle: tr('默认')),
+          const Choice('1000 ms', 1000),
+          Choice('2000 ms', 2000, subtitle: tr('保守：只剪很长的静音段')),
         ],
         cur,
         labelOf: (v) => '$v ms',
@@ -230,23 +239,23 @@ extension _SettingsCategoryPagePicksPart2 on _SettingsCategoryPageState {
     }
   }
 
-  Future<void> _pickQualityFallback(
+  Future<void> pickQualityFallback(
     BuildContext context,
     WidgetRef ref,
     AppSettings? s,
   ) async {
     final cur = s?.onlineQualityFallbackBehavior ?? 'lower';
-    final choice = await showSheetDialog<_Choice<String>>(
+    final choice = await showSheetDialog<Choice<String>>(
       context,
-      (_) => _choiceSheet<String>(
+      (_) => choiceSheet<String>(
         context,
         [
-          _Choice(tr('暂停'), 'pause'),
-          _Choice(tr('播放更低音质'), 'lower'),
-          _Choice(tr('播放更高音质'), 'higher'),
+          Choice(tr('暂停'), 'pause'),
+          Choice(tr('播放更低音质'), 'lower'),
+          Choice(tr('播放更高音质'), 'higher'),
         ],
         cur,
-        labelOf: _qualityFallbackLabel,
+        labelOf: qualityFallbackLabel,
       ),
     );
     if (choice != null) {
@@ -256,7 +265,7 @@ extension _SettingsCategoryPagePicksPart2 on _SettingsCategoryPageState {
     }
   }
 
-  Future<void> _pickOutputDevice(BuildContext context, WidgetRef ref) async {
+  Future<void> pickOutputDevice(BuildContext context, WidgetRef ref) async {
     final scheme = Theme.of(context).colorScheme;
     final supported = defaultTargetPlatform == TargetPlatform.android;
     final devices = await listOutputDevices();
@@ -316,7 +325,7 @@ extension _SettingsCategoryPagePicksPart2 on _SettingsCategoryPageState {
                           subtitle: id == -1
                               ? null
                               : Text(
-                                  _deviceFormatSubtitle(byId[id]) ?? '',
+                                  deviceFormatSubtitle(byId[id]) ?? '',
                                   style: TextStyle(
                                     fontSize: 12,
                                     color: scheme.onSurfaceVariant,
@@ -344,22 +353,22 @@ extension _SettingsCategoryPagePicksPart2 on _SettingsCategoryPageState {
     }
   }
 
-  Future<void> _pickConcurrency(
+  Future<void> pickConcurrency(
     BuildContext context,
     WidgetRef ref,
     AppSettings? s,
   ) async {
     final cur = (s?.downloadConcurrency ?? 3).clamp(1, 5);
-    final choice = await showSheetDialog<_Choice<int>>(
+    final choice = await showSheetDialog<Choice<int>>(
       context,
-      (_) => _choiceSheet<int>(
+      (_) => choiceSheet<int>(
         context,
         const [
-          _Choice('1', 1),
-          _Choice('2', 2),
-          _Choice('3', 3),
-          _Choice('4', 4),
-          _Choice('5', 5),
+          Choice('1', 1),
+          Choice('2', 2),
+          Choice('3', 3),
+          Choice('4', 4),
+          Choice('5', 5),
         ],
         cur,
         labelOf: (v) => '$v',
@@ -372,23 +381,23 @@ extension _SettingsCategoryPagePicksPart2 on _SettingsCategoryPageState {
     }
   }
 
-  Future<void> _pickFileNameStyle(
+  Future<void> pickFileNameStyle(
     BuildContext context,
     WidgetRef ref,
     AppSettings? s,
   ) async {
     final cur = s?.downloadFileNameStyle ?? 'artist-title';
-    final choice = await showSheetDialog<_Choice<String>>(
+    final choice = await showSheetDialog<Choice<String>>(
       context,
-      (_) => _choiceSheet<String>(
+      (_) => choiceSheet<String>(
         context,
         [
-          _Choice(tr('歌手 - 标题'), 'artist-title'),
-          _Choice(tr('标题 - 歌手'), 'title-artist'),
-          _Choice(tr('标题 - 歌手 - 专辑'), 'title-artist-album'),
+          Choice(tr('歌手 - 标题'), 'artist-title'),
+          Choice(tr('标题 - 歌手'), 'title-artist'),
+          Choice(tr('标题 - 歌手 - 专辑'), 'title-artist-album'),
         ],
         cur,
-        labelOf: _fileNameStyleLabel,
+        labelOf: fileNameStyleLabel,
       ),
     );
     if (choice != null) {
@@ -398,7 +407,7 @@ extension _SettingsCategoryPagePicksPart2 on _SettingsCategoryPageState {
     }
   }
 
-  Future<void> _pickLyricsFormat(
+  Future<void> pickLyricsFormat(
     BuildContext context,
     WidgetRef ref,
     AppSettings? s,
@@ -426,7 +435,7 @@ extension _SettingsCategoryPagePicksPart2 on _SettingsCategoryPageState {
     }
   }
 
-  Future<void> _pickLyricsStyle(
+  Future<void> pickLyricsStyle(
     BuildContext context,
     WidgetRef ref,
     AppSettings? s,
@@ -454,7 +463,7 @@ extension _SettingsCategoryPagePicksPart2 on _SettingsCategoryPageState {
     }
   }
 
-  Future<void> _pickDownloadPath(
+  Future<void> pickDownloadPath(
     BuildContext context,
     WidgetRef ref,
     AppSettings? s,

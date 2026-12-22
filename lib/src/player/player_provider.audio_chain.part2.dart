@@ -1,7 +1,26 @@
-part of 'player_provider.dart';
+import 'dart:async';
+import 'dart:convert';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
+import '../auth/auth_provider.dart';
+import '../core/application_logger.dart';
+import '../core/ios_audio_session.dart';
+import '../core/json_safe.dart';
+import '../core/platform_caps.dart';
+import '../core/settings.dart';
+import '../home/recommend_events.dart';
+import '../library/library_provider.dart';
+import '../effects/sound_effect_provider.dart';
+import '../library/saf_channel.dart';
+import '../remote/remote_library_service.dart';
+import '../rust/api.dart' hide normalizeMediaRequestHeaders, sanitizeMediaUrl;
+import 'mv_auto_sync.dart';
+import 'usb_exclusive_service.dart';
+import 'player_provider.dart';
 
 extension PlayerNotifierAudioChainPart2 on PlayerNotifier {
-  Future<bool> _tryStartDspPipeline(
+  Future<bool> tryStartDspPipeline(
     String path, {
     required double startAtSecs,
     required bool isPlaying,
@@ -11,17 +30,18 @@ extension PlayerNotifierAudioChainPart2 on PlayerNotifier {
   }) async {
     // 鸿蒙版 ohos_audio 输出层（OHAudio 共享流）已支持 DSP 管线，
     // 启动失败自然走下方冷却与回退逻辑。
-    if (DateTime.now().isBefore(_dspFailUntil)) {
-      AppLog.warn('play', '[dsp] 跳过接管: 失败冷却中(至 $_dspFailUntil)');
+    if (DateTime.now().isBefore(dspFailUntil)) {
+      AppLog.warn('play', '[dsp] 跳过接管: 失败冷却中(至 $dspFailUntil)');
       return false;
     }
     // 音效引擎总开关：关闭即完全旁通 DSP 管线，播放走系统播放器
-    if (!(_ref.read(settingsProvider).valueOrNull?.dspEngineEnabled ?? true)) {
+    if (!(stateRef.read(settingsProvider).valueOrNull?.dspEngineEnabled ??
+        true)) {
       AppLog.info('play', '[dsp] 跳过接管: 音效引擎已关闭（总开关）');
       return false;
     }
-    if (_dspSkipNextStart) {
-      _dspSkipNextStart = false;
+    if (dspSkipNextStart) {
+      dspSkipNextStart = false;
       AppLog.warn('play', '[dsp] 跳过接管: skipNextStart 标志(管线曾异常退出)');
       return false;
     }
@@ -30,7 +50,7 @@ extension PlayerNotifierAudioChainPart2 on PlayerNotifier {
     }
     try {
       // DLNA 投放时出声的是渲染端，本机不抢焦点
-      if (isPlaying && !castPlayback && !await _ensurePipelineAudioFocus()) {
+      if (isPlaying && !castPlayback && !await ensurePipelineAudioFocus()) {
         return false;
       }
       if (PlatformCaps.isIOS) {
@@ -39,19 +59,19 @@ extension PlayerNotifierAudioChainPart2 on PlayerNotifier {
         await _applyIosPreferredSampleRate(path);
         await prepareIosPipelineAudioSession();
       }
-      var sfx = _ref.read(soundEffectProvider).settings;
+      var sfx = stateRef.read(soundEffectProvider).settings;
       if (castPlayback) {
         // 被投播放按 DLNA 语义强制原速原调，其余音效（EQ/混响等）保持
         sfx = sfx.copyWith(playbackRate: 100.0, pitchShift: 100.0);
       }
-      final settings = _ref.read(settingsProvider).valueOrNull;
+      final settings = stateRef.read(settingsProvider).valueOrNull;
       final deviceName = await startUsbExclusivePlayback(
         path: path,
         deviceId: settings?.usbExclusiveDeviceId ?? -1,
-        volume: _mvAudioOverride ? 0.0 : _ref.read(volumeProvider),
+        volume: mvAudioOverride ? 0.0 : stateRef.read(volumeProvider),
         startTimeSecs: startAtSecs,
         isPlaying: isPlaying,
-        volumeBalanceGain: _effectiveBalanceGain(),
+        volumeBalanceGain: effectiveBalanceGain(),
         equalizerSettingsJson: jsonEncode(sfx.toEqualizerRustJson()),
         soundEffectSettingsJson: jsonEncode(sfx.toRustJson()),
         bitPerfect: false,
@@ -70,21 +90,21 @@ extension PlayerNotifierAudioChainPart2 on PlayerNotifier {
         dspActive: true,
         isPlaying: isPlaying,
       );
-      _startExclusivePolling();
-      _syncToSystemMediaSession();
+      startExclusivePolling();
+      syncToSystemMediaSession();
       AppLog.info('play', '[dsp] 共享管线接管成功: $deviceName');
       return true;
     } catch (e) {
       state = state.copyWith(dspActive: false);
-      _dspFailUntil = DateTime.now().add(const Duration(seconds: 60));
+      dspFailUntil = DateTime.now().add(const Duration(seconds: 60));
       AppLog.warn('play', '[dsp] 启动失败(60s冷却后重试) 回退ExoPlayer: $e');
       return false;
     }
   }
 
-  Future<void> _stopExclusive() async {
+  Future<void> stopExclusive() async {
     _stopExclusivePolling();
-    _ref.read(usbExclusiveServiceProvider).onDeviceLost = null;
+    stateRef.read(usbExclusiveServiceProvider).onDeviceLost = null;
     try {
       await stopUsbExclusivePlayback();
     } catch (e) {
@@ -94,18 +114,18 @@ extension PlayerNotifierAudioChainPart2 on PlayerNotifier {
       // 管线停了就让出 iOS 音频会话（notifyOthersOnDeactivation）
       await releaseIosPipelineAudioSession();
     }
-    if (_isOhos) {
+    if (isOhos) {
       // ArkTS 侧等时循环 + releaseInterface/closePipe（幂等）
       try {
-        await _ref.read(usbExclusiveServiceProvider).stopDevice();
+        await stateRef.read(usbExclusiveServiceProvider).stopDevice();
       } catch (e) {
         AppLog.warn('player', '停止 USB 设备拉取失败: $e');
       }
     }
     // 管线没了，预排的下一首与过渡计数一并作废
-    _gaplessNextIndex = -1;
-    _gaplessNextPath = null;
-    _lastTransitionSeq = 0;
+    gaplessNextIndex = -1;
+    gaplessNextPath = null;
+    lastTransitionSeq = 0;
     if (state.usbExclusive ||
         state.dspActive ||
         state.outSampleRate != 0 ||
@@ -124,27 +144,27 @@ extension PlayerNotifierAudioChainPart2 on PlayerNotifier {
     }
   }
 
-  void _startExclusivePolling() {
+  void startExclusivePolling() {
     _stopExclusivePolling();
     // 管线启动成功（独占/共享均走这里）：记录归属纪元，供轮询甄别过期事件
-    _pipelineEpoch = _playEpoch;
-    _exclusiveLastPos = -1;
+    pipelineEpoch = playEpoch;
+    exclusiveLastPos = -1;
     // 新会话的管线侧配置是默认值：把交叉时长补上（默认关 → 0）
-    final s = _ref.read(settingsProvider).valueOrNull;
-    _pushCrossfade(s?.crossfadeEnabled ?? false, s?.crossfadeSeconds ?? 5);
-    _exclusiveTimer = Timer.periodic(
+    final s = stateRef.read(settingsProvider).valueOrNull;
+    pushCrossfade(s?.crossfadeEnabled ?? false, s?.crossfadeSeconds ?? 5);
+    exclusiveTimer = Timer.periodic(
       const Duration(milliseconds: 250),
       (_) => _pollExclusive(),
     );
   }
 
   void _stopExclusivePolling() {
-    _exclusiveTimer?.cancel();
-    _exclusiveTimer = null;
+    exclusiveTimer?.cancel();
+    exclusiveTimer = null;
   }
 
   /// 下发曲间交叉淡入淡出时长（未接管时忽略；关闭 = 0）。
-  void _pushCrossfade(bool enabled, int seconds) {
+  void pushCrossfade(bool enabled, int seconds) {
     if (!state.usbExclusive && !state.dspActive) return;
     try {
       setUsbExclusiveCrossfade(ms: enabled ? (seconds * 1000) : 0);
@@ -154,7 +174,7 @@ extension PlayerNotifierAudioChainPart2 on PlayerNotifier {
   }
 
   /// 下发跳过静音参数到 Rust 管线（未接管时忽略）。
-  void _pushSkipSilence(bool enabled, double thresholdDb, int keepMs) {
+  void pushSkipSilence(bool enabled, double thresholdDb, int keepMs) {
     if (!state.usbExclusive && !state.dspActive) return;
     try {
       setUsbExclusiveSkipSilence(
@@ -171,12 +191,12 @@ extension PlayerNotifierAudioChainPart2 on PlayerNotifier {
     if (!state.usbExclusive && !state.dspActive) return;
     // 上一轮回调未跑完（低端机卡顿时会超 250ms）：丢弃本轮而非并发飞行，
     // 避免多轮回调各自处理同一个 active=false 事件造成连跳多首
-    if (_exclusivePollBusy) return;
-    _exclusivePollBusy = true;
+    if (exclusivePollBusy) return;
+    exclusivePollBusy = true;
     try {
       await _pollExclusiveInner();
     } finally {
-      _exclusivePollBusy = false;
+      exclusivePollBusy = false;
     }
   }
 
@@ -186,13 +206,13 @@ extension PlayerNotifierAudioChainPart2 on PlayerNotifier {
       // 位置跳变合理性：正常播放 250ms 内 pos 前进 ≤ ~1s。恢复播放瞬间
       // 剩余解码缓冲被一次性放行时 pos 会跳到整曲长度（见 _exclusiveLastPos
       // 注释），此时不能按曲终推进队列。seek 会主动刷新基准值不受影响。
-      final prevPos = _exclusiveLastPos;
-      _exclusiveLastPos = pos;
+      final prevPos = exclusiveLastPos;
+      exclusiveLastPos = pos;
       final plausiblePos = prevPos < 0 || pos - prevPos < 30;
       state = state.copyWith(position: pos);
-      _syncToSystemMediaSession();
-      _persistPositionDebounced();
-      _maybePrecacheNextRemote(pos);
+      syncToSystemMediaSession();
+      persistPositionDebounced();
+      maybePrecacheNextRemote(pos);
       final infoStr = await getUsbExclusiveDeviceInfo();
       final info = (jsonMap(jsonDecode(infoStr)) ?? const <String, dynamic>{});
       final engineDur = (jsonDouble(info['durationSecs']));
@@ -227,15 +247,15 @@ extension PlayerNotifierAudioChainPart2 on PlayerNotifier {
       // 无缝拼接已发生：Rust 侧已经接上下一首，这里只把队列/UI 推进过去，
       // 绝不能重启管线（重启就又出缝了）。
       final tseq = (jsonInt(info['transitionSeq']));
-      if (tseq != _lastTransitionSeq) {
-        _lastTransitionSeq = tseq;
+      if (tseq != lastTransitionSeq) {
+        lastTransitionSeq = tseq;
         await _onGaplessTransition();
         return;
       }
       if (info['active'] != true) {
         // 管线已被更新的 _playAt 接管（升档重播/手动切歌会先停旧管线）：
         // 这是旧管线的过期退出事件，静默忽略，让新 _playAt 自己接管生命周期
-        if (_pipelineEpoch != _playEpoch) return;
+        if (pipelineEpoch != playEpoch) return;
         final lastErr = (jsonNullableString(info['lastError']))?.trim() ?? '';
         AppLog.warn(
           'play',
@@ -245,7 +265,7 @@ extension PlayerNotifierAudioChainPart2 on PlayerNotifier {
           await _onExclusiveTrackEnd();
         } else {
           // 跳变不合理时用 prevPos（污染前最后正常位置）续播
-          await _onExclusiveDisconnect(
+          await onExclusiveDisconnect(
             startAtSecs: plausiblePos ? null : prevPos,
           );
         }
@@ -253,7 +273,7 @@ extension PlayerNotifierAudioChainPart2 on PlayerNotifier {
       }
       if (dur > 0 && pos >= dur - 0.3 && plausiblePos) {
         // 同上：新 _playAt 接管期间旧管线还活着，此时不能按曲终推进队列
-        if (_pipelineEpoch != _playEpoch) return;
+        if (pipelineEpoch != playEpoch) return;
         await _onExclusiveTrackEnd();
         return;
       }
@@ -264,53 +284,64 @@ extension PlayerNotifierAudioChainPart2 on PlayerNotifier {
     }
   }
 
-  Future<void> _onExclusiveDisconnect({double? startAtSecs}) async {
-    final epoch = _playEpoch;
+  Future<void> onExclusiveDisconnect({double? startAtSecs}) async {
+    final epoch = playEpoch;
     final cur = state.current;
     statsReporter.flush(state);
     AppLog.warn('play', '[dsp] 管线提前退出(active=false) 自动重播回退 cur=${cur?.title}');
     if (cur != null) statsReporter.reportBehavior(cur, 'usb_disconnect', 0);
-    await _stopExclusive();
+    await stopExclusive();
     // 停旧管线的间隙来了新的 _playAt（升档重播/手动切歌）：本次回退已过期，
     // 必须让位——否则会与新 _playAt 互杀管线、同一首歌重复解析音源
-    if (epoch != _playEpoch) return;
-    _dspSkipNextStart = true;
+    if (epoch != playEpoch) return;
+    dspSkipNextStart = true;
     if (cur == null) return;
     // 位置跳变不合理（恢复瞬间缓冲整段放行）时轮询已把 state.position 污染
     // 成整曲长度，重播须回到最后正常位置续播，而不是从曲头重来
     final resumePos = (startAtSecs != null && startAtSecs > 0.5)
         ? startAtSecs
         : 0.0;
-    await _playAt(state.queueIndex, startAtSecs: resumePos);
+    await playAt(state.queueIndex, startAtSecs: resumePos);
   }
 
   Future<void> _onExclusiveTrackEnd() async {
     // 曲终推进与 ExoPlayer 侧 _onTrackEnd 共用同一把闸：任何一侧已在
     // 推进队列时，另一侧的重复事件直接丢弃（多轮回调并发触发会连跳多首）
-    if (_onTrackEndBusy) return;
-    final epoch = _playEpoch;
-    _onTrackEndBusy = true;
+    if (onTrackEndBusy) return;
+    final epoch = playEpoch;
+    onTrackEndBusy = true;
     try {
       final ended = state.current;
-      if (ended != null) statsReporter.reportBehavior(ended, 'complete', 0);
+      if (ended != null) {
+        statsReporter.reportBehavior(ended, 'complete', 0);
+        final auth = stateRef.read(authProvider.notifier);
+        final uid = stateRef.read(authProvider).user?.ciyuanxiId?.trim() ?? '';
+        trackRecommendPlaybackFinish(
+          auth.requestAction,
+          uid,
+          path: ended.path,
+          positionSecs: state.position,
+          durationSecs: state.duration,
+        );
+      }
       statsReporter.flush(state);
-      await _stopExclusive();
+      await stopExclusive();
       // 停管线期间来了新的 _playAt（升档重播/手动切歌）：曲终事件过期，让位
-      if (epoch != _playEpoch) return;
+      if (epoch != playEpoch) return;
       if (state.playMode == 1) {
-        await _playAt(state.queueIndex);
+        await playAt(state.queueIndex);
         return;
       }
-      if (await _playFromTempQueue()) return;
-      final next = _pickNextIndex();
+      if (await playFromTempQueue()) return;
+      final next = pickNextIndex();
       if (next < 0) {
         state = state.copyWith(isPlaying: false, position: 0);
-        _syncToSystemMediaSession();
+        syncToSystemMediaSession();
         return;
       }
-      await _playAt(next);
+      await playAt(next);
     } finally {
-      _onTrackEndBusy = false;
+      onTrackEndBusy = false;
     }
   }
 
@@ -321,12 +352,12 @@ extension PlayerNotifierAudioChainPart2 on PlayerNotifier {
   void _maybeQueueGaplessNext() {
     if (!state.usbExclusive && !state.dspActive) return;
     final gapless =
-        _ref.read(settingsProvider).valueOrNull?.gaplessEnabled ?? true;
+        stateRef.read(settingsProvider).valueOrNull?.gaplessEnabled ?? true;
     if (!gapless) return;
-    if (_gaplessNextIndex >= 0) return; // 已预排
+    if (gaplessNextIndex >= 0) return; // 已预排
     // 临时队列待播时不预排：预排锁定的是主队列下一首，会绕过「下一首播放」
     // 意图；曲终走 _playFromTempQueue 普通切歌（本地歌差距可忽略）
-    if (_tempQueue.isNotEmpty) return;
+    if (tempQueue.isNotEmpty) return;
     final dur = state.duration;
     if (dur <= 0) return;
     if (dur - state.position > 15) return; // 还早，等下一轮轮询再看
@@ -338,20 +369,20 @@ extension PlayerNotifierAudioChainPart2 on PlayerNotifier {
     } else {
       // 注意：随机模式下这里会消费一次随机队列，所以结果必须缓存下来，
       // 过渡时直接用它，不能再算一次。
-      next = _pickNextIndex();
+      next = pickNextIndex();
     }
     if (next < 0 || next >= queue.length) return;
     final item = queue[next];
-    if (item.isOnline || PlayerNotifier._isRemotePath(item.path)) return;
+    if (item.isOnline || PlayerNotifier.isRemotePath(item.path)) return;
     if (item.path.startsWith('http')) return; // 直链留给后续（需预热流缓存）
-    _gaplessNextIndex = next;
-    _gaplessNextPath = item.path;
+    gaplessNextIndex = next;
+    gaplessNextPath = item.path;
     try {
       setUsbExclusiveNext(path: item.path);
-      AppLog.info('play', '[gapless] 预排下一首 index=$next path=$_gaplessNextPath');
+      AppLog.info('play', '[gapless] 预排下一首 index=$next path=$gaplessNextPath');
     } catch (e) {
-      _gaplessNextIndex = -1;
-      _gaplessNextPath = null;
+      gaplessNextIndex = -1;
+      gaplessNextPath = null;
       AppLog.warn('play', '[gapless] 预排下发失败: $e');
     }
   }
@@ -359,9 +390,9 @@ extension PlayerNotifierAudioChainPart2 on PlayerNotifier {
   /// Rust 侧已无缝接上下一首：只推进 Dart 状态，不碰管线（一碰就又出缝）。
   Future<void> _onGaplessTransition() async {
     final queue = state.queue;
-    final target = _gaplessNextIndex;
-    _gaplessNextIndex = -1;
-    _gaplessNextPath = null;
+    final target = gaplessNextIndex;
+    gaplessNextIndex = -1;
+    gaplessNextPath = null;
     if (target < 0 || target >= queue.length) {
       // 没预排却收到过渡（理论上不会发生）：按曲终兜底，避免状态停在旧曲
       AppLog.warn('play', '[gapless] 过渡回调缺少预排下标，按曲终兜底');
@@ -369,7 +400,18 @@ extension PlayerNotifierAudioChainPart2 on PlayerNotifier {
       return;
     }
     final ended = state.current;
-    if (ended != null) statsReporter.reportBehavior(ended, 'complete', 0);
+    if (ended != null) {
+      statsReporter.reportBehavior(ended, 'complete', 0);
+      final auth = stateRef.read(authProvider.notifier);
+      final uid = stateRef.read(authProvider).user?.ciyuanxiId?.trim() ?? '';
+      trackRecommendPlaybackFinish(
+        auth.requestAction,
+        uid,
+        path: ended.path,
+        positionSecs: state.position,
+        durationSecs: state.duration,
+      );
+    }
     statsReporter.flush(state);
     final item = queue[target];
     statsReporter.resetCounters();
@@ -386,19 +428,28 @@ extension PlayerNotifierAudioChainPart2 on PlayerNotifier {
     statsReporter.recordRecentPlay(item);
     statsReporter.recordHistory(item);
     statsReporter.noteTrackStart();
-    _syncToSystemMediaSession();
+    final auth = stateRef.read(authProvider.notifier);
+    final uid = stateRef.read(authProvider).user?.ciyuanxiId?.trim() ?? '';
+    trackRecommendPlaybackStart(
+      auth.requestAction,
+      uid,
+      path: item.path,
+      title: item.title,
+      artist: item.artist,
+    );
+    syncToSystemMediaSession();
     unawaited(
       guardFuture(
-        Future(() => _preloadQueueCovers()),
-        tag: 'lib/src/player/player_provider.audio_chain.part2.dart:390',
+        Future(() => preloadQueueCovers()),
+        tag: 'lib/src/player/player_provider.audio_chain.part2.dart:442',
       ),
     );
   }
 
-  void _syncExclusiveEffects(SoundEffectSettings s) {
+  void syncExclusiveEffects(SoundEffectSettings s) {
     if (!state.usbExclusive && !state.dspActive) return;
-    _sfxSyncTimer?.cancel();
-    _sfxSyncTimer = Timer(const Duration(milliseconds: 50), () async {
+    sfxSyncTimer?.cancel();
+    sfxSyncTimer = Timer(const Duration(milliseconds: 50), () async {
       try {
         await setUsbExclusiveEqualizer(
           settingsJson: jsonEncode(s.toEqualizerRustJson()),
@@ -412,16 +463,16 @@ extension PlayerNotifierAudioChainPart2 on PlayerNotifier {
     });
   }
 
-  Future<void> _applyEffectSpeedPitch(SoundEffectSettings s) async {
+  Future<void> applyEffectSpeedPitch(SoundEffectSettings s) async {
     if (state.usbExclusive || state.dspActive) return;
     try {
       final rate = s.playbackRate.clamp(50.0, 200.0) / 100.0;
-      await _player.setSpeed(rate);
+      await player.setSpeed(rate);
       if (s.preservesPitch) {
-        await _player.setPitch(1.0);
+        await player.setPitch(1.0);
       } else {
         final pitch = s.pitchShift.clamp(50.0, 200.0) / 100.0;
-        await _player.setPitch(pitch);
+        await player.setPitch(pitch);
       }
     } catch (e) {
       AppLog.warn('player', '倍速/变调应用失败: $e');
@@ -429,14 +480,14 @@ extension PlayerNotifierAudioChainPart2 on PlayerNotifier {
   }
 
   Future<void> setMvAudioOverride(bool value) async {
-    if (_mvAudioOverride == value) return;
-    _mvAudioOverride = value;
-    if (!value) _mvSongGain = 1.0;
-    await _player.setVolume(_effectiveVolume());
+    if (mvAudioOverride == value) return;
+    mvAudioOverride = value;
+    if (!value) mvSongGain = 1.0;
+    await player.setVolume(effectiveVolume());
     if (state.usbExclusive || state.dspActive) {
       try {
         await setUsbExclusiveVolume(
-          volume: _ref.read(volumeProvider) * _mvSongGain,
+          volume: stateRef.read(volumeProvider) * mvSongGain,
         );
       } catch (e) {
         AppLog.warn('player', 'MV 音量下发失败: $e');
@@ -445,12 +496,12 @@ extension PlayerNotifierAudioChainPart2 on PlayerNotifier {
   }
 
   Future<void> setMvSongGain(double gain) async {
-    _mvSongGain = gain.clamp(0.0, 1.0);
-    await _player.setVolume(_effectiveVolume());
+    mvSongGain = gain.clamp(0.0, 1.0);
+    await player.setVolume(effectiveVolume());
     if (state.usbExclusive || state.dspActive) {
       try {
         await setUsbExclusiveVolume(
-          volume: _ref.read(volumeProvider) * _mvSongGain,
+          volume: stateRef.read(volumeProvider) * mvSongGain,
         );
       } catch (e) {
         AppLog.warn('player', 'MV 音量下发失败: $e');
@@ -458,25 +509,25 @@ extension PlayerNotifierAudioChainPart2 on PlayerNotifier {
     }
   }
 
-  double _effectiveVolume() =>
-      (_ref.read(volumeProvider) *
-              _effectiveBalanceGain() *
-              (_mvAudioOverride ? _mvSongGain : 1.0) *
-              _sleepFade)
+  double effectiveVolume() =>
+      (stateRef.read(volumeProvider) *
+              effectiveBalanceGain() *
+              (mvAudioOverride ? mvSongGain : 1.0) *
+              sleepFade)
           .clamp(0.0, 4.0);
 
-  double _effectiveBalanceGain() {
-    final s = _ref.read(settingsProvider).valueOrNull;
-    return (s?.volumeBalanceEnabled ?? false) ? _rgGain : 1.0;
+  double effectiveBalanceGain() {
+    final s = stateRef.read(settingsProvider).valueOrNull;
+    return (s?.volumeBalanceEnabled ?? false) ? rgGain : 1.0;
   }
 
-  Future<Duration?> _setLocalSource(String path) async {
+  Future<Duration?> setLocalSource(String path) async {
     // iOS：起播前按源采样率提交 AVAudioSession 偏好（Apple Music 路线，
     // 见 ios_audio_session.dart）；安卓/鸿蒙无此概念，空操作。
     await _applyIosPreferredSampleRate(path);
     var target = path;
     if (target.startsWith('http://') || target.startsWith('https://')) {
-      return _player.setUrl(target);
+      return player.setUrl(target);
     }
     if (path.startsWith('content://')) {
       final tmp = await getTemporaryDirectory();
@@ -486,9 +537,9 @@ extension PlayerNotifierAudioChainPart2 on PlayerNotifier {
       );
     }
     if (target.startsWith('content://')) {
-      return _player.setUrl(target);
+      return player.setUrl(target);
     }
-    return _player.setFilePath(target);
+    return player.setFilePath(target);
   }
 }
 
@@ -502,7 +553,7 @@ extension PlayerNotifierAudioChainPart3 on PlayerNotifier {
     if (state.current?.isOnline ?? false) {
       rate = state.cloudSourceRate;
     } else {
-      final songs = _ref.read(libraryProvider).songs;
+      final songs = stateRef.read(libraryProvider).songs;
       for (final song in songs) {
         if (song.path == path) {
           rate = song.sampleRate;
@@ -517,50 +568,52 @@ extension PlayerNotifierAudioChainPart3 on PlayerNotifier {
     }
   }
 
-  Future<void> _updateRgGain(String? path) async {
-    final s = _ref.read(settingsProvider).valueOrNull;
+  Future<void> updateRgGain(String? path) async {
+    final s = stateRef.read(settingsProvider).valueOrNull;
     if (s?.volumeBalanceEnabled != true ||
         path == null ||
         path.isEmpty ||
         path.startsWith('http')) {
-      _rgGain = 1.0;
+      rgGain = 1.0;
       return;
     }
     try {
-      _rgGain = await loudnessPlaybackGainForFile(
+      rgGain = await loudnessPlaybackGainForFile(
         filePath: path,
         gainOffsetDb: s?.volumeBalanceGainOffsetDb ?? 0,
         preventClipping: s?.volumeBalancePreventClipping ?? true,
       );
     } catch (_) {
-      _rgGain = 1.0;
+      rgGain = 1.0;
     }
   }
 
-  Future<void> _onVolumeBalanceSettingChanged() async {
+  Future<void> onVolumeBalanceSettingChanged() async {
     final item = state.current;
     if (item == null) return;
     if (item.isOnline) {
-      _rgGain = 1.0;
-    } else if (PlayerNotifier._isRemotePath(item.path)) {
+      rgGain = 1.0;
+    } else if (PlayerNotifier.isRemotePath(item.path)) {
       try {
-        final plan = await RemoteLibraryService(_ref).playbackSource(item.path);
-        await _updateRgGain(plan.isCached ? plan.cachedPath : null);
+        final plan = await RemoteLibraryService(
+          stateRef,
+        ).playbackSource(item.path);
+        await updateRgGain(plan.isCached ? plan.cachedPath : null);
       } catch (_) {
-        _rgGain = 1.0;
+        rgGain = 1.0;
       }
     } else {
-      await _updateRgGain(item.path);
+      await updateRgGain(item.path);
     }
     if (state.usbExclusive || state.dspActive) {
       try {
-        await setUsbExclusiveVolumeBalanceGain(gain: _effectiveBalanceGain());
+        await setUsbExclusiveVolumeBalanceGain(gain: effectiveBalanceGain());
       } catch (e) {
         AppLog.warn('player', '均衡增益下发失败: $e');
       }
     } else if (!item.isOnline && !state.dspActive) {
       try {
-        await _player.setVolume(_effectiveVolume());
+        await player.setVolume(effectiveVolume());
       } catch (e) {
         AppLog.warn('player', '音量设置失败: $e');
       }

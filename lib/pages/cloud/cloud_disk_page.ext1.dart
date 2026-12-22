@@ -37,7 +37,7 @@ extension _CloudDiskPageStatePart1 on _CloudDiskPageState {
     unawaited(
       guardFuture(
         PageSortPrefs.save('cloud-disk', type.index, asc),
-        tag: 'lib/pages/cloud/cloud_disk_page.ext1.dart:37',
+        tag: 'lib/pages/cloud/cloud_disk_page.ext1.dart:38',
       ),
     );
   }
@@ -97,7 +97,7 @@ extension _CloudDiskPageStatePart1 on _CloudDiskPageState {
       unawaited(
         guardFuture(
           ref.read(cloudDiskCacheProvider.notifier).load(_selectedId),
-          tag: 'lib/pages/cloud/cloud_disk_page.ext1.dart:92',
+          tag: 'lib/pages/cloud/cloud_disk_page.ext1.dart:98',
         ),
       );
     }
@@ -112,7 +112,7 @@ extension _CloudDiskPageStatePart1 on _CloudDiskPageState {
     unawaited(
       guardFuture(
         ref.read(cloudDiskCacheProvider.notifier).load(id),
-        tag: 'lib/pages/cloud/cloud_disk_page.ext1.dart:102',
+        tag: 'lib/pages/cloud/cloud_disk_page.ext1.dart:113',
       ),
     );
     _ensureVisible(id);
@@ -127,7 +127,7 @@ extension _CloudDiskPageStatePart1 on _CloudDiskPageState {
       unawaited(
         guardFuture(
           ref.read(cloudDiskCacheProvider.notifier).load(id),
-          tag: 'lib/pages/cloud/cloud_disk_page.ext1.dart:112',
+          tag: 'lib/pages/cloud/cloud_disk_page.ext1.dart:128',
         ),
       );
       final ctrl = _pageCtrl;

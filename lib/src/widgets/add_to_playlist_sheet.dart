@@ -130,7 +130,7 @@ Future<void> showAddToPlaylistSheet(
                       ),
                       title: Text(
                         tr('新建歌单'),
-                        style: TextStyle(fontWeight: FontWeight.w600),
+                        style: const TextStyle(fontWeight: FontWeight.w600),
                       ),
                       onTap: () async {
                         final name = await _promptName(context, tr('新建歌单'));
@@ -221,41 +221,67 @@ Future<String?> _promptName(
   BuildContext context,
   String title, {
   String initial = '',
-}) async {
-  final ctrl = TextEditingController(text: initial);
-  try {
-    return await showPredictiveDialog<String>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(title, style: const TextStyle(fontSize: 16)),
-        content: ConstrainedBox(
-          // 撑到标准弹窗宽（与 Dialog 系弹窗一致，防内容短时收缩）
-          constraints: const BoxConstraints(minWidth: double.infinity),
-          child: TextField(
-            controller: ctrl,
-            autofocus: true,
-            maxLength: 30,
-            decoration: InputDecoration(hintText: tr('歌单名称')),
+}) {
+  return showPredictiveDialog<String>(
+    context: context,
+    builder: (_) => _PlaylistNamePromptDialog(title: title, initial: initial),
+  );
+}
+
+/// 歌单命名弹窗：controller 由 State 持有并在 dispose 释放。
+/// 不在 show*Dialog 的 finally 里释放——路由 Future 早于退场动画完成，
+/// 提前 dispose 会让退场帧里的 TextField 访问已释放 controller。
+class _PlaylistNamePromptDialog extends StatefulWidget {
+  const _PlaylistNamePromptDialog({required this.title, required this.initial});
+
+  final String title;
+  final String initial;
+
+  @override
+  State<_PlaylistNamePromptDialog> createState() =>
+      _PlaylistNamePromptDialogState();
+}
+
+class _PlaylistNamePromptDialogState extends State<_PlaylistNamePromptDialog> {
+  late final TextEditingController _controller = TextEditingController(
+    text: widget.initial,
+  );
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(widget.title, style: const TextStyle(fontSize: 16)),
+      content: ConstrainedBox(
+        // 撑到标准弹窗宽（与 Dialog 系弹窗一致，防内容短时收缩）
+        constraints: const BoxConstraints(minWidth: double.infinity),
+        child: TextField(
+          controller: _controller,
+          autofocus: true,
+          maxLength: 30,
+          decoration: InputDecoration(hintText: tr('歌单名称')),
+        ),
+      ),
+      actions: [
+        PressableScale(
+          child: TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: Text(tr('取消')),
           ),
         ),
-        actions: [
-          PressableScale(
-            child: TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: Text(tr('取消')),
-            ),
+        PressableScale(
+          child: FilledButton(
+            onPressed: () => Navigator.of(context).pop(_controller.text),
+            child: Text(tr('确定')),
           ),
-          PressableScale(
-            child: FilledButton(
-              onPressed: () => Navigator.of(context).pop(ctrl.text),
-              child: Text(tr('确定')),
-            ),
-          ),
-        ],
-      ),
+        ),
+      ],
     );
-  } finally {
-    ctrl.dispose();
   }
 }
 

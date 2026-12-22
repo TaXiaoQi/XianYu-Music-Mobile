@@ -166,7 +166,7 @@ class StatusBarLyricsController {
         unawaited(
           guardFuture(
             handler.setNotifLyric(line, songPath: item.path),
-            tag: 'lib/src/lyrics/status_bar_lyrics.dart:165',
+            tag: 'lib/src/lyrics/status_bar_lyrics.dart:167',
           ),
         );
       }
@@ -178,7 +178,7 @@ class StatusBarLyricsController {
         unawaited(
           guardFuture(
             handler.setBluetoothLyric(line, songPath: item.path),
-            tag: 'lib/src/lyrics/status_bar_lyrics.dart:172',
+            tag: 'lib/src/lyrics/status_bar_lyrics.dart:179',
           ),
         );
       }
@@ -193,7 +193,7 @@ class StatusBarLyricsController {
         unawaited(
           guardFuture(
             handler.setBluetoothLyric(null, songPath: item.path),
-            tag: 'lib/src/lyrics/status_bar_lyrics.dart:182',
+            tag: 'lib/src/lyrics/status_bar_lyrics.dart:194',
           ),
         );
       }
@@ -208,7 +208,7 @@ class StatusBarLyricsController {
         unawaited(
           guardFuture(
             handler.setNotifLyric(null, songPath: item.path),
-            tag: 'lib/src/lyrics/status_bar_lyrics.dart:192',
+            tag: 'lib/src/lyrics/status_bar_lyrics.dart:209',
           ),
         );
       }

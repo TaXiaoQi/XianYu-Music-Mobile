@@ -64,7 +64,7 @@ class WallpaperMediaAspect {
     unawaited(
       guardFuture(
         _startProbe(path),
-        tag: 'lib/src/widgets/custom_background.dart:67',
+        tag: 'lib/src/widgets/custom_background.dart:65',
       ),
     );
   }
@@ -239,14 +239,14 @@ class _CustomBackgroundLayerState extends ConsumerState<CustomBackgroundLayer>
       unawaited(
         guardFuture(
           v.play(),
-          tag: 'lib/src/widgets/custom_background.dart:237',
+          tag: 'lib/src/widgets/custom_background.dart:240',
         ),
       );
     } else {
       unawaited(
         guardFuture(
           v.pause(),
-          tag: 'lib/src/widgets/custom_background.dart:239',
+          tag: 'lib/src/widgets/custom_background.dart:247',
         ),
       );
     }
@@ -371,7 +371,7 @@ class _CustomBackgroundLayerState extends ConsumerState<CustomBackgroundLayer>
       unawaited(
         guardFuture(
           _captureColor(),
-          tag: 'lib/src/widgets/custom_background.dart:359',
+          tag: 'lib/src/widgets/custom_background.dart:372',
         ),
       );
     });
@@ -380,7 +380,7 @@ class _CustomBackgroundLayerState extends ConsumerState<CustomBackgroundLayer>
         unawaited(
           guardFuture(
             _captureColor(),
-            tag: 'lib/src/widgets/custom_background.dart:362',
+            tag: 'lib/src/widgets/custom_background.dart:381',
           ),
         );
       }
@@ -429,7 +429,7 @@ class _CustomBackgroundLayerState extends ConsumerState<CustomBackgroundLayer>
     });
     final cb = widget.background;
     if (cb == null) {
-      return _SettingsBound();
+      return const _SettingsBound();
     }
     return _render(cb);
   }

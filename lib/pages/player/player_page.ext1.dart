@@ -22,7 +22,7 @@ extension _PlayerPageStatePart1 on _PlayerPageState {
     _chromeHideTimer = null;
     final needRestore = !_chromeVisible;
     if (ref.read(isLandscapeProvider)) _armChromeHide();
-    if (needRestore && mounted) _setState(() => _chromeVisible = true);
+    if (needRestore && mounted) setPageState(() => _chromeVisible = true);
   }
 
   void _armChromeHide() {
@@ -30,7 +30,7 @@ extension _PlayerPageStatePart1 on _PlayerPageState {
     _chromeHideTimer = Timer(const Duration(milliseconds: 3500), () {
       _chromeHideTimer = null;
       if (!mounted || !ref.read(isLandscapeProvider)) return;
-      if (_chromeVisible) _setState(() => _chromeVisible = false);
+      if (_chromeVisible) setPageState(() => _chromeVisible = false);
     });
   }
 
@@ -44,7 +44,7 @@ extension _PlayerPageStatePart1 on _PlayerPageState {
     if (!_chromeVisibleAtPointerDown) return;
     _chromeHideTimer?.cancel();
     _chromeHideTimer = null;
-    _setState(() => _chromeVisible = false);
+    setPageState(() => _chromeVisible = false);
   }
 
   Widget _buildAdvancedBody({
@@ -69,7 +69,7 @@ extension _PlayerPageStatePart1 on _PlayerPageState {
       hasRomaji: hasRomaji,
     );
     return LandscapeGate.sequential(
-      portrait: _PlayerShell(
+      portrait: PlayerShell(
         current: current,
         top: [
           Padding(
@@ -87,7 +87,7 @@ extension _PlayerPageStatePart1 on _PlayerPageState {
                   child: Text(
                     mvReady
                         ? (current?.title ?? tr('正在播放'))
-                        : (_showLyrics ? tr('歌词') : tr('正在播放')),
+                        : (showLyrics ? tr('歌词') : tr('正在播放')),
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 15,
@@ -100,11 +100,11 @@ extension _PlayerPageStatePart1 on _PlayerPageState {
               ],
             ),
           ),
-          if (!_showLyrics && !mvReady) const SizedBox(height: 12),
-          if (!_showLyrics && !mvReady)
+          if (!showLyrics && !mvReady) const SizedBox(height: 12),
+          if (!showLyrics && !mvReady)
             GestureDetector(
               onTap: () {
-                _setState(() => _showLyrics = true);
+                setPageState(() => showLyrics = true);
                 ref.read(predictiveCoverReturnProvider).lyricsActive.value =
                     true;
               },
@@ -136,7 +136,7 @@ extension _PlayerPageStatePart1 on _PlayerPageState {
                       child: CoverReturnSource(
                         songPath: current?.path,
                         networkUrl: current?.coverUrl,
-                        child: _BigCover(
+                        child: BigCover(
                           current: current,
                           size: MediaQuery.sizeOf(context).width * 0.64,
                         ),
@@ -149,15 +149,15 @@ extension _PlayerPageStatePart1 on _PlayerPageState {
         ],
         flexible: mvReady
             ? const SizedBox.shrink()
-            : _showLyrics
+            : showLyrics
             ? ClipRect(
                 child: RepaintBoundary(
-                  child: _LyricsView(
-                    key: _lyricsKey,
+                  child: LyricsView(
+                    key: lyricsKey,
                     current: current,
-                    visible: _showLyrics,
+                    visible: showLyrics,
                     onTap: () {
-                      _setState(() => _showLyrics = false);
+                      setPageState(() => showLyrics = false);
                       ref
                               .read(predictiveCoverReturnProvider)
                               .lyricsActive
@@ -165,8 +165,8 @@ extension _PlayerPageStatePart1 on _PlayerPageState {
                           false;
                     },
                     onRomajiAvailable: (has) {
-                      if (_lyricsViewHasRomaji != has) {
-                        _setState(() => _lyricsViewHasRomaji = has);
+                      if (lyricsViewHasRomaji != has) {
+                        setPageState(() => lyricsViewHasRomaji = has);
                       }
                     },
                   ),
@@ -179,30 +179,30 @@ extension _PlayerPageStatePart1 on _PlayerPageState {
                 ),
                 child: Align(
                   alignment: Alignment.centerLeft,
-                  child: _LyricPreview(current: current),
+                  child: LyricPreview(current: current),
                 ),
               ),
         bottom: [
-          if (_showLyrics && !mvReady) const SizedBox(height: 8),
+          if (showLyrics && !mvReady) const SizedBox(height: 8),
           RepaintBoundary(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
-              child: _GlassControlCard(notifier: notifier, current: current),
+              child: GlassControlCard(notifier: notifier, current: current),
             ),
           ),
         ],
-        overlay: _showLyrics && !mvReady
+        overlay: showLyrics && !mvReady
             ? Positioned(
                 top: 4,
                 right: 12,
-                child: _LyricSettingsRail(
+                child: LyricSettingsRail(
                   fontSizeIdx: fontSizeIdx,
                   showTranslation: showTranslation,
                   showRomaji: showRomaji,
                   offsetMs: offsetMs,
                   hasTranslation: true,
                   hasRomaji: hasRomaji,
-                  onFontSize: () => _showFontSizeSheet(context, ref),
+                  onFontSize: () => showFontSizeSheet(context, ref),
                   onToggleTranslation: () {
                     ref
                         .read(settingsProvider.notifier)
@@ -213,7 +213,7 @@ extension _PlayerPageStatePart1 on _PlayerPageState {
                         .read(settingsProvider.notifier)
                         .setShowLyricsRomaji(!showRomaji);
                   },
-                  onOffset: () => _showOffsetSheet(context, ref),
+                  onOffset: () => showOffsetSheet(context, ref),
                 ),
               )
             : null,

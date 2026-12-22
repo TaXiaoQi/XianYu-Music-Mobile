@@ -1,19 +1,28 @@
-part of 'player_page.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../src/core/settings.dart';
+import '../../src/i18n/i18n.dart';
+import 'player_page.traditional.dart';
+import 'player_page.lyrics.rail.dart';
+import 'player_page.lyrics.view.static1.dart';
 
-class _LyricsAdjustDialog extends ConsumerStatefulWidget {
-  const _LyricsAdjustDialog({required this.hasRomaji, required this.showAlign});
+class LyricsAdjustDialog extends ConsumerStatefulWidget {
+  const LyricsAdjustDialog({
+    super.key,
+    required this.hasRomaji,
+    required this.showAlign,
+  });
 
   final bool hasRomaji;
   final bool showAlign;
 
   @override
-  ConsumerState<_LyricsAdjustDialog> createState() =>
-      _LyricsAdjustDialogState();
+  ConsumerState<LyricsAdjustDialog> createState() => _LyricsAdjustDialogState();
 }
 
 enum _LyricAdjustPanel { main, font, offset }
 
-class _LyricsAdjustDialogState extends ConsumerState<_LyricsAdjustDialog> {
+class _LyricsAdjustDialogState extends ConsumerState<LyricsAdjustDialog> {
   _LyricAdjustPanel _panel = _LyricAdjustPanel.main;
 
   @override
@@ -82,7 +91,7 @@ class _LyricsAdjustDialogState extends ConsumerState<_LyricsAdjustDialog> {
         ),
         const SizedBox(height: 16),
         if (widget.showAlign) ...[
-          _TraditionalPlayerLayoutState._buildAlignSegmented(
+          TraditionalPlayerLayoutState.buildAlignSegmented(
             context,
             align,
             notifier,
@@ -91,20 +100,20 @@ class _LyricsAdjustDialogState extends ConsumerState<_LyricsAdjustDialog> {
           const Divider(height: 1),
           const SizedBox(height: 4),
         ],
-        _TraditionalPlayerLayoutState._buildLyricMenuAction(
+        TraditionalPlayerLayoutState.buildLyricMenuAction(
           context,
           icon: Icons.format_size_rounded,
           label: tr('歌词字号'),
           onTap: () => setState(() => _panel = _LyricAdjustPanel.font),
         ),
-        _TraditionalPlayerLayoutState._buildLyricMenuSwitch(
+        TraditionalPlayerLayoutState.buildLyricMenuSwitch(
           context,
           icon: Icons.translate_rounded,
           label: tr('翻译'),
           value: showTranslation,
           onChanged: (v) => notifier.setShowLyricsTranslation(v),
         ),
-        _TraditionalPlayerLayoutState._buildLyricMenuSwitch(
+        TraditionalPlayerLayoutState.buildLyricMenuSwitch(
           context,
           icon: Icons.abc_rounded,
           label: tr('罗马音'),
@@ -112,14 +121,14 @@ class _LyricsAdjustDialogState extends ConsumerState<_LyricsAdjustDialog> {
           enabled: widget.hasRomaji,
           onChanged: (v) => notifier.setShowLyricsRomaji(v),
         ),
-        _TraditionalPlayerLayoutState._buildLyricMenuSwitch(
+        TraditionalPlayerLayoutState.buildLyricMenuSwitch(
           context,
           icon: Icons.blur_on_rounded,
           label: tr('歌词模糊'),
           value: blurOn,
           onChanged: (v) => notifier.setLyricBlur(v),
         ),
-        _TraditionalPlayerLayoutState._buildLyricMenuAction(
+        TraditionalPlayerLayoutState.buildLyricMenuAction(
           context,
           icon: Icons.av_timer_rounded,
           label: tr('时间偏移'),
@@ -196,10 +205,13 @@ class _LyricsAdjustDialogState extends ConsumerState<_LyricsAdjustDialog> {
             const SizedBox(width: 8),
             Text(
               tr('自定义歌词字体'),
-              style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
+              style: const TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w600,
+              ),
             ),
             const Spacer(),
-            _FontImportAction(sheetCtx: context),
+            FontImportAction(sheetCtx: context),
           ],
         ),
         const SizedBox(height: 6),
@@ -264,7 +276,7 @@ class _LyricsAdjustDialogState extends ConsumerState<_LyricsAdjustDialog> {
           children: ['-200', '-100', '-10', '-1', '+1', '+10', '+100', '+200']
               .map((label) {
                 final step = int.parse(label);
-                return _offsetStepChip(
+                return offsetStepChip(
                   context,
                   label,
                   scheme,

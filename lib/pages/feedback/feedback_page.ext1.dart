@@ -376,7 +376,7 @@ extension _FeedbackPageStatePart1 on _FeedbackPageState {
                     )
                   : Text(
                       tr('提交反馈'),
-                      style: TextStyle(
+                      style: const TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w600,
                       ),
