@@ -61,10 +61,8 @@ extension PluginEnginePart2 on PluginEngine {
       extractPlayableUrl: PluginEngine.extractMfPlayableUrl,
       isUnsupportedQualityError: isUnsupportedQualityError,
       isAuthFailure: PluginEngine.isAuthFailureMessage,
-      logDebug: (msg) => AppLog.debug(
-        'plugin',
-        '[getMusicFreeUrl] ${source.name} $msg',
-      ),
+      logDebug: (msg) =>
+          AppLog.debug('plugin', '[getMusicFreeUrl] ${source.name} $msg'),
     );
   }
 

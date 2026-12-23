@@ -86,11 +86,13 @@ class PluginEngine {
 
   static const int _maxPluginSize = 2 * 1024 * 1024;
 
-  String? normalizeQuality(dynamic raw) => PluginEngine.normalizeQualityKey(raw);
+  String? normalizeQuality(dynamic raw) =>
+      PluginEngine.normalizeQualityKey(raw);
 
   List<String> get bakaQualityLadder => PluginEngine.qualityLadder;
 
-  String pluginQualityString(String q) => PluginEngine.qualityKeyToPluginString(q);
+  String pluginQualityString(String q) =>
+      PluginEngine.qualityKeyToPluginString(q);
 
   ResolvedMediaUrl? extractPlayableUrl(
     dynamic response, {
@@ -118,7 +120,7 @@ class PluginEngine {
     unawaited(
       guardFuture(
         ensurePluginQualityFromRust(),
-        tag: 'lib/src/plugin/plugin_engine.dart:119',
+        tag: 'lib/src/plugin/plugin_engine.dart:121',
       ),
     );
   }

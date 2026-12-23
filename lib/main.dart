@@ -73,8 +73,7 @@ Future<void> main() async {
                 webAlbumpicShort: webAlbumpicShort,
                 size: size,
               ),
-      getLxCover: (songInfoJson) =>
-          rust.getLxCover(songInfoJson: songInfoJson),
+      getLxCover: (songInfoJson) => rust.getLxCover(songInfoJson: songInfoJson),
       looksLikeSheetLinkOrId: (keyword) =>
           rust.looksLikeSheetLinkOrId(keyword: keyword),
       normalizeSheetLinkKeyword: (keyword) async =>
@@ -124,7 +123,7 @@ Future<void> main() async {
       LiquidGlassWidgets.initialize().catchError((Object e) {
         AppLog.debug('async', '忽略异步异常: $e');
       }),
-      tag: 'lib/main.dart:123',
+      tag: 'lib/main.dart:122',
     ),
   );
 
@@ -200,7 +199,7 @@ Future<void> main() async {
           AppLog.error('startup', 'AudioService 初始化失败: $e\n$st');
         },
       ),
-      tag: 'lib/main.dart:181',
+      tag: 'lib/main.dart:180',
     ),
   );
 }
@@ -242,7 +241,7 @@ void _installErrorReporting(ProviderContainer container) {
               .catchError((Object e) {
                 AppLog.warn('startup', 'flutter error report failed: $e');
               }),
-          tag: 'lib/main.dart:233',
+          tag: 'lib/main.dart:232',
         ),
       );
     } catch (e) {
@@ -269,7 +268,7 @@ void _installErrorReporting(ProviderContainer container) {
               .catchError((Object e) {
                 AppLog.warn('startup', 'platform error report failed: $e');
               }),
-          tag: 'lib/main.dart:260',
+          tag: 'lib/main.dart:259',
         ),
       );
     } catch (e) {
@@ -309,7 +308,7 @@ class _AppWarmupRunnerState extends ConsumerState<AppWarmupRunner>
         unawaited(
           guardFuture(
             container.read(dlnaCastProvider.notifier).applyRendererSetting(),
-            tag: 'lib/main.dart:310',
+            tag: 'lib/main.dart:309',
           ),
         );
       }
@@ -324,7 +323,7 @@ class _AppWarmupRunnerState extends ConsumerState<AppWarmupRunner>
         state == AppLifecycleState.paused ||
         state == AppLifecycleState.hidden) {
       unawaited(
-        guardFuture(flushPendingSectionMarks(), tag: 'lib/main.dart:327'),
+        guardFuture(flushPendingSectionMarks(), tag: 'lib/main.dart:326'),
       );
     }
   }

@@ -6,7 +6,8 @@ import 'en_dict_gen.dart';
 import 'en_dict_manual.dart';
 import 'tw_dict.dart';
 
-export 'package:xianyu_client_shared/i18n_engine.dart' show I18nEngine, I18nMode;
+export 'package:xianyu_client_shared/i18n_engine.dart'
+    show I18nEngine, I18nMode;
 
 final Map<String, String> enDict = {...enDictGen, ...enDictManual};
 
@@ -28,6 +29,7 @@ class I18n {
   static void setMode(I18nMode m) => _engine.setMode(m);
 }
 
-String tr(String source, [Map<String, Object>? args]) => _engine.tr(source, args);
+String tr(String source, [Map<String, Object>? args]) =>
+    _engine.tr(source, args);
 
 String localizeLyricText(String text) => _engine.localizeLyricText(text);

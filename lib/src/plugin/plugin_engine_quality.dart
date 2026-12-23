@@ -9,8 +9,7 @@ List<String> pluginQualityLadder = pluginQualityLadderFallback;
 /// 当前生效的音质别名表（同上）。
 Map<String, String> pluginQualityAliases = pluginQualityAliasesFallback;
 
-Map<String, String> pluginQualityBakaLegacy =
-    pluginQualityBakaLegacyFallback;
+Map<String, String> pluginQualityBakaLegacy = pluginQualityBakaLegacyFallback;
 
 bool _pluginQualityLoadStarted = false;
 

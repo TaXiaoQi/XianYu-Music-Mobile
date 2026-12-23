@@ -30,6 +30,8 @@ analyzer:
     # frb 按 Rust 侧 music 模块重新生成的绑定（LyricsStorageSource 等），
     # 生成物不参与 lint
     - lib/src/rust/music/**
+    # Core submodule 内的共享 Dart 包由 XianYu-Music-Core 自行维护
+    - rust/**
 include: package:flutter_lints/flutter.yaml
 
 linter:

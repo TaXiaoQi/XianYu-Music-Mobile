@@ -35,8 +35,7 @@ final rustInitProvider = FutureProvider<void>((ref) async {
   }
   AppLog.info('startup', 'Rust 初始化完成 ${sw.elapsedMilliseconds}ms');
   bindCloudRustBridge(
-    cloudProxy: ({required String reqJson}) =>
-        frb.cloudProxy(reqJson: reqJson),
+    cloudProxy: ({required String reqJson}) => frb.cloudProxy(reqJson: reqJson),
     rsaPkcs1Hex:
         ({
           required String plain,
