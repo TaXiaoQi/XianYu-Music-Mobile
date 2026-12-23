@@ -117,7 +117,7 @@ class PluginEngine {
     unawaited(
       guardFuture(
         ensurePluginQualityFromRust(),
-        tag: 'lib/src/plugin/plugin_engine.dart:87',
+        tag: 'lib/src/plugin/plugin_engine.dart:118',
       ),
     );
   }
