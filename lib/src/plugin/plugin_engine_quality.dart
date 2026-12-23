@@ -3,90 +3,14 @@
 // 首次使用时经 FRB 缓存一次，Rust 不可用或调用失败时保留下方原常量作 fallback。
 part of 'plugin_engine.dart';
 
-/// fallback 梯子（从低到高）。`mgg` 为内部规范键，传给插件前经
-/// [_pluginQualityKeyToPluginString] 转成 `96k`。
-const List<String> pluginQualityLadderFallback = [
-  'mgg',
-  '128k',
-  '192k',
-  '320k',
-  'flac',
-  'flac24bit',
-  'hires',
-  'vinyl',
-  'dolby',
-  'dts',
-  'atmos',
-  'atmos_plus',
-  'atmos_pro',
-  'master',
-];
-
-/// fallback 别名表：非规范键 → 梯子规范键（含 atmospro/galaxy916→atmos_pro 等）。
-const Map<String, String> pluginQualityAliasesFallback = {
-  '96k': 'mgg',
-  'ogg96': 'mgg',
-  'mgg': 'mgg',
-  '128': '128k',
-  '128k': '128k',
-  '192': '192k',
-  '192k': '192k',
-  'ogg192': '192k',
-  '320': '320k',
-  '320k': '320k',
-  'ogg320': '320k',
-  'exhigh': '320k',
-  'flac': 'flac',
-  'sq': 'flac',
-  'super': 'flac',
-  'lossless': 'flac',
-  'flac24': 'flac24bit',
-  '24bit': 'flac24bit',
-  '24bits': 'flac24bit',
-  '24_bit': 'flac24bit',
-  'flac24bit': 'flac24bit',
-  'hires': 'hires',
-  'hi-res': 'hires',
-  'hi_res': 'hires',
-  'hr': 'hires',
-  'vinyl': 'vinyl',
-  'dolby': 'dolby',
-  'dts': 'dts',
-  'atmos': 'atmos',
-  'galaxy': 'atmos',
-  'atmosplus': 'atmos_plus',
-  'atmos_plus': 'atmos_plus',
-  'atmos+': 'atmos_plus',
-  'galaxy51': 'atmos_plus',
-  'atmospro': 'atmos_pro',
-  'atmos_pro': 'atmos_pro',
-  'galaxy916': 'atmos_pro',
-  'master': 'master',
-};
-
 /// 当前生效的音质梯子（Rust 加载成功后覆盖为 Core 下发数据，否则为 fallback）。
 List<String> pluginQualityLadder = pluginQualityLadderFallback;
 
 /// 当前生效的音质别名表（同上）。
 Map<String, String> pluginQualityAliases = pluginQualityAliasesFallback;
 
-/// 当前生效的 Baka legacy 音质降级映射（Rust baka_to_mf_quality 逐键缓存）。
-Map<String, String> pluginQualityBakaLegacy = const {
-  'mgg': 'low',
-  '128k': 'low',
-  '192k': 'standard',
-  '320k': 'high',
-  'flac': 'super',
-  'flac24bit': 'super',
-  'hires': 'super',
-  'vinyl': 'super',
-  'dolby': 'super',
-  'dts': 'super',
-  'atmos': 'super',
-  'atmos_plus': 'super',
-  'atmos_pro': 'super',
-  'master': 'super',
-};
+Map<String, String> pluginQualityBakaLegacy =
+    pluginQualityBakaLegacyFallback;
 
 bool _pluginQualityLoadStarted = false;
 
@@ -119,98 +43,40 @@ Future<void> ensurePluginQualityFromRust() async {
   }
 }
 
-const List<String> _mfQualityOrder = ['low', 'standard', 'high', 'super'];
+String? _pluginNormalizeQualityKey(dynamic raw) =>
+    pluginNormalizeQualityKeyFallback(
+      raw,
+      ladder: pluginQualityLadder,
+      aliases: pluginQualityAliases,
+    );
 
-String? _pluginNormalizeQualityKey(dynamic raw) {
-  if (raw is! String) return null;
-  final normalized = raw
-      .trim()
-      .toLowerCase()
-      .replaceAll(RegExp(r'\s+'), '')
-      .replaceAll('-', '_');
-  if (normalized.isEmpty) return null;
-  return pluginQualityLadder.contains(normalized)
-      ? normalized
-      : pluginQualityAliases[normalized];
-}
+String _pluginQualityKeyToPluginString(String q) =>
+    pluginQualityKeyToPluginString(q);
 
-String _pluginQualityKeyToPluginString(String q) => q == 'mgg' ? '96k' : q;
-
-bool _pluginIsLossless(String q) =>
-    pluginQualityLadder.indexOf(q) >= pluginQualityLadder.indexOf('flac');
-
-String _pluginQualityKeyToMfQuality(String q) {
-  final rank = pluginQualityLadder.indexOf(q);
-  if (rank < 0) return 'standard';
-  if (rank >= 5) return 'super';
-  if (rank >= 4) return 'high';
-  if (rank >= 3) return 'standard';
-  return 'low';
-}
+String _pluginQualityKeyToMfQuality(String q) =>
+    pluginQualityKeyToMfQualityFallback(q, ladder: pluginQualityLadder);
 
 List<String> _pluginMusicFreeQualityCandidates(
   String preferred,
   String fallback,
   Set<String> declaredKeys,
-) {
-  final baseMf = _pluginQualityKeyToMfQuality(preferred);
-  if (fallback == 'pause') return [baseMf];
-  final baseIdx = _mfQualityOrder.indexOf(baseMf);
-  final order = <String>[baseMf];
-  for (var i = baseIdx + 1; i < _mfQualityOrder.length; i++) {
-    order.add(_mfQualityOrder[i]);
-  }
-  for (var i = baseIdx - 1; i >= 0; i--) {
-    order.add(_mfQualityOrder[i]);
-  }
-  return order;
-}
+) => pluginMusicFreeQualityCandidatesFallback(
+  preferred,
+  fallback,
+  ladder: pluginQualityLadder,
+);
 
 List<String> _pluginMusicFreeNativeCandidatesDart(
   String preferred,
   String fallback,
   Set<String> declaredKeys,
-) {
-  final ladderDesc = pluginQualityLadder.reversed.toList();
-  final candidates = <String>[];
-  final seen = <String>{};
-  void add(String qk) {
-    final pluginQ = _pluginQualityKeyToPluginString(qk);
-    if (seen.add(pluginQ)) candidates.add(pluginQ);
-    if (_pluginIsLossless(qk) && seen.add('super')) candidates.add('super');
-  }
-
-  if (fallback == 'pause') {
-    add(preferred);
-  } else if (fallback == 'higher') {
-    final start = pluginQualityLadder.indexOf(preferred);
-    if (start >= 0) {
-      for (var i = start; i < pluginQualityLadder.length; i++) {
-        add(pluginQualityLadder[i]);
-      }
-    } else {
-      add(preferred);
-    }
-  } else {
-    final start = ladderDesc.indexOf(preferred);
-    if (start >= 0) {
-      for (var i = start; i < ladderDesc.length; i++) {
-        add(ladderDesc[i]);
-      }
-    } else {
-      add(preferred);
-    }
-  }
-
-  if (declaredKeys.isNotEmpty) {
-    final filtered = candidates.where((c) {
-      final norm = _pluginNormalizeQualityKey(c);
-      return norm != null && declaredKeys.contains(norm);
-    }).toList();
-    if (filtered.isNotEmpty) return filtered;
-  }
-  return candidates.take(1).toList();
-}
+) => pluginMusicFreeNativeCandidatesDartFallback(
+  preferred,
+  fallback,
+  declaredKeys,
+  ladder: pluginQualityLadder,
+  aliases: pluginQualityAliases,
+);
 
 /// Baka legacy 音质降级映射（数据源：Rust baka_to_mf_quality 缓存）。
 String? pluginBakaLegacyQuality(String q) => pluginQualityBakaLegacy[q];

@@ -59,6 +59,18 @@ final rustInitProvider = FutureProvider<void>((ref) async {
         ),
     aesEcbPkcs7B64: ({required String plain, required String key}) =>
         frb.aesEcbPkcs7EncryptB64(plain: plain, key: key),
+    fetchPlaylist: ({required String source, required String rawId}) =>
+        frb.fetchPlaylistFromSource(source: source, rawId: rawId),
+    verifyFallbackConfig:
+        ({
+          required String configJson,
+          required String signature,
+          String? keyId,
+        }) => frb.verifyFallbackConfigSignature(
+          configJson: configJson,
+          signature: signature,
+          keyId: keyId,
+        ),
     parseSpki: ({required String b64Key}) {
       final p = frb.parseSpkiPublicKey(b64Key: b64Key);
       return p == null ? null : (p.modulusHex, p.exponentHex);
