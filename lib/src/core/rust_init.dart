@@ -59,6 +59,16 @@ final rustInitProvider = FutureProvider<void>((ref) async {
         ),
     aesEcbPkcs7B64: ({required String plain, required String key}) =>
         frb.aesEcbPkcs7EncryptB64(plain: plain, key: key),
+    lxSearch: frb.lxSearch,
+    txSearchAlbums: frb.txSearchAlbums,
+    txAlbumSongs: frb.txAlbumSongs,
+    txBatchTrackInterval: frb.txBatchTrackInterval,
+    lxSearchPlaylists: frb.lxSearchPlaylists,
+    lxPlaylistTracks: frb.lxPlaylistTracks,
+    lxToplistBoards: frb.lxToplistBoards,
+    lxToplistBoardSongs: frb.lxToplistBoardSongs,
+    lxRecommendSheetTags: frb.lxRecommendSheetTags,
+    lxRecommendSheetsByTag: frb.lxRecommendSheetsByTag,
     fetchPlaylist: ({required String source, required String rawId}) =>
         frb.fetchPlaylistFromSource(source: source, rawId: rawId),
     verifyFallbackConfig:
