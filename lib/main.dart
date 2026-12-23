@@ -103,7 +103,7 @@ Future<void> main() async {
       LiquidGlassWidgets.initialize().catchError((Object e) {
         AppLog.debug('async', '忽略异步异常: $e');
       }),
-      tag: 'lib/main.dart:93',
+      tag: 'lib/main.dart:102',
     ),
   );
 
@@ -179,7 +179,7 @@ Future<void> main() async {
           AppLog.error('startup', 'AudioService 初始化失败: $e\n$st');
         },
       ),
-      tag: 'lib/main.dart:151',
+      tag: 'lib/main.dart:160',
     ),
   );
 }
@@ -221,7 +221,7 @@ void _installErrorReporting(ProviderContainer container) {
               .catchError((Object e) {
                 AppLog.warn('startup', 'flutter error report failed: $e');
               }),
-          tag: 'lib/main.dart:203',
+          tag: 'lib/main.dart:212',
         ),
       );
     } catch (e) {
@@ -248,7 +248,7 @@ void _installErrorReporting(ProviderContainer container) {
               .catchError((Object e) {
                 AppLog.warn('startup', 'platform error report failed: $e');
               }),
-          tag: 'lib/main.dart:230',
+          tag: 'lib/main.dart:239',
         ),
       );
     } catch (e) {
@@ -288,7 +288,7 @@ class _AppWarmupRunnerState extends ConsumerState<AppWarmupRunner>
         unawaited(
           guardFuture(
             container.read(dlnaCastProvider.notifier).applyRendererSetting(),
-            tag: 'lib/main.dart:280',
+            tag: 'lib/main.dart:289',
           ),
         );
       }
@@ -303,7 +303,7 @@ class _AppWarmupRunnerState extends ConsumerState<AppWarmupRunner>
         state == AppLifecycleState.paused ||
         state == AppLifecycleState.hidden) {
       unawaited(
-        guardFuture(flushPendingSectionMarks(), tag: 'lib/main.dart:297'),
+        guardFuture(flushPendingSectionMarks(), tag: 'lib/main.dart:306'),
       );
     }
   }

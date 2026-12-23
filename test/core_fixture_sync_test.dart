@@ -9,6 +9,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:xianyu_client_shared/plugin_quality_rules.dart';
 import 'package:xianyu_music_mobile/src/plugin/plugin_engine.dart';
 import 'package:xianyu_music_mobile/src/plugin/plugin_updates.dart';
 
