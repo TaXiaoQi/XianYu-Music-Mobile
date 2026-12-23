@@ -3356,3 +3356,68 @@ pub fn normalize_leaderboard(
     )
     .map_err(String::from)
 }
+
+
+// =========================================================================
+// 音频头预取缓存（Core player::audio_head_cache 单点实现）
+// =========================================================================
+
+/// 音频头缓存条目快照（FRB 传输用，字段与 Dart AudioHeadEntry 对齐）。
+#[derive(Clone, Debug)]
+pub struct AudioHeadEntryDto {
+    pub bytes: Vec<u8>,
+    pub range_ok: bool,
+    pub total_length: i64,
+    pub content_type: Option<String>,
+    pub stored_at_ms: i64,
+}
+
+fn audio_head_entry_to_dto(
+    entry: xianyu_core::player::audio_head_cache::HeadEntryDto,
+) -> AudioHeadEntryDto {
+    AudioHeadEntryDto {
+        bytes: entry.bytes,
+        range_ok: entry.range_ok,
+        total_length: entry.total_length as i64,
+        content_type: entry.content_type,
+        stored_at_ms: entry.stored_at_ms as i64,
+    }
+}
+
+#[frb(sync)]
+pub fn audio_head_register_headers(url: String, headers: std::collections::HashMap<String, String>) {
+    xianyu_core::player::audio_head_cache::register_headers(&url, Some(headers));
+}
+
+#[frb(sync)]
+pub fn audio_head_headers_for(url: String) -> Option<std::collections::HashMap<String, String>> {
+    xianyu_core::player::audio_head_cache::headers_for(&url)
+}
+
+#[frb(sync)]
+pub fn audio_head_lookup(url: String) -> Option<AudioHeadEntryDto> {
+    xianyu_core::player::audio_head_cache::lookup_dto(&url).map(audio_head_entry_to_dto)
+}
+
+#[frb(sync)]
+pub fn audio_head_lookup_for_play(url: String) -> Option<AudioHeadEntryDto> {
+    xianyu_core::player::audio_head_cache::lookup_for_play_dto(&url).map(audio_head_entry_to_dto)
+}
+
+#[frb(sync)]
+pub fn audio_head_clear() {
+    xianyu_core::player::audio_head_cache::clear();
+}
+
+pub async fn audio_head_prefetch(
+    url: String,
+    headers: Option<std::collections::HashMap<String, String>>,
+    max_bytes: i64,
+) -> bool {
+    xianyu_core::player::audio_head_cache::prefetch_async(
+        url,
+        headers,
+        max_bytes.max(0) as u64,
+    )
+    .await
+}
