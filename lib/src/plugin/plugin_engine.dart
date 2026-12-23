@@ -6,6 +6,7 @@ import '../core/media_url.dart';
 import '../rust/api.dart' as frb;
 import '../i18n/i18n.dart';
 import '../core/json_safe.dart';
+import 'package:xianyu_client_shared/plugin_engine_core.dart';
 import 'package:xianyu_client_shared/plugin_engine_exceptions.dart';
 import 'package:xianyu_client_shared/plugin_quality_rules.dart';
 
@@ -57,9 +58,9 @@ class PluginEngine {
 
   List<({String pattern, String? require})> _lxPatterns = const [];
 
-  // baka v2 首行标记（服务端下发正则字符串，编译失败回退内置默认，
+  // baka v2 首行标记（服务端下发正则字符串，非法回退内置默认，
   // 对齐桌面端 pluginFormatRules.getBakaV2Marker/compileRulePattern）
-  RegExp? _bakaV2MarkerRe;
+  String? _bakaV2MarkerSource;
 
   bool _formatRulesFetched = false;
 
@@ -117,7 +118,7 @@ class PluginEngine {
     unawaited(
       guardFuture(
         ensurePluginQualityFromRust(),
-        tag: 'lib/src/plugin/plugin_engine.dart:118',
+        tag: 'lib/src/plugin/plugin_engine.dart:119',
       ),
     );
   }
@@ -142,7 +143,7 @@ class PluginEngine {
 
   // ==================== LX 请求协议 ====================
 
-  static String lxQualityKeyFor(String q) => q == 'mgg' ? '128k' : q;
+  static String lxQualityKeyFor(String q) => pluginLxQualityKeyFor(q);
 
   // ==================== MusicFree 播放直链 ====================
 
@@ -177,47 +178,9 @@ class PluginEngine {
   static ResolvedMediaUrl? extractMfPlayableUrl(
     dynamic response, {
     String? requestedKey,
-  }) {
-    if (response == null) return null;
-    bool notQqTrial(String url) => !isQqTrialMediaUrl(url);
-    final requestedNorm = requestedKey == null
-        ? null
-        : _normalizeQualityKey(requestedKey);
-    if (response is String) {
-      return response.isNotEmpty &&
-              response.length <= 2048 &&
-              RegExp(r'^https?:').hasMatch(response) &&
-              notQqTrial(response)
-          ? ResolvedMediaUrl(url: response, quality: requestedNorm)
-          : null;
-    }
-    if (response is Map) {
-      final obj = jsonMap(response) ?? const <String, dynamic>{};
-      final url = jsonNullableString(
-        obj['url'] ?? obj['link'] ?? obj['playUrl'],
-      );
-      if (url != null &&
-          url.isNotEmpty &&
-          url.length <= 2048 &&
-          RegExp(r'^https?:').hasMatch(url) &&
-          notQqTrial(url)) {
-        String? reported;
-        final qField = obj['quality'] ?? obj['type'] ?? obj['actualQuality'];
-        if (qField is String && qField.isNotEmpty) {
-          reported = _normalizeQualityKey(qField);
-        }
-        final h = obj['headers'];
-        final ekey = jsonNullableString(obj['ekey']);
-        final cek = jsonNullableString(obj['cek']);
-        return ResolvedMediaUrl(
-          url: url,
-          headers: jsonStringMap(h),
-          quality: reported ?? requestedNorm,
-          ekey: (ekey != null && ekey.isNotEmpty) ? ekey : null,
-          cek: (cek != null && cek.isNotEmpty) ? cek : null,
-        );
-      }
-    }
-    return null;
-  }
+  }) => extractPluginMfPlayableUrl(
+    response,
+    requestedKey: requestedKey,
+    normalizeQuality: _normalizeQualityKey,
+  );
 }

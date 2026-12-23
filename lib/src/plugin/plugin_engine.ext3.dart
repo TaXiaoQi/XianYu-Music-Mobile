@@ -136,7 +136,7 @@ extension PluginEnginePart3 on PluginEngine {
       'source': sourceKey,
       'musicInfo': songInfo,
     }, timeoutMs: PluginEngine._lyricTimeout);
-    return _normalizeLyricResponse(response);
+    return normalizePluginLyricResponse(response);
   }
 
   Future<Map<String, dynamic>?> getMusicFreeLyric(
@@ -150,61 +150,11 @@ extension PluginEnginePart3 on PluginEngine {
       final response = await call(source.id, 'getLyric', [
         musicItem,
       ], timeoutMs: PluginEngine._lyricTimeout);
-      return _normalizeLyricResponse(response);
-    } catch (_) {
+      return await normalizePluginLyricResponse(response);
+    } catch (e) {
+      AppLog.warn('plugin', '获取歌词失败: $e');
       return null;
     }
-  }
-
-  Map<String, dynamic>? _normalizeLyricResponse(dynamic response) {
-    if (response == null) return null;
-    if (response is String) {
-      final text = response.trim();
-      return text.isEmpty
-          ? null
-          : {
-              'lyric': text,
-              'tlyric': null,
-              'rlyric': null,
-              'lxlyric': null,
-              'yrc': null,
-              'qrc': null,
-              'eslrc': null,
-            };
-    }
-    if (response is! Map) return null;
-    final obj = jsonMap(response) ?? const <String, dynamic>{};
-    final lyric = _pickString([obj['lyric'], obj['rawLrc'], obj['lrc']]);
-    final tlyric = _pickString([
-      obj['tlyric'],
-      obj['translation'],
-      obj['translateLyric'],
-    ]);
-    final rlyric = _pickString([obj['rlyric'], obj['romanization']]);
-    final lxlyric = _pickString([obj['lxlyric']]);
-    final yrc = _pickString([obj['yrc']]);
-    final qrc = _pickString([obj['qrc']]);
-    final eslrc = _pickString([
-      obj['eslrc'],
-      obj['enhancedLrc'],
-      obj['enh_lrc'],
-    ]);
-    if (lyric.isEmpty &&
-        lxlyric.isEmpty &&
-        yrc.isEmpty &&
-        qrc.isEmpty &&
-        eslrc.isEmpty) {
-      return null;
-    }
-    return {
-      'lyric': lyric,
-      'tlyric': tlyric.isEmpty ? null : tlyric,
-      'rlyric': rlyric.isEmpty ? null : rlyric,
-      'lxlyric': lxlyric.isEmpty ? null : lxlyric,
-      'yrc': yrc.isEmpty ? null : yrc,
-      'qrc': qrc.isEmpty ? null : qrc,
-      'eslrc': eslrc.isEmpty ? null : eslrc,
-    };
   }
 
   Future<String?> getPic(
@@ -289,10 +239,4 @@ extension PluginEnginePart3 on PluginEngine {
     }).toList();
   }
 
-  String _pickString(List<dynamic> values) {
-    for (final v in values) {
-      if (v is String && v.isNotEmpty) return v;
-    }
-    return '';
-  }
 }

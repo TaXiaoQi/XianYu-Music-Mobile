@@ -8,9 +8,7 @@ export 'package:xianyu_client_shared/plugin_user_vars.dart';
 Future<List<PluginUserVar>> getPluginUserVars(
   PluginEngine engine,
   PluginSource source,
-) async {
-  if (!source.format.usesMfSandbox) return const [];
-  final metadata = await engine.ensureLoaded(source);
-  if (metadata == null) return const [];
-  return PluginUserVar.normalize(metadata['userVariables']);
-}
+) => resolvePluginUserVars(
+  usesMfSandbox: source.format.usesMfSandbox,
+  ensureLoaded: () => engine.ensureLoaded(source),
+);
