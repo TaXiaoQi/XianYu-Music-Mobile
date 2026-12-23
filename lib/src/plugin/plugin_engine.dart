@@ -6,6 +6,8 @@ import '../core/media_url.dart';
 import '../rust/api.dart' as frb;
 import '../i18n/i18n.dart';
 import '../core/json_safe.dart';
+import 'package:xianyu_client_shared/plugin_quality_rules.dart';
+
 import 'plugin_models.dart';
 import 'plugin_host_fallback.dart';
 import 'plugin_store.dart';
