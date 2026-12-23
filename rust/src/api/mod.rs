@@ -564,7 +564,7 @@ pub async fn sync_remote_source(
     let conn = open_conn(&db_path)?;
     let source = xianyu_core::remote::repository::get_source(&conn, &source_id)?;
     let db_conn = std::sync::Arc::new(std::sync::Mutex::new(conn));
-    let result = xianyu_core::remote::scanner::sync_source(
+    let result = xianyu_core::music::remote_scanner::sync_source(
         std::path::Path::new(&cache_root),
         &db_path,
         db_conn,
@@ -2306,7 +2306,7 @@ pub async fn cloud_proxy(req_json: String) -> Result<String, String> {
 /// 返回 {cloudPath: {cloudPath,url?,lyricsRaw?,coverPath?,durationSecs?}} JSON，
 /// 无索引返回 "{}"。
 pub fn cloud_meta_load_index(data_dir: String) -> Result<String, String> {
-    let map = xianyu_core::cloud::cloud_meta::load_index(std::path::Path::new(&data_dir));
+    let map = xianyu_core::music::cloud_meta::load_index(std::path::Path::new(&data_dir));
     serde_json::to_string(&map).map_err(|e| format!("索引序列化失败: {e}"))
 }
 
@@ -2326,10 +2326,10 @@ pub async fn cloud_meta_probe_head(
     cloud_path: String,
     duration_hint_secs: i64,
 ) -> Result<String, String> {
-    let headers = xianyu_core::cloud::cloud_meta::parse_headers_json(&headers_json)?;
+    let headers = xianyu_core::music::cloud_meta::parse_headers_json(&headers_json)?;
     let covers_dir =
         xianyu_core::music::covers::get_cover_cache_dir(std::path::Path::new(&cache_root));
-    let payload = xianyu_core::cloud::cloud_meta::probe_head(
+    let payload = xianyu_core::music::cloud_meta::probe_head(
         std::path::Path::new(&data_dir),
         &covers_dir,
         &url,
