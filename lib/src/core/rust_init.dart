@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 import 'package:path/path.dart' as p;
+import 'package:xianyu_client_shared/cloud_bridge.dart';
 
 import '../rust/api.dart' as frb;
 import '../rust/frb_generated.dart' as frbgen;
@@ -33,6 +34,36 @@ final rustInitProvider = FutureProvider<void>((ref) async {
     rethrow;
   }
   AppLog.info('startup', 'Rust 初始化完成 ${sw.elapsedMilliseconds}ms');
+  bindCloudRustBridge(
+    cloudProxy: ({required String reqJson}) =>
+        frb.cloudProxy(reqJson: reqJson),
+    rsaPkcs1Hex:
+        ({
+          required String plain,
+          required String modulusHex,
+          required String exponentHex,
+        }) => frb.rsaPkcs1EncryptHex(
+          plain: plain,
+          modulusHex: modulusHex,
+          exponentHex: exponentHex,
+        ),
+    rsaPkcs1B64:
+        ({
+          required String plain,
+          required String modulusHex,
+          required String exponentHex,
+        }) => frb.rsaPkcs1EncryptB64(
+          plain: plain,
+          modulusHex: modulusHex,
+          exponentHex: exponentHex,
+        ),
+    aesEcbPkcs7B64: ({required String plain, required String key}) =>
+        frb.aesEcbPkcs7EncryptB64(plain: plain, key: key),
+    parseSpki: ({required String b64Key}) {
+      final p = frb.parseSpkiPublicKey(b64Key: b64Key);
+      return p == null ? null : (p.modulusHex, p.exponentHex);
+    },
+  );
 
   try {
     final dataDir = await ref.read(appDataDirProvider.future);

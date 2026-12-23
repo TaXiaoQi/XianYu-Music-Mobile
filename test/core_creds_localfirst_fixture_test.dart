@@ -48,7 +48,7 @@ void main() {
       );
       // Mobile 源码锁：密封前缀与保留键常量
       final source = File(
-        'lib/src/cloud/cloud_credentials_store.dart',
+        'rust/core/packages/xianyu_client_shared/lib/cloud_credentials_store.dart',
       ).readAsStringSync();
       expect(source, contains("'xy1:'"));
       expect(source, contains("const String _kTsSyncKey = '__ts__';"));
@@ -67,17 +67,17 @@ void main() {
       // 去掉防抖窗口后的时钟判定一致（防抖由端上 timer 承担）。
       expect(credsFixture['needs_upload_vectors'], isNotEmpty);
       final source = File(
-        'lib/src/cloud/cloud_credentials_store.dart',
+        'rust/core/packages/xianyu_client_shared/lib/cloud_credentials_store.dart',
       ).readAsStringSync();
       expect(source, contains('_changeAt != null && _changeAt != _syncedAt'));
     });
 
     test('v2 LWW：本地较新跳过 / v1 旧格式并集合并的源码锁', () {
       final source = File(
-        'lib/src/cloud/cloud_credentials_store.dart',
+        'rust/core/packages/xianyu_client_shared/lib/cloud_credentials_store.dart',
       ).readAsStringSync();
       // 本地较新跳过（cloudTs < changeAt）
-      expect(source, contains('cloudTs < _changeAt!'));
+      expect(source, contains('cloudTs < localChangeAt'));
       // 旧格式并集合并路径存在（upsert by accountId）
       expect(source, contains('indexWhere((x) => x.accountId == a.accountId)'));
       // 已知分叉记录：Desktop 合并后做同昵称去重，Mobile 不做（Core 采用桌面超集）
@@ -89,7 +89,7 @@ void main() {
 
     test('遗留兜底账号 ID 判定向量：12 位小写 hex', () {
       final source = File(
-        'lib/src/cloud/cloud_credentials_store.dart',
+        'rust/core/packages/xianyu_client_shared/lib/cloud_credentials_store.dart',
       ).readAsStringSync();
       expect(source, contains(r"RegExp(r'^[0-9a-f]{12}$')"));
       for (final v in credsFixture['legacy_id_vectors'] as List) {

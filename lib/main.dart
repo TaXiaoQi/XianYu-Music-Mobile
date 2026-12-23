@@ -9,9 +9,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
+import 'package:xianyu_client_shared/client_hooks.dart';
 
 import 'app.dart';
 import 'src/core/application_logger.dart';
+import 'src/i18n/i18n.dart';
 import 'src/core/platform_caps.dart';
 import 'src/core/rust_init.dart';
 import 'src/core/safe_image_cache.dart';
@@ -51,6 +53,13 @@ Future<void> main() async {
   // 不能再用 debugPrint 旁路。bootstrap 的 _restore 对目录/文件缺失是安全的。
   final logManager = container.read(applicationLogsProvider.notifier);
   AppLog.bind(logManager);
+  bindSharedClientHooks(
+    translate: tr,
+    debug: AppLog.debug,
+    info: AppLog.info,
+    warn: AppLog.warn,
+    error: AppLog.error,
+  );
   logManager.bootstrap();
   // 提前创建应用数据目录（设置统一后端与曲库共用），避免设置初始化时同步/异步建目录阻塞首帧。
   try {
