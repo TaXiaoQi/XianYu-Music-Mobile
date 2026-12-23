@@ -18,7 +18,7 @@ serde_json = "1"
 tokio = { version = "1.48.0", features = ["sync", "rt-multi-thread", "time", "macros", "fs", "io-util", "net"] }
 flutter_rust_bridge = "=2.12.0"
 # 共享纯逻辑核心（git submodule：rust/core → XianYu-Music-Core）
-xianyu_core = { path = "core" }
+xianyu_core = { path = "core", default-features = false, features = ["client"] }
 
 [lints.rust]
 # flutter_rust_bridge 的 #[frb] 宏展开会检查 cfg(frb_expand)；显式声明后
