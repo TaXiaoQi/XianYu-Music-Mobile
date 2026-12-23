@@ -31,7 +31,8 @@ extension PluginEnginePart1 on PluginEngine {
     final marker = (data['bakaV2Marker'] ?? '').toString();
     if (marker.isNotEmpty) {
       try {
-        _bakaV2MarkerRe = RegExp(marker);
+        RegExp(marker);
+        _bakaV2MarkerSource = marker;
       } catch (_) {
         // 下发标记非法：保留内置默认
       }
@@ -74,93 +75,20 @@ extension PluginEnginePart1 on PluginEngine {
 
   // ==================== 脚本格式检测 / 头信息解析 ====================
 
-  bool isLxPluginScript(String script) {
-    final trimmed = script.trim();
+  bool isLxPluginScript(String script) =>
+      pluginScriptIsLx(script, lxPatterns: _lxPatterns);
 
-    final hasMusicFreeExport =
-        RegExp(r'\bmodule\.exports\s*[.=]').hasMatch(trimmed) ||
-        RegExp(r'\bexports\s*\.\s*default\s*=').hasMatch(trimmed);
-    final hasMusicFreePlatform = RegExp(
-      r"""\bplatform\s*[=:]\s*['"]""",
-    ).hasMatch(trimmed);
-    final hasMusicFreeSearch = RegExp(
-      r"""\bsearch\s*[=:]\s*function|\.search\s*=\s*(async\s+)?\(""",
-    ).hasMatch(trimmed);
+  bool isAnimePluginScript(String script) => pluginScriptIsAnime(script);
 
-    if (hasMusicFreeExport || (hasMusicFreePlatform && hasMusicFreeSearch)) {
-      return false;
-    }
-    // 服务端下发规则优先（plugin_format_rules.lxPatterns，rulesVersion 缓存）
-    if (_lxPatterns.isNotEmpty) {
-      for (final r in _lxPatterns) {
-        if (!RegExp(r.pattern).hasMatch(trimmed)) continue;
-        if (r.require != null && !RegExp(r.require!).hasMatch(trimmed)) {
-          continue;
-        }
-        return true;
-      }
-      return false;
-    }
-    if (RegExp(r'\blx\s*\.\s*(on|send)\s*\(').hasMatch(trimmed)) return true;
-    if (RegExp(r'EVENT_NAMES\s*\.\s*request').hasMatch(trimmed)) return true;
-    if (RegExp(r"""globalThis\s*\[\s*['"]lx['"]\s*]""").hasMatch(trimmed)) {
-      return true;
-    }
-    if (RegExp(r'globalThis\s*\.\s*lx\b').hasMatch(trimmed)) return true;
-    if (RegExp(r'globalThis').hasMatch(trimmed) &&
-        RegExp(r'\bEVENT_NAMES\b').hasMatch(trimmed)) {
-      return true;
-    }
-    if (RegExp(r'SERVER_SCRIPT_CONFIG').hasMatch(trimmed)) return true;
-    if (RegExp(
-      r'\\u0053\\u0043\\u0052\\u0049\\u0050\\u0054\\u005f\\u004d\\u0044\\u0035',
-    ).hasMatch(trimmed)) {
-      return true;
-    }
-    if (RegExp(r'\\u006c\\u0078').hasMatch(trimmed) &&
-        RegExp(
-          r'\\u0067\\u006c\\u006f\\u0062\\u0061\\u006c\\u0054\\u0068\\u0069\\u0073',
-        ).hasMatch(trimmed)) {
-      return true;
-    }
-    // 新一代 VM 加壳混淆插件（如 ikun 等加密音源）：脚本体被 VM 字节码
-    // 完全隐藏，但头部保留明文模板常量 SCRIPT_MD5 / MUSIC_QUALITY
-    if (RegExp(r'SCRIPT_MD5|MUSIC_QUALITY\s*=').hasMatch(trimmed)) {
-      return true;
-    }
-    return false;
-  }
+  /// Baka V2 插件：脚本首行命中 baka v2 标记（服务端下发 bakaV2Marker
+  /// 正则优先，非法回退内置默认），规则实现见共享包 plugin_engine_core。
+  bool isBakaV2PluginScript(String script) => pluginScriptIsBakaV2(
+    script,
+    marker: _bakaV2MarkerSource,
+  );
 
-  bool isAnimePluginScript(String script) =>
-      RegExp(r"""["']animemusic\/1["']""").hasMatch(script);
-
-  /// Baka V2 插件：脚本首行命中 baka v2 标记。标记按正则匹配（默认
-  /// `^//\s*@baka-provider\s+2`，服务端下发 bakaV2Marker 正则字符串时以其
-  /// 为准，非法回退默认）——桌面端 pluginFormatRules.isBakaV2PluginScript
-  /// 同语义。此前按首行字面量全等判定：脚本首行多一个空格、或服务端下发
-  /// 的正则字符串被拿来全等比较，都会把 baka v2 误判成 musicfree（#QQ音乐[T]
-  /// 显示成 MF）。
-  bool isBakaV2PluginScript(String script) {
-    final markerRe = _bakaV2MarkerRe ?? RegExp(r'^//\s*@baka-provider\s+2');
-    final body = script.trim();
-    final nl = body.indexOf('\n');
-    final first = (nl < 0 ? body : body.substring(0, nl)).trim();
-    return markerRe.hasMatch(first);
-  }
-
-  Map<String, String> parseLxScriptInfo(String script) {
-    final match = RegExp(r'^/\*[\S|\s]+?\*/').firstMatch(script);
-    final result = <String, String>{};
-    if (match == null) return result;
-    final header = match.group(0)!;
-    final rxp = RegExp(r'^\s?\*\s?@(\w+)\s(.+)$');
-    for (final line in header.split(RegExp(r'\r?\n'))) {
-      final m = rxp.firstMatch(line);
-      if (m == null) continue;
-      result[m.group(1)!] = m.group(2)!.trim();
-    }
-    return result;
-  }
+  Map<String, String> parseLxScriptInfo(String script) =>
+      pluginParseLxScriptInfo(script);
 
   // ==================== 加载 ====================
 

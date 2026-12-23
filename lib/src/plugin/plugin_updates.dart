@@ -15,127 +15,36 @@ import 'plugin_preferences.dart';
 import 'plugin_provider.dart';
 import 'plugin_subscriptions.dart';
 import '../i18n/i18n.dart';
+import 'package:xianyu_client_shared/plugin_update_core.dart';
 
-class PluginUpdateCheckResult {
-  final bool hasUpdate;
-  final String currentVersion;
-  final String newVersion;
-  final String? newScript;
-  final String updateUrl;
+export 'package:xianyu_client_shared/plugin_update_core.dart'
+    show PluginUpdateCheckResult;
 
-  PluginUpdateCheckResult({
-    required this.hasUpdate,
-    required this.currentVersion,
-    required this.newVersion,
-    this.newScript,
-    required this.updateUrl,
-  });
-}
-
-// 版本比较：优先调 Rust（Core version::compare_versions 单点实现，桌面
-// pluginUpdateVersion 语义：任意段数、[._+] 分隔、数字/字母边界拆分、
-// 数值>字符串），Rust 不可用时回退 Dart 实现（行为对齐 Core，
-// prerelease < stable）。
-
+// 版本比较：优先调 Rust（Core version::compare_versions 单点实现），
+// Rust 不可用时回退共享包 Dart 实现（行为对齐 Core，prerelease < stable）。
 Future<int> compareVersionsWithCore(String a, String b) async {
   try {
     return await rust.compareVersions(a: a, b: b);
-  } catch (_) {
-    return _compareVersionsFallback(a, b);
+  } catch (e) {
+    AppLog.debug('plugin', 'Core compareVersions 失败，回退 Dart: $e');
+    return comparePluginVersionsFallback(a, b);
   }
 }
-
-/// Dart fallback（与 Core compare_versions 对齐：前缀 v/V 剥一次、
-/// 数字↔字母边界插点、[.\-_+] 任意分段、缺段补数值 0、数值恒大于
-/// 字符串 token——字母 token 遇缺段补 0 即数值，故 prerelease < stable）。
-int _compareVersionsFallback(String a, String b) {
-  final va = _parseVersionTokens(a);
-  final vb = _parseVersionTokens(b);
-  final maxLen = va.length > vb.length ? va.length : vb.length;
-  for (var i = 0; i < maxLen; i++) {
-    final ta = i < va.length ? va[i] : _numToken('0');
-    final tb = i < vb.length ? vb[i] : _numToken('0');
-    final c = _compareVersionToken(ta, tb);
-    if (c != 0) return c;
-  }
-  return 0;
-}
-
-/// 数值 token 标记前缀（数值段走数值比较，其余段按小写字符串比较）。
-const String _numMark = '\u0000';
-
-String _numToken(String digits) => _numMark + BigInt.parse(digits).toString();
-
-List<String> _parseVersionTokens(String v) {
-  var s = v.trim();
-  if (s.isNotEmpty && (s[0] == 'v' || s[0] == 'V')) {
-    s = s.substring(1).trimLeft();
-  }
-  // 数字↔字母边界插点（1.2.3b ≡ 1.2.3.b）
-  final buf = StringBuffer();
-  for (var i = 0; i < s.length; i++) {
-    buf.write(s[i]);
-    if (i + 1 < s.length) {
-      final isDigitCur = _isDigit(s[i]);
-      final isDigitNext = _isDigit(s[i + 1]);
-      if ((isDigitCur && _isAlpha(s[i + 1])) ||
-          (!isDigitCur && !isDigitNext && _isAlpha(s[i]) && isDigitNext)) {
-        buf.write('.');
-      }
-    }
-  }
-  return buf
-      .toString()
-      .split(RegExp(r'[.\-_+]'))
-      .where((p) => p.isNotEmpty)
-      .map((p) => RegExp(r'^\d+$').hasMatch(p) ? _numToken(p) : p.toLowerCase())
-      .toList();
-}
-
-bool _isDigit(String c) => c.codeUnitAt(0) >= 0x30 && c.codeUnitAt(0) <= 0x39;
 
 /// 供测试使用：直接走 Dart fallback 比较（绕过 Rust 桥），配合
 /// test/fixtures/core/version_vectors.json 防 Core 漂移。
 @visibleForTesting
 int compareVersionsFallbackForTest(String a, String b) =>
-    _compareVersionsFallback(a, b);
+    comparePluginVersionsFallback(a, b);
 
-bool _isAlpha(String c) {
-  final u = c.toLowerCase().codeUnitAt(0);
-  return u >= 0x61 && u <= 0x7a;
-}
-
-/// 数值 > 字符串（对齐 TS compareVersionToken / Core compare_version_token）。
-int _compareVersionToken(String a, String b) {
-  final aNum = a.startsWith(_numMark);
-  final bNum = b.startsWith(_numMark);
-  if (aNum && bNum) {
-    return BigInt.parse(a.substring(1)).compareTo(BigInt.parse(b.substring(1)));
-  }
-  if (aNum) return 1;
-  if (bNum) return -1;
-  return a.compareTo(b);
-}
-
-// MF 版本/srcUrl 提取改 Core 优先（mf_script 单点：优先对象属性形态取
-// 最后一个，退回赋值形态取首个；支持模板串引号），native 库未加载或未
-// 命中时回退下方窄版 Dart 正则 fallback。
+// MF 版本/srcUrl 提取：Core 优先，native 库未加载或未命中时回退共享 fallback。
 String? _extractMusicFreeVersion(String script) {
   try {
     return rust.extractMusicfreeVersion(script: script);
   } catch (_) {
     // native 库未加载：走本地 fallback
   }
-  final propMatches = RegExp(
-    r'[{,]\s*version\s*:\s*[\x27\x22]([^\x27\x22]+)[\x27\x22]',
-  ).allMatches(script);
-  if (propMatches.isNotEmpty) {
-    return propMatches.last.group(1);
-  }
-  final match = RegExp(
-    r'version\s*[=:]\s*[\x27\x22]([^\x27\x22]+)[\x27\x22]',
-  ).firstMatch(script);
-  return match?.group(1);
+  return extractMusicFreeVersionFallback(script);
 }
 
 String? _extractMusicFreeSrcUrl(String script) {
@@ -144,16 +53,7 @@ String? _extractMusicFreeSrcUrl(String script) {
   } catch (_) {
     // native 库未加载：走本地 fallback
   }
-  final propMatches = RegExp(
-    r'[{,]\s*srcUrl\s*:\s*[\x27\x22]([^\x27\x22]+)[\x27\x22]',
-  ).allMatches(script);
-  if (propMatches.isNotEmpty) {
-    return propMatches.last.group(1);
-  }
-  final match = RegExp(
-    r'srcUrl\s*[=:]\s*[\x27\x22]([^\x27\x22]+)[\x27\x22]',
-  ).firstMatch(script);
-  return match?.group(1);
+  return extractMusicFreeSrcUrlFallback(script);
 }
 
 class PluginUpdateService {
@@ -169,112 +69,22 @@ class PluginUpdateService {
     this.api,
   });
 
-  final Map<
-    String,
-    ({
-      int at,
-      List<({String url, String? version, String? name})> items,
-      bool isBakav2,
-    })
-  >
-  _subCache = {};
-  final Map<
-    String,
-    Future<
-      ({
-        int at,
-        List<({String url, String? version, String? name})> items,
-        bool isBakav2,
-      })
-    >
-  >
-  _subFetchInFlight = {};
-  static const int _subCacheTtlMs = 5 * 60 * 1000;
-
-  List<({String url, String? version, String? name})> _parseSubscriptionItems(
-    String content,
-    String? subUrl,
-  ) {
-    try {
-      final json = jsonDecode(content);
-      final list = json is List
-          ? json
-          : (json is Map
-                ? (json['plugins'] ??
-                      json['plugin'] ??
-                      json['packages'] ??
-                      json['items'] ??
-                      json['providers'] ??
-                      json['platforms'] ??
-                      json['sources'])
-                : null);
-      if (list is! List) {
-        return <({String url, String? version, String? name})>[];
-      }
-      // Baka V2 订阅清单（/bakav2?key=...）：包项可能无 url 只有平台参数，
-      // 按 <订阅URL>&p=<平台> 拼出各平台包地址
-      final isBakav2Url =
-          subUrl != null && RegExp(r'/bakav2(\?|$)').hasMatch(subUrl.trim());
-      String? joinP(String p) {
-        if (subUrl == null) return null;
-        final base = subUrl.trim();
-        return '$base${base.contains('?') ? '&' : '?'}p=${Uri.encodeQueryComponent(p)}';
-      }
-
-      return [
-        for (final it in list)
-          if (it is Map)
-            if (it['url'] is String &&
-                (jsonString(it['url'])).trim().isNotEmpty)
-              (
-                url: (jsonString(it['url'])).trim(),
-                version: it['version'] is String
-                    ? (jsonString(it['version'])).trim()
-                    : null,
-                name: it['name'] is String ? jsonString(it['name']) : null,
-              )
-            else if (isBakav2Url &&
-                (it['p'] ??
-                        it['platform'] ??
-                        it['platformKey'] ??
-                        it['package'])
-                    .toString()
-                    .trim()
-                    .isNotEmpty)
-              (
-                url: joinP(
-                  (it['p'] ??
-                          it['platform'] ??
-                          it['platformKey'] ??
-                          it['package'])
-                      .toString()
-                      .trim(),
-                )!,
-                version: it['version'] is String
-                    ? (jsonString(it['version'])).trim()
-                    : null,
-                name: it['name'] is String ? jsonString(it['name']) : null,
-              ),
-      ];
-    } catch (_) {
-      return <({String url, String? version, String? name})>[];
-    }
-  }
+  late final PluginSubscriptionResolver _subscriptionResolver =
+      PluginSubscriptionResolver(
+        fetchScript: _fetchScript,
+        serverResolve: _resolveSubscriptionServer,
+      );
 
   /// 服务端订阅解析（plugin_subscription_resolve）优先：bakav2 拼包与格式
   /// 采样判定由服务端完成。失败返回 null（回退本地实现）。
-  Future<
-    ({
-      List<({String url, String? version, String? name})> items,
-      bool isBakav2,
-    })?
-  >
-  _resolveSubscriptionServer(String subUrl) async {
+  Future<PluginSubscriptionResolution?> _resolveSubscriptionServer(
+    String subUrl,
+  ) async {
     final a = api;
     if (a == null) return null;
     try {
       final data = await a.pluginSubscriptionResolve(subUrl);
-      final items = <({String url, String? version, String? name})>[];
+      final items = <PluginSubscriptionItem>[];
       for (final it in jsonMapList(data['items'])) {
         final url = (it['url'] ?? '').toString().trim();
         if (url.isEmpty) continue;
@@ -295,90 +105,6 @@ class PluginUpdateService {
 
   Future<
     ({
-      int at,
-      List<({String url, String? version, String? name})> items,
-      bool isBakav2,
-    })
-  >
-  _getSubscriptionItems(String subUrl) async {
-    final cached = _subCache[subUrl];
-    if (cached != null &&
-        DateTime.now().millisecondsSinceEpoch - cached.at <= _subCacheTtlMs) {
-      return cached;
-    }
-    Future<
-      ({
-        int at,
-        List<({String url, String? version, String? name})> items,
-        bool isBakav2,
-      })
-    >?
-    inFlight = _subFetchInFlight[subUrl];
-    if (inFlight == null) {
-      inFlight = (() async {
-        // 优先服务端解析（bakav2 拼包/格式判定信任服务端结果）
-        final server = await _resolveSubscriptionServer(subUrl);
-        if (server != null) {
-          return (
-            at: DateTime.now().millisecondsSinceEpoch,
-            items: server.items,
-            isBakav2: server.isBakav2,
-          );
-        }
-        final content = await _fetchScript(subUrl);
-        return (
-          at: DateTime.now().millisecondsSinceEpoch,
-          items: content == null
-              ? <({String url, String? version, String? name})>[]
-              : _parseSubscriptionItems(content, subUrl),
-          // 本地解析：bakav2 端点订阅的所有包项都是 baka v2 格式（订阅本身即格式声明）
-          isBakav2: RegExp(r'/bakav2(\?|$)').hasMatch(subUrl.trim()),
-        );
-      })();
-      _subFetchInFlight[subUrl] = inFlight;
-    }
-    try {
-      final entry = await inFlight;
-      _subCache[subUrl] = entry;
-      return entry;
-    } finally {
-      _subFetchInFlight.remove(subUrl);
-    }
-  }
-
-  String _stripUrlQuery(String u) {
-    try {
-      final uri = Uri.parse(u);
-      return '${uri.scheme}://${uri.authority}${uri.path}';
-    } catch (_) {
-      return u;
-    }
-  }
-
-  bool _matchSubscriptionItem(
-    ({String url, String? version, String? name}) item,
-    String filePath,
-    String pluginName,
-  ) {
-    if (item.url == filePath) return true;
-    final itemStrip = _stripUrlQuery(item.url);
-    final fileStrip = _stripUrlQuery(filePath);
-    if (itemStrip.isNotEmpty &&
-        fileStrip.isNotEmpty &&
-        itemStrip == fileStrip) {
-      return true;
-    }
-    final itemName = item.name;
-    if (pluginName.isNotEmpty &&
-        itemName != null &&
-        itemName.trim() == pluginName.trim()) {
-      return true;
-    }
-    return false;
-  }
-
-  Future<
-    ({
       String url,
       String? version,
       String? name,
@@ -386,28 +112,13 @@ class PluginUpdateService {
       bool subscriptionIsBakav2,
     })?
   >
-  _findSubscriptionPlugin(String filePath, String pluginName) async {
-    final subs = subscriptionsReader?.call() ?? const [];
-    if (filePath.isEmpty || !filePath.startsWith('http')) return null;
-    for (final sub in subs) {
-      if (sub.url.isEmpty) continue;
-      final entry = await _getSubscriptionItems(sub.url);
-      for (final item in entry.items) {
-        if (_matchSubscriptionItem(item, filePath, pluginName)) {
-          return (
-            url: item.url,
-            version: item.version,
-            name: item.name,
-            subscriptionUrl: sub.url,
-            // 服务端解析时信任 isBakav2；本地解析时 bakav2 端点订阅的
-            // 所有包项都是 baka v2 格式（订阅本身即格式声明）
-            subscriptionIsBakav2: entry.isBakav2,
-          );
-        }
-      }
-    }
-    return null;
-  }
+  _findSubscriptionPlugin(String filePath, String pluginName) => _subscriptionResolver
+      .findPlugin(
+        subscriptions: subscriptionsReader?.call() ?? const [],
+        filePath: filePath,
+        pluginName: pluginName,
+      );
+
 
   /// 服务端批量更新检查（plugin_update_check）单插件入口。
   /// 迁移豁免与版本比较信任服务端结果；服务端不可达/结果不完整时返回
@@ -492,100 +203,19 @@ class PluginUpdateService {
       source.sourceUrl,
       source.name,
     );
-    if (subPlugin != null && subPlugin.version != null) {
-      // bakav2 订阅 ↔ 非 baka 已装插件：mf→baka 格式迁移。版本号在两套
-      // 格式体系间不可比（服务端 v2 重置到 1.0.x，旧 mf 脚本可能更高），
-      // 直接视为有更新，不看版本号（对齐桌面端护栏豁免）
-      final formatMigrated =
-          subPlugin.subscriptionIsBakav2 && source.format != PluginFormat.baka;
-      if (!formatMigrated &&
-          await compareVersionsWithCore(subPlugin.version!, source.version) <=
-              0) {
-        return PluginUpdateCheckResult(
-          hasUpdate: false,
-          currentVersion: source.version,
-          newVersion: subPlugin.version!,
-          updateUrl: subPlugin.url,
-        );
-      }
-      final newScript = await _fetchScript(subPlugin.url);
-      if (newScript != null &&
-          newScript.isNotEmpty &&
-          (!formatMigrated || engine.isBakaV2PluginScript(newScript))) {
-        return PluginUpdateCheckResult(
-          hasUpdate: true,
-          currentVersion: source.version,
-          newVersion: subPlugin.version!,
-          newScript: newScript,
-          updateUrl: subPlugin.url,
-        );
-      }
-      // 迁移场景但拿到的不是 v2 脚本（URL 解析异常等）：落到通用路径做常规比较
-    }
-
-    String? updateUrl;
-
-    if (source.format.usesMfSandbox) {
-      final script = await engine.store.readScript(source.id);
-      if (script != null) {
-        updateUrl = _extractMusicFreeSrcUrl(script);
-      }
-      if (updateUrl == null && source.sourceUrl.startsWith('http')) {
-        updateUrl = source.sourceUrl;
-      }
-    } else {
-      if (source.sourceUrl.startsWith('http')) {
-        updateUrl = source.sourceUrl;
-      } else {
-        final script = await engine.store.readScript(source.id);
-        if (script != null) {
-          final info = engine.parseLxScriptInfo(script);
-          if (info['homepage'] != null && info['homepage']!.isNotEmpty) {
-            updateUrl = info['homepage'];
-          }
-        }
-      }
-    }
-
-    if (updateUrl == null || updateUrl.isEmpty) return null;
-
-    final newScript = await _fetchScript(updateUrl);
-    if (newScript == null || newScript.isEmpty) return null;
-
-    if (source.format.usesMfSandbox && source.id.isNotEmpty) {
-      final newHash = sha256.convert(utf8.encode(newScript)).toString();
-      if (newHash == source.id) {
-        return PluginUpdateCheckResult(
-          hasUpdate: false,
-          currentVersion: source.version,
-          newVersion: source.version,
-          updateUrl: updateUrl,
-        );
-      }
-    }
-
-    String newVersion = '';
-    if (source.format.usesMfSandbox) {
-      newVersion = _extractMusicFreeVersion(newScript) ?? '';
-    } else {
-      newVersion = engine.parseLxScriptInfo(newScript)['version'] ?? '';
-    }
-    if (newVersion.isEmpty) return null;
-
-    // srcUrl 直链更新同样可能发生格式迁移：新脚本是 baka v2 而已装的不是
-    final targetIsBakav2 = source.format.usesMfSandbox
-        ? engine.isBakaV2PluginScript(newScript)
-        : false;
-    final formatMigrated = targetIsBakav2 && source.format != PluginFormat.baka;
-    final hasUpdate =
-        formatMigrated ||
-        await compareVersionsWithCore(newVersion, source.version) > 0;
-    return PluginUpdateCheckResult(
-      hasUpdate: hasUpdate,
-      currentVersion: source.version,
-      newVersion: newVersion,
-      newScript: hasUpdate ? newScript : null,
-      updateUrl: updateUrl,
+    return resolveLocalPluginUpdateCandidate(
+      source: source,
+      readScript: engine.store.readScript,
+      fetchScript: _fetchScript,
+      compareVersions: compareVersionsWithCore,
+      isBakaV2PluginScript: engine.isBakaV2PluginScript,
+      parseLxScriptInfo: engine.parseLxScriptInfo,
+      extractVersion: _extractMusicFreeVersion,
+      extractSrcUrl: _extractMusicFreeSrcUrl,
+      contentHash: (script) => sha256.convert(utf8.encode(script)).toString(),
+      subscriptionVersion: subPlugin?.version,
+      subscriptionUpdateUrl: subPlugin?.url,
+      subscriptionIsBakav2: subPlugin?.subscriptionIsBakav2 ?? false,
     );
   }
 

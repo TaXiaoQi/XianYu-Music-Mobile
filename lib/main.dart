@@ -10,6 +10,8 @@ import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:xianyu_client_shared/client_hooks.dart';
+import 'package:xianyu_client_shared/plugin_catalog_core.dart'
+    show PluginCatalogCoreHooks, configurePluginCatalogCoreHooks;
 
 import 'app.dart';
 import 'src/core/application_logger.dart';
@@ -23,6 +25,7 @@ import 'src/player/bluetooth_audio_watcher.dart';
 import 'src/player/honor_hires_audio.dart';
 import 'src/player/cast_provider.dart';
 import 'src/plugin/plugin_updates.dart';
+import 'src/rust/api.dart' as rust;
 import 'src/plugin/fallback_modules/sync.dart';
 import 'src/auth/account_api.dart';
 import 'src/player/ios_widget_bridge.dart';
@@ -59,6 +62,24 @@ Future<void> main() async {
     info: AppLog.info,
     warn: AppLog.warn,
     error: AppLog.error,
+  );
+  configurePluginCatalogCoreHooks(
+    PluginCatalogCoreHooks(
+      encryptNeteasePicId: (picId) => rust.encryptNeteasePicId(picId: picId),
+      normalizeKuwoCoverUrl: (url) => rust.normalizeKuwoCoverUrl(url: url),
+      buildKuwoAlbumCoverUrl:
+          ({required String webAlbumpicShort, required int size}) =>
+              rust.buildKuwoAlbumCoverUrl(
+                webAlbumpicShort: webAlbumpicShort,
+                size: size,
+              ),
+      getLxCover: (songInfoJson) =>
+          rust.getLxCover(songInfoJson: songInfoJson),
+      looksLikeSheetLinkOrId: (keyword) =>
+          rust.looksLikeSheetLinkOrId(keyword: keyword),
+      normalizeSheetLinkKeyword: (keyword) async =>
+          (await rust.normalizeSheetLinkKeyword(input: keyword))?.id,
+    ),
   );
   logManager.bootstrap();
   // 提前创建应用数据目录（设置统一后端与曲库共用），避免设置初始化时同步/异步建目录阻塞首帧。
@@ -103,7 +124,7 @@ Future<void> main() async {
       LiquidGlassWidgets.initialize().catchError((Object e) {
         AppLog.debug('async', '忽略异步异常: $e');
       }),
-      tag: 'lib/main.dart:102',
+      tag: 'lib/main.dart:123',
     ),
   );
 
@@ -179,7 +200,7 @@ Future<void> main() async {
           AppLog.error('startup', 'AudioService 初始化失败: $e\n$st');
         },
       ),
-      tag: 'lib/main.dart:160',
+      tag: 'lib/main.dart:181',
     ),
   );
 }
@@ -221,7 +242,7 @@ void _installErrorReporting(ProviderContainer container) {
               .catchError((Object e) {
                 AppLog.warn('startup', 'flutter error report failed: $e');
               }),
-          tag: 'lib/main.dart:212',
+          tag: 'lib/main.dart:233',
         ),
       );
     } catch (e) {
@@ -248,7 +269,7 @@ void _installErrorReporting(ProviderContainer container) {
               .catchError((Object e) {
                 AppLog.warn('startup', 'platform error report failed: $e');
               }),
-          tag: 'lib/main.dart:239',
+          tag: 'lib/main.dart:260',
         ),
       );
     } catch (e) {
@@ -288,7 +309,7 @@ class _AppWarmupRunnerState extends ConsumerState<AppWarmupRunner>
         unawaited(
           guardFuture(
             container.read(dlnaCastProvider.notifier).applyRendererSetting(),
-            tag: 'lib/main.dart:289',
+            tag: 'lib/main.dart:310',
           ),
         );
       }
@@ -303,7 +324,7 @@ class _AppWarmupRunnerState extends ConsumerState<AppWarmupRunner>
         state == AppLifecycleState.paused ||
         state == AppLifecycleState.hidden) {
       unawaited(
-        guardFuture(flushPendingSectionMarks(), tag: 'lib/main.dart:306'),
+        guardFuture(flushPendingSectionMarks(), tag: 'lib/main.dart:327'),
       );
     }
   }
