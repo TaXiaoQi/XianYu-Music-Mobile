@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:xianyu_client_shared/app_update_version.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../auth/account_api.dart';
@@ -32,49 +33,7 @@ Future<bool> _isStoreInstall() async {
 bool hasNewVersion(LatestVersion latest) =>
     compareVersions(latest.version, appVersion) > 0;
 
-({List<int> fields, String? pre, int preNum}) _parseVersion(String raw) {
-  var s = raw.trim();
-  if (s.isEmpty) return (fields: const [], pre: null, preNum: 0);
-  if (s[0] == 'v' || s[0] == 'V') s = s.substring(1);
-  final dash = s.indexOf('-');
-  final main = dash >= 0 ? s.substring(0, dash) : s;
-  final preStr = dash >= 0 ? s.substring(dash + 1) : null;
-  final fields = main.split('.').map((p) => int.tryParse(p) ?? 0).toList();
-  var preNum = 0;
-  if (preStr != null) {
-    final m = RegExp(r'(\d+)').firstMatch(preStr);
-    preNum = m != null ? int.tryParse(m.group(1)!) ?? 0 : 0;
-  }
-  return (fields: fields, pre: preStr, preNum: preNum);
-}
-
-// 应用级（App 自身）版本比较：语义化版本三段 + 预发布整串判定，与插件
-// 更新的 Core compare_versions（token 级语义）刻意不同，保持独立不接入
-// Core（对齐既有行为）。
-int compareVersions(String a, String b) {
-  final pa = _parseVersion(a);
-  final pb = _parseVersion(b);
-  final len = pa.fields.length > pb.fields.length
-      ? pa.fields.length
-      : pb.fields.length;
-  for (var i = 0; i < len; i++) {
-    final av = i < pa.fields.length ? pa.fields[i] : 0;
-    final bv = i < pb.fields.length ? pb.fields[i] : 0;
-    if (av != bv) return av > bv ? 1 : -1;
-  }
-  // 语义化版本规则：主版本号相同时，预发布版低于正式版（1.0.3-beta4 < 1.0.3）
-  if (pa.pre == null && pb.pre == null) return 0;
-  if (pa.pre == null) return 1;
-  if (pb.pre == null) return -1;
-  final preA = pa.pre!;
-  final preB = pb.pre!;
-  final aToken = RegExp(r'^[a-zA-Z]*').firstMatch(preA)?.group(0) ?? '';
-  final bToken = RegExp(r'^[a-zA-Z]*').firstMatch(preB)?.group(0) ?? '';
-  if (aToken != bToken) return aToken.compareTo(bToken) > 0 ? 1 : -1;
-  if (pa.preNum != pb.preNum) return pa.preNum > pb.preNum ? 1 : -1;
-  if (preA != preB) return preA.compareTo(preB) > 0 ? 1 : -1;
-  return 0;
-}
+int compareVersions(String a, String b) => compareAppVersions(a, b);
 
 Future<void> showUpdateDialog(BuildContext context, LatestVersion latest) {
   return showPredictiveDialog<void>(
@@ -232,7 +191,7 @@ Future<void> maybePromptStartupUpdate(WidgetRef ref) async {
 }
 
 bool get isBetaBuild {
-  final pre = (_parseVersion(appVersion).pre ?? '').toLowerCase();
+  final pre = (parseAppVersion(appVersion).pre ?? '').toLowerCase();
   return pre.startsWith('beta');
 }
 
