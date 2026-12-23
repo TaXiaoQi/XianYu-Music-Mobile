@@ -44,7 +44,8 @@ class AudioHeadCache {
   Map<String, String>? headersFor(String url) =>
       frb.audioHeadHeadersFor(url: url);
 
-  AudioHeadEntry? lookup(String url) => _entryFromDto(frb.audioHeadLookup(url: url));
+  AudioHeadEntry? lookup(String url) =>
+      _entryFromDto(frb.audioHeadLookup(url: url));
 
   AudioHeadEntry? lookupForPlay(String url) =>
       _entryFromDto(frb.audioHeadLookupForPlay(url: url));
@@ -53,8 +54,7 @@ class AudioHeadCache {
     required String url,
     Map<String, String>? headers,
     required int maxBytes,
-  }) =>
-      frb.audioHeadPrefetch(url: url, headers: headers, maxBytes: maxBytes);
+  }) => frb.audioHeadPrefetch(url: url, headers: headers, maxBytes: maxBytes);
 
   void clear() => frb.audioHeadClear();
 }

@@ -82,10 +82,8 @@ extension PluginEnginePart1 on PluginEngine {
 
   /// Baka V2 插件：脚本首行命中 baka v2 标记（服务端下发 bakaV2Marker
   /// 正则优先，非法回退内置默认），规则实现见共享包 plugin_engine_core。
-  bool isBakaV2PluginScript(String script) => pluginScriptIsBakaV2(
-    script,
-    marker: _bakaV2MarkerSource,
-  );
+  bool isBakaV2PluginScript(String script) =>
+      pluginScriptIsBakaV2(script, marker: _bakaV2MarkerSource);
 
   Map<String, String> parseLxScriptInfo(String script) =>
       pluginParseLxScriptInfo(script);

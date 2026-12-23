@@ -76,11 +76,8 @@ class BakaPluginManager {
     PluginEngine engine,
     String pluginId, {
     PluginSource? source,
-  }) => _core.isBakaPlugin(
-    _BakaEngineAdapter(engine),
-    pluginId,
-    source: source,
-  );
+  }) =>
+      _core.isBakaPlugin(_BakaEngineAdapter(engine), pluginId, source: source);
 
   bool shouldRouteToBaka(PluginEngine engine, PluginSource source) =>
       _core.shouldRouteToBaka(_BakaEngineAdapter(engine), source);

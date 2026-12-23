@@ -112,13 +112,12 @@ class PluginUpdateService {
       bool subscriptionIsBakav2,
     })?
   >
-  _findSubscriptionPlugin(String filePath, String pluginName) => _subscriptionResolver
-      .findPlugin(
+  _findSubscriptionPlugin(String filePath, String pluginName) =>
+      _subscriptionResolver.findPlugin(
         subscriptions: subscriptionsReader?.call() ?? const [],
         filePath: filePath,
         pluginName: pluginName,
       );
-
 
   /// 服务端批量更新检查（plugin_update_check）单插件入口。
   /// 迁移豁免与版本比较信任服务端结果；服务端不可达/结果不完整时返回
