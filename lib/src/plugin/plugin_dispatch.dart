@@ -1,13 +1,11 @@
+import 'package:xianyu_client_shared/plugin_dispatch_core.dart';
+
 import '../core/media_url.dart';
 import 'baka_plugin_manager.dart';
 import 'plugin_engine.dart';
 import 'plugin_models.dart';
 
-/// 唯一的 format 分发层：baka 插件走 baka arm（BakaPluginManager 自持），
-/// 其余沙箱格式走 mf arm（PluginEngine）。
-///
-/// PluginEngine（mf 引擎）内部不含任何 baka 分支；baka 与 mf 的全部交汇
-/// 收敛在本文件。若未来 baka 作者独立出规范，只需替换本层的 baka arm。
+/// 唯一按 format 分流入口：baka 系走 baka arm，其余沙箱格式走 mf arm。
 Future<ResolvedMediaUrl?> pluginGetMediaUrl(
   PluginEngine engine,
   PluginSource source,
@@ -15,19 +13,20 @@ Future<ResolvedMediaUrl?> pluginGetMediaUrl(
   String preferred = '320k',
   String fallback = 'lower',
 }) {
-  if (bakaManager.shouldRouteToBaka(engine, source)) {
-    return bakaManager.getMediaSource(
+  return dispatchPluginMediaUrl(
+    routeToBaka: bakaManager.shouldRouteToBaka(engine, source),
+    getBakaUrl: () => bakaManager.getMediaSource(
       engine,
       source,
       songInfo,
       preferred: preferred,
       fallback: fallback,
-    );
-  }
-  return engine.getMusicFreeUrl(
-    source,
-    songInfo,
-    preferred: preferred,
-    fallback: fallback,
+    ),
+    getMfUrl: () => engine.getMusicFreeUrl(
+      source,
+      songInfo,
+      preferred: preferred,
+      fallback: fallback,
+    ),
   );
 }
