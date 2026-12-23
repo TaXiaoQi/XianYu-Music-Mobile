@@ -2288,6 +2288,7 @@ checksum = "eddd3ca559203180a307f12d114c268abf583f59b03cb906fd0b3ff8646c1147"
 dependencies = [
  "base64",
  "bytes",
+ "futures-channel",
  "futures-core",
  "futures-util",
  "http",
@@ -3656,7 +3657,7 @@ dependencies = [
  "rayon",
  "regex",
  "reqwest",
- "rquickjs",
+ "ring",
  "rubato",
  "rusqlite",
  "rustfft",
@@ -3679,6 +3680,7 @@ dependencies = [
  "walkdir",
  "wavicle",
  "windows-sys 0.59.0",
+ "xy-net-guard",
  "xy-plugin-host",
 ]
 
@@ -3691,6 +3693,16 @@ dependencies = [
  "serde_json",
  "tokio",
  "xianyu_core",
+]
+
+[[package]]
+name = "xy-net-guard"
+version = "0.1.0"
+dependencies = [
+ "reqwest",
+ "serde",
+ "serde_json",
+ "tokio",
 ]
 
 [[package]]
@@ -3708,6 +3720,7 @@ dependencies = [
  "serde_json",
  "tokio",
  "url",
+ "xy-net-guard",
 ]
 
 [[package]]

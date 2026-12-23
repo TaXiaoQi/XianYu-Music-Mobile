@@ -6,9 +6,9 @@
 import 'frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `removal_json`
+// These functions are ignored because they are not marked as `pub`: `audio_head_entry_to_dto`, `removal_json`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `LxToplistDetailResult`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `clone`, `clone`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`
 
 /// 批量计算 v2 协议 song_hash。`entries_json` 为 JSON 数组，元素形如
 /// `{"path": "lx://...", "name": "...", "artist": "..."}`（在线歌曲带 path，
@@ -2029,6 +2029,71 @@ Future<String> normalizeLeaderboard({
   payloadJson: payloadJson,
   viewerCiyuanxiId: viewerCiyuanxiId,
 );
+
+void audioHeadRegisterHeaders({
+  required String url,
+  required Map<String, String> headers,
+}) => RustLib.instance.api.crateApiAudioHeadRegisterHeaders(
+  url: url,
+  headers: headers,
+);
+
+Map<String, String>? audioHeadHeadersFor({required String url}) =>
+    RustLib.instance.api.crateApiAudioHeadHeadersFor(url: url);
+
+AudioHeadEntryDto? audioHeadLookup({required String url}) =>
+    RustLib.instance.api.crateApiAudioHeadLookup(url: url);
+
+AudioHeadEntryDto? audioHeadLookupForPlay({required String url}) =>
+    RustLib.instance.api.crateApiAudioHeadLookupForPlay(url: url);
+
+void audioHeadClear() => RustLib.instance.api.crateApiAudioHeadClear();
+
+Future<bool> audioHeadPrefetch({
+  required String url,
+  Map<String, String>? headers,
+  required PlatformInt64 maxBytes,
+}) => RustLib.instance.api.crateApiAudioHeadPrefetch(
+  url: url,
+  headers: headers,
+  maxBytes: maxBytes,
+);
+
+/// 音频头缓存条目快照（FRB 传输用，字段与 Dart AudioHeadEntry 对齐）。
+class AudioHeadEntryDto {
+  final Uint8List bytes;
+  final bool rangeOk;
+  final PlatformInt64 totalLength;
+  final String? contentType;
+  final PlatformInt64 storedAtMs;
+
+  const AudioHeadEntryDto({
+    required this.bytes,
+    required this.rangeOk,
+    required this.totalLength,
+    this.contentType,
+    required this.storedAtMs,
+  });
+
+  @override
+  int get hashCode =>
+      bytes.hashCode ^
+      rangeOk.hashCode ^
+      totalLength.hashCode ^
+      contentType.hashCode ^
+      storedAtMs.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is AudioHeadEntryDto &&
+          runtimeType == other.runtimeType &&
+          bytes == other.bytes &&
+          rangeOk == other.rangeOk &&
+          totalLength == other.totalLength &&
+          contentType == other.contentType &&
+          storedAtMs == other.storedAtMs;
+}
 
 /// 网盘音频文件名拆分结果。
 class CloudFilenamePartsJson {
