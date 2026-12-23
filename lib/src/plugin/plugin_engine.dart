@@ -6,12 +6,15 @@ import '../core/media_url.dart';
 import '../rust/api.dart' as frb;
 import '../i18n/i18n.dart';
 import '../core/json_safe.dart';
+import 'package:xianyu_client_shared/plugin_engine_exceptions.dart';
 import 'package:xianyu_client_shared/plugin_quality_rules.dart';
 
 import 'plugin_models.dart';
 import 'plugin_host_fallback.dart';
 import 'plugin_store.dart';
 import 'plugin_backup_import.dart' show lxSourceKeyForPlatform;
+
+export 'package:xianyu_client_shared/plugin_engine_exceptions.dart';
 
 part 'plugin_engine_auth_ban.dart';
 part 'plugin_engine_quality.dart';
@@ -81,6 +84,32 @@ class PluginEngine {
   static const int _lyricTimeout = 8000;
 
   static const int _maxPluginSize = 2 * 1024 * 1024;
+
+  String? normalizeQuality(dynamic raw) => PluginEngine.normalizeQualityKey(raw);
+
+  List<String> get bakaQualityLadder => PluginEngine.qualityLadder;
+
+  String pluginQualityString(String q) => PluginEngine.qualityKeyToPluginString(q);
+
+  ResolvedMediaUrl? extractPlayableUrl(
+    dynamic response, {
+    String? requestedKey,
+  }) => PluginEngine.extractMfPlayableUrl(response, requestedKey: requestedKey);
+
+  bool isAuthFailure(String msg) => PluginEngine.isAuthFailureMessage(msg);
+
+  String? bakaLegacyQuality(String q) => pluginBakaLegacyQuality(q);
+
+  List<String> bakaQualityCandidates(
+    String preferred,
+    String fallback,
+    Set<String> declaredKeys,
+  ) => pluginBakaQualityCandidatesFallback(
+    preferred,
+    fallback,
+    declaredKeys,
+    ladder: qualityLadder,
+  );
 
   PluginEngine(this.dataDir, this.store) {
     // 音质梯子/别名/legacy 映射从 Rust（Core music/quality）缓存一次，

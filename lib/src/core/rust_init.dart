@@ -59,6 +59,13 @@ final rustInitProvider = FutureProvider<void>((ref) async {
         ),
     aesEcbPkcs7B64: ({required String plain, required String key}) =>
         frb.aesEcbPkcs7EncryptB64(plain: plain, key: key),
+    getLibraryFolders: frb.getLibraryFolders,
+    addLibraryFolder: frb.addLibraryFolder,
+    removeLibraryFolder: frb.removeLibraryFolder,
+    resolveQsPlay: frb.resolveQsPlay,
+    sanitizeMediaUrl: frb.sanitizeMediaUrl,
+    normalizeMediaRequestHeaders: frb.normalizeMediaRequestHeaders,
+    pluginCookieHeader: frb.pluginEngineCookieHeaderForDomain,
     lxSearch: frb.lxSearch,
     txSearchAlbums: frb.txSearchAlbums,
     txAlbumSongs: frb.txAlbumSongs,

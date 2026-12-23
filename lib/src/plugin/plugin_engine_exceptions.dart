@@ -1,18 +1,6 @@
 // 引擎异常类型与音质降级解析（part 拆分自 plugin_engine.dart，实现顶层化，PluginEngine 类内保留薄别名）
 part of 'plugin_engine.dart';
 
-class PluginEngineException implements Exception {
-  final String message;
-  PluginEngineException(this.message);
-
-  @override
-  String toString() => message;
-}
-
-class LxSongLevelError extends PluginEngineException {
-  LxSongLevelError(super.message);
-}
-
 /// 服务端下发的歌曲级错误识别规则（plugin_format_rules.songLevelErrorPatterns）。
 /// 非空时优先于内置 patterns。
 List<String> pluginSongLevelErrorPatterns = const [];
