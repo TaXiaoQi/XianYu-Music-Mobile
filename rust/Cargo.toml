@@ -41,7 +41,8 @@ strip = "symbols"
 # fat LTO + 单 codegen unit：跨 crate 最大化内联去重（比 thin 再省约 1~3MB，编译更慢）
 lto = "fat"
 codegen-units = 1
-# 包体压缩：按体积优先优化（-Oz），并裁掉 unwind 表（panic=abort）
-# 体积优先会轻微牺牲少数热路径速度，DSP/FFT 热函数用 #[inline]/#[target_feature] 兜底
-opt-level = "z"
+# 速度优先（-O3）：2026-12-26 实测在保留 fat LTO/strip 的前提下，
+# 归一化/哈希/正则/URL 校验再快 1.1x–2.44x（无变慢项）；
+# arm64 .so 压缩进 APK 由 6.57MB 增至 8.08MB（整包约 +1.51MB，23.10MB→24.61MB）
+opt-level = 3
 panic = "abort"
