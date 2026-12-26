@@ -2796,6 +2796,8 @@ pub fn song_diff_key(song_json: String) -> Option<String> {
 /// 强归一（Core `music::match_norm::strong_norm`）：小写 + 删除整段括号内容
 /// + 删除空白与常见标点。对齐 player_provider._normSongText 与
 /// daily_recommend._normalizeText。
+// Core 子模块已升级至 9d48c27：match_norm 内部已改为零正则单遍扫描（消除每次 Regex::new），
+// 桥接层直接委托 Core 单一实现，保持唯一真源；Dart 侧仍保留纯 Dart 快路径以避免批量场景逐条跨 FFI。
 #[frb(sync)]
 pub fn strong_norm(text: String) -> String {
     xianyu_core::music::match_norm::strong_norm(&text)
@@ -3420,4 +3422,111 @@ pub async fn audio_head_prefetch(
         max_bytes.max(0) as u64,
     )
     .await
+}
+
+#[cfg(test)]
+mod match_norm_perf_tests {
+    #[test]
+    fn match_norm_matches_core_reference() {
+        let samples = [
+            "  晴天 (Live 现场版) #$  ",
+            "Jay Chou - 七里香【珍藏版】_",
+            "A・B～C！Hello, World.",
+            "  未闭合 (括号 ",
+            "歌名【特别版】（Remix）",
+            "  Solo / Feat. Someone ",
+            "A、B&C,D / E",
+            "İ I ı ß Σ abc",
+            "\u{00a0}\u{3000}　空 白\t\n",
+            "",
+            "   ",
+            "😀😀 a",
+            "😀",
+        ];
+        // 生成 6000 个混合括号/闭合符/Unicode 空白/代理项 emoji/大小写字符的确定性随机串
+        let alphabet: Vec<char> = "（(【[]）)】 ] \t\n\u{85}\u{a0}\u{feff}'’`·・~～!！?？.。,，、-_【】/+&abcXYZ晴天".chars().collect();
+        let mut seed: u64 = 0x9e3779b97f4a7c15;
+        let mut next_u64 = || { seed ^= seed << 13; seed ^= seed >> 7; seed ^= seed << 17; seed };
+        let mut generated = Vec::new();
+        for _ in 0..6000 {
+            let len = (next_u64() % 36) as usize;
+            let mut s = String::new();
+            for _ in 0..len {
+                s.push(alphabet[(next_u64() as usize) % alphabet.len()]);
+            }
+            generated.push(s);
+        }
+        for s in samples.iter().map(|s| s.to_string()).chain(generated.iter().cloned()) {
+            assert_eq!(super::strong_norm(s.clone()), xianyu_core::music::match_norm::strong_norm(&s));
+            assert_eq!(super::loose_norm(s.clone()), xianyu_core::music::match_norm::loose_norm(&s));
+            assert_eq!(super::simple_norm(s.clone()), xianyu_core::music::match_norm::simple_norm(&s));
+            assert_eq!(super::first_artist(s.clone()), xianyu_core::music::match_norm::first_artist(&s));
+        }
+        for s in samples {
+            for t in samples {
+                assert_eq!(super::loose_contains(s.into(), t.into()), xianyu_core::music::match_norm::loose_contains(s, t), "pair {s:?} / {t:?}");
+            }
+        }
+        for chunk in generated.chunks(3).take(2000) {
+            if chunk.len() == 3 {
+                assert_eq!(super::loose_contains(chunk[0].clone(), chunk[1].clone()), xianyu_core::music::match_norm::loose_contains(&chunk[0], &chunk[1]));
+            }
+        }
+    }
+
+    #[test]
+    fn match_norm_hot_path_release_bench() {
+        use std::time::Instant;
+        let corpus: Vec<String> = (0..2000)
+            .map(|i| {
+                [
+                    format!("  晴天 (Live 现场版) #{i}  "),
+                    format!("Jay Chou - 七里香【珍藏版】_{i}"),
+                    format!("A・B～C！Hello, World. {i}"),
+                    format!("  未闭合 (括号 {i}"),
+                    format!("歌名【特别版】（Remix）{i}"),
+                    format!("  Solo / Feat. Someone {i}"),
+                ][i % 6]
+                .clone()
+            })
+            .collect();
+        let bench = |name: &str, f: &dyn Fn() -> usize| {
+            f();
+            let mut runs = Vec::new();
+            for _ in 0..5 {
+                let t = Instant::now();
+                let sink = f();
+                runs.push((t.elapsed().as_secs_f64() * 1e6 / 2000.0, sink));
+            }
+            runs.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap());
+            println!("RUST_PERF_METRIC {{\"scenario\":\"{name}\",\"median_us_per_call\":{:.3},\"median_ms_per_2000\":{:.3},\"sink\":{}}}", runs[2].0, runs[2].0 * 2000.0 / 1000.0, runs[2].1);
+        };
+        bench("rust_strong_norm_per_call", &|| {
+            let mut acc = 0usize;
+            for s in &corpus { acc += super::strong_norm(s.clone()).len(); }
+            acc
+        });
+        bench("rust_loose_norm_per_call", &|| {
+            let mut acc = 0usize;
+            for s in &corpus { acc += super::loose_norm(s.clone()).len(); }
+            acc
+        });
+        bench("rust_loose_contains_per_call", &|| {
+            let mut acc = 0usize;
+            for (i, s) in corpus.iter().enumerate() {
+                if super::loose_contains(s.clone(), corpus[(i + 1) % corpus.len()].clone()) { acc += 1; }
+            }
+            acc
+        });
+        bench("rust_first_artist_per_call", &|| {
+            let mut acc = 0usize;
+            for s in &corpus { acc += super::first_artist(s.clone()).len(); }
+            acc
+        });
+        bench("rust_simple_norm_per_call", &|| {
+            let mut acc = 0usize;
+            for s in &corpus { acc += super::simple_norm(s.clone()).len(); }
+            acc
+        });
+    }
 }

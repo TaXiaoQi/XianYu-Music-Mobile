@@ -186,6 +186,10 @@ class FavoritesStore {
   }
 }
 
+// 收藏路径哈希索引：按不可变 FavoritesState 实例惰性构建一次并复用。
+// 用 Expando 兼容原有 const 构造器，把列表/按钮的 contains 从 O(N) 降到 O(1)。
+final Expando<Set<String>> _favoritePathIndex = Expando('favoritesPathIndex');
+
 class FavoritesState {
   final List<FavoriteEntry> entries;
   final List<FavoriteCollection> collections;
@@ -209,7 +213,12 @@ class FavoritesState {
     );
   }
 
-  bool contains(String path) => entries.any((e) => e.path == path);
+  bool contains(String path) {
+    if (entries.length < 16) return entries.any((e) => e.path == path);
+    final index = _favoritePathIndex[this] ??
+        (_favoritePathIndex[this] = {for (final e in entries) e.path});
+    return index.contains(path);
+  }
 
   bool isCollectionFavorite(String key) => collections.any((c) => c.key == key);
 }
@@ -283,7 +292,7 @@ class FavoritesManager extends StateNotifier<FavoritesState> {
     );
   }
 
-  bool isFavorite(String path) => state.entries.any((e) => e.path == path);
+  bool isFavorite(String path) => state.contains(path);
 
   Future<void> toggle(QueueItem item) async {
     final existing = state.entries.where((e) => e.path == item.path).toList();

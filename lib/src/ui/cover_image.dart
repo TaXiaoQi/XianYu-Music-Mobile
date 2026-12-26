@@ -320,6 +320,7 @@ class _CoverImageState extends ConsumerState<CoverImage> {
         return Image.file(
           File(thumb),
           fit: BoxFit.cover,
+          cacheWidth: _cacheWidth,
           gaplessPlayback: true,
           frameBuilder: CoverFadeIn.frameBuilder(placeholder: _placeholder()),
           errorBuilder: (_, _, _) => _placeholder(),
@@ -342,7 +343,12 @@ class _CoverImageState extends ConsumerState<CoverImage> {
   Widget _thumbOrPlaceholder() {
     final thumb = _thumbPath;
     if (thumb != null && _thumbExists) {
-      return Image.file(File(thumb), fit: BoxFit.cover, gaplessPlayback: true);
+      return Image.file(
+        File(thumb),
+        fit: BoxFit.cover,
+        cacheWidth: _cacheWidth,
+        gaplessPlayback: true,
+      );
     }
     return _placeholder();
   }

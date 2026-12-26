@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:just_audio/just_audio.dart';
 
 import '../core/application_logger.dart';
+import '../core/text_norm.dart' show strongMatchNormText;
+import '../core/text_match.dart' show looseMatchContainsText;
 import '../core/bounded_cache.dart';
 import '../core/platform_caps.dart';
 import '../core/settings.dart';
@@ -415,27 +417,22 @@ class PlayerNotifier extends StateNotifier<PlaybackState>
   }
 
   static String normSongText(String input) {
-    // Core 优先（music/match_norm::strong_norm，7202283）；桥异常回退 Dart 原实现
-    try {
-      return strongNorm(text: input);
-    } catch (e) {
-      AppLog.debug('app', 'player_provider 忽略异常: $e');
-    }
-    var s = input.toLowerCase();
-    s = s.replaceAll(RegExp(r'[（(【\[][^）)】\]]*[）)】\]]'), '');
-    s = s.replaceAll(RegExp(r"[\s'’`·・~～!！?？.。,，、]"), '');
-    return s.trim();
+    // 纯 Dart 等价 Core strong_norm，避免批量匹配逐条 FFI 往返
+    return strongMatchNormText(input);
   }
 
   static String firstArtistOf(String artist) {
-    // Core 优先（music/match_norm::first_artist）
-    try {
-      return firstArtist(artist: artist);
-    } catch (e) {
-      AppLog.debug('app', 'player_provider 忽略异常: $e');
+    // 纯 Dart 按 `/`、`、`、`,`、`&` 取首段 trim，与 Core first_artist 一致
+    final units = artist.codeUnits;
+    var end = units.length;
+    for (var i = 0; i < units.length; i++) {
+      final u = units[i];
+      if (u == 0x2f || u == 0x2c || u == 0x26 || u == 0x3001) {
+        end = i;
+        break;
+      }
     }
-    final parts = artist.split(RegExp(r'[/、,&]'));
-    return parts.isEmpty ? '' : parts.first.trim();
+    return artist.substring(0, end).trim();
   }
 
   static int intervalStrToMs(String interval) {
@@ -519,21 +516,8 @@ class PlayerNotifier extends StateNotifier<PlaybackState>
   final Map<String, String> decryptPathCache = {};
 
   static bool matchOnlineTitle(String a, String b) {
-    // Core 优先（music/match_norm::loose_contains；空串语义更严：归一后为空 → false）
-    try {
-      return looseContains(a: a, b: b);
-    } catch (e) {
-      AppLog.debug('app', 'player_provider 忽略异常: $e');
-    }
-    String norm(String s) =>
-        s.toLowerCase().replaceAll(RegExp(r'[\s\-_（）()【】\[\].、，,·/\\+&]'), '');
-    final na = norm(a);
-    final nb = norm(b);
-    if (na == nb) return true;
-    if (na.length >= 3 && nb.length >= 3) {
-      return na.contains(nb) || nb.contains(na);
-    }
-    return false;
+    // 与 Core loose_contains 一致（含空串归一后为 false 的严格语义），纯 Dart 免 FFI
+    return looseMatchContainsText(a, b);
   }
 
   /// 睡眠定时淡出因子（1.0 = 不淡出），睡眠定时到点时在约 1.2s 内降到 0。
