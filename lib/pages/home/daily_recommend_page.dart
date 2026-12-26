@@ -118,6 +118,12 @@ class _DailyRecommendPageState extends ConsumerState<DailyRecommendPage>
                       height: 1,
                       color: scheme.onSurface.withValues(alpha: 0.06),
                     ),
+                    if (state.isRefreshing || async.isLoading)
+                      LinearProgressIndicator(
+                        minHeight: 2,
+                        backgroundColor: Colors.transparent,
+                        color: scheme.primary.withValues(alpha: 0.7),
+                      ),
                     Expanded(child: _RecommendList(state: state)),
                   ],
                 );

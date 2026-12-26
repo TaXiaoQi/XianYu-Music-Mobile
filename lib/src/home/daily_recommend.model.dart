@@ -224,10 +224,12 @@ class DailyRecommendState {
   final List<DailyRecommendItem> items;
   final DailyRecommendAlgorithm? algorithm;
   final int batch;
+  final bool isRefreshing;
   const DailyRecommendState({
     this.loggedIn = true,
     this.items = const [],
     this.algorithm,
     this.batch = 0,
+    this.isRefreshing = false,
   });
 }

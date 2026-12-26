@@ -20,6 +20,69 @@ import '../core/application_logger.dart';
 /// 头部元数据探针并发（4），温和不触发风控。
 const int _dirConcurrency = 4;
 
+/// 日推等有预算调用方的短期关键词结果记忆（含 0 命中负结果），避免同一
+/// “网盘里不存在的歌手”在一次日推或连续生成中反复触发全盘遍历。
+const Duration _keywordMemoTtl = Duration(hours: 1);
+const int _keywordMemoMax = 128;
+final Map<String, ({List<CloudFile> files, DateTime at})> _keywordMemo = {};
+
+/// 统一的停止判据：外部取消、deadline 到期或有效命中数达到上限。
+bool cloudQueryShouldStop({
+  required DateTime now,
+  DateTime? deadline,
+  int resultCount = 0,
+  int? maxResults,
+  bool Function()? shouldStop,
+}) {
+  if (shouldStop?.call() ?? false) return true;
+  if (deadline != null && !now.isBefore(deadline)) return true;
+  return maxResults != null && resultCount >= maxResults;
+}
+
+DateTime? _deadlineFromBudget(Duration? budget) =>
+    budget == null ? null : DateTime.now().add(budget);
+
+Duration? _remainingBudget(DateTime? deadline) {
+  if (deadline == null) return null;
+  final ms = deadline.difference(DateTime.now()).inMilliseconds;
+  return Duration(milliseconds: ms > 0 ? ms : 1);
+}
+
+DateTime? _remainingDeadline(DateTime? deadline) {
+  final remaining = _remainingBudget(deadline);
+  return remaining == null ? null : DateTime.now().add(remaining);
+}
+
+List<CloudFile> _capResults(List<CloudFile> files, int? maxResults) =>
+    maxResults != null && files.length > maxResults
+    ? files.sublist(0, maxResults)
+    : files;
+
+String _memoKey(
+  String providerId,
+  String accountId,
+  List<String> roots,
+  String kw,
+) => '$providerId|$accountId|${roots.join(',')}|${kw.toLowerCase()}';
+
+List<CloudFile>? _readMemo(String key) {
+  final hit = _keywordMemo[key];
+  if (hit == null) return null;
+  if (DateTime.now().difference(hit.at) >= _keywordMemoTtl) {
+    _keywordMemo.remove(key);
+    return null;
+  }
+  return hit.files;
+}
+
+void _writeMemo(String key, List<CloudFile> files) {
+  _keywordMemo.remove(key);
+  while (_keywordMemo.length >= _keywordMemoMax && _keywordMemo.isNotEmpty) {
+    _keywordMemo.remove(_keywordMemo.keys.first);
+  }
+  _keywordMemo[key] = (files: files, at: DateTime.now());
+}
+
 /// path 是否落在任一 root 子树内（目录边界：路径前缀 + '/'）。
 /// root 本身也命中（filesearch 对目录本身不返回，防御性兜住）。
 bool _isUnderRoots(String path, List<String> roots) => roots.any((r) {
@@ -107,6 +170,9 @@ Future<ScopedSearchOutcome> scopedSearchAudioDetailed({
   required Map<String, String> cred,
   required List<String> roots,
   required String keyword,
+  Duration? totalBudget,
+  bool Function()? shouldStop,
+  int? maxResults,
 }) async {
   if (keyword.trim().isEmpty) {
     return ScopedSearchOutcome(const [], false);
@@ -128,9 +194,12 @@ Future<ScopedSearchOutcome> scopedSearchAudioDetailed({
     cred: cred,
     roots: roots,
     keyword: null,
+    deadline: _deadlineFromBudget(totalBudget),
+    shouldStop: shouldStop,
+    maxResults: null,
   );
   return ScopedSearchOutcome(
-    filterCachedAudio(outcome.files, keyword),
+    _capResults(filterCachedAudio(outcome.files, keyword), maxResults),
     false,
     outcome.files,
   );
@@ -142,11 +211,17 @@ Future<List<CloudFile>> scopedSearchAudio({
   required Map<String, String> cred,
   required List<String> roots,
   required String keyword,
+  Duration? totalBudget,
+  bool Function()? shouldStop,
+  int? maxResults,
 }) async => (await scopedSearchAudioDetailed(
   provider: provider,
   cred: cred,
   roots: roots,
   keyword: keyword,
+  totalBudget: totalBudget,
+  shouldStop: shouldStop,
+  maxResults: maxResults,
 )).files;
 
 /// 网盘页全量音频列举：遍历 [selectedRoots]（空 = 从全盘根目录起）收集
@@ -156,14 +231,28 @@ Future<List<CloudFile>> cloudListAllAudio({
   required CloudProvider provider,
   required Map<String, String> cred,
   required List<String> selectedRoots,
+  Duration? totalBudget,
+  bool Function()? shouldStop,
+  int? maxResults,
 }) async {
+  final deadline = _deadlineFromBudget(totalBudget);
   final outcome = await _walkAudioDirs(
     provider: provider,
     cred: cred,
     roots: selectedRoots.isNotEmpty ? selectedRoots : [provider.rootPath],
     keyword: null,
+    deadline: deadline,
+    shouldStop: shouldStop,
+    maxResults: maxResults,
   );
-  if (outcome.files.isEmpty && outcome.failedDirs > 0) {
+  final stoppedEarly = cloudQueryShouldStop(
+    now: DateTime.now(),
+    deadline: deadline,
+    resultCount: outcome.files.length,
+    maxResults: maxResults,
+    shouldStop: shouldStop,
+  );
+  if (!stoppedEarly && outcome.files.isEmpty && outcome.failedDirs > 0) {
     throw StateError('遍历目录失败 ${outcome.failedDirs} 个：${outcome.lastError}');
   }
   return outcome.files;
@@ -186,6 +275,9 @@ Future<WalkOutcome> _walkAudioDirs({
   required Map<String, String> cred,
   required List<String> roots,
   String? keyword,
+  DateTime? deadline,
+  bool Function()? shouldStop,
+  int? maxResults,
 }) async {
   final kw = keyword?.trim().toLowerCase() ?? '';
   final seen = <String>{};
@@ -206,20 +298,38 @@ Future<WalkOutcome> _walkAudioDirs({
   // 连续 4 个目录成功才 +1 档提速；任一目录失败立即退回 1 并退避重试。
   var currentLimit = 1;
   var successStreak = 0;
+  bool isStopped() => cloudQueryShouldStop(
+    now: DateTime.now(),
+    deadline: deadline,
+    resultCount: out.length,
+    maxResults: maxResults,
+    shouldStop: shouldStop,
+  );
 
   // 单个目录：整页拉完（翻页串行），发现的子目录入共享队列；返回是否成功
   Future<bool> scanDir(String cur) async {
     String? cursor; // 首页为 null，有 nextCursor 才翻页
     while (true) {
+      if (isStopped()) return false;
       CloudListResult r;
       try {
         r = await provider.listDir(cred, cur, cursor: cursor);
       } catch (e) {
-        // 限流/抖动常为瞬态：退避后重试一次再放弃
-        await Future<void>.delayed(const Duration(milliseconds: 900));
+        if (isStopped()) return false;
+        // 退避切片检查预算/取消，临近截止或 shouldStop 时立即退出不死睡 900ms
+        final retryAt = DateTime.now().add(const Duration(milliseconds: 900));
+        while (DateTime.now().isBefore(retryAt)) {
+          if (isStopped()) return false;
+          final left = retryAt.difference(DateTime.now()).inMilliseconds;
+          await Future<void>.delayed(
+            Duration(milliseconds: left > 60 ? 60 : (left > 0 ? left : 1)),
+          );
+        }
+        if (isStopped()) return false;
         try {
           r = await provider.listDir(cred, cur, cursor: cursor);
         } catch (e2) {
+          if (isStopped()) return false;
           // 与桌面端 walkAudio 日志对齐：失败目录留痕便于诊断遍历断链
           failedDirs += 1;
           lastError = '$e2';
@@ -232,6 +342,7 @@ Future<WalkOutcome> _walkAudioDirs({
       }
       var hits = 0;
       for (final f in r.files) {
+        if (isStopped()) break;
         if (f.isDir) {
           final next = (f.path != null && f.path!.isNotEmpty && f.path != cur)
               ? f.path!
@@ -256,11 +367,13 @@ Future<WalkOutcome> _walkAudioDirs({
 
   final done = Completer<void>();
   void pump() {
-    if (active == 0 && queue.isEmpty) {
+    final stop = isStopped();
+    if (stop) queue.clear();
+    if (active == 0 && (stop || queue.isEmpty)) {
       if (!done.isCompleted) done.complete();
       return;
     }
-    while (active < currentLimit && queue.isNotEmpty) {
+    while (!stop && active < currentLimit && queue.isNotEmpty) {
       final dir = queue.removeAt(0);
       active++;
       scanDir(dir)
@@ -306,9 +419,21 @@ Future<List<CloudFile>> cloudKeywordSearchAudio({
   required List<String> selectedRoots,
   required String keyword,
   required CloudScanCacheStore scanCacheStore,
+  Duration? totalBudget,
+  bool Function()? shouldStop,
+  int? maxResults,
 }) async {
   final kw = keyword.trim();
   if (kw.isEmpty) return const [];
+  final budgeted =
+      totalBudget != null || shouldStop != null || maxResults != null;
+  final deadline = _deadlineFromBudget(totalBudget);
+  final memoKey = _memoKey(provider.id, accountId, selectedRoots, kw);
+  bool stopped() => cloudQueryShouldStop(
+    now: DateTime.now(),
+    deadline: deadline,
+    shouldStop: shouldStop,
+  );
   AppLog.debug(
     'cloud',
     '[scopedSearch] ${provider.id} kw=$kw selectedRoots=$selectedRoots',
@@ -317,16 +442,39 @@ Future<List<CloudFile>> cloudKeywordSearchAudio({
   final cached = await scanCacheStore.loadFresh(provider.id, accountId);
   if (cached != null) {
     final hits = filterCachedAudio(cached.files, kw);
-    if (hits.isNotEmpty) return hits;
+    if (hits.isNotEmpty) return _capResults(hits, maxResults);
+    // 有明确预算的调用方信任新鲜 24h 索引的 0 命中：不再为“盘里没有的歌手”
+    // 扩大全盘重扫，并写入短期负缓存（默认无预算调用方行为不变）。
+    if (budgeted && !stopped()) {
+      const empty = <CloudFile>[];
+      _writeMemo(memoKey, empty);
+      return empty;
+    }
+  }
+  if (budgeted) {
+    final memo = _readMemo(memoKey);
+    if (memo != null) return _capResults(memo, maxResults);
   }
   var authoritative = false;
   if (selectedRoots.isNotEmpty) {
-    final scoped = await scopedSearchAudioDetailed(
+    if (stopped()) return const [];
+    var scopedFuture = scopedSearchAudioDetailed(
       provider: provider,
       cred: cred,
       roots: selectedRoots,
       keyword: kw,
+      totalBudget: _remainingBudget(deadline),
+      shouldStop: shouldStop,
+      maxResults: maxResults,
     );
+    final scopedBudget = _remainingBudget(deadline);
+    if (scopedBudget != null) {
+      scopedFuture = scopedFuture.timeout(
+        scopedBudget,
+        onTimeout: () => ScopedSearchOutcome(const [], false),
+      );
+    }
+    final scoped = await scopedFuture;
     authoritative = scoped.authoritative;
     // 范围 BFS 遍历（authoritative=false 即发生了遍历）：无既有索引时把
     // 全量收集结果 save 进扫描索引——本次遍历的网络成本已经花掉，存下
@@ -336,29 +484,82 @@ Future<List<CloudFile>> cloudKeywordSearchAudio({
     if (!authoritative &&
         cached == null &&
         walked != null &&
-        walked.isNotEmpty) {
+        walked.isNotEmpty &&
+        !stopped()) {
       await scanCacheStore.save(provider.id, accountId, walked);
     }
-    if (scoped.files.isNotEmpty) return scoped.files;
+    if (scoped.files.isNotEmpty) {
+      final out = _capResults(scoped.files, maxResults);
+      if (budgeted) _writeMemo(memoKey, out);
+      return out;
+    }
     AppLog.debug('cloud', '[scopedSearch] ${provider.id} 范围内无命中，扩大到全盘遍历');
+  }
+  // 预算/取消后不再发起盘侧 searchFiles 或全盘 BFS。
+  if (stopped()) {
+    if (budgeted) _writeMemo(memoKey, const []);
+    return const [];
   }
   // authoritative（百度 filesearch 已一次拉全）0 命中时全盘结果同样为
   // 空，跳过重复的盘侧搜索请求。
   if (!authoritative || selectedRoots.isEmpty) {
     try {
-      final res = await provider.searchFiles(cred, kw);
+      var searchFuture = provider.searchFiles(cred, kw);
+      final remaining = _remainingBudget(deadline);
+      if (remaining != null) {
+        searchFuture = searchFuture.timeout(remaining);
+      }
+      final res = await searchFuture;
       final hits = res.files.where((f) => !f.isDir && f.isAudio).toList();
-      if (hits.isNotEmpty) return hits;
+      if (hits.isNotEmpty) {
+        final out = _capResults(hits, maxResults);
+        if (budgeted) _writeMemo(memoKey, out);
+        return out;
+      }
     } catch (e) {
       AppLog.warn('cloud', '${provider.id} 盘侧搜索失败，回退全盘遍历: $e');
     }
   }
-  // 全盘遍历改无关键词全量收集：同样慢一次，但结果反哺 24h 扫描索引。
-  final full = await cloudListAllAudio(
-    provider: provider,
-    cred: cred,
-    selectedRoots: const [],
-  );
-  await scanCacheStore.save(provider.id, accountId, full);
-  return filterCachedAudio(full, kw);
+  if (stopped()) {
+    if (budgeted) _writeMemo(memoKey, const []);
+    return const [];
+  }
+  // 带 maxResults 的预算调用直接按关键词计数触发命中即停 BFS（非匹配音频
+  // 不消耗额度）；默认 maxResults=null 保持原无关键词全量收集并回填索引。
+  List<CloudFile> filtered;
+  var canSaveFullIndex = false;
+  List<CloudFile> full = const [];
+  if (maxResults != null) {
+    try {
+      final walk = await _walkAudioDirs(
+        provider: provider,
+        cred: cred,
+        roots: [provider.rootPath],
+        keyword: kw,
+        deadline: _remainingDeadline(deadline),
+        shouldStop: shouldStop,
+        maxResults: maxResults,
+      );
+      filtered = walk.files;
+    } catch (e) {
+      AppLog.debug('cloud', '[scopedSearch] 受限遍历提前结束: $e');
+      filtered = const [];
+    }
+  } else {
+    full = await cloudListAllAudio(
+      provider: provider,
+      cred: cred,
+      selectedRoots: const [],
+      totalBudget: _remainingBudget(deadline),
+      shouldStop: shouldStop,
+    );
+    canSaveFullIndex = !stopped();
+    filtered = _capResults(filterCachedAudio(full, kw), maxResults);
+  }
+  // 只有完整走完目录树才回填 24h 全量索引，避免半截遍历被当成全量缓存。
+  if (canSaveFullIndex) {
+    await scanCacheStore.save(provider.id, accountId, full);
+  }
+  if (budgeted) _writeMemo(memoKey, filtered);
+  return filtered;
 }

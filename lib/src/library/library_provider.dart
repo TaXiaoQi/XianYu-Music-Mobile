@@ -200,8 +200,21 @@ class LibraryNotifier extends StateNotifier<LibraryState> {
   }
 
   final Ref _ref;
+  Future<void>? _inflightLoad;
 
-  Future<void> load() async {
+  /// 并发调用复用同一趟加载（构造函数预加载与页面触发不再重复跑 5 个库查询）。
+  Future<void> load() {
+    final running = _inflightLoad;
+    if (running != null) return running;
+    late final Future<void> tracked;
+    tracked = _loadOnce().whenComplete(() {
+      if (identical(_inflightLoad, tracked)) _inflightLoad = null;
+    });
+    _inflightLoad = tracked;
+    return tracked;
+  }
+
+  Future<void> _loadOnce() async {
     state = state.copyWith(loading: true, error: null);
     try {
       final dbPath = await _ref.read(dbPathProvider.future);

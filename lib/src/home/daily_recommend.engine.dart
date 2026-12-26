@@ -28,36 +28,16 @@ double Function() _mulberry32(int seed) {
 }
 
 String _normalizeText(String input) {
-  // Core 优先（music/match_norm::strong_norm，7202283）；桥异常回退 Dart 原实现
-  try {
-    return strongNorm(text: input);
-  } catch (e) {
-    AppLog.debug('app', 'daily_recommend 忽略异常: $e');
-  }
-  var s = input.toLowerCase();
-  s = s.replaceAll(RegExp(r'[（(【\[][^）)】\]]*[）)】\]]'), '');
-  s = s.replaceAll(RegExp(r"[\s'’`·・~～!！?？.。,，、]"), '');
-  return s.trim();
+  // 与 Core strong_norm 逐字符等价的纯 Dart 实现，避免曲库循环逐首走同步 FFI。
+  return strongMatchNormText(input);
 }
 
 String _firstArtist(String artist) {
-  // Core 优先（music/match_norm::first_artist）
-  try {
-    return firstArtist(artist: artist);
-  } catch (e) {
-    AppLog.debug('app', 'daily_recommend 忽略异常: $e');
-  }
   final parts = artist.split(RegExp(r'[/、,&]'));
   return parts.isEmpty ? '' : parts.first.trim();
 }
 
 int _intervalToMs(String interval) {
-  // Core 优先（music/recommend::interval_to_ms，7202283）；桥异常回退 Dart 原实现
-  try {
-    return intervalToMs(interval: interval);
-  } catch (e) {
-    AppLog.debug('app', 'daily_recommend 忽略异常: $e');
-  }
   final m = RegExp(r'^(\d+):(\d+)$').firstMatch(interval.trim());
   if (m == null) return 0;
   return (int.parse(m.group(1)!) * 60 + int.parse(m.group(2)!)) * 1000;
@@ -76,33 +56,63 @@ String _localDateKey() {
       '${now.day.toString().padLeft(2, '0')}';
 }
 
-typedef _Collected = ({DailyRecommendItem item, double score});
+typedef _Collected = ({
+  DailyRecommendItem item,
+  double score,
+  String? dedupKey,
+  int durationMs,
+});
 
 Future<List<DailyRecommendItem>> _executeAlgorithm(
   DailyRecommendAlgorithm algorithm,
   PluginEngine engine,
   List<PluginSource> pluginSources,
   List<Song> localSongs,
-  Ref ref,
-) async {
+  Ref ref, {
+  bool Function()? shouldStop,
+}) async {
   final exclusionSet = <String>{};
   for (final e in algorithm.exclusions) {
     if (e.title.isEmpty) continue;
-    // Core 优先（music/recommend::recommend_exclusion_key，7202283）
-    try {
-      exclusionSet.add(recommendExclusionKey(title: e.title, artist: e.artist));
-    } catch (_) {
-      exclusionSet.add(
-        '${_normalizeText(e.title)}|${_normalizeText(_firstArtist(e.artist))}',
-      );
-    }
+    exclusionSet.add(
+      '${_normalizeText(e.title)}|${_normalizeText(_firstArtist(e.artist))}',
+    );
   }
 
   final enabledPlugins = pluginSources.where((s) => s.enabled).toList();
-  final playable = <PluginSource>[];
-  for (final p in enabledPlugins) {
-    if (await engine.canPlayMusic(p)) playable.add(p);
+  // canPlayMusic 冷加载 QuickJS 沙箱较重：4 路 worker 池限流并发，不串行干等。
+  final playableFlags = List<bool>.filled(enabledPlugins.length, false);
+  var playCursor = 0;
+  Future<void> playWorker() async {
+    while (playCursor < enabledPlugins.length &&
+        !(shouldStop?.call() ?? false)) {
+      final index = playCursor++;
+      try {
+        playableFlags[index] = await engine
+            .canPlayMusic(enabledPlugins[index])
+            .timeout(const Duration(seconds: 8), onTimeout: () => false);
+      } catch (e) {
+        AppLog.debug('home', 'canPlayMusic 检查失败: $e');
+      }
+    }
   }
+
+  final playWorkerCount = math.min(_searchConcurrency, enabledPlugins.length);
+  await Future.wait([for (var i = 0; i < playWorkerCount; i++) playWorker()]);
+  final playable = <PluginSource>[];
+  for (var i = 0; i < enabledPlugins.length; i++) {
+    if (playableFlags[i]) playable.add(enabledPlugins[i]);
+  }
+
+  // 网盘收集与插件探活/搜索并发推进，各自写独立列表最后再合并去重。
+  final cloudCollected = <_Collected>[];
+  final cloudFuture = _collectCloudCandidates(
+    algorithm,
+    exclusionSet,
+    cloudCollected,
+    ref,
+    shouldStop: shouldStop,
+  );
   String probeKeyword = '热门音乐';
   for (final s in algorithm.strategies) {
     if (s.queries.isNotEmpty) {
@@ -117,18 +127,29 @@ Future<List<DailyRecommendItem>> _executeAlgorithm(
     for (var i = 0; i < playable.length; i++)
       if (probes[i]) playable[i],
   ];
-  final collected = <_Collected>[];
-  // 网盘候选先收集：无可用插件时仍可仅凭网盘出候选
-  await _collectCloudCandidates(algorithm, exclusionSet, collected, ref);
-  if (alivePlugins.isNotEmpty) {
-    await _searchAll(engine, algorithm, alivePlugins, exclusionSet, collected);
+  final pluginCollected = <_Collected>[];
+  final searchFuture = alivePlugins.isNotEmpty
+      ? _searchAll(
+          engine,
+          algorithm,
+          alivePlugins,
+          exclusionSet,
+          pluginCollected,
+          shouldStop: shouldStop,
+        )
+      : Future<void>.value();
+  try {
+    await Future.wait([cloudFuture, searchFuture]);
+  } catch (e) {
+    AppLog.debug('home', '候选并发收集异常: $e');
   }
+  final collected = <_Collected>[...cloudCollected, ...pluginCollected];
   // 本地库候选并入（同 key 按分数竞争）：无插件/网盘时本地兜底
   _collectLocalCandidates(algorithm, exclusionSet, collected, localSongs);
 
   final best = <String, _Collected>{};
   for (final c in collected) {
-    final key = c.item.dedupKey;
+    final key = c.dedupKey;
     if (key == null) continue;
     final prev = best[key];
     if (prev == null || c.score > prev.score) best[key] = c;
