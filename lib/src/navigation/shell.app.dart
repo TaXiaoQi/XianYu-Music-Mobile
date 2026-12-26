@@ -1,4 +1,3 @@
-import '../widgets/ui_image_safe_dispose.dart';
 import 'package:flutter/gestures.dart' show kBackMouseButton;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -38,7 +37,7 @@ class AppShellState extends ConsumerState<AppShell> {
     unawaited(
       guardFuture(
         prefetchLeaderboard(ref),
-        tag: 'lib/src/navigation/shell.app.dart:39',
+        tag: 'lib/src/navigation/shell.app.dart:38',
       ),
     );
     WidgetsBinding.instance.addPostFrameCallback((_) async {
@@ -75,24 +74,10 @@ class AppShellState extends ConsumerState<AppShell> {
     // 页签推入二级页时，转场裁剪出的是旧页签的透底
     if (widget.navigationShell.currentIndex !=
         oldWidget.navigationShell.currentIndex) {
-      // 旧页签的缓存帧立即失效：补抓完成前 chrome 面拿到的帧为 null，
-      // 转场裁剪/adopt 落到毛玻璃兜底——宁缺勿错，绝不裁出上个页签的透底
-      // didUpdateWidget 处于 build 期，同步写 ValueNotifier 会把监听该帧的
-      // ValueListenableBuilder 在 build 中标脏（真机 fatal：setState() or
-      // markNeedsBuild() called during build）。失效延到本帧收尾执行：当前
-      // 帧照常画完，下一帧起 chrome 面拿 null 走毛玻璃兜底
-      final stale = chromeGlassFrame.value;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        chromeGlassFrame.value = null;
-        if (stale != null) {
-          // 两帧延迟释放（与 chrome_glass_frame 刷新、路由抓帧同口径）：
-          // 当前帧已提交的旧帧绘制与 GPU 背压下的光栅线程都可能还持有旧图
-          WidgetsBinding.instance.addPostFrameCallback(
-            (_) => disposeImageSafe(stale.image),
-          );
-        }
-      });
-      schedule(const Duration(milliseconds: 300));
+      // 保留上一份有效 chromeGlassFrame 直到新抓帧成功后再原子替换（旧图
+      // 由 _capture 两帧延迟释放），消除切 tab 先退实时双层 backdrop 再切
+      // 回缓存帧的抖动；落定补抓与停手补抓共用去重 Timer
+      scheduleSettledCapture(const Duration(milliseconds: 300));
     }
   }
 

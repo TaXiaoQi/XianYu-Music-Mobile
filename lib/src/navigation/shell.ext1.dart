@@ -6,7 +6,6 @@ import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:liquid_droplet_glass/liquid_droplet_glass.dart'
     show topTabDropletChannel;
 import 'package:shared_preferences/shared_preferences.dart';
-import 'page_switch_tab_view.dart' show tabSwipePageFraction;
 import '../widgets/xianyu_glass.dart';
 import '../widgets/chrome_glass_frame.dart';
 import 'mini_player_overlay.dart'
@@ -64,13 +63,10 @@ extension ShellScaffoldStatePart1 on ShellScaffoldState {
     if (identical(s, b) && ref.read(navBarHiddenProvider) > 0) {
       return;
     }
-    // 拖拽换页中 33ms 节流（≈30Hz）：快照逐帧变化逐帧触发 toImageSync
-    //（场景重组+区域光栅）是横移掉帧源之一；透镜折射输入在快速横移下
-    // 单帧滞后不可感（对齐滚动补帧 50ms 节流口径）。仅拖拽窗口生效，
-    // 静态按压态快照停止变化后捕获自然停止，不受影响
+    // 50ms（20Hz）无条件节流：松手后 tabSwipePageFraction=-1 而水滴弹簧
+    // 仍在动，旧条件导致松手阶段满帧抓屏。50ms 滞后对折射输入不可感
     final now = DateTime.now();
-    if (tabSwipePageFraction.value >= 0 &&
-        now.difference(pageCaptureAt) < const Duration(milliseconds: 33)) {
+    if (shouldThrottlePageCapture(now, pageCaptureAt)) {
       return;
     }
     pageCaptureAt = now;
@@ -86,7 +82,9 @@ extension ShellScaffoldStatePart1 on ShellScaffoldState {
       if (cur == null || !cur.liquid) {
         return;
       }
-      final ro = appRootCaptureKey.currentContext?.findRenderObject();
+      // 纯背景+页面内容边界（不含底栏/顶栏玻璃与 mini 玻璃），抓帧重挂
+      // 不再扫到壳层 chrome 的 BackdropFilterLayer
+      final ro = dropletPageCaptureKey.currentContext?.findRenderObject();
       if (ro is! RenderRepaintBoundary ||
           !ro.attached ||
           !ro.hasSize ||
@@ -107,42 +105,35 @@ extension ShellScaffoldStatePart1 on ShellScaffoldState {
         // 只抓水滴圆周边带区域，不再整页 toImageSync——首页拖拽换页
         // 期间此捕获逐帧执行，整页 GPU 纹理是横移掉帧主源
         //（2026-12-04 用户定稿：透镜/玻璃面一律区域采样，不采样全屏）。
-        // 外扩余量必须覆盖「放大+折射」采样的最大伸距：shader tapPage
-        // 在矩形外回落实时 backdrop（tapPage 注释的「水滴永不越出页面
-        // 矩形」假设只在整页纹理下成立），margin=radius+32 的旧余量在
-        // depth=1 时被放大采样越界 → 透镜上下缘黑斑（真机实测）。放大
-        // 采样把源点向圆心收 0.5、边带折射向内压 ~refract，理论最大外伸
-        // ≈ 半径×2，但色散偏移 off=(p-pc)×chroma 在 chroma×dispW>1 时
-        // 越出采样点向外伸，2.5 倍实测仍偏紧（12-05 用户反馈采不到周边
-        // ——根因另有 captureRegionSync 场景锚定 bug，此处一并加余量），
-        // 取 3.5 倍 + 96；区域宽高仍远小于整页捕获
-        final margin = cur.radius * 3.5 + 96;
-        var region = cur.rect.inflate(margin).intersect(rootRect);
-        // 并集覆盖 mini 播放条带：mini 条在根层捕获边界内（其玻璃
-        // backdrop 走 chrome 帧裁剪条快照，免疫抓帧重挂读黑），透镜鼓出
-        // 带折射须含贴着栏缘的它本体；外扩 24 保住边带折射的采样余量
+        final margin = dropletCaptureMargin(
+          refract: cur.refract,
+          chroma: cur.chroma,
+        );
         final miniMeasure = miniBarVisibleForCapture
             ? miniBarMeasureKey.currentContext?.findRenderObject()
             : null;
+        Rect? miniRect;
         if (miniMeasure is RenderBox &&
             miniMeasure.attached &&
             miniMeasure.hasSize &&
             !miniMeasure.size.isEmpty) {
-          final miniRect =
-              miniMeasure.localToGlobal(Offset.zero) & miniMeasure.size;
-          if (!miniRect.isEmpty) {
-            region = region
-                .expandToInclude(miniRect.inflate(24))
-                .intersect(rootRect);
-          }
+          miniRect = miniMeasure.localToGlobal(Offset.zero) & miniMeasure.size;
         }
-        // 区域抓帧不可用（层未就绪等）时整页读回型兜底，rect 与实际
-        // 抓取范围一致保证 UV 映射正确
-        final regionImg = region.isEmpty
-            ? null
-            : captureRegionSync(ro, dpr, region: region);
-        final img = regionImg ?? ro.toImageSync(pixelRatio: dpr);
-        final texRect = regionImg != null ? region : rootRect;
+        final region = dropletCaptureRegion(
+          cur.rect,
+          rootRect,
+          miniRect: miniRect,
+          margin: margin,
+        );
+        if (region.isEmpty) {
+          return;
+        }
+        // 区域抓不到时保留上一张有效纹理，绝不兜底整屏同步光栅
+        final img = captureRegionSync(ro, dpr, region: region);
+        if (img == null) {
+          return;
+        }
+        final texRect = region;
         final old = pageTexture;
         pageTexture = NavDropletTabTexture(image: img, rect: texRect);
         navDropletPageTexture.value = pageTexture;

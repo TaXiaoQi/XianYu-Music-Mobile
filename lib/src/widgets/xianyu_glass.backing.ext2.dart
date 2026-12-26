@@ -31,7 +31,8 @@ extension RenderLiquidBackingPart2 on RenderLiquidBacking {
     // 与半透明 tint 平涂不可分辨，降级为纯 tint；落定沿
     // _onTransitionBlurSync 重绘自动恢复。chromeFrame 实例已在 paint
     // 入口走缓存帧裁剪，不进此路径
-    final skipBlur = !_liveUseShader;
+    final targetSigma = _blurSigma;
+    final skipBlur = !_liveUseShader || targetSigma <= 0.05;
 
     // 转场静默窗口的快照模式：整屏合成帧（chrome_glass_frame 静默沿抓取，
     // 含上一稳态的玻璃外观与模糊背板）替代 live backdrop——转场期
@@ -47,12 +48,11 @@ extension RenderLiquidBackingPart2 on RenderLiquidBacking {
         (iconSamplerPlaceholder != null || _dropletLens?.iconImage != null);
 
     final forceFresh = _freshBackdrop || globalIsDragging.value;
-    final targetSigma = _blurSigma;
     _cachedBlurFilter = forceFresh
-        ? cheapBackdropBlurFresh(targetSigma)
+        ? cheapBackdropBlurFresh(targetSigma, downscale: 2)
         : (_cachedBlurFilter != null && _cachedBlurSigma == targetSigma
               ? _cachedBlurFilter!
-              : cheapBackdropBlur(targetSigma));
+              : cheapBackdropBlur(targetSigma, downscale: 2));
     _cachedBlurSigma = targetSigma;
     final BackdropFilterLayer? blurLayer;
     if (skipBlur) {
@@ -148,7 +148,7 @@ extension RenderLiquidBackingPart2 on RenderLiquidBacking {
         )
         ..setFloat(17, 1.0 + (_saturation - 1.0) * boot)
         ..setFloat(18, _depthEffect * boot)
-        ..setFloat(19, uiTime)
+        ..setFloat(19, 0.0)
         ..setFloat(20, squircleN.toDouble())
         // 水滴透镜（槽 21-27，见 xianyu_liquid.frag）
         ..setFloat(21, lensCx)

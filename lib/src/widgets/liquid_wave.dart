@@ -22,8 +22,8 @@ class ScrollOffsetCapture extends StatelessWidget {
     return NotificationListener<ScrollMetricsNotification>(
       onNotification: (notification) {
         final metrics = notification.metrics;
-        markScrollActivity();
         if (metrics.axis == Axis.vertical) {
+          markScrollActivity();
           globalScrollOffset.value = metrics.pixels;
           // 液态玻璃水滴库 shader 槽 2（滚动偏移）注入点
           DropletAmbience.scrollOffset.value = metrics.pixels;

@@ -152,6 +152,7 @@ vec3  uIconAccent;
 float uSnapOn;
 vec2  uSnapOrigin;
 vec2  uSnapExtent;
+float gCenterLuma;
 
 vec2 texel() {
   return 1.0 / max(uSize, vec2(1.0));
@@ -189,8 +190,8 @@ vec3 glassFace(vec2 uv) {
     // 全按压只剩 3% 黑——透镜变近全透明，depthEffect 放大 + 边带色散
     // 直接折射出内容彩色光（「按住放大的彩色水滴」），不再被反色罩盖住
     float pressed = clamp(max(uDropletDepth, uDepthEffect), 0.0, 1.0);
-    vec3 cs = tapRGB(clamp(uDropletCenter, mn, mx));
-    float cl = dot(cs, vec3(0.2126, 0.7152, 0.0722));
+    // 圆心亮度在主函数水滴分支每像素只采 1 次（色散 7 连调共享同值）
+    float cl = gCenterLuma;
     vec3 tint = mix(vec3(1.0), vec3(0.0), smoothstep(0.45, 0.55, cl));
     float ta = 0.10 * (1.0 - pressed);
     return s * (1.0 - ta - 0.03 * pressed) + tint * ta;
@@ -307,6 +308,7 @@ void main() {
   // 槽 51-52：快照源宽高（物理 px）；未写入（≤0，全屏快照消费者）回退
   // uSize——与旧「全屏快照 uv = screenPos×texel()」逐位等价
   uSnapExtent = (uP12.x > 0.5 && uP12.y > 0.5) ? uP12.xy : uSize;
+  gCenterLuma = 0.0;
 
   vec2 p = FlutterFragCoord().xy;
 
@@ -319,9 +321,14 @@ void main() {
   vec2 half2size = uGlassSize * 0.5;
   vec2 q = abs(c) - max(half2size - vec2(uRadius), vec2(0.0));
   vec2 qq = max(q, vec2(0.0));
-  float corner =
-      pow(pow(qq.x, uSquircleN) + pow(qq.y, uSquircleN), 1.0 / uSquircleN) -
-      uRadius;
+  float cornerTerm;
+  if (uSquircleN == 2.0) {
+    cornerTerm = sqrt(qq.x * qq.x + qq.y * qq.y);
+  } else {
+    cornerTerm =
+        pow(pow(qq.x, uSquircleN) + pow(qq.y, uSquircleN), 1.0 / uSquircleN);
+  }
+  float corner = cornerTerm - uRadius;
   float sd = corner * 0.88 + min(max(q.x, q.y), 0.0);
 
   // —— 边缘透镜折射（BiliPai Lens.kt 原版公式逐行对齐）——
@@ -381,24 +388,28 @@ void main() {
 
   // 采样点只 clamp 到屏幕内：向内折射采样的是玻璃下方的内容，正常不会
   // 越界；clamp 只做屏幕边界兜底。
-  vec2 minUV = vec2(0.0);
-  vec2 maxUV = max(uSize - vec2(1.0), vec2(1.0));
-  vec3 sampled = tapRGB(clamp(uv, minUV, maxUV));
+  // 水滴实例整矩形由下方水滴分支覆写 result：跳过被丢弃的前置壳采样
+  vec3 result = vec3(0.0);
+  if (uDropletRadius <= 0.5) {
+    vec2 minUV = vec2(0.0);
+    vec2 maxUV = max(uSize - vec2(1.0), vec2(1.0));
+    vec3 sampled = tapRGB(clamp(uv, minUV, maxUV));
 
-  // 亚像素色差微颤（BiliPai shell 恒为 0，保留参数位）。
-  if (uChroma > 0.001) {
-    float ab = uChroma * 0.35;
-    vec2 abDir = vec2(ab * 4.0, ab * 1.5);
-    sampled.r = tapRGB(clamp(uv + abDir, minUV, maxUV)).r;
-    sampled.b = tapRGB(clamp(uv - abDir, minUV, maxUV)).b;
+    // 亚像素色差微颤（BiliPai shell 恒为 0，保留参数位）。
+    if (uChroma > 0.001) {
+      float ab = uChroma * 0.35;
+      vec2 abDir = vec2(ab * 4.0, ab * 1.5);
+      sampled.r = tapRGB(clamp(uv + abDir, minUV, maxUV)).r;
+      sampled.b = tapRGB(clamp(uv - abDir, minUV, maxUV)).b;
+    }
+
+    // 饱和度增益：透过玻璃的色彩更鲜艳水润（BiliPai 中档 1.5，Haze 材质等效）。
+    float luma = dot(sampled, vec3(0.2126, 0.7152, 0.0722));
+    sampled = mix(vec3(luma), sampled, uSaturation);
+
+    // 与半透明底色混合保证可读性（BiliPai 同款：sampled*(1-a) + bg）。
+    result = sampled * (1.0 - uBackgroundColor.a) + uBackgroundColor.rgb;
   }
-
-  // 饱和度增益：透过玻璃的色彩更鲜艳水润（BiliPai 中档 1.5，Haze 材质等效）。
-  float luma = dot(sampled, vec3(0.2126, 0.7152, 0.0722));
-  sampled = mix(vec3(luma), sampled, uSaturation);
-
-  // 与半透明底色混合保证可读性（BiliPai 同款：sampled*(1-a) + bg）。
-  vec3 result = sampled * (1.0 - uBackgroundColor.a) + uBackgroundColor.rgb;
 
   // —— 水滴透镜（BiliPai LiquidLens ROUNDED_RECT_REFRACTION_
   // WITH_DISPERSION 严格同构，底栏玻璃专用）——折射只作用于贴边
@@ -458,6 +469,13 @@ void main() {
           max(smoothstep(0.0, 8.0, uDropletGapBand),
               smoothstep(0.0, 0.3, pressedSh));
       vec3 droplet;
+      // 圆心亮度固定取 uDropletCenter：tintInvert 时每像素只采 1 次（旧实现
+      // 在 lensTap 内随 7 谱色散重复采同一坐标 7 次），颜色数值完全一致
+      if (uDropletTintInvert > 0.5) {
+        vec2 cmx = max(uSize - vec2(1.0), vec2(1.0));
+        vec3 cs = tapRGB(clamp(uDropletCenter, vec2(0.0), cmx));
+        gCenterLuma = dot(cs, vec3(0.2126, 0.7152, 0.0722));
+      }
       // 按压径向场（BiliPai 现行 LiquidIndicator 源码对齐 2026-11-26）——
       // 单一边带外推场（refractionHeight/Amount 随 motion 渐强）：
       // ① 镜心 1:1：无全表面放大（上游 depthEffect 只拧位移方向，不缩

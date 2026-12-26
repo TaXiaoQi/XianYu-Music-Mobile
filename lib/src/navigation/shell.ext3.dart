@@ -368,6 +368,7 @@ extension ShellScaffoldStatePart3 on ShellScaffoldState {
                     // 至根层边界 appRootCaptureKey（背景+路由+chrome+mini
                     // 条全在内，透镜按压鼓出带可折射贴着的 mini 条）
                     child: RepaintBoundary(
+                      key: dropletPageCaptureKey,
                       // 捕获边界内垫根层同款背景（appSurfaceBg + 全局壁纸
                       // 层）：页面内容本身透明，背景画在 app 根层（边界外）
                       // ——未配置页面级壁纸的设备上 toImageSync 产物全图

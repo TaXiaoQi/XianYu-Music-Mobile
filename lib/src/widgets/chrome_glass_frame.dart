@@ -51,6 +51,51 @@ final ValueNotifier<ChromeGlassFrame?> chromeGlassFrame =
 /// pill 无内容内折射。根层边界一并提供上述全部内容
 final GlobalKey appRootCaptureKey = GlobalKey();
 
+/// 水滴页面纹理专用纯内容捕获边界（背景+路由页面子树，不含壳层底栏/
+/// 顶栏玻璃与 mini 播放条），避免抓帧重挂 chrome 玻璃 BackdropFilterLayer。
+final GlobalKey dropletPageCaptureKey = GlobalKey();
+
+const Duration kPageCaptureInterval = Duration(milliseconds: 50);
+
+/// 水滴抓屏 50ms（20Hz）无条件节流判定：松手后 tabSwipePageFraction=-1
+/// 但水滴弹簧仍在动，同样受此窗口限制。
+bool shouldThrottlePageCapture(DateTime now, DateTime lastCaptureAt) {
+  return now.difference(lastCaptureAt) < kPageCaptureInterval;
+}
+
+/// 按 shader 水滴折射/色散公式核算的最大向外采样伸距推导捕获余量。
+/// pc = p - dsh*grad（向内收），色散采样 pc ± s*off（off=dsh*grad*k，
+/// k=chroma*dispW<=chroma）。s∈[-1,1] 时相对圆周边缘 p 的位移为
+/// (s*k-1)*dsh*grad：k<=1 时恒向内，k>1 时向外最大伸距=(k-1)*dshMax。
+double dropletCaptureMargin({required double refract, required double chroma}) {
+  final k = math.max(0.5, chroma); // LiquidDropletLens: max(0.5, chroma)
+  final maxOutward = refract > 0 ? refract * math.max(0.0, k - 1.0) : 0.0;
+  return (maxOutward * 1.3 + 24.0).clamp(40.0, 64.0);
+}
+
+/// 两矩形边缘间的最短欧氏距离（相交时为 0）。
+double rectEdgeDistance(Rect a, Rect b) {
+  final dx = math.max(0.0, math.max(a.left - b.right, b.left - a.right));
+  final dy = math.max(0.0, math.max(a.top - b.bottom, b.top - a.bottom));
+  return math.sqrt(dx * dx + dy * dy);
+}
+
+/// 精确水滴周边捕获区域：仅当 mini 条距水滴在 margin 范围内才并入。
+Rect dropletCaptureRegion(
+  Rect dropletRect,
+  Rect rootRect, {
+  Rect? miniRect,
+  required double margin,
+}) {
+  var region = dropletRect.inflate(margin).intersect(rootRect);
+  if (miniRect != null &&
+      !miniRect.isEmpty &&
+      rectEdgeDistance(dropletRect, miniRect) <= margin) {
+    region = region.expandToInclude(miniRect.inflate(8)).intersect(rootRect);
+  }
+  return region;
+}
+
 /// shell 写入：液态材质 + 竖屏悬浮 chrome 可见（根页签、未被二级页压住）
 /// 时为 true。抓帧只发生在可见态，保证缓存里的 chrome 区域就是有效液态帧。
 final ValueNotifier<bool> chromeGlassFrameActive = ValueNotifier<bool>(false);
@@ -183,7 +228,7 @@ class _ChromeGlassFrameBoundaryState extends State<ChromeGlassFrameBoundary>
     // 停手补抓落定帧：滚动中帧内容滞后，落定帧供下一次转场裁剪使用
     globalIsScrolling.addListener(() {
       if (!globalIsScrolling.value) {
-        schedule(const Duration(milliseconds: 100));
+        scheduleSettledCapture(const Duration(milliseconds: 100));
       }
     });
   }
@@ -225,6 +270,34 @@ void schedule([Duration delay = const Duration(milliseconds: 300)]) {
   // 上个页签的透底（错页叠加复发）
   _retryUntil = DateTime.now().add(const Duration(seconds: 3));
   _debounce = Timer(delay, _capture);
+}
+
+Timer? _settleDebounce;
+
+/// 落定补抓去重入口：与 100ms 停手补抓共用同一个可取消 Timer；触发时
+/// 若用户已再次滑动/切换/转场则顺延，不在下一次滑动中插入整屏补抓。
+void scheduleSettledCapture([
+  Duration delay = const Duration(milliseconds: 100),
+]) {
+  _settleDebounce?.cancel();
+  _retryUntil = DateTime.now().add(const Duration(seconds: 3));
+  _settleDebounce = Timer(delay, _runSettledCapture);
+}
+
+void _runSettledCapture() {
+  if (globalIsScrolling.value ||
+      globalIsTabSwitching.value ||
+      globalIsTransitioning.value ||
+      globalIsDragging.value) {
+    if (DateTime.now().isBefore(_retryUntil)) {
+      _settleDebounce = Timer(
+        const Duration(milliseconds: 150),
+        _runSettledCapture,
+      );
+    }
+    return;
+  }
+  schedule(Duration.zero);
 }
 
 // 门控挡掉后的补抓：短间隔重试直到门控放开或截止

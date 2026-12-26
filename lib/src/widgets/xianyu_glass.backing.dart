@@ -2,6 +2,7 @@ part of 'xianyu_glass.dart';
 
 class _LiquidBacking extends SingleChildRenderObjectWidget {
   const _LiquidBacking({
+    super.key,
     required this.shader,
     required this.radius,
     required this.refract,
