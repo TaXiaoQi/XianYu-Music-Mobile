@@ -9,6 +9,10 @@ $rustSrcDir = Join-Path $realSource "rust\src"
 # 核心引擎 crate（引擎代码都在这里，漏掉会导致改动后 .so 判定「新鲜」跳过重编译）
 $coreSrcDir = Join-Path $realSource "rust\core\src"
 $hookLog    = Join-Path $realSource "build\rust-hook.log"
+# cargo target 目录：设了 CARGO_TARGET_DIR（全机共享编译缓存，跨仓库复用 host/
+# android/ohos 等各 triple 的依赖产物）时用它；未设时回退仓库内 rust\target，
+# 保持未配置机器行为不变。
+$cargoTargetDir = if ($env:CARGO_TARGET_DIR) { $env:CARGO_TARGET_DIR } else { Join-Path $realSource "rust\target" }
 New-Item (Split-Path $hookLog) -ItemType Directory -Force | Out-Null
 
 $rustFiles = @(
@@ -60,7 +64,16 @@ $asciiBase = if ($env:XIANYU_ASCII_TOOLS) {
 # 当前 shell（ProcessStartInfo 显式注入，其余子进程经其继承）。
 $asciiTmpOverride = $null
 if ("$env:TEMP$env:TMP" -match '[^\x00-\x7F]') {
-    $asciiTmp = Join-Path $asciiBase 'tmp'
+    # 优先共享缓存盘（ASCII 路径且空间大，LTO 链接临时文件可达数 GB）：
+    # CARGO_TARGET_DIR 所在盘存在时用其同级 tmp，否则沿用 .tools\ascii-env\tmp。
+    $asciiTmp = $null
+    if ($env:CARGO_TARGET_DIR) {
+        $cacheDrive = Split-Path -Qualifier $env:CARGO_TARGET_DIR
+        if (Test-Path $cacheDrive) {
+            $asciiTmp = Join-Path (Split-Path -Parent $env:CARGO_TARGET_DIR) 'tmp'
+        }
+    }
+    if (-not $asciiTmp) { $asciiTmp = Join-Path $asciiBase 'tmp' }
     if ($asciiTmp -match '[^\x00-\x7F]') {
         $asciiTmp = Join-Path $env:PUBLIC 'XianyuMusic\tmp'
     }
@@ -240,7 +253,7 @@ if ($needSo) {
             throw "[rust-hook] cargo ndk build failed (exit=$($p.ExitCode))"
         }
     } finally { Pop-Location }
-    $src = Join-Path $realSource "rust\target\aarch64-linux-android\release\libxianyu_core.so"
+    $src = Join-Path $cargoTargetDir "aarch64-linux-android\release\libxianyu_core.so"
     $dst = Join-Path $realSource "android\app\src\main\jniLibs\arm64-v8a"
     New-Item -ItemType Directory -Force -Path $dst | Out-Null
     Copy-Item $src -Destination $dst -Force

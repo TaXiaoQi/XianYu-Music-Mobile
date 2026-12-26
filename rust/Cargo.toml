@@ -28,6 +28,9 @@ unexpected_cfgs = { level = "warn", check-cfg = ['cfg(frb_expand)'] }
 [profile.dev]
 # DSP/FFT 热路径在 opt-level=0 下较慢
 opt-level = 1
+# 调试信息仅保留行表：崩溃回溯仍有文件/行号，debug 树体积大幅缩小；
+# 需要 IDE 断点查看变量时临时改回 true（体积会显著回升）
+debug = "line-tables-only"
 
 [profile.dev.package."*"]
 opt-level = 3

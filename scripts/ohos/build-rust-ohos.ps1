@@ -212,7 +212,9 @@ foreach ($arch in $Archs) {
     }
 
     # copy artifact into ohos/entry/libs (hvigor packages it into the HAP)
-    $So = Join-Path $RustDir "target\$Target\release\libxianyu_core.so"
+    # CARGO_TARGET_DIR（全机共享编译缓存）优先，未设时回退 rust\target
+    $TargetDir = if ($env:CARGO_TARGET_DIR) { $env:CARGO_TARGET_DIR } else { Join-Path $RustDir 'target' }
+    $So = Join-Path $TargetDir "$Target\release\libxianyu_core.so"
     if (-not (Test-Path $So)) { throw "artifact missing: $So" }
     $SoInfo = Get-Item $So
     Write-Host ("artifact: {0}  ({1:N1} MB)" -f $So, ($SoInfo.Length / 1MB))
@@ -223,7 +225,7 @@ foreach ($arch in $Archs) {
         Copy-Item $So (Join-Path $DestDir 'libxianyu_core.so') -Force
         Write-Host "copied to: $DestDir\libxianyu_core.so"
     } else {
-        Write-Warning "ohos/entry missing ($MirrorDir) - run build-ohos.ps1 first; artifact kept under rust/target"
+        Write-Warning "ohos/entry missing ($MirrorDir) - run build-ohos.ps1 first; artifact kept under $TargetDir"
     }
 }
 

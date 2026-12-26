@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
 
+import 'package:flutter/scheduler.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
@@ -244,6 +246,42 @@ void main() {
       expect(live, isNot(contains('user:pw')));
       expect(live, contains('https://host.test/a.flac?<redacted>'));
       await manager.flushPersistForTest();
+    });
+
+    testWidgets('帧外构建期 AppLog 写入推迟到帧末，不触发 Riverpod 断言', (tester) async {
+      // 复现 runApp 首帧 RootWidget.attach 的路径：Timer 内直接 buildScope，
+      // schedulerPhase 仍是 idle，只有 BuildOwner.debugBuilding 为真。
+      // 此时深层子树 build 中同步写 state 会命中 Riverpod
+      // 「构建中修改 provider」断言；异常打断挂载后，下一帧还会因残留在
+      // GlobalKey 注册表却不在 _inactiveElements 的半死 element 触发
+      // framework `_elements.contains(element)` 断言。
+      const probeKey = ValueKey('applog-build-probe');
+      var logInBuild = false;
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: Builder(
+            key: probeKey,
+            builder: (context) {
+              if (logInBuild) AppLog.info('t', 'during-build-log');
+              return const SizedBox.shrink();
+            },
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+      expect(SchedulerBinding.instance.schedulerPhase, SchedulerPhase.idle);
+      // 帧间直接 markNeedsBuild + buildScope，等价非帧内触发的一次构建。
+      logInBuild = true;
+      tester.element(find.byKey(probeKey)).markNeedsBuild();
+      tester.binding.buildOwner!.buildScope(tester.binding.rootElement!);
+      expect(tester.takeException(), isNull);
+      await tester.pump();
+      expect(
+        container.read(applicationLogsProvider).map((e) => e.message),
+        contains('during-build-log'),
+      );
+      await tester.pumpWidget(const SizedBox.shrink());
     });
   });
 }

@@ -15,7 +15,7 @@
 #   ./scripts/ohos/build-rust-ohos.sh --rust-dir <dir>    # xianyu_core crate dir (default: <proj>/rust)
 #
 # Artifacts:
-#   <rust>/target/<target>/release/libxianyu_core.so
+#   ${CARGO_TARGET_DIR:-<rust>/target}/<target>/release/libxianyu_core.so
 #   auto-copied to ohos/entry/libs/{arm64-v8a[,x86_64]}/ when ohos/entry exists
 
 set -uo pipefail
@@ -155,7 +155,9 @@ EOF
         continue
     fi
 
-    So="$RustDir/target/$Target/release/libxianyu_core.so"
+    # CARGO_TARGET_DIR（全机共享编译缓存）优先，未设时回退 <rust>/target
+    TargetDir="${CARGO_TARGET_DIR:-$RustDir/target}"
+    So="$TargetDir/$Target/release/libxianyu_core.so"
     [ -f "$So" ] || { echo "[ohos-rust] artifact missing: $So" >&2; failed="$failed $Target"; continue; }
     SoSize=$(du -m "$So" | cut -f1)
     echo "artifact: $So  (${SoSize} MB)"
@@ -166,7 +168,7 @@ EOF
         cp -f "$So" "$DestDir/libxianyu_core.so"
         echo "copied to: $DestDir/libxianyu_core.so"
     else
-        echo "[ohos-rust] WARN: ohos/entry missing ($MirrorDir) - run build-ohos.sh first; artifact kept under rust/target" >&2
+        echo "[ohos-rust] WARN: ohos/entry missing ($MirrorDir) - run build-ohos.sh first; artifact kept under $TargetDir" >&2
     fi
 done
 

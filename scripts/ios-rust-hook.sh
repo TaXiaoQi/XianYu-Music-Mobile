@@ -21,6 +21,9 @@ set -euo pipefail
 
 SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
+# cargo target 目录：CARGO_TARGET_DIR（全机共享编译缓存）优先，未设时回退 rust\target
+TARGET_DIR="${CARGO_TARGET_DIR:-$SRC/rust/target}"
+
 if [ "${XIANMU_SKIP_RUST:-}" = "1" ]; then
   echo "[ios-rust-hook] XIANMU_SKIP_RUST=1, skip"
   exit 0
@@ -43,18 +46,18 @@ cd "$SRC/rust"
 if [ "${PLATFORM_NAME:-}" = "iphonesimulator" ]; then
   echo "[ios-rust-hook] cargo build (simulator: aarch64-apple-ios-sim)"
   cargo build --release --target aarch64-apple-ios-sim
-  DYLIB="$SRC/rust/target/aarch64-apple-ios-sim/release/libxianyu_core.dylib"
+  DYLIB="$TARGET_DIR/aarch64-apple-ios-sim/release/libxianyu_core.dylib"
   if rustup target list --installed 2>/dev/null | grep -q '^x86_64-apple-ios$'; then
     echo "[ios-rust-hook] cargo build (simulator: x86_64-apple-ios)"
     cargo build --release --target x86_64-apple-ios
-    INTEL="$SRC/rust/target/x86_64-apple-ios/release/libxianyu_core.dylib"
+    INTEL="$TARGET_DIR/x86_64-apple-ios/release/libxianyu_core.dylib"
     lipo -create "$DYLIB" "$INTEL" -output "$DYLIB.sim.tmp"
     mv "$DYLIB.sim.tmp" "$DYLIB"
   fi
 else
   echo "[ios-rust-hook] cargo build (device: aarch64-apple-ios)"
   cargo build --release --target aarch64-apple-ios
-  DYLIB="$SRC/rust/target/aarch64-apple-ios/release/libxianyu_core.dylib"
+  DYLIB="$TARGET_DIR/aarch64-apple-ios/release/libxianyu_core.dylib"
 fi
 
 [ -f "$DYLIB" ] || { echo "[ios-rust-hook] dylib missing: $DYLIB" >&2; exit 1; }
