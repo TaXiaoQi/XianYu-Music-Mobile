@@ -8,7 +8,7 @@ import '../core/playlist_song_sync_state.dart';
 import '../ui/app_toast.dart';
 import '../ui/predictive_dialog_route.dart';
 import '../ui/press_scale.dart';
-import '../ui/sheet_dialog.dart';
+import '../ui/delete_scope_sheet.dart';
 import 'playlist_provider.dart';
 import 'playlist_store.dart';
 
@@ -50,90 +50,11 @@ Future<void> confirmRemovePlaylist(
     }
     return;
   }
-
-  final scheme = Theme.of(context).colorScheme;
-  final scope = await showSheetDialog<String>(
+  final scope = await showDeleteScopeSheet(
     context,
-    (ctx) => SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 10, 20, 6),
-              child: Column(
-                children: [
-                  Text(
-                    tr('该歌单已同步到云端'),
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    tr('请选择删除范围'),
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const Divider(height: 1),
-            PressableScale(
-              child: ListTile(
-                leading: Icon(
-                  Icons.devices_other_outlined,
-                  color: scheme.onSurfaceVariant,
-                  size: 22,
-                ),
-                title: Text(tr('删除本地（云端保留）')),
-                subtitle: Text(
-                  tr('仅删除本机，云端与其他设备保留'),
-                  style: const TextStyle(fontSize: 12),
-                ),
-                onTap: () => Navigator.pop(ctx, 'local'),
-              ),
-            ),
-            PressableScale(
-              child: ListTile(
-                leading: Icon(
-                  Icons.delete_forever_outlined,
-                  color: scheme.error,
-                  size: 22,
-                ),
-                title: Text(tr('删除全部')),
-                subtitle: Text(
-                  tr('本机、云端、其他设备一起删除'),
-                  style: const TextStyle(fontSize: 12),
-                ),
-                onTap: () => Navigator.pop(ctx, 'all'),
-              ),
-            ),
-            PressableScale(
-              child: ListTile(
-                leading: Icon(
-                  Icons.cloud_off_outlined,
-                  color: scheme.error,
-                  size: 22,
-                ),
-                title: Text(tr('仅保留本地')),
-                subtitle: Text(
-                  tr('云端与其他设备删除，本机保留'),
-                  style: const TextStyle(fontSize: 12),
-                ),
-                onTap: () => Navigator.pop(ctx, 'cloud'),
-              ),
-            ),
-          ],
-        ),
-      ),
-    ),
+    tr('该歌单已同步到云端'),
+    tr('请选择删除范围'),
+    true,
   );
   if (scope == null || !context.mounted) return;
   final manager = ref.read(playlistManagerProvider.notifier);
