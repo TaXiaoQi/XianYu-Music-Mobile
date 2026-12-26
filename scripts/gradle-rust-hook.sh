@@ -15,6 +15,9 @@ set -u
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 
+# cargo target 目录：CARGO_TARGET_DIR（全机共享编译缓存）优先，未设时回退 rust\target
+TARGET_DIR="${CARGO_TARGET_DIR:-$ROOT/rust/target}"
+
 [ "${XIANMU_SKIP_RUST:-0}" = "1" ] && exit 0
 
 # XIANMU_RUST_LIVE=1：由 bin/flutter 包装器在终端前台前置调用时开启——cargo/
@@ -155,7 +158,7 @@ if [ "$needSo" -eq 1 ]; then
     fi
   fi
   mkdir -p "$ROOT/android/app/src/main/jniLibs/arm64-v8a"
-  cp -f "$ROOT/rust/target/aarch64-linux-android/release/libxianyu_core.so" \
+  cp -f "$TARGET_DIR/aarch64-linux-android/release/libxianyu_core.so" \
         "$ROOT/android/app/src/main/jniLibs/arm64-v8a/"
   # 与 ps1 一致：清掉 jniLibs 下除目标 .so 外的其他 so（防历史产物混入打包）
   find "$ROOT/android/app/src/main/jniLibs" -type f -name '*.so' \

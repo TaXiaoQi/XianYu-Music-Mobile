@@ -136,24 +136,42 @@ class ApplicationLogManager extends StateNotifier<List<AppLogEntry>>
       category: category,
       message: message,
     );
-    // 构建期（persistentCallbacks 含 build/layout/paint）同步写 state 会
-    // 触发 Riverpod「widget tree 构建中修改 provider」断言红屏——三键导航
-    // 的预测返回链路在构建/导航同步段经 didPush/didPop 等打点即命中。
+    // 构建期同步写 state 会触发 Riverpod「widget tree 构建中修改 provider」
+    // 断言红屏：
+    // - 帧内 build/layout/paint：schedulerPhase == persistentCallbacks
+    //   （三键导航的预测返回链路在构建/导航同步段经 didPush/didPop 打点）；
+    // - runApp 的 RootWidget.attach 由 Timer 触发、直接跑 buildScope，
+    //   schedulerPhase 仍是 idle，只能靠 BuildOwner.debugBuilding（断言
+    //   模式有效）识别。漏判会让异常打断首帧挂载，残留「在 GlobalKey 注册表
+    //   里却不在 _inactiveElements」的半死 element，下一帧重挂载即触发
+    //   framework「_elements.contains(element) is not true」断言。
     // 推迟到帧末补记：条目时序不变，仅落盘与通知延后半帧。
     // 测试/纯 Dart 环境可能尚未初始化 WidgetsBinding：此时不访问
     // SchedulerBinding.instance（会抛 Binding 未初始化），直接更新内存日志。
     SchedulerPhase? schedulerPhase;
+    var building = false;
     try {
       schedulerPhase = SchedulerBinding.instance.schedulerPhase;
+      building = WidgetsBinding.instance.buildOwner?.debugBuilding ?? false;
     } catch (_) {
       schedulerPhase = null;
+      building = false;
     }
-    if (schedulerPhase == SchedulerPhase.persistentCallbacks) {
+    final outOfFrameBuild =
+        building &&
+        (schedulerPhase == SchedulerPhase.idle ||
+            schedulerPhase == SchedulerPhase.postFrameCallbacks);
+    if (schedulerPhase == SchedulerPhase.persistentCallbacks || building) {
       debugPrint('[AppLog:${level.value}] [$category] $message (deferred)');
       WidgetsBinding.instance.addPostFrameCallback((_) {
         state = _appendAndTrim(state, entry);
         _schedulePersist();
       });
+      if (outOfFrameBuild) {
+        // 帧外 buildScope（如 RootWidget.attach 的 Timer）不保证有帧在途：
+        // 主动确保帧末回调会被执行，避免日志条目滞留。
+        SchedulerBinding.instance.ensureVisualUpdate();
+      }
       return;
     }
     state = _appendAndTrim(state, entry);

@@ -459,7 +459,13 @@ ui.Image? captureRegionSync(
   double dpr, {
   Rect? region,
 }) {
-  final layer = box.debugLayer;
+  // 必须用 layer 而非 debugLayer：debugLayer 只在 assert 内赋值，
+  // release/profile 恒 null（框架 object.dart debugLayer 实现），同步
+  // 抓帧在正式包恒 null → 全部跌进 toImage 读回回退 → Impeller 上
+  // 抛「Null check operator」被吞 → 首烘永不完成、玻璃永久降级
+  // （2026/12/25 release 排查实证）
+  // ignore: invalid_use_of_protected_member
+  final layer = box.layer;
   if (layer is! OffsetLayer || !box.attached) return null;
   final w = ((region?.width ?? box.size.width) * dpr).round();
   final h = ((region?.height ?? box.size.height) * dpr).round();

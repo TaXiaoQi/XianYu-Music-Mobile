@@ -1,3 +1,4 @@
+import 'dart:async' show scheduleMicrotask;
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -14,7 +15,11 @@ import 'settings.dart';
 
 final rustInitProvider = FutureProvider<void>((ref) async {
   final sw = Stopwatch()..start();
-  AppLog.info('startup', 'Rust 初始化开始');
+  // 首个 await 前的同步段属于 Riverpod 的 provider 初始化期，此时经
+  // AppLog 同步写 ApplicationLogManager 会命中「初始化期间禁改其他
+  // provider」断言（schedulerPhase 为 idle，走不到日志门面的构建期
+  // 推迟分支），故推迟到微任务补记；await 之后的日志不受此限。
+  scheduleMicrotask(() => AppLog.info('startup', 'Rust 初始化开始'));
   try {
     final knownPlatform =
         !kIsWeb &&
