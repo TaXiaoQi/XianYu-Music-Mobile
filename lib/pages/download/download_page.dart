@@ -233,37 +233,53 @@ class _DownloadList extends ConsumerWidget {
         )
         .toList();
 
-    return ListView(
+    // 懒构建分区：避免 4000+ 下载记录一次性构造全部 Widget 与回调闭包。
+    final hasActive = active.isNotEmpty;
+    final hasFinished = finished.isNotEmpty;
+    final activeCount = hasActive ? 2 + active.length + (hasFinished ? 1 : 0) : 0;
+    final finishedCount = hasFinished ? 2 + finished.length : 0;
+    final historyHeaderIndex = activeCount + finishedCount;
+    final historyOffset = historyHeaderIndex + 1;
+    final totalCount =
+        historyOffset + (state.history.isEmpty ? 1 : state.history.length);
+
+    Widget itemBuilder(BuildContext ctx, int index) {
+      if (index < activeCount) {
+        if (index == 0) return _dlSectionHeader(ctx, tr('下载中'));
+        if (index == active.length + 1) {
+          return const Divider(height: 24);
+        }
+        return _ActiveTaskTile(task: active[index - 1]);
+      }
+      final fIndex = index - activeCount;
+      if (fIndex < finishedCount) {
+        if (fIndex == 0) return _dlSectionHeader(ctx, tr('最近完成'));
+        if (fIndex == finished.length + 1) return const Divider(height: 24);
+        final t = finished[fIndex - 1];
+        return _FinishedTaskTile(
+          task: t,
+          onDismiss: () => notifier.removeTask(t.songPath),
+        );
+      }
+      if (index == historyHeaderIndex) {
+        return _dlSectionHeader(ctx, tr('下载记录'));
+      }
+      if (state.history.isEmpty) return _dlEmpty(ctx, scheme);
+      final e = state.history[index - historyOffset];
+      return _HistoryTile(
+        entry: e,
+        onPlay: () => _dlPlay(ctx, ref, e),
+        onRemove: () => notifier.removeHistory(e.songPath),
+      );
+    }
+
+    return ListView.builder(
       padding: EdgeInsets.only(
         top: contentTop ?? 0,
         bottom: (hasSong ? 92.0 : 24.0) + MediaQuery.paddingOf(context).bottom,
       ),
-      children: [
-        if (active.isNotEmpty) ...[
-          _dlSectionHeader(context, tr('下载中')),
-          for (final t in active) _ActiveTaskTile(task: t),
-          if (finished.isNotEmpty) const Divider(height: 24),
-        ],
-        if (finished.isNotEmpty) ...[
-          _dlSectionHeader(context, tr('最近完成')),
-          for (final t in finished)
-            _FinishedTaskTile(
-              task: t,
-              onDismiss: () => notifier.removeTask(t.songPath),
-            ),
-          const Divider(height: 24),
-        ],
-        _dlSectionHeader(context, tr('下载记录')),
-        if (state.history.isEmpty)
-          _dlEmpty(context, scheme)
-        else
-          for (final e in state.history)
-            _HistoryTile(
-              entry: e,
-              onPlay: () => _dlPlay(context, ref, e),
-              onRemove: () => notifier.removeHistory(e.songPath),
-            ),
-      ],
+      itemCount: totalCount,
+      itemBuilder: itemBuilder,
     );
   }
 }

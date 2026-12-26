@@ -332,7 +332,7 @@ class _SongsListViewState extends ConsumerState<SongsListView> {
                         builder: (context, rowRef, _) {
                           final isFav = rowRef.watch(
                             favoritesProvider.select(
-                              (st) => st.entries.any((e) => e.path == s.path),
+                              (st) => st.contains(s.path),
                             ),
                           );
                           return IconButton(
