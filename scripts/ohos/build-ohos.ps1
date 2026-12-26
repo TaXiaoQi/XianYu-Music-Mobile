@@ -202,26 +202,35 @@ try {
     $bpJson5 = Join-Path $MirrorDir 'ohos\build-profile.json5'
 
     # signingConfigs source, in order of preference:
-    # 1. main project ohos/build-profile.json5 (DevEco "Automatically generate
-    #    signature" run on the main project - the project the user actually
-    #    opens; material is machine-wide in ~\.ohos\config and bound to the
-    #    release bundle name com.xianyumusic.app). Main FIRST: fresh signing
-    #    immediately wins over stale mirror material.
-    # 2. the mirror's existing signingConfigs (auto-signing run on the mirror
-    #    project, or a prior canonical write).
+    # 1. ohos/signing.local.json (GITIGNORED local-only file: storeFile/profile/certpath
+    #    + storePassword/keyPassword hex or plain). Keeps the tracked
+    #    ohos/build-profile.json5 permanently free of signing secrets and without
+    #    skip-worktree.
+    # 2. legacy non-empty signingConfigs still present in build-profile.json5
+    #    (transition fallback; removed again in finally after build).
     # 3. PoC debug profile (D:\xianyu-poc) - LAST RESORT ONLY: bound to the
     #    retired cn.xianyumusic.xianyu_ohos_poc name, cannot sign
     #    com.xianyumusic.app (kept for a legacy-name rebuild only).
     $sign = '[]'
     foreach ($src in @(
-        @{ Label = 'MAIN project build-profile'; Path = (Join-Path $ProjectRoot 'ohos\build-profile.json5') },
-        @{ Label = 'mirror build-profile';       Path = $bpJson5 }
+        @{ Label = 'MAIN project signing.local.json'; Path = (Join-Path $ProjectRoot 'ohos\signing.local.json') },
+        @{ Label = 'mirror signing.local.json';       Path = (Join-Path $MirrorDir 'ohos\signing.local.json') },
+        @{ Label = 'mirror build-profile';            Path = $bpJson5 }
     )) {
         if ($sign -eq '[]' -and (Test-Path $src.Path)) {
             $content = [System.IO.File]::ReadAllText($src.Path, [System.Text.UTF8Encoding]::new($false))
-            if ($content -match '"signingConfigs"\s*:\s*(\[[^\]]*\])') {
-                $sign = $Matches[1].Trim()
-                Write-Host "[ohos] signingConfigs imported from $($src.Label)"
+            if ($src.Label -like '*signing.local.json') {
+                $trimmed = $content.Trim()
+                if ($trimmed.StartsWith('[') -and $trimmed -ne '[]') {
+                    $sign = $trimmed
+                    Write-Host "[ohos] signingConfigs imported from $($src.Label)"
+                }
+            } elseif ($content -match '"signingConfigs"\s*:\s*(\[[^\]]*\])') {
+                $candidate = $Matches[1].Trim()
+                if ($candidate -ne '[]') {
+                    $sign = $candidate
+                    Write-Host "[ohos] signingConfigs imported from $($src.Label)"
+                }
             }
         }
     }
@@ -241,6 +250,7 @@ try {
     }
     if (Test-Path $bpJson5) {
         $existing = [System.IO.File]::ReadAllText($bpJson5, [System.Text.UTF8Encoding]::new($false))
+        $script:OrigBpRawForRestore = $existing
         $canonical = @'
 
 {
@@ -493,10 +503,20 @@ try {
     }
 } finally { Pop-Location }
 } finally {
-    # 无论成败（含 rust 步骤、构建失败、Ctrl-C）：仅释放互斥标记。依赖态驻留
+    # 无论成败（含 rust 步骤、构建失败、Ctrl-C）：先恢复无密钥的干净 build-profile.json5，
+    # 防止临时注入的 signingConfigs 残留在 tracked 文件里被误提交；再释放互斥标记。
     # ohos（驻留态模型，2026-09-15）：DevEco/hvigor 的 FlutterTask 需要 fork 态
     # package_config 才能编译；切回 android 由下一次安卓命令的
     # Restore-XianyuAndroidPubState 自愈（见 pub-state.ps1 头注释）
+    try {
+        $cleanBpPath = Join-Path $MirrorDir 'ohos\build-profile.json5'
+        if ($script:OrigBpRawForRestore -and (Test-Path $cleanBpPath)) {
+            [System.IO.File]::WriteAllText($cleanBpPath, $script:OrigBpRawForRestore, [System.Text.UTF8Encoding]::new($false))
+            Write-Host '[ohos] build-profile.json5 restored to pre-build (secret-free) content'
+        }
+    } catch {
+        Write-Host "[ohos] WARNING: failed to clean build-profile.json5: $($_.Exception.Message)" -ForegroundColor Yellow
+    }
     Exit-XianyuOhosPubState -Root $MirrorDir -KeepState
 }
 

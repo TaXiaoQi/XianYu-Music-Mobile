@@ -98,6 +98,7 @@ app.*.map.json
 # Signing credentials — never commit
 /android/key.properties
 /android/app/*.keystore
+/ohos/signing.local.json
 /android/app/*.jks
 
 # HiCar SDK：华为协议限制再分发，准入后本地放置（见 android/app/build.gradle.kts）
