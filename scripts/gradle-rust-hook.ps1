@@ -3,6 +3,13 @@ $realSource = Split-Path -Parent $PSScriptRoot
 
 if ($env:XIANMU_SKIP_RUST -eq "1") { exit 0 }
 
+# 持久环境里的 RUSTC_WRAPPER=sccache 与 ascii-env 拷贝版 rustc 在本机安全策略下
+# 创建临时目录/写 .d 依赖文件均报 os error 5（拒绝访问）。子进程统一走标准工具链，
+# 并从显式 ProcessStartInfo 环境中剔除（ProcessStartInfo 继承当前进程环境快照）。
+foreach ($k in @("RUSTC_WRAPPER", "RUSTC_WORKSPACE_WRAPPER", "RUSTC", "CARGO_MAKEFLAGS")) {
+    Remove-Item "Env:$k" -ErrorAction SilentlyContinue
+}
+
 $soFile     = Join-Path $realSource "android\app\src\main\jniLibs\arm64-v8a\libxianyu_core.so"
 $bindings   = Join-Path $realSource "lib\src\rust\frb_generated.dart"
 $rustSrcDir = Join-Path $realSource "rust\src"
@@ -80,21 +87,31 @@ if ("$env:TEMP$env:TMP" -match '[^\x00-\x7F]') {
     New-Item -ItemType Directory -Force -Path $asciiTmp | Out-Null
     $asciiTmpOverride = $asciiTmp
 }
-$asciiNdk   = Join-Path $asciiBase 'ndk-copy'
-$asciiRustc = Join-Path $asciiBase 'rust-tc-real\bin\rustc.exe'
+# ascii-env 内的 ndk-copy/clang 与 rust-tc-real/rustc 在本机被禁止写输出文件，
+# 统一使用官方 Android SDK NDK；若 NDK 路径含非 ASCII 字符（中文用户名），通过
+# Public 下的纯 ASCII Junction 引用，避免 clang/ld.lld 打开中文 sysroot 失败。
 $env:ANDROID_HOME     = "$env:LOCALAPPDATA\Android\Sdk"
 $env:ANDROID_SDK_ROOT = $env:ANDROID_HOME
-if (Test-Path $asciiNdk) {
-    $env:ANDROID_NDK_HOME = $asciiNdk
-    $env:ANDROID_NDK_ROOT = $asciiNdk
-} else {
-    $ndkRoot = Join-Path $env:ANDROID_HOME "ndk"
-    if (Test-Path $ndkRoot) {
-        $ndkVer = Get-ChildItem $ndkRoot -Directory | Sort-Object Name -Descending | Select-Object -First 1
-        if ($ndkVer) { $env:ANDROID_NDK_HOME = $ndkVer.FullName; $env:ANDROID_NDK_ROOT = $ndkVer.FullName }
+$ndkRoot = Join-Path $env:ANDROID_HOME "ndk"
+if (Test-Path $ndkRoot) {
+    $cands = @(Get-ChildItem $ndkRoot -Directory | Sort-Object Name -Descending |
+        Where-Object { Test-Path (Join-Path $_.FullName 'toolchains\llvm\prebuilt\windows-x86_64\bin\clang.exe') })
+    $ndkVer = $cands | Where-Object { $_.Name -eq '27.1.12297006' } | Select-Object -First 1
+    if (-not $ndkVer) { $ndkVer = $cands | Select-Object -First 1 }
+    if ($ndkVer) {
+        $ndkPath = $ndkVer.FullName
+        if ("$ndkPath" -match '[^\x00-\x7F]') {
+            $asciiNdkLink = Join-Path $env:PUBLIC "XianyuMusic\android-ndk-$($ndkVer.Name)"
+            if (-not (Test-Path $asciiNdkLink)) {
+                New-Item -ItemType Directory -Force -Path (Split-Path $asciiNdkLink) | Out-Null
+                cmd /c mklink /J "`"$asciiNdkLink`"" "`"$ndkPath`"" | Out-Null
+            }
+            if (Test-Path $asciiNdkLink) { $ndkPath = $asciiNdkLink }
+        }
+        $env:ANDROID_NDK_HOME = $ndkPath
+        $env:ANDROID_NDK_ROOT = $ndkPath
     }
 }
-if (Test-Path $asciiRustc) { $env:RUSTC = $asciiRustc }
 $env:Path = "$cargoBin;" + $env:Path
 
 if ($needCodegen) {
@@ -139,8 +156,8 @@ if ($needCodegen) {
             $clangRes = Get-ChildItem "C:\Program Files\LLVM\lib\clang" -Directory -ErrorAction SilentlyContinue |
                 Sort-Object Name -Descending | Select-Object -First 1
             if ($null -ne $clangRes) {
-                $inc = Join-Path $clangRes.FullName "include"
-                $extra = "-I`"$inc`""
+                $inc = (Join-Path $clangRes.FullName "include").Replace("\", "/")
+                $extra = "-I$inc"
                 if ($env:BINDGEN_EXTRA_CLANG_ARGS) {
                     $env:BINDGEN_EXTRA_CLANG_ARGS = "$($env:BINDGEN_EXTRA_CLANG_ARGS) $extra"
                 } else {
@@ -187,54 +204,71 @@ if ($needSo) {
         if (-not (Test-Path $cargoExe)) { $cargoExe = "cargo" }
         $pInfo = New-Object System.Diagnostics.ProcessStartInfo
         $pInfo.FileName = $cargoExe
-        $pInfo.Arguments = "ndk -t arm64-v8a build --release"
+        # 绕过 cargo-ndk 链接包装器（其转发的非 UTF-8 中文路径会让 ld.lld 打不开 sysroot 库）：
+        # 直接用官方 NDK clang 链接器跑纯 cargo build，并通过显式 ASCII --sysroot 规避
+        # 中文 .rustup 路径被 ld.lld 窄字符 fopen 读取失败的问题。
+        $pInfo.Arguments = "build --release --target aarch64-linux-android -p xianyu_mobile"
         $pInfo.WorkingDirectory = Join-Path $realSource "rust"
         $pInfo.UseShellExecute = $false
         $pInfo.CreateNoWindow = $true
-        # XIANMU_RUST_LIVE=1：包装器/profile 在终端前台前置调用时开启——cargo 输出
-        # 直出终端（进度条实时可见），不重定向不落日志；gradle rustHook 内部调用
-        # 保持「重定向 + 落 rust-hook.log」行为不变。
+
+        # 显式清理子进程里的包装器与失效环境（含持久环境继承的 sccache）
+        foreach ($k in @("RUSTC_WRAPPER", "RUSTC_WORKSPACE_WRAPPER", "RUSTC", "CARGO_MAKEFLAGS", "BINDGEN_EXTRA_CLANG_ARGS")) {
+            if ($pInfo.EnvironmentVariables.ContainsKey($k)) { $pInfo.EnvironmentVariables.Remove($k) }
+        }
+
         $live = ($env:XIANMU_RUST_LIVE -eq "1")
         $pInfo.RedirectStandardOutput = (-not $live)
         $pInfo.RedirectStandardError = (-not $live)
-        # Windows 中文用户名 TEMP 问题的子进程覆盖（见 asciiTmpOverride 说明）。
-        if ($asciiTmpOverride) {
-            $pInfo.EnvironmentVariables["TEMP"] = $asciiTmpOverride
-            $pInfo.EnvironmentVariables["TMP"]  = $asciiTmpOverride
+
+        # 子进程 TEMP/TMP 始终使用纯 ASCII 路径，杜绝 sccache/链接器临时文件中文路径问题
+        $childTmp = if ($asciiTmpOverride) { $asciiTmpOverride } else { Join-Path $env:PUBLIC "XianyuMusic\tmp" }
+        if ("$childTmp" -match '[^\x00-\x7F]') { $childTmp = "C:\Windows\Temp" }
+        New-Item -ItemType Directory -Force -Path $childTmp | Out-Null
+        $pInfo.EnvironmentVariables["TEMP"] = $childTmp
+        $pInfo.EnvironmentVariables["TMP"]  = $childTmp
+        $pInfo.EnvironmentVariables["CARGO_INCREMENTAL"] = "0"
+        $pInfo.EnvironmentVariables["CARGO_TARGET_DIR"] = $cargoTargetDir
+
+        # Rust sysroot 的 ASCII Junction（rustc 会 canonicalize RUSTUP_HOME，故用显式 --sysroot 字符串）
+        $rustupHomeDir = if ($env:RUSTUP_HOME) { $env:RUSTUP_HOME } else { Join-Path $env:USERPROFILE ".rustup" }
+        $tcRoot = Join-Path $rustupHomeDir "toolchains"
+        $tcDir = Get-ChildItem $tcRoot -Directory -ErrorAction SilentlyContinue |
+            Where-Object { Test-Path (Join-Path $_.FullName "lib\rustlib\aarch64-linux-android\lib") } |
+            Sort-Object Name -Descending | Select-Object -First 1
+        if (-not $tcDir) { throw "[rust-hook] 未找到含 aarch64-linux-android 标准库的工具链 (rustup target add aarch64-linux-android)" }
+        $pubRoot = Join-Path $env:PUBLIC "XianyuMusic"
+        $tcLink = Join-Path $pubRoot "rustup-toolchains"
+        if (-not (Test-Path $tcLink)) {
+            New-Item -ItemType Directory -Force -Path $pubRoot | Out-Null
+            cmd /c mklink /J "`"$tcLink`"" "`"$tcRoot`"" | Out-Null
         }
-        # rquickjs-sys 0.12+ 的 bindgen 需要 libclang：机器装有 LLVM 时自动注入路径
-        # （Gradle daemon 不继承新装软件的 PATH 变更，须显式传入）。
+        $tcBase = if (Test-Path (Join-Path $tcLink $tcDir.Name)) { $tcLink } else { $tcRoot }
+        $sysrootFwd = (Join-Path $tcBase $tcDir.Name).Replace("\", "/")
+
+        # NDK 工具链路径（上方已确保非 ASCII 时转为 ASCII Junction）
+        $ndkFwd = "$env:ANDROID_NDK_HOME".Replace("\", "/")
+        $llvmBinDir = "$env:ANDROID_NDK_HOME\toolchains\llvm\prebuilt\windows-x86_64\bin"
+        $clangResVer = (Get-ChildItem "$env:ANDROID_NDK_HOME\toolchains\llvm\prebuilt\windows-x86_64\lib\clang" -Directory |
+            Sort-Object Name -Descending | Select-Object -First 1).Name
+        $ndkResIncFwd = "$ndkFwd/toolchains/llvm/prebuilt/windows-x86_64/lib/clang/$clangResVer/include"
+        $ndkUnwindLibFwd = "$ndkFwd/toolchains/llvm/prebuilt/windows-x86_64/lib/clang/$clangResVer/lib/linux/aarch64"
+        $ndkSysrootFwd = "$ndkFwd/toolchains/llvm/prebuilt/windows-x86_64/sysroot"
+
+        $pInfo.EnvironmentVariables["CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER"] = "$llvmBinDir\aarch64-linux-android21-clang.cmd"
+        $pInfo.EnvironmentVariables["CC_aarch64_linux_android"] = "$llvmBinDir\clang.exe"
+        $pInfo.EnvironmentVariables["CXX_aarch64_linux_android"] = "$llvmBinDir\clang++.exe"
+        $pInfo.EnvironmentVariables["AR_aarch64_linux_android"] = "$llvmBinDir\llvm-ar.exe"
+        $pInfo.EnvironmentVariables["CFLAGS_aarch64_linux_android"] = "--target=aarch64-linux-android21"
+        $pInfo.EnvironmentVariables["RUSTFLAGS"] = "-C link-arg=-Wl,-z,max-page-size=16384 --sysroot=$sysrootFwd -C link-arg=-L$ndkUnwindLibFwd"
+
+        # bindgen：内置头（stdbool.h/stdint.h）统一用当前 NDK clang 自带目录，避免与 libclang 版本错配
+        if (Test-Path (Join-Path $llvmBinDir "clang.exe")) { $pInfo.EnvironmentVariables["CLANG_PATH"] = "$llvmBinDir\clang.exe" }
         $llvmBin = "C:\Program Files\LLVM\bin"
-        if ((Test-Path (Join-Path $llvmBin "libclang.dll")) -and -not $pInfo.EnvironmentVariables.ContainsKey("LIBCLANG_PATH")) {
-            $pInfo.EnvironmentVariables["LIBCLANG_PATH"] = $llvmBin
-        }
-        # 本机 NDK sysroot 缺 stdbool.h 等编译器头文件：把 LLVM 自带的 clang 内置
-        # 头文件目录追加进 bindgen 搜索路径（进程环境变量，子进程继承）。
-        if (Test-Path (Join-Path $llvmBin "libclang.dll")) {
-            $clangRes = Get-ChildItem "C:\Program Files\LLVM\lib\clang" -Directory -ErrorAction SilentlyContinue |
-                Sort-Object Name -Descending | Select-Object -First 1
-            if ($null -ne $clangRes) {
-                $inc = Join-Path $clangRes.FullName "include"
-                $extra = "-I`"$inc`""
-                if ($env:BINDGEN_EXTRA_CLANG_ARGS) {
-                    $env:BINDGEN_EXTRA_CLANG_ARGS = "$($env:BINDGEN_EXTRA_CLANG_ARGS) $extra"
-                } else {
-                    $env:BINDGEN_EXTRA_CLANG_ARGS = $extra
-                }
-            }
-        }
-        # Google Play 16 KB page size（targetSdk 35+ 硬性要求）：显式钉死 LOAD 段
-        # 16KB 对齐，不依赖 NDK r27+ 的默认行为（ascii-env 的 ndk-copy 等旧版工具链
-        # 会回退 4KB 对齐导致 Play 拒审）。对 4KB 内核设备完全兼容，仅段填充变大。
-        # RUSTFLAGS 环境变量优先级高于 cargo config；已设置时追加而非覆盖。
-        $alignFlag = "-C link-arg=-Wl,-z,max-page-size=16384"
-        if ($pInfo.EnvironmentVariables.ContainsKey("RUSTFLAGS")) {
-            if ($pInfo.EnvironmentVariables["RUSTFLAGS"] -notlike "*max-page-size*") {
-                $pInfo.EnvironmentVariables["RUSTFLAGS"] += " $alignFlag"
-            }
-        } else {
-            $pInfo.EnvironmentVariables["RUSTFLAGS"] = $alignFlag
-        }
+        if (Test-Path (Join-Path $llvmBin "libclang.dll")) { $pInfo.EnvironmentVariables["LIBCLANG_PATH"] = $llvmBin }
+        $incArg = "-I$ndkResIncFwd"
+        $pInfo.EnvironmentVariables["BINDGEN_EXTRA_CLANG_ARGS"] = "--target=aarch64-linux-android21 --sysroot=$ndkSysrootFwd $incArg -I$ndkSysrootFwd/usr/include/aarch64-linux-android -I$ndkSysrootFwd/usr/include"
+
         $p = [System.Diagnostics.Process]::Start($pInfo)
         if ($live) {
             $p.WaitForExit()
@@ -250,7 +284,7 @@ if ($needSo) {
             }
         }
         if ($p.ExitCode -ne 0) {
-            throw "[rust-hook] cargo ndk build failed (exit=$($p.ExitCode))"
+            throw "[rust-hook] cargo build (android arm64 release) failed (exit=$($p.ExitCode))"
         }
     } finally { Pop-Location }
     $src = Join-Path $cargoTargetDir "aarch64-linux-android\release\libxianyu_core.so"
