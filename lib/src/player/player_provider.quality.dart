@@ -142,25 +142,23 @@ extension PlayerNotifierQuality on PlayerNotifier {
           }
         }
       }
-      if (out.isEmpty) {
-        try {
-          final engine = stateRef.read(pluginEngineProvider).valueOrNull;
-          final meta = engine?.metadataOf(pid);
-          final raw = meta?['supportedQualities'];
-          AppLog.debug(
-            'quality',
-            '[quality] declared pid=$pid meta=${meta == null ? 'null' : 'ok'} '
-                'supportedQualities=$raw',
-          );
-          if (raw is List) {
-            for (final dq in raw) {
-              final norm = PluginEngine.normalizeQualityKey(dq);
-              if (norm != null) out.add(norm);
-            }
+      try {
+        final engine = stateRef.read(pluginEngineProvider).valueOrNull;
+        final meta = engine?.metadataOf(pid);
+        final raw = meta?['supportedQualities'];
+        AppLog.debug(
+          'quality',
+          '[quality] declared pid=$pid meta=${meta == null ? 'null' : 'ok'} '
+              'supportedQualities=$raw',
+        );
+        if (raw is List) {
+          for (final dq in raw) {
+            final norm = PluginEngine.normalizeQualityKey(dq);
+            if (norm != null) out.add(norm);
           }
-        } catch (_) {
-          // 读取失败按默认值处理
         }
+      } catch (_) {
+        // 读取失败时保留 _types 已声明的档位
       }
       if (out.isEmpty) {
         out.addAll(const {'128k', '320k', 'flac'});
@@ -314,7 +312,7 @@ extension PlayerNotifierQuality on PlayerNotifier {
         unawaited(
           guardFuture(
             persistSession(),
-            tag: 'lib/src/player/player_provider.quality.dart:315',
+            tag: 'lib/src/player/player_provider.quality.dart:313',
           ),
         );
       }
@@ -364,7 +362,7 @@ extension PlayerNotifierQuality on PlayerNotifier {
       unawaited(
         guardFuture(
           streamCacheBeginUrlDownload(url: clean, headers: jsonEncode(h)),
-          tag: 'lib/src/player/player_provider.quality.dart:365',
+          tag: 'lib/src/player/player_provider.quality.dart:363',
         ),
       );
     } catch (e) {
@@ -532,7 +530,7 @@ extension PlayerNotifierQuality on PlayerNotifier {
         unawaited(
           guardFuture(
             _probeInBackground(probe, declared, base),
-            tag: 'lib/src/player/player_provider.quality.dart:533',
+            tag: 'lib/src/player/player_provider.quality.dart:531',
           ),
         );
         return base;
