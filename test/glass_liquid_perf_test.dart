@@ -126,7 +126,7 @@ void main() {
     await ensureIconSamplerPlaceholder();
     expect(iconSamplerPlaceholder, isNotNull);
     final program = await ui.FragmentProgram.fromAsset(
-      'assets/shaders/xianyu_liquid.frag',
+      'packages/liquid_droplet_glass/shaders/liquid_glass.frag',
     );
     final probe = program.fragmentShader();
     expect(probe, isNotNull);
@@ -210,7 +210,7 @@ void main() {
   ) async {
     await ensureIconSamplerPlaceholder();
     liquidGlassOverrideProgramFuture = ui.FragmentProgram.fromAsset(
-      'assets/shaders/xianyu_liquid.frag',
+      'packages/liquid_droplet_glass/shaders/liquid_glass.frag',
     );
     Widget buildSurface({required double sigma, ui.Image? snap}) {
       return MaterialApp(

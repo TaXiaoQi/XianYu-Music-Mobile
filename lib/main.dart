@@ -6,7 +6,6 @@ import 'package:audio_service/audio_service.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:xianyu_client_shared/client_hooks.dart';
@@ -40,9 +39,6 @@ import 'src/navigation/routes.dart';
 import 'src/trial/trial_gate.dart';
 import 'src/watch_link/watch_link_provider.dart';
 import 'src/widgets/xianyu_glass.dart' show ensureIconSamplerPlaceholder;
-import 'dart:ui' as ui show FragmentProgram;
-import 'package:liquid_droplet_glass/liquid_droplet_glass.dart'
-    show liquidGlassOverrideProgramFuture;
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -104,39 +100,15 @@ Future<void> main() async {
   // 歌词字体属于 lyrics 域：由该域监听设置加载，core/settings 不再反向依赖 lyrics。
   container.read(lyricFontBootstrapProvider);
 
-  // 水滴独立库 shader 注入先于采样器占位启动：AssetManifest 校验 + 程序
-  // 编译走 IO 线程，与下方 await 的占位图预热并行（串行会在 runApp 前
-  // 多垫一次资产加载耗时）。消费方（Dart 侧 await 该 Future）晚于两者
-  // 完成，赋值先后不影响语义
-  liquidGlassOverrideProgramFuture = ui.FragmentProgram.fromAsset(
-    'assets/shaders/xianyu_liquid.frag',
-  );
-
-  // ImageFilter.shader 校验要求索引 ≥1 的采样器已绑定：预热 1×1 占位图，
-  // 栏内容纹理未捕获时兜底（运行期才创建会与首帧渲染竞态抛
-  // "missing a sampler uniform"）。必须在 runApp 前完成（首帧即可能
-  // 触发玻璃 shader）
+  // 液态 shader 由 liquid_droplet_glass 内置 flutter.shaders 资产自加载；
+  // 此处仅在 runApp 前预热库内共享的 1×1 采样器占位图，避免首帧绑定竞态
+  // 触发 Impeller "missing a sampler uniform"。
   await ensureIconSamplerPlaceholder();
 
-  unawaited(
-    guardFuture(
-      LiquidGlassWidgets.initialize(
-        enablePerformanceMonitor: false,
-        warmUpMode: GlassWarmUpMode.never,
-      ).catchError((Object e) {
-        AppLog.debug('async', '忽略异步异常: $e');
-      }),
-      tag: 'lib/main.dart:122',
-    ),
-  );
-
   runApp(
-    LiquidGlassWidgets.wrap(
-      adaptiveQuality: false,
-      child: UncontrolledProviderScope(
-        container: container,
-        child: const AppWarmupRunner(child: TrialGate(child: XianYuApp())),
-      ),
+    UncontrolledProviderScope(
+      container: container,
+      child: const AppWarmupRunner(child: TrialGate(child: XianYuApp())),
     ),
   );
 
@@ -202,7 +174,7 @@ Future<void> main() async {
           AppLog.error('startup', 'AudioService 初始化失败: $e\n$st');
         },
       ),
-      tag: 'lib/main.dart:183',
+      tag: 'lib/main.dart:155',
     ),
   );
 }
@@ -244,7 +216,7 @@ void _installErrorReporting(ProviderContainer container) {
               .catchError((Object e) {
                 AppLog.warn('startup', 'flutter error report failed: $e');
               }),
-          tag: 'lib/main.dart:235',
+          tag: 'lib/main.dart:207',
         ),
       );
     } catch (e) {
@@ -271,7 +243,7 @@ void _installErrorReporting(ProviderContainer container) {
               .catchError((Object e) {
                 AppLog.warn('startup', 'platform error report failed: $e');
               }),
-          tag: 'lib/main.dart:262',
+          tag: 'lib/main.dart:234',
         ),
       );
     } catch (e) {
@@ -311,7 +283,7 @@ class _AppWarmupRunnerState extends ConsumerState<AppWarmupRunner>
         unawaited(
           guardFuture(
             container.read(dlnaCastProvider.notifier).applyRendererSetting(),
-            tag: 'lib/main.dart:312',
+            tag: 'lib/main.dart:284',
           ),
         );
       }
@@ -326,7 +298,7 @@ class _AppWarmupRunnerState extends ConsumerState<AppWarmupRunner>
         state == AppLifecycleState.paused ||
         state == AppLifecycleState.hidden) {
       unawaited(
-        guardFuture(flushPendingSectionMarks(), tag: 'lib/main.dart:329'),
+        guardFuture(flushPendingSectionMarks(), tag: 'lib/main.dart:301'),
       );
     }
   }

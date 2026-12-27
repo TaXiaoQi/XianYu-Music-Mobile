@@ -42,7 +42,9 @@ dependencies:
 
   # 液态玻璃水滴指示器独立效果库（本地仓，同根目录）
   liquid_droplet_glass:
-    path: ../liquid_droplet_glass
+    git:
+      url: https://github.com/TaXiaoQi/liquid_droplet_glass.git
+      ref: 05f3ddc806b676d3cb5bddb0909689ff1f0b1d39
 
   # 国际化：本地化代理 + intl 复数/日期格式化
   flutter_localizations:
@@ -112,7 +114,6 @@ dependencies:
   # 且 share_plus 13.x 已迁移到 Flutter Built-in Kotlin，消除 KGP 警告。
   file_picker: ^12.0.0
   permission_handler: ^11.3.0
-  liquid_glass_widgets: ^0.30.1
 
   # 诊断日志分享（Android 系统分享面板）
   share_plus: ^13.3.0
@@ -135,10 +136,6 @@ dependencies:
   webview_flutter: ^4.13.0
   webview_flutter_android: ^4.14.1
   pinyin: ^3.3.0
-  # 修复构建警告「Expected to find fonts for packages/cupertino_icons/CupertinoIcons」：
-  # liquid_glass_widgets 代码里硬编码引用了 CupertinoIcons 字体常量，但其 pubspec
-  # 未声明 cupertino_icons 依赖（上游 bug），需在本工程补上。tree-shake 后体积≈0。
-  cupertino_icons: ^1.0.8
   audio_session: ^0.1.25
   # 屏幕常亮（歌词页歌词显示期间保持亮屏，WakelockPlus.enable/disable）。
   # 官方支持 Android/iOS/桌面端；ohos 无实现，端上按 PlatformCaps 跳过
@@ -239,7 +236,6 @@ flutter:
 
   shaders:
     - assets/shaders/liquid_wave.frag
-    - assets/shaders/xianyu_liquid.frag
 
   # To add assets to your application, add an assets section, like this:
   # assets:

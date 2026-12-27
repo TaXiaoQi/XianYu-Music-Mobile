@@ -258,14 +258,6 @@ packages:
       url: "https://pub.flutter-io.cn"
     source: hosted
     version: "1.0.2"
-  cupertino_icons:
-    dependency: "direct main"
-    description:
-      name: cupertino_icons
-      sha256: "41e005c33bd814be4d3096aff55b1908d419fde52ca656c8c47719ec745873cd"
-      url: "https://pub.flutter-io.cn"
-    source: hosted
-    version: "1.0.9"
   cupertino_ui:
     dependency: transitive
     description:
@@ -806,18 +798,12 @@ packages:
   liquid_droplet_glass:
     dependency: "direct main"
     description:
-      path: "../liquid_droplet_glass"
-      relative: true
-    source: path
-    version: "0.1.0"
-  liquid_glass_widgets:
-    dependency: "direct main"
-    description:
-      name: liquid_glass_widgets
-      sha256: "6eb319af884c7269403089873dfe7a2d948cbbf384b856ea3518d4a187aa5314"
-      url: "https://pub.flutter-io.cn"
-    source: hosted
-    version: "0.30.2"
+      path: "."
+      ref: "05f3ddc806b676d3cb5bddb0909689ff1f0b1d39"
+      resolved-ref: "05f3ddc806b676d3cb5bddb0909689ff1f0b1d39"
+      url: "https://github.com/TaXiaoQi/liquid_droplet_glass.git"
+    source: git
+    version: "0.2.0"
   logging:
     dependency: transitive
     description:
