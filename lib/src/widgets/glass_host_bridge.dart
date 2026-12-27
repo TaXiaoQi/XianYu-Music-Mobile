@@ -27,7 +27,8 @@ void configureLiquidGlassHost() {
   h.onUnregisterChromeFace = unregisterChromeFace;
   h.onChromeFaceStaticOrigin = chromeFaceStaticOrigin;
   h.onCaptureRegionSync = captureRegionSync;
-  LiquidGlassBackdropStore.instance.start(() => appRootCaptureKey.currentContext);
+  LiquidGlassBackdropStore.instance.start(
+      () => dropletPageCaptureKey.currentContext ?? appRootCaptureKey.currentContext);
   chromeGlassFrame.addListener(LiquidGlassBackdropStore.instance.scheduleRefresh);
   globalScrollTick.addListener(LiquidGlassBackdropStore.instance.scheduleRefresh);
 }
