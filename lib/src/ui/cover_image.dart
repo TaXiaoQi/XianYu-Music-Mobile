@@ -402,7 +402,7 @@ class _CoverImageState extends ConsumerState<CoverImage> {
     unawaited(
       guardFuture(
         _prewarmThumbPath(songPath, dbPath, cacheRoot),
-        tag: 'lib/src/ui/cover_image.dart:397',
+        tag: 'lib/src/ui/cover_image.dart:403',
       ),
     );
     if (hadFull) return;
@@ -419,7 +419,7 @@ class _CoverImageState extends ConsumerState<CoverImage> {
         unawaited(
           guardFuture(
             _warmLocalImage(p),
-            tag: 'lib/src/ui/cover_image.dart:414',
+            tag: 'lib/src/ui/cover_image.dart:420',
           ),
         );
       }

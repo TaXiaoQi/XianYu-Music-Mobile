@@ -799,11 +799,11 @@ packages:
     dependency: "direct main"
     description:
       path: "."
-      ref: "05f3ddc806b676d3cb5bddb0909689ff1f0b1d39"
-      resolved-ref: "05f3ddc806b676d3cb5bddb0909689ff1f0b1d39"
+      ref: "831031761c5de4325345fc47f15316c25a5dffa6"
+      resolved-ref: "831031761c5de4325345fc47f15316c25a5dffa6"
       url: "https://github.com/TaXiaoQi/liquid_droplet_glass.git"
     source: git
-    version: "0.2.0"
+    version: "0.2.1"
   logging:
     dependency: transitive
     description:

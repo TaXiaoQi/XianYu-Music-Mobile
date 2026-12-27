@@ -1,4 +1,5 @@
 import 'ui_image_safe_dispose.dart';
+import 'package:liquid_droplet_glass/liquid_droplet_glass.dart' show GlassChromeFrameData;
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
@@ -18,7 +19,7 @@ import '../ui/blur_budget.dart';
 /// shader 采样正确，同 RouteStaticSnapshot 的页内玻璃）；转场中各
 /// chrome 玻璃面直接画自己区域的裁剪（drawImageRect，无任何采样），
 /// 转场结束再交叉淡回实时渲染，观感全程连续。
-class ChromeGlassFrame {
+class ChromeGlassFrame implements GlassChromeFrameData {
   ChromeGlassFrame({
     required this.image,
     required this.dpr,
@@ -26,16 +27,20 @@ class ChromeGlassFrame {
     this.region,
   });
 
+  @override
   final ui.Image image;
 
+  @override
   final double dpr;
 
+  @override
   final Size logicalSize;
 
   /// 滚动补帧只抓 chrome 玻璃面并集区域（逻辑屏幕坐标），把滚动中
   /// 20Hz 的整屏 toImageSync 全场景重渲染（首页等重页签的滚动分段
   /// 卡顿主源）降为小区域重渲染；null = 整屏抓帧（静置/落定帧）。
   /// 消费端源矩形 = 面静止原点 − region.topLeft 后再乘 dpr。
+  @override
   final Rect? region;
 }
 

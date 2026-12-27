@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'src/widgets/glass_host_bridge.dart';
 import 'dart:io';
 import 'dart:ui';
 
@@ -103,6 +104,7 @@ Future<void> main() async {
   // 液态 shader 由 liquid_droplet_glass 内置 flutter.shaders 资产自加载；
   // 此处仅在 runApp 前预热库内共享的 1×1 采样器占位图，避免首帧绑定竞态
   // 触发 Impeller "missing a sampler uniform"。
+  configureLiquidGlassHost();
   await ensureIconSamplerPlaceholder();
 
   runApp(
@@ -174,7 +176,7 @@ Future<void> main() async {
           AppLog.error('startup', 'AudioService 初始化失败: $e\n$st');
         },
       ),
-      tag: 'lib/main.dart:155',
+      tag: 'lib/main.dart:157',
     ),
   );
 }
@@ -216,7 +218,7 @@ void _installErrorReporting(ProviderContainer container) {
               .catchError((Object e) {
                 AppLog.warn('startup', 'flutter error report failed: $e');
               }),
-          tag: 'lib/main.dart:207',
+          tag: 'lib/main.dart:209',
         ),
       );
     } catch (e) {
@@ -243,7 +245,7 @@ void _installErrorReporting(ProviderContainer container) {
               .catchError((Object e) {
                 AppLog.warn('startup', 'platform error report failed: $e');
               }),
-          tag: 'lib/main.dart:234',
+          tag: 'lib/main.dart:236',
         ),
       );
     } catch (e) {
@@ -283,7 +285,7 @@ class _AppWarmupRunnerState extends ConsumerState<AppWarmupRunner>
         unawaited(
           guardFuture(
             container.read(dlnaCastProvider.notifier).applyRendererSetting(),
-            tag: 'lib/main.dart:284',
+            tag: 'lib/main.dart:286',
           ),
         );
       }
@@ -298,7 +300,7 @@ class _AppWarmupRunnerState extends ConsumerState<AppWarmupRunner>
         state == AppLifecycleState.paused ||
         state == AppLifecycleState.hidden) {
       unawaited(
-        guardFuture(flushPendingSectionMarks(), tag: 'lib/main.dart:301'),
+        guardFuture(flushPendingSectionMarks(), tag: 'lib/main.dart:303'),
       );
     }
   }

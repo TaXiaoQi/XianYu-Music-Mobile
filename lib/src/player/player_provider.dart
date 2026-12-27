@@ -340,7 +340,7 @@ class PlayerNotifier extends StateNotifier<PlaybackState>
       unawaited(
         guardFuture(
           notifier.probeQueueMvs(upcoming),
-          tag: 'lib/src/player/player_provider.dart:339',
+          tag: 'lib/src/player/player_provider.dart:341',
         ),
       );
     } catch (e) {
