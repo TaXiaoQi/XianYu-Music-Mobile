@@ -274,10 +274,12 @@ class _LibraryPageState extends ConsumerState<LibraryPage>
       );
     }
 
-    // 悬浮 chrome 行高：搜索行 44；切换行 +58（含 10 间距）；tab 行在
-    // 切到下载时整行隐藏，不再计入占位
+    // 悬浮 chrome 行高：搜索行 44；切换行（showSwitch=true 时显示）+58；
+    // tab 行在 !inDownloadTab 时恒显示（showSwitch=false 时 tabPill 槽放的也
+    // 是 _tab 分段胶囊），切到下载才整行隐藏——漏算这 58 会让下方排序工具栏
+    // Positioned(top: topInset) 直接叠到分段胶囊上（透过玻璃看到图标重影）。
     final chromeH =
-        44.0 + (showSwitch ? 58 : 0) + (showSwitch && !inDownloadTab ? 58 : 0);
+        44.0 + (showSwitch ? 58.0 : 0.0) + (!inDownloadTab ? 58.0 : 0.0);
     // 面板头部高：切换行（有插件/网盘时）+ tab 行（切到下载时整行隐藏）；
     // 悬浮态两行气泡拆独立，中间再留 10 间距
     final paneHeaderH =

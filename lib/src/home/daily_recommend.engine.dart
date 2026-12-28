@@ -4,7 +4,7 @@ const _searchLimit = 20;
 
 const _searchConcurrency = 4;
 
-const _maxCandidates = 90;
+const _maxCandidates = 300;
 
 const _maxCloudCandidates = 20;
 
@@ -12,20 +12,7 @@ const _maxLocalCandidates = 20;
 
 const _minDurationMs = 45000;
 
-const _cacheKey = 'daily_recommend_v5';
-
-int _imul(int a, int b) => ((a * b) & 0xFFFFFFFF).toSigned(32);
-
-double Function() _mulberry32(int seed) {
-  var a = seed.toUnsigned(32);
-  return () {
-    a = (a + 0x6D2B79F5) & 0xFFFFFFFF;
-    var t = a.toSigned(32);
-    t = _imul(t ^ (t >>> 15), t | 1);
-    t = (t + _imul(t ^ (t >>> 7), t | 61)) ^ t;
-    return ((t ^ (t >>> 14)) & 0xFFFFFFFF) / 4294967296;
-  };
-}
+const _cacheKey = 'daily_recommend_v6';
 
 String _normalizeText(String input) {
   // 与 Core strong_norm 逐字符等价的纯 Dart 实现，避免曲库循环逐首走同步 FFI。
@@ -58,12 +45,65 @@ String _localDateKey() {
 
 typedef _Collected = ({
   DailyRecommendItem item,
-  double score,
-  String? dedupKey,
+  String source,
+  String sourceId,
+  String strategyId,
+  int rank,
+  double weight,
   int durationMs,
 });
 
-Future<List<DailyRecommendItem>> _executeAlgorithm(
+({String source, String sourceId}) _candidateSource(DailyRecommendItem item) {
+  final cloud = item.cloud;
+  if (cloud != null) {
+    var sourceId = jsonString(jsonMap(cloud['file'])?['id']);
+    if (sourceId.isEmpty) sourceId = jsonString(item.song['songmid']);
+    return (source: jsonString(cloud['providerId']), sourceId: sourceId);
+  }
+  final local = item.local;
+  if (local != null) {
+    return (source: 'local', sourceId: jsonString(local['path']));
+  }
+  if (usesMfSandboxValue(item.pluginFormat)) {
+    var sourceId = jsonString(item.song['songmid']);
+    if (sourceId.isEmpty) sourceId = jsonString(item.song['id']);
+    return (source: item.pluginId, sourceId: sourceId);
+  }
+  var source = jsonString(item.song['source']);
+  if (source.isEmpty) source = item.pluginId;
+  var sourceId = jsonString(item.song['songmid']);
+  if (sourceId.isEmpty) sourceId = jsonString(item.song['songId']);
+  if (sourceId.isEmpty) sourceId = jsonString(item.song['id']);
+  return (source: source, sourceId: sourceId);
+}
+
+String _clipCandidateField(String value, int max) =>
+    value.length <= max ? value : value.substring(0, max);
+
+Map<String, dynamic> _candidatePayload(_Collected c) => {
+  'song_name': _clipCandidateField(c.item.title, 200),
+  'singer': _clipCandidateField(c.item.artist, 200),
+  'album': c.item.album,
+  'duration_ms': c.durationMs,
+  'cover_url': c.item.coverUrl ?? '',
+  'source': c.source,
+  'source_id': _clipCandidateField(c.sourceId, 128),
+  'strategy_id': _clipCandidateField(c.strategyId, 32),
+  'rank': c.rank,
+  'weight': c.weight,
+};
+
+String _scorePrimaryKey(
+  String songName,
+  String singer,
+  String sourceId,
+  String strategyId,
+) => '$songName\u001F$singer\u001F$sourceId\u001F$strategyId';
+
+String _scoreSecondaryKey(String songName, String singer) =>
+    '$songName\u001F$singer';
+
+Future<List<_Collected>> _executeAlgorithm(
   DailyRecommendAlgorithm algorithm,
   PluginEngine engine,
   List<PluginSource> pluginSources,
@@ -71,14 +111,6 @@ Future<List<DailyRecommendItem>> _executeAlgorithm(
   Ref ref, {
   bool Function()? shouldStop,
 }) async {
-  final exclusionSet = <String>{};
-  for (final e in algorithm.exclusions) {
-    if (e.title.isEmpty) continue;
-    exclusionSet.add(
-      '${_normalizeText(e.title)}|${_normalizeText(_firstArtist(e.artist))}',
-    );
-  }
-
   final enabledPlugins = pluginSources.where((s) => s.enabled).toList();
   // canPlayMusic 冷加载 QuickJS 沙箱较重：4 路 worker 池限流并发，不串行干等。
   final playableFlags = List<bool>.filled(enabledPlugins.length, false);
@@ -104,11 +136,10 @@ Future<List<DailyRecommendItem>> _executeAlgorithm(
     if (playableFlags[i]) playable.add(enabledPlugins[i]);
   }
 
-  // 网盘收集与插件探活/搜索并发推进，各自写独立列表最后再合并去重。
+  // 网盘收集与插件探活/搜索并发推进，各自写独立列表最后按收集顺序汇总。
   final cloudCollected = <_Collected>[];
   final cloudFuture = _collectCloudCandidates(
     algorithm,
-    exclusionSet,
     cloudCollected,
     ref,
     shouldStop: shouldStop,
@@ -133,7 +164,6 @@ Future<List<DailyRecommendItem>> _executeAlgorithm(
           engine,
           algorithm,
           alivePlugins,
-          exclusionSet,
           pluginCollected,
           shouldStop: shouldStop,
         )
@@ -144,47 +174,13 @@ Future<List<DailyRecommendItem>> _executeAlgorithm(
     AppLog.debug('home', '候选并发收集异常: $e');
   }
   final collected = <_Collected>[...cloudCollected, ...pluginCollected];
-  // 本地库候选并入（同 key 按分数竞争）：无插件/网盘时本地兜底
-  _collectLocalCandidates(algorithm, exclusionSet, collected, localSongs);
-
-  final best = <String, _Collected>{};
-  for (final c in collected) {
-    final key = c.dedupKey;
-    if (key == null) continue;
-    final prev = best[key];
-    if (prev == null || c.score > prev.score) best[key] = c;
-  }
-
-  final candidates = best.values.map((v) => v.item).toList();
-  // Core 优先（music/recommend::shuffle_picked，7202283）：mulberry32(dailySeed)
-  // 洗牌；桥异常回退 Dart mulberry32 原实现。
-  try {
-    final shuffled = jsonDecode(
-      recommendShufflePicked(
-        itemsJson: jsonEncode([for (final c in candidates) _itemJson(c)]),
-        seed: algorithm.dailySeed,
-        count: _maxCandidates,
-      )!,
-    );
-    if (shuffled is List) {
-      return jsonMapList(shuffled).map(_itemFromJson).toList();
-    }
-  } catch (e) {
-    AppLog.debug('app', 'daily_recommend 忽略异常: $e');
-  }
-  final rand = _mulberry32(algorithm.dailySeed);
-  for (var i = candidates.length - 1; i > 0; i--) {
-    final j = (rand() * (i + 1)).floor();
-    final tmp = candidates[i];
-    candidates[i] = candidates[j];
-    candidates[j] = tmp;
-  }
-  return candidates.length > _maxCandidates
-      ? candidates.sublist(0, _maxCandidates)
-      : candidates;
+  _collectLocalCandidates(algorithm, collected, localSongs);
+  return collected.length > _maxCandidates
+      ? collected.sublist(0, _maxCandidates)
+      : collected;
 }
 
-/// DailyRecommendItem ↔ JSON（与 _DailyCache 候选序列化同构）。
+/// DailyRecommendItem ↔ JSON（与 _DailyCache 条目序列化同构）。
 Map<String, dynamic> _itemJson(DailyRecommendItem c) => {
   'song': c.song,
   'reason': c.reason,

@@ -29,7 +29,6 @@ Future<void> _searchAll(
   PluginEngine engine,
   DailyRecommendAlgorithm algorithm,
   List<PluginSource> plugins,
-  Set<String> exclusionSet,
   List<_Collected> collected, {
   bool Function()? shouldStop,
 }) async {
@@ -100,19 +99,17 @@ Future<void> _searchAll(
           final entry = results[rank];
           final item = _fromPluginResult(entry.$1, entry.$2, task.strategy);
           final durationMs = item.durationMs;
-          final key = item.dedupKey;
-          if (!_accept(
-            item,
-            durationMs: durationMs,
-            dedupKey: key,
-            exclusionSet: exclusionSet,
-          )) {
+          if (!_accept(item, durationMs: durationMs)) {
             continue;
           }
+          final src = _candidateSource(item);
           batch.add((
             item: item,
-            score: task.strategy.weight * 0.6 + (1 - rank / _searchLimit) * 0.4,
-            dedupKey: key,
+            source: src.source,
+            sourceId: src.sourceId,
+            strategyId: task.strategy.id,
+            rank: rank,
+            weight: task.strategy.weight,
             durationMs: durationMs,
           ));
         }
@@ -194,7 +191,6 @@ class _CloudSearchTask {
 /// 传真实 deadline / shouldStop / maxResults（到期真停 BFS 领新任务）。
 Future<void> _collectCloudCandidates(
   DailyRecommendAlgorithm algorithm,
-  Set<String> exclusionSet,
   List<_Collected> collected,
   Ref ref, {
   bool Function()? shouldStop,
@@ -300,19 +296,17 @@ Future<void> _collectCloudCandidates(
               'file': f.toJson(),
             },
           );
-          final key = item.dedupKey;
-          if (!_accept(
-            item,
-            durationMs: 0,
-            dedupKey: key,
-            exclusionSet: exclusionSet,
-          )) {
+          if (!_accept(item, durationMs: 0)) {
             continue;
           }
+          final src = _candidateSource(item);
           additions.add((
             item: item,
-            score: (total > 0 ? (1 - rank / total) * 0.5 : 0.5) + 0.05,
-            dedupKey: key,
+            source: src.source,
+            sourceId: src.sourceId,
+            strategyId: 'cloud',
+            rank: rank,
+            weight: 0.3,
             durationMs: 0,
           ));
         }
@@ -328,11 +322,10 @@ Future<void> _collectCloudCandidates(
   await Future.wait([for (var i = 0; i < workerCount; i++) worker()]);
 }
 
-/// 本地候选收集（与网盘候选同构）：库内歌曲歌手段或歌名命中推荐歌手才收；
-/// 分数同网盘尺度（+0.05 偏置），同池竞争，全局限量。归一化全程纯 Dart。
+/// 本地候选收集（与网盘候选同构）：库内歌曲歌手段或歌名命中推荐歌手才收，
+/// 全局限量；归一化全程纯 Dart，统一交由服务端打分。
 void _collectLocalCandidates(
   DailyRecommendAlgorithm algorithm,
-  Set<String> exclusionSet,
   List<_Collected> collected,
   List<Song> localSongs,
 ) {
@@ -359,17 +352,19 @@ void _collectLocalCandidates(
       continue;
     }
     final key = '$normTitle|${_normalizeText(_firstArtist(s.artist))}';
-    if (exclusionSet.contains(key) || !seen.add(key)) continue;
+    if (!seen.add(key)) continue;
     hits.add((s, key));
   }
 
   for (var rank = 0; rank < hits.length; rank++) {
     final s = hits[rank].$1;
+    final durationMs = s.duration * 1000;
     collected.add((
       item: DailyRecommendItem(
         song: {
           'name': s.title,
           'singer': s.artist.isEmpty ? tr('本地音乐') : s.artist,
+          'albumName': s.album,
           'source': '',
           'songmid': s.path,
         },
@@ -383,9 +378,12 @@ void _collectLocalCandidates(
           if (s.coverThumbPath != null) 'coverThumbPath': s.coverThumbPath,
         },
       ),
-      score: (1 - rank / hits.length) * 0.5 + 0.05,
-      dedupKey: hits[rank].$2,
-      durationMs: s.duration * 1000,
+      source: 'local',
+      sourceId: s.path,
+      strategyId: 'local',
+      rank: rank,
+      weight: 0.3,
+      durationMs: durationMs,
     ));
   }
 }
@@ -453,51 +451,8 @@ DailyRecommendItem _fromPluginResult(
   );
 }
 
-bool _accept(
-  DailyRecommendItem item, {
-  required int durationMs,
-  required String? dedupKey,
-  required Set<String> exclusionSet,
-}) {
+bool _accept(DailyRecommendItem item, {required int durationMs}) {
   if (item.title.isEmpty || item.artist.isEmpty) return false;
   if (durationMs > 0 && durationMs < _minDurationMs) return false;
-  if (dedupKey == null) return false;
-  if (exclusionSet.contains(dedupKey)) return false;
   return true;
-}
-
-List<DailyRecommendItem> _pickBatch(
-  List<DailyRecommendItem> candidates,
-  DailyRecommendAlgorithm algorithm,
-  int batch,
-) {
-  // Core 优先（music/recommend::pick_batch_seed + shuffle_picked，7202283）；
-  // 桥异常回退 Dart mulberry32 原实现。
-  try {
-    final shuffled = jsonDecode(
-      recommendShufflePicked(
-        itemsJson: jsonEncode([for (final c in candidates) _itemJson(c)]),
-        seed: pickBatchSeed(dailySeed: algorithm.dailySeed, batch: batch),
-        count: algorithm.targetCount,
-      )!,
-    );
-    if (shuffled is List) {
-      return jsonMapList(shuffled).map(_itemFromJson).toList();
-    }
-  } catch (e) {
-    AppLog.debug('app', 'daily_recommend 忽略异常: $e');
-  }
-  final seed = algorithm.dailySeed + batch * 7919;
-  final rand = _mulberry32(seed);
-  final pool = List<DailyRecommendItem>.from(candidates);
-  for (var i = pool.length - 1; i > 0; i--) {
-    final j = (rand() * (i + 1)).floor();
-    final tmp = pool[i];
-    pool[i] = pool[j];
-    pool[j] = tmp;
-  }
-  return pool.sublist(
-    0,
-    math.min(math.max(1, algorithm.targetCount), pool.length),
-  );
 }

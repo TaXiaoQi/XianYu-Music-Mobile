@@ -158,6 +158,16 @@ class FloatingTabPill extends ConsumerWidget {
     final tabBar = child is TabBar ? child as TabBar : null;
     final tabCount = controller?.length ?? tabBar?.controller?.length;
     final singleTab = tabCount != null && tabCount <= 1;
+    // 液态玻璃总开关关闭或性能优先档时，外层胶囊走毛玻璃兜底，内层也不再
+    // 挂水滴层——否则毛玻璃胶囊上会出现不透明灰饼并把真实标签裁掉。
+    final liquidOn =
+        (ref.watch(settingsProvider.select((s) => s.valueOrNull?.liquidGlass)) ??
+            false) &&
+        !ref.watch(
+          settingsProvider.select(
+            (s) => performancePriority(s.valueOrNull ?? const AppSettings()),
+          ),
+        );
     return FloatingGlassSurface(
       radius: height / 2,
       child: SizedBox(
@@ -190,7 +200,7 @@ class FloatingTabPill extends ConsumerWidget {
                     ),
                     child: child,
                   )
-                : controller == null
+                : (controller == null || !liquidOn)
                 ? Theme(
                     data: Theme.of(context).copyWith(
                       tabBarTheme: TabBarThemeData(

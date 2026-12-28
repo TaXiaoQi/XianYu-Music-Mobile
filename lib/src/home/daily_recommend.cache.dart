@@ -5,13 +5,13 @@ class _DailyCache {
   final String date;
   final int batch;
   final DailyRecommendAlgorithm algorithm;
-  final List<DailyRecommendItem> candidates;
+  final List<DailyRecommendItem> items;
   const _DailyCache({
     required this.ciyuanxiId,
     required this.date,
     required this.batch,
     required this.algorithm,
-    required this.candidates,
+    required this.items,
   });
 
   Map<String, dynamic> toJson() => {
@@ -19,18 +19,7 @@ class _DailyCache {
     'date': date,
     'batch': batch,
     'algorithm': algorithm.raw,
-    'candidates': [
-      for (final c in candidates)
-        {
-          'song': c.song,
-          'reason': c.reason,
-          'strategyId': c.strategyId,
-          'pluginId': c.pluginId,
-          'pluginFormat': c.pluginFormat,
-          if (c.cloud != null) 'cloud': c.cloud,
-          if (c.local != null) 'local': c.local,
-        },
-    ],
+    'items': [for (final item in items) _itemJson(item)],
   };
 
   static _DailyCache? fromJson(Map<String, dynamic> j) {
@@ -42,7 +31,7 @@ class _DailyCache {
     } catch (_) {
       return null;
     }
-    final candidates = jsonMapList(j['candidates'])
+    final items = jsonMapList(j['items'])
         .map((e) => _itemFromJson(e))
         .where(
           (c) =>
@@ -50,13 +39,13 @@ class _DailyCache {
               (c.pluginId.isNotEmpty || c.cloud != null || c.local != null),
         )
         .toList();
-    if (candidates.isEmpty) return null;
+    if (items.isEmpty) return null;
     return _DailyCache(
       ciyuanxiId: jsonString(j['ciyuanxiId']),
       date: jsonString(j['date']),
       batch: jsonInt(j['batch']),
       algorithm: algorithm,
-      candidates: candidates,
+      items: items,
     );
   }
 }
