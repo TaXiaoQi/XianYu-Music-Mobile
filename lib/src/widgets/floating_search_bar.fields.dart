@@ -262,44 +262,64 @@ class _TabDropletStack extends StatefulWidget {
 
 class _TabDropletStackState extends State<_TabDropletStack> {
   final GlobalKey _contentKey = GlobalKey();
-  final ValueNotifier<Rect?> _dropletRect = ValueNotifier(null);
+  final GlobalKey _boxKey = GlobalKey();
+  late final DropletOverlayChannel _channel = DropletOverlayChannel();
 
   @override
   void dispose() {
-    _dropletRect.dispose();
+    _channel.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return Stack(
+      key: _boxKey,
       children: [
-        TabDropletHoleClip(
-          rect: _dropletRect,
-          child: RepaintBoundary(
-            key: _contentKey,
-            child: Theme(
-              data: Theme.of(context).copyWith(
-                tabBarTheme: const TabBarThemeData(
-                  dividerColor: Colors.transparent,
-                  // 指示块由 LiquidGlassTabIndicator 水滴绘制,TabBar 自身透明
-                  indicator: BoxDecoration(),
-                  indicatorSize: TabBarIndicatorSize.tab,
-                  // 同上:关掉 hover/按压高亮,避免第二指示块观感
-                  overlayColor: WidgetStatePropertyAll(Colors.transparent),
-                  labelPadding: EdgeInsets.symmetric(horizontal: 8),
+        // 悬浮底栏同款孔裁剪：DropletHoleClipper 直接消费水滴全局快照并
+        // 对角点 globalToLocal 转回本地（自动含 FittedBox 外观缩放）。孔只
+        // 在顶层水滴+纹理都就绪时打开，与顶层水滴同帧出现/消失——基础标签
+        // 全灰，水滴经过处由 compositeIcon 动态染红（底栏同机制）。
+        ListenableBuilder(
+          listenable: Listenable.merge([_channel.snapshot, _channel.barTexture]),
+          builder: (ctx, _) {
+            final snap = _channel.snapshot.value;
+            final holeOn = snap != null && _channel.barTexture.value != null;
+            return PaintOnlyHoleClip(
+              clipper: DropletHoleClipper(
+                contentKey: _contentKey,
+                barKey: _boxKey,
+                active: holeOn,
+                snapshot: _channel.snapshot,
+              ),
+              child: RepaintBoundary(
+                key: _contentKey,
+                child: Theme(
+                  data: Theme.of(ctx).copyWith(
+                    tabBarTheme: TabBarThemeData(
+                      dividerColor: Colors.transparent,
+                      indicator: const BoxDecoration(),
+                      indicatorSize: TabBarIndicatorSize.tab,
+                      overlayColor: const WidgetStatePropertyAll(Colors.transparent),
+                      labelPadding: const EdgeInsets.symmetric(horizontal: 8),
+                      labelColor: scheme.onSurfaceVariant,
+                      unselectedLabelColor: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                  child: widget.child,
                 ),
               ),
-              child: widget.child,
-            ),
-          ),
+            );
+          },
         ),
         Positioned.fill(
           child: LiquidGlassTabIndicator(
             controller: widget.controller,
             barHeight: widget.height,
             contentCaptureKey: _contentKey,
-            dropletRectOut: _dropletRect,
+            channel: _channel,
+            standaloneOverlay: true,
           ),
         ),
       ],

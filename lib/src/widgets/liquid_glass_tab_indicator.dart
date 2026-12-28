@@ -11,7 +11,7 @@ export 'package:liquid_droplet_glass/liquid_droplet_glass.dart'
     show DropletEdgePainter, LiquidDropletTabIndicator;
 
 import 'package:liquid_droplet_glass/liquid_droplet_glass.dart'
-    show LiquidDropletTabIndicator, topTabDropletChannel;
+    show DropletOverlayChannel, LiquidDropletTabIndicator, topTabDropletChannel;
 
 /// 顶栏液态玻璃 tab 水滴指示器（旧名薄壳）：参数与库内全功能版一致，
 /// 仅代传 [topTabDropletChannel]——FloatingTabPill/_TabDropletStack 等
@@ -24,6 +24,8 @@ class LiquidGlassTabIndicator extends StatelessWidget {
     required this.barHeight,
     this.contentCaptureKey,
     this.dropletRectOut,
+    this.channel,
+    this.standaloneOverlay = false,
   });
 
   final TabController controller;
@@ -38,14 +40,21 @@ class LiquidGlassTabIndicator extends StatelessWidget {
   /// 水滴内让位捕获纹理，防按压放大时双影）
   final ValueNotifier<Rect?>? dropletRectOut;
 
+  /// 自定义水滴通道（standaloneOverlay 多分段互不抢占时由宿主逐实例传入）
+  final DropletOverlayChannel? channel;
+
+  /// 是否使用指示器自带的独立顶层 Overlay 水滴宿主（与悬浮底栏同管线）
+  final bool standaloneOverlay;
+
   @override
   Widget build(BuildContext context) {
     return LiquidDropletTabIndicator(
       controller: controller,
       barHeight: barHeight,
-      channel: topTabDropletChannel,
+      channel: channel ?? topTabDropletChannel,
       contentCaptureKey: contentCaptureKey,
       dropletRectOut: dropletRectOut,
+      standaloneOverlay: standaloneOverlay,
     );
   }
 }

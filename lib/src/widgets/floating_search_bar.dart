@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:liquid_droplet_glass/liquid_droplet_glass.dart'
+    show DropletOverlayChannel, DropletHoleClipper, PaintOnlyHoleClip;
 
 import '../core/settings.dart';
 import '../cloud/cloud_credentials_store.dart';
@@ -9,7 +11,6 @@ import '../theme/theme_tint.dart';
 import 'xianyu_glass.dart';
 import '../ui/blur_budget.dart';
 import '../ui/glass_settings.dart';
-import 'liquid_droplet_lens.dart';
 import 'liquid_glass_tab_indicator.dart';
 import 'page_search_bar.dart';
 import '../ui/press_scale.dart';
