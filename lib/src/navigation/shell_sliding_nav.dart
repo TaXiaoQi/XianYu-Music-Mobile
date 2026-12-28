@@ -6,6 +6,7 @@ import 'package:liquid_droplet_glass/liquid_droplet_glass.dart'
     show
         DropletOverlaySnapshot,
         DropletDeformSpring,
+        LiquidDropletLens,
         bottomBarDropletChannel,
         dropletBand,
         dropletHoleActive,
@@ -16,11 +17,7 @@ import 'package:liquid_droplet_glass/liquid_droplet_glass.dart'
         kDropletPressGain,
         kDropletRefractBoost,
         kDropletVelocityGain;
-import '../core/settings.dart';
-import '../ui/glass_settings.dart';
 import 'page_switch_tab_view.dart' show tabSwipePageFraction;
-import '../widgets/mini_player_bar.dart' show LiveLiquidSurface;
-import '../widgets/liquid_glass_tab_indicator.dart' show DropletEdgePainter;
 import '../widgets/xianyu_glass.dart';
 import 'routes.dart';
 import 'shell_sliding_nav.ext1.dart';
@@ -411,45 +408,27 @@ class SlidingNavBottomState extends State<SlidingNavBottom>
             final amount =
                 dropletRefractBase(d, lensBoost: widget.lensBoost) * mf;
             final press = pressG.clamp(0.0, 1.0);
+            // 按压放大水滴组合已收口到公开库 LiquidDropletLens
+            //（内部 LiquidGlassSurface(droplet:true) + DropletEdgePainter，
+            // 栏面同款玻璃底色由库内 dropletGlassTint 供给）
+            final isDark = Theme.of(context).brightness == Brightness.dark;
             indicator = ClipOval(
               clipBehavior: Clip.antiAlias,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  LiveLiquidSurface(
-                    radius: scaledIndicator ? d * sy / 2 : d / 2,
-                    droplet: true,
-                    dropletDepth: press,
-                    dropletBand: band,
-                    dropletRefract: amount,
-                    dropletChroma: widget.dropletChroma,
-                    refract: amount,
-                    chroma: widget.dropletChroma,
-                    blurSigma: 0,
-                    // 栏面同款玻璃底色仅作 shader 不可用时的兜底 tint；
-                    // 启用后按折射内容亮度动态反色（同顶层静息水滴，
-                    // 浅色内容上深色环/白水滴隐形一并修复）
-                    backgroundColor: xianyuGlassTint(
-                      Theme.of(context).brightness == Brightness.dark,
-                      LiquidGlassQuality.medium,
-                    ),
-                    tintInvert: true,
-                    iconAccent: Theme.of(context).colorScheme.primary,
-                    specular: 0.12,
-                    edgeAmount: band,
-                    saturation: 1.4,
-                    depthEffect: 1.0,
-                    child: const SizedBox.expand(),
-                  ),
-                  // 放大态同为通透透镜：阴影只属于静息深色底座
-                  CustomPaint(
-                    painter: DropletEdgePainter(
-                      press,
-                      Theme.of(context).brightness == Brightness.dark,
-                      thicknessShadow: false,
-                    ),
-                  ),
-                ],
+              child: LiquidDropletLens(
+                radius: scaledIndicator ? d * sy / 2 : d / 2,
+                press: press,
+                depth: press,
+                depthEffect: 1.0,
+                band: band,
+                refract: amount,
+                chroma: widget.dropletChroma,
+                dropletChroma: widget.dropletChroma,
+                saturation: 1.4,
+                edgeAmount: band,
+                isDark: isDark,
+                tintInvert: true,
+                thicknessShadow: false,
+                iconAccent: Theme.of(context).colorScheme.primary,
               ),
             );
           } else {

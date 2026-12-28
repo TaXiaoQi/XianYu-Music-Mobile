@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
-export 'package:liquid_droplet_glass/liquid_droplet_glass.dart' show PaintOnlyHoleClip;
+export 'package:liquid_droplet_glass/liquid_droplet_glass.dart'
+    show PaintOnlyHoleClip, DropletHoleClipper;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../theme/theme_icon.dart';
 import '../ui/press_scale.dart';
 import 'routes.dart';
-import 'shell_sliding_nav.dart';
 
 class NavTab extends ConsumerWidget {
   const NavTab({
@@ -104,72 +104,3 @@ class NavTab extends ConsumerWidget {
   }
 }
 
-/// 水滴圆孔裁剪：液态期间真实 tabRow 在水滴圆内让位 shader 折射图标
-///（圆内 shader 已用捕获纹理重画折射图标，实图标不裁会以原样叠在折射
-/// 图上方成双影）；圆外照常显示。仅裁栏顶以下——overlay 折射层只含
-/// 页面内容（不含栏子树），越过栏顶的 badge 若被裁会凭空消失
-class DropletHoleClipper extends CustomClipper<Path> {
-  const DropletHoleClipper({
-    required this.contentKey,
-    required this.barKey,
-    this.active = true,
-  });
-
-  /// tabRow 的 RepaintBoundary 键（兼作坐标换算盒：Center 撑满 bar 盒）
-  final GlobalKey contentKey;
-
-  /// 底栏盒键（栏顶全局 y 换算）
-  final GlobalKey barKey;
-
-  /// false = 孔关闭（返回整面矩形，不裁任何像素）：现恒传 true（Xianyu
-  /// 现行同构——图标画在透镜之上永不弯折，孔全程开启让位 1:1 捕获图标）
-  final bool active;
-
-  @override
-  Path getClip(Size size) {
-    final base = Path()..addRect(Offset.zero & size);
-    if (!active) return base;
-    final snap = navDropletSnapshot.value;
-    // 静息也裁：静息水滴同样由 overlay 用捕获纹理重画图标（与按压态
-    // 同一管线），实图标不裁会在玻璃面内叠成双影
-    if (snap == null) return base;
-    final ro = contentKey.currentContext?.findRenderObject();
-    if (ro is! RenderBox || !ro.attached || !ro.hasSize) return base;
-    // 快照几何为全局逻辑坐标（与 _syncSnapshot 同帧实测、含 paint 变换），
-    // 换算到裁剪盒本地。胶囊孔与 overlay 的 ClipRRect 同形（横向半长 =
-    // rect 宽/2、圆角 = rect 高/2），真实图标在整颗胶囊内让位折射图标
-    final center = ro.globalToLocal(snap.rect.center);
-    final capsuleRect = Rect.fromCenter(
-      center: center,
-      width: snap.rect.width,
-      height: snap.rect.height,
-    );
-    final capsule = Path()
-      ..addRRect(
-        RRect.fromRectAndRadius(
-          capsuleRect,
-          Radius.circular(snap.rect.height / 2),
-        ),
-      );
-    final barRo = barKey.currentContext?.findRenderObject();
-    var barTopLocal = 0.0;
-    if (barRo is RenderBox && barRo.attached && barRo.hasSize) {
-      barTopLocal = ro.globalToLocal(Offset(0, snap.barTop)).dy;
-    }
-    // 孔 = 胶囊 ∩ 栏顶以下条带
-    final strip = Path()
-      ..addRect(
-        Rect.fromLTRB(
-          -size.width,
-          barTopLocal,
-          size.width * 2,
-          size.height * 2,
-        ),
-      );
-    final hole = Path.combine(PathOperation.intersect, capsule, strip);
-    return Path.combine(PathOperation.difference, base, hole);
-  }
-
-  @override
-  bool shouldReclip(DropletHoleClipper oldClipper) => true;
-}
