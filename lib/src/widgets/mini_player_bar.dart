@@ -1,9 +1,8 @@
 import 'dart:async';
 import 'dart:math' as math;
-import 'dart:ui' as ui show Image, ImageFilter, PictureRecorder;
+import 'dart:ui' as ui show ImageFilter;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/scheduler.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -18,7 +17,6 @@ import '../theme/theme_tint.dart';
 import 'xianyu_glass.dart';
 import '../ui/blur_budget.dart';
 import 'chrome_glass_frame.dart';
-import 'ui_image_safe_dispose.dart';
 import '../navigation/routes.dart'
     show appRouter, openPlayer, playerOpenNotifier;
 import 'cover_hero.dart';
@@ -181,7 +179,7 @@ class MiniBarPositionStore {
     unawaited(
       guardFuture(
         _write(landscape ? _kLandscape : _kPortrait, pos),
-        tag: 'lib/src/widgets/mini_player_bar.dart:182',
+        tag: 'lib/src/widgets/mini_player_bar.dart:180',
       ),
     );
   }
@@ -249,39 +247,11 @@ class _MiniPlayerBarState extends ConsumerState<MiniPlayerBar>
 
   final GlobalKey _coverKey = GlobalKey();
 
-  /// 玻璃面测量键：供 chrome 帧裁剪条定位本面屏幕矩形（mini 条在 UI 缩放
-  /// 子树外，localToGlobal 即外层逻辑屏幕坐标，与帧区域同口径）
-  final GlobalKey _glassMeasureKey = GlobalKey();
-
-  // ── chrome 帧快照背板（嵌套 backdrop 读黑免疫）────────────────────
-  // 本面是 blur+shader 双 BackdropFilter 嵌套结构，shader 对嵌套 backdrop
-  // 的实时采样在本机 Impeller 上静息读黑（四轮真机实证）；chrome 缓存帧
-  // 裁剪条（预模糊）走 shader uSnapOn 快照分支——合成期零 backdrop 依赖，
-  // 与顶层水滴透镜同一免疫路径。帧更新沿低频跟随（滚动 50ms 节流/落定
-  // 补抓），帧置空保旧条（冻结好过回退实时采样读黑）
-  ui.Image? _snapTex;
-
-  Rect _snapRect = Rect.zero;
-
-  double _snapDpr = 0;
-
-  int _dbgSnaps = 0;
-
-  // 上次快照对应的本面屏幕矩形/模糊档位：位置、尺寸、材质档位变化时
-  // 触发重裁（否则裁剪条仍按旧位置/旧 sigma 采样，条移动后错位）
-  Rect _snapGlobal = Rect.zero;
-
-  double _snapSigma = -1;
-
-  bool _snapCheckScheduled = false;
-
   Rect _coverRect = Rect.zero;
 
   Rect Function()? _targetProvider;
 
   Rect Function()? _returnSourceProvider;
-
-  Rect Function()? _returnTargetProvider;
 
   Offset? _pos;
 
@@ -313,7 +283,7 @@ class _MiniPlayerBarState extends ConsumerState<MiniPlayerBar>
               }
             });
           }),
-          tag: 'lib/src/widgets/mini_player_bar.dart:306',
+          tag: 'lib/src/widgets/mini_player_bar.dart:276',
         ),
       );
     } else if (_lastLandscape != landscape) {
@@ -332,41 +302,12 @@ class _MiniPlayerBarState extends ConsumerState<MiniPlayerBar>
       duration: const Duration(seconds: 8),
     );
     if (ref.read(playerProvider).isPlaying) _spin.repeat();
-    // chrome 帧快照背板接线：首查（帧可能先于挂载就绪）+ 更新沿跟随
-    chromeGlassFrame.addListener(_onChromeFrameChanged);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _updateSnapBackdrop();
-    });
   }
 
   @override
   void dispose() {
-    chromeGlassFrame.removeListener(_onChromeFrameChanged);
-    final old = _snapTex;
-    _snapTex = null;
-    if (old != null) {
-      // 两帧延迟释放（口径同更新路径与 chrome 帧链：paint/raster 可能仍
-      // 持旧引用）
-      SchedulerBinding.instance.addPostFrameCallback((_) {
-        SchedulerBinding.instance.addPostFrameCallback((_) {
-          disposeImageSafe(old);
-        });
-      });
-    }
     _spin.dispose();
-    _router?.routerDelegate.removeListener(_onRouteChanged);
-    final p = _targetProvider;
-    if (p != null) ref.read(flyingCoverProvider).unregisterTarget(p);
-    final rs = _returnSourceProvider;
-    if (rs != null) {
-      ref.read(predictiveCoverReturnProvider).unregisterSource(rs);
-    }
-    final rt = _returnTargetProvider;
-    if (rt != null) {
-      ref.read(predictiveCoverReturnProvider).unregisterTarget(rt);
-    }
-    super.dispose();
-  }
+    super.dispose();}
 
   @override
   Widget build(BuildContext context) {
@@ -405,7 +346,6 @@ class _MiniPlayerBarState extends ConsumerState<MiniPlayerBar>
             ) ??
             true) &&
         !lowPerf;
-    if (liquid) _scheduleSnapCheck();
     final budget = watchBlurBudget(ref, BlurSurfaceType.bottomBar);
 
     // 横屏播放条档位（竖屏恒标准）：watch 触发换档重建，几何回调经 _barH 读取
@@ -618,7 +558,7 @@ class _MiniPlayerBarState extends ConsumerState<MiniPlayerBar>
                               ?.call() ??
                           from,
                     ),
-                tag: 'lib/src/widgets/mini_player_bar.dart:601',
+                tag: 'lib/src/widgets/mini_player_bar.dart:541',
               ),
             );
           }

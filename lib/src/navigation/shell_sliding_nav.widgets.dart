@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart' show PipelineOwner, RenderProxyBox;
+export 'package:liquid_droplet_glass/liquid_droplet_glass.dart' show PaintOnlyHoleClip;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../theme/theme_icon.dart';
 import '../ui/press_scale.dart';
@@ -172,71 +172,4 @@ class DropletHoleClipper extends CustomClipper<Path> {
 
   @override
   bool shouldReclip(DropletHoleClipper oldClipper) => true;
-}
-
-/// 仅裁剪绘制、不裁剪命中的胶囊孔裁剪容器：真实 tabRow 在水滴胶囊内
-/// 让位 overlay 重画图标（paint 裁剪），但命中测试保持完整——若用
-/// ClipPath，孔连命中一起裁掉，图标区域的点击/长按会穿透底栏落到
-/// 页面内容上（误触页面元素）
-class PaintOnlyHoleClip extends SingleChildRenderObjectWidget {
-  const PaintOnlyHoleClip({super.key, required this.clipper, super.child});
-
-  final CustomClipper<Path> clipper;
-
-  @override
-  RenderObject createRenderObject(BuildContext context) =>
-      RenderPaintOnlyHoleClip(clipper);
-
-  @override
-  void updateRenderObject(
-    BuildContext context,
-    covariant RenderPaintOnlyHoleClip renderObject,
-  ) {
-    renderObject.clipper = clipper;
-  }
-}
-
-class RenderPaintOnlyHoleClip extends RenderProxyBox {
-  RenderPaintOnlyHoleClip(this._clipper);
-
-  CustomClipper<Path> _clipper;
-
-  set clipper(CustomClipper<Path> value) {
-    if (identical(_clipper, value)) return;
-    if (attached) _clipper.removeListener(_markNeedsPaint);
-    _clipper = value;
-    if (attached) _clipper.addListener(_markNeedsPaint);
-    _markNeedsPaint();
-  }
-
-  void _markNeedsPaint() {
-    if (attached) markNeedsPaint();
-  }
-
-  @override
-  void attach(PipelineOwner owner) {
-    super.attach(owner);
-    _clipper.addListener(_markNeedsPaint);
-  }
-
-  @override
-  void detach() {
-    _clipper.removeListener(_markNeedsPaint);
-    super.detach();
-  }
-
-  // 命中测试沿用 RenderProxyBox 默认（子树原样命中、不被孔裁）——
-  // 裁剪只发生在 paint
-  @override
-  void paint(PaintingContext context, Offset offset) {
-    if (child == null) return;
-    context.pushClipPath(
-      needsCompositing,
-      offset,
-      Offset.zero & size,
-      _clipper.getClip(size),
-      super.paint,
-      clipBehavior: Clip.antiAlias,
-    );
-  }
 }

@@ -27,8 +27,10 @@ void configureLiquidGlassHost() {
   h.onUnregisterChromeFace = unregisterChromeFace;
   h.onChromeFaceStaticOrigin = chromeFaceStaticOrigin;
   h.onCaptureRegionSync = captureRegionSync;
+  // 纯页面内容边界（不含顶/底栏玻璃、搜索框文字与 mini 条）：杜绝玻璃把自身
+  // 文字烘进快照并折射成竖条纹形成自反馈
   LiquidGlassBackdropStore.instance.start(
-      () => dropletPageCaptureKey.currentContext ?? appRootCaptureKey.currentContext);
+      () => dropletPageCaptureKey.currentContext);
   chromeGlassFrame.addListener(LiquidGlassBackdropStore.instance.scheduleRefresh);
   globalScrollTick.addListener(LiquidGlassBackdropStore.instance.scheduleRefresh);
 }

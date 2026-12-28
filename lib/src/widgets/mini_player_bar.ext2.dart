@@ -4,7 +4,6 @@ extension _MiniPlayerBarStatePart2 on _MiniPlayerBarState {
   Widget _liquidSurface(BuildContext context, Widget content) {
     final quality = liquidGlassQualitySetting(ref);
     return SizedBox(
-      key: _glassMeasureKey,
       height: _barH,
       child: Stack(
         fit: StackFit.expand,
@@ -33,18 +32,9 @@ extension _MiniPlayerBarStatePart2 on _MiniPlayerBarState {
               refract: xianyuRefractOf(quality),
               chroma: xianyuChromaOf(quality),
               blurSigma: xianyuBackdropBlurOf(quality),
-              // chrome 帧快照背板：本面嵌套 backdrop 实时采样本机静息读黑
-              // （见 _updateSnapBackdrop 注），走 shader uSnapOn 免疫路径；
-              // null（帧未就绪）时 shader 回退实时采样
-              snapshotImage: _snapTex,
-              snapshotOriginPx: Offset(
-                _snapRect.left * _snapDpr,
-                _snapRect.top * _snapDpr,
-              ),
-              snapshotExtentPx: Size(
-                _snapRect.width * _snapDpr,
-                _snapRect.height * _snapDpr,
-              ),
+              // 背板由公开库内 LiquidGlassBackdropStore 的共享预模糊
+              // 全屏快照统一供给（库内 uSnapOn 路径自动绑定），此处不再
+              // 每 50ms 重复裁切预模糊小条。
               backgroundColor: themeTint(
                 ref,
                 'mini.bar',

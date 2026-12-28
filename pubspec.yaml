@@ -44,7 +44,7 @@ dependencies:
   liquid_droplet_glass:
     git:
       url: https://github.com/TaXiaoQi/liquid_droplet_glass.git
-      ref: c763516b1408773f3e6bbc0f1c45f47faa92e392
+      ref: f5fd404ade4aa2946b22552b7fa650d8807a59c3
 
   # 国际化：本地化代理 + intl 复数/日期格式化
   flutter_localizations:
@@ -234,8 +234,6 @@ flutter:
   assets:
     - assets/icon/
 
-  shaders:
-    - assets/shaders/liquid_wave.frag
 
   # To add assets to your application, add an assets section, like this:
   # assets:

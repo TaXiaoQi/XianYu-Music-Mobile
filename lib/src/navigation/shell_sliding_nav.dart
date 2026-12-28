@@ -418,6 +418,11 @@ class SlidingNavBottomState extends State<SlidingNavBottom>
                 children: [
                   LiveLiquidSurface(
                     radius: scaledIndicator ? d * sy / 2 : d / 2,
+                    droplet: true,
+                    dropletDepth: press,
+                    dropletBand: band,
+                    dropletRefract: amount,
+                    dropletChroma: widget.dropletChroma,
                     refract: amount,
                     chroma: widget.dropletChroma,
                     blurSigma: 0,
