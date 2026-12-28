@@ -44,7 +44,7 @@ dependencies:
   liquid_droplet_glass:
     git:
       url: https://github.com/TaXiaoQi/liquid_droplet_glass.git
-      ref: 803f4d4a9d28c589e84667df83657236287d971c
+      ref: 04da7869f603d7b99ce79d467d5a8aa23880935a
 
   # 国际化：本地化代理 + intl 复数/日期格式化
   flutter_localizations:

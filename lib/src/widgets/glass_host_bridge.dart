@@ -1,4 +1,4 @@
-import 'package:liquid_droplet_glass/liquid_droplet_glass.dart' show LiquidGlassHost, LiquidGlassBackdropStore;
+import 'package:liquid_droplet_glass/liquid_droplet_glass.dart' show LiquidGlassHost;
 import '../ui/blur_budget.dart';
 import '../ui/glass_settings.dart';
 import 'liquid_wave.dart';
@@ -27,10 +27,4 @@ void configureLiquidGlassHost() {
   h.onUnregisterChromeFace = unregisterChromeFace;
   h.onChromeFaceStaticOrigin = chromeFaceStaticOrigin;
   h.onCaptureRegionSync = captureRegionSync;
-  // 纯页面内容边界（不含顶/底栏玻璃、搜索框文字与 mini 条）：杜绝玻璃把自身
-  // 文字烘进快照并折射成竖条纹形成自反馈
-  LiquidGlassBackdropStore.instance.start(
-      () => dropletPageCaptureKey.currentContext);
-  chromeGlassFrame.addListener(LiquidGlassBackdropStore.instance.scheduleRefresh);
-  globalScrollTick.addListener(LiquidGlassBackdropStore.instance.scheduleRefresh);
 }

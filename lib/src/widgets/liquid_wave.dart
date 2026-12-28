@@ -16,14 +16,39 @@ class ScrollOffsetCapture extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return NotificationListener<ScrollMetricsNotification>(
+    // 注意 ScrollMetricsNotification 继承自 Notification 而非 ScrollNotification，
+    // 故外层用 NotificationListener<Notification> 内部按类型筛选，两类都不漏。
+    return NotificationListener<Notification>(
       onNotification: (notification) {
-        final metrics = notification.metrics;
-        if (metrics.axis == Axis.vertical) {
-          markScrollActivity();
-          globalScrollOffset.value = metrics.pixels;
-          DropletAmbience.scrollOffset.value = metrics.pixels;
+        // 纯手指拖动/惯性滚动每帧发的是 ScrollUpdateNotification（不是只报
+        // 视口尺寸变化的 ScrollMetricsNotification）。只监听后者会让滚动信号
+        // 断断续续，玻璃隔很久才跳一帧；改为按真实像素变化逐帧同步偏移并触发
+        // 滚动活动 tick，玻璃内采样随手指连续平移。
+        final n = notification;
+        if (n is! ScrollUpdateNotification &&
+            n is! ScrollMetricsNotification &&
+            n is! OverscrollNotification) {
+          return false;
         }
+        final metrics = switch (n) {
+          ScrollUpdateNotification s => s.metrics,
+          ScrollMetricsNotification s => s.metrics,
+          OverscrollNotification s => s.metrics,
+          _ => null,
+        };
+        if (metrics == null) return false;
+        if (metrics.axis != Axis.vertical) return false;
+        final px = metrics.pixels;
+        // ScrollUpdateNotification 对相同像素去重避免重复 markScrollActivity；
+        // ScrollMetricsNotification / OverscrollNotification 按契约恒广播（测试
+        // 与外部指标同步也依赖这一点）。
+        if (n is ScrollUpdateNotification &&
+            (globalScrollOffset.value - px).abs() < 0.01) {
+          return false;
+        }
+        markScrollActivity();
+        globalScrollOffset.value = px;
+        DropletAmbience.scrollOffset.value = px;
         return false;
       },
       child: child,

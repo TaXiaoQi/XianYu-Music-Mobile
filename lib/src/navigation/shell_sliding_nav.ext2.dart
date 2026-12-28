@@ -53,6 +53,13 @@ extension SlidingNavBottomStatePart2 on SlidingNavBottomState {
       // 保持全局像素口径一致（overlay 的 liquid shader/胶囊圆角按
       // rect 实际尺寸取形）
       radius = rect.shortestSide / 2;
+      // 色散边带/折射量原本按 FittedBox 内的设计字号算（设计逻辑 px），
+      // overlay 在 FittedBox 外按外层逻辑 px 使用——必须乘上样式大小档的
+      // 实际视觉缩放（rect.height / 设计高度）口径才一致；默认 0.9 档、
+      // 大 1.035、特大 1.17 档均归一。
+      final visualScale = h > 0.5 ? (rect.height / h) : 1.0;
+      final scaledRefract = refract * visualScale;
+      final scaledBand = band * visualScale;
       final prev = navDropletSnapshot.value;
       final rectStable = prev != null && prev.rect == rect;
       // 交互中 press/refract 等随 rebuild 逐帧渐变，有变必须写快照；
@@ -63,8 +70,8 @@ extension SlidingNavBottomStatePart2 on SlidingNavBottomState {
           prev.liquid != liquid ||
           prev.press != press ||
           prev.radius != radius ||
-          prev.refract != refract ||
-          prev.band != band ||
+          prev.refract != scaledRefract ||
+          prev.band != scaledBand ||
           prev.depth != depth ||
           prev.shear != shear ||
           prev.barTop != barTop ||
@@ -75,8 +82,8 @@ extension SlidingNavBottomStatePart2 on SlidingNavBottomState {
           shear: shear,
           liquid: liquid,
           radius: radius,
-          refract: refract,
-          band: band,
+          refract: scaledRefract,
+          band: scaledBand,
           chroma: chroma,
           depth: depth,
           press: press,
