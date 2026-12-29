@@ -154,7 +154,8 @@ DateTime _retryUntil = DateTime.fromMillisecondsSinceEpoch(0);
 
 // 滚动中节流抓帧的下次允许时刻：帧供玻璃画裁剪（无 backdrop 采样），
 // 50ms 节流（≈3 帧@60Hz）——透底内容滞后与液态波动离散化在模糊下无感
-DateTime _nextRollingCaptureAt = DateTime.fromMillisecondsSinceEpoch(0);
+DateTime _lastScrollTickAt = DateTime.fromMillisecondsSinceEpoch(0);
+DateTime _lastChromeCaptureAt = DateTime.fromMillisecondsSinceEpoch(0);
 
 /// chrome 抓帧边界（独立 RepaintBoundary，包背景+路由子树，不含 mini
 /// 播放条/水滴宿主）。抓帧源不得与 mini 条同界：captureRegionSync 的
@@ -217,18 +218,17 @@ class _ChromeGlassFrameBoundaryState extends State<ChromeGlassFrameBoundary>
     // 内按静默沿判别）
     globalIsTransitioning.addListener(_syncGlassSnapshot);
     globalIsTabSwitching.addListener(_syncGlassSnapshot);
-    // 滚动中低频刷新帧：玻璃滚动中改画缓存帧裁剪（无 backdrop 采样），
-    // 帧必须跟手刷新才不会有「透底内容冻结」感——50ms 节流驱动。
-    // 换页滑动（PageView）例外：整屏 toImageSync 全场景重渲染×每次换页
-    // 6+ 次是卡顿主源，且玻璃面在换页段已按转场口径静默（不追帧），
-    // 落定后由 scrolling 归零沿的 schedule(100ms) 补抓落定帧
+    // 优化 A（零视觉损失降载）：滚动进行中不再做 50ms 滚动抓帧——
+    // 实测滚动中 chrome 面走 _paintLive 实时 backdrop，并不消费
+    // chromeGlassFrame；而 50ms 一次的整树 addToScene + 离屏 toImageSync
+    // 在曲库列表滚动中周期性制造 30–38ms raster 尖峰（实测 j20 14–31 帧/窗），
+    // 还会触发监听 chromeGlassFrame 的顶栏水滴宿主随之重建。
+    // 这里仅轻量记录最近一次滚动时刻（微秒级，供转场判脏用），停手落定后
+    // 仍由下方 globalIsScrolling 归零沿的 scheduleSettledCapture(100ms)
+    // 补抓一次干净整屏帧供下次转场裁剪，观感与缓存帧新鲜度均无损。
     globalScrollTick.addListener(() {
       if (!globalIsScrolling.value) return;
-      if (globalIsTabSwitching.value) return;
-      final now = DateTime.now();
-      if (now.isBefore(_nextRollingCaptureAt)) return;
-      _nextRollingCaptureAt = now.add(const Duration(milliseconds: 50));
-      schedule(Duration.zero);
+      _lastScrollTickAt = DateTime.now();
     });
     // 停手补抓落定帧：滚动中帧内容滞后，落定帧供下一次转场裁剪使用
     globalIsScrolling.addListener(() {
@@ -360,6 +360,21 @@ void _syncGlassSnapshot() {
   final wasSilent = _glassSnapshotLastSilent;
   _glassSnapshotLastSilent = silent;
   if (!silent || wasSilent) return;
+  // 若转场发生在最近一次滚动尚未落定补抓之前（如滑动途中直接点卡片 push），
+  // chromeGlassFrame 内容落后于当前滚动位置：主动置空（_chromeFrameUsable
+  // 为 false，chrome 面自动回退 _paintLive 实时液态），宁可转场期用实时
+  // 液态也不画错位旧帧；转场结束 +350ms 会按原逻辑重新抓干净帧。
+  if (_lastScrollTickAt.isAfter(_lastChromeCaptureAt)) {
+    final stale = chromeGlassFrame.value;
+    if (stale != null) {
+      chromeGlassFrame.value = null;
+      SchedulerBinding.instance.addPostFrameCallback((_) {
+        SchedulerBinding.instance.addPostFrameCallback((_) {
+          disposeImageSafe(stale.image);
+        });
+      });
+    }
+  }
   _captureGlassTransitionSnapshot();
 }
 
@@ -584,6 +599,11 @@ ui.Image? captureRegionSync(
 
 Future<void> _capture() async {
   if (_capturing) return;
+  if (globalIsScrolling.value) {
+    // 滚动进行中零抓帧：转交自带顺延保护的停手落定补抓
+    scheduleSettledCapture(const Duration(milliseconds: 150));
+    return;
+  }
   // 滚动中放行（由 scrollTick 的 50ms 节流控制频率）：帧刷新供玻璃画
   // 裁剪，滚动中玻璃不再实时采样 backdrop。转场/换页/拖拽中仍挡——
   // 转场要保护静态帧，换页段玻璃面已静默不需要追帧，拖拽中面在动会
@@ -642,6 +662,7 @@ Future<void> _capture() async {
       _chromeFaceOrigins[face] = face.localToGlobal(Offset.zero);
     }
     final old = chromeGlassFrame.value;
+    _lastChromeCaptureAt = DateTime.now();
     chromeGlassFrame.value = ChromeGlassFrame(
       image: img,
       dpr: dpr,

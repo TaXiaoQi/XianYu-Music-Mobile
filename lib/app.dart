@@ -601,10 +601,9 @@ class _XianYuAppState extends ConsumerState<XianYuApp>
                               // 自己的独立通道，互不抢占也不受样式大小二次缩放。
                               Positioned.fill(
                                 child: ListenableBuilder(
-                                  listenable: Listenable.merge([
-                                    topStandaloneDropletChannels,
-                                    chromeGlassFrame,
-                                  ]),
+                                  // 只随顶栏通道增删重建：不监听 chromeGlassFrame，
+                                  // 避免每次落定抓帧发布新图时整棵重建水滴宿主
+                                  listenable: topStandaloneDropletChannels,
                                   builder: (context, _) {
                                     final chans =
                                         topStandaloneDropletChannels.channels;
