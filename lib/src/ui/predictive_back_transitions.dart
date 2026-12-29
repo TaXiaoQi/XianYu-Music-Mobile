@@ -9,6 +9,7 @@ import './blur_budget.dart';
 // 循环依赖说明：detector 需要感知播放页开合来做跨 navigator 认领互斥
 //（routes.dart 已 import 本文件；本文件仅取其顶层 notifier/key，无初始化环）
 import '../core/navigation_keys.dart';
+import 'predictive_back_claims.dart';
 
 const bool kFrameworkPredictiveCompare = false;
 
@@ -269,6 +270,7 @@ class _PredictiveBackGestureDetectorState
       'claim $_routeName progress=${backEvent.progress.toStringAsFixed(3)}',
     );
     _owned = true;
+    PredictiveBackClaims.addOwner(this);
     _synth.reset();
     phase = PredictiveBackPhase.start;
 
@@ -294,6 +296,7 @@ class _PredictiveBackGestureDetectorState
   void handleCancelBackGesture() {
     if (!_owned) return;
     _owned = false;
+    PredictiveBackClaims.removeOwner(this);
     AppLog.debug(
       'backgesture',
       'cancel $_routeName updates=${_synth.updateCount} '
@@ -313,6 +316,7 @@ class _PredictiveBackGestureDetectorState
   void handleCommitBackGesture() {
     if (!_owned) return;
     _owned = false;
+    PredictiveBackClaims.removeOwner(this);
     AppLog.debug(
       'backgesture',
       'commit $_routeName updates=${_synth.updateCount} '
@@ -365,11 +369,18 @@ class _PredictiveBackGestureDetectorState
     super.initState();
     _wirePredictiveBackTransitionGate();
     _liveDetectors.add(this);
+    _claimCandidate = (PredictiveBackEvent e) =>
+        mounted && !_coveredByPlayerPage && _isEnabled;
+    PredictiveBackClaims.addCandidate(_claimCandidate);
     WidgetsBinding.instance.addObserver(this);
   }
 
+  late final bool Function(PredictiveBackEvent) _claimCandidate;
+
   @override
   void dispose() {
+    PredictiveBackClaims.removeCandidate(_claimCandidate);
+    PredictiveBackClaims.removeOwner(this);
     _liveDetectors.remove(this);
     if (_syntheticOwner == this) _syntheticOwner = null;
     WidgetsBinding.instance.removeObserver(this);

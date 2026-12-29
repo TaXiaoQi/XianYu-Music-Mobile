@@ -4,6 +4,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/settings.dart';
+import '../ui/predictive_back_claims.dart';
 import '../widgets/flying_cover.dart';
 import '../widgets/predictive_cover_return.dart';
 import '../../pages/player/player_page.dart';
@@ -173,17 +174,25 @@ class PredictiveBackOffFallback with WidgetsBindingObserver {
   bool handleStartBackGesture(PredictiveBackEvent backEvent) {
     // 按键返回走经典链路（escape KeyDown / popRoute），不认领
     if (backEvent.isButtonEvent) return false;
-    // 兜底认领：observer 逆序遍历中，各路由的 detector（注册更晚）先被问，
-    // detector 认领（预测开且该页 popGestureEnabled）时轮不到这里；
-    // 全部 decline 时（预测关、根部、或任何 popGestureEnabled=false 的页面）
-    // 由这里保住 commit 派发——否则引擎不派发 commit，系统按默认行为
-    // 直接 finish 退出应用。commit 统一走 handleCommitBackGesture
-    // （播放页优先，其余根栈 maybePop 回退到经典返回）
+    // SDK _handleStartBackGesture 正序遍历并收集所有返回 true 的 observer
+    // 广播 commit/cancel（并非逆序先到先得）；本兜底器在 main() 中注册，
+    // 早于一切路由 detector，排在 _backGestureObservers 最前。若无条件
+    // 认领，会与路由 detector 同时进入名单：commit 时这里 maybePop 一次、
+    // detector 再 pop 一次（一次手势弹两层）；手势途中路由被提前 pop/覆盖
+    // 导致 isCurrent 翻转，SDK cancel 又跳过 forward() 回弹，控制器永久
+    // 冻结在半路值（整页右移卡死、水滴与挖孔错位）。有真实 detector 或
+    // tab 切换容器能认领时一律让步；全部 decline（预测关、根部、或
+    // popGestureEnabled=false 的页面）时才由本兜底器认领，保住 commit
+    // 派发（避免 frameworkHandlesBack=true 下系统直接 finish 退出应用）。
+    if (PredictiveBackClaims.hasClaimCandidate(backEvent)) return false;
     return true;
   }
 
   @override
   void handleCommitBackGesture() {
+    // 双保险：若本次手势已有真实 owner 认领（即使被意外同时列入名单），
+    // 兜底不再补一次 maybePop。
+    if (PredictiveBackClaims.hasActiveOwner) return;
     // 与 didPopRoute 同序：播放页优先，其余交给根栈
     // （shell 的 PopScope 决定 pop 二级页 / 切回主 tab / 再按一次退出）
     if (playerOpenNotifier.value) {

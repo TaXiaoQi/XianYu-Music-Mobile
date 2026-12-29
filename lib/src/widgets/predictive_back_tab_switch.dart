@@ -13,6 +13,7 @@ import '../navigation/shell.dart'
         landscapePaneOpenProvider,
         landscapeLibraryProvider;
 import '../ui/predictive_back_transitions.dart';
+import '../ui/predictive_back_claims.dart';
 
 class PredictiveBackTabContainer extends ConsumerStatefulWidget {
   const PredictiveBackTabContainer({
@@ -92,11 +93,17 @@ class _PredictiveBackTabContainerState
   void initState() {
     super.initState();
     _ctrl = AnimationController(vsync: this, value: 1.0);
+    _claimCandidate = (PredictiveBackEvent e) => mounted && _shouldClaim(e);
+    PredictiveBackClaims.addCandidate(_claimCandidate);
     WidgetsBinding.instance.addObserver(this);
   }
 
+  late final bool Function(PredictiveBackEvent) _claimCandidate;
+
   @override
   void dispose() {
+    PredictiveBackClaims.removeCandidate(_claimCandidate);
+    PredictiveBackClaims.removeOwner(this);
     WidgetsBinding.instance.removeObserver(this);
     _ctrl.dispose();
     super.dispose();
@@ -120,6 +127,7 @@ class _PredictiveBackTabContainerState
       return true;
     }
     if (!_shouldClaim(backEvent)) return false;
+    PredictiveBackClaims.addOwner(this);
     _ctrl.stop();
     _synth.reset();
     _ctrl.value = 1 - _synth.progressOf(backEvent);
@@ -154,6 +162,9 @@ class _PredictiveBackTabContainerState
         .whenComplete(() {
           if (mounted) setState(() => _phase = PredictiveBackPhase.idle);
         });
+    Future<void>.delayed(_commitDuration + const Duration(milliseconds: 50), () {
+      PredictiveBackClaims.removeOwner(this);
+    });
   }
 
   @override
@@ -165,6 +176,9 @@ class _PredictiveBackTabContainerState
         .whenComplete(() {
           if (mounted) setState(() => _phase = PredictiveBackPhase.idle);
         });
+    Future<void>.delayed(_cancelDuration + const Duration(milliseconds: 50), () {
+      PredictiveBackClaims.removeOwner(this);
+    });
   }
 
   @override

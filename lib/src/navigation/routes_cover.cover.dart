@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/settings.dart';
@@ -107,6 +109,75 @@ class CoverRoute<T> extends PageRoute<T> with CoverGestureCommit<T> {
   Rect? zoomBounds;
   bool _zoomStyle = false;
 
+  // —— 预测返回手势中断恢复兜底 ——
+  bool _backGestureTracking = false;
+  final List<Timer> _resumeTimers = <Timer>[];
+
+  void _resumeStrandedController() {
+    final c = controller;
+    if (c == null || !isCurrent) return;
+    if (!c.isAnimating &&
+        c.status != AnimationStatus.reverse &&
+        c.status != AnimationStatus.dismissed &&
+        c.value > 0.0005 &&
+        c.value < 0.9995) {
+      c.forward();
+    }
+  }
+
+  void _scheduleStrandedResumeChecks() {
+    if (_resumeTimers.length > 6) {
+      _resumeTimers.removeWhere((t) => !t.isActive);
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!_backGestureTracking) _resumeStrandedController();
+    });
+    _resumeTimers.add(
+      Timer(const Duration(milliseconds: 400), () {
+        if (!_backGestureTracking) _resumeStrandedController();
+      }),
+    );
+    _resumeTimers.add(
+      Timer(const Duration(milliseconds: 1200), () {
+        if (!_backGestureTracking) _resumeStrandedController();
+      }),
+    );
+  }
+
+  @override
+  void handleStartBackGesture({double progress = 0.0}) {
+    _backGestureTracking = true;
+    super.handleStartBackGesture(progress: progress);
+  }
+
+  @override
+  void handleCancelBackGesture() {
+    _backGestureTracking = false;
+    super.handleCancelBackGesture();
+    // SDK _handleDragEnd 在 isCurrent=false（手势途中被 push 覆盖）时跳过
+    // forward() 回弹；TransitionRoute 在 !isCurrent 时也忽略 update，于是
+    // 控制器停在半路值（status 留 forward，isAnimating=false）再无驱动源，
+    // 页面永久右移卡死。cancel 后已无手指驱动，延迟补回弹到 1.0。
+    _scheduleStrandedResumeChecks();
+  }
+
+  @override
+  void didPopNext(Route<dynamic> nextRoute) {
+    super.didPopNext(nextRoute);
+    _scheduleStrandedResumeChecks();
+  }
+
+  @override
+  void didChangeNext(Route<dynamic>? nextRoute) {
+    super.didChangeNext(nextRoute);
+    if (nextRoute != null) {
+      // 上方压入新路由后本路由 isCurrent=false，SDK 不再接受 update，
+      // 该手势对本路由的驱动链路已中断。
+      _backGestureTracking = false;
+      _scheduleStrandedResumeChecks();
+    }
+  }
+
   @override
   bool get popGestureEnabled =>
       isCurrent &&
@@ -149,6 +220,10 @@ class CoverRoute<T> extends PageRoute<T> with CoverGestureCommit<T> {
 
   @override
   void dispose() {
+    for (final t in _resumeTimers) {
+      t.cancel();
+    }
+    _resumeTimers.clear();
     if (_zoomStyle) controller?.removeListener(_onZoomTick);
     super.dispose();
   }
