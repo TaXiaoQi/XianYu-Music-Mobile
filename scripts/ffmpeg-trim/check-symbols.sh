@@ -9,7 +9,7 @@ set -uo pipefail
 
 FFMPEGKIT_SO="${1:-}"
 DIST="${2:-$(cd "$(dirname "$0")" && pwd)/dist/arm64-v8a}"
-NDK_BIN="/mnt/c/Users/小奇/AppData/Local/Android/Sdk/ndk/27.1.12297006/toolchains/llvm/prebuilt/windows-x86_64/bin"
+NDK_BIN="${ANDROID_NDK_LLVM_BIN:-/mnt/c/Users/$USER/AppData/Local/Android/Sdk/ndk/27.1.12297006/toolchains/llvm/prebuilt/windows-x86_64/bin}"
 NM="$NDK_BIN/llvm-nm.exe"
 
 if [ ! -f "$FFMPEGKIT_SO" ]; then

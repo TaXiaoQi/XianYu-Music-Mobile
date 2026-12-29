@@ -8,7 +8,7 @@
 |----|------------|
 | Flutter SDK | `C:\flutter\sdk_tmp\flutter` |
 | JDK | `D:\Program Files\Java\jdk-25.0.2`（JDK 25，兼容要求的 Java 17） |
-| Android SDK | `C:\Users\小奇\AppData\Local\Android\Sdk` |
+| Android SDK | `C:\Users\<你的用户名>\AppData\Local\Android\Sdk`（或 `%LOCALAPPDATA%\Android\Sdk`） |
 | Rust 工具链 | 仅改 Rust 代码时需要（rustHook 自动调用，见下） |
 
 ## Rust 自动编译（rustHook）
