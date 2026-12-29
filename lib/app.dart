@@ -10,7 +10,11 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 // 顶层水滴下沉机制：底栏/顶栏水滴共用库内顶层宿主
 import 'package:liquid_droplet_glass/liquid_droplet_glass.dart'
-    show DropletOverlayHost, bottomBarDropletChannel, topTabDropletChannel;
+    show
+        DropletOverlayHost,
+        bottomBarDropletChannel,
+        topTabDropletChannel,
+        topStandaloneDropletChannels;
 
 import 'src/core/rust_init.dart';
 import 'src/core/settings.dart';
@@ -227,7 +231,7 @@ class _XianYuAppState extends ConsumerState<XianYuApp>
       _loggedHomeFirstFrame = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         unawaited(
-          guardFuture(_runStartupAfterConsent(ref), tag: 'lib/app.dart:230'),
+          guardFuture(_runStartupAfterConsent(ref), tag: 'lib/app.dart:234'),
         );
       });
     }
@@ -590,6 +594,49 @@ class _XianYuAppState extends ConsumerState<XianYuApp>
                                                     frame.logicalSize) *
                                                 frame.dpr,
                                     ),
+                              ),
+                              // 顶栏多分段独立水滴宿主：与底栏水滴同一根层 Stack
+                              //（位于 FittedBox uiScale 之外，Stack 局部坐标 =
+                              // localToGlobal 视图全局坐标），每个分段胶囊登记
+                              // 自己的独立通道，互不抢占也不受样式大小二次缩放。
+                              Positioned.fill(
+                                child: ListenableBuilder(
+                                  listenable: Listenable.merge([
+                                    topStandaloneDropletChannels,
+                                    chromeGlassFrame,
+                                  ]),
+                                  builder: (context, _) {
+                                    final chans =
+                                        topStandaloneDropletChannels.channels;
+                                    if (chans.isEmpty) {
+                                      return const SizedBox.shrink();
+                                    }
+                                    final frame = chromeGlassFrame.value;
+                                    return Stack(
+                                      fit: StackFit.expand,
+                                      children: [
+                                        for (final ch in chans)
+                                          DropletOverlayHost(
+                                            key: ObjectKey(ch),
+                                            channel: ch,
+                                            hiddenOpacity: 0.0,
+                                            requireBarTextureAtRest: true,
+                                            snapshotImage: frame?.image,
+                                            snapshotOriginPx: frame == null
+                                                ? Offset.zero
+                                                : (frame.region?.topLeft ??
+                                                          Offset.zero) *
+                                                      frame.dpr,
+                                            snapshotExtentPx: frame == null
+                                                ? Size.zero
+                                                : (frame.region?.size ??
+                                                          frame.logicalSize) *
+                                                      frame.dpr,
+                                          ),
+                                      ],
+                                    );
+                                  },
+                                ),
                               ),
                               // 材质档液态三键区垫（含壁纸模式）：必须垫在 mini
                               // 播放条/底栏水滴之上——垫内 XianyuGlass 的 shader
