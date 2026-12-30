@@ -80,18 +80,23 @@ typedef _Collected = ({
 String _clipCandidateField(String value, int max) =>
     value.length <= max ? value : value.substring(0, max);
 
-Map<String, dynamic> _candidatePayload(_Collected c) => {
-  'song_name': _clipCandidateField(c.item.title, 200),
-  'singer': _clipCandidateField(c.item.artist, 200),
-  'album': c.item.album,
-  'duration_ms': c.durationMs,
-  'cover_url': c.item.coverUrl ?? '',
-  'source': c.source,
-  'source_id': _clipCandidateField(c.sourceId, 128),
-  'strategy_id': _clipCandidateField(c.strategyId, 32),
-  'rank': c.rank,
-  'weight': c.weight,
-};
+Map<String, dynamic> _candidatePayload(_Collected c) {
+  final payload = <String, dynamic>{
+    'song_name': _clipCandidateField(c.item.title, 200),
+    'singer': _clipCandidateField(c.item.artist, 200),
+    'album': c.item.album,
+    'duration_ms': c.durationMs,
+    'cover_url': c.item.coverUrl ?? '',
+    'source': c.source,
+    'source_id': _clipCandidateField(c.sourceId, 128),
+    'strategy_id': _clipCandidateField(c.strategyId, 32),
+    'rank': c.rank,
+    'weight': c.weight,
+  };
+  final releaseTs = extractReleaseTimestampSeconds(<Object?>[c.item.song]);
+  if (releaseTs > 0) payload['release_ts'] = releaseTs;
+  return payload;
+}
 
 String _scorePrimaryKey(
   String songName,

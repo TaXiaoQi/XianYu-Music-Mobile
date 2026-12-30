@@ -173,4 +173,27 @@ void main() {
       expect(cloudQueryShouldStop(now: now, shouldStop: () => false), isFalse);
     });
   });
+  group('日推候选发行时间提取（纯 Dart）', () {
+    test('支持毫秒时间戳、日期字符串与年份，缺失返回 0', () {
+      expect(
+        extractReleaseTimestampSeconds([
+          {'publishTime': 1765000000000},
+        ]),
+        1765000000,
+      );
+      expect(
+        extractReleaseTimestampSeconds([
+          {'releaseDate': '2026-12-01'},
+        ]),
+        DateTime.utc(2026, 12, 1).millisecondsSinceEpoch ~/ 1000,
+      );
+      expect(
+        extractReleaseTimestampSeconds([
+          {'year': 2025},
+        ]),
+        DateTime.utc(2025, 1, 1).millisecondsSinceEpoch ~/ 1000,
+      );
+      expect(extractReleaseTimestampSeconds([null, 'bad']), 0);
+    });
+  });
 }

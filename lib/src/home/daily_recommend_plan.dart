@@ -122,3 +122,56 @@ Future<List<T>> runDailySoftBudgetPool<T>({
   accepting = false;
   return List<T>.unmodifiable(results);
 }
+
+int _releaseNumToSeconds(int n) {
+  if (n <= 0) return 0;
+  if (n > 100000000000) return n ~/ 1000;
+  if (n >= 1900 && n <= 2100) {
+    return DateTime.utc(n).millisecondsSinceEpoch ~/ 1000;
+  }
+  if (n >= 946684800) return n;
+  return 0;
+}
+
+int _parseReleaseString(String raw) {
+  final s = raw.trim();
+  if (s.isEmpty) return 0;
+  final n = int.tryParse(s);
+  if (n != null) return _releaseNumToSeconds(n);
+  final m = RegExp(r'(\d{4})[年\-/.](\d{1,2})[月\-/.](\d{1,2})').firstMatch(s);
+  if (m == null) return 0;
+  final y = int.tryParse(m.group(1) ?? '') ?? 0;
+  final mo = int.tryParse(m.group(2) ?? '') ?? 0;
+  final d = int.tryParse(m.group(3) ?? '') ?? 0;
+  if (y < 1900 || y > 2100 || mo < 1 || mo > 12 || d < 1 || d > 31) return 0;
+  return DateTime.utc(y, mo, d).millisecondsSinceEpoch ~/ 1000;
+}
+
+/// 从插件候选原始条目提取发行时间（UTC epoch 秒），字段兼容 MusicFree / LX 等来源；
+/// 纯 Dart 无依赖（不使用裸 JSON 强转），拿不到返回 0，由服务端回退目录时间。
+int extractReleaseTimestampSeconds(Iterable<Object?> sources) {
+  const keys = <String>[
+    'publishTime',
+    'publish_time',
+    'releaseDate',
+    'release_date',
+    'releaseTime',
+    'release_time',
+    'release_ts',
+    'date',
+    'year',
+  ];
+  for (final src in sources) {
+    if (src is! Map) {
+      continue;
+    }
+    for (final k in keys) {
+      final v = src[k];
+      final ts = v is num
+          ? _releaseNumToSeconds(v.toInt())
+          : (v is String ? _parseReleaseString(v) : 0);
+      if (ts > 0) return ts;
+    }
+  }
+  return 0;
+}
