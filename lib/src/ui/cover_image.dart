@@ -98,6 +98,7 @@ class _CoverImageState extends ConsumerState<CoverImage> {
   @override
   void initState() {
     super.initState();
+    _seedSync();
     _load();
     _maybeProxy();
   }
@@ -107,7 +108,6 @@ class _CoverImageState extends ConsumerState<CoverImage> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.songPath != widget.songPath ||
         oldWidget.networkUrl != widget.networkUrl ||
-        oldWidget.thumbPath != widget.thumbPath ||
         oldWidget.highQuality != widget.highQuality) {
       _path = null;
       _pathExists = false;
@@ -115,8 +115,57 @@ class _CoverImageState extends ConsumerState<CoverImage> {
       _thumbPath = null;
       _thumbExists = false;
       _loadedCacheWidth = null;
+      _seedSync();
       _load();
       _maybeProxy();
+    } else if (oldWidget.thumbPath != widget.thumbPath) {
+      // thumbPath 晚到（如云盘预探回填 coverPath）不应清空已加载的完整封面，
+      // 否则播放页每开一次都会再闪回占位块。
+      _seedThumbSync();
+    }
+  }
+
+  /// 同步从内存缓存/已有 thumb 路径播种首帧封面，避免每次进入页面先画一帧
+  /// 占位符，再等多次异步 File.exists 陆续 setState 形成多次闪变。内存缓存
+  /// 值本身在写入前已验证存在，直接播种（不做同步 File I/O，遵守架构约束）；
+  /// 若文件后来被删，由 Image.file 的 errorBuilder 与 _load 异步兜底更新。
+  void _seedSync() {
+    if (widget.highQuality) {
+      _seedThumbSync();
+      final cachedFull = _cache['${widget.songPath}\u0000full'];
+      if (cachedFull != null && cachedFull.isNotEmpty) {
+        _path = cachedFull;
+        _pathExists = true;
+      }
+    } else {
+      final direct = widget.thumbPath;
+      if (direct != null && direct.isNotEmpty) {
+        _cache[widget.songPath] = direct;
+        _path = direct;
+        _pathExists = true;
+      } else {
+        final cached = _cache[widget.songPath];
+        if (cached != null && cached.isNotEmpty) {
+          _path = cached;
+          _pathExists = true;
+        }
+      }
+    }
+  }
+
+  void _seedThumbSync() {
+    if (_thumbPath != null && _thumbExists) return;
+    final cached = _cache[widget.songPath];
+    if (cached != null && cached.isNotEmpty) {
+      _thumbPath = cached;
+      _thumbExists = true;
+      return;
+    }
+    final direct = widget.thumbPath;
+    if (direct != null && direct.isNotEmpty) {
+      _cache[widget.songPath] = direct;
+      _thumbPath = direct;
+      _thumbExists = true;
     }
   }
 
@@ -156,7 +205,7 @@ class _CoverImageState extends ConsumerState<CoverImage> {
         : widget.songPath;
     if (widget.highQuality) {
       unawaited(
-        guardFuture(_ensureThumbPath(), tag: 'lib/src/ui/cover_image.dart:159'),
+        guardFuture(_ensureThumbPath(), tag: 'lib/src/ui/cover_image.dart:208'),
       );
     }
     final cached = _cache[cacheKey];
@@ -209,10 +258,10 @@ class _CoverImageState extends ConsumerState<CoverImage> {
   }
 
   Future<void> _ensureThumbPath() async {
-    if (_thumbPath != null) return;
+    if (_thumbPath != null && _thumbExists) return;
     final cached = _cache[widget.songPath];
     if (cached != null && cached.isNotEmpty && await File(cached).exists()) {
-      if (mounted) {
+      if (mounted && (_thumbPath != cached || !_thumbExists)) {
         setState(() {
           _thumbPath = cached;
           _thumbExists = true;
@@ -223,7 +272,7 @@ class _CoverImageState extends ConsumerState<CoverImage> {
     final direct = widget.thumbPath;
     if (direct != null && direct.isNotEmpty && await File(direct).exists()) {
       _cache[widget.songPath] = direct;
-      if (mounted) {
+      if (mounted && (_thumbPath != direct || !_thumbExists)) {
         setState(() {
           _thumbPath = direct;
           _thumbExists = true;
@@ -242,7 +291,7 @@ class _CoverImageState extends ConsumerState<CoverImage> {
       if (p.isEmpty) return;
       _cache[widget.songPath] = p;
       final exists = await File(p).exists();
-      if (mounted && exists) {
+      if (mounted && exists && (_thumbPath != p || !_thumbExists)) {
         setState(() {
           _thumbPath = p;
           _thumbExists = true;
@@ -256,8 +305,10 @@ class _CoverImageState extends ConsumerState<CoverImage> {
   void _setPath(String? p) {
     if (!mounted) return;
     final valid = p != null && p.isNotEmpty;
+    final target = valid ? p : null;
+    if (_path == target && _pathExists == valid) return;
     setState(() {
-      _path = p;
+      _path = target;
       _pathExists = valid;
     });
     if (!valid || widget.highQuality) return;
@@ -320,9 +371,13 @@ class _CoverImageState extends ConsumerState<CoverImage> {
         return Image.file(
           File(thumb),
           fit: BoxFit.cover,
-          cacheWidth: _cacheWidth,
+          cacheWidth: widget.highQuality ? null : _cacheWidth,
           gaplessPlayback: true,
-          frameBuilder: CoverFadeIn.frameBuilder(placeholder: _placeholder()),
+          // 缩略图解码首帧期间不要回退到渐变图标占位，避免“已有封面还闪
+          // 占位符”；底图由容器背景承接。
+          frameBuilder: CoverFadeIn.frameBuilder(
+            placeholder: const SizedBox.expand(),
+          ),
           errorBuilder: (_, _, _) => _placeholder(),
         );
       }
@@ -346,10 +401,13 @@ class _CoverImageState extends ConsumerState<CoverImage> {
       return Image.file(
         File(thumb),
         fit: BoxFit.cover,
-        cacheWidth: _cacheWidth,
+        cacheWidth: widget.highQuality ? null : _cacheWidth,
         gaplessPlayback: true,
       );
     }
+    // 完整封面已就绪只差解码首帧：不要回退到渐变占位图标（会闪占位符），
+    // 用透明占位交给底层容器，等首帧完成淡入。
+    if (_path != null && _pathExists) return const SizedBox.expand();
     return _placeholder();
   }
 
@@ -402,7 +460,7 @@ class _CoverImageState extends ConsumerState<CoverImage> {
     unawaited(
       guardFuture(
         _prewarmThumbPath(songPath, dbPath, cacheRoot),
-        tag: 'lib/src/ui/cover_image.dart:403',
+        tag: 'lib/src/ui/cover_image.dart:461',
       ),
     );
     if (hadFull) return;
@@ -419,7 +477,7 @@ class _CoverImageState extends ConsumerState<CoverImage> {
         unawaited(
           guardFuture(
             _warmLocalImage(p),
-            tag: 'lib/src/ui/cover_image.dart:420',
+            tag: 'lib/src/ui/cover_image.dart:478',
           ),
         );
       }

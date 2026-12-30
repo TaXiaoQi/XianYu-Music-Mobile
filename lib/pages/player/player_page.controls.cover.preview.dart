@@ -143,11 +143,17 @@ class _LyricPreviewState extends ConsumerState<LyricPreview>
   double anchorPos = 0;
   final Stopwatch anchorWatch = Stopwatch();
   Ticker? ticker;
+  // 缓存 ProviderContainer 而非在回调里用 widget 的 ref：ref.listen 的回调
+  // 在 State.deactivate 之后、unmount 关闭订阅之前仍可能被触发（播放流进度/
+  // 播放态流在 microtask 派发），此时元素 _inheritedElements 已为 null，ref.read
+  // 会抛 No ProviderScope found；脱离当前阶段解绑时元素 reactivate 也会恢复。
+  late final ProviderContainer _container;
 
   @override
   void initState() {
     super.initState();
-    anchorPos = ref.read(playerProvider).position;
+    _container = ProviderScope.containerOf(context, listen: false);
+    anchorPos = _container.read(playerProvider).position;
     playbackProgress.value = anchorPos;
     ticker = createTicker(_onPreviewTick);
     _syncPreviewTicker();
@@ -168,7 +174,7 @@ class _LyricPreviewState extends ConsumerState<LyricPreview>
   }
 
   void _syncPreviewTicker() {
-    final isPlaying = ref.read(playerProvider).isPlaying;
+    final isPlaying = _container.read(playerProvider).isPlaying;
     if (isPlaying && !(ticker?.isActive ?? false)) {
       anchorWatch
         ..reset()
@@ -186,7 +192,7 @@ class _LyricPreviewState extends ConsumerState<LyricPreview>
     super.didUpdateWidget(old);
     if (old.current?.path != widget.current?.path) {
       lyricLines = const [];
-      anchorPos = ref.read(playerProvider).position;
+      anchorPos = _container.read(playerProvider).position;
       playbackProgress.value = anchorPos;
       _syncPreviewTicker();
       _load();
@@ -217,7 +223,7 @@ class _LyricPreviewState extends ConsumerState<LyricPreview>
       // 必须显式加入，否则网盘曲目永远走本地 DB 分支拿不到内嵌歌词
       if (item!.isOnline || item.path.startsWith('cloud://')) {
         final lines = lyricLinesToViewItems(
-          await ref.read(lyricsRepositoryProvider).fetchLyrics(item),
+          await _container.read(lyricsRepositoryProvider).fetchLyrics(item),
         );
         if (lines.isNotEmpty) cacheLyrics(path, lines);
         if (!mounted || token != _loadGen) return;
@@ -228,14 +234,14 @@ class _LyricPreviewState extends ConsumerState<LyricPreview>
           unawaited(
             guardFuture(
               () async {
-                final meta = await ref
+                final meta = await _container
                     .read(cloudHeadMetaProvider.notifier)
                     .waitFor(item.path, timeout: const Duration(minutes: 3));
                 final raw = meta?.lyricsRaw;
                 if (!mounted || raw == null || raw.trim().isEmpty) return;
                 final emb = await compute(
                   parseLyricLinesJson,
-                  await ref
+                  await _container
                       .read(lyricsRepositoryProvider)
                       .parseRawLyricsJson(raw),
                 );
@@ -251,14 +257,14 @@ class _LyricPreviewState extends ConsumerState<LyricPreview>
           );
         }
       } else {
-        var jsonStr = await ref
+        var jsonStr = await _container
             .read(lyricsRepositoryProvider)
             .lyricsPayloadJsonForPath(item.path);
         // 本地导入曲目（SAF content URI）DB 查不到内嵌歌词，回落导入期
         // 提取的原文
         if ((jsonStr.isEmpty || jsonStr == 'null') &&
             (item.localLyricsRaw?.trim().isNotEmpty ?? false)) {
-          jsonStr = await ref
+          jsonStr = await _container
               .read(lyricsRepositoryProvider)
               .parseRawLyricsJson(item.localLyricsRaw!);
         }

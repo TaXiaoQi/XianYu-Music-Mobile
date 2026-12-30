@@ -246,6 +246,7 @@ class FlyingCoverAnchor extends ConsumerStatefulWidget {
 
 class _FlyingCoverAnchorState extends ConsumerState<FlyingCoverAnchor> {
   late final Rect Function() _provider = _computeProviderRect;
+  late FlyingCover _flyingCover;
 
   Rect _computeProviderRect() {
     final over = widget.rectOverride;
@@ -263,20 +264,20 @@ class _FlyingCoverAnchorState extends ConsumerState<FlyingCoverAnchor> {
   @override
   void initState() {
     super.initState();
-    ref.read(flyingCoverProvider).outboundTargetProvider = _provider;
-    ref.read(flyingCoverProvider).outboundTargetRadius = widget.targetRadius;
-    ref.read(flyingCoverProvider).outboundRectMorph = widget.rectMorph;
+    // 在活跃期缓存 provider 实例；dispose 时 context.mounted 已为 false，
+    // 再 ref.read 会抛 Cannot use "ref" after the widget was disposed。
+    _flyingCover = ref.read(flyingCoverProvider);
+    _flyingCover.outboundTargetProvider = _provider;
+    _flyingCover.outboundTargetRadius = widget.targetRadius;
+    _flyingCover.outboundRectMorph = widget.rectMorph;
   }
 
   @override
   void dispose() {
-    if (identical(
-      ref.read(flyingCoverProvider).outboundTargetProvider,
-      _provider,
-    )) {
-      ref.read(flyingCoverProvider).outboundTargetProvider = null;
-      ref.read(flyingCoverProvider).outboundTargetRadius = null;
-      ref.read(flyingCoverProvider).outboundRectMorph = false;
+    if (identical(_flyingCover.outboundTargetProvider, _provider)) {
+      _flyingCover.outboundTargetProvider = null;
+      _flyingCover.outboundTargetRadius = null;
+      _flyingCover.outboundRectMorph = false;
     }
     super.dispose();
   }
@@ -285,7 +286,7 @@ class _FlyingCoverAnchorState extends ConsumerState<FlyingCoverAnchor> {
   Widget build(BuildContext context) {
     if (!widget.hideOnFly) return widget.child;
     return ValueListenableBuilder<bool>(
-      valueListenable: ref.read(flyingCoverProvider).targetHidden,
+      valueListenable: _flyingCover.targetHidden,
       builder: (context, hidden, _) => Opacity(
         // 飞行副本在途时隐藏真封面（Opacity 不影响布局，矩形追踪照常）
         opacity: hidden ? 0.0 : 1.0,

@@ -307,7 +307,8 @@ class _MiniPlayerBarState extends ConsumerState<MiniPlayerBar>
   @override
   void dispose() {
     _spin.dispose();
-    super.dispose();}
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -537,28 +538,28 @@ class _MiniPlayerBarState extends ConsumerState<MiniPlayerBar>
           final ro = _coverKey.currentContext?.findRenderObject();
           if (ro is RenderBox && ro.hasSize) {
             final from = ro.localToGlobal(Offset.zero) & ro.size;
+            // 先同步取出 FlyingCover 实例：下面 targetProvider 会在飞行动画
+            // 期间被 overlay 的 AnimatedBuilder 反复调用，若闭包捕获本组件
+            // 的 ref，在 mini 条打开播放页触发的重建/deactivate 窗口里
+            // ref.read 会因祖先 scope 缓存已清空而抛 No ProviderScope found，
+            // 异常发生在顶层 overlay build 内会被替换成整屏 ErrorWidget。
+            final flyingCover = ref.read(flyingCoverProvider);
             unawaited(
               guardFuture(
-                ref
-                    .read(flyingCoverProvider)
-                    .launch(
-                      fromRect: from,
-                      songPath: current.path,
-                      networkUrl: current.coverUrl,
-                      // 网盘条目无 URL 封面：预探/兜底命中的内嵌封面
-                      // 本地路径作为飞行源，否则飞行副本只能用占位块
-                      thumbPath: current.coverPath,
-                      radius: coverSize / 2,
-                      // 飞入播放页期间隐藏目的地真封面，落地才露出
-                      hideTarget: true,
-                      targetProvider: () =>
-                          ref
-                              .read(flyingCoverProvider)
-                              .outboundTargetProvider
-                              ?.call() ??
-                          from,
-                    ),
-                tag: 'lib/src/widgets/mini_player_bar.dart:541',
+                flyingCover.launch(
+                  fromRect: from,
+                  songPath: current.path,
+                  networkUrl: current.coverUrl,
+                  // 网盘条目无 URL 封面：预探/兜底命中的内嵌封面
+                  // 本地路径作为飞行源，否则飞行副本只能用占位块
+                  thumbPath: current.coverPath,
+                  radius: coverSize / 2,
+                  // 飞入播放页期间隐藏目的地真封面，落地才露出
+                  hideTarget: true,
+                  targetProvider: () =>
+                      flyingCover.outboundTargetProvider?.call() ?? from,
+                ),
+                tag: 'lib/src/widgets/mini_player_bar.dart:548',
               ),
             );
           }
