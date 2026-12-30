@@ -79,11 +79,9 @@ EXCLUDE_EXACT = {
 }
 EXCLUDE_DIRS_EXACT = {"third_party", "l10n", "test"}
 EXCLUDE_FILE_SUFFIX = (".g.dart", ".freezed.dart")
-# 脱敏规则：替换 defaultAuthApiSecret 真实值为 ***
-DESENSITIZE_MAP = {
-    "const defaultAuthApiSecret = 'REDACTED_LEGACY_00000000000000000000000000000000';":
-    "const defaultAuthApiSecret = '***';",
-}
+# 脱敏规则：源码中已不内置任何 API 签名密钥（官方密钥由构建期环境变量注入），
+# 此处保留可扩展的脱敏映射表，不再记录任何真实凭据。
+DESENSITIZE_MAP = {}
 
 LINES_PER_PAGE = 50
 MARGIN_TOP = 0.6 * inch
