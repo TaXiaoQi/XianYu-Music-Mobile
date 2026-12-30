@@ -412,6 +412,8 @@ Future<WalkOutcome> _walkAudioDirs({
 /// 目标文件）。未选目录 → 先盘侧搜索（快且支持翻页），接口变更/限流
 /// ——如迅雷「无效的文件过滤器」——则回退根目录全盘遍历；该慢路径改
 /// 无关键词全量收集并把结果 save 进扫描索引，之后搜索全部走 cache-first。
+/// [allowWalkFallback] 为 false 时（日推等有严格预算的调用方）只走盘侧
+/// 搜索/选定范围，失败或无命中直接返回空，不发起全盘遍历。
 Future<List<CloudFile>> cloudKeywordSearchAudio({
   required CloudProvider provider,
   required Map<String, String> cred,
@@ -422,6 +424,7 @@ Future<List<CloudFile>> cloudKeywordSearchAudio({
   Duration? totalBudget,
   bool Function()? shouldStop,
   int? maxResults,
+  bool allowWalkFallback = true,
 }) async {
   final kw = keyword.trim();
   if (kw.isEmpty) return const [];
@@ -493,7 +496,9 @@ Future<List<CloudFile>> cloudKeywordSearchAudio({
       if (budgeted) _writeMemo(memoKey, out);
       return out;
     }
-    AppLog.debug('cloud', '[scopedSearch] ${provider.id} 范围内无命中，扩大到全盘遍历');
+    if (allowWalkFallback) {
+      AppLog.debug('cloud', '[scopedSearch] ${provider.id} 范围内无命中，扩大到全盘遍历');
+    }
   }
   // 预算/取消后不再发起盘侧 searchFiles 或全盘 BFS。
   if (stopped()) {
@@ -517,8 +522,17 @@ Future<List<CloudFile>> cloudKeywordSearchAudio({
         return out;
       }
     } catch (e) {
-      AppLog.warn('cloud', '${provider.id} 盘侧搜索失败，回退全盘遍历: $e');
+      AppLog.warn(
+        'cloud',
+        allowWalkFallback
+            ? '${provider.id} 盘侧搜索失败，回退全盘遍历: $e'
+            : '${provider.id} 盘侧搜索失败，跳过全盘遍历: $e',
+      );
     }
+  }
+  if (!allowWalkFallback) {
+    if (budgeted) _writeMemo(memoKey, const []);
+    return const [];
   }
   if (stopped()) {
     if (budgeted) _writeMemo(memoKey, const []);

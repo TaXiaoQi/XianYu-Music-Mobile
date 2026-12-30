@@ -75,9 +75,10 @@ void main() {
   group('软截止预算与 worker 池', () {
     test('deadline 到点边界判断精确', () {
       final start = DateTime(2026, 12, 27, 12, 0, 0);
-      final deadline = dailyBudgetDeadline(const Duration(seconds: 14), start);
+      final deadline = dailyBudgetDeadline(dailySearchSoftBudget, start);
+      expect(dailySearchSoftBudget, const Duration(seconds: 8));
       expect(
-        dailyBudgetExpired(deadline, start.add(const Duration(seconds: 13))),
+        dailyBudgetExpired(deadline, start.add(const Duration(seconds: 7))),
         isFalse,
       );
       expect(dailyBudgetExpired(deadline, deadline), isTrue);
@@ -124,6 +125,24 @@ void main() {
         runTask: (index) async => index * 2,
       );
       expect(result, [0, 2, 4, 6, 8]);
+    });
+  });
+
+  group('日推候选收集预算常量', () {
+    test('搜索软预算 8s、单源 5s、MF 6s、并发 8、收集硬兜底 10s、网盘约 3s', () {
+      expect(dailySearchSoftBudget, const Duration(seconds: 8));
+      expect(dailySingleSourceSearchTimeout, const Duration(seconds: 5));
+      expect(dailyMfSearchTimeout, const Duration(seconds: 6));
+      expect(dailySearchConcurrency, 8);
+      expect(dailyCollectionHardBudget, const Duration(seconds: 10));
+      expect(
+        dailyCloudTotalBudget.inMilliseconds,
+        inInclusiveRange(2500, 3500),
+      );
+      expect(
+        dailyCloudKeywordBudget.inMilliseconds,
+        inInclusiveRange(2500, 3500),
+      );
     });
   });
 

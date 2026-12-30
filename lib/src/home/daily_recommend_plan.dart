@@ -71,6 +71,19 @@ DateTime dailyBudgetDeadline(Duration budget, [DateTime? now]) =>
 bool dailyBudgetExpired(DateTime deadline, [DateTime? now]) =>
     !(now ?? DateTime.now()).isBefore(deadline);
 
+/// 日推候选收集阶段预算常量（纯 Dart，便于单测断言）。
+///
+/// 候选收集不再做阻塞式插件探活：插件搜索成功即视为可用；网盘收集与
+/// 插件搜索并行启动（网盘约 3s），整段收集再套一层 10s 硬兜底，到点用
+/// 已收到的候选继续打分（0 条返回空列表，不回退本地算法）。
+const Duration dailySearchSoftBudget = Duration(seconds: 8);
+const Duration dailySingleSourceSearchTimeout = Duration(seconds: 5);
+const Duration dailyMfSearchTimeout = Duration(seconds: 6);
+const Duration dailyCloudTotalBudget = Duration(seconds: 3);
+const Duration dailyCloudKeywordBudget = Duration(seconds: 3);
+const Duration dailyCollectionHardBudget = Duration(seconds: 10);
+const int dailySearchConcurrency = 8;
+
 /// 限流 worker 池 + 全局软截止：到期停止领新任务并立即返回已完成结果快照，
 /// 在飞任务晚到也不会再写入返回列表，异常任务不影响其他已完成结果。
 Future<List<T>> runDailySoftBudgetPool<T>({

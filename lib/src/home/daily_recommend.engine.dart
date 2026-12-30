@@ -2,7 +2,7 @@ part of 'daily_recommend.dart';
 
 const _searchLimit = 20;
 
-const _searchConcurrency = 4;
+const _searchConcurrency = dailySearchConcurrency;
 
 const _maxCandidates = 300;
 
@@ -112,31 +112,8 @@ Future<List<_Collected>> _executeAlgorithm(
   bool Function()? shouldStop,
 }) async {
   final enabledPlugins = pluginSources.where((s) => s.enabled).toList();
-  // canPlayMusic 冷加载 QuickJS 沙箱较重：4 路 worker 池限流并发，不串行干等。
-  final playableFlags = List<bool>.filled(enabledPlugins.length, false);
-  var playCursor = 0;
-  Future<void> playWorker() async {
-    while (playCursor < enabledPlugins.length &&
-        !(shouldStop?.call() ?? false)) {
-      final index = playCursor++;
-      try {
-        playableFlags[index] = await engine
-            .canPlayMusic(enabledPlugins[index])
-            .timeout(const Duration(seconds: 8), onTimeout: () => false);
-      } catch (e) {
-        AppLog.debug('home', 'canPlayMusic 检查失败: $e');
-      }
-    }
-  }
-
-  final playWorkerCount = math.min(_searchConcurrency, enabledPlugins.length);
-  await Future.wait([for (var i = 0; i < playWorkerCount; i++) playWorker()]);
-  final playable = <PluginSource>[];
-  for (var i = 0; i < enabledPlugins.length; i++) {
-    if (playableFlags[i]) playable.add(enabledPlugins[i]);
-  }
-
-  // 网盘收集与插件探活/搜索并发推进，各自写独立列表最后按收集顺序汇总。
+  // 不再等待 canPlayMusic / 探活前置：搜索成功即视为可用，直接并发启动
+  // 网盘收集与插件搜索，各自写独立列表最后按收集顺序汇总。
   final cloudCollected = <_Collected>[];
   final cloudFuture = _collectCloudCandidates(
     algorithm,
@@ -144,32 +121,22 @@ Future<List<_Collected>> _executeAlgorithm(
     ref,
     shouldStop: shouldStop,
   );
-  String probeKeyword = '热门音乐';
-  for (final s in algorithm.strategies) {
-    if (s.queries.isNotEmpty) {
-      probeKeyword = s.queries.first;
-      break;
-    }
-  }
-  final probes = await Future.wait(
-    playable.map((p) => _probePluginAlive(engine, p, probeKeyword)),
-  );
-  final alivePlugins = <PluginSource>[
-    for (var i = 0; i < playable.length; i++)
-      if (probes[i]) playable[i],
-  ];
   final pluginCollected = <_Collected>[];
-  final searchFuture = alivePlugins.isNotEmpty
+  final searchFuture = enabledPlugins.isNotEmpty
       ? _searchAll(
           engine,
           algorithm,
-          alivePlugins,
+          enabledPlugins,
           pluginCollected,
           shouldStop: shouldStop,
         )
       : Future<void>.value();
   try {
-    await Future.wait([cloudFuture, searchFuture]);
+    // 整段收集 10s 硬兜底：到点用已收到的候选继续打分。
+    await Future.wait([
+      cloudFuture,
+      searchFuture,
+    ]).timeout(dailyCollectionHardBudget);
   } catch (e) {
     AppLog.debug('home', '候选并发收集异常: $e');
   }

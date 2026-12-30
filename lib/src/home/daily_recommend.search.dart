@@ -1,10 +1,10 @@
 part of 'daily_recommend.dart';
 
-const _cloudTotalBudget = Duration(milliseconds: 3500);
-const _cloudKeywordBudget = Duration(seconds: 3);
-const _searchSoftBudget = Duration(seconds: 14);
-const _singleSourceSearchTimeout = Duration(seconds: 8);
-const _mfSearchTimeout = Duration(seconds: 10);
+const _cloudTotalBudget = dailyCloudTotalBudget;
+const _cloudKeywordBudget = dailyCloudKeywordBudget;
+const _searchSoftBudget = dailySearchSoftBudget;
+const _singleSourceSearchTimeout = dailySingleSourceSearchTimeout;
+const _mfSearchTimeout = dailyMfSearchTimeout;
 
 class _SourceSearchTarget {
   final PluginSource plugin;
@@ -132,7 +132,7 @@ Future<List<(PluginSource, PluginSearchResult)>> _searchPlugin(
   final mf = task.mfPlugin;
   if (mf != null) {
     try {
-      // searchMusic 无 timeoutMs 形参：外层 10s 软超时兜底 MF 沙箱调用。
+      // searchMusic 无 timeoutMs 形参：外层 6s 软超时兜底 MF 沙箱调用。
       final list = await PluginCatalogService(engine, [mf])
           .searchMusic(mf, task.query, limit: _searchLimit)
           .timeout(_mfSearchTimeout, onTimeout: () => const []);
@@ -142,7 +142,7 @@ Future<List<(PluginSource, PluginSearchResult)>> _searchPlugin(
       return const [];
     }
   }
-  // 1~2 个目标平台并发执行：每个直连请求 8s 软超时并独立吞错，其他平台
+  // 1~2 个目标平台并发执行：每个直连请求 5s 软超时并独立吞错，其他平台
   // 已返回的部分结果照常合并返回，不被慢平台拖住。
   final pages = await Future.wait([
     for (final target in task.targets)
@@ -187,7 +187,7 @@ class _CloudSearchTask {
   });
 }
 
-/// 网盘候选收集：整体 3.5s 预算、单关键词约 3s、最多 20 首，并给底层遍历
+/// 网盘候选收集：整体 3s 预算、单关键词约 3s、最多 20 首，并给底层遍历
 /// 传真实 deadline / shouldStop / maxResults（到期真停 BFS 领新任务）。
 Future<void> _collectCloudCandidates(
   DailyRecommendAlgorithm algorithm,
@@ -248,8 +248,7 @@ Future<void> _collectCloudCandidates(
       try {
         final provider = cloudProviderByIdRef(ref, task.providerId);
         if (provider == null) continue;
-        // 已选范围只遍历选定文件夹；没选目录默认全部目录（盘侧搜索
-        // 失败自动回退根目录全盘遍历，受底层预算/shouldStop 真约束）。
+        // 日推场景只走盘侧搜索，失败/超时直接放弃该任务，不再回退全盘遍历。
         final hits =
             await cloudKeywordSearchAudio(
               provider: provider,
@@ -261,6 +260,7 @@ Future<void> _collectCloudCandidates(
               totalBudget: Duration(milliseconds: perTaskMs),
               shouldStop: stop,
               maxResults: remainingSlots,
+              allowWalkFallback: false,
             ).timeout(
               Duration(milliseconds: perTaskMs + 150),
               onTimeout: () => const <CloudFile>[],
@@ -395,7 +395,9 @@ const Duration _aliveProbeTimeout = Duration(seconds: 3);
 final BoundedCache<String, ({bool alive, DateTime at})> _aliveProbes =
     BoundedCache(128);
 
-Future<bool> _probePluginAlive(
+/// 插件探活（保留供其他入口/测试按需调用）。
+/// 正式日推主链路不再调用：不阻塞候选收集，搜索成功即视为可用。
+Future<bool> probePluginAlive(
   PluginEngine engine,
   PluginSource p,
   String keyword,

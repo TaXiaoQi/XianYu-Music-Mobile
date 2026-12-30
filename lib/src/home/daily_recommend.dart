@@ -193,17 +193,31 @@ class DailyRecommendNotifier extends AsyncNotifier<DailyRecommendState> {
         pluginSources: pluginSources,
       );
       if (!_isRunCurrent(runId) || fresh == null) return;
-      if (fresh.items.isNotEmpty) {
-        await _saveCache(
-          _DailyCache(
-            ciyuanxiId: ciyuanxiId,
-            date: today,
-            batch: currentBatch + 1,
-            algorithm: fresh.algorithm,
-            items: fresh.items,
-          ),
-        );
+      if (fresh.items.isEmpty) {
+        // 空结果不覆盖已有非空列表/缓存，仅结束刷新态。
+        final cur = state.valueOrNull;
+        if (cur != null && cur.isRefreshing) {
+          state = AsyncData(
+            DailyRecommendState(
+              items: cur.items,
+              algorithm: cur.algorithm,
+              batch: cur.batch,
+              loggedIn: cur.loggedIn,
+              isRefreshing: false,
+            ),
+          );
+        }
+        return;
       }
+      await _saveCache(
+        _DailyCache(
+          ciyuanxiId: ciyuanxiId,
+          date: today,
+          batch: currentBatch + 1,
+          algorithm: fresh.algorithm,
+          items: fresh.items,
+        ),
+      );
       if (!_isRunCurrent(runId)) return;
       final items = fresh.items;
       buildDailyRecommendMetas(items);
@@ -457,6 +471,22 @@ class DailyRecommendNotifier extends AsyncNotifier<DailyRecommendState> {
       );
       if (!_isRunCurrent(runId) || fresh == null) return;
       final nextBatch = (cur?.batch ?? 0) + 1;
+      if (fresh.items.isEmpty) {
+        // 空结果不覆盖当前已有列表（也不写缓存）。
+        final latest = state.valueOrNull;
+        if (latest != null && latest.items.isNotEmpty) {
+          state = AsyncData(
+            DailyRecommendState(
+              items: latest.items,
+              algorithm: latest.algorithm,
+              batch: latest.batch,
+              loggedIn: latest.loggedIn,
+              isRefreshing: false,
+            ),
+          );
+          return;
+        }
+      }
       if (fresh.items.isNotEmpty) {
         await _saveCache(
           _DailyCache(
