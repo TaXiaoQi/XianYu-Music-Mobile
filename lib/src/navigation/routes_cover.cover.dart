@@ -199,11 +199,21 @@ class CoverRoute<T> extends PageRoute<T> with CoverGestureCommit<T> {
   @override
   void install() {
     zoomOrigin = zoomTransitionOrigin.value;
-    zoomBounds = zoomTransitionRect.value;
-    super.install();
+    // 仅接受本次点击（1s 内）采集到的来源矩形；深链/键盘等程序化导航
+    // 不沿用很久以前某次点击的旧控件位置，让转场回落为干净淡入缩放。
+    final capturedAt = zoomTransitionAtMs;
+    zoomBounds = DateTime.now().millisecondsSinceEpoch - capturedAt <= 1000
+        ? zoomTransitionRect.value
+        : null;
+    // 必须先于 super.install() 求值：TransitionRoute.install() 会在其中
+    // createAnimationController() 并读取 transitionDuration /
+    // reverseTransitionDuration。若此时 _zoomStyle 仍为初值 false，控制器
+    // 会按 cover 样式的 250ms 创建，之后即使 _zoomStyle=true 也改不回来，
+    // zoom 的 340/300ms 时长永远不生效。
     final ctx = navigator?.context;
     _zoomStyle =
         ctx != null && pageTransitionStyle(ctx) == PageTransitionStyle.zoom;
+    super.install();
     overlayEntries.first.opaque = !_zoomStyle;
     if (_zoomStyle) {
       controller?.addListener(_onZoomTick);
@@ -213,7 +223,9 @@ class CoverRoute<T> extends PageRoute<T> with CoverGestureCommit<T> {
 
   void _onZoomTick() {
     final c = controller;
-    final want = (c?.value ?? 1.0) >= 0.999;
+    // 只在完全落定 completed 时置 opaque。pop 刚起步时 value 仍≈1，
+    // 若按 value>=0.999 判会在反向首帧把 overlay 设回 opaque 闪遮下页。
+    final want = c?.status == AnimationStatus.completed;
     final entry = overlayEntries.first;
     if (entry.opaque != want) entry.opaque = want;
   }
@@ -249,7 +261,7 @@ class CoverRoute<T> extends PageRoute<T> with CoverGestureCommit<T> {
 
   @override
   Duration get transitionDuration => _zoomStyle
-      ? const Duration(milliseconds: 340)
+      ? const Duration(milliseconds: 320)
       : const Duration(milliseconds: 250);
 
   @override
@@ -263,9 +275,13 @@ class CoverRoute<T> extends PageRoute<T> with CoverGestureCommit<T> {
     Animation<double> animation,
     Animation<double> secondaryAnimation,
   ) {
-    return AppPageBackground(
-      child: _RouteDeferredBody(builder: builder, animation: animation),
-    );
+    // 页面内容必须从入场第一帧起就随转场渲染。历史上这里包过一层
+    // “动画未结束先渲染 SizedBox.expand() 空壳”的诊断门控：入转场首帧
+    // 因 ModalRoute.offstage 代理读到 completed(1.0) 而误判已落定，随后
+    // Navigator.didUpdateWidget → route.changedExternalState() → 重建
+    // buildPage 时又读到 forward(0.3) 的新空壳，导致整个 push 转场只剩
+    // 容器底色、结束瞬间内容才出现（空壳延迟构建方案已否决）。
+    return AppPageBackground(child: builder(context));
   }
 
   Widget _withCoverReturn(
@@ -408,70 +424,5 @@ class CoverRoute<T> extends PageRoute<T> with CoverGestureCommit<T> {
         },
       ),
     );
-  }
-}
-
-/// cover 覆盖路由页体诊断壳：入转场时打 defer init/settled 时间戳。
-/// 空壳延迟构建方案已否决（转场中纯背景滑入，下一页内容缺失）——页面
-/// 性能由离屏缓存+渲显分离架构承担（RepaintBoundary retained 帧、
-/// StaggerIn 转场后错峰、液态垫/信号静默）。buildPage 传入的 animation
-/// 是 ModalRoute 的 offstage 代理（入场首帧指向 kAlwaysCompleteAnimation），
-/// initState 恒读到 completed value=1.00 即时落定，内容恒直接构建渲染。
-class _RouteDeferredBody extends StatefulWidget {
-  const _RouteDeferredBody({required this.builder, required this.animation});
-
-  final WidgetBuilder builder;
-
-  final Animation<double> animation;
-
-  @override
-  State<_RouteDeferredBody> createState() => _RouteDeferredBodyState();
-}
-
-class _RouteDeferredBodyState extends State<_RouteDeferredBody> {
-  late bool _settled = widget.animation.value >= 1.0;
-  // 勿改回 late：late 字段首次访问才初始化，唯一访问点在 settled 打点处，
-  // 那时才 start() 导致 elapsed 恒 0ms，日志会误导为「转场瞬跳 1.0」
-  final Stopwatch _sinceInit = Stopwatch()..start();
-  VoidCallback? _listener;
-
-  @override
-  void initState() {
-    super.initState();
-    AppLog.debug(
-      'nav',
-      'defer init t=${DateTime.now().millisecondsSinceEpoch % 1000000} '
-          'status=${widget.animation.status} '
-          'value=${widget.animation.value.toStringAsFixed(2)}',
-    );
-    if (_settled) return;
-    _listener = _onTick;
-    widget.animation.addListener(_listener!);
-  }
-
-  // 值监听即落定真值，不依赖 status 语义边角；逐帧比较只是一次 double 判断
-  void _onTick() {
-    if (widget.animation.value < 1.0) return;
-    _cleanup();
-    AppLog.debug('nav', 'defer settled +${_sinceInit.elapsedMilliseconds}ms');
-    if (mounted) setState(() => _settled = true);
-  }
-
-  void _cleanup() {
-    final listener = _listener;
-    if (listener != null) widget.animation.removeListener(listener);
-    _listener = null;
-  }
-
-  @override
-  void dispose() {
-    _cleanup();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    if (_settled) return widget.builder(context);
-    return const SizedBox.expand();
   }
 }

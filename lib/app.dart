@@ -343,16 +343,24 @@ class _XianYuAppState extends ConsumerState<XianYuApp>
                       child: SizedBox(
                         width: baseMq.size.width / uiScale,
                         height: baseMq.size.height / uiScale,
-                        child: MediaQuery(
-                          data: baseMq.copyWith(
-                            textScaler: textScaler,
-                            size: baseMq.size / uiScale,
-                            padding: baseMq.padding / uiScale,
-                            viewPadding: baseMq.viewPadding / uiScale,
-                            viewInsets: baseMq.viewInsets / uiScale,
-                            devicePixelRatio: baseMq.devicePixelRatio * uiScale,
+                        // 采集器必须和路由同处 FittedBox 设计坐标空间：否则
+                        // (1) 缩放下会被此处直接替换丢弃，zoomTransitionRect
+                        //     恒为 null，转场只能从屏幕中心小方块硬切；
+                        // (2) 即使保留，localToGlobal 得到的外层屏幕坐标也与
+                        //     路由内 MediaQuery.sizeOf 的设计画布口径不一致。
+                        child: ZoomOriginRecorder(
+                          child: MediaQuery(
+                            data: baseMq.copyWith(
+                              textScaler: textScaler,
+                              size: baseMq.size / uiScale,
+                              padding: baseMq.padding / uiScale,
+                              viewPadding: baseMq.viewPadding / uiScale,
+                              viewInsets: baseMq.viewInsets / uiScale,
+                              devicePixelRatio:
+                                  baseMq.devicePixelRatio * uiScale,
+                            ),
+                            child: child,
                           ),
-                          child: child,
                         ),
                       ),
                     );

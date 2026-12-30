@@ -53,6 +53,11 @@ final ValueNotifier<Offset?> zoomTransitionOrigin = ValueNotifier(null);
 /// （键盘/系统导航触发）时由转场回落点击点小方块。
 final ValueNotifier<Rect?> zoomTransitionRect = ValueNotifier(null);
 
+/// 最近一次点击采集的时刻（毫秒时间戳）。程序化导航（深链/快捷键/延迟
+/// 回调）期间若距上次点击太久，旧矩形已不代表本次跳转来源，转场应回落
+/// 为干净的淡入缩放而不是从某个无关控件硬切。
+int zoomTransitionAtMs = 0;
+
 /// 全局点击原点采集器：挂在 MaterialApp builder 最外层（translucent 不
 /// 参与命中消费，纯旁路观察）。缩放展开样式专用，其他样式零开销（仅
 /// 一次回调写 ValueNotifier）。按下与抬起都写：按下保证 tap 回调前就绪，
@@ -86,7 +91,17 @@ class _ZoomOriginRecorderState extends State<ZoomOriginRecorder> {
       if (target is RenderBox && target.hasSize) {
         final size = target.size;
         if (size.width >= 48 && size.height >= 32) {
-          zoomTransitionRect.value = target.localToGlobal(Offset.zero) & size;
+          // 统一换算到采集器自身坐标系（与路由内 MediaQuery 设计画布一致）。
+          // 不能拿 target.localToGlobal 的外层屏幕原点直接拼 target.size：
+          // 默认样式大小 0.9 档下路由整棵子树在 FittedBox 里，localToGlobal
+          // 输出的是缩放后的屏幕坐标，size 却是缩放前尺寸，两者混用会让
+          // 起点矩形向右下多出一截；而且外/内两套坐标口径不一致。
+          final topLeft = box.globalToLocal(target.localToGlobal(Offset.zero));
+          final bottomRight = box.globalToLocal(
+            target.localToGlobal(size.bottomRight(Offset.zero)),
+          );
+          zoomTransitionRect.value = Rect.fromPoints(topLeft, bottomRight);
+          zoomTransitionAtMs = DateTime.now().millisecondsSinceEpoch;
           break;
         }
       }
@@ -187,9 +202,13 @@ class ZoomExpandForwards extends StatelessWidget {
 
   final Widget child;
 
-  // BiliPai resolveSettingsContainerContentAlpha：入场 0.22 起 0.28 跨度、
-  // 返回 0.45 起 0.30 跨度的 smoothstep——容器早期先露出卡片底色，
-  // 内容在小视口阶段不挤压可见，中段开始浮现。
+  /// BiliPai SettingsContainerTransition 同款 M1 Standard 缓动：起步快、
+  /// 收尾长减速，容器展开更「滑」；此前 easeInOutCubicEmphasized 中段突然
+  /// 冲刺、两端僵直，观感生硬。
+  static const Curve _containerCurve = Cubic(0.4, 0.0, 0.2, 1.0);
+
+  // 内容透明度与 BiliPai resolveSettingsContainerContentAlpha 同构：
+  // 入场 0.22 起 0.28 跨度、返回 0.45 起 0.30 跨度的 smoothstep。
   static double _contentAlpha(double open, bool returning) {
     final start = returning ? 0.45 : 0.22;
     final span = returning ? 0.30 : 0.28;
@@ -197,132 +216,118 @@ class ZoomExpandForwards extends StatelessWidget {
     return u * u * (3 - 2 * u);
   }
 
+  // 容器整体（底色 + 页面）在刚起步 / 快收回原位的很短窗口内淡入淡出，
+  // 让「点击控件本身」与容器无缝交接；中段保持不透明，避免旧页内容
+  // 透过正在收缩的容器产生重影（BiliPai 由 source.layer 快照承担这层
+  // 交接，Flutter 端用容器 alpha 的短窗口近似）。
+  static double _containerAlpha(double open) {
+    final u = ((open - 0.02) / 0.20).clamp(0.0, 1.0);
+    return u * u * (3 - 2 * u);
+  }
+
   @override
   Widget build(BuildContext context) {
     final screen = MediaQuery.sizeOf(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    // 目标矩形缺失（键盘/系统触发导航等）回退屏幕中心 56dp 小方块
-    const fallbackEdge = 56.0;
-    final raw =
-        bounds ??
-        Rect.fromCenter(
-          center: screen.center(Offset.zero),
-          width: fallbackEdge,
-          height: fallbackEdge * 1.4,
-        );
+    final raw = bounds;
+    // 目标矩形缺失（程序化导航/键盘/系统触发等）不再用屏幕中心小方块
+    // 硬切：回落为整页轻微放大 + 淡入，干净且没有错误起点。
+    final hasSource =
+        raw != null && !raw.isEmpty && raw.isFinite && screen.width > 0;
     // 钳制进屏幕并轻微外扩 6px（控件紧贴内容时展开更从容）
-    final source = Rect.fromLTWH(
-      (raw.left - 6).clamp(0.0, screen.width),
-      (raw.top - 6).clamp(0.0, screen.height),
-      math.min(raw.width + 12, screen.width),
-      math.min(raw.height + 12, screen.height),
-    );
+    final source = hasSource
+        ? Rect.fromLTWH(
+            (raw.left - 6).clamp(0.0, screen.width),
+            (raw.top - 6).clamp(0.0, screen.height),
+            math.min(raw.width + 12, screen.width),
+            math.min(raw.height + 12, screen.height),
+          )
+        : Rect.zero;
     // 源卡片圆角：设置行卡片 ~16dp，钳到短边一半
-    final sourceRadius = math
-        .min(source.shortestSide / 2, 20.0)
-        .clamp(4.0, 24.0);
+    final sourceRadius = hasSource
+        ? math.min(source.shortestSide / 2, 20.0).clamp(4.0, 20.0)
+        : 0.0;
     return CurvedCache(
       parent: animation,
-      curve: Curves.easeInOutCubicEmphasized,
-      reverseCurve: Curves.easeInOutCubicEmphasized.flipped,
+      curve: _containerCurve,
+      reverseCurve: _containerCurve.flipped,
       builder: (context, curved) => AnimatedBuilder(
         animation: Listenable.merge([animation, secondaryAnimation]),
         builder: (context, child) {
           final open = curved.value.clamp(0.0, 1.0);
+          if (!hasSource) {
+            return Opacity(
+              opacity: Curves.easeOutCubic.transform(open),
+              child: Transform.scale(scale: 0.965 + 0.035 * open, child: child),
+            );
+          }
           // 返回方向（pop/手势收回）：alpha 窗口与底色节奏换返回档
           final returning =
               animation.status == AnimationStatus.reverse ||
               animation.value > open + 0.001;
-          final radius = (sourceRadius * (1 - open)).clamp(0.0, 44.0);
+          final radius = (sourceRadius * (1 - open)).clamp(0.0, 40.0);
           final contentAlpha = _contentAlpha(open, returning).clamp(0.0, 1.0);
+          final containerAlpha = _containerAlpha(open).clamp(0.0, 1.0);
           // 容器几何插值（BiliPai resolveSettingsContainerFrame 同构）：
           // 被点控件矩形 → 全屏；页面恒按最终尺寸布局，随容器左上角平移，
-          // 只动视口不做形变。此前漏掉位移——裁剪恒全屏只剩圆角+淡入，
-          // 观感即「闪一下切换」
+          // 只动视口不做形变。下层原页保持原位（BiliPai settings 容器
+          // cardBackgroundEffects=false，不做整页 0.9 缩小退让），原地展开
+          // 的来源感由从点击矩形生长的容器本身给出。
           final frame = Rect.lerp(source, Offset.zero & screen, open)!;
-          return _ZoomRecede(
-            secondaryAnimation: secondaryAnimation,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                Positioned.fromRect(
-                  rect: frame,
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(radius),
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        // 容器底色：卡片色 → 页面色（BiliPai lerp(source.color,
-                        // pageColor) 同构）——小视口阶段是卡片延续而非黑洞
-                        ColoredBox(
-                          color: Color.lerp(
-                            isDark
-                                ? const Color(0xFF2A2A2E)
-                                : const Color(0xFFF6F6F8),
-                            isDark
-                                ? const Color(0xFF121212)
-                                : const Color(0xFFFAFAFA),
-                            open,
-                          )!,
-                        ),
-                        // 页面按全屏原始尺寸渲染，左上角对齐当前视口（平移进裁剪，
-                        // 无缩放形变）；内容 alpha 与容器共用一个透明度时钟
-                        if (contentAlpha > 0)
-                          IgnorePointer(
-                            ignoring: contentAlpha < 1,
-                            child: Opacity(
-                              opacity: contentAlpha,
-                              child: OverflowBox(
-                                alignment: Alignment.topLeft,
-                                minWidth: screen.width,
-                                maxWidth: screen.width,
-                                minHeight: screen.height,
-                                maxHeight: screen.height,
-                                child: SizedBox(
-                                  width: screen.width,
-                                  height: screen.height,
-                                  child: child,
+          return Stack(
+            fit: StackFit.expand,
+            children: [
+              Positioned.fromRect(
+                rect: frame,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(radius),
+                  child: containerAlpha <= 0.001
+                      ? const SizedBox.expand()
+                      : Opacity(
+                          opacity: containerAlpha,
+                          child: Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              // 容器中段不透明；底色由控件卡片色随内容 alpha
+                              // 过渡到页面色。返回时内容先淡出回卡片色，
+                              // 最后容器整体淡出露出原控件。
+                              ColoredBox(
+                                color: Color.lerp(
+                                  isDark
+                                      ? const Color(0xFF2A2A2E)
+                                      : const Color(0xFFF6F6F8),
+                                  isDark
+                                      ? const Color(0xFF121212)
+                                      : const Color(0xFFFAFAFA),
+                                  contentAlpha,
+                                )!,
+                              ),
+                              // 页面按全屏原始尺寸渲染，左上角对齐当前视口
+                              // （平移进裁剪，无缩放形变）
+                              IgnorePointer(
+                                ignoring: contentAlpha < 1,
+                                child: Opacity(
+                                  opacity: contentAlpha,
+                                  child: OverflowBox(
+                                    alignment: Alignment.topLeft,
+                                    minWidth: screen.width,
+                                    maxWidth: screen.width,
+                                    minHeight: screen.height,
+                                    maxHeight: screen.height,
+                                    child: SizedBox(
+                                      width: screen.width,
+                                      height: screen.height,
+                                      child: child,
+                                    ),
+                                  ),
                                 ),
                               ),
-                            ),
+                            ],
                           ),
-                      ],
-                    ),
-                  ),
+                        ),
                 ),
-              ],
-            ),
-          );
-        },
-        child: child,
-      ),
-    );
-  }
-}
-
-/// 缩放样式的「被覆盖」次级过渡：本页被新路由盖上时缩小退后（iOS 分层
-/// 纵深感），pop 回来自动还原。cover/smooth 不套此层，行为零变化。
-class _ZoomRecede extends StatelessWidget {
-  const _ZoomRecede({required this.secondaryAnimation, required this.child});
-
-  final Animation<double> secondaryAnimation;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    return CurvedCache(
-      parent: secondaryAnimation,
-      curve: Curves.easeInOutCubicEmphasized,
-      reverseCurve: Curves.easeInOutCubicEmphasized.flipped,
-      builder: (context, curved) => AnimatedBuilder(
-        animation: curved,
-        builder: (context, child) {
-          final t = curved.value.clamp(0.0, 1.0);
-          final scale = 1.0 - 0.10 * t;
-          return Opacity(
-            // 下限 0.45：转场完成即由上层 opaque 路由接管，半程内保持可辨
-            opacity: 1.0 - 0.55 * t,
-            child: Transform.scale(scale: scale, child: child),
+              ),
+            ],
           );
         },
         child: child,
