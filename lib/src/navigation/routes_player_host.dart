@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../core/application_logger.dart';
 import '../core/settings.dart';
 import '../ui/predictive_back_claims.dart';
 import '../widgets/flying_cover.dart';
@@ -98,7 +99,7 @@ class _PlayerNavigatorHostState extends ConsumerState<PlayerNavigatorHost>
         ref.watch(
           settingsProvider.select((s) => s.valueOrNull?.enablePredictiveBack),
         ) ??
-        true;
+        false;
     return Navigator(
       key: playerNavigatorKey,
       // pages API 不允许空列表：常驻一个透明待机页兜底，
@@ -199,7 +200,18 @@ class PredictiveBackOffFallback with WidgetsBindingObserver {
       playerNavigatorKey.currentState?.maybePop();
       return;
     }
-    appNavigatorKey.currentState?.maybePop();
+    // 根页直接对 appNavigatorKey（GoRouter 根 Navigator）maybePop 在
+    // 首路由 popDisposition=bubble 时直接返回 false，绕过 Shell 的 PopScope
+    // 二次退出确认/切主 tab；改走与系统三键 BACK 相同的 GoRouter
+    // routerDelegate.popRoute()（内部 _findCurrentNavigator().maybePop()
+    // 命中分支路由的 doNotPop → PopScope.onPopInvoked → Shell.handleBack）。
+    // 这里只发起这一次 popRoute，不再叠加 maybePop，避免双重 pop。
+    unawaited(
+      guardFuture(
+        appRouter.routerDelegate.popRoute(),
+        tag: 'lib/src/navigation/routes_player_host.dart:210',
+      ),
+    );
   }
 
   // 按键返回（引擎 popRoute）链路：handlePopRoute 按注册顺序遍历，

@@ -77,11 +77,17 @@ class PlayerRuntime {
   void setAudioHandler(XianYuAudioHandler? handler) {
     audioHandler = handler;
     handler?.bindNotifier(activeNotifier);
+    if (handler != null) {
+      activeNotifier?.syncToSystemMediaSession(force: true);
+    }
   }
 
   void attachNotifier(PlayerNotifier notifier) {
     activeNotifier = notifier;
     audioHandler?.bindNotifier(notifier);
+    if (audioHandler != null) {
+      notifier.syncToSystemMediaSession(force: true);
+    }
   }
 
   void detachNotifier(PlayerNotifier notifier) {
@@ -199,6 +205,10 @@ class PlayerNotifier extends StateNotifier<PlaybackState>
   /// 见 _init 里的 subscribeIosPipelineEvents 订阅）
   bool iosPipelineInterrupted = false;
   bool interruptedByInterruption = false;
+  // 临时压低音量（AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK）状态：音量恢复走
+  // effectiveVolume 最新计算值，避免覆盖用户在 duck 期间手动调节的音量。
+  bool duckedByInterruption = false;
+  double? volumeBeforeDuck;
   // 后台/关闭期间被其他应用抢占音频输出：toast 无处可弹，记下标记，
   // 回到前台补弹窗询问是否继续播放或修改自动恢复开关。
   bool pendingInterruptionNotice = false;
@@ -340,7 +350,7 @@ class PlayerNotifier extends StateNotifier<PlaybackState>
       unawaited(
         guardFuture(
           notifier.probeQueueMvs(upcoming),
-          tag: 'lib/src/player/player_provider.dart:341',
+          tag: 'lib/src/player/player_provider.dart:351',
         ),
       );
     } catch (e) {

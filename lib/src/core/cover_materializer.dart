@@ -8,6 +8,7 @@ import 'bounded_cache.dart';
 import 'temp_file_cache.dart';
 import 'cover_proxy.dart';
 import 'queue_item.dart';
+import 'platform_caps.dart';
 
 /// 通知栏与系统媒体会话封面的统一物化器：把 coverUrl（在线缩略图 URL，
 /// 高清升级后经 CoverProxy 落盘）或 coverPath（本地文件）解析成可交给
@@ -120,10 +121,15 @@ class CoverMaterializer {
 
   /// 拉取在线封面并落盘。返回**新落盘**的文件路径供调用方重推通知；
   /// 无需物化（已缓存/物化中/无 URL）或失败时返回 null。
-  /// Android 通知与 iOS 播控（darwin 侧只认 extras['artCacheFile'] 本地
-  /// 路径加载 MPMediaItemArtwork）都依赖本地文件，桌面端无媒体会话不物化。
+  /// Android 通知、iOS 播控（darwin 侧只认 extras['artCacheFile'] 本地
+  /// 路径加载 MPMediaItemArtwork）与鸿蒙 NEXT 媒体会话都依赖本地文件，
+  /// 桌面端无媒体会话不物化。物化只用 path_provider + 本地文件写入。
   Future<String?> materializeOnlineArt(QueueItem item) async {
-    if (!Platform.isAndroid && !Platform.isIOS) return null;
+    if (!PlatformCaps.isAndroid &&
+        !PlatformCaps.isIOS &&
+        !PlatformCaps.isOhos) {
+      return null;
+    }
     final url = item.coverUrl;
     if (url == null || url.isEmpty) return null;
     final cached = artFileCache[url];

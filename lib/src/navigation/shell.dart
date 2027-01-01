@@ -192,8 +192,7 @@ class ShellScaffoldState extends ConsumerState<ShellScaffold>
   void didChangeDependencies() {
     super.didChangeDependencies();
     final screen = MediaQuery.maybeOf(context);
-    final landscape =
-        screen == null || screen.size.width >= screen.size.height * 1.05;
+    final landscape = screen == null || screen.size.width > screen.size.height;
 
     if (_lastImmersive != landscape) {
       _lastImmersive = landscape;
@@ -281,6 +280,7 @@ const Set<String> kLandscapeSettingPaths = <String>{
   '/plugin',
   '/plugin-manage',
   '/nav-manage',
+  '/storage-management',
   '/theme',
   '/wallpaper',
 };

@@ -86,6 +86,18 @@
         <service android:name=".LyricsOverlayService"
             android:exported="false"/>
 
+        <!-- 划卡后立刻重开落入被删任务的独立进程兜底跳板：独立 taskAffinity 与
+             独立进程避免被原任务 removeTask 连带杀掉，excludeFromRecents 不留多任务卡片 -->
+        <activity
+            android:name=".RelaunchHelperActivity"
+            android:exported="false"
+            android:process=":relaunch"
+            android:launchMode="singleInstance"
+            android:taskAffinity="com.xianyumusic.app.relaunch"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:theme="@style/RelaunchHelperTheme" />
+
         <!-- singleTask + 默认包亲和：外部 VIEW intent（文件管理器/QQ 打开音频
              与 .js 插件、xianyu:// 深链）命中已运行实例时必须经 onNewIntent
              复用，绝不新建。曾用 singleTop + taskAffinity=""：外部应用携
@@ -118,6 +130,26 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
+            <!-- 禁用 Flutter 引擎自带的深链处理：否则引擎会把 intent 的 data URI
+                 （xianyu://song?...）当作 initial route / pushRouteInformation 传给
+                 GoRouter，导致 "no routes for location: xianyu://..." 的 Page Not
+                 Found 错误。深链统一走自定义 MethodChannel（xianyu/deeplink）处理。 -->
+            <meta-data
+                android:name="flutter_deeplinking_enabled"
+                android:value="false" />
+        </activity>
+
+        <!-- 外部 VIEW 中转：不创建 Flutter 引擎，只把原始 VIEW intent 转发给
+             singleTask 的 MainActivity，避免外部打开在 super.onCreate 阶段就
+             拉起第二个实例驱逐共享引擎上的存活 Activity。 -->
+        <activity
+            android:name=".DeepLinkBridgeActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:taskAffinity="${applicationId}.bridge"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:theme="@style/DeepLinkBridgeTheme">
             <!-- xianyu:// 深链：分享落地页点「在弦予音乐中打开」拉起并播放分享歌曲 -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW"/>
@@ -189,13 +221,6 @@
                 <data android:mimeType="application/json"/>
                 <data android:pathPattern=".*\\.json"/>
             </intent-filter>
-            <!-- 禁用 Flutter 引擎自带的深链处理：否则引擎会把 intent 的 data URI
-                 （xianyu://song?...）当作 initial route / pushRouteInformation 传给
-                 GoRouter，导致 "no routes for location: xianyu://..." 的 Page Not
-                 Found 错误。深链统一走自定义 MethodChannel（xianyu/deeplink）处理。 -->
-            <meta-data
-                android:name="flutter_deeplinking_enabled"
-                android:value="false" />
         </activity>
         <!-- QQ 互联（tencent_kit open-sdk）：分享/登录所需的回调 Activity。
              注意 open-sdk 以 jar 形式提供，jar 内的 AndroidManifest 不会参与清单合并，
@@ -279,5 +304,6 @@
              与 HMS Core（非华为手机的底层服务宿主）安装状态需包可见性声明 -->
         <package android:name="com.huawei.health"/>
         <package android:name="com.huawei.hms"/>
+        <package android:name="com.huawei.hwid"/>
     </queries>
 </manifest>

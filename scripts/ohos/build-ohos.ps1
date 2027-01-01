@@ -26,6 +26,10 @@ param(
     [switch]$SkipRust,
     [switch]$SkipMirror,
     [switch]$Codegen,
+    # Resolve pub dependencies from the local pub cache (`flutter pub get --offline`)
+    # instead of hitting the network — useful when gitcode/pub mirrors are unreachable
+    # and all git/hosted packages are already cached locally.
+    [switch]$OfflinePub,
     # Also pack the signed .app (App Pack) for AppGallery upload, after the HAP
     # build succeeds. Ignored with -Run (no build artifacts).
     [switch]$AppPack,
@@ -117,7 +121,12 @@ if (-not (Test-Path $hooksStamp) -or
     Set-Content $hooksStamp $dartVersion
 }
 Push-Location $ProjectRoot
-try { & $DartBin run tool/sync_version.dart; if ($LASTEXITCODE -ne 0) { throw "sync_version failed ($LASTEXITCODE)" } }
+try {
+    # 直接 dart 跑脚本（不走 `dart run`）：sync_version 只依赖 dart:io，`dart run`
+    # 在 package_config 缺失时会隐式 pub get 联网，离线环境会卡住。
+    & $DartBin tool/sync_version.dart
+    if ($LASTEXITCODE -ne 0) { throw "sync_version failed ($LASTEXITCODE)" }
+}
 finally { Pop-Location }
 
 # ---- 3. FRB codegen (optional, main project, space-safe via \\?\ prefix) ----
@@ -188,8 +197,8 @@ try {
     }
 
     # bundle name: NO rewrite - the main project's ohos/AppScope/app.json5 is
-    # the single source of truth (com.xianyumusic.app since the AGC release
-    # alignment, commit 36704e1). Earlier revisions forced the PoC debug
+    # the single source of truth (currently com.xianyumusic.next; confirm the
+    # registered AGC bundle name before renaming). Earlier revisions forced the PoC debug
     # profile's bundle name here; that material is now obsolete and any
     # rewrite would clobber the release-aligned name.
 
@@ -210,7 +219,7 @@ try {
     #    (transition fallback; removed again in finally after build).
     # 3. PoC debug profile (D:\xianyu-poc) - LAST RESORT ONLY: bound to the
     #    retired cn.xianyumusic.xianyu_ohos_poc name, cannot sign
-    #    com.xianyumusic.app (kept for a legacy-name rebuild only).
+    #    com.xianyumusic.next (kept for a legacy-name rebuild only).
     $sign = '[]'
     foreach ($src in @(
         @{ Label = 'MAIN project signing.local.json'; Path = (Join-Path $ProjectRoot 'ohos\signing.local.json') },
@@ -240,7 +249,7 @@ try {
             $poc = [System.IO.File]::ReadAllText($pocBp, [System.Text.UTF8Encoding]::new($false))
             if ($poc -match '"signingConfigs"\s*:\s*(\[[^\]]*\])') {
                 $sign = $Matches[1].Trim()
-                Write-Host '[ohos] signingConfigs imported from PoC debug profile (BOUND TO RETIRED BUNDLE NAME - signing will fail for com.xianyumusic.app)' -ForegroundColor Yellow
+                Write-Host '[ohos] signingConfigs imported from PoC debug profile (BOUND TO RETIRED BUNDLE NAME - signing will fail for com.xianyumusic.next)' -ForegroundColor Yellow
             }
         }
     }
@@ -304,7 +313,11 @@ try {
     }
 
     Write-Host '[ohos] flutter pub get (mirror) ...' -ForegroundColor Cyan
-    & flutter pub get
+    if ($OfflinePub) {
+        & flutter pub get --offline
+    } else {
+        & flutter pub get
+    }
     if ($LASTEXITCODE -ne 0) { throw "pub get failed ($LASTEXITCODE)" }
 
     # NOTE: no manual `ohpm install` here - outside hvigor it only PRUNES the
@@ -314,6 +327,8 @@ try {
     # embedding package is (re)installed unpatched, attempt 1 fails and the
     # retry below patches + rebuilds. Steady state passes attempt 1 directly.
     & (Join-Path $ScriptDir 'patch-embedding.ps1') -ProjectRoot $MirrorDir
+    & (Join-Path $ScriptDir 'patch-just-audio.ps1') -ProjectRoot $MirrorDir
+    & (Join-Path $ScriptDir 'patch-audio-service-ohos.ps1') -ProjectRoot $MirrorDir
     & (Join-Path $ScriptDir 'manifest-ohos.ps1') -ProjectRoot $MirrorDir
 
     # ---- 6. legacy mirror mode: back-sync ohos/ template (source only) ----
@@ -396,6 +411,7 @@ try {
             # means a build failure, not an app exit.
             Write-Host '[ohos] flutter run attempt 1 failed - patch embedding and retry ...' -ForegroundColor Yellow
             & (Join-Path $ScriptDir 'patch-embedding.ps1') -ProjectRoot $MirrorDir
+            & (Join-Path $ScriptDir 'patch-just-audio.ps1') -ProjectRoot $MirrorDir
             & flutter @runArgs
             if ($LASTEXITCODE -ne 0) { throw "flutter run failed ($LASTEXITCODE)" }
         }
@@ -410,8 +426,13 @@ try {
         if ($targetAbi -eq 'x64') { $buildArgs += @('--target-platform', 'ohos-x64') }
         elseif ($targetAbi -eq 'arm64') { $buildArgs += @('--target-platform', 'ohos-arm64') }
         if ($FlutterArgs) { $buildArgs += $FlutterArgs }
-        Write-Host "[ohos] flutter $($buildArgs -join ' ') ..." -ForegroundColor Cyan
-        & flutter @buildArgs
+Write-Host "[ohos] flutter $($buildArgs -join ' ') ..." -ForegroundColor Cyan
+# hvigor invokes ohpm via its own node child; give it a larger V8 heap or
+# `pm-cli i --all` can die with "JavaScript heap out of memory" (~4GB default).
+if (-not $env:NODE_OPTIONS) {
+    $env:NODE_OPTIONS = '--max-old-space-size=8192'
+}
+& flutter @buildArgs
         if ($LASTEXITCODE -ne 0) {
             # First build on a fresh mirror fails by design: the embedding HAR
             # and plugin deps are only materialized DURING the build (ohpm
@@ -421,6 +442,7 @@ try {
             # runs (oh_modules kept) already pass attempt 1.
             Write-Host '[ohos] attempt 1 failed - patch embedding (now materialized) and retry ...' -ForegroundColor Yellow
             & (Join-Path $ScriptDir 'patch-embedding.ps1') -ProjectRoot $MirrorDir
+            & (Join-Path $ScriptDir 'patch-just-audio.ps1') -ProjectRoot $MirrorDir
             & flutter @buildArgs
             if ($LASTEXITCODE -ne 0) { throw "build hap failed ($LASTEXITCODE)" }
         }
@@ -486,6 +508,7 @@ try {
                     # CompetitionStrategy 缺失 - 与 hap 构建同款两段式：patch 后重试一次。
                     Write-Host '[ohos] assembleApp attempt 1 failed - patch embedding and retry ...' -ForegroundColor Yellow
                     & (Join-Path $ScriptDir 'patch-embedding.ps1') -ProjectRoot $MirrorDir
+                    & (Join-Path $ScriptDir 'patch-just-audio.ps1') -ProjectRoot $MirrorDir
                     & hvigorw assembleApp -p product=default -p buildMode=$buildMode -p TARGET_PLATFORM=$tpHvigor
                     if ($LASTEXITCODE -ne 0) { throw "assembleApp failed ($LASTEXITCODE)" }
                 }

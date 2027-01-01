@@ -240,6 +240,10 @@ class _WallpaperUploadSheetState extends ConsumerState<_WallpaperUploadSheet> {
       lastError = null;
     });
     await _disposeUploadVideo();
+    if (Platform.operatingSystem == 'ohos') {
+      if (mounted) setState(() => lastError = tr('当前平台暂不支持视频壁纸'));
+      return;
+    }
     final token = ++_videoToken;
     final c = VideoPlayerController.file(File(path));
     try {
@@ -277,7 +281,7 @@ class _WallpaperUploadSheetState extends ConsumerState<_WallpaperUploadSheet> {
     unawaited(
       guardFuture(
         c.play(),
-        tag: 'lib/pages/wallpaper/wallpaper_center_page.upload.dart:278',
+        tag: 'lib/pages/wallpaper/wallpaper_center_page.upload.dart:282',
       ),
     );
   }

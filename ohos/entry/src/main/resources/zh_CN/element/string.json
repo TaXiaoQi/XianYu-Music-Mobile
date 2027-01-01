@@ -11,6 +11,14 @@
     {
       "name": "EntryAbility_label",
       "value": "弦予音乐"
+    },
+    {
+      "name": "camera_permission_reason",
+      "value": "用于拍摄封面、扫描插件脚本二维码与识别图片"
+    },
+    {
+      "name": "microphone_permission_reason",
+      "value": "用于录制语音以搜索歌曲、识别播放中的音乐"
     }
   ]
 }

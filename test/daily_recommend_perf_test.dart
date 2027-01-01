@@ -1,6 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:xianyu_music_mobile/src/cloud/cloud_scoped_query.dart';
 import 'package:xianyu_music_mobile/src/home/daily_recommend_plan.dart';
+import 'package:xianyu_music_mobile/src/home/guess_like_rules.dart'
+    show bindRecommendRulesBridge;
 
 void main() {
   group('日推非 MF 平台轮转任务规划', () {
@@ -173,27 +175,24 @@ void main() {
       expect(cloudQueryShouldStop(now: now, shouldStop: () => false), isFalse);
     });
   });
-  group('日推候选发行时间提取（纯 Dart）', () {
-    test('支持毫秒时间戳、日期字符串与年份，缺失返回 0', () {
+  group('日推候选发行时间桥接适配', () {
+    test('透传 Map JSON 给 Core 规则桥并过滤空/非 Map 来源', () {
+      final seen = <String>[];
+      bindRecommendRulesBridge(
+        extractReleaseTs: (String rawJson) {
+          seen.add(rawJson);
+          return rawJson == '{"publishTime":1765000000000}' ? 1765000000 : 0;
+        },
+      );
       expect(
         extractReleaseTimestampSeconds([
+          null,
+          'bad',
           {'publishTime': 1765000000000},
         ]),
         1765000000,
       );
-      expect(
-        extractReleaseTimestampSeconds([
-          {'releaseDate': '2026-12-01'},
-        ]),
-        DateTime.utc(2026, 12, 1).millisecondsSinceEpoch ~/ 1000,
-      );
-      expect(
-        extractReleaseTimestampSeconds([
-          {'year': 2025},
-        ]),
-        DateTime.utc(2025, 1, 1).millisecondsSinceEpoch ~/ 1000,
-      );
-      expect(extractReleaseTimestampSeconds([null, 'bad']), 0);
+      expect(seen, ['{"publishTime":1765000000000}']);
     });
   });
 }

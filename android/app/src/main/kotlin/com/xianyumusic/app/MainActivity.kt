@@ -3,7 +3,9 @@ package com.xianyumusic.app
 import android.Manifest
 import android.app.ActivityManager
 import android.content.Context
+import android.content.BroadcastReceiver
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.media.AudioAttributes
@@ -14,6 +16,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import android.provider.Settings
@@ -32,6 +35,7 @@ import android.window.OnBackInvokedCallback
 import android.window.OnBackInvokedDispatcher
 import com.ryanheise.audioservice.AudioServiceActivity
 import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
 import org.json.JSONArray
@@ -62,10 +66,20 @@ class MainActivity : AudioServiceActivity() {
          * 回收重建，实例字段会丢回填目标 → Dart 侧 Future 永久挂起。放 companion。
          */
         private var pendingMediaDeleteResult: MethodChannel.Result? = null
+        private var readyMessenger: BinaryMessenger? = null
+
+        // SAF 枚举/复制都是重 I/O：进程级共享线程池，避免每次 Activity 重建泄漏线程。
+        private val safExecutor: ExecutorService by lazy {
+            Executors.newSingleThreadExecutor()
+        }
+
+        private const val MAX_PENDING_DEEP_LINKS = 32
     }
 
     /** 非空时表示本实例是「应自毁移交」的第二实例（onCreate 期确定，只读）。 */
     private var handoffTo: MainActivity? = null
+    private var lastHotMainIntentAt: Long = 0L
+    private var taskRemoveRelaunchScheduled = false
 
     private val CHANNEL = "xianyu/audio_devices"
     private val SAF_CHANNEL = "xianyu/saf"
@@ -87,9 +101,13 @@ class MainActivity : AudioServiceActivity() {
     // 缩短系统旋转期间「拉伸竖屏」的停留。
     private var rotationEvents: EventChannel.EventSink? = null
 
-    // xianyu:// 深链：分享落地页拉起后把 intent 交给 Flutter 解析播放。
+    // xianyu:// 深链：分享落地页拉起后把 intent 交给 Flutter 解析播放（有界队列防覆盖）。
     private var deepLinkChannel: MethodChannel? = null
-    private var pendingDeepLink: String? = null
+    private val pendingDeepLinks = ArrayDeque<String>()
+    private var myTreeResult: MethodChannel.Result? = null
+    private var myMediaDeleteResult: MethodChannel.Result? = null
+    private var noisyReceiver: BroadcastReceiver? = null
+    private var noisySink: EventChannel.EventSink? = null
 
     // Dart 侧 handler 就绪门：冷启动时 MethodChannel 的 handler 尚未注册，
     // 若此刻就把深链消息 invokeMethod 发进引擎会被静默丢弃且 pending 已清空，
@@ -197,9 +215,6 @@ class MainActivity : AudioServiceActivity() {
         }
     }
 
-    // SAF 枚举/复制都是重 I/O，必须离开主线程，否则扫描与切歌时整个 UI 冻结。
-    private val safExecutor: ExecutorService = Executors.newSingleThreadExecutor()
-
     /** 在 SAF 后台线程执行重 I/O，结果回传主线程（MethodChannel.Result 要求主线程回调）。 */
     private fun safAsync(result: MethodChannel.Result, block: () -> Any?) {
         safExecutor.execute {
@@ -235,12 +250,17 @@ class MainActivity : AudioServiceActivity() {
             result.success(false)
             return
         }
+        pendingMediaDeleteResult?.takeIf { it !== result }?.let {
+            runCatching { it.success(false) }
+        }
         pendingMediaDeleteResult = result
+        myMediaDeleteResult = result
         try {
             val pi = android.provider.MediaStore.createDeleteRequest(contentResolver, uris)
             startIntentSenderForResult(pi.intentSender, REQ_MEDIA_DELETE, null, 0, 0, 0)
         } catch (_: Exception) {
             pendingMediaDeleteResult = null
+            myMediaDeleteResult = null
             result.success(false)
         }
     }
@@ -335,21 +355,19 @@ class MainActivity : AudioServiceActivity() {
         // 三键图标亮度随涂色：浅色底需深色图标（LIGHT_NAVIGATION_BAR），
         // 手算 luminance 避免 API 门槛；未涂色维持系统深浅模式逻辑
         val override = navBarColorOverride
-        val lightBar = if (override != null) {
-            (Color.red(override) * 0.2126 + Color.green(override) * 0.7152 +
-                Color.blue(override) * 0.0722) / 255.0 > 0.5
-        } else {
-            (resources.configuration.uiMode and
-                android.content.res.Configuration.UI_MODE_NIGHT_MASK) !=
-                android.content.res.Configuration.UI_MODE_NIGHT_YES
-        }
-        @Suppress("DEPRECATION")
-        decor.systemUiVisibility = if (lightBar) {
-            decor.systemUiVisibility or
-                View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
-        } else {
-            decor.systemUiVisibility and
-                View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR.inv()
+        // override 为 null（壁纸毛玻璃）时不强写图标亮度，避免与 Dart
+        // SystemChrome.setSystemUIOverlayStyle 及系统深浅色判断互相覆盖。
+        if (override != null) {
+            val lightBar = (Color.red(override) * 0.2126 +
+                Color.green(override) * 0.7152 + Color.blue(override) * 0.0722) / 255.0 > 0.5
+            @Suppress("DEPRECATION")
+            decor.systemUiVisibility = if (lightBar) {
+                decor.systemUiVisibility or
+                    View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+            } else {
+                decor.systemUiVisibility and
+                    View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR.inv()
+            }
         }
     }
 
@@ -369,16 +387,12 @@ class MainActivity : AudioServiceActivity() {
         window.navigationBarColor = navBarColorOverride ?: Color.TRANSPARENT
         window.isNavigationBarContrastEnforced = false
         val override = navBarColorOverride
-        val lightBar = if (override != null) {
-            (Color.red(override) * 0.2126 + Color.green(override) * 0.7152 +
-                Color.blue(override) * 0.0722) / 255.0 > 0.5
-        } else {
-            (resources.configuration.uiMode and
-                android.content.res.Configuration.UI_MODE_NIGHT_MASK) !=
-                android.content.res.Configuration.UI_MODE_NIGHT_YES
+        if (override != null) {
+            val lightBar = (Color.red(override) * 0.2126 +
+                Color.green(override) * 0.7152 + Color.blue(override) * 0.0722) / 255.0 > 0.5
+            WindowCompat.getInsetsController(window, window.decorView)
+                .isAppearanceLightNavigationBars = lightBar
         }
-        WindowCompat.getInsetsController(window, window.decorView)
-            .isAppearanceLightNavigationBars = lightBar
     }
 
     /**
@@ -391,12 +405,15 @@ class MainActivity : AudioServiceActivity() {
      * Flutter（MediaQuery.padding.top > 0），页面内容自动下移避让而非被盖。
      * 窗口聚焦/旋转/创建时重申，与 applyLegacyEdgeToEdgeLayout 同节奏。
      */
-    private fun applyLandscapeSystemBarImmersive() {
+    private fun applyLandscapeSystemBarImmersive(allowHide: Boolean = true) {
         val landscape =
             resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         runCatching {
             val controller = WindowCompat.getInsetsController(window, window.decorView)
             if (landscape) {
+                // 窗口聚焦重申时不主动强制 hide：避免普通横屏设置页被反复藏系统栏，
+                // 仅由创建/旋转/首帧路径维持沉浸策略，竖屏仍恢复显示。
+                if (!allowHide) return@runCatching
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                     window.setDecorFitsSystemWindows(false)
                 }
@@ -447,7 +464,7 @@ class MainActivity : AudioServiceActivity() {
         super.onWindowFocusChanged(hasFocus)
         if (hasFocus) {
             applyLegacyEdgeToEdgeLayout()
-            applyLandscapeSystemBarImmersive()
+            applyLandscapeSystemBarImmersive(allowHide = false)
             armLegacyPaintWatchdog()
         }
     }
@@ -473,6 +490,9 @@ class MainActivity : AudioServiceActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        if (intent.action == Intent.ACTION_MAIN) {
+            lastHotMainIntentAt = SystemClock.elapsedRealtime()
+        }
         // 热启动：Flutter handler 已就绪，直接走 onDeepLink 事件派发。
         processDeepLink(intent)
     }
@@ -482,12 +502,56 @@ class MainActivity : AudioServiceActivity() {
         // 领取第二实例移交的深链（本次任务切前台可能正是移交触发的）。
         handoffLink?.let { link ->
             handoffLink = null
-            pendingDeepLink = link
-            dispatchIfReady()
+            enqueuePendingDeepLink(link)
         }
+        dispatchIfReady()
+    }
+
+    override fun onPause() {
+        // 划卡后立刻重开被旧任务吞掉的竞态兜底：singleTask 把新启动投递进
+        // 「正在移除的 TaskRecord」（onNewIntent 热启动），随后 removeTask 把该 Task
+        // 连同刚拉起的界面删掉，并按 remove task delayed 直接 SIGKILL 旧主进程
+        // （onStop/onDestroy 不会执行，进程死前最后保证执行的是 onPause）。
+        // 这里同步启动独立进程透明跳板（singleInstance 自带独立任务，无需再带
+        // NEW_TASK 标志以减少跨任务 BAL 前置检查分支），由跳板在旧主任务与旧主
+        // 进程都退出后拉起全新实例。仅 400ms 内刚有 ACTION_MAIN 热启动时触发。
+        if (!taskRemoveRelaunchScheduled && lastHotMainIntentAt > 0L &&
+            SystemClock.elapsedRealtime() - lastHotMainIntentAt <= 400L
+        ) {
+            taskRemoveRelaunchScheduled = true
+            runCatching {
+                startActivity(
+                    Intent(this, RelaunchHelperActivity::class.java),
+                )
+            }
+        }
+        super.onPause()
     }
 
     override fun onDestroy() {
+        noisyReceiver?.let { r ->
+            runCatching { unregisterReceiver(r) }
+        }
+        noisyReceiver = null
+        if (!isChangingConfigurations) {
+            // 本实例发起且尚未回填的系统弹窗：销毁前回填取消值，防止 Dart Future 永久挂起；
+            // 仅清理静态槽仍指向本实例结果的情况，避免误清重建后新实例刚发起的请求。
+            myTreeResult?.let { pending ->
+                if (SafEngine.pendingTreeResult === pending) {
+                    SafEngine.pendingTreeResult = null
+                    SafEngine.pendingTreePersist = true
+                    runCatching { pending.success("") }
+                }
+            }
+            myTreeResult = null
+            myMediaDeleteResult?.let { pending ->
+                if (pendingMediaDeleteResult === pending) {
+                    pendingMediaDeleteResult = null
+                    runCatching { pending.success(false) }
+                }
+            }
+            myMediaDeleteResult = null
+        }
         backGestureObserver?.let { cb ->
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                 runCatching {
@@ -508,7 +572,10 @@ class MainActivity : AudioServiceActivity() {
         mainHandler.postDelayed({
             val taskAlive = try {
                 val am = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
-                am.getAppTasks().isNotEmpty()
+                am.appTasks.any {
+                    it.taskInfo?.baseIntent?.component?.className ==
+                        MainActivity::class.java.name
+                }
             } catch (_: Exception) {
                 true
             }
@@ -636,46 +703,32 @@ class MainActivity : AudioServiceActivity() {
         // 复制为重 I/O，放后台线程；完成后在主线程派发深链。
         // 标题取内容提供者声明的 DisplayName（content:// 的 lastPathSegment 通常是
         // media 数字 ID，直接当歌名就会变成一串数字）。
-        val rawName = queryDisplayName(data) ?: data.lastPathSegment ?: "song"
-        // 插件脚本（.js）：文件管理器/浏览器「打开」直接进导入流程——物化到缓存
-        // 后封装成 xianyu://open?target=plugin&file=<path>&name=<原名> 深链交给
-        // Flutter 走插件安装管线（与插件页本地导入同源）。MIME 拿不到扩展名时
-        // （部分 content provider），按 intent type 的 javascript 字样兜底判定。
-        val looksLikeJs = rawName.endsWith(".js", ignoreCase = true) ||
-            intent.type?.contains("javascript", ignoreCase = true) == true
-        if (looksLikeJs) {
-            safExecutor.execute {
-                val localPath = copyContentToCache(data, rawName)
-                if (localPath == null) return@execute
-                val link = "xianyu://open?target=plugin" +
-                    "&name=${Uri.encode(rawName)}&file=${Uri.encode(localPath)}"
-                deliver(link)
-            }
-            return
-        }
-        // 主题包（.json）：文件管理器「打开」直接进导入并应用流程——物化到缓存
-        // 后封装成 xianyu://open?target=theme&file=<path>&name=<原名> 深链交给
-        // Flutter 走主题导入管线（与主题中心本地导入同源）。MIME 兜底覆盖下载器
-        // 把原文件改名 .tmp 保存的场景（此时扩展名判定失效但 type 仍是 json）。
-        val looksLikeTheme = rawName.endsWith(".json", ignoreCase = true) ||
-            intent.type == "application/json"
-        if (looksLikeTheme) {
-            safExecutor.execute {
-                val localPath = copyContentToCache(data, rawName)
-                if (localPath == null) return@execute
-                val link = "xianyu://open?target=theme" +
-                    "&name=${Uri.encode(rawName)}&file=${Uri.encode(localPath)}"
-                deliver(link)
-            }
-            return
-        }
+        val mimeType = intent?.type
+        // 查询 DISPLAY_NAME（跨进程 ContentProvider query）与复制统一放后台线程，
+        // 先拿到 name 再物化，最后回主线程投递，避免主线程同步 query 卡顿。
         safExecutor.execute {
+            val rawName = queryDisplayName(data) ?: data.lastPathSegment ?: "song"
+            val looksLikeJs = rawName.endsWith(".js", ignoreCase = true) ||
+                mimeType?.contains("javascript", ignoreCase = true) == true
+            val target = when {
+                looksLikeJs -> "plugin"
+                rawName.endsWith(".json", ignoreCase = true) ||
+                    mimeType == "application/json" -> "theme"
+                else -> "file"
+            }
             val localPath = copyContentToCache(data, rawName)
             if (localPath == null) return@execute
-            val link = "xianyu://open?target=file" +
+            val link = "xianyu://open?target=$target" +
                 "&name=${Uri.encode(rawName)}&file=${Uri.encode(localPath)}"
             deliver(link)
         }
+    }
+
+    private fun enqueuePendingDeepLink(link: String) {
+        while (pendingDeepLinks.size >= MAX_PENDING_DEEP_LINKS) {
+            pendingDeepLinks.removeFirst()
+        }
+        pendingDeepLinks.addLast(link)
     }
 
     /** 深链交付：移交模式的第二实例把链接写进静态交接位并自毁；正常实例暂存
@@ -686,7 +739,7 @@ class MainActivity : AudioServiceActivity() {
             // 后台复制线程也会走到这里：写 pending 统一收敛主线程，
             // 与 getInitialDeepLink 的主线程读取严格串行，杜绝互踩。
             mainHandler.post {
-                pendingDeepLink = link
+                enqueuePendingDeepLink(link)
                 dispatchIfReady()
             }
             return
@@ -731,7 +784,8 @@ class MainActivity : AudioServiceActivity() {
     }
 
     /** 把一次性的 file/content 音频读权限物化为应用缓存目录里的真实文件，返回其路径。
-     *  类名无法规避重复，用原文件名以保证展示标题干净；失败返回 null（交给 Flutter 报错）。 */
+     *  用「时间戳_随机数_原名」唯一命名避免覆盖仍在播放的同名文件；先写 .tmp 再改名，
+     *  并顺手清理 opened 下较旧的文件；失败返回 null（交给 Flutter 报错）。 */
     private fun copyContentToCache(uri: Uri, rawName: String): String? {
         return try {
             val destDir = File(cacheDir, "opened")
@@ -745,14 +799,35 @@ class MainActivity : AudioServiceActivity() {
                 .replace("\u0000", "_")
                 .trim()
                 .ifEmpty { "song" }
-            val name = if (safe == "." || safe == "..") "song" else safe
+            val cleanName = if (safe == "." || safe == "..") "song" else safe
+            val name = "${System.currentTimeMillis()}_${(0..9999).random()}_$cleanName"
             val destDirCanonical = destDir.canonicalFile
             val dest = File(destDir, name).canonicalFile
             if (dest.parentFile?.canonicalPath != destDirCanonical.canonicalPath) {
                 return null
             }
+            val tmp = File(destDir, ".$name.tmp")
             val input = contentResolver.openInputStream(uri) ?: return null
-            input.use { ins -> dest.outputStream().use { out -> ins.copyTo(out) } }
+            try {
+                input.use { ins -> tmp.outputStream().use { out -> ins.copyTo(out) } }
+                if (!tmp.renameTo(dest)) {
+                    tmp.copyTo(dest, overwrite = true)
+                    tmp.delete()
+                }
+            } finally {
+                runCatching { if (tmp.exists()) tmp.delete() }
+            }
+            // 清理 24h 前旧文件与超出最近 10 个的积压（跳过刚写入的目标文件）。
+            runCatching {
+                val cutoff = System.currentTimeMillis() - 24L * 60 * 60 * 1000
+                destDir.listFiles()?.filter { it.isFile && it.name != dest.name }
+                    ?.sortedByDescending { it.lastModified() }
+                    ?.forEachIndexed { index, file ->
+                        if (index >= 9 || file.lastModified() < cutoff) {
+                            runCatching { file.delete() }
+                        }
+                    }
+            }
             dest.absolutePath
         } catch (_: Exception) {
             null
@@ -766,21 +841,24 @@ class MainActivity : AudioServiceActivity() {
      *  静默丢弃且 pending 已清空，深链凭空丢失。以 Dart 首次调
      *  getInitialDeepLink 作为就绪信号，未就绪一律留存 pending 等取走。 */
     private fun dispatchIfReady() {
-        val link = pendingDeepLink ?: return
-        val ch = deepLinkChannel ?: return
         if (!dartReady) return
-        pendingDeepLink = null
-        mainHandler.post { runCatching { ch.invokeMethod("onDeepLink", link) } }
+        val ch = deepLinkChannel ?: return
+        while (pendingDeepLinks.isNotEmpty()) {
+            val link = pendingDeepLinks.removeFirst()
+            runCatching { ch.invokeMethod("onDeepLink", link) }
+        }
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == REQ_CHOOSE_TREE) {
+            myTreeResult = null
             saf.onTreeResult(data?.data)
         }
         if (requestCode == REQ_MEDIA_DELETE) {
             val result = pendingMediaDeleteResult
             pendingMediaDeleteResult = null
+            myMediaDeleteResult = null
             result?.success(resultCode == RESULT_OK)
         }
     }
@@ -868,7 +946,17 @@ class MainActivity : AudioServiceActivity() {
         // 1.4.1 与新机型 audio HAL 兼容性缺陷，已在 just_audio fork 升级
         // media3 1.11.1 修复；此项保留作稳健性加固）。
         System.setProperty("http.keepAlive", "false")
-        FlutterMessengerHolder.messenger = flutterEngine.dartExecutor.binaryMessenger
+        val currentMessenger = flutterEngine.dartExecutor.binaryMessenger
+        FlutterMessengerHolder.messenger = currentMessenger
+        // 共享引擎复用：若 Dart 曾在同一存活引擎上完成初始化（readyMessenger 相同），
+        // 新 MainActivity 直接继承就绪态；引擎已更换则清掉过期记录重新等冷启动就绪。
+        if (readyMessenger != null && readyMessenger !== currentMessenger) {
+            readyMessenger = null
+        }
+        if (readyMessenger === currentMessenger) {
+            dartReady = true
+            mainHandler.post { dispatchIfReady() }
+        }
         // 手表联动 RFCOMM 传输层（Kotlin 仅字节管道，协议在 Dart 侧）
         com.xianyumusic.app.watch.WatchLink.register(flutterEngine.dartExecutor.binaryMessenger, this)
         // 蓝牙音频设备连接沿（A2DP）：驱动「自动跟随蓝牙接入」
@@ -893,12 +981,20 @@ class MainActivity : AudioServiceActivity() {
                 setMethodCallHandler { call, result ->
                     when (call.method) {
                         "getInitialDeepLink" -> {
-                            // 冷启动：返回 onCreate 阶段暂存的深链并清空；
-                            // Dart 能调到本方法即其 handler 已注册，置就绪门，
-                            // 此后到达的深链可直接事件派发。
-                            dartReady = true
-                            result.success(pendingDeepLink)
-                            pendingDeepLink = null
+                        // 冷启动：返回 onCreate 阶段暂存的深链并清空；
+                        // Dart 能调到本方法即其 handler 已注册，置就绪门，
+                        // 此后到达的深链可直接事件派发。
+                        dartReady = true
+                        readyMessenger = flutterEngine.dartExecutor.binaryMessenger
+                        val first = if (pendingDeepLinks.isEmpty()) {
+                            null
+                        } else {
+                            pendingDeepLinks.removeFirst()
+                        }
+                        result.success(first)
+                        if (pendingDeepLinks.isNotEmpty()) {
+                            mainHandler.post { dispatchIfReady() }
+                        }
                         }
                         else -> result.notImplemented()
                     }
@@ -1093,16 +1189,61 @@ class MainActivity : AudioServiceActivity() {
                     rotationEvents = null
                 }
             })
+        // 系统拔出耳机/断开蓝牙的 becomingNoisy 广播旁路：不依赖音频焦点，
+        // 共存模式下 Dart 也能收到暂停信号。事件值固定为字符串 "noisy"。
+        EventChannel(flutterEngine.dartExecutor.binaryMessenger, "xianyu/noisy_events")
+            .setStreamHandler(object : EventChannel.StreamHandler {
+                override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
+                    noisySink = events
+                    noisyReceiver?.let { old -> runCatching { unregisterReceiver(old) } }
+                    noisyReceiver = null
+                    val receiver = object : BroadcastReceiver() {
+                        override fun onReceive(context: Context?, intent: Intent?) {
+                            if (intent?.action == AudioManager.ACTION_AUDIO_BECOMING_NOISY) {
+                                runCatching { noisySink?.success("noisy") }
+                            }
+                        }
+                    }
+                    runCatching {
+                        ContextCompat.registerReceiver(
+                            this@MainActivity,
+                            receiver,
+                            IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY),
+                            ContextCompat.RECEIVER_EXPORTED,
+                        )
+                        noisyReceiver = receiver
+                    }
+                }
+
+                override fun onCancel(arguments: Any?) {
+                    noisyReceiver?.let { r -> runCatching { unregisterReceiver(r) } }
+                    noisyReceiver = null
+                    noisySink = null
+                }
+            })
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, SAF_CHANNEL)
             .setMethodCallHandler { call, result ->
                 when (call.method) {
                     "getSdkInt" -> result.success(Build.VERSION.SDK_INT)
                     "chooseFolderTree" -> {
+                        // 覆盖前先按取消语义（空串→Dart null）回填旧请求，避免 Future 悬挂。
+                        SafEngine.pendingTreeResult?.takeIf { it !== result }?.let {
+                            runCatching { it.success("") }
+                        }
                         SafEngine.pendingTreeResult = result
+                        myTreeResult = result
                         SafEngine.pendingTreePersist =
                             call.argument<Boolean>("persist") ?: true
-                        startActivityForResult(
-                            Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), REQ_CHOOSE_TREE)
+                        try {
+                            startActivityForResult(
+                                Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), REQ_CHOOSE_TREE)
+                        } catch (e: Exception) {
+                            if (SafEngine.pendingTreeResult === result) {
+                                SafEngine.pendingTreeResult = null
+                            }
+                            if (myTreeResult === result) myTreeResult = null
+                            result.error("saf_error", e.message ?: "无法打开目录选择器", null)
+                        }
                     }
                     "persistPermission" -> {
                         saf.persistPermission(call.argument<String>("uri") ?: "")
@@ -1232,9 +1373,9 @@ class MainActivity : AudioServiceActivity() {
                         result.success(null)
                     }
                     "setLocked" -> {
-                        LyricsOverlayService.deliverLocked(
+                        val effectiveLocked = LyricsOverlayService.deliverLocked(
                             call.argument<Boolean>("locked") ?: false)
-                        result.success(null)
+                        result.success(effectiveLocked)
                     }
                     "resetPosition" -> {
                         LyricsOverlayService.instance?.resetPosition()

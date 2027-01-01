@@ -28,6 +28,7 @@ import android.view.View
 import android.widget.RemoteViews
 import io.flutter.plugin.common.MethodChannel
 import org.json.JSONObject
+import java.util.Collections
 
 /**
  * 桌面播放组件共享渲染与控制逻辑
@@ -77,7 +78,7 @@ internal object WidgetShared {
     // 周期性地用 partiallyUpdateAppWidget 局部刷新 progress + 时间，
     // 让进度条随播放平滑前进，而非「唱完一句才跳一下」。
     private const val PROGRESS_INTERVAL_MS = 300L
-    private val progressOwner = HashMap<Int, Any>() // id -> 外推 token（状态变化即失效）
+    private val progressOwner = Collections.synchronizedMap(HashMap<Int, Any>()) // id -> 外推 token（状态变化即失效）
 
     // ---- 识曲/横条组件切歌时封面「平移 + 淡入淡出」----
     // RemoteViews 无补间动画：双封面叠层 + 多次局部 setAlpha/setTranslationX 逐帧推进；
@@ -94,10 +95,10 @@ internal object WidgetShared {
         val mode: String,
         val sizeDp: Pair<Int, Int>?,
     )
-    private val coverSwap = HashMap<Int, CoverSwap>()   // id -> 进行中的切歌动画（含起点）
-    private val coverFrameScheduled = HashSet<Int>()     // id -> 是否已排程下一帧（防重复链）
-    private val coverLivePath = HashMap<Int, String>()   // id -> 已稳定显示的封面路径
-    private val coverLiveBitmap = HashMap<Int, Bitmap>() // id -> 已稳定显示的封面位图（作旧封面）
+    private val coverSwap = Collections.synchronizedMap(HashMap<Int, CoverSwap>())   // id -> 进行中的切歌动画（含起点）
+    private val coverFrameScheduled = Collections.synchronizedSet(HashSet<Int>())     // id -> 是否已排程下一帧（防重复链）
+    private val coverLivePath = Collections.synchronizedMap(HashMap<Int, String>())   // id -> 已稳定显示的封面路径
+    private val coverLiveBitmap = Collections.synchronizedMap(HashMap<Int, Bitmap>()) // id -> 已稳定显示的封面位图（作旧封面）
 
     /**
      * 进度条/时间实时外推。Flutter 仅在状态推送时刻上报 position/progress，播放中
@@ -261,11 +262,37 @@ internal object WidgetShared {
         val s = stateJson(ctx) ?: JSONObject()
         for (id in mgr.getAppWidgetIds(
             ComponentName(ctx, SquareWidgetProvider::class.java))) {
-            mgr.updateAppWidget(id, buildEntry(ctx, s, id, SquareWidgetProvider::class.java, 4000, MODE_2X2, false))
+            try {
+                mgr.updateAppWidget(id, buildEntry(ctx, s, id, SquareWidgetProvider::class.java, 4000, MODE_2X2, false))
+            } catch (_: Exception) {
+            }
         }
         for (id in mgr.getAppWidgetIds(
             ComponentName(ctx, RecognizeWidgetProvider::class.java))) {
-            mgr.updateAppWidget(id, buildEntry(ctx, s, id, RecognizeWidgetProvider::class.java, 2000, MODE_4X2, true))
+            try {
+                mgr.updateAppWidget(id, buildEntry(ctx, s, id, RecognizeWidgetProvider::class.java, 2000, MODE_4X2, true))
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    /** 图片解码移出主线程，并用 goAsync 保证异步完成前广播接收器不被回收。 */
+    fun runAsync(receiver: AppWidgetProvider, block: () -> Unit) {
+        val pending = try {
+            receiver.goAsync()
+        } catch (_: Exception) {
+            null
+        }
+        Thread {
+            try {
+                block()
+            } catch (_: Exception) {
+            } finally {
+                runCatching { pending?.finish() }
+            }
+        }.apply {
+            name = "xy-widget-update"
+            start()
         }
     }
 
@@ -655,22 +682,63 @@ internal object WidgetShared {
         if (!action.startsWith(ACTION_PREFIX)) return
         val name = action.removePrefix(ACTION_PREFIX)
 
-        val messenger = FlutterMessengerHolder.messenger
+        val messenger = FlutterMessengerHolder.currentMessenger(context)
         if (messenger != null) {
             // App 进程存活：后台直接控制，不弹界面。
             mainHandler.post {
+                // 投递期间引擎可能已销毁或 Dart 尚未挂 handler：失败回退拉起 App。
+                val fallback = Runnable { launchWidgetFallback(context, name) }
                 runCatching {
-                    MethodChannel(messenger, "xianyu/player_widget").invokeMethod(name, null)
-                }
+                    MethodChannel(messenger, "xianyu/player_widget").invokeMethod(
+                        name,
+                        null,
+                        object : MethodChannel.Result {
+                            override fun success(result: Any?) = Unit
+                            override fun error(
+                                errorCode: String,
+                                errorMessage: String?,
+                                errorDetails: Any?,
+                            ) {
+                                fallback.run()
+                            }
+                            override fun notImplemented() {
+                                fallback.run()
+                            }
+                        },
+                    )
+                }.onFailure { fallback.run() }
             }
         } else {
             // 进程被杀：拉起 App 兜底。
-            runCatching {
-                context.startActivity(
-                    Intent(context, MainActivity::class.java)
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP))
-            }
+            launchWidgetFallback(context, name)
         }
+    }
+
+    /** 回退拉起时携带既有 xianyu://play/<action> 深链（Dart 已支持 toggle/previous/next）。 */
+    private fun launchWidgetFallback(context: Context, name: String) {
+        runCatching {
+            context.startActivity(
+                Intent(context, MainActivity::class.java)
+                    .setData(Uri.parse("xianyu://play/$name"))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP))
+        }
+    }
+
+    /** 先读边界算 inSampleSize 再解码，避免超大封面原尺寸载入内存。 */
+    private fun decodeSampled(path: String, targetW: Int, targetH: Int): Bitmap? {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(path, bounds)
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+        var sample = 1
+        while (bounds.outWidth / (sample * 2) >= targetW &&
+            bounds.outHeight / (sample * 2) >= targetH
+        ) {
+            sample *= 2
+        }
+        return BitmapFactory.decodeFile(
+            path,
+            BitmapFactory.Options().apply { inSampleSize = sample },
+        )
     }
 
     /**
@@ -686,11 +754,12 @@ internal object WidgetShared {
     ): Bitmap? {
         if (path.isBlank()) return null
         return try {
-            val bmp = BitmapFactory.decodeFile(path) ?: return null
             val density = ctx.resources.displayMetrics.density
             // 位图宽高 = 卡片实际像素尺寸（与卡片同宽高比，fitXY 渲染零变形）。
             val w = ((sizeDp?.first ?: 300) * density).toInt().coerceAtLeast(1)
             val h = ((sizeDp?.second ?: 150) * density).toInt().coerceAtLeast(1)
+            // 模糊底最终缩到 12px 宽，源图解码到约 120px 级别即可。
+            val bmp = decodeSampled(path, 120, 80) ?: return null
             val smallW = 12
             val smallH = (smallW.toLong() * bmp.height / bmp.width).toInt().coerceAtLeast(1)
             val small = Bitmap.createScaledBitmap(bmp, smallW, smallH, true)
@@ -748,9 +817,9 @@ internal object WidgetShared {
     private fun roundedCover(ctx: Context, path: String, sizeDp: Int): Bitmap? {
         if (path.isBlank()) return null
         return try {
-            val bmp = BitmapFactory.decodeFile(path) ?: return null
             val density = ctx.resources.displayMetrics.density
             val size = (sizeDp * density).toInt().coerceAtLeast(1)
+            val bmp = decodeSampled(path, size, size) ?: return null
             val dim = minOf(bmp.width, bmp.height)
             val sx = (bmp.width - dim) / 2f
             val sy = (bmp.height - dim) / 2f

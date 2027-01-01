@@ -74,6 +74,40 @@ extension PlayerNotifierSystem on PlayerNotifier {
   /// 最近一次暂停的来源标签，供 MV 等外部逻辑判断是否为系统打断
   String get lastPauseOrigin => pauseOrigin;
 
+  /// 打断压低/恢复音量：普通输出改 player 音量，USB/DSP 独占管线同步下发
+  /// 音量（与 [_applySleepFadeVolume] 同口径），保证两条输出路径都生效。
+  Future<void> applyInterruptionVolume(double factor) async {
+    if (state.usbExclusive || state.dspActive) {
+      try {
+        await setUsbExclusiveVolume(
+          volume:
+              stateRef.read(volumeProvider) * mvSongGain * sleepFade * factor,
+        );
+        return;
+      } catch (e) {
+        AppLog.warn('player', '打断音量下发失败: $e');
+      }
+    }
+    await player.setVolume(effectiveVolume() * factor);
+  }
+
+  /// 用户主动播放/暂停/切歌时清理打断残留标记，防止后续无关 !begin
+  /// 把用户手动暂停的音乐自动唤醒。
+  Future<void> clearInterruptionState() async {
+    interruptedByInterruption = false;
+    pendingInterruptionNotice = false;
+    final wasDucked = duckedByInterruption;
+    duckedByInterruption = false;
+    volumeBeforeDuck = null;
+    if (wasDucked) {
+      try {
+        await applyInterruptionVolume(1.0);
+      } catch (e) {
+        AppLog.warn('player', '清理打断音量失败: $e');
+      }
+    }
+  }
+
   Future<void> pauseFromSystem({String origin = 'unknown'}) async {
     if (!state.isPlaying) return;
     pauseOrigin = origin;
@@ -89,11 +123,15 @@ extension PlayerNotifierSystem on PlayerNotifier {
     await player.play();
   }
 
-  Future<void> pauseForInterruption({bool toast = true}) async {
+  Future<void> pauseForInterruption({
+    bool toast = true,
+    String origin = 'audioInterruption',
+    bool allowPendingNotice = true,
+  }) async {
     if (stateRef.read(dlnaCastProvider).isCasting) return;
     // 走 _player.pause() 不经 toggle，必须在这里自己标注来源：日志里
     // 「player PAUSED origin=interruption」即可与其它暂停路径区分
-    pauseOrigin = 'audioInterruption';
+    pauseOrigin = origin;
     AppLog.warn('playgate', 'interruption pause origin=$pauseOrigin');
     try {
       if (state.usbExclusive || state.dspActive) {
@@ -109,7 +147,7 @@ extension PlayerNotifierSystem on PlayerNotifier {
     persistSession();
     if (WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
       if (toast) showPlaybackToast(tr('音频输出被其他应用占用，已暂停'));
-    } else if (toast) {
+    } else if (toast && allowPendingNotice) {
       // 关闭/后台期间被抢占输出：toast 无处展示，记标记回前台补弹窗
       pendingInterruptionNotice = true;
     }
@@ -151,6 +189,9 @@ extension PlayerNotifierSystem on PlayerNotifier {
 
   Future<void> _toggle({String origin = 'unknown'}) async {
     if (state.current == null) return;
+    if (!PlayerNotifier.autoResumeOrigins.contains(origin)) {
+      await clearInterruptionState();
+    }
     if (origin != 'unknown') pauseOrigin = origin;
     AppLog.info(
       'playgate',
@@ -310,7 +351,7 @@ extension PlayerNotifierSystem on PlayerNotifier {
               unawaited(
                 guardFuture(
                   resumeAfterInterruption(),
-                  tag: 'lib/src/player/player_provider.system.dart:311',
+                  tag: 'lib/src/player/player_provider.system.dart:352',
                 ),
               );
             },
@@ -429,7 +470,7 @@ extension PlayerNotifierSystem on PlayerNotifier {
       unawaited(
         guardFuture(
           onTrackEnd(),
-          tag: 'lib/src/player/player_provider.system.dart:430',
+          tag: 'lib/src/player/player_provider.system.dart:471',
         ),
       );
       return;
@@ -447,7 +488,7 @@ extension PlayerNotifierSystem on PlayerNotifier {
       unawaited(
         guardFuture(
           onTrackEnd(),
-          tag: 'lib/src/player/player_provider.system.dart:448',
+          tag: 'lib/src/player/player_provider.system.dart:489',
         ),
       );
     }

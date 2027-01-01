@@ -4,12 +4,14 @@ import 'package:audio_session/audio_session.dart';
 import 'package:just_audio/just_audio.dart';
 import '../core/application_logger.dart';
 import '../core/ios_audio_session.dart';
+import '../core/platform_caps.dart';
 import '../core/settings.dart';
 import '../download/download_provider.dart';
 import '../effects/sound_effect_provider.dart';
 import '../favorites/favorites_provider.dart';
 import '../rust/api.dart' hide normalizeMediaRequestHeaders, sanitizeMediaUrl;
 import 'player_provider.dart';
+import 'noisy_watcher.dart';
 
 extension PlayerNotifierLifecycle on PlayerNotifier {
   void subscribePlayerStreams() {
@@ -107,6 +109,27 @@ extension PlayerNotifierLifecycle on PlayerNotifier {
       );
       if (disposed) return;
       interruptionSub = session.interruptionEventStream.listen((event) async {
+        if (event.type == AudioInterruptionType.duck) {
+          if (event.begin) {
+            if (!state.isPlaying || duckedByInterruption) return;
+            duckedByInterruption = true;
+            volumeBeforeDuck = effectiveVolume();
+            try {
+              await applyInterruptionVolume(0.25);
+            } catch (e) {
+              AppLog.warn('player', '打断压低音量失败: $e');
+            }
+          } else if (duckedByInterruption) {
+            duckedByInterruption = false;
+            volumeBeforeDuck = null;
+            try {
+              await applyInterruptionVolume(1.0);
+            } catch (e) {
+              AppLog.warn('player', '打断恢复音量失败: $e');
+            }
+          }
+          return;
+        }
         if (!event.begin) {
           if (interruptedByInterruption) {
             interruptedByInterruption = false;
@@ -124,27 +147,51 @@ extension PlayerNotifierLifecycle on PlayerNotifier {
           }
           return;
         }
-        if (event.type == AudioInterruptionType.duck) return;
+        // 非 duck 打断开始时清掉残留 duck 态，避免暂停恢复后音量卡在 0.25
+        if (duckedByInterruption) {
+          duckedByInterruption = false;
+          volumeBeforeDuck = null;
+          try {
+            await applyInterruptionVolume(1.0);
+          } catch (e) {
+            AppLog.warn('player', '退出压低音量失败: $e');
+          }
+        }
         if (event.type == AudioInterruptionType.unknown &&
             mvSuppressFocusLoss) {
           AppLog.warn('playgate', 'ignore focus loss (mv active)');
           return;
         }
         if (state.isPlaying) {
-          interruptedByInterruption = true;
-          await pauseForInterruption();
+          // audio_session 0.1.25：unknown 对应 Android AUDIOFOCUS_LOSS（永久丢失）
+          // 及 iOS began；pause 对应 LOSS_TRANSIENT（来电/语音等临时丢失）。
+          // 永久丢失只暂停不置自动恢复标记，用户回来手动点播更合理。
+          if (event.type == AudioInterruptionType.pause) {
+            interruptedByInterruption = true;
+          } else {
+            interruptedByInterruption = false;
+            pendingInterruptionNotice = false;
+          }
+          await pauseForInterruption(
+            allowPendingNotice: event.type == AudioInterruptionType.pause,
+          );
         }
       });
       // 拔出耳机/断开蓝牙音箱（ACTION_AUDIO_BECOMING_NOISY）：按惯例立即
-      // 暂停，不自动恢复。事件由 audio_session 原生在焦点申请成功后注册，
-      // 此前 handleInterruptions:false 禁掉了 just_audio 的内置订阅且管线
-      // 模式从未申请过焦点，该事件从未生效。
-      noisySub = session.becomingNoisyEventStream.listen((_) async {
-        if (!state.isPlaying) return;
-        pauseOrigin = 'becomingNoisy';
-        AppLog.warn('playgate', 'becomingNoisy pause');
-        await pauseForInterruption(toast: false);
-      });
+      // 暂停，不自动恢复。Android 走原生独立广播通道 xianyu/noisy_events，
+      // 「同时播放」未持有焦点时也能收到；其它平台沿用 audio_session 事件。
+      noisySub =
+          (PlatformCaps.isAndroid
+                  ? androidBecomingNoisyStream()
+                  : session.becomingNoisyEventStream)
+              .listen((_) async {
+                if (!state.isPlaying) return;
+                AppLog.warn('playgate', 'becomingNoisy pause');
+                await pauseForInterruption(
+                  toast: false,
+                  origin: 'becomingNoisy',
+                );
+              });
     });
     // iOS DSP 管线（Rust coreaudio 后端）：Swift 侧常驻转发 AVAudioSession
     // 中断/路由事件。audio_session 的 interruption 流在 iOS 同样投递，
@@ -173,9 +220,8 @@ extension PlayerNotifierLifecycle on PlayerNotifier {
         case 'onPipelineRouteChanged':
           // oldDeviceUnavailable = 拔耳机/断蓝牙（becomingNoisy 等价）
           if (args['oldDeviceUnavailable'] == true && state.isPlaying) {
-            pauseOrigin = 'becomingNoisy';
             AppLog.warn('playgate', 'ios route oldDeviceUnavailable pause');
-            await pauseForInterruption(toast: false);
+            await pauseForInterruption(toast: false, origin: 'becomingNoisy');
           }
       }
     });
@@ -252,20 +298,23 @@ extension PlayerNotifierLifecycle on PlayerNotifier {
         unawaited(
           guardFuture(
             switchCurrentToLocalAfterDownload(),
-            tag: 'lib/src/player/player_provider.lifecycle.dart:253',
+            tag: 'lib/src/player/player_provider.lifecycle.dart:299',
           ),
         );
       },
     );
     stateRef.listen(volumeProvider, (_, v) {
+      final duckFactor = duckedByInterruption ? 0.25 : 1.0;
       try {
-        player.setVolume(effectiveVolume());
+        player.setVolume(effectiveVolume() * duckFactor);
       } catch (e) {
         AppLog.warn('player', '音量设置失败: $e');
       }
       if (state.usbExclusive || state.dspActive) {
         try {
-          setUsbExclusiveVolume(volume: mvAudioOverride ? 0.0 : v);
+          setUsbExclusiveVolume(
+            volume: (mvAudioOverride ? 0.0 : v) * duckFactor,
+          );
         } catch (e) {
           AppLog.warn('player', '独占音量下发失败: $e');
         }

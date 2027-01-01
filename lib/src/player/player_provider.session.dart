@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:permission_handler/permission_handler.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../core/application_logger.dart';
 import '../core/db_path.dart';
 import '../core/json_safe.dart';
@@ -32,14 +33,18 @@ extension PlayerNotifierSession on PlayerNotifier {
   void syncToSystemMediaSession({bool force = false}) {
     final sig = _mediaSessionSignature();
     if (sig == null) return;
+    // 先确认 handler 已就绪再认领签名：冷启动首播时 AudioService.init 可能
+    // 晚于首帧完成，提前认领会令该签名永久短路、通知栏/车机拿不到媒体卡。
+    final handler = stateRef.read(playerRuntimeProvider).audioHandler;
+    if (handler == null) return;
     if (!force && sig == mediaSessionSig) return;
     mediaSessionSig = sig;
     final playback = state;
     final token = ++mediaSyncToken;
     unawaited(
       guardFuture(
-        _syncToSystemMediaSessionNow(playback, token),
-        tag: 'lib/src/player/player_provider.session.dart:40',
+        _syncToSystemMediaSessionNow(playback, token, handler),
+        tag: 'lib/src/player/player_provider.session.dart:45',
       ),
     );
   }
@@ -47,6 +52,7 @@ extension PlayerNotifierSession on PlayerNotifier {
   Future<void> _syncToSystemMediaSessionNow(
     PlaybackState playback,
     int token,
+    XianYuAudioHandler handler,
   ) async {
     final cur = playback.current;
     if (cur == null) return;
@@ -71,14 +77,12 @@ extension PlayerNotifierSession on PlayerNotifier {
         unawaited(
           guardFuture(
             _materializeLocalHdCover(cur),
-            tag: 'lib/src/player/player_provider.session.dart:72',
+            tag: 'lib/src/player/player_provider.session.dart:78',
           ),
         );
       }
     }
     if (token != mediaSyncToken) return;
-    final handler = stateRef.read(playerRuntimeProvider).audioHandler;
-    if (handler == null) return;
     await handler.syncMediaItem(item, playback.duration);
     if (token != mediaSyncToken) return;
     if (playback.queue.isNotEmpty) {
@@ -437,7 +441,7 @@ extension PlayerNotifierSession on PlayerNotifier {
             unawaited(
               guardFuture(
                 toggle(origin: 'autoPlayOnLaunch'),
-                tag: 'lib/src/player/player_provider.session.dart:438',
+                tag: 'lib/src/player/player_provider.session.dart:442',
               ),
             );
           }
@@ -478,13 +482,24 @@ extension PlayerNotifierSession on PlayerNotifier {
     });
   }
 
-  Future<void> ensureNotificationPermission() async {
-    if (notifPermissionAsked) return;
+  Future<void> ensureNotificationPermission({bool userInitiated = true}) async {
+    if (!userInitiated || notifPermissionAsked) return;
     notifPermissionAsked = true;
     if (!Platform.isAndroid) return;
     try {
       final status = await Permission.notification.status;
-      if (!status.isGranted) await Permission.notification.request();
+      if (status.isGranted ||
+          status.isPermanentlyDenied ||
+          status.isRestricted) {
+        return;
+      }
+      // 自动请求最多 2 次（跨冷启动持久化），避免用户拒绝后每次点播都弹窗。
+      const key = 'notif_permission_auto_requests';
+      final prefs = await SharedPreferences.getInstance();
+      final count = prefs.getInt(key) ?? 0;
+      if (count >= 2) return;
+      await prefs.setInt(key, count + 1);
+      await Permission.notification.request();
     } catch (e) {
       AppLog.warn('player', '通知权限检查失败: $e');
     }

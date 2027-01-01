@@ -11,7 +11,9 @@ extension _PlayerPageStatePart1 on _PlayerPageState {
         (ref.read(settingsProvider).valueOrNull?.lyricsKeepScreenOn ?? true);
     if (_keepAwakeOn == enabled) return;
     _keepAwakeOn = enabled;
-    WakelockPlus.toggle(enable: enabled).catchError((Object e) {
+    // 显式按目标布尔值 enable/disable，避免 toggle 内部读-改-写与并发调用竞态
+    final op = enabled ? WakelockPlus.enable() : WakelockPlus.disable();
+    op.catchError((Object e) {
       AppLog.warn('player', '歌词界面常亮切换失败: $e');
       return;
     });

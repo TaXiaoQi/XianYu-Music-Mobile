@@ -92,6 +92,7 @@ class PluginPageState extends ConsumerState<PluginPage> with HidesShellChrome {
   Map<String, CloudSourcePref> cloudPrefs = {};
   List<PageRow> pageRows = const [];
   late final void Function() _cloudListenerReg = _onCloudStoreChanged;
+  late final CloudCredentialsStore _credentialsStore;
 
   // 在线链接安装的取消状态与进度小黑条句柄（弹窗返回/取消键触发终止）
   bool urlInstallCancelled = false;
@@ -109,6 +110,7 @@ class PluginPageState extends ConsumerState<PluginPage> with HidesShellChrome {
   @override
   void initState() {
     super.initState();
+    _credentialsStore = ref.read(cloudCredentialsStoreProvider);
     if (widget.embedded && widget.asShellBranch) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
@@ -120,7 +122,7 @@ class PluginPageState extends ConsumerState<PluginPage> with HidesShellChrome {
       });
     }
     loadAutoUpdatePref();
-    ref.read(cloudCredentialsStoreProvider).addListener(_cloudListenerReg);
+    _credentialsStore.addListener(_cloudListenerReg);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         ensureVarsLoaded();
@@ -169,7 +171,7 @@ class PluginPageState extends ConsumerState<PluginPage> with HidesShellChrome {
       overrideController.state = null;
     }
     _searchCtrl.dispose();
-    ref.read(cloudCredentialsStoreProvider).removeListener(_cloudListenerReg);
+    _credentialsStore.removeListener(_cloudListenerReg);
     super.dispose();
   }
 

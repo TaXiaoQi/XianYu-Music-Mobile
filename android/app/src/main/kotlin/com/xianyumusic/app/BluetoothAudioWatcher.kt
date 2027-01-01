@@ -67,7 +67,7 @@ object BluetoothAudioWatcher {
             ctx,
             r,
             IntentFilter(BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED),
-            ContextCompat.RECEIVER_NOT_EXPORTED,
+            ContextCompat.RECEIVER_EXPORTED,
         )
     }
 

@@ -126,7 +126,10 @@ export class FolderImportChannel {
     // ArkTS 禁止无类型对象字面量（arkts-no-untyped-obj-literals），
     // 条目用 Map<string, string> 表达（Dart 侧同为 Map，协议不变）。
     const out: Array<Map<string, string>> = [];
-    for (const rel of rels) {
+    for (const rawRel of rels) {
+      // listFileSync 返回不带前导 / 的相对路径，walk 兜底带 /：统一成
+      // Dart 契约的「单个 / 开头」形式，避免两端拼接出目录外路径。
+      const rel = FolderImportChannel.normalizeRel(rawRel);
       const name: string = rel.substring(rel.lastIndexOf('/') + 1);
       const dot = name.lastIndexOf('.');
       const ext = dot > 0 ? name.substring(dot + 1).toLowerCase() : '';
@@ -139,6 +142,15 @@ export class FolderImportChannel {
       out.push(item);
     }
     result.success(out);
+  }
+
+  // 统一为单个前导 / 的相对路径（不使用正则，兼容 ArkTS 严格模式）。
+  private static normalizeRel(rel: string): string {
+    let clean = rel;
+    while (clean.startsWith('/')) {
+      clean = clean.substring(1);
+    }
+    return `/${clean}`;
   }
 
   // picker uri 各段为百分号编码；个别版本 listFile 按字面路径解析，
@@ -189,18 +201,22 @@ export class FolderImportChannel {
     const folderUri: string = call.argument('folderUri') as string;
     const rels: string[] = call.argument('rels') as string[];
     const destDir: string = call.argument('destDir') as string;
+    const cleanDest = destDir.endsWith('/')
+      ? destDir.substring(0, destDir.length - 1) : destDir;
     try {
-      fs.mkdirSync(destDir, true);
+      fs.mkdirSync(cleanDest, true);
     } catch (_) {
       // 已存在则忽略
     }
     let imported = 0;
     const failed: string[] = [];
-    for (const rel of rels) {
+    for (const rawRel of rels) {
+      const rel = FolderImportChannel.normalizeRel(rawRel);
       const name: string = rel.substring(rel.lastIndexOf('/') + 1);
-      const destPath = `${destDir}${rel}`;
+      // cleanRel 恒以 / 开头且 base 无尾 /：destPath 必落在 cleanDest 内。
+      const destPath = `${cleanDest}${rel}`;
       const parent = destPath.substring(0, destPath.lastIndexOf('/'));
-      if (parent.length > 0 && parent !== destDir) {
+      if (parent.length > 0 && parent !== cleanDest) {
         try {
           fs.mkdirSync(parent, true);
         } catch (_) {

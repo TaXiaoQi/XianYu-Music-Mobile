@@ -892,9 +892,82 @@ pub fn get_library_hierarchy(db_path: String) -> Result<String, String> {
     serde_json::to_string(&tree).map_err(|e| e.to_string())
 }
 
+/// 单次查询曲库五段 JSON（songs/folders/artists/albums/hierarchy）+ 内容指纹。
+///
+/// 共享连接（首次打开后复用，不再每次建连/迁移），返回 6 项：
+/// 前 5 项为 JSON 字符串，最后 1 项为 SHA-256 内容指纹（与快照一致）。
+pub fn library_load_bundle(db_path: String) -> Result<Vec<String>, String> {
+    let conn_arc = xianyu_core::database::shared_conn(&db_path)?;
+    let guard = conn_arc.lock().map_err(|_| "数据库锁异常".to_string())?;
+    let (mut parts, hash) =
+        xianyu_core::music::library_snapshot::load_bundle(&guard).map_err(String::from)?;
+    parts.push(hash);
+    Ok(parts)
+}
+
+/// 将曲库 bundle（5 段 JSON + 指纹，来自 [library_load_bundle]）原子写入快照文件。
+pub fn write_library_snapshot(snapshot_path: String, bundle: Vec<String>) -> Result<(), String> {
+    if bundle.len() != 6 {
+        return Err("曲库快照数据格式错误".to_string());
+    }
+    xianyu_core::music::library_snapshot::write_snapshot(
+        std::path::Path::new(&snapshot_path),
+        &bundle[..5],
+        &bundle[5],
+    )
+    .map_err(String::from)
+}
+
 // =========================================================================
 // 封面缓存管理（第十批）
 // =========================================================================
+
+/// 封面索引同步查表（热路径零 IO/零 FFI 等待）：
+/// - 非空字符串 = 命中缓存文件路径；
+/// - 空字符串 = 持久化「无图」负缓存仍在有效期内；
+/// - null = 索引未热或未知，需异步 [cover_resolve]。
+#[flutter_rust_bridge::frb(sync)]
+pub fn cover_lookup(db_path: String, song_path: String, high_quality: bool) -> Option<String> {
+    xianyu_core::music::cover_index::lookup_cover_sync(&db_path, &song_path, high_quality)
+}
+
+/// 启动时加载封面路径索引到内存（一次 SELECT）；返回加载条目数。
+pub fn cover_index_init(db_path: String, cache_root: String) -> Result<usize, String> {
+    xianyu_core::music::cover_index::init_cover_index(&db_path, std::path::Path::new(&cache_root))
+        .map_err(String::from)
+}
+
+/// 异步解析单首封面（共享连接 + 回写持久/内存索引）；返回空串表示确认无图。
+pub async fn cover_resolve(
+    db_path: String,
+    cache_root: String,
+    song_path: String,
+    high_quality: bool,
+) -> Result<String, String> {
+    xianyu_core::music::cover_index::resolve_cover_explicit(
+        &db_path,
+        std::path::Path::new(&cache_root),
+        &song_path,
+        high_quality,
+    )
+    .await
+    .map_err(String::from)
+}
+
+/// 批量预取封面（≤96 首，未命中项并发解析；结果条目格式 `songPath\u{1f}cachePath`，
+/// cachePath 为空表示确认无图）。
+pub async fn cover_prewarm(
+    db_path: String,
+    song_paths: Vec<String>,
+) -> Result<Vec<String>, String> {
+    let map = xianyu_core::music::cover_index::prewarm_covers(&db_path, song_paths)
+        .await
+        .map_err(String::from)?;
+    Ok(map
+        .into_iter()
+        .map(|(song, path)| format!("{song}\u{1f}{path}"))
+        .collect())
+}
 
 /// 获取歌曲缩略图封面（远程 URI 先缓存到本地），返回缓存路径字符串。
 pub async fn get_song_cover_thumbnail(
@@ -902,12 +975,11 @@ pub async fn get_song_cover_thumbnail(
     cache_root: String,
     path: String,
 ) -> Result<String, String> {
-    let conn = open_conn(&db_path)?;
-    let db_conn = std::sync::Arc::new(std::sync::Mutex::new(conn));
-    xianyu_core::music::covers::get_song_cover_thumbnail(
-        std::path::PathBuf::from(&cache_root),
-        db_conn,
-        path,
+    xianyu_core::music::cover_index::resolve_cover_explicit(
+        &db_path,
+        std::path::Path::new(&cache_root),
+        &path,
+        false,
     )
     .await
     .map_err(String::from)
@@ -919,11 +991,14 @@ pub async fn get_song_cover(
     cache_root: String,
     path: String,
 ) -> Result<String, String> {
-    let conn = open_conn(&db_path)?;
-    let db_conn = std::sync::Arc::new(std::sync::Mutex::new(conn));
-    xianyu_core::music::covers::get_song_cover(std::path::PathBuf::from(&cache_root), db_conn, path)
-        .await
-        .map_err(String::from)
+    xianyu_core::music::cover_index::resolve_cover_explicit(
+        &db_path,
+        std::path::Path::new(&cache_root),
+        &path,
+        true,
+    )
+    .await
+    .map_err(String::from)
 }
 
 /// 扫描 SAF 歌曲时从已打开的 fd 提取内嵌封面并写入封面缓存。
@@ -3359,7 +3434,6 @@ pub fn normalize_leaderboard(
     .map_err(String::from)
 }
 
-
 // =========================================================================
 // 音频头预取缓存（Core player::audio_head_cache 单点实现）
 // =========================================================================
@@ -3387,7 +3461,10 @@ fn audio_head_entry_to_dto(
 }
 
 #[frb(sync)]
-pub fn audio_head_register_headers(url: String, headers: std::collections::HashMap<String, String>) {
+pub fn audio_head_register_headers(
+    url: String,
+    headers: std::collections::HashMap<String, String>,
+) {
     xianyu_core::player::audio_head_cache::register_headers(&url, Some(headers));
 }
 
@@ -3416,12 +3493,8 @@ pub async fn audio_head_prefetch(
     headers: Option<std::collections::HashMap<String, String>>,
     max_bytes: i64,
 ) -> bool {
-    xianyu_core::player::audio_head_cache::prefetch_async(
-        url,
-        headers,
-        max_bytes.max(0) as u64,
-    )
-    .await
+    xianyu_core::player::audio_head_cache::prefetch_async(url, headers, max_bytes.max(0) as u64)
+        .await
 }
 
 #[cfg(test)]
@@ -3444,9 +3517,17 @@ mod match_norm_perf_tests {
             "😀",
         ];
         // 生成 6000 个混合括号/闭合符/Unicode 空白/代理项 emoji/大小写字符的确定性随机串
-        let alphabet: Vec<char> = "（(【[]）)】 ] \t\n\u{85}\u{a0}\u{feff}'’`·・~～!！?？.。,，、-_【】/+&abcXYZ晴天".chars().collect();
+        let alphabet: Vec<char> =
+            "（(【[]）)】 ] \t\n\u{85}\u{a0}\u{feff}'’`·・~～!！?？.。,，、-_【】/+&abcXYZ晴天"
+                .chars()
+                .collect();
         let mut seed: u64 = 0x9e3779b97f4a7c15;
-        let mut next_u64 = || { seed ^= seed << 13; seed ^= seed >> 7; seed ^= seed << 17; seed };
+        let mut next_u64 = || {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            seed
+        };
         let mut generated = Vec::new();
         for _ in 0..6000 {
             let len = (next_u64() % 36) as usize;
@@ -3456,20 +3537,43 @@ mod match_norm_perf_tests {
             }
             generated.push(s);
         }
-        for s in samples.iter().map(|s| s.to_string()).chain(generated.iter().cloned()) {
-            assert_eq!(super::strong_norm(s.clone()), xianyu_core::music::match_norm::strong_norm(&s));
-            assert_eq!(super::loose_norm(s.clone()), xianyu_core::music::match_norm::loose_norm(&s));
-            assert_eq!(super::simple_norm(s.clone()), xianyu_core::music::match_norm::simple_norm(&s));
-            assert_eq!(super::first_artist(s.clone()), xianyu_core::music::match_norm::first_artist(&s));
+        for s in samples
+            .iter()
+            .map(|s| s.to_string())
+            .chain(generated.iter().cloned())
+        {
+            assert_eq!(
+                super::strong_norm(s.clone()),
+                xianyu_core::music::match_norm::strong_norm(&s)
+            );
+            assert_eq!(
+                super::loose_norm(s.clone()),
+                xianyu_core::music::match_norm::loose_norm(&s)
+            );
+            assert_eq!(
+                super::simple_norm(s.clone()),
+                xianyu_core::music::match_norm::simple_norm(&s)
+            );
+            assert_eq!(
+                super::first_artist(s.clone()),
+                xianyu_core::music::match_norm::first_artist(&s)
+            );
         }
         for s in samples {
             for t in samples {
-                assert_eq!(super::loose_contains(s.into(), t.into()), xianyu_core::music::match_norm::loose_contains(s, t), "pair {s:?} / {t:?}");
+                assert_eq!(
+                    super::loose_contains(s.into(), t.into()),
+                    xianyu_core::music::match_norm::loose_contains(s, t),
+                    "pair {s:?} / {t:?}"
+                );
             }
         }
         for chunk in generated.chunks(3).take(2000) {
             if chunk.len() == 3 {
-                assert_eq!(super::loose_contains(chunk[0].clone(), chunk[1].clone()), xianyu_core::music::match_norm::loose_contains(&chunk[0], &chunk[1]));
+                assert_eq!(
+                    super::loose_contains(chunk[0].clone(), chunk[1].clone()),
+                    xianyu_core::music::match_norm::loose_contains(&chunk[0], &chunk[1])
+                );
             }
         }
     }
@@ -3487,7 +3591,7 @@ mod match_norm_perf_tests {
                     format!("歌名【特别版】（Remix）{i}"),
                     format!("  Solo / Feat. Someone {i}"),
                 ][i % 6]
-                .clone()
+                    .clone()
             })
             .collect();
         let bench = |name: &str, f: &dyn Fn() -> usize| {
@@ -3503,30 +3607,116 @@ mod match_norm_perf_tests {
         };
         bench("rust_strong_norm_per_call", &|| {
             let mut acc = 0usize;
-            for s in &corpus { acc += super::strong_norm(s.clone()).len(); }
+            for s in &corpus {
+                acc += super::strong_norm(s.clone()).len();
+            }
             acc
         });
         bench("rust_loose_norm_per_call", &|| {
             let mut acc = 0usize;
-            for s in &corpus { acc += super::loose_norm(s.clone()).len(); }
+            for s in &corpus {
+                acc += super::loose_norm(s.clone()).len();
+            }
             acc
         });
         bench("rust_loose_contains_per_call", &|| {
             let mut acc = 0usize;
             for (i, s) in corpus.iter().enumerate() {
-                if super::loose_contains(s.clone(), corpus[(i + 1) % corpus.len()].clone()) { acc += 1; }
+                if super::loose_contains(s.clone(), corpus[(i + 1) % corpus.len()].clone()) {
+                    acc += 1;
+                }
             }
             acc
         });
         bench("rust_first_artist_per_call", &|| {
             let mut acc = 0usize;
-            for s in &corpus { acc += super::first_artist(s.clone()).len(); }
+            for s in &corpus {
+                acc += super::first_artist(s.clone()).len();
+            }
             acc
         });
         bench("rust_simple_norm_per_call", &|| {
             let mut acc = 0usize;
-            for s in &corpus { acc += super::simple_norm(s.clone()).len(); }
+            for s in &corpus {
+                acc += super::simple_norm(s.clone()).len();
+            }
             acc
         });
     }
+}
+
+#[cfg(test)]
+mod cache_service_tests;
+// =========================================================================
+// 存储空间管理（Core storage_manager 三端共用薄包装；JSON camelCase 契约）
+// =========================================================================
+
+fn parse_storage_paths(
+    paths_json: String,
+) -> Result<xianyu_core::music::storage_manager::StoragePaths, String> {
+    let mut paths: xianyu_core::music::storage_manager::StoragePaths =
+        serde_json::from_str(&paths_json).map_err(|e| e.to_string())?;
+    if paths
+        .stream_cache_dir
+        .as_deref()
+        .map_or(true, |s| s.trim().is_empty())
+    {
+        let dir = xianyu_core::player::stream_cache::get_cache_dir_str();
+        if !dir.is_empty() {
+            paths.stream_cache_dir = Some(dir);
+        }
+    }
+    Ok(paths)
+}
+
+/// 汇总各缓存分类占用（后台线程执行）。
+pub fn storage_report(paths_json: String) -> Result<String, String> {
+    let paths = parse_storage_paths(paths_json)?;
+    let report =
+        xianyu_core::music::storage_manager::storage_report(&paths).map_err(|e| e.to_string())?;
+    serde_json::to_string(&report).map_err(|e| e.to_string())
+}
+
+/// 清理指定缓存分类（`cover_cache` 联动封面索引；`library_db` 拒绝清理）。
+pub fn clear_storage_category(paths_json: String, category_id: String) -> Result<String, String> {
+    let paths = parse_storage_paths(paths_json)?;
+    let result = xianyu_core::music::storage_manager::clear_storage_category(&paths, &category_id)
+        .map_err(|e| e.to_string())?;
+    serde_json::to_string(&result).map_err(|e| e.to_string())
+}
+
+/// 一键清理全部可安全清理的缓存（不包含曲库数据库本体）。
+pub fn clear_all_storage_caches(paths_json: String) -> Result<String, String> {
+    let paths = parse_storage_paths(paths_json)?;
+    let result = xianyu_core::music::storage_manager::clear_all_storage_caches(&paths)
+        .map_err(|e| e.to_string())?;
+    serde_json::to_string(&result).map_err(|e| e.to_string())
+}
+
+/// 曲库数据库 VACUUM 压缩（维护操作，返回压缩前后体积 JSON）。
+pub fn vacuum_library_db(db_path: String) -> Result<String, String> {
+    let result = xianyu_core::music::storage_manager::vacuum_library_db(&db_path)
+        .map_err(|e| e.to_string())?;
+    serde_json::to_string(&result).map_err(|e| e.to_string())
+}
+
+/// 解析插件原始 JSON 的发行时间秒级时间戳（Core `recommend_match` 单一实现，无则 0）。
+#[frb(sync)]
+pub fn recommend_extract_release_ts(raw_json: String) -> i64 {
+    xianyu_core::music::recommend_match::extract_release_ts_from_json(&raw_json)
+}
+
+/// 猜你喜欢候选最佳可播匹配下标（Core `recommend_match` 单一实现），无匹配返回 -1。
+/// `candidates_json` 为 `[{title,artist,duration_ms}]` 数组字符串。
+#[frb(sync)]
+pub fn recommend_pick_guess_match_index(
+    target_title: String,
+    target_singer: String,
+    candidates_json: String,
+) -> i64 {
+    xianyu_core::music::recommend_match::pick_guess_match_index_from_json(
+        &target_title,
+        &target_singer,
+        &candidates_json,
+    )
 }

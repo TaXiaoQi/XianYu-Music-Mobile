@@ -20,12 +20,17 @@ class SquareWidgetProvider : AppWidgetProvider() {
         appWidgetManager: AppWidgetManager,
         appWidgetIds: IntArray,
     ) {
-        val s = WidgetShared.stateJson(context) ?: JSONObject()
-        for (id in appWidgetIds) {
-            appWidgetManager.updateAppWidget(
-                id, WidgetShared.buildEntry(
-                    context, s, id, SquareWidgetProvider::class.java,
-                    4000, WidgetShared.MODE_2X2, false))
+        WidgetShared.runAsync(this) {
+            val s = WidgetShared.stateJson(context) ?: JSONObject()
+            for (id in appWidgetIds) {
+                try {
+                    appWidgetManager.updateAppWidget(
+                        id, WidgetShared.buildEntry(
+                            context, s, id, SquareWidgetProvider::class.java,
+                            4000, WidgetShared.MODE_2X2, false))
+                } catch (_: Exception) {
+                }
+            }
         }
     }
 
@@ -40,16 +45,21 @@ class SquareWidgetProvider : AppWidgetProvider() {
             .edit()
             .putString(WidgetShared.LAYOUT_PREFIX + appWidgetId, mode)
             .apply()
-        appWidgetManager.updateAppWidget(
-            appWidgetId,
-            WidgetShared.buildEntry(
-                context,
-                WidgetShared.stateJson(context) ?: JSONObject(),
-                appWidgetId,
-                SquareWidgetProvider::class.java,
-                4000,
-                WidgetShared.MODE_2X2,
-                false))
+        WidgetShared.runAsync(this) {
+            try {
+                appWidgetManager.updateAppWidget(
+                    appWidgetId,
+                    WidgetShared.buildEntry(
+                        context,
+                        WidgetShared.stateJson(context) ?: JSONObject(),
+                        appWidgetId,
+                        SquareWidgetProvider::class.java,
+                        4000,
+                        WidgetShared.MODE_2X2,
+                        false))
+            } catch (_: Exception) {
+            }
+        }
     }
 
     override fun onDeleted(context: Context, appWidgetIds: IntArray) {

@@ -21,6 +21,7 @@ import '../theme/theme_center_page.dart';
 import '../wallpaper/wallpaper_center_page.dart';
 import 'account_settings_page.dart';
 import 'nav_manage_page.dart';
+import 'storage_management_page.dart';
 import 'settings_category_page.dart';
 import 'settings_page.dart';
 
@@ -201,6 +202,7 @@ extension SettingsPageStatePart3 on SettingsPageState {
       ),
       '/plugin-manage' => const PluginPage(embedded: true),
       '/nav-manage' => const NavManagePage(embedded: true),
+      '/storage-management' => const StorageManagementPage(embedded: true),
       '/theme' => const ThemeCenterPage(embedded: true),
       '/wallpaper' => const WallpaperCenterPage(embedded: true),
       '/feedback' => const FeedbackPage(embedded: true),

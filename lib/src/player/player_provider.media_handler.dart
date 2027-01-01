@@ -1,7 +1,10 @@
 import 'dart:async';
 import 'dart:io';
 import 'package:audio_service/audio_service.dart' as as_pkg;
+import 'package:flutter/widgets.dart'
+    show AppLifecycleState, WidgetsBinding, WidgetsBindingObserver;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:just_audio/just_audio.dart' as ja;
 import '../core/application_logger.dart';
 import '../favorites/favorites_provider.dart';
 import '../playlist/playlist_provider.dart';
@@ -11,8 +14,25 @@ import '../i18n/i18n.dart';
 import 'player_provider.dart';
 
 class XianYuAudioHandler extends as_pkg.BaseAudioHandler
-    with as_pkg.SeekHandler {
+    with as_pkg.SeekHandler, WidgetsBindingObserver {
   PlayerNotifier? _notifier;
+
+  // 划掉多任务后的生命周期证据：只有收到「非 resumed → resumed」转变才认为
+  // 用户真的切回了 App，避免 onTaskRemoved 早于 onPause 派发的 ROM 误判。
+  bool _lifecycleObserving = false;
+  int _taskRemovalEpoch = 0;
+  int _lastResumeEpoch = -1;
+  bool _sawNonResumedAfterTaskRemoval = false;
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (_taskRemovalEpoch == 0) return;
+    if (state == AppLifecycleState.resumed) {
+      _lastResumeEpoch = _taskRemovalEpoch;
+    } else {
+      _sawNonResumedAfterTaskRemoval = true;
+    }
+  }
 
   void bindNotifier(PlayerNotifier? notifier) {
     _notifier = notifier;
@@ -36,7 +56,7 @@ class XianYuAudioHandler extends as_pkg.BaseAudioHandler
             );
           }
         }),
-        tag: 'lib/src/player/player_provider.media_handler.dart:31',
+        tag: 'lib/src/player/player_provider.media_handler.dart:51',
       ),
     );
   }
@@ -339,14 +359,56 @@ class XianYuAudioHandler extends as_pkg.BaseAudioHandler
           as_pkg.MediaAction.seekBackward,
         },
         androidCompactActionIndices: const [0, 1, 2],
-        processingState: as_pkg.AudioProcessingState.ready,
+        processingState: _mapProcessingState(),
         playing: isPlaying,
         updatePosition: Duration(milliseconds: (positionSecs * 1000).round()),
-        bufferedPosition: Duration(milliseconds: (positionSecs * 1000).round()),
-        speed: 1.0,
+        bufferedPosition: _bufferedPosition(positionSecs),
+        speed: _playbackSpeed(),
         queueIndex: queueIndex,
       ),
     );
+  }
+
+  /// 按 just_audio 播放器真实状态映射（audio_service 与 just_audio 枚举同名，
+  /// just_audio 已前缀导入为 ja）。
+  as_pkg.AudioProcessingState _mapProcessingState() {
+    final notifier = _notifier;
+    if (notifier == null) return as_pkg.AudioProcessingState.ready;
+    if (notifier.state.resolving) return as_pkg.AudioProcessingState.loading;
+    switch (notifier.player.processingState) {
+      case ja.ProcessingState.loading:
+        return as_pkg.AudioProcessingState.loading;
+      case ja.ProcessingState.buffering:
+        return as_pkg.AudioProcessingState.buffering;
+      case ja.ProcessingState.completed:
+        return as_pkg.AudioProcessingState.completed;
+      case ja.ProcessingState.ready:
+        return as_pkg.AudioProcessingState.ready;
+      case ja.ProcessingState.idle:
+        // DSP/USB 独占播放时 ExoPlayer 处于 idle；直接上报 idle 会让原生
+        // AudioService 触发 stopSelf 退前台。曲目已加载时按 ready 处理，
+        // 暂停时的前台退出由 playing=false + androidStopForegroundOnPause 控制。
+        return notifier.state.current == null
+            ? as_pkg.AudioProcessingState.idle
+            : as_pkg.AudioProcessingState.ready;
+    }
+  }
+
+  Duration _bufferedPosition(double positionSecs) {
+    final posMs = (positionSecs * 1000).round();
+    final notifier = _notifier;
+    if (notifier == null ||
+        notifier.state.usbExclusive ||
+        notifier.state.dspActive) {
+      return Duration(milliseconds: posMs);
+    }
+    final bufferedMs = notifier.player.bufferedPosition.inMilliseconds;
+    return Duration(milliseconds: bufferedMs > posMs ? bufferedMs : posMs);
+  }
+
+  double _playbackSpeed() {
+    final speed = _notifier?.player.speed ?? 1.0;
+    return speed > 0 ? speed : 1.0;
   }
 
   String _playModeIcon(int mode) => switch (mode) {
@@ -397,12 +459,39 @@ class XianYuAudioHandler extends as_pkg.BaseAudioHandler
       _notifier?.pauseFromSystem(origin: 'mediasession.stop') ?? Future.value();
 
   @override
+  Future<void> onNotificationDeleted() async {
+    // 用户划掉通知 = 真正停止：先暂停声音，再走 super.stop() 把
+    // processingState 置 idle 触发原生 AudioService.stopSelf() 退出前台并释放
+    // WakeLock。stop() 本身保持“暂停”语义不变，避免破坏其它调用方预期。
+    try {
+      await _notifier
+          ?.pauseFromSystem(origin: 'notificationDeleted')
+          .timeout(const Duration(seconds: 2));
+    } catch (e) {
+      AppLog.warn('playgate', '通知划除暂停异常(忽略): $e');
+    }
+    try {
+      await super.stop();
+    } catch (e) {
+      AppLog.debug('app', 'onNotificationDeleted stop 忽略异常: $e');
+    }
+  }
+
+  @override
   Future<void> onTaskRemoved() async {
     // 划掉多任务 = 彻底退出进程。暂停只是收尾动作（保存会话/统计），
     // 绝不能挡住 exit(0)：toggle 里 await _player.pause() 若撞上
     // ExoPlayer 主线程楔死（本项目有先例，见 xianyu/diag 楔死探测）
     // 或任何一环抛异常，进程就永远退不出去，表现为"划掉还在播"。
     // 因此 try/catch 全包 + 2 秒超时，无论暂停成败，退出必达。
+    final epoch = ++_taskRemovalEpoch;
+    _sawNonResumedAfterTaskRemoval =
+        WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed;
+    _lastResumeEpoch = -1;
+    if (!_lifecycleObserving) {
+      WidgetsBinding.instance.addObserver(this);
+      _lifecycleObserving = true;
+    }
     try {
       await _notifier
           ?.pauseFromSystem(origin: 'mediasession.taskRemoved')
@@ -410,10 +499,22 @@ class XianYuAudioHandler extends as_pkg.BaseAudioHandler
     } catch (e) {
       AppLog.warn('playgate', 'taskRemoved 收尾异常(忽略): $e');
     }
-    try {
-      await super.stop();
-    } catch (e) {
-      AppLog.debug('app', 'player_provider.media_handler 忽略异常: $e');
+    // 刻意不调用 super.stop()：它会把 processingState 置 idle，原生
+    // AudioService 收到 idle 会 stopSelf() -> onDestroy() -> 取消原生 3s 兜底
+    // 击杀；暂停已让 playing=false 释放前台/WakeLock，保留原生 3s 兜底作双保险。
+    bool userReturnedToForeground() =>
+        _lastResumeEpoch == epoch && _sawNonResumedAfterTaskRemoval;
+    if (userReturnedToForeground()) return;
+    // 正常划卡 400ms 内 Activity 已收到 onPause -> lifecycleState 非 resumed，
+    // 直接退出；若调用早于 onPause 派发，则延后 400ms 再判定，避免回调触发瞬间
+    // 的 resumed 旧状态被误判为“用户已回到前台”。
+    if (WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
+      exit(0);
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 400));
+    if (userReturnedToForeground()) return;
+    if (WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
+      return;
     }
     exit(0);
   }

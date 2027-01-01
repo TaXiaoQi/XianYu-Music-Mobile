@@ -200,10 +200,19 @@ class _PredictiveCoverReturnViewState
 
   Rect? _anchoredSource;
 
+  /// 缓存 provider 对象：dispose 阶段 context 已 unmounted，不能再走 ref。
+  late final PredictiveCoverReturn _coverReturn;
+
+  @override
+  void initState() {
+    super.initState();
+    _coverReturn = ref.read(predictiveCoverReturnProvider);
+  }
+
   Rect _effectiveSource() {
     final anchored = _anchoredSource;
     if (anchored != null) return anchored;
-    final src = ref.read(predictiveCoverReturnProvider).sourceRect;
+    final src = _coverReturn.sourceRect;
     if (!src.isEmpty) _anchoredSource = src;
     return src;
   }
@@ -216,7 +225,7 @@ class _PredictiveCoverReturnViewState
         if (!mounted || _entry != null) return;
         final entry = OverlayEntry(builder: (ctx) => _buildCover(ctx));
         _entry = entry;
-        ref.read(predictiveCoverReturnProvider).returning.value = true;
+        _coverReturn.returning.value = true;
         Overlay.of(context, rootOverlay: true).insert(entry);
       });
     }
@@ -229,7 +238,7 @@ class _PredictiveCoverReturnViewState
     _anchoredSource = null;
     // 复位推迟到帧末：unmount 发生在 finalizeTree 锁定期，此刻写 notifier
     // 会触发监听者 setState 直接 fatal；postFrame 后再复位是安全的
-    final coverReturn = ref.read(predictiveCoverReturnProvider);
+    final coverReturn = _coverReturn;
     WidgetsBinding.instance.addPostFrameCallback(
       (_) => coverReturn.returning.value = false,
     );
@@ -258,9 +267,7 @@ class _PredictiveCoverReturnViewState
           builder: (context, _) {
             final src = _effectiveSource();
             if (src.isEmpty) return const SizedBox.shrink();
-            final (songPath, networkUrl, thumbPath) = ref
-                .read(predictiveCoverReturnProvider)
-                .coverSource;
+            final (songPath, networkUrl, thumbPath) = _coverReturn.coverSource;
             final target = _target(context);
 
             final p0 = src.center;
@@ -270,8 +277,7 @@ class _PredictiveCoverReturnViewState
             // 源圆角：锚点上报优先（沉浸式全宽直角 = 0）；未上报按
             // min(32, 宽×0.08) 估算（传统列表卡片圆角）
             final srcRadius =
-                ref.read(predictiveCoverReturnProvider).sourceRadius ??
-                math.min(32.0, s0 * 0.08);
+                _coverReturn.sourceRadius ?? math.min(32.0, s0 * 0.08);
             final dstRadius = s1 / 2;
 
             final raw = (1 - widget.animation.value).clamp(0.0, 1.0);
@@ -291,8 +297,7 @@ class _PredictiveCoverReturnViewState
             opacity = opacity.clamp(0.0, 1.0);
             // 整块背景源（radiusHint=0）无阴影：起飞即与真封面全同，
             // 飞离过程中阴影随卡片化逐渐成形
-            final fullBleedSource =
-                ref.read(predictiveCoverReturnProvider).sourceRadius == 0.0;
+            final fullBleedSource = _coverReturn.sourceRadius == 0.0;
 
             return Positioned(
               left: topLeft.dx,

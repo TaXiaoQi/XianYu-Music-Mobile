@@ -6,8 +6,10 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.ServiceConnection
 import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.PixelFormat
@@ -24,6 +26,9 @@ import android.widget.FrameLayout
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
+import androidx.core.app.NotificationManagerCompat
+import com.ryanheise.audioservice.AudioServicePlugin
+import io.flutter.embedding.engine.FlutterEngineCache
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodChannel
 import org.json.JSONArray
@@ -48,6 +53,11 @@ class LyricsOverlayService : Service() {
     private var playPauseButton: ImageButton? = null
     private var layoutParams: WindowManager.LayoutParams? = null
     private var eventsChannel: MethodChannel? = null
+    private var audioServiceBound = false
+    private val audioServiceConnection = object : ServiceConnection {
+        override fun onServiceConnected(name: ComponentName?, service: IBinder?) = Unit
+        override fun onServiceDisconnected(name: ComponentName?) = Unit
+    }
 
     // 由 Flutter 推送的运行时数据（内存态，持久化在 Flutter 侧）。
     private var lyricsJson = ""
@@ -94,8 +104,18 @@ class LyricsOverlayService : Service() {
         instance = this
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
         notificationManager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
-        FlutterMessengerHolder.messenger?.let {
+        FlutterMessengerHolder.currentMessenger(this)?.let {
             eventsChannel = MethodChannel(it, EVENTS_CHANNEL)
+        }
+        // 借用前台播放中 AudioService 的进程重要性，降低悬浮窗被 ROM 后台清理概率；
+        // 仅提升进程优先级，不改变音频会话或播放行为。
+        runCatching {
+            val serviceClass = Class.forName("com.ryanheise.audioservice.AudioService")
+            audioServiceBound = bindService(
+                Intent(this, serviceClass),
+                audioServiceConnection,
+                Context.BIND_AUTO_CREATE,
+            )
         }
         // 消费服务未就绪期间缓存的推送：Flutter 侧 _show() 先 startService
         // （异步）再立即推设置/歌词，此前这些推送会因 instance 仍为 null 被
@@ -142,6 +162,10 @@ class LyricsOverlayService : Service() {
 
     override fun onDestroy() {
         instance = null
+        if (audioServiceBound) {
+            runCatching { unbindService(audioServiceConnection) }
+            audioServiceBound = false
+        }
         rootView?.removeCallbacks(hideControlsRunnable)
         rootView?.removeCallbacks(hideBgRunnable)
         bgAnimator?.cancel()
@@ -177,9 +201,11 @@ class LyricsOverlayService : Service() {
         applySettings(revealControls = false)
     }
 
-    fun setLocked(lock: Boolean) {
+    fun setLocked(lock: Boolean): Boolean {
         locked = lock
         applySettings(revealControls = false)
+        return locked && NotificationManagerCompat.from(this)
+            .areNotificationsEnabled()
     }
 
     fun resetPosition() {
@@ -199,13 +225,16 @@ class LyricsOverlayService : Service() {
             stopSelf()
             return
         }
-        if (rootView == null) addOverlay()
+        if (rootView == null && !addOverlay()) {
+            stopSelf()
+            return
+        }
         applySettings(revealControls = false)
         lyricView?.setLyrics(parseLyrics(lyricsJson))
         lyricView?.setPlayback(positionMs, playing)
     }
 
-    private fun addOverlay() {
+    private fun addOverlay(): Boolean {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
@@ -268,16 +297,33 @@ class LyricsOverlayService : Service() {
             }
         }
 
-        rootView = root
-        lyricView = lyric
-        controlsView = controls
-        lockRowView = lockRow
-        layoutParams = params
         controls.visibility = View.GONE
         lockRow.visibility = View.GONE
-        windowManager.addView(root, params)
-        clampToScreen(root, params)
-        windowManager.updateViewLayout(root, params)
+        return try {
+            // 先 addView 成功再登记 rootView，失败时 rootView 保持 null 可重试重建。
+            windowManager.addView(root, params)
+            rootView = root
+            lyricView = lyric
+            controlsView = controls
+            lockRowView = lockRow
+            layoutParams = params
+            runCatching {
+                clampToScreen(root, params)
+                windowManager.updateViewLayout(root, params)
+            }
+            true
+        } catch (e: Exception) {
+            runCatching { windowManager.removeViewImmediate(root) }
+            rootView = null
+            lyricView = null
+            controlsView = null
+            lockRowView = null
+            layoutParams = null
+            rootBg = null
+            val reason = e.message ?: e.javaClass.simpleName
+            emitEvent("onOverlayError", reason)
+            false
+        }
     }
 
     private fun createControls(): LinearLayout {
@@ -389,12 +435,12 @@ class LyricsOverlayService : Service() {
         }
     }
 
-    private fun applySettings(revealControls: Boolean) {
+    private fun applySettings(revealControls: Boolean): Boolean {
         if (!canDrawOverlay()) {
             stopSelf()
-            return
+            return false
         }
-        if (rootView == null) addOverlay()
+        if (rootView == null && !addOverlay()) return false
         lyricView?.applyPreferences(
             textColor,
             unplayedColor,
@@ -412,26 +458,39 @@ class LyricsOverlayService : Service() {
         lyricView?.setLyrics(parseLyrics(lyricsJson))
         lyricView?.setPlayback(positionMs, playing)
         updateWindowLayout()
+        if (rootView == null) return false
         setLocked(locked, revealControls)
         updateVisibility()
+        return true
     }
 
     private fun updateWindowLayout() {
         val root = rootView ?: return
         val params = layoutParams ?: return
-        lyricView?.layoutParams = lyricView?.layoutParams?.apply {
-            width = overlayWidth()
-            height = overlayHeight()
+        try {
+            lyricView?.layoutParams = lyricView?.layoutParams?.apply {
+                width = overlayWidth()
+                height = overlayHeight()
+            }
+            // 拖拽进行中不回写窗口坐标：此刻 params.x/y 是实时拖拽位置，
+            // 而 xPos/yPos 还是上一次落点——设置同步若在此刻用旧值覆盖，
+            // 窗口会中途回弹，且 ACTION_UP 会把回弹后的旧值当新位置持久化。
+            if (!movedDuringTouch) {
+                params.x = xPos
+                params.y = yPos
+            }
+            clampToScreen(root, params)
+            windowManager.updateViewLayout(root, params)
+        } catch (e: Exception) {
+            // 窗口 token 失效或已被系统移除：清掉句柄让下次 applySettings 完整重建。
+            runCatching { windowManager.removeViewImmediate(root) }
+            rootView = null
+            lyricView = null
+            controlsView = null
+            lockRowView = null
+            layoutParams = null
+            rootBg = null
         }
-        // 拖拽进行中不回写窗口坐标：此刻 params.x/y 是实时拖拽位置，
-        // 而 xPos/yPos 还是上一次落点——设置同步若在此刻用旧值覆盖，
-        // 窗口会中途回弹，且 ACTION_UP 会把回弹后的旧值当新位置持久化。
-        if (!movedDuringTouch) {
-            params.x = xPos
-            params.y = yPos
-        }
-        clampToScreen(root, params)
-        runCatching { windowManager.updateViewLayout(root, params) }
     }
 
     private fun updateVisibility(playingOverride: Boolean? = null) {
@@ -446,25 +505,35 @@ class LyricsOverlayService : Service() {
 
     private fun setLocked(lock: Boolean, revealControls: Boolean = true) {
         val params = layoutParams ?: return
-        params.flags = if (lock) {
+        // 通知权限关闭时解锁通知发不出来，绝不能进入 FLAG_NOT_TOUCHABLE 死锁态。
+        val notificationsEnabled = NotificationManagerCompat.from(this)
+            .areNotificationsEnabled()
+        val effectiveLock = lock && notificationsEnabled
+        params.flags = if (effectiveLock) {
             params.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
         } else {
             params.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
         }
-        if (lock) {
+        if (effectiveLock) {
             // 真正锁定时收起面板（背景+控件），并屏蔽触摸
             rootView?.removeCallbacks(hideControlsRunnable)
             controlsView?.visibility = View.GONE
             lockRowView?.visibility = View.GONE
             hideBackgroundPanel()
-        } else if (revealControls) {
+        } else if (revealControls || lock) {
             // 解锁动作：整体唤出控制面板
+            this.locked = false
             showControlsWithAnimation()
         }
         // 注意：日常 applySettings(revealControls=false) 走到这里不会改变控制条可见性，
         // 避免把用户已唤出的控件在歌词进度/设置同步时又被强制隐藏。
         rootView?.let { runCatching { windowManager.updateViewLayout(it, params) } }
-        if (lock) postUnlockNotification() else notificationManager.cancel(NOTIFICATION_ID)
+        if (effectiveLock) {
+            postUnlockNotification()
+        } else {
+            notificationManager.cancel(NOTIFICATION_ID)
+            if (lock) emitEvent("onUnlock")
+        }
     }
 
     // ---- 拖拽 / 点按 ----
@@ -792,9 +861,14 @@ class LyricsOverlayService : Service() {
             }
         }
 
-        fun deliverLocked(lock: Boolean) {
+        fun deliverLocked(lock: Boolean): Boolean {
             val service = instance
-            if (service != null) service.setLocked(lock) else pendingLocked = lock
+            return if (service != null) {
+                service.setLocked(lock)
+            } else {
+                pendingLocked = lock
+                false
+            }
         }
 
         fun canDraw(context: Context): Boolean =
@@ -824,4 +898,16 @@ class LyricsOverlayService : Service() {
 object FlutterMessengerHolder {
     @Volatile
     var messenger: BinaryMessenger? = null
+
+    /**
+     * 仅当共享引擎仍注册在 FlutterEngineCache（未 dispose/destroy）且与 holder
+     * 记录的 messenger 一致时才返回，避免向已销毁引擎投递消息导致按钮失灵。
+     */
+    fun currentMessenger(context: Context): BinaryMessenger? {
+        val current = messenger ?: return null
+        val engine = runCatching {
+            FlutterEngineCache.getInstance().get(AudioServicePlugin.getFlutterEngineId())
+        }.getOrNull() ?: return null
+        return if (engine.dartExecutor.binaryMessenger === current) current else null
+    }
 }

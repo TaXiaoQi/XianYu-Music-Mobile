@@ -77,6 +77,8 @@ interface StartOk {
  * 等时包补零输出静音，位置自然冻结；恢复后数据续上（≈队列时延内衔接）。
  */
 export class UsbExclusivePlayer {
+  // 活跃实例：Ability 销毁时经 releaseAll() 统一释放 USB 传输与接口。
+  private static readonly instances: UsbExclusivePlayer[] = [];
   private channel: MethodChannel;
   private pipe: usbManager.USBDevicePipe | null = null;
   private claimedIface: usbManager.USBInterface | null = null;
@@ -115,6 +117,7 @@ export class UsbExclusivePlayer {
   private lastDropReportMs: number = 0;
 
   constructor(messenger: BinaryMessenger) {
+    UsbExclusivePlayer.instances.push(this);
     this.channel = new MethodChannel(messenger, CHANNEL);
     const handler: MethodCallHandler = {
       onMethodCall: (call: MethodCall, result: MethodResult): void => {
@@ -145,6 +148,15 @@ export class UsbExclusivePlayer {
 
   static attach(messenger: BinaryMessenger): void {
     new UsbExclusivePlayer(messenger);
+  }
+
+  /** Ability 销毁清理（幂等）：停止所有实例的在途传输并释放接口。 */
+  static releaseAll(): void {
+    const active: UsbExclusivePlayer[] = UsbExclusivePlayer.instances.slice();
+    for (const player of active) {
+      player.stopAndRelease();
+    }
+    UsbExclusivePlayer.instances.splice(0, UsbExclusivePlayer.instances.length);
   }
 
   private onCall(call: MethodCall, result: MethodResult): void {
@@ -289,6 +301,11 @@ export class UsbExclusivePlayer {
 
   private handleStop(result: MethodResult): void {
     this.sendLog('info', 'stop: 释放 UAC 接口并关闭管道');
+    this.stopAndRelease();
+    result.success(null);
+  }
+
+  private stopAndRelease(): void {
     this.running = false;
     // 取消在途传输（回调回来发现 running=false 自行退出）
     const pend: usbManager.UsbDataTransferParams[] = this.pending;
@@ -301,7 +318,6 @@ export class UsbExclusivePlayer {
       }
     }
     this.cleanup();
-    result.success(null);
   }
 
   private handlePush(call: MethodCall, result: MethodResult): void {
@@ -365,7 +381,7 @@ export class UsbExclusivePlayer {
       timeout: 0,
       length: packet,
       callback: (err: BusinessError<void>, res: usbManager.SubmitTransferCallback): void => {
-        self.onOutDone(err, res);
+        self.onOutDone(err, res, params);
       },
       userData: new Uint8Array(0),
       buffer: buf,
@@ -385,8 +401,14 @@ export class UsbExclusivePlayer {
     }
   }
 
-  private onOutDone(err: BusinessError<void>, res: usbManager.SubmitTransferCallback): void {
-    this.inFlight--;
+  private onOutDone(err: BusinessError<void>, res: usbManager.SubmitTransferCallback,
+    params: usbManager.UsbDataTransferParams): void {
+    this.inFlight = Math.max(0, this.inFlight - 1);
+    // 完成/失败/取消都从在途列表移除，避免 pending 只进不出。
+    const doneIdx: number = this.pending.indexOf(params);
+    if (doneIdx >= 0) {
+      this.pending.splice(doneIdx, 1);
+    }
     if (!this.running) {
       return;
     }
@@ -523,6 +545,7 @@ export class UsbExclusivePlayer {
   }
 
   private cleanup(): void {
+    this.running = false;
     this.selected = null;
     const pipe: usbManager.USBDevicePipe | null = this.pipe;
     const iface: usbManager.USBInterface | null = this.claimedIface;
@@ -532,7 +555,15 @@ export class UsbExclusivePlayer {
     this.readPos = 0;
     this.writePos = 0;
     this.buffered = 0;
+    const pend: usbManager.UsbDataTransferParams[] = this.pending;
     this.pending = [];
+    for (const p of pend) {
+      try {
+        usbManager.usbCancelTransfer(p);
+      } catch (e) {
+        // 已完成/不存在：忽略
+      }
+    }
     this.inFlight = 0;
     this.rateRatio = 1.0;
     if (pipe == null) {

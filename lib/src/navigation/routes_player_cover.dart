@@ -145,9 +145,13 @@ class _PlayerCoverRoute extends PageRoute<void> with CoverGestureCommit<void> {
   }
 
   @override
-  // 系统返回手势不应被“预测动画开关”禁用；播放页是独立 Navigator，
-  // 必须由当前路由认领手势后才能提交 maybePop() 返回上一页。
-  bool get popGestureEnabled => isCurrent;
+  // 与普通 CoverRoute 一致尊重「预测返回」设置（iOS 边缘返回恒开）；
+  // 关闭预测开关时路由 detector decline，由 PredictiveBackOffFallback
+  // 在 commit 阶段走经典返回链路关闭播放页。
+  bool get popGestureEnabled =>
+      isCurrent &&
+      (edgeBackAlwaysOn ||
+          livePredictiveBack(navigator?.context, predictiveBack));
 
   @override
   bool get opaque => false;

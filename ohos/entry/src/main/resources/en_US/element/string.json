@@ -11,6 +11,14 @@
     {
       "name": "EntryAbility_label",
       "value": "XianYuMusic"
+    },
+    {
+      "name": "camera_permission_reason",
+      "value": "Used to take cover photos, scan plugin QR codes and recognize images"
+    },
+    {
+      "name": "microphone_permission_reason",
+      "value": "Used to record voice for song search and recognize music playing nearby"
     }
   ]
 }

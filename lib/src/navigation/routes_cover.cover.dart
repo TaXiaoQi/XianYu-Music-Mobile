@@ -23,7 +23,7 @@ Page<void> coverBackPage(
         context,
         listen: false,
       ).read(settingsProvider).valueOrNull?.enablePredictiveBack ??
-      true;
+      false;
   return _CoverPage(
     key: key,
     builder: builder,

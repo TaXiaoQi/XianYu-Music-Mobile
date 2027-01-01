@@ -26,6 +26,7 @@ import '../../pages/recent/recent_page.dart';
 import '../../pages/settings/settings_page.dart';
 import '../../pages/settings/settings_category_page.dart';
 import '../../pages/settings/nav_manage_page.dart';
+import '../../pages/settings/storage_management_page.dart';
 import '../../pages/settings/account_settings_page.dart';
 import '../../pages/cloud/cloud_bind_page.dart';
 import '../../pages/cloud/cloud_browser_page.dart';
@@ -391,6 +392,14 @@ final appRouter = GoRouter(
       path: '/nav-manage',
       pageBuilder: (context, state) =>
           coverPage(context, (_) => const NavManagePage(), key: state.pageKey),
+    ),
+    GoRoute(
+      path: '/storage-management',
+      pageBuilder: (context, state) => coverBackPage(
+        context,
+        (_) => const StorageManagementPage(),
+        key: state.pageKey,
+      ),
     ),
     GoRoute(
       path: '/playlists',

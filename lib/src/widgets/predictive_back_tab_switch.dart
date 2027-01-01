@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -49,6 +51,9 @@ class _PredictiveBackTabContainerState
   static const _cancelDuration = Duration(milliseconds: 200);
 
   bool get _inTransition => _phase != PredictiveBackPhase.idle;
+
+  Timer? _ownerCleanupTimer;
+  int _ownerToken = 0;
 
   /// 显示序的分支索引（导航栏管理排序过滤 optIn 未开启页签后的结果）。
   /// PageView/返回手势的页位置都是显示序，goBranch 前经此换算。
@@ -102,6 +107,8 @@ class _PredictiveBackTabContainerState
 
   @override
   void dispose() {
+    _ownerCleanupTimer?.cancel();
+    _ownerCleanupTimer = null;
     PredictiveBackClaims.removeCandidate(_claimCandidate);
     PredictiveBackClaims.removeOwner(this);
     WidgetsBinding.instance.removeObserver(this);
@@ -122,12 +129,14 @@ class _PredictiveBackTabContainerState
 
   @override
   bool handleStartBackGesture(PredictiveBackEvent backEvent) {
+    _ownerCleanupTimer?.cancel();
+    _ownerCleanupTimer = null;
     if (_phase == PredictiveBackPhase.start ||
         _phase == PredictiveBackPhase.update) {
       return true;
     }
     if (!_shouldClaim(backEvent)) return false;
-    PredictiveBackClaims.addOwner(this);
+    _ownerToken = PredictiveBackClaims.addOwner(this);
     _ctrl.stop();
     _synth.reset();
     _ctrl.value = 1 - _synth.progressOf(backEvent);
@@ -157,28 +166,40 @@ class _PredictiveBackTabContainerState
       _dispBranches[0],
       initialLocation: _dispBranches[0] == widget.currentIndex,
     );
+    _ownerCleanupTimer?.cancel();
     _ctrl
         .animateTo(0.0, duration: _commitDuration, curve: Curves.easeOutCubic)
         .whenComplete(() {
           if (mounted) setState(() => _phase = PredictiveBackPhase.idle);
         });
-    Future<void>.delayed(_commitDuration + const Duration(milliseconds: 50), () {
-      PredictiveBackClaims.removeOwner(this);
-    });
+    final token = _ownerToken;
+    _ownerCleanupTimer = Timer(
+      _commitDuration + const Duration(milliseconds: 50),
+      () {
+        _ownerCleanupTimer = null;
+        PredictiveBackClaims.removeOwnerToken(this, token);
+      },
+    );
   }
 
   @override
   void handleCancelBackGesture() {
     if (!_inTransition) return;
     setState(() => _phase = PredictiveBackPhase.cancel);
+    _ownerCleanupTimer?.cancel();
     _ctrl
         .animateTo(1.0, duration: _cancelDuration, curve: Curves.easeOutCubic)
         .whenComplete(() {
           if (mounted) setState(() => _phase = PredictiveBackPhase.idle);
         });
-    Future<void>.delayed(_cancelDuration + const Duration(milliseconds: 50), () {
-      PredictiveBackClaims.removeOwner(this);
-    });
+    final token = _ownerToken;
+    _ownerCleanupTimer = Timer(
+      _cancelDuration + const Duration(milliseconds: 50),
+      () {
+        _ownerCleanupTimer = null;
+        PredictiveBackClaims.removeOwnerToken(this, token);
+      },
+    );
   }
 
   @override

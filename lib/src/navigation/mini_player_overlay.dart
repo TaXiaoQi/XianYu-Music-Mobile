@@ -89,12 +89,15 @@ class _MiniPlayerOverlayState extends ConsumerState<MiniPlayerOverlay> {
   /// 位置），手势取消则收回；pop commit 后 playerOpen 翻 false 自然接管
   bool _returnPeek = false;
 
+  /// 缓存 provider 对象：dispose 阶段不能再访问 ref（context 已 unmounted）。
+  late final PredictiveCoverReturn _coverReturn;
+
   /// 滚动补帧额外区域登记回调（存字段：dispose 时按同一引用移除）
   Rect? Function()? _rollingRegionProvider;
 
   void _onReturnChanged() {
     if (!mounted) return;
-    _returnPeek = ref.read(predictiveCoverReturnProvider).returning.value;
+    _returnPeek = _coverReturn.returning.value;
     if (playerOpenNotifier.value) setState(() {});
   }
 
@@ -145,6 +148,7 @@ class _MiniPlayerOverlayState extends ConsumerState<MiniPlayerOverlay> {
   @override
   void initState() {
     super.initState();
+    _coverReturn = ref.read(predictiveCoverReturnProvider);
     _lowState = ref.read(navBarHiddenProvider) > 0 || _routeLow;
     if (_routeKeepsBarHidden) _lowState = false;
     // hiddenCount 的增减与路由切换都发生在页面进出（转场）期间，变化立即同步：
@@ -163,13 +167,8 @@ class _MiniPlayerOverlayState extends ConsumerState<MiniPlayerOverlay> {
     // （远离顶/底栏）时裁剪条也能跟随滚动刷新（按回调身份登记/移除）
     _rollingRegionProvider = _miniRollingRegion;
     addChromeFrameRollingExtraRegion(_rollingRegionProvider!);
-    ref
-        .read(predictiveCoverReturnProvider)
-        .returning
-        .addListener(_onReturnChanged);
-    ref
-        .read(predictiveCoverReturnProvider)
-        .registerTarget(_returnTargetProvider);
+    _coverReturn.returning.addListener(_onReturnChanged);
+    _coverReturn.registerTarget(_returnTargetProvider);
   }
 
   @override
@@ -182,13 +181,8 @@ class _MiniPlayerOverlayState extends ConsumerState<MiniPlayerOverlay> {
       _rollingRegionProvider = null;
     }
     miniBarVisibleForCapture = false;
-    ref
-        .read(predictiveCoverReturnProvider)
-        .returning
-        .removeListener(_onReturnChanged);
-    ref
-        .read(predictiveCoverReturnProvider)
-        .unregisterTarget(_returnTargetProvider);
+    _coverReturn.returning.removeListener(_onReturnChanged);
+    _coverReturn.unregisterTarget(_returnTargetProvider);
     _barFadeTimer?.cancel();
     _barGoneTimer?.cancel();
     super.dispose();
@@ -276,8 +270,7 @@ class _MiniPlayerOverlayState extends ConsumerState<MiniPlayerOverlay> {
         ) ??
         true;
     final screen = MediaQuery.maybeOf(context);
-    final landscape =
-        screen == null || screen.size.width >= screen.size.height * 1.05;
+    final landscape = screen == null || screen.size.width > screen.size.height;
     // null 默认必须与 shell 同口径（bottom）：设置未就绪窗口 valueOrNull
     // 为 null，按「非 bottom」处理会让条贴底 12px 停靠，被 shell 正常
     // 渲染的悬浮底栏压在下面（穿透观感）；?? bottom 后与底栏渲染一致，
@@ -300,7 +293,7 @@ class _MiniPlayerOverlayState extends ConsumerState<MiniPlayerOverlay> {
 
   bool get _currentLandscape {
     final screen = MediaQuery.maybeOf(context);
-    return screen == null || screen.size.width >= screen.size.height * 1.05;
+    return screen == null || screen.size.width > screen.size.height;
   }
 
   /// 当前方向的位置固定开关（外观设置「mini播放条」分组）：与 shell 条
@@ -411,7 +404,7 @@ class _MiniPlayerOverlayState extends ConsumerState<MiniPlayerOverlay> {
     final padding = MediaQuery.paddingOf(context);
     final safeBottom = padding.bottom;
 
-    final landscape = screenSize.width >= screenSize.height * 1.05;
+    final landscape = screenSize.width > screenSize.height;
 
     final floating =
         ref.watch(

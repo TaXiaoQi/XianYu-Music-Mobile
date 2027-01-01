@@ -9,15 +9,34 @@ import 'package:flutter/services.dart';
 /// 并预登记 start 资格闭包到 [_candidates]，供注册更早的兜底认领器在 start
 /// 阶段提前让步，避免兜底与真实 owner 同时 commit 造成一次手势双重 pop。
 abstract final class PredictiveBackClaims {
+  static int _seq = 0;
   static final Set<Object> _owners = <Object>{};
+  static final Map<Object, int> _ownerTokens = <Object, int>{};
   static final List<bool Function(PredictiveBackEvent)> _candidates =
       <bool Function(PredictiveBackEvent)>[];
 
   static bool get hasActiveOwner => _owners.isNotEmpty;
 
-  static void addOwner(Object owner) => _owners.add(owner);
+  /// 登记认领并返回本次代次 token：同一 owner 再次 addOwner 会签发新 token，
+  /// 旧手势延迟到达的 [removeOwnerToken] 因 token 不匹配而被忽略。
+  static int addOwner(Object owner) {
+    final token = ++_seq;
+    _owners.add(owner);
+    _ownerTokens[owner] = token;
+    return token;
+  }
 
-  static void removeOwner(Object owner) => _owners.remove(owner);
+  static void removeOwner(Object owner) {
+    _owners.remove(owner);
+    _ownerTokens.remove(owner);
+  }
+
+  /// 仅当 [owner] 当前登记代次等于 [token] 时才移除，防旧延迟任务误删新认领。
+  static void removeOwnerToken(Object owner, int token) {
+    if (_ownerTokens[owner] != token) return;
+    _owners.remove(owner);
+    _ownerTokens.remove(owner);
+  }
 
   static void addCandidate(bool Function(PredictiveBackEvent event) fn) {
     if (!_candidates.contains(fn)) _candidates.add(fn);

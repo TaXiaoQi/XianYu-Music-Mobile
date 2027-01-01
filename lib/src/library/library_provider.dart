@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:isolate';
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,6 +9,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/application_logger.dart';
+import '../core/app_paths.dart';
 import '../core/json_safe.dart';
 import '../core/db_path.dart';
 import '../core/platform_caps.dart';
@@ -17,8 +20,18 @@ import '../plugin/plugin_backup_import.dart';
 import '../playlist/playlist_provider.dart';
 import '../rust/api.dart';
 import 'ios_folder_channel.dart';
+import 'library_bundle_codec.dart';
 import '../core/saf_channel.dart';
 
+LibraryState _stateFromBundleJson(LibraryBundleJson data, List<Song> songs) =>
+    LibraryState(
+      songs: songs,
+      folders: data.folders,
+      artists: data.artists.map(ArtistInfo.fromJson).toList(),
+      albums: data.albums.map(AlbumInfo.fromJson).toList(),
+      folderRoot: data.folderRoot.map(FolderNodeData.fromJson).toList(),
+      loading: false,
+    );
 class FolderUnauthorizedException implements Exception {
   final String folder;
   const FolderUnauthorizedException(this.folder);
@@ -38,7 +51,6 @@ class Song {
 
   /// 源文件采样率（Hz，0=未知）。Rust 扫描时就已入库，直接取自 `sample_rate`。
   final int sampleRate;
-
   /// 源文件位深（bit，null=未知：如 MP3 这类无损压缩容器没有固定位深）。
   final int? bitDepth;
 
@@ -71,7 +83,6 @@ class Song {
     bitDepth: jsonNullableInt(j['bit_depth']),
     codec: jsonNullableString(j['codec']),
   );
-
   QueueItem toQueueItem() => QueueItem(
     path: path,
     title: title,
@@ -104,7 +115,6 @@ class ArtistInfo {
     firstSongPath: jsonString(j['first_song_path'] ?? j['firstSongPath']),
   );
 }
-
 class AlbumInfo {
   final String key;
   final String name;
@@ -141,7 +151,6 @@ class FolderNodeData {
     required this.childCount,
     this.songCount = 0,
   });
-
   factory FolderNodeData.fromJson(Map<String, dynamic> j) => FolderNodeData(
     name: jsonNullableString(j['name']) ?? '',
     path: jsonNullableString(j['path']) ?? '',
@@ -193,7 +202,6 @@ class LibraryState {
     );
   }
 }
-
 class LibraryNotifier extends StateNotifier<LibraryState> {
   LibraryNotifier(this._ref) : super(const LibraryState()) {
     load();
@@ -213,49 +221,66 @@ class LibraryNotifier extends StateNotifier<LibraryState> {
     _inflightLoad = tracked;
     return tracked;
   }
+  bool _triedSnapshotSeed = false;
+  String? _appliedSnapshotHash;
 
   Future<void> _loadOnce() async {
-    state = state.copyWith(loading: true, error: null);
+    final String dbPath =
+        AppPaths.dbPath ?? (await _ref.read(dbPathProvider.future));
     try {
-      final dbPath = await _ref.read(dbPathProvider.future);
-      final results = await Future.wait<String>([
-        getLibrarySongsCached(dbPath: dbPath),
-        getLibraryFolders(dbPath: dbPath),
-        getLibraryArtistCatalog(dbPath: dbPath),
-        getLibraryAlbumCatalog(dbPath: dbPath),
-        getLibraryHierarchy(dbPath: dbPath),
-      ]);
-      final songsJson = results[0];
-      final foldersJson = results[1];
-      final artistsJson = results[2];
-      final albumsJson = results[3];
-      final treeJson = results[4];
-      final folders = jsonMapList(
-        jsonDecode(foldersJson),
-      ).map((e) => jsonString(e['path'])).where((p) => p.isNotEmpty).toList();
-      final parsedSongs = _parseSongs(songsJson);
-      state = LibraryState(
-        songs: await _applyCustomOrder(parsedSongs),
-        folders: folders,
-        artists: jsonMapList(
-          jsonDecode(artistsJson),
-        ).map(ArtistInfo.fromJson).toList(),
-        albums: jsonMapList(
-          jsonDecode(albumsJson),
-        ).map(AlbumInfo.fromJson).toList(),
-        folderRoot: jsonMapList(
-          jsonDecode(treeJson),
-        ).map(FolderNodeData.fromJson).toList(),
-        loading: false,
-      );
+      var seeded = false;
+      if (!_triedSnapshotSeed) {
+        _triedSnapshotSeed = true;
+        final snapFile = File(librarySnapshotPathForDb(dbPath));
+        if (await snapFile.exists()) {
+          try {
+            final bytes = await snapFile.readAsBytes();
+            final snap = await Isolate.run(
+              () => decodeLibrarySnapshotBytes(bytes),
+            );
+            state = _stateFromBundleJson(
+              snap,
+              await _applyCustomOrder(snap.songs.map(Song.fromJson).toList()),
+            );
+            _appliedSnapshotHash = snap.hash;
+            seeded = true;
+          } catch (e) {
+            AppLog.warn('library', '读取曲库快照失败，回退数据库: $e');
+          }
+        }
+      }
+      if (!seeded) state = state.copyWith(loading: true, error: null);
+      final bundle = await libraryLoadBundle(dbPath: dbPath);
+      final hash = bundle.length >= 6 ? bundle[5] : '';
+      if (!seeded || hash != _appliedSnapshotHash) {
+        final parsed = await Isolate.run(() => decodeLibraryBundleJson(bundle));
+        state = _stateFromBundleJson(
+          parsed,
+          await _applyCustomOrder(parsed.songs.map(Song.fromJson).toList()),
+        );
+        _appliedSnapshotHash = hash;
+        if (bundle.length >= 6) {
+          unawaited(
+            guardFuture(
+              writeLibrarySnapshot(
+                snapshotPath: librarySnapshotPathForDb(dbPath),
+                bundle: bundle,
+              ),
+              tag: 'library_provider:writeSnapshot',
+            ),
+          );
+        }
+      }
       await checkSafFolderAuthorization();
-      // iOS 书签目录：冷启动后按登记路径重建访问授权（后台执行不阻塞，
-      // 保证未先扫描就播放沙盒外歌曲也可读）
-      if (Platform.isIOS && folders.isNotEmpty) {
-        _ref.read(iosFolderChannelProvider).restoreAccess(folders);
+      if (Platform.isIOS && state.folders.isNotEmpty) {
+        _ref.read(iosFolderChannelProvider).restoreAccess(state.folders);
       }
     } catch (e) {
-      state = state.copyWith(loading: false, error: e.toString());
+      if (state.songs.isNotEmpty) {
+        state = state.copyWith(loading: false, error: null);
+      } else {
+        state = state.copyWith(loading: false, error: e.toString());
+      }
     }
   }
 
@@ -275,7 +300,6 @@ class LibraryNotifier extends StateNotifier<LibraryState> {
     }
     state = state.copyWith(unauthorizedFolders: lost);
   }
-
   List<Song> _parseSongs(String json) =>
       jsonMapList(jsonDecode(json)).map(Song.fromJson).toList();
 
@@ -285,7 +309,6 @@ class LibraryNotifier extends StateNotifier<LibraryState> {
     final prefs = await SharedPreferences.getInstance();
     return prefs.getStringList(_customOrderKey) ?? const [];
   }
-
   Future<List<Song>> _applyCustomOrder(List<Song> songs) async {
     final saved = await _readCustomOrder();
     if (saved.isEmpty) return songs;
@@ -342,7 +365,6 @@ class LibraryNotifier extends StateNotifier<LibraryState> {
       'qmcogg',
     ],
   };
-
   Future<void> _reloadSongsFromDb() async {
     try {
       final dbPath = await _ref.read(dbPathProvider.future);
@@ -369,7 +391,6 @@ class LibraryNotifier extends StateNotifier<LibraryState> {
     final allowed = <String>[
       for (final f in selectedFormats) ...(_formatExtensions[f] ?? [f]),
     ];
-
     final foldersJson = await getLibraryFolders(dbPath: dbPath);
     final folders = jsonMapList(
       jsonDecode(foldersJson),
@@ -439,7 +460,6 @@ class LibraryNotifier extends StateNotifier<LibraryState> {
     }
     return total;
   }
-
   /// 清理文件已不存在的死路径歌曲（iOS 容器 UUID 变化后的僵尸记录）。
   /// 只处理不在任何登记目录下的路径；按父目录整目录删除，且要求该目录
   /// 下所有已知歌曲全部失效才执行，防止误删仍健在的文件。
@@ -527,7 +547,6 @@ class LibraryNotifier extends StateNotifier<LibraryState> {
     );
     return jsonList(jsonDecode(songsJson)).length;
   }
-
   Future<int> _scanSafTree(
     String dbPath,
     String treeUri,
@@ -654,7 +673,6 @@ class LibraryNotifier extends StateNotifier<LibraryState> {
     );
     return songs.length;
   }
-
   Future<List<Song>> songsByArtist(String name) async {
     final dbPath = await _ref.read(dbPathProvider.future);
     final pathsJson = await getLibrarySongPathsByArtist(

@@ -80,10 +80,15 @@ extension PlayerNotifierPlayback on PlayerNotifier {
         : null;
 
     AppLog.info('play', '_playAt index=$index path=${state.queue[index].path}');
+    // 用户主动点播/切歌开始新一次起播：清掉打断残留标记，避免后续无关打断
+    // !begin 把用户手动暂停误自动续播；自动连播不清标记也不弹权限请求。
+    if (userPicked || manualNav) {
+      await clearInterruptionState();
+    }
     unawaited(
       guardFuture(
-        ensureNotificationPermission(),
-        tag: 'lib/src/player/player_provider.playback.dart:84',
+        ensureNotificationPermission(userInitiated: userPicked || manualNav),
+        tag: 'lib/src/player/player_provider.playback.dart:89',
       ),
     );
     statsReporter.flush(state);
@@ -356,7 +361,7 @@ extension PlayerNotifierPlayback on PlayerNotifier {
       unawaited(
         guardFuture(
           Future(() => preloadQueueCovers()),
-          tag: 'lib/src/player/player_provider.playback.dart:357',
+          tag: 'lib/src/player/player_provider.playback.dart:362',
         ),
       );
     } catch (e) {
@@ -526,7 +531,7 @@ extension PlayerNotifierPlayback on PlayerNotifier {
           unawaited(
             guardFuture(
               persistSession(),
-              tag: 'lib/src/player/player_provider.playback.dart:527',
+              tag: 'lib/src/player/player_provider.playback.dart:532',
             ),
           );
         } on StartOnlineTimeoutException {
@@ -561,7 +566,7 @@ extension PlayerNotifierPlayback on PlayerNotifier {
           unawaited(
             guardFuture(
               persistSession(),
-              tag: 'lib/src/player/player_provider.playback.dart:562',
+              tag: 'lib/src/player/player_provider.playback.dart:567',
             ),
           );
         }
@@ -569,13 +574,13 @@ extension PlayerNotifierPlayback on PlayerNotifier {
         unawaited(
           guardFuture(
             prewarmOnlineSizes(item),
-            tag: 'lib/src/player/player_provider.playback.dart:570',
+            tag: 'lib/src/player/player_provider.playback.dart:575',
           ),
         );
         unawaited(
           guardFuture(
             maybeAutoUpgradeQuality(item, preferred, fb0),
-            tag: 'lib/src/player/player_provider.playback.dart:576',
+            tag: 'lib/src/player/player_provider.playback.dart:581',
           ),
         );
         probeMvsAround(item);
@@ -621,7 +626,7 @@ extension PlayerNotifierPlayback on PlayerNotifier {
     unawaited(
       guardFuture(
         prewarmOnlineSizes(item),
-        tag: 'lib/src/player/player_provider.playback.dart:622',
+        tag: 'lib/src/player/player_provider.playback.dart:627',
       ),
     );
     probeMvsAround(item);

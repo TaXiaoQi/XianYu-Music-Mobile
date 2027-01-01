@@ -47,6 +47,7 @@ object HonorHiResAudio {
     private var playClient: HnAudioPlayClient? = null
     private var connecting = false
     private var reconnectPending = false
+    private var connectGeneration = 0
 
     fun register(messenger: BinaryMessenger, context: Context) {
         appContext = context.applicationContext
@@ -90,6 +91,10 @@ object HonorHiResAudio {
     }
 
     private fun connectIfNeeded() {
+        mainHandler.post { connectIfNeededMain() }
+    }
+
+    private fun connectIfNeededMain() {
         val ctx = appContext ?: return
         if (connecting || (baseClient != null && playConnected)) return
         // 设备支持性探测（缓存；非荣耀设备直接上报 false，不发起连接）
@@ -105,13 +110,34 @@ object HonorHiResAudio {
         if (!deviceSupported) return
         if (baseClient != null) return
         connecting = true
-        baseClient = HnAudioClient(ctx, callback).also { it.initialize() }
+        reconnectPending = false
+        val gen = ++connectGeneration
+        // 6s 连接超时兜底：SDK 回调迟迟不回时释放半连接状态并允许有限退避重试。
+        mainHandler.postDelayed({
+            if (connecting && connectGeneration == gen) {
+                lastResult = -1
+                teardownClients()
+                if (desiredEnabled) scheduleReconnect()
+            }
+        }, 6000L)
+        try {
+            baseClient = HnAudioClient(ctx, callback).also { it.initialize() }
+        } catch (_: Throwable) {
+            teardownClients()
+            if (desiredEnabled) scheduleReconnect()
+        }
     }
 
     private val callback = object : IAudioServiceCallback {
         override fun onResult(resultCode: Int) {
-            lastResult = resultCode
-            when (resultCode) {
+            // SDK 回调线程不保证为主线程，统一收敛 mainHandler 串行修改连接状态。
+            mainHandler.post { handleResult(resultCode) }
+        }
+    }
+
+    private fun handleResult(resultCode: Int) {
+        lastResult = resultCode
+        when (resultCode) {
                 ResultCode.AUDIO_SERVICE_SUCCESS -> {
                     val client = baseClient ?: return
                     val services = try {
@@ -133,6 +159,12 @@ object HonorHiResAudio {
                         ) as? HnAudioPlayClient
                     } catch (_: Throwable) {
                         null
+                    }
+                    if (playClient == null) {
+                        // 未拿到播放客户端：立即清理半连接并按期望态退避重试。
+                        connecting = false
+                        teardownClients()
+                        if (desiredEnabled) scheduleReconnect()
                     }
                 }
                 ResultCode.AUDIO_PLAY_SERVICE_SUCCESS -> {
@@ -156,7 +188,6 @@ object HonorHiResAudio {
                     if (desiredEnabled) scheduleReconnect()
                 }
             }
-        }
     }
 
     private fun applyDesired() {
@@ -172,11 +203,14 @@ object HonorHiResAudio {
     private fun scheduleReconnect() {
         if (reconnectPending) return
         reconnectPending = true
+        val gen = connectGeneration
         mainHandler.postDelayed({
+            // 旧代次重试直接丢弃，绝不拆掉期间已建立的新链路。
+            if (gen != connectGeneration) return@postDelayed
             reconnectPending = false
             if (desiredEnabled && !playConnected) {
                 teardownClients()
-                connectIfNeeded()
+                connectIfNeededMain()
             }
         }, 3000L)
     }
@@ -188,6 +222,8 @@ object HonorHiResAudio {
     }
 
     private fun teardownClients() {
+        connectGeneration++
+        reconnectPending = false
         try {
             playClient?.destroy()
         } catch (_: Throwable) {

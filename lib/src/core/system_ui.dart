@@ -51,22 +51,22 @@ final androidSdkIntProvider = FutureProvider<int>(
 );
 
 /// 底部 chrome（悬浮底栏/固定底栏胶囊/mini 条/播放页控制区）相对屏幕底缘
-/// 的下沉量。安卓手势条整条让出（2026-11-26 用户定稿）：手势区条带垫
-/// 全部不铺，小白条直接压在页面内容上（与播放页透明融合同构），底部
-/// chrome 抬到手势带上方完全避让；三大键导航条（AOSP 48dp，按键直接
-/// 绘制在 inset 带内，ROM 自定义 navigation_mode 值不可靠）维持整条让出，
-/// 否则胶囊叠在三大键上（Android 12 三键实测）。手势条 inset ≤32dp，
-/// ≥40dp 即判三键；模式切换时 inset 变化经 MediaQuery 自然驱动重建。
-/// iOS Home 横条维持惯例 30% 折（留出上沿间隙、两端下沉量一致）。
+/// 的基准边距（原函数名沿用「下沉量」口径，返回值即基准边距本身）。
+/// 安卓手势条（inset <40dp）与三键导航条（inset ≥40dp）均返回 safeBottom
+/// 整条让出（2026-11-26 定稿：小白条直接压在页面内容上、chrome 抬到手势带
+/// 上方完全避让，三键同样整条避让不叠胶囊）；非安卓（iOS/Web）手势横条
+/// <40dp 按 30% 折扣下沉、≥40dp 仍整条让出。模式切换时 inset 变化经
+/// MediaQuery 自然驱动重建。
 double chromeBottomSink(double safeBottom) {
-  if (safeBottom >= 40) return safeBottom;
-  if (kIsWeb || !Platform.isAndroid) return safeBottom * 0.3;
+  if (kIsWeb || !Platform.isAndroid) {
+    return safeBottom >= 40 ? safeBottom : safeBottom * 0.3;
+  }
   return safeBottom;
 }
 
-/// 相对 30% 折扣基线的抬升差：页面底部预留（navBarInsetProvider）等
-/// 以折扣基线为口径的常量，在三键导航下需补差，避免内容钻进抬升后的
-/// chrome 底下。
+/// 相对 30% 折扣基线的抬升差：以 [chromeBottomSink] 实际返回值减去
+/// 30% 基线，页面底部预留（navBarInsetProvider）据此补差，避免内容钻进
+/// 抬升后的 chrome 底下（安卓各档返回值等于 safeBottom，无死分支差异）。
 double chromeBottomSinkExtra(double safeBottom) =>
     chromeBottomSink(safeBottom) - safeBottom * 0.3;
 

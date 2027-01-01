@@ -87,16 +87,19 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
 
   VoidCallback? _lyricsKeepAwakeListener;
 
+  /// 缓存 provider 对象：dispose 阶段 context 已 unmounted，调用 ref 会抛
+  /// 「Cannot use "ref" after the widget was disposed」，异常中断
+  /// Element 批量卸载并遗留僵尸路由层。监听/注销一律用缓存引用。
+  late final PredictiveCoverReturn _coverReturn;
+
   @override
   void initState() {
     super.initState();
+    _coverReturn = ref.read(predictiveCoverReturnProvider);
     // 歌词页激活状态单点：竖屏 PageView 与横屏传统布局都写
     // lyricsActive，监听它即可覆盖进入/离开歌词页的全部路径
     _lyricsKeepAwakeListener = _applyLyricsKeepAwake;
-    ref
-        .read(predictiveCoverReturnProvider)
-        .lyricsActive
-        .addListener(_lyricsKeepAwakeListener!);
+    _coverReturn.lyricsActive.addListener(_lyricsKeepAwakeListener!);
     _applyLyricsKeepAwake();
   }
 
@@ -106,10 +109,7 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
     _chromeHideTimer = null;
     final listener = _lyricsKeepAwakeListener;
     if (listener != null) {
-      ref
-          .read(predictiveCoverReturnProvider)
-          .lyricsActive
-          .removeListener(listener);
+      _coverReturn.lyricsActive.removeListener(listener);
     }
     _lyricsKeepAwakeListener = null;
     // 离开播放页强制熄屏恢复，避免常亮泄漏到其它页面
@@ -143,6 +143,7 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
       _sharePreloadPath = current.path;
       final toPreload = current;
       WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
         ref.read(shareServiceProvider).preload(toPreload);
       });
     }

@@ -46,6 +46,7 @@ extension ShellScaffoldLandscape on ShellScaffoldState {
   }
 
   Future<void> applyLandscapeImmersive(bool landscape) async {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     try {
       if (landscape) {
         await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
@@ -55,7 +56,16 @@ extension ShellScaffoldLandscape on ShellScaffoldState {
           overlays: SystemUiOverlay.values,
         );
         SystemChrome.setSystemUIOverlayStyle(
-          const SystemUiOverlayStyle(statusBarColor: Colors.transparent),
+          SystemUiOverlayStyle(
+            statusBarColor: Colors.transparent,
+            statusBarIconBrightness: isDark
+                ? Brightness.light
+                : Brightness.dark,
+            statusBarBrightness: isDark ? Brightness.dark : Brightness.light,
+            systemNavigationBarIconBrightness: isDark
+                ? Brightness.light
+                : Brightness.dark,
+          ),
         );
       }
     } catch (e) {

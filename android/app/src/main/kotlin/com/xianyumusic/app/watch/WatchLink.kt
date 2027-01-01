@@ -16,6 +16,7 @@ import io.flutter.plugin.common.MethodChannel
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
+import java.lang.ref.WeakReference
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -39,7 +40,9 @@ object WatchLink {
     private const val PERMISSION_REQUEST_CODE = 4201
 
     private var channel: MethodChannel? = null
-    private var activity: android.app.Activity? = null
+    private var activityRef: WeakReference<android.app.Activity> = WeakReference(null)
+    private val activity: android.app.Activity?
+        get() = activityRef.get()
     private val mainHandler = Handler(Looper.getMainLooper())
 
     private val running = AtomicBoolean(false)
@@ -50,6 +53,8 @@ object WatchLink {
 
     /** 手机端主动连接手表进行中标志（防并发连接线程叠加）。 */
     private val connecting = AtomicBoolean(false)
+    @Volatile
+    private var connectingSocket: BluetoothSocket? = null
 
     /**
      * 单线程串行写：蓝牙 SPP 每帧 write+flush 可达百毫秒级，绝不能在主
@@ -61,7 +66,7 @@ object WatchLink {
 
     /** 注册 MethodChannel（configureFlutterEngine 时调用）。 */
     fun register(messenger: BinaryMessenger, activity: android.app.Activity) {
-        this.activity = activity
+        activityRef = WeakReference(activity)
         channel = MethodChannel(messenger, CHANNEL).apply {
             setMethodCallHandler { call, result ->
                 when (call.method) {
@@ -95,37 +100,49 @@ object WatchLink {
                         result.success(null)
                     }
                     // ---- Wear Engine（运动健康通道）：查询/授权/远程拉起腕上端 ----
-                    "wearHasEngine" -> result.success(WearEngineClient.hasWearEngine(activity))
-                    "wearInstallHealth" -> {
-                        WearEngineClient.installHealth(activity)
-                        result.success(null)
-                    }
-                    "wearAuthorize" -> {
-                        WearEngineClient.authorize(activity) { granted, canceled, message ->
-                            runCatching {
+                        "wearHasEngine" -> result.success(WearEngineClient.hasWearEngine(activityRef.get()))
+                        "wearInstallHealth" -> {
+                            activityRef.get()?.let { WearEngineClient.installHealth(it) }
+                            result.success(null)
+                        }
+                        "wearAuthorize" -> {
+                            val act = activityRef.get()
+                            if (act == null) {
                                 result.success(
-                                    mapOf(
-                                        "granted" to granted,
-                                        "canceled" to canceled,
-                                        "message" to message,
-                                    )
+                                    mapOf("granted" to false, "canceled" to false, "message" to "activity 不可用")
                                 )
+                            } else {
+                                WearEngineClient.authorize(act) { granted, canceled, message ->
+                                    runCatching {
+                                        result.success(
+                                            mapOf(
+                                                "granted" to granted,
+                                                "canceled" to canceled,
+                                                "message" to message,
+                                            )
+                                        )
+                                    }
+                                }
                             }
                         }
-                    }
-                    "wearDevices" -> {
-                        WearEngineClient.devices(activity) { devs ->
-                            runCatching { result.success(devs) }
-                        }
-                    }
-                    "wearWake" -> {
-                        val bundleName = call.argument<String>("bundleName")
-                            ?: WearEngineClient.WATCH_BUNDLE_NAME
-                        WearEngineClient.wake(activity, bundleName) { ok, code, message ->
-                            runCatching {
-                                result.success(mapOf("ok" to ok, "code" to code, "message" to message))
+                        "wearDevices" -> {
+                            WearEngineClient.devices(activityRef.get()) { devs ->
+                                runCatching { result.success(devs) }
                             }
-                        }
+                    }
+                        "wearWake" -> {
+                            val bundleName = call.argument<String>("bundleName")
+                                ?: WearEngineClient.WATCH_BUNDLE_NAME
+                            val act = activityRef.get()
+                            if (act == null) {
+                                result.success(mapOf("ok" to false, "code" to -1, "message" to "activity 不可用"))
+                            } else {
+                                WearEngineClient.wake(act, bundleName) { ok, code, message ->
+                                    runCatching {
+                                        result.success(mapOf("ok" to ok, "code" to code, "message" to message))
+                                    }
+                                }
+                            }
                     }
                     else -> result.notImplemented()
                 }
@@ -265,13 +282,36 @@ object WatchLink {
                 val dev = adapter.getRemoteDevice(address)
                 runCatching { adapter.cancelDiscovery() }
                 sock = dev.createRfcommSocketToServiceRecord(SERVICE_UUID)
-                sock.connect() // 阻塞直至建立或抛 IOException（手表确认前不返回）
-                connecting.set(false)
-                adoptConnection(sock)
+                val currentSock = sock!!
+                synchronized(writeLock) { connectingSocket = currentSock }
+                // 12s 连接超时：手表不确认导致 connect 无限阻塞时主动关 socket 中断阻塞。
+                val timeoutRunnable = Runnable {
+                    if (connecting.get() && connectingSocket === currentSock) {
+                        runCatching { currentSock.close() }
+                    }
+                }
+                mainHandler.postDelayed(timeoutRunnable, 12_000L)
+                try {
+                    currentSock.connect() // 阻塞直至建立或抛 IOException（手表确认前不返回）
+                } finally {
+                    mainHandler.removeCallbacks(timeoutRunnable)
+                    synchronized(writeLock) {
+                        if (connectingSocket === currentSock) connectingSocket = null
+                    }
+                }
+                if (!connecting.getAndSet(false)) {
+                    // 超时或 disconnect 已先行复位并关闭套接字，不再采纳半连接。
+                    runCatching { currentSock.close() }
+                    return@Thread
+                }
+                adoptConnection(currentSock)
             } catch (_: Exception) {
-                connecting.set(false)
+                val wasConnecting = connecting.getAndSet(false)
+                synchronized(writeLock) {
+                    if (sock != null && connectingSocket === sock) connectingSocket = null
+                }
                 runCatching { sock?.close() }
-                emitConnection(false, "")
+                if (wasConnecting) emitConnection(false, "")
             }
         }.apply { setName("xy-phone-connect") }.start()
     }
@@ -325,6 +365,13 @@ object WatchLink {
     }
 
     private fun closeConnection() {
+        connecting.set(false)
+        val pending = synchronized(writeLock) {
+            val p = connectingSocket
+            connectingSocket = null
+            p
+        }
+        runCatching { pending?.close() }
         val sock = synchronized(writeLock) {
             val s = socket
             socket = null

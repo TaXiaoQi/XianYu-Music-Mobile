@@ -15,6 +15,14 @@
     {
       "name": "bluetooth_permission_reason",
       "value": "用于允许手表通过蓝牙连接并控制播放（腕上联动）"
+    },
+    {
+      "name": "camera_permission_reason",
+      "value": "用于拍摄封面、扫描插件脚本二维码与识别图片"
+    },
+    {
+      "name": "microphone_permission_reason",
+      "value": "用于录制语音以搜索歌曲、识别播放中的音乐"
     }
   ]
 }

@@ -17,6 +17,7 @@ import '../../src/widgets/glass_appbar.dart';
 import '../../src/ui/glass_settings.dart';
 import '../../src/widgets/page_search_bar.dart';
 import 'discover_section.dart';
+import 'guess_like_section.dart';
 import '../../src/i18n/i18n.dart';
 import '../../src/ui/press_scale.dart';
 
@@ -42,6 +43,8 @@ class _HomePageState extends ConsumerState<HomePage> {
     );
     if (!hasEnabledPlugin) return const [];
     return [
+      const GuessLikeSection(),
+      const SizedBox(height: 26),
       _SectionHeader(
         title: tr('发现'),
         action: _viewAllAction(context, ref, '/home/toplists'),

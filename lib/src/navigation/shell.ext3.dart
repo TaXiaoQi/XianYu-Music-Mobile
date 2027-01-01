@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../theme/app_colors.dart';
@@ -26,7 +27,7 @@ extension ShellScaffoldStatePart3 on ShellScaffoldState {
     final padding = MediaQuery.paddingOf(context);
     final safeBottom = padding.bottom;
 
-    final landscape = screenSize.width >= screenSize.height * 1.05;
+    final landscape = screenSize.width > screenSize.height;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final noti = ref.read(isLandscapeProvider.notifier);
@@ -200,6 +201,21 @@ extension ShellScaffoldStatePart3 on ShellScaffoldState {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         SystemUiChannel.setNavigationBarColor(navBarColor);
+        // 透明/毛玻璃（navBarColor 为 null）时原生按系统夜间模式算图标亮度，
+        // 与应用内主题不一致；补一次 SystemChrome 样式让三键/状态栏图标
+        // 跟随 Flutter 主题（原生非空涂色仍按涂色亮度自行维护）。
+        if (navBarColor == null) {
+          final dark = Theme.of(context).brightness == Brightness.dark;
+          final iconBrightness = dark ? Brightness.light : Brightness.dark;
+          SystemChrome.setSystemUIOverlayStyle(
+            SystemUiOverlayStyle(
+              statusBarColor: Colors.transparent,
+              statusBarIconBrightness: iconBrightness,
+              statusBarBrightness: dark ? Brightness.dark : Brightness.light,
+              systemNavigationBarIconBrightness: iconBrightness,
+            ),
+          );
+        }
       });
     }
 

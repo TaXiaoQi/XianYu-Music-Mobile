@@ -37,7 +37,7 @@ object WearEngineClient {
     private const val HEALTH_PACKAGE = "com.huawei.health"
 
     /** 底层服务宿主：HMS Core (APK)，非华为手机上 Wear Engine 必需。 */
-    const val HMS_PACKAGE = "com.huawei.hms"
+    const val HMS_PACKAGE = "com.huawei.hwid"
 
     private val mainHandler = Handler(Looper.getMainLooper())
 

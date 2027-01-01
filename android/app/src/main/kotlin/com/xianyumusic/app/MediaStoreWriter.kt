@@ -57,21 +57,38 @@ object MediaStoreWriter {
             runCatching { resolver.delete(uri, null, null) }
             throw e
         }
-        return queryDataPath(resolver, collection, relativePath, displayName)
+        val normalizedDir = relativePath.trim().trimEnd('/')
+        return queryDataPath(resolver, uri, normalizedDir, displayName)
             ?: "${android.os.Environment.getExternalStorageDirectory().absolutePath}" +
-                "/$relativePath/$displayName"
+                "/$normalizedDir/$displayName"
     }
 
-    /** 回查真实落盘路径（IS_PENDING 清零后 _data 稳定）。 */
+    /** 回查真实落盘路径：优先按刚插入的 uri 直查，避免同名去重或尾斜杠差异查错条目。 */
     private fun queryDataPath(
         resolver: android.content.ContentResolver,
-        collection: Uri,
+        uri: Uri,
         relativePath: String,
         displayName: String,
     ): String? {
+        try {
+            resolver.query(
+                uri,
+                arrayOf(MediaStore.MediaColumns.DATA),
+                null,
+                null,
+                null,
+            )?.use { c ->
+                if (c.moveToFirst()) {
+                    val idx = c.getColumnIndex(MediaStore.MediaColumns.DATA)
+                    if (idx >= 0 && !c.isNull(idx)) return c.getString(idx)
+                }
+            }
+        } catch (_: Exception) {
+            // 回退到旧的目录+名称查询
+        }
         return try {
             resolver.query(
-                collection,
+                MediaStore.Files.getContentUri("external"),
                 arrayOf(MediaStore.MediaColumns.DATA),
                 "${MediaStore.MediaColumns.DISPLAY_NAME}=? AND ${MediaStore.MediaColumns.RELATIVE_PATH}=?",
                 arrayOf(displayName, "$relativePath/"),

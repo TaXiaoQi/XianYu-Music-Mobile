@@ -6,7 +6,7 @@
 import 'frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `audio_head_entry_to_dto`, `removal_json`
+// These functions are ignored because they are not marked as `pub`: `audio_head_entry_to_dto`, `parse_storage_paths`, `removal_json`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `LxToplistDetailResult`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`
 
@@ -649,6 +649,68 @@ Future<String> getLibrarySongPathsForFolderView({
 /// 递归构建音乐库文件夹目录树（返回 `FolderNode[]` JSON）。
 Future<String> getLibraryHierarchy({required String dbPath}) =>
     RustLib.instance.api.crateApiGetLibraryHierarchy(dbPath: dbPath);
+
+/// 单次查询曲库五段 JSON（songs/folders/artists/albums/hierarchy）+ 内容指纹。
+///
+/// 共享连接（首次打开后复用，不再每次建连/迁移），返回 6 项：
+/// 前 5 项为 JSON 字符串，最后 1 项为 SHA-256 内容指纹（与快照一致）。
+Future<List<String>> libraryLoadBundle({required String dbPath}) =>
+    RustLib.instance.api.crateApiLibraryLoadBundle(dbPath: dbPath);
+
+/// 将曲库 bundle（5 段 JSON + 指纹，来自 [library_load_bundle]）原子写入快照文件。
+Future<void> writeLibrarySnapshot({
+  required String snapshotPath,
+  required List<String> bundle,
+}) => RustLib.instance.api.crateApiWriteLibrarySnapshot(
+  snapshotPath: snapshotPath,
+  bundle: bundle,
+);
+
+/// 封面索引同步查表（热路径零 IO/零 FFI 等待）：
+/// - 非空字符串 = 命中缓存文件路径；
+/// - 空字符串 = 持久化「无图」负缓存仍在有效期内；
+/// - null = 索引未热或未知，需异步 [cover_resolve]。
+String? coverLookup({
+  required String dbPath,
+  required String songPath,
+  required bool highQuality,
+}) => RustLib.instance.api.crateApiCoverLookup(
+  dbPath: dbPath,
+  songPath: songPath,
+  highQuality: highQuality,
+);
+
+/// 启动时加载封面路径索引到内存（一次 SELECT）；返回加载条目数。
+Future<BigInt> coverIndexInit({
+  required String dbPath,
+  required String cacheRoot,
+}) => RustLib.instance.api.crateApiCoverIndexInit(
+  dbPath: dbPath,
+  cacheRoot: cacheRoot,
+);
+
+/// 异步解析单首封面（共享连接 + 回写持久/内存索引）；返回空串表示确认无图。
+Future<String> coverResolve({
+  required String dbPath,
+  required String cacheRoot,
+  required String songPath,
+  required bool highQuality,
+}) => RustLib.instance.api.crateApiCoverResolve(
+  dbPath: dbPath,
+  cacheRoot: cacheRoot,
+  songPath: songPath,
+  highQuality: highQuality,
+);
+
+/// 批量预取封面（≤96 首，未命中项并发解析；结果条目格式 `songPath\u{1f}cachePath`，
+/// cachePath 为空表示确认无图）。
+Future<List<String>> coverPrewarm({
+  required String dbPath,
+  required List<String> songPaths,
+}) => RustLib.instance.api.crateApiCoverPrewarm(
+  dbPath: dbPath,
+  songPaths: songPaths,
+);
 
 /// 获取歌曲缩略图封面（远程 URI 先缓存到本地），返回缓存路径字符串。
 Future<String> getSongCoverThumbnail({
@@ -2057,6 +2119,43 @@ Future<bool> audioHeadPrefetch({
   url: url,
   headers: headers,
   maxBytes: maxBytes,
+);
+
+/// 汇总各缓存分类占用（后台线程执行）。
+Future<String> storageReport({required String pathsJson}) =>
+    RustLib.instance.api.crateApiStorageReport(pathsJson: pathsJson);
+
+/// 清理指定缓存分类（`cover_cache` 联动封面索引；`library_db` 拒绝清理）。
+Future<String> clearStorageCategory({
+  required String pathsJson,
+  required String categoryId,
+}) => RustLib.instance.api.crateApiClearStorageCategory(
+  pathsJson: pathsJson,
+  categoryId: categoryId,
+);
+
+/// 一键清理全部可安全清理的缓存（不包含曲库数据库本体）。
+Future<String> clearAllStorageCaches({required String pathsJson}) =>
+    RustLib.instance.api.crateApiClearAllStorageCaches(pathsJson: pathsJson);
+
+/// 曲库数据库 VACUUM 压缩（维护操作，返回压缩前后体积 JSON）。
+Future<String> vacuumLibraryDb({required String dbPath}) =>
+    RustLib.instance.api.crateApiVacuumLibraryDb(dbPath: dbPath);
+
+/// 解析插件原始 JSON 的发行时间秒级时间戳（Core `recommend_match` 单一实现，无则 0）。
+PlatformInt64 recommendExtractReleaseTs({required String rawJson}) =>
+    RustLib.instance.api.crateApiRecommendExtractReleaseTs(rawJson: rawJson);
+
+/// 猜你喜欢候选最佳可播匹配下标（Core `recommend_match` 单一实现），无匹配返回 -1。
+/// `candidates_json` 为 `[{title,artist,duration_ms}]` 数组字符串。
+PlatformInt64 recommendPickGuessMatchIndex({
+  required String targetTitle,
+  required String targetSinger,
+  required String candidatesJson,
+}) => RustLib.instance.api.crateApiRecommendPickGuessMatchIndex(
+  targetTitle: targetTitle,
+  targetSinger: targetSinger,
+  candidatesJson: candidatesJson,
 );
 
 /// 音频头缓存条目快照（FRB 传输用，字段与 Dart AudioHeadEntry 对齐）。

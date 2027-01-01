@@ -5,6 +5,7 @@
 // 从项目根 version.ts 读取 APP_VERSION 作为唯一版本号源头，同步到：
 //   - pubspec.yaml（version 字段，+build 段按版本自动推导，见下方公式）
 //   - lib/src/auth/account_api.dart（appVersion 常量）
+//   - ohos/AppScope/app.json5（versionName + versionCode，与 pubspec +build 对齐）
 //
 // 用法：dart run tool/sync_version.dart [可选版本号]
 //   不带参数：读取 version.ts 中的 APP_VERSION
@@ -69,6 +70,7 @@ void main(List<String> args) {
   // 已安装用户被系统判降级拦截；跨数字版本推导值天然更高，不受影响。
   final pubContent = pubspec.readAsStringSync();
   var pubUpdated = false;
+  String? syncedBuildCode;
   final pubMatch = RegExp(
     r'^version\s*:[^\n]*',
     multiLine: true,
@@ -98,6 +100,10 @@ void main(List<String> args) {
     final newBare = version.contains('+')
         ? 'version: $version'
         : 'version: $version+$targetCode';
+    final buildMatch = RegExp(r'\+(\d+)$').firstMatch(newBare);
+    if (buildMatch != null) {
+      syncedBuildCode = buildMatch.group(1);
+    }
     final newLine = newBare + (hasCr ? '\r' : '');
     pubUpdated = bareOld != newBare;
     if (pubUpdated) {
@@ -107,12 +113,44 @@ void main(List<String> args) {
     stderr.writeln('WARNING: pubspec.yaml 中未找到 version 行');
   }
 
-  // 4) 输出结果
+  // 4) 同步鸿蒙 AppScope/app.json5 的 versionName / versionCode
+  //    鸿蒙 versionCode 为整数：取 pubspec 版本行最终生效的 +build 段
+  //    （已含上方的预发布统一码与单调保护结果）。
+  final ohosAppJson = File('ohos/AppScope/app.json5');
+  var ohosUpdated = false;
+  var ohosExists = ohosAppJson.existsSync();
+  if (ohosExists) {
+    if (syncedBuildCode == null) {
+      stderr.writeln(
+        'WARNING: 未解析到 pubspec 的 +build，跳过 ohos/AppScope/app.json5 同步',
+      );
+    } else {
+      final appContent = ohosAppJson.readAsStringSync();
+      final versionName = version.split('+').first;
+      var appNew = appContent.replaceFirst(
+        RegExp(r'"versionName"\s*:\s*"[^"]*"'),
+        '"versionName": "$versionName"',
+      );
+      appNew = appNew.replaceFirst(
+        RegExp(r'"versionCode"\s*:\s*\d+'),
+        '"versionCode": $syncedBuildCode',
+      );
+      ohosUpdated = appNew != appContent;
+      if (ohosUpdated) ohosAppJson.writeAsStringSync(appNew);
+    }
+  }
+
+  // 5) 输出结果
   print('Synchronized version $version (source: version.ts)');
   print(
     '- lib/src/auth/account_api.dart${accUpdated ? '' : ' (already up to date)'}',
   );
   print('- pubspec.yaml${pubUpdated ? '' : ' (already up to date)'}');
+  if (ohosExists) {
+    print(
+      '- ohos/AppScope/app.json5${ohosUpdated ? '' : ' (already up to date)'}',
+    );
+  }
 }
 
 /// 从版本号推导单调递增的 versionCode（pubspec 的 +build 段）。

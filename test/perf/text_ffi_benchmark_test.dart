@@ -69,6 +69,7 @@ void main() {
     }
 
     // 差分等价验证：Dart 纯计算结果对照 release DLL 内 Core 的 Rust 真值
+    // ignore: invalid_use_of_internal_member
     final api = RustLib.instance.api;
     final tricky = [
       ...titles,

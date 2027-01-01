@@ -141,7 +141,9 @@ extension _TraditionalPlayerLayoutStatePart3 on TraditionalPlayerLayoutState {
                   );
                 },
               ),
-              if (widget.mvSupported && widget.onToggleMv != null)
+              if (widget.mvSupported &&
+                  widget.onToggleMv != null &&
+                  !PlatformCaps.isOhos)
                 PressableScale(
                   child: ListTile(
                     leading: widget.mvLoading
@@ -162,19 +164,17 @@ extension _TraditionalPlayerLayoutStatePart3 on TraditionalPlayerLayoutState {
                                 : scheme.onSurfaceVariant,
                             size: 22,
                           ),
-                    title: Text(() {
-                      if (!widget.mvLoading) {
-                        return widget.mvEnabled ? tr('关闭 MV') : tr('开启 MV');
-                      }
-                      if (widget.mvPhase == 'init') {
-                        return widget.mvBufferedSec > 0
-                            ? tr('MV 加载中（已缓冲 {sec} 秒）', {
-                                'sec': widget.mvBufferedSec,
-                              })
-                            : tr('MV 加载中（准备画面）');
-                      }
-                      return tr('MV 加载中（解析地址）');
-                    }()),
+                    title: Text(
+                      widget.mvLoading
+                          ? (widget.mvPhase == 'init'
+                                ? (widget.mvBufferedSec > 0
+                                      ? tr('MV 加载中（已缓冲 {sec} 秒）', {
+                                          'sec': widget.mvBufferedSec,
+                                        })
+                                      : tr('MV 加载中（准备画面）'))
+                                : tr('MV 加载中（解析地址）'))
+                          : tr(widget.mvEnabled ? '关闭 MV' : '开启 MV'),
+                    ),
                     onTap: widget.mvLoading
                         ? null
                         : () {

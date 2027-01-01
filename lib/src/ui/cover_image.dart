@@ -8,8 +8,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/application_logger.dart';
 import '../core/bounded_cache.dart';
-import '../core/db_path.dart';
-import '../core/saf_channel.dart';
+import '../core/cover_index_service.dart';
+import '../core/network_cover_store.dart';
+import '../core/safe_image_cache.dart';
 import '../core/cover_proxy.dart';
 import './squircle.dart';
 import '../rust/api.dart';
@@ -94,12 +95,21 @@ class _CoverImageState extends ConsumerState<CoverImage> {
   bool _thumbExists = false;
 
   int? _loadedCacheWidth;
+  ValueNotifier<String?>? _batchThumbNotifier;
+  bool _batchThumbAsThumb = false;
+  String? _netLocalPath;
+  bool _netWarmRequested = false;
+  bool _netRecordAttempted = false;
+  bool _retryAfterErrorTried = false;
 
   @override
   void initState() {
     super.initState();
     _seedSync();
-    _load();
+    _seedIndexSync();
+    _seedNetSync();
+    _startCoverLoad();
+    CoverIndexService.instance.readyListenable.addListener(_onIndexReady);
     _maybeProxy();
   }
 
@@ -115,14 +125,36 @@ class _CoverImageState extends ConsumerState<CoverImage> {
       _thumbPath = null;
       _thumbExists = false;
       _loadedCacheWidth = null;
+      _detachBatchThumb();
+      _netLocalPath = null;
+      _netWarmRequested = false;
+      _netRecordAttempted = false;
+      _retryAfterErrorTried = false;
       _seedSync();
-      _load();
+      _seedIndexSync();
+      _seedNetSync();
+      _startCoverLoad();
       _maybeProxy();
     } else if (oldWidget.thumbPath != widget.thumbPath) {
       // thumbPath 晚到（如云盘预探回填 coverPath）不应清空已加载的完整封面，
       // 否则播放页每开一次都会再闪回占位块。
       _seedThumbSync();
+      if (!widget.highQuality && !_pathExists) {
+        final direct = widget.thumbPath;
+        if (direct != null && direct.isNotEmpty) {
+          _cache[widget.songPath] = direct;
+          _path = direct;
+          _pathExists = true;
+        }
+      }
     }
+  }
+
+  @override
+  void dispose() {
+    CoverIndexService.instance.readyListenable.removeListener(_onIndexReady);
+    _detachBatchThumb();
+    super.dispose();
   }
 
   /// 同步从内存缓存/已有 thumb 路径播种首帧封面，避免每次进入页面先画一帧
@@ -189,117 +221,211 @@ class _CoverImageState extends ConsumerState<CoverImage> {
     });
   }
 
-  Future<void> _load() async {
-    if (widget.networkUrl != null && widget.networkUrl!.isNotEmpty) return;
-    final direct = widget.thumbPath;
-    if (!widget.highQuality &&
-        direct != null &&
-        direct.isNotEmpty &&
-        await File(direct).exists()) {
-      _cache[widget.songPath] = direct;
-      _setPath(direct);
+  void _detachBatchThumb() {
+    final old = _batchThumbNotifier;
+    if (old != null) old.removeListener(_onBatchThumb);
+    _batchThumbNotifier = null;
+  }
+
+  /// 同步播种：索引已热时首帧直接拿到缓存路径/确认无图，不等任何异步。
+  void _seedIndexSync() {
+    final url = widget.networkUrl;
+    if (url != null && url.isNotEmpty) return;
+    final hit = CoverIndexService.instance.lookupSync(
+      widget.songPath,
+      highQuality: widget.highQuality,
+    );
+    if (hit == null) return;
+    if (hit.isNotEmpty) {
+      final key = widget.highQuality
+          ? '${widget.songPath}\u0000full'
+          : widget.songPath;
+      _cache[key] = hit;
+      _path = hit;
+      _pathExists = true;
+    } else if (!_pathExists) {
+      _path = null;
+    }
+  }
+
+  void _seedNetSync() {
+    final url = widget.networkUrl;
+    if (url == null || url.isEmpty) {
+      _netLocalPath = null;
       return;
     }
-    final cacheKey = widget.highQuality
-        ? '${widget.songPath}\u0000full'
-        : widget.songPath;
-    if (widget.highQuality) {
-      unawaited(
-        guardFuture(_ensureThumbPath(), tag: 'lib/src/ui/cover_image.dart:208'),
-      );
+    final store = NetworkCoverStore.instance;
+    _netLocalPath = store.lookupSync(url);
+    if (store.isLoaded || _netWarmRequested) return;
+    _netWarmRequested = true;
+    unawaited(
+      guardFuture(
+        store.warmUp().then((_) {
+          if (!mounted || widget.networkUrl != url) return;
+          final p = store.lookupSync(url);
+          if (p != null && p.isNotEmpty && p != _netLocalPath) {
+            setState(() => _netLocalPath = p);
+          }
+        }),
+        tag: 'cover_image:seedNet',
+      ),
+    );
+  }
+
+  void _startCoverLoad() {
+    final url = widget.networkUrl;
+    if (url != null && url.isNotEmpty) return;
+    final service = CoverIndexService.instance;
+    if (service.ready) {
+      _load();
+      return;
     }
-    final cached = _cache[cacheKey];
-    if (cached != null) {
-      if (cached.isEmpty) {
-        _setPath(null);
-        return;
-      }
-      if (await File(cached).exists()) {
-        _setPath(cached);
-        return;
-      }
-      _cache.remove(cacheKey);
-    }
+    unawaited(guardFuture(service.warmUp(), tag: 'cover_image:warmUp'));
+  }
+
+  void _onIndexReady() {
+    if (!mounted) return;
+    final url = widget.networkUrl;
+    if (url != null && url.isNotEmpty) return;
+    if (CoverIndexService.instance.ready) _load();
+  }
+
+  Future<void> _load() async {
+    if (widget.networkUrl != null && widget.networkUrl!.isNotEmpty) return;
+    final service = CoverIndexService.instance;
+    if (!service.ready) return;
     try {
-      final dbPath = await ref.read(dbPathProvider.future);
-      final cacheRoot = await ref.read(coverCacheRootProvider.future);
-      Future<String> Function({
-        required String dbPath,
-        required String cacheRoot,
-        required String path,
-      })
-      fetch = widget.highQuality ? getSongCover : getSongCoverThumbnail;
-      var p = await fetch(
-        dbPath: dbPath,
-        cacheRoot: cacheRoot,
-        path: widget.songPath,
+      final hit = service.lookupSync(
+        widget.songPath,
+        highQuality: widget.highQuality,
       );
-      if (p.isEmpty && SafChannel.isSafPath(widget.songPath)) {
-        final healed = await SafChannel.extractCoverToCache(
-          widget.songPath,
-          cacheRoot,
-        );
-        if (healed.isNotEmpty) {
-          p = await fetch(
-            dbPath: dbPath,
-            cacheRoot: cacheRoot,
-            path: widget.songPath,
-          );
+      if (hit != null) {
+        if (hit.isNotEmpty) {
+          final key = widget.highQuality
+              ? '${widget.songPath}\u0000full'
+              : widget.songPath;
+          _cache[key] = hit;
+          _setPath(hit);
+          if (widget.highQuality) _ensureThumbFromService();
+        } else if (!_pathExists) {
+          _setPath(null);
+        }
+        return;
+      }
+      if (!widget.highQuality) {
+        final direct = widget.thumbPath;
+        if (direct != null && direct.isNotEmpty) {
+          _cache[widget.songPath] = direct;
+          _setPath(direct);
+          return;
+        }
+        _bindBatchThumb(service.requestThumb(widget.songPath), asThumb: false);
+      } else {
+        final directThumb = widget.thumbPath;
+        if (directThumb != null && directThumb.isNotEmpty && !_thumbExists) {
+          _cache[widget.songPath] = directThumb;
+          _thumbPath = directThumb;
+          _thumbExists = true;
+        }
+        final full = await service.resolveFull(widget.songPath);
+        if (!mounted) return;
+        if (full.isNotEmpty) {
+          _cache['${widget.songPath}\u0000full'] = full;
+          _setPath(full);
+        } else {
+          _ensureThumbFromService();
         }
       }
-      final exists = p.isNotEmpty && await File(p).exists();
-      _cache[cacheKey] = exists ? p : '';
-      _setPath(exists ? p : null);
     } catch (e) {
       AppLog.debug('ui', '读取封面失败: $e');
-      _cache[cacheKey] = '';
+    }
+  }
+
+  void _ensureThumbFromService() {
+    final service = CoverIndexService.instance;
+    final hit = service.lookupSync(widget.songPath, highQuality: false);
+    if (hit != null) {
+      if (hit.isNotEmpty) {
+        _cache[widget.songPath] = hit;
+        _thumbPath = hit;
+        _thumbExists = true;
+      }
+      return;
+    }
+    _bindBatchThumb(service.requestThumb(widget.songPath), asThumb: true);
+  }
+
+  void _bindBatchThumb(
+    ValueNotifier<String?> notifier, {
+    required bool asThumb,
+  }) {
+    if (_batchThumbNotifier == notifier) return;
+    _detachBatchThumb();
+    _batchThumbNotifier = notifier;
+    _batchThumbAsThumb = asThumb;
+    notifier.addListener(_onBatchThumb);
+    if (notifier.value != null) _onBatchThumb();
+  }
+
+  void _onBatchThumb() {
+    final notifier = _batchThumbNotifier;
+    if (notifier == null) return;
+    final value = notifier.value;
+    if (value == null) return;
+    notifier.removeListener(_onBatchThumb);
+    if (!mounted) return;
+    if (_batchThumbAsThumb) {
+      if (value.isEmpty || (_thumbPath == value && _thumbExists)) return;
+      _cache[widget.songPath] = value;
+      setState(() {
+        _thumbPath = value;
+        _thumbExists = true;
+      });
+      return;
+    }
+    if (value.isNotEmpty) {
+      _cache[widget.songPath] = value;
+      _setPath(value);
+    } else if (!_pathExists) {
       _setPath(null);
     }
   }
 
-  Future<void> _ensureThumbPath() async {
-    if (_thumbPath != null && _thumbExists) return;
-    final cached = _cache[widget.songPath];
-    if (cached != null && cached.isNotEmpty && await File(cached).exists()) {
-      if (mounted && (_thumbPath != cached || !_thumbExists)) {
-        setState(() {
-          _thumbPath = cached;
-          _thumbExists = true;
-        });
-      }
-      return;
+  void _retryAfterLocalError(String songPath, bool highQuality) {
+    unawaited(
+      guardFuture(() async {
+        final service = CoverIndexService.instance;
+        if (!service.ready) return;
+        try {
+          final path = highQuality
+              ? await service.resolveFull(songPath)
+              : await service.resolveThumbForce(songPath);
+          if (!mounted ||
+              widget.songPath != songPath ||
+              widget.highQuality != highQuality) {
+            return;
+          }
+          if (path.isNotEmpty) {
+            _path = null;
+            _pathExists = false;
+            _setPath(path);
+          }
+        } catch (e) {
+          AppLog.debug('ui', '封面失效重试失败: $e');
+        }
+      }(), tag: 'cover_image:retry'),
+    );
+  }
+
+  Widget _localImageError() {
+    if (!_retryAfterErrorTried) {
+      _retryAfterErrorTried = true;
+      final song = widget.songPath;
+      _cache.remove(song);
+      _cache.remove('$song\u0000full');
+      _retryAfterLocalError(song, widget.highQuality);
     }
-    final direct = widget.thumbPath;
-    if (direct != null && direct.isNotEmpty && await File(direct).exists()) {
-      _cache[widget.songPath] = direct;
-      if (mounted && (_thumbPath != direct || !_thumbExists)) {
-        setState(() {
-          _thumbPath = direct;
-          _thumbExists = true;
-        });
-      }
-      return;
-    }
-    try {
-      final dbPath = await ref.read(dbPathProvider.future);
-      final cacheRoot = await ref.read(coverCacheRootProvider.future);
-      final p = await getSongCoverThumbnail(
-        dbPath: dbPath,
-        cacheRoot: cacheRoot,
-        path: widget.songPath,
-      );
-      if (p.isEmpty) return;
-      _cache[widget.songPath] = p;
-      final exists = await File(p).exists();
-      if (mounted && exists && (_thumbPath != p || !_thumbExists)) {
-        setState(() {
-          _thumbPath = p;
-          _thumbExists = true;
-        });
-      }
-    } catch (e) {
-      AppLog.debug('ui', '读取封面缩略图失败: $e');
-    }
+    return _placeholder();
   }
 
   void _setPath(String? p) {
@@ -341,6 +467,34 @@ class _CoverImageState extends ConsumerState<CoverImage> {
   }
 
   Widget _networkImage(String url) {
+    final local = _netLocalPath;
+    if (local != null && local.isNotEmpty) {
+      return Image.file(
+        File(local),
+        fit: BoxFit.cover,
+        cacheWidth: _cacheWidth,
+        gaplessPlayback: true,
+        frameBuilder: CoverFadeIn.frameBuilder(
+          placeholder: const SizedBox.expand(),
+        ),
+        errorBuilder: (_, _, _) => _netLocalError(url),
+      );
+    }
+    return _networkFallback(url);
+  }
+
+  Widget _netLocalError(String url) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      NetworkCoverStore.instance.remove(url);
+      if (widget.networkUrl == url && _netLocalPath != null) {
+        setState(() => _netLocalPath = null);
+      }
+    });
+    return _placeholder();
+  }
+
+  Widget _networkFallback(String url) {
     if (_proxied != null) {
       return Image.memory(
         _proxied!,
@@ -358,8 +512,37 @@ class _CoverImageState extends ConsumerState<CoverImage> {
       fadeInDuration: CoverFadeIn.duration,
       fadeInCurve: Curves.easeOut,
       fadeOutDuration: const Duration(milliseconds: 250),
+      imageBuilder: (context, imageProvider) {
+        _recordNetworkCachePath(url);
+        final finiteW = widget.width.isFinite ? widget.width : null;
+        final finiteH = widget.height.isFinite ? widget.height : null;
+        return Image(
+          image: imageProvider,
+          fit: BoxFit.cover,
+          width: finiteW,
+          height: finiteH,
+          errorBuilder: (_, _, _) => _placeholder(),
+        );
+      },
       placeholder: (_, _) => _placeholder(),
       errorWidget: (_, _, _) => _placeholder(),
+    );
+  }
+
+  void _recordNetworkCachePath(String url) {
+    if (_netRecordAttempted) return;
+    _netRecordAttempted = true;
+    unawaited(
+      guardFuture(() async {
+        try {
+          final info = await safeImageCacheManager.getFileFromCache(url);
+          final file = info?.file;
+          if (file == null) return;
+          NetworkCoverStore.instance.record(url, file.path);
+        } catch (e) {
+          AppLog.debug('ui', '记录网络封面缓存路径失败: $e');
+        }
+      }(), tag: 'cover_image:recordNet'),
     );
   }
 
@@ -378,7 +561,7 @@ class _CoverImageState extends ConsumerState<CoverImage> {
           frameBuilder: CoverFadeIn.frameBuilder(
             placeholder: const SizedBox.expand(),
           ),
-          errorBuilder: (_, _, _) => _placeholder(),
+          errorBuilder: (_, _, _) => _localImageError(),
         );
       }
       return _placeholder();
@@ -391,7 +574,7 @@ class _CoverImageState extends ConsumerState<CoverImage> {
       frameBuilder: CoverFadeIn.frameBuilder(
         placeholder: _thumbOrPlaceholder(),
       ),
-      errorBuilder: (_, _, _) => _placeholder(),
+      errorBuilder: (_, _, _) => _localImageError(),
     );
   }
 
@@ -403,6 +586,7 @@ class _CoverImageState extends ConsumerState<CoverImage> {
         fit: BoxFit.cover,
         cacheWidth: widget.highQuality ? null : _cacheWidth,
         gaplessPlayback: true,
+        errorBuilder: (_, _, _) => const SizedBox.expand(),
       );
     }
     // 完整封面已就绪只差解码首帧：不要回退到渐变占位图标（会闪占位符），
@@ -460,7 +644,7 @@ class _CoverImageState extends ConsumerState<CoverImage> {
     unawaited(
       guardFuture(
         _prewarmThumbPath(songPath, dbPath, cacheRoot),
-        tag: 'lib/src/ui/cover_image.dart:461',
+        tag: 'lib/src/ui/cover_image.dart:645',
       ),
     );
     if (hadFull) return;
@@ -477,7 +661,7 @@ class _CoverImageState extends ConsumerState<CoverImage> {
         unawaited(
           guardFuture(
             _warmLocalImage(p),
-            tag: 'lib/src/ui/cover_image.dart:478',
+            tag: 'lib/src/ui/cover_image.dart:662',
           ),
         );
       }

@@ -31,6 +31,7 @@ import '../plugin/plugin_models.dart';
 import '../plugin/plugin_provider.dart';
 import '../plugin/plugin_search.dart';
 import '../core/application_logger.dart';
+import '../core/settings.dart';
 import '../core/rust_init.dart';
 import '../theme/theme_store.dart';
 import '../ui/app_toast.dart';
@@ -48,6 +49,23 @@ class XianYuDeepLink {
   static bool _busy = false;
 
   static final Queue<String> _pendingShareLinks = Queue<String>();
+
+  static final List<({String raw, DateTime at})> _recentLinks = [];
+
+  /// 500ms 窗口内完全相同深链去重：防系统/分享重复投递导致 toggle 忽播忽停
+  /// 或同一文件弹两次导入确认。
+  static bool _isDuplicateLink(String raw) {
+    final now = DateTime.now();
+    _recentLinks.removeWhere(
+      (entry) => now.difference(entry.at) > const Duration(milliseconds: 500),
+    );
+    if (_recentLinks.any((entry) => entry.raw == raw)) return true;
+    _recentLinks.add((raw: raw, at: now));
+    if (_recentLinks.length > 16) {
+      _recentLinks.removeRange(0, _recentLinks.length - 16);
+    }
+    return false;
+  }
 
   static void init(ProviderContainer container, GoRouter router) {
     if (_initialized) return;
@@ -103,17 +121,64 @@ Future<void> _handle(
   GoRouter router,
   String raw,
 ) async {
+  if (XianYuDeepLink._isDuplicateLink(raw)) return;
+  // play/song/open/plugin/theme/file 与分享深链统一进同一串行队列，避免并发
+  // 到达时相互打断或静默丢弃；队列保留最新 8 条防止外部高频拉起占满内存。
+  XianYuDeepLink._pendingShareLinks.add(raw);
+  while (XianYuDeepLink._pendingShareLinks.length > 8) {
+    XianYuDeepLink._pendingShareLinks.removeFirst();
+  }
+  if (XianYuDeepLink._busy) return;
+  XianYuDeepLink._busy = true;
+  try {
+    while (XianYuDeepLink._pendingShareLinks.isNotEmpty) {
+      final next = XianYuDeepLink._pendingShareLinks.removeFirst();
+      try {
+        await _dispatch(container, router, next);
+      } catch (e, st) {
+        AppLog.warn('deeplink', '深链解析异常: $e\n$st');
+      }
+    }
+  } finally {
+    XianYuDeepLink._busy = false;
+  }
+}
+
+Future<void> _dispatch(
+  ProviderContainer container,
+  GoRouter router,
+  String raw,
+) async {
   final playUri = Uri.tryParse(raw);
   if (playUri != null && playUri.host == 'play') {
     final action = playUri.path.replaceFirst('/', '');
     final notifier = container.read(playerProvider.notifier);
     switch (action) {
+      case 'play':
+        // 幂等播放：已在播则不动，暂停才恢复，绝不翻转暂停状态
+        await notifier.resumeFromSystem();
       case 'toggle':
-        notifier.toggle(origin: 'deeplink');
+        await notifier.toggle(origin: 'deeplink');
       case 'previous':
-        notifier.previous();
+        await notifier.previous();
       case 'next':
-        notifier.next();
+        await notifier.next();
+      // 桌面小组件冷启动回退（原生 messenger 失效时以 xianyu://play/<动作>
+      // 拉起 App）：与 PlayerWidgetController._onControl 保持同一动作语义。
+      case 'cyclePlayMode':
+        await notifier.cyclePlayMode();
+      case 'toggleFavorite':
+        await notifier.toggleFavoriteFromSystem();
+      case 'toggleFloatingLyrics':
+        final cur =
+            container
+                .read(settingsProvider)
+                .valueOrNull
+                ?.floatingLyricsEnabled ??
+            false;
+        await container
+            .read(settingsProvider.notifier)
+            .setFloatingLyricsEnabled(!cur);
     }
     return;
   }
@@ -125,25 +190,7 @@ Future<void> _handle(
     }
     return;
   }
-  // 串行处理分享深链，避免并发到达时静默丢弃；队列保留最新 8 条防止外部高频拉起占满内存
-  XianYuDeepLink._pendingShareLinks.add(raw);
-  while (XianYuDeepLink._pendingShareLinks.length > 8) {
-    XianYuDeepLink._pendingShareLinks.removeFirst();
-  }
-  if (XianYuDeepLink._busy) return;
-  XianYuDeepLink._busy = true;
-  try {
-    while (XianYuDeepLink._pendingShareLinks.isNotEmpty) {
-      final next = XianYuDeepLink._pendingShareLinks.removeFirst();
-      try {
-        await _run(container, router, next);
-      } catch (e, st) {
-        AppLog.warn('deeplink', '分享深链解析异常: $e\n$st');
-      }
-    }
-  } finally {
-    XianYuDeepLink._busy = false;
-  }
+  await _run(container, router, raw);
 }
 
 /// Spotlight / Handoff 接续播放：仅允许播放曲库中确实存在的曲目，

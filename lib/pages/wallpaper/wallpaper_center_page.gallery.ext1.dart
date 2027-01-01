@@ -13,7 +13,12 @@ extension _WallpaperPreviewPageStatePart1 on _WallpaperPreviewPageState {
 
   Future<void> _initPreviewVideo() async {
     final lp = _localPath;
-    if (lp == null || !await File(lp).exists()) return;
+    if (Platform.operatingSystem == 'ohos') {
+      return;
+    }
+    if (lp == null || !await File(lp).exists()) {
+      return;
+    }
     await _disposePreviewVideo();
     final controller = VideoPlayerController.file(File(lp))
       ..setLooping(true)
@@ -43,7 +48,7 @@ extension _WallpaperPreviewPageStatePart1 on _WallpaperPreviewPageState {
     unawaited(
       guardFuture(
         controller.play(),
-        tag: 'lib/pages/wallpaper/wallpaper_center_page.gallery.ext1.dart:44',
+        tag: 'lib/pages/wallpaper/wallpaper_center_page.gallery.ext1.dart:49',
       ),
     );
   }

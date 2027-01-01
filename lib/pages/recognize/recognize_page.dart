@@ -4,6 +4,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:permission_handler/permission_handler.dart';
 
 import '../../src/favorites/favorites_provider.dart';
 import '../../src/core/application_logger.dart';
@@ -150,14 +151,76 @@ class _RecognizePageState extends ConsumerState<RecognizePage>
                     ),
                   )
                 else
-                  _MicView(
-                    phase: _phase,
-                    active: _active,
-                    pulse: _pulseAnim,
-                    statusText: _statusText,
-                    error: !success ? _error : null,
-                    onTap: _active ? _cancel : _start,
-                    onRestart: () => setState(() => _phase = _Phase.idle),
+                  Column(
+                    children: [
+                      Expanded(
+                        child: _MicView(
+                          phase: _phase,
+                          active: _active,
+                          pulse: _pulseAnim,
+                          statusText: _statusText,
+                          error: !success ? _error : null,
+                          onTap: _active ? _cancel : _start,
+                          onRestart: () => setState(() => _phase = _Phase.idle),
+                        ),
+                      ),
+                      if (_error != null && _error!.contains('麦克风权限'))
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(32, 0, 32, 24),
+                          child: Column(
+                            children: [
+                              Text(
+                                _error!,
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                              const SizedBox(height: 10),
+                              InkWell(
+                                onTap: () async {
+                                  await openAppSettings();
+                                },
+                                borderRadius: BorderRadius.circular(10),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 24,
+                                    vertical: 11,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: const Color(
+                                      0xFFEC4141,
+                                    ).withValues(alpha: 0.10),
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      const Icon(
+                                        Icons.settings_outlined,
+                                        size: 18,
+                                        color: Color(0xFFEC4141),
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Text(
+                                        tr('去设置'),
+                                        style: const TextStyle(
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.w500,
+                                          color: Color(0xFFEC4141),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
                   ),
               ],
             ),

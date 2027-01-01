@@ -10,8 +10,10 @@ import 'package:xianyu_client_shared/cloud_bridge.dart';
 import '../rust/api.dart' as frb;
 import '../rust/frb_generated.dart' as frbgen;
 import 'application_logger.dart';
+import 'cover_index_service.dart';
 import 'db_path.dart';
 import 'settings.dart';
+import 'storage_management_service.dart';
 
 final rustInitProvider = FutureProvider<void>((ref) async {
   final sw = Stopwatch()..start();
@@ -38,6 +40,8 @@ final rustInitProvider = FutureProvider<void>((ref) async {
     AppLog.error('startup', 'Rust 初始化失败: $e\n$st');
     rethrow;
   }
+  CoverIndexService.instance.markRustReady();
+  bindStorageManagementBridge();
   AppLog.info('startup', 'Rust 初始化完成 ${sw.elapsedMilliseconds}ms');
   bindCloudRustBridge(
     cloudProxy: ({required String reqJson}) => frb.cloudProxy(reqJson: reqJson),

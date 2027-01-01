@@ -50,7 +50,7 @@ export default class Share {
 
   public async shareFiles(paths: List<string>, mimeTypes: List<string> | null, text: string, subject: string | null, withResult: boolean, result: MethodResult): Promise<void> {
     Log.i(TAG, "shareFiles");
-    this.clearShareCacheFolder()
+    await this.clearShareCacheFolder()
     let fileUris = await this.getUrisForPaths(paths)
     try {
       let data: systemShare.SharedData | null = null;
@@ -89,16 +89,25 @@ export default class Share {
       this.startShare(data!, withResult, result);
     } catch (err) {
       Log.e(TAG, 'err:' + JSON.stringify(err));
+      result.success('');
     }
   }
 
   private startShare(data: systemShare.SharedData, withResult: boolean, result: MethodResult): void {
     Log.i(TAG, "startShare");
+    let completed = false;
+    const finish = (value: string): void => {
+      if (!completed) {
+        completed = true;
+        result.success(value);
+      }
+    };
     try {
       let controller = new systemShare.ShareController(data);
       if (withResult) {
         controller.on('dismiss', () => {
-          result.success('');
+          // share_plus_platform_interface 7.2.0: '' == ShareResultStatus.dismissed
+          finish('');
         });
       }
       controller.show(this.ability?.context, {
@@ -107,6 +116,8 @@ export default class Share {
       });
     } catch (err) {
       Log.e(TAG, 'err:' + JSON.stringify(err));
+      // 拉起失败也不能悬挂 Dart Future：返回 dismissed 而不是 unavailable。
+      finish('');
     }
   }
 
@@ -128,14 +139,16 @@ export default class Share {
     Log.i(TAG, "getUrisForPaths");
     let uris = new Array<string>();
     try {
-      paths.forEach(async path => {
+      // 顺序 await：原 forEach(async) 不会等待拷贝完成，调用方拿到空 uris
+      // 导致附件全部丢失。逐个复制并收集 file:// uri 后再拉起分享面板。
+      for (const path of paths) {
         let file: string;
         if (this.fileIsInShareCache(path)) {
           throw new Error(`Shared file can not be located in '${this.shareCacheFolder()}`);
         }
         file = await this.copyToShareCacheFolder(path);
         uris.push(fileUri.getUriFromPath(file));
-      })
+      }
     } catch (err) {
       Log.e(TAG, 'err:' + JSON.stringify(err));
     }
@@ -181,8 +194,16 @@ export default class Share {
       fs.mkdirSync(folder);
     }
     let oldFile: fs.File = fs.openSync(file);
-    let newFile = folder + '/' + oldFile.name;
-    fs.copyFileSync(oldFile.fd, newFile);
-    return newFile
+    try {
+      let newFile = folder + '/' + oldFile.name;
+      fs.copyFileSync(oldFile.fd, newFile);
+      return newFile
+    } finally {
+      try {
+        fs.closeSync(oldFile);
+      } catch (err) {
+        Log.e(TAG, 'err:' + JSON.stringify(err));
+      }
+    }
   }
 }

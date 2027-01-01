@@ -114,7 +114,7 @@ class WatchLinkController {
   static const Duration _wakeRetryGap = Duration(seconds: 60);
 
   void init() {
-    if (!PlatformCaps.isAndroid) return;
+    if (!PlatformCaps.isAndroid && !PlatformCaps.isOhos) return;
     _channel.bind();
     _container.read(playerRuntimeProvider).beforePlayGate = _playGate;
     _subs.add(_channel.onRaw.listen(_onRaw));

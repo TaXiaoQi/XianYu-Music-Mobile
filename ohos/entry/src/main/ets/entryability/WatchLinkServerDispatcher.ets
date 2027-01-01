@@ -120,6 +120,13 @@ export class WatchLinkServerDispatcher {
     };
     const cb: AsyncCallback<number> = (err, serverId) => {
       if (!WatchLinkServerDispatcher.running) {
+        // stop 先于 listen 回调返回：关闭迟到的服务端 socket，避免泄漏。
+        if (serverId != null && serverId >= 0) {
+          try {
+            socket.sppCloseServerSocket(serverId);
+          } catch (e) {
+          }
+        }
         return;
       }
       if (err || serverId == null || serverId < 0) {
@@ -176,6 +183,16 @@ export class WatchLinkServerDispatcher {
       }
       if (err || sockId == null || sockId < 0) {
         // accept 异常对齐安卓：退出循环（重启靠 Dart 再次 start）。
+        WatchLinkServerDispatcher.running = false;
+        const serverId = WatchLinkServerDispatcher.serverSocket;
+        WatchLinkServerDispatcher.serverSocket = -1;
+        if (serverId >= 0) {
+          try {
+            socket.sppCloseServerSocket(serverId);
+          } catch (e) {
+          }
+        }
+        WatchLinkServerDispatcher.emitConnection(false, '');
         return;
       }
       WatchLinkServerDispatcher.adopt(sockId);
@@ -185,7 +202,16 @@ export class WatchLinkServerDispatcher {
       socket.sppAccept(WatchLinkServerDispatcher.serverSocket, cb);
     } catch (e) {
       WatchLinkServerDispatcher.accepting = false;
+      WatchLinkServerDispatcher.running = false;
+      WatchLinkServerDispatcher.emitConnection(false, '');
     }
+  }
+
+  /** Ability 销毁清理（幂等）：关闭 SPP 服务端/客户端 socket 并复位状态。 */
+  static releaseAll(): void {
+    WatchLinkServerDispatcher.stop();
+    WatchLinkServerDispatcher.accepting = false;
+    WatchLinkServerDispatcher.connecting = false;
   }
 
   /** 仅断开当前手表连接：服务端保持 accept，手表可随时重连（幂等）。 */
@@ -267,6 +293,7 @@ export class WatchLinkServerDispatcher {
       return;
     }
     WatchLinkServerDispatcher.connecting = true;
+    const gen = WatchLinkServerDispatcher.epoch;
     const options: socket.SppOptions = {
       uuid: kWatchLinkServiceUuid,
       secure: true,
@@ -274,6 +301,16 @@ export class WatchLinkServerDispatcher {
     };
     const cb: AsyncCallback<number> = (err, sockId) => {
       WatchLinkServerDispatcher.connecting = false;
+      if (gen !== WatchLinkServerDispatcher.epoch) {
+        // stop/releaseAll 已推进代际：关闭迟到的连接。
+        if (sockId != null && sockId >= 0) {
+          try {
+            socket.sppCloseClientSocket(sockId);
+          } catch (e) {
+          }
+        }
+        return;
+      }
       if (err || sockId == null || sockId < 0) {
         WatchLinkServerDispatcher.emitConnection(false, '');
         return;

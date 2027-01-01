@@ -282,9 +282,17 @@ class CloudWebviewCaptureSession {
       final snapshot = <String, String>{};
       for (final url in urls) {
         try {
-          final cookies = await cookieManager.getCookies(
+          // getCookies 是 webview_flutter 4.14+ 的 API，鸿蒙 fork(4.6.0)
+          // 无此方法——静态调用在 fork 态直接编译失败，故走 dynamic 派发：
+          // 官方态运行时真调原生通道；fork 态抛 NoSuchMethodError → 被
+          // 外层 catch 兜住返回 false，回退 document.cookie 通道。
+          final dynamic dm = cookieManager;
+          // ignore: avoid_dynamic_calls -- 鸿蒙 fork 4.6.0 无 getCookies 签名，保留 dynamic 派发并在不支持时走 catch 回退
+          final dynamic rawCookies = await dm.getCookies(
             domain: Uri.parse(url),
           );
+          if (rawCookies is! List<WebViewCookie>) continue;
+          final cookies = rawCookies;
           anyOk = true;
           AppLog.debug(
             'cloud',

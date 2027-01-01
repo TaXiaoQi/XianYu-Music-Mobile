@@ -20,10 +20,10 @@ class SafEngine(private val context: Context) {
 
     private val resolver: ContentResolver = context.applicationContext.contentResolver
 
-    /** 已打开的 fd -> 持有其生命周期的 ParcelFileDescriptor（防 GC/保持打开）。 */
-    private val openFds = SparseArray<android.os.ParcelFileDescriptor>()
-
     companion object {
+        /** 进程级 fd 池：Activity 重建后仍能 closeFd，避免实例字段随旧 Activity 丢失。 */
+        private val openFds = SparseArray<android.os.ParcelFileDescriptor>()
+
         /**
          * 目录树选择的异步回填目标。
          *
@@ -243,13 +243,16 @@ class SafEngine(private val context: Context) {
         val docUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, docId)
         val pfd = resolver.openFileDescriptor(docUri, "r") ?: return -1
         val fd = pfd.fd
-        openFds.append(fd, pfd)
+        synchronized(openFds) { openFds.append(fd, pfd) }
         return fd
     }
 
     fun closeFd(fd: Int) {
-        val pfd = openFds.get(fd)
-        openFds.delete(fd)
+        val pfd = synchronized(openFds) {
+            val found = openFds.get(fd)
+            openFds.delete(fd)
+            found
+        }
         pfd?.close()
     }
 

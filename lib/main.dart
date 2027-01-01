@@ -1,20 +1,20 @@
 import 'dart:async';
 import 'src/widgets/glass_host_bridge.dart';
-import 'dart:io';
 import 'dart:ui';
 
 import 'package:audio_service/audio_service.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
 import 'package:xianyu_client_shared/client_hooks.dart';
 import 'package:xianyu_client_shared/plugin_catalog_core.dart'
     show PluginCatalogCoreHooks, configurePluginCatalogCoreHooks;
 
 import 'app.dart';
 import 'src/core/application_logger.dart';
+import 'src/core/app_paths.dart';
+import 'src/core/network_cover_store.dart';
+import 'src/library/library_provider.dart';
 import 'src/i18n/i18n.dart';
 import 'src/core/platform_caps.dart';
 import 'src/core/rust_init.dart';
@@ -78,13 +78,18 @@ Future<void> main() async {
     ),
   );
   logManager.bootstrap();
-  // 提前创建应用数据目录（设置统一后端与曲库共用），避免设置初始化时同步/异步建目录阻塞首帧。
+  // 提前解析并同步缓存应用路径（设置/曲库/封面热路径直接读 AppPaths，不再逐项 await）。
   try {
-    final support = await getApplicationSupportDirectory();
-    await Directory(p.join(support.path, 'xianyu')).create(recursive: true);
+    await AppPaths.init();
   } catch (e) {
     AppLog.warn('startup', '应用数据目录预热失败: $e');
   }
+  unawaited(
+    guardFuture(
+      NetworkCoverStore.instance.warmUp(),
+      tag: 'main:networkCoverWarmup',
+    ),
+  );
   // 提前挂载凭据 store，确保目录选择 store 的同步时钟回调在任何 UI 交互前已注入。
   container.read(cloudCredentialsStoreProvider);
   WidgetsBinding.instance.addObserver(AppLogLifecycleObserver());
@@ -98,6 +103,16 @@ Future<void> main() async {
   AppLog.info('startup', '应用启动（main 开始）');
 
   container.read(rustInitProvider);
+  // Rust 就绪后立即预建曲库 Provider：先读二进制快照在后台 isolate 解码，
+  // 首屏进入本地音乐时列表已就绪；同时预载持久封面索引（rust_init 内触发）。
+  unawaited(
+    guardFuture(
+      container.read(rustInitProvider.future).then((_) {
+        container.read(libraryProvider);
+      }),
+      tag: 'main:librarySnapshotWarmup',
+    ),
+  );
   // 歌词字体属于 lyrics 域：由该域监听设置加载，core/settings 不再反向依赖 lyrics。
   container.read(lyricFontBootstrapProvider);
 
@@ -142,9 +157,11 @@ Future<void> main() async {
   }
 
   if (PlatformCaps.isAndroid) {
-    container.read(watchLinkControllerProvider).init();
     // 荣耀高清音频播放：探测设备支持性 + 恢复已开启的设置（非荣耀设备空转）
     container.read(honorHiResProvider.notifier).init();
+  }
+  if (PlatformCaps.isAndroid || PlatformCaps.isOhos) {
+    container.read(watchLinkControllerProvider).init();
   }
 
   final t0 = Stopwatch()..start();
@@ -161,7 +178,7 @@ Future<void> main() async {
           androidNotificationChannelId: 'cc.xymusic.mobile.channel.audio',
           androidNotificationChannelName: '弦予音乐播放控制',
           androidNotificationOngoing: false,
-          androidStopForegroundOnPause: false,
+          androidStopForegroundOnPause: true,
           androidNotificationIcon: 'drawable/ic_notification',
           // 不设 artDownscaleWidth/Height：锁屏/通知封面按原图解码（原生侧 -1），
           // 512 降采样在系统音乐锁屏全屏放大后明显模糊
@@ -176,7 +193,7 @@ Future<void> main() async {
           AppLog.error('startup', 'AudioService 初始化失败: $e\n$st');
         },
       ),
-      tag: 'lib/main.dart:157',
+      tag: 'lib/main.dart:174',
     ),
   );
 }
@@ -218,7 +235,7 @@ void _installErrorReporting(ProviderContainer container) {
               .catchError((Object e) {
                 AppLog.warn('startup', 'flutter error report failed: $e');
               }),
-          tag: 'lib/main.dart:209',
+          tag: 'lib/main.dart:226',
         ),
       );
     } catch (e) {
@@ -245,7 +262,7 @@ void _installErrorReporting(ProviderContainer container) {
               .catchError((Object e) {
                 AppLog.warn('startup', 'platform error report failed: $e');
               }),
-          tag: 'lib/main.dart:236',
+          tag: 'lib/main.dart:253',
         ),
       );
     } catch (e) {
@@ -285,7 +302,7 @@ class _AppWarmupRunnerState extends ConsumerState<AppWarmupRunner>
         unawaited(
           guardFuture(
             container.read(dlnaCastProvider.notifier).applyRendererSetting(),
-            tag: 'lib/main.dart:286',
+            tag: 'lib/main.dart:303',
           ),
         );
       }
@@ -300,7 +317,7 @@ class _AppWarmupRunnerState extends ConsumerState<AppWarmupRunner>
         state == AppLifecycleState.paused ||
         state == AppLifecycleState.hidden) {
       unawaited(
-        guardFuture(flushPendingSectionMarks(), tag: 'lib/main.dart:303'),
+        guardFuture(flushPendingSectionMarks(), tag: 'lib/main.dart:320'),
       );
     }
   }

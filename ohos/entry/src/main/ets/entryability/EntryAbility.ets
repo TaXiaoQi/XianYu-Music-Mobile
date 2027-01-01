@@ -57,18 +57,36 @@ export default class EntryAbility extends FlutterAbility {
     this.handleOpenWant(want)
   }
 
+  onDestroy(): void {
+    WatchLinkServerDispatcher.releaseAll()
+    UsbExclusivePlayer.releaseAll()
+    super.onDestroy()
+  }
+
+  onWindowStageDestroy(): void {
+    WatchLinkServerDispatcher.releaseAll()
+    UsbExclusivePlayer.releaseAll()
+    super.onWindowStageDestroy()
+  }
+
   // 文件管理器/浏览器「打开」受支持文件（module.json5 skills 声明
   // general.javascript / general.audio 等 UTD + viewData）：把 want.uri 物化到
   // 沙盒缓存（沙盒副本不随原文件移动/删除失效），按类型封装成与 Android 端
   // MainActivity / iOS SceneDelegate 同构的 xianyu://open 深链，复用 Dart 派发
   // 管线：.js 插件脚本 → target=plugin（导入插件）；.json 主题包 →
   // target=theme（导入并应用）；音频 → target=file（直接播放）。
-  private handleOpenWant(want: Want): void {
+  private async handleOpenWant(want: Want): Promise<void> {
     const uri = want.uri;
     if (!uri) {
       return;
     }
-    const fileName = uri.substring(uri.lastIndexOf('/') + 1);
+    const rawName = uri.substring(uri.lastIndexOf('/') + 1);
+    let fileName = rawName;
+    try {
+      fileName = decodeURIComponent(rawName);
+    } catch (_) {
+      fileName = rawName;
+    }
     const dot = fileName.lastIndexOf('.');
     const ext = dot > 0 ? fileName.substring(dot + 1).toLowerCase() : '';
     const isJs = ext === 'js';
@@ -78,11 +96,13 @@ export default class EntryAbility extends FlutterAbility {
     if (!isJs && !isTheme && !EntryAbility.audioExtensions.has(ext)) {
       return;
     }
+    let src: fs.File | null = null;
     try {
-      const src = fs.openSync(uri, fs.OpenMode.READ_ONLY);
-      const dest = `${this.context.cacheDir}/${fileName}`;
-      fs.copyFileSync(src.fd, dest);
-      fs.closeSync(src.fd);
+      // 异步打开/拷贝，避免在 Ability 主线程同步拷贝大音频文件；
+      // 目标重名时追加时间戳后缀，不覆盖仍在导入/播放的上一份副本。
+      const dest = this.uniqueCacheDest(fileName);
+      src = await fs.open(uri, fs.OpenMode.READ_ONLY);
+      await fs.copyFile(src.fd, dest);
       const target = isJs ? 'plugin' : isTheme ? 'theme' : 'file';
       const link =
         `xianyu://open?target=${target}&name=${encodeURIComponent(fileName)}` +
@@ -91,6 +111,43 @@ export default class EntryAbility extends FlutterAbility {
       this.deepLinkChannel?.invokeMethod('onDeepLink', link);
     } catch (e) {
       // 读取失败（无 URI 读权限/云文件未下载等）：静默放弃，不影响正常启动
+    } finally {
+      if (src != null) {
+        try {
+          await fs.close(src);
+        } catch (_) {
+          // 关闭失败：避免影响主流程
+        }
+      }
+    }
+  }
+
+  // 缓存目录下生成不覆盖既有文件的目标路径（重名追加 _时间戳_序号）。
+  private uniqueCacheDest(fileName: string): string {
+    const first = `${this.context.cacheDir}/${fileName}`;
+    try {
+      if (!fs.accessSync(first)) {
+        return first;
+      }
+    } catch (_) {
+      return first;
+    }
+    const dot = fileName.lastIndexOf('.');
+    const stem = dot > 0 ? fileName.substring(0, dot) : fileName;
+    const ext = dot > 0 ? fileName.substring(dot) : '';
+    const stamp = Date.now();
+    let seq = 0;
+    let candidate = `${this.context.cacheDir}/${stem}_${stamp}_${seq}${ext}`;
+    while (true) {
+      try {
+        if (!fs.accessSync(candidate)) {
+          return candidate;
+        }
+      } catch (_) {
+        return candidate;
+      }
+      seq++;
+      candidate = `${this.context.cacheDir}/${stem}_${stamp}_${seq}${ext}`;
     }
   }
 

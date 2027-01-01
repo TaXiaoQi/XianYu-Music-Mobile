@@ -6,7 +6,7 @@ extension WatchLinkControllerConnection on WatchLinkController {
   void _applyLinkSettings(AppSettings s) {
     _applyEnabled(s.watchLinkageEnabled);
     _applyCloud(
-      PlatformCaps.isAndroid &&
+      (PlatformCaps.isAndroid || PlatformCaps.isOhos) &&
           s.watchLinkageEnabled &&
           s.watchLinkCloudEnabled,
     );

@@ -39,18 +39,20 @@ class _CloudBindPageState extends ConsumerState<CloudBindPage> {
   // 每账号已选文件夹数（providerId|accountId → n），行内小字展示。
   Map<String, int> _folderCounts = const {};
   bool _loading = true;
+  late final CloudCredentialsStore _credentialsStore;
 
   @override
   void initState() {
     super.initState();
+    _credentialsStore = ref.read(cloudCredentialsStoreProvider);
     // 凭据落盘即自动刷新：登录同步后台导入绑定后，页面无需重启即跟随
-    ref.read(cloudCredentialsStoreProvider).addListener(_reload);
+    _credentialsStore.addListener(_reload);
     _reload();
   }
 
   @override
   void dispose() {
-    ref.read(cloudCredentialsStoreProvider).removeListener(_reload);
+    _credentialsStore.removeListener(_reload);
     super.dispose();
   }
 

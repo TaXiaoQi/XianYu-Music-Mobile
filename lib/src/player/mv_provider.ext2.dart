@@ -4,6 +4,8 @@ extension MvNotifierPart2 on MvNotifier {
   Future<VideoPlayerController?> _initControllerWithFallback(
     MvSource src,
   ) async {
+    // 鸿蒙 ohos 暂无 video_player 原生实现：不进入候选循环反复创建/超时失败。
+    if (PlatformCaps.isOhos) return null;
     final candidates = [src.url, ...src.backupUrls];
     Object? lastError;
     // 必须先起代理再取代理 URL，否则 mvProxyUrlFor 全 null、代理轮被跳过
@@ -210,7 +212,7 @@ extension MvNotifierPart2 on MvNotifier {
         unawaited(
           guardFuture(
             c.pause(),
-            tag: 'lib/src/player/mv_provider.ext2.dart:211',
+            tag: 'lib/src/player/mv_provider.ext2.dart:213',
           ),
         );
       }
@@ -221,7 +223,7 @@ extension MvNotifierPart2 on MvNotifier {
         unawaited(
           guardFuture(
             c.pause(),
-            tag: 'lib/src/player/mv_provider.ext2.dart:222',
+            tag: 'lib/src/player/mv_provider.ext2.dart:224',
           ),
         );
       }
@@ -239,7 +241,7 @@ extension MvNotifierPart2 on MvNotifier {
             unawaited(
               guardFuture(
                 c.seekTo(t),
-                tag: 'lib/src/player/mv_provider.ext2.dart:240',
+                tag: 'lib/src/player/mv_provider.ext2.dart:242',
               ),
             );
           }
@@ -249,7 +251,7 @@ extension MvNotifierPart2 on MvNotifier {
     }
     if (!c.value.isPlaying) {
       unawaited(
-        guardFuture(c.play(), tag: 'lib/src/player/mv_provider.ext2.dart:252'),
+        guardFuture(c.play(), tag: 'lib/src/player/mv_provider.ext2.dart:254'),
       );
     }
     // 桌面端同款：播放中不做持续对齐——合流 MP4 音画同源自洽，
@@ -285,7 +287,7 @@ extension MvNotifierPart2 on MvNotifier {
       unawaited(
         guardFuture(
           _restartForStall(vposMs),
-          tag: 'lib/src/player/mv_provider.ext2.dart:286',
+          tag: 'lib/src/player/mv_provider.ext2.dart:288',
         ),
       );
       return;
@@ -305,7 +307,7 @@ extension MvNotifierPart2 on MvNotifier {
       unawaited(
         guardFuture(
           c.seekTo(t),
-          tag: 'lib/src/player/mv_provider.ext2.dart:306',
+          tag: 'lib/src/player/mv_provider.ext2.dart:308',
         ),
       );
       return;

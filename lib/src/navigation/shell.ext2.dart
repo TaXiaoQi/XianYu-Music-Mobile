@@ -10,7 +10,7 @@ extension ShellScaffoldStatePart2 on ShellScaffoldState {
     final view = WidgetsBinding.instance.platformDispatcher.implicitView;
     if (view == null || !mounted) return;
     final size = view.physicalSize / view.devicePixelRatio;
-    final landscape = size.width >= size.height * 1.05;
+    final landscape = size.width > size.height;
     final noti = ref.read(isLandscapeProvider.notifier);
     if (noti.state != landscape) {
       noti.state = landscape;

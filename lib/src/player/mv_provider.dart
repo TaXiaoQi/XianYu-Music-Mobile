@@ -1,6 +1,7 @@
 library;
 
 import '../core/json_safe.dart';
+import '../core/platform_caps.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
@@ -293,7 +294,7 @@ class MvNotifier extends StateNotifier<MvState> {
         unawaited(
           guardFuture(
             c.setVolume(v.clamp(0.0, 1.0)),
-            tag: 'lib/src/player/mv_provider.dart:294',
+            tag: 'lib/src/player/mv_provider.dart:295',
           ),
         );
       }

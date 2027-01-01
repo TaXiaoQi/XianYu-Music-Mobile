@@ -10,7 +10,7 @@ bool enablePredictiveBack(BuildContext context) =>
       context,
       listen: false,
     ).read(settingsProvider).valueOrNull?.enablePredictiveBack ??
-    true;
+    false;
 
 bool livePredictiveBack(BuildContext? context, bool fallback) {
   if (context == null) return fallback;
@@ -18,7 +18,7 @@ bool livePredictiveBack(BuildContext? context, bool fallback) {
         context,
         listen: false,
       ).read(settingsProvider).valueOrNull?.enablePredictiveBack ??
-      true;
+      false;
 }
 
 /// iOS 无系统预测返回事件源，左边缘滑动由应用内触摸驱动合成事件

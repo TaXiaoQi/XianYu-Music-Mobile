@@ -5,11 +5,12 @@
 # and a fresh checkout must reach a buildable state without manual DevEco
 # edits. Mirrors what poc_ohos/scripts/setup.ps1 did.
 #
-# Permissions (P0): INTERNET (network stack), KEEP_BACKGROUND_RUNNING
+# Permissions: INTERNET (network stack), KEEP_BACKGROUND_RUNNING
 # (audio_service long-running task - without it startBackgroundRunning's
-# promise chain dies silently, see PoC AVSession investigation).
+# promise chain dies silently, see PoC AVSession investigation), plus
+# user_grant CAMERA / MICROPHONE (cover capture, plugin QR scan, image/audio
+# recognition) with reason + inuse usedScene like ACCESS_BLUETOOTH.
 # Ability: backgroundModes ["audioPlayback"].
-# P2 will append camera/mic/photo permissions via the same anchor logic.
 param(
     [string]$ProjectRoot = ''
 )
@@ -34,6 +35,23 @@ if ($mod -notmatch 'ohos\.permission\.INTERNET') {
 } elseif ($mod -notmatch 'KEEP_BACKGROUND_RUNNING') {
     $mod = [regex]::Replace($mod, '("ohos\.permission\.INTERNET"\s*\})', "`$1,`n      { `"name`": `"ohos.permission.KEEP_BACKGROUND_RUNNING`" }", 1)
     Write-Host 'added KEEP_BACKGROUND_RUNNING (long-running task, required by audio_service)'
+}
+
+# Camera/microphone are user_grant permissions: every entry needs reason +
+# usedScene, otherwise installation or first use is rejected.
+foreach ($perm in @(
+    @{ Name = 'ohos.permission.CAMERA'; Reason = '$string:camera_permission_reason' },
+    @{ Name = 'ohos.permission.MICROPHONE'; Reason = '$string:microphone_permission_reason' }
+)) {
+    if ($mod -notmatch [regex]::Escape($perm.Name)) {
+        if ($mod -match '"requestPermissions"\s*:\s*\[') {
+            $item = "      { `"name`": `"$($perm.Name)`",`n        `"reason`": `"$($perm.Reason)`",`n        `"usedScene`": { `"abilities`": [`"EntryAbility`"], `"when`": `"inuse`" } },"
+            $mod = [regex]::Replace($mod, '("requestPermissions"\s*:\s*\[)', "`$1`n$item", 1)
+            Write-Host "added $($perm.Name) (user_grant: reason + usedScene)"
+        } else {
+            Write-Warning 'requestPermissions array not found; add CAMERA and MICROPHONE manually'
+        }
+    }
 }
 
 if ($mod -notmatch 'backgroundModes') {

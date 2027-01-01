@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import '../../src/responsive/landscape.dart';
@@ -282,6 +283,19 @@ class _StorageSettingsGroupState extends ConsumerState<StorageSettingsGroup> {
     final scheme = Theme.of(context).colorScheme;
     return CardGroup(
       children: [
+        PressableScale(
+          child: ListTile(
+            leading: const Icon(Icons.folder_open_outlined),
+            title: Text(tr('存储管理')),
+            subtitle: Text(tr('按分类查看与清理全部缓存、压缩数据库')),
+            trailing: Icon(
+              Icons.chevron_right,
+              size: 18,
+              color: scheme.outline,
+            ),
+            onTap: () => context.push('/storage-management'),
+          ),
+        ),
         PressableScale(
           child: ListTile(
             leading: const Icon(Icons.sd_storage_outlined),

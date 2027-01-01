@@ -11,6 +11,7 @@ import '../core/settings.dart';
 import '../theme/page_wallpaper.dart';
 import '../ui/glass_settings.dart';
 import '../core/application_logger.dart';
+import '../core/platform_caps.dart';
 
 /// 视频壁纸帧平均色（含遮罩/模糊后的实际观感）：
 /// 由 CustomBackgroundLayer 低频采样，供转场底色（RoutePageBackdrop）
@@ -64,7 +65,7 @@ class WallpaperMediaAspect {
     unawaited(
       guardFuture(
         _startProbe(path),
-        tag: 'lib/src/widgets/custom_background.dart:65',
+        tag: 'lib/src/widgets/custom_background.dart:66',
       ),
     );
   }
@@ -239,14 +240,14 @@ class _CustomBackgroundLayerState extends ConsumerState<CustomBackgroundLayer>
       unawaited(
         guardFuture(
           v.play(),
-          tag: 'lib/src/widgets/custom_background.dart:240',
+          tag: 'lib/src/widgets/custom_background.dart:241',
         ),
       );
     } else {
       unawaited(
         guardFuture(
           v.pause(),
-          tag: 'lib/src/widgets/custom_background.dart:247',
+          tag: 'lib/src/widgets/custom_background.dart:248',
         ),
       );
     }
@@ -327,7 +328,7 @@ class _CustomBackgroundLayerState extends ConsumerState<CustomBackgroundLayer>
     if (mounted) setState(() {});
     await old?.dispose();
 
-    if (!isVideo) return;
+    if (!isVideo || PlatformCaps.isOhos) return;
 
     final controller = VideoPlayerController.file(File(videoPath))
       ..setLooping(true)
@@ -338,7 +339,6 @@ class _CustomBackgroundLayerState extends ConsumerState<CustomBackgroundLayer>
       await controller.dispose().catchError((Object e) {
         AppLog.debug('async', '忽略异步异常: $e');
       });
-      if (_videoKey == key) _videoKey = null;
       return;
     }
     if (!mounted || _videoKey != key) {

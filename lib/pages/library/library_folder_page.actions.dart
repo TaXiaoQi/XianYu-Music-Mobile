@@ -105,21 +105,25 @@ extension _LibraryFolderPageActions on _LibraryFolderPageState {
     // 只有 SAF tree 模型需要 Android 媒体/存储运行时权限
     if (PlatformCaps.libraryCaps.folderAccess != 'saf_tree') return true;
     final sdkInt = await SafChannel.androidSdkInt();
-    if (sdkInt >= 33) {
-      if (await Permission.audio.isGranted) return true;
-      final audio = await Permission.audio.request();
-      if (audio.isGranted) return true;
-      if (audio.isPermanentlyDenied) await openAppSettings();
-      return false;
+    final perm = sdkInt >= 33 ? Permission.audio : Permission.storage;
+    if (await perm.isGranted) return true;
+    final status = await perm.request();
+    if (!status.isPermanentlyDenied) return status.isGranted;
+    await openAppSettings();
+    // 先让出 800ms 完成切后台动画，再轮询回前台（60s 超时），复查前落窗 300ms 防 SAF 叠跳。
+    await Future<void>.delayed(const Duration(milliseconds: 800));
+    for (var w = 0; w < 60000 && mounted; w += 200) {
+      if (WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+        return mounted && await perm.isGranted;
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 200));
     }
-    if (await Permission.storage.isGranted) return true;
-    final storage = await Permission.storage.request();
-    if (storage.isGranted) return true;
-    if (storage.isPermanentlyDenied) await openAppSettings();
     return false;
   }
 
   Future<void> _addFolder() async {
+    if (_adding) return;
     if (!PlatformCaps.supportsFolderScan) {
       _toast(tr('当前平台不支持扫描本地文件夹'));
       return;
@@ -146,12 +150,7 @@ extension _LibraryFolderPageActions on _LibraryFolderPageState {
           }
           return;
         }
-        await _addFolderViaSaf();
-        return;
-      }
-      final granted = await _ensureStoragePermission();
-      if (!granted) {
-        _toast(tr('未授予存储权限，无法扫描本地文件夹'));
+        await _addFolderViaSaf(lockHeld: true);
         return;
       }
       final dir = await FilePicker.getDirectoryPath();
@@ -169,18 +168,19 @@ extension _LibraryFolderPageActions on _LibraryFolderPageState {
     }
   }
 
-  Future<void> _addFolderViaSaf() async {
-    _pageSetState(() => _adding = true);
+  Future<void> _addFolderViaSaf({bool lockHeld = false}) async {
+    if (_adding && !lockHeld) return;
+    if (!lockHeld) _pageSetState(() => _adding = true);
     try {
       final treeUri = await SafChannel.chooseFolderTree();
-      if (treeUri == null) return;
+      if (treeUri == null || treeUri.isEmpty) return;
       await SafChannel.persistPermission(treeUri);
       await ref.read(scanFoldersProvider.notifier).addFolder(treeUri);
       if (mounted) _toast('已添加扫描目录');
     } catch (e) {
       if (mounted) _toast(tr('添加失败：{e}', {'e': e}));
     } finally {
-      if (mounted) _pageSetState(() => _adding = false);
+      if (!lockHeld && mounted) _pageSetState(() => _adding = false);
     }
   }
 

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../src/core/settings.dart';
+import '../../src/core/platform_caps.dart';
 import '../../src/core/system_ui.dart';
 import '../../src/player/mv_provider.dart';
 import '../../src/player/player_provider.dart';
