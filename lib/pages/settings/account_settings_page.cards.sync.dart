@@ -10,7 +10,6 @@ class _ManualSyncCard extends ConsumerWidget {
         (s) => (s.playlistSync, s.favoritesSync, s.pluginSync, s.settingsSync),
       ),
     );
-    final notifier = ref.read(syncProvider.notifier);
 
     return _GlassCard(
       children: [
@@ -27,7 +26,13 @@ class _ManualSyncCard extends ConsumerWidget {
               label: tr('正在上传歌单...'),
               cancellable: false,
               pick: (s) => s.playlistSync,
-              action: (m) => notifier.syncPlaylistsUpload(overwrite: true),
+              action: (m) => ref.read(syncV3RunProvider)(
+                uploadDomains: const {
+                  SyncV3Domain.playlists,
+                  SyncV3Domain.playlistSongs,
+                },
+                forceUpload: true,
+              ),
             ),
           ),
           onDownload: () => _confirmOverwriteSync(
@@ -41,7 +46,13 @@ class _ManualSyncCard extends ConsumerWidget {
               label: tr('正在下载歌单...'),
               cancellable: false,
               pick: (s) => s.playlistSync,
-              action: (m) => notifier.syncPlaylistsDownload(overwrite: true),
+              action: (m) => ref.read(syncV3RunProvider)(
+                uploadDomains: const {},
+                resetPullDomains: const {
+                  SyncV3Domain.playlists,
+                  SyncV3Domain.playlistSongs,
+                },
+              ),
             ),
           ),
         ),
@@ -58,7 +69,10 @@ class _ManualSyncCard extends ConsumerWidget {
               label: tr('正在上传收藏...'),
               cancellable: false,
               pick: (s) => s.favoritesSync,
-              action: (m) => notifier.syncFavoritesUpload(overwrite: true),
+              action: (m) => ref.read(syncV3RunProvider)(
+                uploadDomains: const {SyncV3Domain.favorites},
+                forceUpload: true,
+              ),
             ),
           ),
           onDownload: () => _confirmOverwriteSync(
@@ -72,7 +86,10 @@ class _ManualSyncCard extends ConsumerWidget {
               label: tr('正在下载收藏...'),
               cancellable: false,
               pick: (s) => s.favoritesSync,
-              action: (m) => notifier.syncFavoritesDownload(overwrite: true),
+              action: (m) => ref.read(syncV3RunProvider)(
+                uploadDomains: const {},
+                resetPullDomains: const {SyncV3Domain.favorites},
+              ),
             ),
           ),
         ),
@@ -89,8 +106,13 @@ class _ManualSyncCard extends ConsumerWidget {
               label: tr('正在上传插件...'),
               cancellable: true,
               pick: (s) => s.pluginSync,
-              action: (m) =>
-                  notifier.syncPluginsUpload(overwrite: true, manual: m),
+              action: (m) => ref.read(syncV3RunProvider)(
+                uploadDomains: const {
+                  SyncV3Domain.plugins,
+                  SyncV3Domain.subscriptions,
+                },
+                forceUpload: true,
+              ),
             ),
           ),
           onDownload: () => _confirmOverwriteSync(
@@ -104,8 +126,13 @@ class _ManualSyncCard extends ConsumerWidget {
               label: tr('正在恢复插件...'),
               cancellable: true,
               pick: (s) => s.pluginSync,
-              action: (m) =>
-                  notifier.syncPluginsDownload(overwrite: true, manual: m),
+              action: (m) => ref.read(syncV3RunProvider)(
+                uploadDomains: const {},
+                resetPullDomains: const {
+                  SyncV3Domain.plugins,
+                  SyncV3Domain.subscriptions,
+                },
+              ),
             ),
           ),
         ),
@@ -121,7 +148,10 @@ class _ManualSyncCard extends ConsumerWidget {
               label: tr('正在上传设置...'),
               cancellable: false,
               pick: (s) => s.settingsSync,
-              action: (m) => notifier.syncSettingsUpload(),
+              action: (m) => ref.read(syncV3RunProvider)(
+                uploadDomains: const {SyncV3Domain.settings},
+                forceUpload: true,
+              ),
             ),
           ),
           onDownload: () => _confirmOverwriteSync(
@@ -133,7 +163,10 @@ class _ManualSyncCard extends ConsumerWidget {
               label: tr('正在下载设置...'),
               cancellable: false,
               pick: (s) => s.settingsSync,
-              action: (m) => notifier.syncSettingsDownload(),
+              action: (m) => ref.read(syncV3RunProvider)(
+                uploadDomains: const {},
+                resetPullDomains: const {SyncV3Domain.settings},
+              ),
             ),
           ),
         ),
@@ -148,9 +181,9 @@ class _AutoSyncCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final notifier = ref.read(syncProvider.notifier);
     final config = ref.watch(syncProvider.select((s) => s.autoSyncConfig));
     final upload = ref.watch(syncProvider.select((s) => s.uploadConfig));
-    final notifier = ref.read(syncProvider.notifier);
 
     return _GlassCard(
       children: [

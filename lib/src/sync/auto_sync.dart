@@ -7,6 +7,8 @@ import '../auth/auth_provider.dart';
 import '../core/application_logger.dart';
 import '../analytics/listen_stats.dart' show pullListenServerSnapshot;
 import 'sync_provider.dart';
+import 'package:xianyu_client_shared/sync_v3.dart';
+import 'sync_v3_coordinator.dart';
 import '../core/sync_trigger.dart';
 
 class AutoSyncService {
@@ -134,16 +136,15 @@ class AutoSyncService {
 
   Future<void> _syncDomains(Set<String> domains) async {
     final upload = _ref.read(syncProvider).uploadConfig;
-    final notifier = _ref.read(syncProvider.notifier);
-    if (domains.contains(SyncTrigger.playlists) && upload.playlists) {
-      await notifier.syncPlaylistsUpload();
-    }
-    if (domains.contains(SyncTrigger.plugins) && upload.plugins) {
-      await notifier.syncPluginsUpload();
-    }
-    if (domains.contains(SyncTrigger.favorites) && upload.favorites) {
-      await notifier.syncFavoritesUpload();
-    }
+    await runSyncV3ForDirtyDomains(
+      _ref,
+      domains,
+      uploadPlaylists: upload.playlists,
+      uploadPlugins: upload.plugins,
+      uploadFavorites: upload.favorites,
+      uploadSettings: upload.settings,
+      uploadHistory: upload.history,
+    );
   }
 
   Future<void> _attemptSync(AutoSyncConfig config) async {
@@ -179,30 +180,24 @@ class AutoSyncService {
 
   Future<void> _syncAll() async {
     final upload = _ref.read(syncProvider).uploadConfig;
-    final notifier = _ref.read(syncProvider.notifier);
-    // 统一「先拉后推」：其他设备推上云的变更（含网盘绑定/凭据轮换）在本设备
-    // 的自动同步周期内即可到达，不再依赖仅登录时执行一次的登录同步；
-    // 各域 download 内部有内容对比，无变化不落盘，成本可控。
+    final targets = <String>{SyncV3Domain.cloudCreds};
     if (upload.playlists) {
-      await notifier.syncPlaylistsDownload();
-      await notifier.syncPlaylistsUpload();
+      targets.addAll(const [
+        SyncV3Domain.playlists,
+        SyncV3Domain.playlistSongs,
+      ]);
     }
     if (upload.plugins) {
-      await notifier.syncPluginsDownload();
-      await notifier.syncPluginsUpload();
+      targets.addAll(const [SyncV3Domain.plugins, SyncV3Domain.subscriptions]);
     }
-    if (upload.favorites) {
-      await notifier.syncFavoritesDownload();
-      await notifier.syncFavoritesUpload();
-    }
-    // 网盘绑定不受上传开关约束（对齐桌面端）：A 端绑定/轮换 → B 端下个周期即拉取应用
-    await notifier.syncCloudCredsDownload();
-    await notifier.syncCloudCredsUpload();
-    await notifier.syncListenStats();
-    if (upload.settings) {
-      // 设置 upload 为对称双向同步（先下载云端再按分节 LWW 决策），无需单独下载步骤
-      await notifier.syncSettingsUpload();
-    }
+    if (upload.favorites) targets.add(SyncV3Domain.favorites);
+    if (upload.settings) targets.add(SyncV3Domain.settings);
+    if (upload.history) targets.add(SyncV3Domain.history);
+    // Sync V3 统一先推 outbox 再按 manifest/cursor 拉取全量已接入域；
+    // 网盘绑定不受上传开关约束，随 v3 每轮拉取并合并。
+    await runSyncV3(_ref, uploadDomains: targets);
+    // 听歌统计不在 v3 域内，走 syncListenStats（delta flush + 快照拉取）。
+    await _ref.read(syncProvider.notifier).syncListenStats();
   }
 }
 

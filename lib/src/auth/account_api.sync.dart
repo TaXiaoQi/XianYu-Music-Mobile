@@ -206,54 +206,6 @@ extension AccountApiSync on AccountApi {
     }, fetchTimeoutMs: 15000);
   }
 
-  Future<({int playlistCount, int songTotal, List<Map<String, dynamic>> idMap})>
-  fileSyncUpload(
-    List<Map<String, dynamic>> playlists, {
-    /* merge=false 为手动覆盖上传：服务端用本次上传全量替换快照 */ bool merge = true,
-  }) async {
-    final ciyuanxiId = currentCiyuanxiId;
-    if (ciyuanxiId == null || ciyuanxiId.isEmpty) {
-      throw AuthException(tr('请先登录后再同步歌单'));
-    }
-    await actionRequest('file_sync_upload_start', {
-      'user_id': ciyuanxiId,
-    }, fetchTimeoutMs: 50000);
-    const maxSongsPerChunk = 1500;
-    final chunks = <List<Map<String, dynamic>>>[];
-    var current = <Map<String, dynamic>>[];
-    var currentSongs = 0;
-    for (final p in playlists) {
-      final songs = jsonList(p['songs']);
-      if (current.isNotEmpty &&
-          currentSongs + songs.length > maxSongsPerChunk) {
-        chunks.add(current);
-        current = [];
-        currentSongs = 0;
-      }
-      current.add(p);
-      currentSongs += songs.length;
-    }
-    if (current.isNotEmpty) chunks.add(current);
-    for (var i = 0; i < chunks.length; i++) {
-      await actionRequest('file_sync_upload_chunk', {
-        'user_id': ciyuanxiId,
-        'chunk_index': i,
-        'total_chunks': chunks.length,
-        'chunk_data': chunks[i],
-      }, fetchTimeoutMs: 65000);
-    }
-    final finish = await actionRequest('file_sync_upload_finish', {
-      'user_id': ciyuanxiId,
-      'merge': merge,
-    }, fetchTimeoutMs: 50000);
-    final idMap = jsonMapList(finish['id_map']);
-    return (
-      playlistCount: (jsonInt(finish['playlist_count'])),
-      songTotal: (jsonInt(finish['song_total'])),
-      idMap: idMap,
-    );
-  }
-
   Future<Map<String, dynamic>?> fileSyncDownload() async {
     final ciyuanxiId = currentCiyuanxiId;
     if (ciyuanxiId == null || ciyuanxiId.isEmpty) {
@@ -263,20 +215,6 @@ extension AccountApiSync on AccountApi {
       'user_id': ciyuanxiId,
     }, fetchTimeoutMs: 30000);
     return data.isEmpty ? null : data;
-  }
-
-  /// v2 下载协议：上报本地歌单概要（song_hashes），服务端算 diff 返回最小 ops。
-  Future<Map<String, dynamic>> fileSyncV2DownloadOps(
-    List<Map<String, dynamic>> localPlaylists,
-  ) async {
-    final ciyuanxiId = currentCiyuanxiId;
-    if (ciyuanxiId == null || ciyuanxiId.isEmpty) {
-      throw AuthException(tr('请先登录后再同步歌单'));
-    }
-    return actionRequest('file_sync_v2_download_ops', {
-      'user_id': ciyuanxiId,
-      'local_playlists': localPlaylists,
-    }, fetchTimeoutMs: 30000);
   }
 
   Future<void> uploadPlugin(

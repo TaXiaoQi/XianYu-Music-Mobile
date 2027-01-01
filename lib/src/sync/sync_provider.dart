@@ -6,6 +6,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:xianyu_client_shared/sync_v3.dart';
 
 import '../auth/auth_provider.dart';
 import '../cloud/cloud_credentials_store.dart';
@@ -21,17 +22,9 @@ import '../playlist/playlist_provider.dart';
 import '../plugin/plugin_backup_import.dart';
 import '../plugin/plugin_provider.dart';
 import '../i18n/i18n.dart';
-import 'sync_provider.cloud.dart';
-import 'sync_provider.favorites.dart';
-import 'sync_provider.playlist.dart';
-import 'sync_provider.plugins.dart';
-import 'sync_provider.settings.dart';
 import '../player/player_provider.types.dart';
-export 'sync_provider.cloud.dart';
-export 'sync_provider.favorites.dart';
-export 'sync_provider.playlist.dart';
-export 'sync_provider.plugins.dart';
-export 'sync_provider.settings.dart';
+export 'sync_compat.dart';
+import 'sync_v3_coordinator.dart';
 
 class UploadConfig {
   final bool playlists;
@@ -182,23 +175,6 @@ class SyncState {
   }
 }
 
-/// 域同步状态透镜：把 SyncNotifier 各域（歌单/收藏/插件/设置/历史）的
-/// 状态读写收敛为注入点，域同步服务类不直接触碰
-/// StateNotifier.state（@protected），由 Notifier 类体内装配。
-class SyncDomainLens {
-  SyncDomainLens({
-    required SyncItemState Function() read,
-    required void Function(SyncItemState) write,
-  }) : _read = read,
-       _write = write;
-
-  final SyncItemState Function() _read;
-  final void Function(SyncItemState) _write;
-
-  SyncItemState get item => _read();
-  set item(SyncItemState next) => _write(next);
-}
-
 /// 当前后台同步来源标签（'登录同步'/'自动同步'），null=空闲；账号页据此区分进度文案
 final bgSyncSourceProvider = StateProvider<String?>((_) => null);
 
@@ -249,99 +225,18 @@ class SyncNotifier extends StateNotifier<SyncState> {
         authProvider.select((s) => s.user != null),
       );
       if (!loggedIn) return;
-      _cloudCredsSyncSvc.upload();
+      unawaited(
+        guardFuture(
+          runSyncV3(stateRef, uploadDomains: const {SyncV3Domain.cloudCreds}),
+          tag: 'lib/src/sync/sync_provider.dart:229',
+        ),
+      );
     });
   }
 
-  // ---- 域同步服务装配 ----
-  /// 状态写权限收口：透镜在类体内创建，域同步服务类经注入读写各域状态。
-  SyncDomainLens lens(
-    SyncItemState Function(SyncState) pick,
-    SyncState Function(SyncState, SyncItemState) place,
-  ) => SyncDomainLens(
-    read: () => pick(state),
-    write: (v) => state = place(state, v),
-  );
-
-  PlaylistSyncService get _playlistSyncSvc => PlaylistSyncService(
-    stateRef,
-    lens((s) => s.playlistSync, (s, v) => s.copyWith(playlistSync: v)),
-  );
-
-  FavoritesSyncService get _favoritesSyncSvc => FavoritesSyncService(
-    stateRef,
-    lens((s) => s.favoritesSync, (s, v) => s.copyWith(favoritesSync: v)),
-  );
-
-  PluginsSyncService get _pluginsSyncSvc => PluginsSyncService(
-    stateRef,
-    lens((s) => s.pluginSync, (s, v) => s.copyWith(pluginSync: v)),
-  );
-
-  SettingsSyncService get _settingsSyncSvc => SettingsSyncService(
-    stateRef,
-    lens((s) => s.settingsSync, (s, v) => s.copyWith(settingsSync: v)),
-    uploadConfig: () => state.uploadConfig,
-    playlists: _playlistSyncSvc,
-    plugins: _pluginsSyncSvc,
-  );
-
-  HistorySyncService get _historySyncSvc => HistorySyncService(
-    stateRef,
-    lens((s) => s.historySync, (s, v) => s.copyWith(historySync: v)),
-  );
-
-  CloudCredsSyncService get _cloudCredsSyncSvc => CloudCredsSyncService(
-    stateRef,
-    lens((s) => s.cloudCredsSync, (s, v) => s.copyWith(cloudCredsSync: v)),
-  );
-
-  // ---- 对外同步入口（薄委托，公共 API 不变）----
-  // overwrite=true 为手动覆盖语义：上传覆盖服务端、下载覆盖本地；
-  // 自动同步/登录同步不带该参数，仍走原有对比合并逻辑
-
-  Future<void> syncPlaylistsUpload({bool overwrite = false}) =>
-      _playlistSyncSvc.upload(overwrite: overwrite);
-
-  Future<void> syncPlaylistsDownload({bool overwrite = false}) =>
-      _playlistSyncSvc.download(overwrite: overwrite);
-
-  Future<void> syncFavoritesUpload({bool overwrite = false}) =>
-      _favoritesSyncSvc.upload(overwrite: overwrite);
-
-  Future<void> syncFavoritesDownload({bool overwrite = false}) =>
-      _favoritesSyncSvc.download(overwrite: overwrite);
-
-  Future<void> syncPluginsUpload({
-    bool overwrite = false,
-    SyncManualCtx? manual,
-  }) => _pluginsSyncSvc.upload(overwrite: overwrite, manual: manual);
-
-  Future<void> syncPluginsDownload({
-    bool overwrite = false,
-    SyncManualCtx? manual,
-  }) => _pluginsSyncSvc.download(overwrite: overwrite, manual: manual);
-
-  Future<void> syncSettingsUpload() => _settingsSyncSvc.upload();
-
-  Future<void> syncSettingsDownload() => _settingsSyncSvc.download();
-
-  Future<void> syncSettings(BuildContext context) =>
-      _settingsSyncSvc.sync(context);
-
-  Future<void> syncHistoryUpload() => _historySyncSvc.upload();
-
-  Future<void> syncHistoryDownload() => _historySyncSvc.download();
-
-  Future<void> syncCloudCredsUpload() => _cloudCredsSyncSvc.upload();
-
-  Future<void> syncCloudCredsDownload() => _cloudCredsSyncSvc.download();
-
-  Future<void> syncListenStats() async {
-    // 快照双向同步已废弃，听歌时长由 delta 增量上报统一维护；此处只做纯
-    // 快照拉取（零 delta 不入账），登录同步与自动同步心跳复用同一路径
-    await pullListenServerSnapshot(stateRef);
-  }
+  /// 听歌统计聚合同步入口：heartbeatPull 内部在 delta 队列非空时先 flush 入账，
+  /// 再拉取服务端现算快照（时长/排行/云端重置都走该账本），不并入 V3 records。
+  Future<void> syncListenStats() => pullListenServerSnapshot(stateRef);
 
   Future<void> _init() async {
     final prefs = await SharedPreferences.getInstance();
@@ -392,10 +287,25 @@ class SyncNotifier extends StateNotifier<SyncState> {
     stateRef.read(bgSyncSourceProvider.notifier).state = '登录同步';
     final upload = state.uploadConfig;
     try {
-      // 各数据域并发执行（域内先后顺序保持原语义：上传/下载依赖不变）。
-      // 串行时网盘绑定排在歌单/插件之后才落库，登录后进网盘页看到的是
-      // 空绑定，体感像「没同步」。域 service 自带错误兜底（写入各自状
-      // 态），外层 catch 仅防未预期异常炸整组——单域失败不影响其余域。
+      // 登录同步与自动同步共用 V3：先在 outbox 暂存本地差异，再由引擎
+      // 统一推拉与冲突收敛；网盘凭据不受上传开关约束。听歌统计仍为独立
+      // 的纯快照拉取（delta 上报维护）。
+      final targets = <String>{SyncV3Domain.cloudCreds};
+      if (upload.playlists) {
+        targets.addAll(const [
+          SyncV3Domain.playlists,
+          SyncV3Domain.playlistSongs,
+        ]);
+      }
+      if (upload.plugins) {
+        targets.addAll(const [
+          SyncV3Domain.plugins,
+          SyncV3Domain.subscriptions,
+        ]);
+      }
+      if (upload.favorites) targets.add(SyncV3Domain.favorites);
+      if (upload.settings) targets.add(SyncV3Domain.settings);
+      if (upload.history) targets.add(SyncV3Domain.history);
       Future<void> guard(Future<void> Function() run) async {
         try {
           await run();
@@ -405,40 +315,13 @@ class SyncNotifier extends StateNotifier<SyncState> {
       }
 
       await Future.wait([
-        if (upload.playlists)
-          guard(() async {
-            await syncPlaylistsUpload();
-            await syncPlaylistsDownload();
-          }),
-        if (upload.plugins)
-          guard(() async {
-            await syncPluginsUpload();
-            await syncPluginsDownload();
-          }),
-        if (upload.favorites)
-          guard(() async {
-            await syncFavoritesDownload();
-            await syncFavoritesUpload();
-          }),
-        guard(() async {
-          // 网盘凭据不受上传开关约束（对齐桌面端）：先拉后推，
-          // 把云端绑定合并进本地，再把合并结果推回云端
-          await syncCloudCredsDownload();
-          await syncCloudCredsUpload();
-        }),
+        guard(() => runSyncV3(stateRef, uploadDomains: targets)),
         guard(syncListenStats),
       ]);
-      // UI 段并发结束后串行：通知弹窗与设置冲突对话框需要独占交互，
-      // 且设置同步内部可能联动歌单/插件域，须等对应域空闲后执行。
       if (context.mounted) {
         await stateRef
             .read(notificationServiceProvider)
             .showPendingListenResetNotice(context);
-      }
-      if (upload.settings) {
-        if (context.mounted) {
-          await syncSettings(context);
-        }
       }
     } finally {
       _loginSyncCompleted = true;

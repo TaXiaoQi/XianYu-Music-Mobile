@@ -266,14 +266,18 @@ BlurBudget watchBlurBudget(WidgetRef ref, BlurSurfaceType type) {
       (s) => performancePriority(s.valueOrNull ?? const AppSettings()),
     ),
   );
-  // 换页横移降载仅 iOS 激活（用户决策 2026-11）：安卓/鸿蒙不监听该
-  // 信号，观感与重建行为零变化
+  // 动态场景降载（滚动/路由转场/换页横移）仅 iOS 激活（用户决策 2026-11）：
+  // generic 卡片预算接真后 maxBlurLevel==0 会直接摘除 BackdropFilter
+  // （surfaceBlurSigma 归 0）。安卓/鸿蒙若跟随 isScrolling / isTransitioning
+  // 信号，每次起滚与停手、每次 push/pop 转场的 600ms 窗口都会摘层再挂回，
+  // 毛玻璃呈现「忽模糊忽清晰」的来回闪烁——动效降载只留给 iOS，安卓/鸿蒙
+  // 保持静置同档模糊；性能档（forceLowBudget）仍全平台生效
   final iosMotion = !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
   return resolveBlurBudget(
     type: type,
     motionTier: lowPerf ? MotionTier.reduced : MotionTier.normal,
-    isScrolling: ref.watch(isScrollingProvider),
-    isTransitionRunning: ref.watch(isTransitioningProvider),
+    isScrolling: iosMotion && ref.watch(isScrollingProvider),
+    isTransitionRunning: iosMotion && ref.watch(isTransitioningProvider),
     isTabSwitching: iosMotion && ref.watch(isTabSwitchingProvider),
     forceLowBudget: lowPerf,
   );

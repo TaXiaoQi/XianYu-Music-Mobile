@@ -12,6 +12,8 @@ import '../../src/core/json_safe.dart';
 import '../../src/responsive/landscape.dart';
 import '../../src/core/db_path.dart';
 import '../../src/sync/sync_provider.dart';
+import '../../src/sync/sync_v3_coordinator.dart';
+import 'package:xianyu_client_shared/sync_v3.dart';
 import '../../src/favorites/favorites_provider.dart';
 import '../../src/playlist/playlist_store.dart';
 import '../../src/plugin/plugin_provider.dart';

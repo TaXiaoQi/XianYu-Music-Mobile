@@ -80,6 +80,7 @@ class MainActivity : AudioServiceActivity() {
     private var handoffTo: MainActivity? = null
     private var lastHotMainIntentAt: Long = 0L
     private var taskRemoveRelaunchScheduled = false
+    private var mainResumed = false
 
     private val CHANNEL = "xianyu/audio_devices"
     private val SAF_CHANNEL = "xianyu/saf"
@@ -492,6 +493,11 @@ class MainActivity : AudioServiceActivity() {
         setIntent(intent)
         if (intent.action == Intent.ACTION_MAIN) {
             lastHotMainIntentAt = SystemClock.elapsedRealtime()
+            // 从后台/最近任务点图标回来时（主界面尚未 resumed）记录一次「热启动请求」，
+            // 供已驻留的跳板判断是否属于「划卡后立刻重开」的竞态。
+            if (!mainResumed) {
+                writeHotMainClaim(lastHotMainIntentAt)
+            }
         }
         // 热启动：Flutter handler 已就绪，直接走 onDeepLink 事件派发。
         processDeepLink(intent)
@@ -499,6 +505,8 @@ class MainActivity : AudioServiceActivity() {
 
     override fun onResume() {
         super.onResume()
+        mainResumed = true
+        taskRemoveRelaunchScheduled = false
         // 领取第二实例移交的深链（本次任务切前台可能正是移交触发的）。
         handoffLink?.let { link ->
             handoffLink = null
@@ -507,25 +515,50 @@ class MainActivity : AudioServiceActivity() {
         dispatchIfReady()
     }
 
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (!isFinishing) {
+            startRelaunchHelperSafely()
+        }
+    }
+
     override fun onPause() {
+        mainResumed = false
         // 划卡后立刻重开被旧任务吞掉的竞态兜底：singleTask 把新启动投递进
         // 「正在移除的 TaskRecord」（onNewIntent 热启动），随后 removeTask 把该 Task
         // 连同刚拉起的界面删掉，并按 remove task delayed 直接 SIGKILL 旧主进程
         // （onStop/onDestroy 不会执行，进程死前最后保证执行的是 onPause）。
-        // 这里同步启动独立进程透明跳板（singleInstance 自带独立任务，无需再带
-        // NEW_TASK 标志以减少跨任务 BAL 前置检查分支），由跳板在旧主任务与旧主
-        // 进程都退出后拉起全新实例。仅 400ms 内刚有 ACTION_MAIN 热启动时触发。
-        if (!taskRemoveRelaunchScheduled && lastHotMainIntentAt > 0L &&
+        // 用户离开界面（Home/最近任务/切到别的应用…）时先把透明跳板驻留到它自己的
+        // 任务里：跳板本身是前台可见 Activity，之后无论主任务何时被划卡移除，它拉
+        // 起新实例都不受 EMUI BAL 后台启动限制（实测 onPause 里直接 startActivity
+        // 偶发 "Abort background activity starts"）。
+        // 跳板只在「主任务已消失 + 800ms 内刚收到过 MAIN 热启动请求」时才拉起新实例，
+        // 普通划卡不重开不会复活；正常热启动后立刻按 Home 也不会被拉回来。
+        if (!isFinishing) {
+            startRelaunchHelperSafely()
+        }
+        // 兜底：划卡移除瞬间（isFinishing=true）且 400ms 内刚有 MAIN 热启动时，
+        // 再直接尝试起一次跳板（若 onUserLeaveHint/onPause-background 已起过，singleInstance 复用）。
+        if (isFinishing && !taskRemoveRelaunchScheduled && lastHotMainIntentAt > 0L &&
             SystemClock.elapsedRealtime() - lastHotMainIntentAt <= 400L
         ) {
             taskRemoveRelaunchScheduled = true
-            runCatching {
-                startActivity(
-                    Intent(this, RelaunchHelperActivity::class.java),
-                )
-            }
+            startRelaunchHelperSafely()
         }
         super.onPause()
+    }
+
+    private fun startRelaunchHelperSafely() {
+        runCatching {
+            startActivity(Intent(this, RelaunchHelperActivity::class.java))
+        }
+    }
+
+    private fun writeHotMainClaim(elapsed: Long) {
+        runCatching {
+            java.io.File(filesDir, RelaunchHelperActivity.HOT_CLAIM_FILE)
+                .writeText(elapsed.toString())
+        }
     }
 
     override fun onDestroy() {
